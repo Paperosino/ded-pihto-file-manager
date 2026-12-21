@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-PERF-018",
+  "spec": "| REQ-PERF-018 | Все оптимизации MUST иметь тест, доказывающий эффект (сравнение с baseline). | SHOULD |",
+  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "criteria": [
+    {
+      "condition": "Сравнение с предыдущей версией",
+      "expected": "Баланс порядка и отдельная база пустого окна",
+      "observed": "Медианная экономия 28480 КиБ, знаковая разность и неполные выборки проверены отдельно.",
+      "verdict": "PASS",
+      "route": "Листинг → проекция строк → сравнение выборок",
+      "check": "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities + script:view-perf",
+      "probes": [
+        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "script:view-perf"
+      ]
+    },
+    {
+      "condition": "Проверка одной оптимизации не подтверждает наличие сравнений у всех оптимизаций проекта.",
+      "verdict": "NOT RUN",
+      "reason": "Проверка одной оптимизации не подтверждает наличие сравнений у всех оптимизаций проекта."
+    }
+  ]
+}

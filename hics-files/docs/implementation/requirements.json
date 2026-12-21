@@ -3912,18 +3912,40 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 440,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "scripts/compare-view-memory.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-025.json",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "script:view-perf"
+      ],
+      "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     },
     {
       "id": "REQ-ENG-026",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 441,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "scripts/compare-view-memory.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-026.json",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "script:view-perf"
+      ],
+      "remaining": "Не проверены все места хранения имён и параметры строк за пределами проекции."
     },
     {
       "id": "REQ-ENG-027",
@@ -11829,9 +11851,21 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1514,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/mime.rs",
+        "crates/hics-fm-core/examples/mime_corpus.rs",
+        "scripts/test-mime-corpus.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-102.json",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "rust:hics-fm-core:mime::resolve_tests::magic_searches_each_offset_and_requires_one_alternative_at_each_level",
+        "rust:hics-fm-core:mime::resolve_tests::literal_names_override_suffixes_and_respect_case_flags",
+        "gui:MIME"
+      ],
+      "remaining": "Осталось 78 расхождений из 823 в combined-проверке shared-mime-info 2.5.1. Разделить различия ТЗ и ошибки реализации."
     },
     {
       "id": "REQ-META-103",
@@ -16178,9 +16212,21 @@
       "source": "docs/spec/19-performance.md",
       "line": 383,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "scripts/compare-view-memory.py",
+        "scripts/test-view-memory.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-018.json",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "script:view-perf"
+      ],
+      "remaining": "Проверка одной оптимизации не подтверждает наличие сравнений у всех оптимизаций проекта."
     },
     {
       "id": "REQ-PERF-171",
@@ -16224,12 +16270,14 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/src/model/collection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
       "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Отделить первый содержательный кадр от конца загрузки, порог 100 мс."
     },
@@ -16244,12 +16292,14 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/src/model/collection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-174.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
       "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить прирост не выше 60 МиБ."
     },
@@ -16264,12 +16314,14 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/src/model/collection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-175.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
       "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить бюджет 16,7 мс при настоящей прокрутке."
     },
@@ -26847,12 +26899,14 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/src/model/collection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-105.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
       "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить бюджет 16,7 мс при настоящей прокрутке."
     },
@@ -29984,14 +30038,16 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/src/model/collection.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-202.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "RSS после минуты 573516 КиБ, в конце 573988 КиБ. Проверить стабильность на повторной трассе и причины изменений."
+      "remaining": "RSS после минуты 531396 КиБ, в конце 531688 КиБ. Проверить причины изменения памяти."
     },
     {
       "id": "REQ-VIEW-203",

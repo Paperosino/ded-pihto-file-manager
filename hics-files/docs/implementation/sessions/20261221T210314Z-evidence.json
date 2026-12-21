@@ -1,0 +1,3087 @@
+{
+  "memory_commit": "14babb89",
+  "memory": {
+    "sha256": {
+      "before": "047368e965a8ef3ca1ec598fdca4accd502e60327f1250ec7ef9676e5f9b21c1",
+      "after": "6679b0f23232c16a3db048bc52851d42bbff633af209c1c4ce53febb054d17d5"
+    },
+    "pairs": [
+      {
+        "before": [
+          {
+            "final_kib": 310580,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 673.841911,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 306900,
+            "scroll_ms": 0,
+            "swap_ms": 611.397805,
+            "tab_ms": 24.412585,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 569020,
+            "frames": 693,
+            "high": 69303,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 13.08,
+            "peak_sample_kib": 569020,
+            "ready_ms": 1110.094988,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 504548,
+            "scroll_ms": 5005.654202,
+            "swap_ms": 586.712037,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "after": [
+          {
+            "final_kib": 305596,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 780.12188,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 301840,
+            "scroll_ms": 0,
+            "swap_ms": 716.276179,
+            "tab_ms": 22.818822,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 520400,
+            "frames": 656,
+            "high": 65603,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 14.68,
+            "peak_sample_kib": 520400,
+            "ready_ms": 1116.173228,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 478620,
+            "scroll_ms": 5003.211979,
+            "swap_ms": 664.059673,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      },
+      {
+        "after": [
+          {
+            "final_kib": 305288,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 689.551033,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 301544,
+            "scroll_ms": 0,
+            "swap_ms": 627.281831,
+            "tab_ms": 22.176143,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 518704,
+            "frames": 663,
+            "high": 66303,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 14.05,
+            "peak_sample_kib": 518704,
+            "ready_ms": 1025.905956,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 476332,
+            "scroll_ms": 5002.775448,
+            "swap_ms": 596.333289,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "before": [
+          {
+            "final_kib": 311012,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 698.087648,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 306956,
+            "scroll_ms": 0,
+            "swap_ms": 635.955931,
+            "tab_ms": 26.73478,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 573300,
+            "frames": 637,
+            "high": 63703,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 16.72,
+            "peak_sample_kib": 573300,
+            "ready_ms": 1373.728089,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 508404,
+            "scroll_ms": 5008.46188,
+            "swap_ms": 654.73095,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      },
+      {
+        "before": [
+          {
+            "final_kib": 309368,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 653.580887,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 305684,
+            "scroll_ms": 0,
+            "swap_ms": 596.625963,
+            "tab_ms": 22.099031,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 575568,
+            "frames": 659,
+            "high": 65903,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 13.85,
+            "peak_sample_kib": 575568,
+            "ready_ms": 1087.310743,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 510796,
+            "scroll_ms": 5004.293703,
+            "swap_ms": 605.795105,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "after": [
+          {
+            "final_kib": 304100,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 660.705251,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 300388,
+            "scroll_ms": 0,
+            "swap_ms": 600.886421,
+            "tab_ms": 23.472077,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 521520,
+            "frames": 654,
+            "high": 65403,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 14.31,
+            "peak_sample_kib": 521520,
+            "ready_ms": 1137.1434,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 467748,
+            "scroll_ms": 5002.985648,
+            "swap_ms": 665.192405,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      },
+      {
+        "after": [
+          {
+            "final_kib": 304800,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 735.974978,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 301060,
+            "scroll_ms": 0,
+            "swap_ms": 669.541104,
+            "tab_ms": 25.672673,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 526012,
+            "frames": 640,
+            "high": 64003,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 15.36,
+            "peak_sample_kib": 526012,
+            "ready_ms": 1170.09955,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 478292,
+            "scroll_ms": 5003.092753,
+            "swap_ms": 715.225467,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "before": [
+          {
+            "final_kib": 309988,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 698.456035,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 305932,
+            "scroll_ms": 0,
+            "swap_ms": 636.110648,
+            "tab_ms": 25.861764,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 566052,
+            "frames": 657,
+            "high": 65703,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 13.94,
+            "peak_sample_kib": 566052,
+            "ready_ms": 1157.065206,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 513464,
+            "scroll_ms": 5006.309533,
+            "swap_ms": 594.325901,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      }
+    ],
+    "saved_kib": [
+      20868,
+      26660,
+      37752,
+      30300
+    ],
+    "median_saved_kib": 28480.0
+  },
+  "mime_commit": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "release_quick": {
+    "profile": "offscreen-software",
+    "quick": true,
+    "samples": [
+      {
+        "final_kib": 310392,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 1845.845347,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306732,
+        "scroll_ms": 0,
+        "swap_ms": 1763.216711,
+        "tab_ms": 36.860447,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332216,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 1019.692706,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 325100,
+        "scroll_ms": 0,
+        "swap_ms": 839.375716,
+        "tab_ms": 135.609858,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 324092,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 934.820564,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 300732,
+        "scroll_ms": 0,
+        "swap_ms": 854.653849,
+        "tab_ms": 162.127488,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 532324,
+        "frames": 517,
+        "high": 51705,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 22,
+        "peak_sample_kib": 532324,
+        "ready_ms": 1454.681563,
+        "recycled": true,
+        "rows": 100000,
+        "rss_kib": 463488,
+        "scroll_ms": 5000.343294,
+        "swap_ms": 826.359699,
+        "tab_ms": 0,
+        "warm_kib": 0
+      }
+    ],
+    "values": {
+      "navigation_ms": 162.127488,
+      "startup_ms": 1763.216711,
+      "interactive_ms": 1845.845347,
+      "empty_tab_ms": 36.860447,
+      "large_tab_ms": 135.609858,
+      "rss_delta_kib": 156756,
+      "scroll_p99_ms": 22
+    },
+    "limits": {
+      "navigation_ms": 100,
+      "startup_ms": 400,
+      "interactive_ms": 400,
+      "empty_tab_ms": 120,
+      "large_tab_ms": 120,
+      "rss_delta_kib": 61440,
+      "scroll_p99_ms": 16.7
+    },
+    "exceeded": [
+      "navigation_ms",
+      "startup_ms",
+      "interactive_ms",
+      "large_tab_ms",
+      "rss_delta_kib",
+      "scroll_p99_ms"
+    ]
+  },
+  "mime_before": {
+    "total": 823,
+    "passed": 708,
+    "errors": {
+      "2001_compression_overview.djvu": [
+        "image/vnd.djvu+multipage",
+        "image/vnd.djvu"
+      ],
+      "zeb.3ds": [
+        "image/x-3ds",
+        "application/x-nintendo-3ds-rom"
+      ],
+      "Animated_PNG_example_bouncing_beach_ball.png": [
+        "image/apng",
+        "image/png"
+      ],
+      "dcraw_sample.sti": [
+        "image/x-sinar-sti",
+        "application/vnd.sun.xml.impress.template"
+      ],
+      "so3.smf": [
+        "application/x-starmath",
+        "application/vnd.stardivision.math"
+      ],
+      "so3.sdw": [
+        "application/x-starwriter",
+        "application/vnd.stardivision.writer"
+      ],
+      "so3.sdc": [
+        "application/x-starcalc",
+        "application/vnd.stardivision.calc"
+      ],
+      "so3.sdd": [
+        "application/x-starimpress",
+        "application/vnd.stardivision.impress"
+      ],
+      "so3.sds": [
+        "application/x-starchart",
+        "application/vnd.stardivision.chart"
+      ],
+      "so4.sdw": [
+        "application/x-starwriter",
+        "application/vnd.stardivision.writer"
+      ],
+      "so4.sgl": [
+        "application/x-starwriter-global",
+        "application/vnd.stardivision.writer-global"
+      ],
+      "so4.sdc": [
+        "application/x-starcalc",
+        "application/vnd.stardivision.calc"
+      ],
+      "so4.sdd": [
+        "application/x-starimpress",
+        "application/vnd.stardivision.impress"
+      ],
+      "so4.sds": [
+        "application/x-starchart",
+        "application/vnd.stardivision.chart"
+      ],
+      "so4.smf": [
+        "application/x-starmath",
+        "application/vnd.stardivision.math"
+      ],
+      "so4.smd": [
+        "application/x-starmail",
+        "application/x-genesis-rom-smd"
+      ],
+      "so5.sdp": [
+        "application/vnd.stardivision.impress-packed",
+        "application/sdp"
+      ],
+      "blank.lrf": [
+        "application/x-sony-bbeb",
+        "video/mp4"
+      ],
+      "aportis.pdb": [
+        "application/x-aportisdoc",
+        "chemical/x-pdb"
+      ],
+      "sqlite3.kexi": [
+        "application/x-kexiproject-sqlite3",
+        "application/x-kexiproject-sqlite2"
+      ],
+      "feed2": [
+        "application/rss+xml",
+        "application/xml"
+      ],
+      "subtitle.smi": [
+        "application/x-sami",
+        "application/smil+xml"
+      ],
+      "subtitle-mpsub.sub": [
+        "text/x-mpsub",
+        "text/x-microdvd"
+      ],
+      "subtitle-subviewer.sub": [
+        "text/x-subviewer",
+        "text/x-microdvd"
+      ],
+      "live-streaming.m3u": [
+        "application/vnd.apple.mpegurl",
+        "audio/x-mpegurl"
+      ],
+      "all_w.m3u8": [
+        "application/vnd.apple.mpegurl",
+        "audio/x-mpegurl"
+      ],
+      "helloworld.vb": [
+        "text/x-vb",
+        "application/x-virtual-boy-rom"
+      ],
+      "calc.sct": [
+        "text/scriptlet",
+        "image/x-sct"
+      ],
+      "javascript-without-extension": [
+        "text/javascript",
+        "text/plain"
+      ],
+      "UserAccount.ts": [
+        "application/typescript",
+        "text/vnd.trolltech.linguist"
+      ],
+      "schema.json": [
+        "application/schema+json",
+        "application/json"
+      ],
+      "test.dot": [
+        "text/vnd.graphviz",
+        "application/msword-template"
+      ],
+      "test-vpn.pcf": [
+        "application/x-cisco-vpn-settings",
+        "application/x-font-pcf"
+      ],
+      "mysum.m": [
+        "text/x-matlab",
+        "text/x-objcsrc"
+      ],
+      "isdir.m": [
+        "text/x-matlab",
+        "text/x-objcsrc"
+      ],
+      "test.mo": [
+        "text/x-modelica",
+        "application/x-gettext-translation"
+      ],
+      "simple-troff.mm": [
+        "text/x-troff-mm",
+        "text/x-objc++src"
+      ],
+      "todo.txt": [
+        "text/x-todo-txt",
+        "text/plain"
+      ],
+      "test2.py": [
+        "text/x-python2",
+        "text/x-python"
+      ],
+      "test3.py": [
+        "text/x-python3",
+        "text/x-python"
+      ],
+      "gtk-builder.ui": [
+        "application/x-gtk-builder",
+        "application/x-designer"
+      ],
+      "pom.xml": [
+        "text/x-maven+xml",
+        "application/xml"
+      ],
+      "settings.xml": [
+        "text/x-maven+xml",
+        "application/xml"
+      ],
+      "test_apple_systemprofiler.spx": [
+        "application/x-apple-systemprofiler+xml",
+        "audio/x-speex+ogg"
+      ],
+      "shared-mime-info-doc-2.4-r1.apk": [
+        "application/x-alpine-package-keeper-package",
+        "application/vnd.android.package-archive"
+      ],
+      "settopbox.ts": [
+        "video/mp2t",
+        "text/vnd.trolltech.linguist"
+      ],
+      "test.ts": [
+        "video/mp2t",
+        "text/vnd.trolltech.linguist"
+      ],
+      "test-audio.dsp": [
+        "audio/x-dsp",
+        "text/x-ms-visualstudio.project"
+      ],
+      "disk.img": [
+        "application/vnd.efi.img",
+        "application/x-zerosize"
+      ],
+      "disk.raw-disk-image": [
+        "application/vnd.efi.img",
+        "application/x-zerosize"
+      ],
+      "disk.gpt": [
+        "application/vnd.efi.img",
+        "application/octet-stream"
+      ],
+      "Leafpad-0.8.17-x86_64.AppImage": [
+        "application/x-iso9660-appimage",
+        "application/x-executable"
+      ],
+      "Leafpad-0.8.18.1.glibc2.4-x86_64.AppImage": [
+        "application/vnd.appimage",
+        "application/x-executable"
+      ],
+      "commodore-cartridge-c64-header.crt": [
+        "application/x-commodore-crt",
+        "application/pkix-cert"
+      ],
+      "spectrum-tape-hello.tap": [
+        "application/x-spectrum-tap",
+        "application/x-commodore-tape"
+      ],
+      "spectrum-ditaktik-disk-header.d80": [
+        "application/x-spectrum-d80",
+        "application/x-commodore-d80-disk"
+      ],
+      "sega-binfmt-1-genesis.bin": [
+        "application/x-genesis-rom",
+        "application/octet-stream"
+      ],
+      "sega-binfmt-4-ssf.md": [
+        "application/x-genesis-rom",
+        "text/markdown"
+      ],
+      "sega-binfmt-5-megadrive-underscores.bin": [
+        "application/x-genesis-rom",
+        "application/octet-stream"
+      ],
+      "sega-binfmt-7-segapico.bin": [
+        "application/x-sega-pico-rom",
+        "application/octet-stream"
+      ],
+      "sega-binfmt-8-segacd.iso": [
+        "application/x-sega-cd-rom",
+        "application/vnd.efi.iso"
+      ],
+      "saturn-test.bin": [
+        "application/x-saturn-rom",
+        "application/octet-stream"
+      ],
+      "gamecube.rvz": [
+        "application/x-gamecube-rom",
+        "application/x-wii-rom"
+      ],
+      "gamecube.wia": [
+        "application/x-gamecube-rom",
+        "application/x-wii-rom"
+      ],
+      "wii.wad": [
+        "application/x-wii-wad",
+        "application/x-doom-wad"
+      ],
+      "helloworld.p8": [
+        "application/x-pico8-source",
+        "application/pkcs8"
+      ],
+      "testcase.is-really-a-pdf": [
+        "application/pdf",
+        "application/octet-stream"
+      ],
+      "pdf-not-matlab": [
+        "application/pdf",
+        "text/x-tex"
+      ],
+      "Makefile": [
+        "text/x-makefile",
+        "text/plain"
+      ],
+      "meson.build": [
+        "text/x-meson",
+        "text/plain"
+      ],
+      "meson_options.txt": [
+        "text/x-meson",
+        "text/plain"
+      ],
+      "meson.options": [
+        "text/x-meson",
+        "text/plain"
+      ],
+      "test.p12": [
+        "application/pkcs12",
+        "application/x-pkcs12"
+      ],
+      "test-ca.crt": [
+        "application/x-x509-ca-cert",
+        "application/pkix-cert"
+      ],
+      "test-trusted.crt": [
+        "application/x-x509-ca-cert",
+        "application/pkix-cert"
+      ],
+      "core": [
+        "application/x-core",
+        "application/x-zerosize"
+      ],
+      "test.pot": [
+        "text/x-gettext-translation-template",
+        "application/vnd.ms-powerpoint"
+      ],
+      "ls": [
+        "application/x-executable",
+        "application/x-pie-executable"
+      ],
+      "appimage-demo-qt5-latest-x86_64.AppImage": [
+        "application/vnd.appimage",
+        "application/x-executable"
+      ],
+      "helloworld-dos4g.exe": [
+        "application/x-lx-executable",
+        "application/x-msdownload"
+      ],
+      "helloworld-win16.exe": [
+        "application/x-ms-ne-executable",
+        "application/x-msdownload"
+      ],
+      "helloworld-win32.exe": [
+        "application/vnd.microsoft.portable-executable",
+        "application/x-msdownload"
+      ],
+      "empty.pdb": [
+        "application/x-ms-pdb",
+        "chemical/x-pdb"
+      ],
+      "COPYING-encrypted.asc": [
+        "application/pgp-encrypted",
+        "text/plain"
+      ],
+      "COPYING.asc": [
+        "application/pgp-signature",
+        "text/plain"
+      ],
+      "test-public-key.asc": [
+        "application/pgp-keys",
+        "text/plain"
+      ],
+      "test-secret-key.asc": [
+        "application/pgp-keys",
+        "text/plain"
+      ],
+      "test-secret.key": [
+        "application/pgp-keys",
+        "application/vnd.apple.keynote"
+      ],
+      "SConstruct": [
+        "text/x-scons",
+        "text/plain"
+      ],
+      "SConscript": [
+        "text/x-scons",
+        "text/plain"
+      ],
+      "cplusplusfile.C": [
+        "text/x-c++src",
+        "application/x-zerosize"
+      ],
+      "cfile.c": [
+        "text/x-csrc",
+        "application/x-zerosize"
+      ],
+      "common-lisp.asd": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "common-lisp.fasl": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "common-lisp.lisp": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "common-lisp.ros": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "systemd.service": [
+        "text/x-systemd-unit",
+        "text/x-dbus-service"
+      ],
+      "test.obj": [
+        "model/obj",
+        "application/x-coff"
+      ],
+      "disk.vhd": [
+        "application/x-vhd-disk",
+        "text/x-vhdl"
+      ],
+      "project.godot": [
+        "application/x-godot-project",
+        "text/plain"
+      ],
+      "devicetree1.dts": [
+        "text/x-devicetree-source",
+        "audio/vnd.dts"
+      ],
+      "devicetree2.dts": [
+        "text/x-devicetree-source",
+        "audio/vnd.dts"
+      ],
+      "data.mdb": [
+        "application/x-lmdb",
+        "application/vnd.ms-access"
+      ],
+      "awk-prog-nawk.awk": [
+        "text/x-nawk",
+        "text/x-awk"
+      ],
+      "awk-prog-gawk.awk": [
+        "text/x-gawk",
+        "text/x-awk"
+      ],
+      "id_ecdsa.pub": [
+        "text/x-ssh-public-key",
+        "application/vnd.ms-publisher"
+      ],
+      "id_ed25519.pub": [
+        "text/x-ssh-public-key",
+        "application/vnd.ms-publisher"
+      ],
+      "id_rsa.pub": [
+        "text/x-ssh-public-key",
+        "application/vnd.ms-publisher"
+      ],
+      "pcb-gerber.gbr": [
+        "application/vnd.gerber",
+        "image/x-gimp-gbr"
+      ],
+      "pcb-gerber.gts": [
+        "application/vnd.gerber",
+        "text/plain"
+      ],
+      "pcb-gerber-CommentNoExt": [
+        "application/vnd.gerber",
+        "text/plain"
+      ],
+      "pcb-gerber-FSLANoExt": [
+        "application/vnd.gerber",
+        "text/x-tex"
+      ],
+      "pcb-gerber-G75NoExt": [
+        "application/vnd.gerber",
+        "text/plain"
+      ],
+      "pcb-gerber-MONoExt": [
+        "application/vnd.gerber",
+        "text/x-tex"
+      ],
+      "pcb-gerber-TFNoExt": [
+        "application/vnd.gerber",
+        "text/x-tex"
+      ]
+    }
+  },
+  "mime_after": {
+    "total": 823,
+    "passed": 745,
+    "errors": {
+      "zeb.3ds": [
+        "image/x-3ds",
+        "application/x-nintendo-3ds-rom"
+      ],
+      "dcraw_sample.sti": [
+        "image/x-sinar-sti",
+        "application/vnd.sun.xml.impress.template"
+      ],
+      "so3.smf": [
+        "application/x-starmath",
+        "application/vnd.stardivision.math"
+      ],
+      "so3.sdw": [
+        "application/x-starwriter",
+        "application/vnd.stardivision.writer"
+      ],
+      "so3.sdc": [
+        "application/x-starcalc",
+        "application/vnd.stardivision.calc"
+      ],
+      "so3.sdd": [
+        "application/x-starimpress",
+        "application/vnd.stardivision.impress"
+      ],
+      "so3.sds": [
+        "application/x-starchart",
+        "application/vnd.stardivision.chart"
+      ],
+      "so4.sdw": [
+        "application/x-starwriter",
+        "application/vnd.stardivision.writer"
+      ],
+      "so4.sgl": [
+        "application/x-starwriter-global",
+        "application/vnd.stardivision.writer-global"
+      ],
+      "so4.sdc": [
+        "application/x-starcalc",
+        "application/vnd.stardivision.calc"
+      ],
+      "so4.sdd": [
+        "application/x-starimpress",
+        "application/vnd.stardivision.impress"
+      ],
+      "so4.sds": [
+        "application/x-starchart",
+        "application/vnd.stardivision.chart"
+      ],
+      "so4.smf": [
+        "application/x-starmath",
+        "application/vnd.stardivision.math"
+      ],
+      "so4.smd": [
+        "application/x-starmail",
+        "application/x-genesis-rom-smd"
+      ],
+      "so5.sdp": [
+        "application/vnd.stardivision.impress-packed",
+        "application/sdp"
+      ],
+      "blank.lrf": [
+        "application/x-sony-bbeb",
+        "video/mp4"
+      ],
+      "aportis.pdb": [
+        "application/x-aportisdoc",
+        "chemical/x-pdb"
+      ],
+      "sqlite3.kexi": [
+        "application/x-kexiproject-sqlite3",
+        "application/x-kexiproject-sqlite2"
+      ],
+      "subtitle.smi": [
+        "application/x-sami",
+        "application/smil+xml"
+      ],
+      "subtitle-mpsub.sub": [
+        "text/x-mpsub",
+        "text/x-microdvd"
+      ],
+      "subtitle-subviewer.sub": [
+        "text/x-subviewer",
+        "text/x-microdvd"
+      ],
+      "live-streaming.m3u": [
+        "application/vnd.apple.mpegurl",
+        "audio/x-mpegurl"
+      ],
+      "all_w.m3u8": [
+        "application/vnd.apple.mpegurl",
+        "audio/x-mpegurl"
+      ],
+      "helloworld.vb": [
+        "text/x-vb",
+        "application/x-virtual-boy-rom"
+      ],
+      "calc.sct": [
+        "text/scriptlet",
+        "image/x-sct"
+      ],
+      "UserAccount.ts": [
+        "application/typescript",
+        "text/vnd.trolltech.linguist"
+      ],
+      "test.dot": [
+        "text/vnd.graphviz",
+        "application/msword-template"
+      ],
+      "test-vpn.pcf": [
+        "application/x-cisco-vpn-settings",
+        "application/x-font-pcf"
+      ],
+      "mysum.m": [
+        "text/x-matlab",
+        "text/x-objcsrc"
+      ],
+      "isdir.m": [
+        "text/x-matlab",
+        "text/x-objcsrc"
+      ],
+      "test.mo": [
+        "text/x-modelica",
+        "application/x-gettext-translation"
+      ],
+      "simple-troff.mm": [
+        "text/x-troff-mm",
+        "text/x-objc++src"
+      ],
+      "gtk-builder.ui": [
+        "application/x-gtk-builder",
+        "application/x-designer"
+      ],
+      "test_apple_systemprofiler.spx": [
+        "application/x-apple-systemprofiler+xml",
+        "audio/x-speex+ogg"
+      ],
+      "shared-mime-info-doc-2.4-r1.apk": [
+        "application/x-alpine-package-keeper-package",
+        "application/vnd.android.package-archive"
+      ],
+      "settopbox.ts": [
+        "video/mp2t",
+        "text/vnd.trolltech.linguist"
+      ],
+      "test.ts": [
+        "video/mp2t",
+        "text/vnd.trolltech.linguist"
+      ],
+      "test-audio.dsp": [
+        "audio/x-dsp",
+        "text/x-ms-visualstudio.project"
+      ],
+      "disk.img": [
+        "application/vnd.efi.img",
+        "application/x-zerosize"
+      ],
+      "disk.raw-disk-image": [
+        "application/vnd.efi.img",
+        "application/x-zerosize"
+      ],
+      "Leafpad-0.8.17-x86_64.AppImage": [
+        "application/x-iso9660-appimage",
+        "application/x-executable"
+      ],
+      "Leafpad-0.8.18.1.glibc2.4-x86_64.AppImage": [
+        "application/vnd.appimage",
+        "application/x-executable"
+      ],
+      "commodore-cartridge-c64-header.crt": [
+        "application/x-commodore-crt",
+        "application/pkix-cert"
+      ],
+      "spectrum-tape-hello.tap": [
+        "application/x-spectrum-tap",
+        "application/x-commodore-tape"
+      ],
+      "spectrum-ditaktik-disk-header.d80": [
+        "application/x-spectrum-d80",
+        "application/x-commodore-d80-disk"
+      ],
+      "sega-binfmt-4-ssf.md": [
+        "application/x-genesis-rom",
+        "text/markdown"
+      ],
+      "sega-binfmt-8-segacd.iso": [
+        "application/x-sega-cd-rom",
+        "application/vnd.efi.iso"
+      ],
+      "gamecube.rvz": [
+        "application/x-gamecube-rom",
+        "application/x-wii-rom"
+      ],
+      "gamecube.wia": [
+        "application/x-gamecube-rom",
+        "application/x-wii-rom"
+      ],
+      "wii.wad": [
+        "application/x-wii-wad",
+        "application/x-doom-wad"
+      ],
+      "helloworld.p8": [
+        "application/x-pico8-source",
+        "application/pkcs8"
+      ],
+      "test.p12": [
+        "application/pkcs12",
+        "application/x-pkcs12"
+      ],
+      "core": [
+        "application/x-core",
+        "application/x-zerosize"
+      ],
+      "test.pot": [
+        "text/x-gettext-translation-template",
+        "application/vnd.ms-powerpoint"
+      ],
+      "ls": [
+        "application/x-executable",
+        "application/x-pie-executable"
+      ],
+      "appimage-demo-qt5-latest-x86_64.AppImage": [
+        "application/vnd.appimage",
+        "application/x-executable"
+      ],
+      "empty.pdb": [
+        "application/x-ms-pdb",
+        "chemical/x-pdb"
+      ],
+      "COPYING-encrypted.asc": [
+        "application/pgp-encrypted",
+        "text/plain"
+      ],
+      "COPYING.asc": [
+        "application/pgp-signature",
+        "text/plain"
+      ],
+      "test-public-key.asc": [
+        "application/pgp-keys",
+        "text/plain"
+      ],
+      "test-secret-key.asc": [
+        "application/pgp-keys",
+        "text/plain"
+      ],
+      "test-secret.key": [
+        "application/pgp-keys",
+        "application/vnd.apple.keynote"
+      ],
+      "cplusplusfile.C": [
+        "text/x-c++src",
+        "application/x-zerosize"
+      ],
+      "cfile.c": [
+        "text/x-csrc",
+        "application/x-zerosize"
+      ],
+      "common-lisp.asd": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "common-lisp.fasl": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "common-lisp.lisp": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "common-lisp.ros": [
+        "text/x-common-lisp",
+        "application/x-zerosize"
+      ],
+      "systemd.service": [
+        "text/x-systemd-unit",
+        "text/x-dbus-service"
+      ],
+      "test.obj": [
+        "model/obj",
+        "application/x-coff"
+      ],
+      "disk.vhd": [
+        "application/x-vhd-disk",
+        "text/x-vhdl"
+      ],
+      "devicetree1.dts": [
+        "text/x-devicetree-source",
+        "audio/vnd.dts"
+      ],
+      "devicetree2.dts": [
+        "text/x-devicetree-source",
+        "audio/vnd.dts"
+      ],
+      "data.mdb": [
+        "application/x-lmdb",
+        "application/vnd.ms-access"
+      ],
+      "id_ecdsa.pub": [
+        "text/x-ssh-public-key",
+        "application/vnd.ms-publisher"
+      ],
+      "id_ed25519.pub": [
+        "text/x-ssh-public-key",
+        "application/vnd.ms-publisher"
+      ],
+      "id_rsa.pub": [
+        "text/x-ssh-public-key",
+        "application/vnd.ms-publisher"
+      ],
+      "pcb-gerber.gbr": [
+        "application/vnd.gerber",
+        "image/x-gimp-gbr"
+      ]
+    }
+  },
+  "final_comparison": {
+    "sha256": {
+      "before": "047368e965a8ef3ca1ec598fdca4accd502e60327f1250ec7ef9676e5f9b21c1",
+      "after": "0f207ef41b8c63f8aa277275221653a1153b0cea402cd15d9ee4ab45bfa606a8"
+    },
+    "pairs": [
+      {
+        "before": [
+          {
+            "final_kib": 309844,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 651.294175,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 306088,
+            "scroll_ms": 0,
+            "swap_ms": 594.819863,
+            "tab_ms": 21.379368,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 574036,
+            "frames": 658,
+            "high": 65803,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 14.25,
+            "peak_sample_kib": 574036,
+            "ready_ms": 1203.705602,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 512500,
+            "scroll_ms": 5002.141302,
+            "swap_ms": 626.726414,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "after": [
+          {
+            "final_kib": 311352,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 655.718969,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 307336,
+            "scroll_ms": 0,
+            "swap_ms": 597.784193,
+            "tab_ms": 27.563229,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 530696,
+            "frames": 668,
+            "high": 66803,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 15.28,
+            "peak_sample_kib": 530696,
+            "ready_ms": 1079.326933,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 474824,
+            "scroll_ms": 5003.358782,
+            "swap_ms": 606.99688,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      },
+      {
+        "after": [
+          {
+            "final_kib": 310936,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 686.339554,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 307196,
+            "scroll_ms": 0,
+            "swap_ms": 626.723158,
+            "tab_ms": 22.719109,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 527652,
+            "frames": 670,
+            "high": 67003,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 13,
+            "peak_sample_kib": 527652,
+            "ready_ms": 1060.674123,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 474284,
+            "scroll_ms": 5001.715576,
+            "swap_ms": 603.689697,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "before": [
+          {
+            "final_kib": 309664,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 675.249551,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 305992,
+            "scroll_ms": 0,
+            "swap_ms": 612.256189,
+            "tab_ms": 22.519056,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 560960,
+            "frames": 664,
+            "high": 66403,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 15.2,
+            "peak_sample_kib": 560960,
+            "ready_ms": 1192.85966,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 500124,
+            "scroll_ms": 5003.604997,
+            "swap_ms": 622.678175,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      },
+      {
+        "before": [
+          {
+            "final_kib": 310420,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 691.466275,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 306824,
+            "scroll_ms": 0,
+            "swap_ms": 626.093867,
+            "tab_ms": 19.359501,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 572416,
+            "frames": 668,
+            "high": 66803,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 14.18,
+            "peak_sample_kib": 572416,
+            "ready_ms": 1187.830065,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 507564,
+            "scroll_ms": 5003.327486,
+            "swap_ms": 612.152859,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "after": [
+          {
+            "final_kib": 309868,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 719.78102,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 305948,
+            "scroll_ms": 0,
+            "swap_ms": 653.045297,
+            "tab_ms": 23.697925,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 519972,
+            "frames": 668,
+            "high": 66803,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 14.39,
+            "peak_sample_kib": 519972,
+            "ready_ms": 1034.984665,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 463640,
+            "scroll_ms": 5002.706048,
+            "swap_ms": 604.03325,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      },
+      {
+        "after": [
+          {
+            "final_kib": 310004,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 645.941363,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 306316,
+            "scroll_ms": 0,
+            "swap_ms": 589.807663,
+            "tab_ms": 22.338887,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 526048,
+            "frames": 657,
+            "high": 65703,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 13.66,
+            "peak_sample_kib": 526048,
+            "ready_ms": 1019.037488,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 470984,
+            "scroll_ms": 5004.891009,
+            "swap_ms": 594.246994,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ],
+        "before": [
+          {
+            "final_kib": 311112,
+            "frames": 0,
+            "high": -1,
+            "low": 2147483647,
+            "navigation": false,
+            "p99_ms": 0,
+            "peak_sample_kib": 0,
+            "ready_ms": 725.902393,
+            "recycled": false,
+            "rows": 0,
+            "rss_kib": 307232,
+            "scroll_ms": 0,
+            "swap_ms": 664.793762,
+            "tab_ms": 23.906913,
+            "warm_kib": 0
+          },
+          {
+            "final_kib": 557740,
+            "frames": 673,
+            "high": 67303,
+            "low": 0,
+            "navigation": false,
+            "p99_ms": 13.71,
+            "peak_sample_kib": 557740,
+            "ready_ms": 1158.963453,
+            "recycled": true,
+            "rows": 100000,
+            "rss_kib": 504336,
+            "scroll_ms": 5004.92291,
+            "swap_ms": 597.998197,
+            "tab_ms": 0,
+            "warm_kib": 0
+          }
+        ]
+      }
+    ],
+    "saved_kib": [
+      38924,
+      27044,
+      43048,
+      32436
+    ],
+    "median_saved_kib": 35680.0
+  },
+  "full": {
+    "profile": "offscreen-software",
+    "quick": false,
+    "samples": [
+      {
+        "final_kib": 309104,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 692.478769,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 305464,
+        "scroll_ms": 0,
+        "swap_ms": 630.468143,
+        "tab_ms": 22.666852,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311260,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 661.181906,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307204,
+        "scroll_ms": 0,
+        "swap_ms": 603.550695,
+        "tab_ms": 19.855601,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310308,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 637.076818,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306748,
+        "scroll_ms": 0,
+        "swap_ms": 582.83969,
+        "tab_ms": 21.314943,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310352,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 704.269032,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306640,
+        "scroll_ms": 0,
+        "swap_ms": 646.254341,
+        "tab_ms": 22.096511,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310008,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 687.041323,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306332,
+        "scroll_ms": 0,
+        "swap_ms": 628.356337,
+        "tab_ms": 24.86023,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 308636,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 640.340052,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306708,
+        "scroll_ms": 0,
+        "swap_ms": 582.262519,
+        "tab_ms": 18.529572,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310696,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 667.845936,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306976,
+        "scroll_ms": 0,
+        "swap_ms": 613.626967,
+        "tab_ms": 22.757985,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 309772,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 676.589642,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306064,
+        "scroll_ms": 0,
+        "swap_ms": 617.517456,
+        "tab_ms": 23.304797,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310688,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 682.72087,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307044,
+        "scroll_ms": 0,
+        "swap_ms": 626.313752,
+        "tab_ms": 21.11565,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310828,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 642.58523,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307160,
+        "scroll_ms": 0,
+        "swap_ms": 585.869935,
+        "tab_ms": 23.834289,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 312060,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 641.256386,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 308112,
+        "scroll_ms": 0,
+        "swap_ms": 585.724697,
+        "tab_ms": 22.318656,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310536,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 660.674665,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306808,
+        "scroll_ms": 0,
+        "swap_ms": 603.377217,
+        "tab_ms": 21.792905,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311216,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 680.41238,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307460,
+        "scroll_ms": 0,
+        "swap_ms": 622.873125,
+        "tab_ms": 20.092428,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311796,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 656.426981,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 308036,
+        "scroll_ms": 0,
+        "swap_ms": 598.844545,
+        "tab_ms": 21.281094,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311988,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 649.257799,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 308296,
+        "scroll_ms": 0,
+        "swap_ms": 588.653327,
+        "tab_ms": 22.845648,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310252,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 673.478223,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306676,
+        "scroll_ms": 0,
+        "swap_ms": 614.425265,
+        "tab_ms": 22.122902,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310840,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 672.082548,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306892,
+        "scroll_ms": 0,
+        "swap_ms": 612.357834,
+        "tab_ms": 23.949703,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310760,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 641.538266,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307000,
+        "scroll_ms": 0,
+        "swap_ms": 587.071977,
+        "tab_ms": 21.445358,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311180,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 669.814187,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307480,
+        "scroll_ms": 0,
+        "swap_ms": 611.706388,
+        "tab_ms": 21.846897,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 309972,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 667.971142,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306044,
+        "scroll_ms": 0,
+        "swap_ms": 609.479254,
+        "tab_ms": 24.329322,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311488,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 652.781046,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307792,
+        "scroll_ms": 0,
+        "swap_ms": 596.558047,
+        "tab_ms": 21.381537,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311488,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 643.15335,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307728,
+        "scroll_ms": 0,
+        "swap_ms": 585.502089,
+        "tab_ms": 23.480773,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311268,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 650.391973,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307352,
+        "scroll_ms": 0,
+        "swap_ms": 596.009793,
+        "tab_ms": 25.701952,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 309380,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 692.684752,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 305692,
+        "scroll_ms": 0,
+        "swap_ms": 633.450846,
+        "tab_ms": 23.712359,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311100,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 667.66444,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307160,
+        "scroll_ms": 0,
+        "swap_ms": 609.843485,
+        "tab_ms": 21.857439,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 309900,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 675.394825,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 305960,
+        "scroll_ms": 0,
+        "swap_ms": 615.545784,
+        "tab_ms": 22.442321,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310544,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 661.70893,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306824,
+        "scroll_ms": 0,
+        "swap_ms": 606.231195,
+        "tab_ms": 20.605182,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310692,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 676.717333,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306872,
+        "scroll_ms": 0,
+        "swap_ms": 617.226669,
+        "tab_ms": 20.780385,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 310704,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 656.547385,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 306688,
+        "scroll_ms": 0,
+        "swap_ms": 597.042751,
+        "tab_ms": 20.98815,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 311288,
+        "frames": 0,
+        "high": -1,
+        "low": 2147483647,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 661.196603,
+        "recycled": false,
+        "rows": 0,
+        "rss_kib": 307720,
+        "scroll_ms": 0,
+        "swap_ms": 602.171089,
+        "tab_ms": 19.15501,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 340372,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 717.256083,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 333392,
+        "scroll_ms": 0,
+        "swap_ms": 589.824294,
+        "tab_ms": 92.367919,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 333112,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 669.885138,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 308140,
+        "scroll_ms": 0,
+        "swap_ms": 611.094186,
+        "tab_ms": 104.453635,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338912,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 737.969699,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331960,
+        "scroll_ms": 0,
+        "swap_ms": 620.815294,
+        "tab_ms": 97.795209,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 334012,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 664.998821,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306184,
+        "scroll_ms": 0,
+        "swap_ms": 607.477166,
+        "tab_ms": 101.897491,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338984,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 752.431809,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 332068,
+        "scroll_ms": 0,
+        "swap_ms": 619.638088,
+        "tab_ms": 93.252861,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 329956,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 670.984914,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 305928,
+        "scroll_ms": 0,
+        "swap_ms": 610.725197,
+        "tab_ms": 103.661901,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 334424,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 759.144589,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 327972,
+        "scroll_ms": 0,
+        "swap_ms": 617.429429,
+        "tab_ms": 87.562478,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 329984,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 666.883594,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 305516,
+        "scroll_ms": 0,
+        "swap_ms": 609.863178,
+        "tab_ms": 104.43762,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338796,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 777.794522,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331600,
+        "scroll_ms": 0,
+        "swap_ms": 640.256942,
+        "tab_ms": 96.782092,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330960,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 682.280375,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307384,
+        "scroll_ms": 0,
+        "swap_ms": 620.630276,
+        "tab_ms": 103.058801,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 336420,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 776.674331,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330096,
+        "scroll_ms": 0,
+        "swap_ms": 601.367046,
+        "tab_ms": 89.964603,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330760,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 661.156391,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306652,
+        "scroll_ms": 0,
+        "swap_ms": 603.914459,
+        "tab_ms": 105.238221,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338492,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 745.955127,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 332176,
+        "scroll_ms": 0,
+        "swap_ms": 611.968022,
+        "tab_ms": 98.128395,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 328976,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 647.424349,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306244,
+        "scroll_ms": 0,
+        "swap_ms": 589.166753,
+        "tab_ms": 103.156277,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 335168,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 695.609308,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 329592,
+        "scroll_ms": 0,
+        "swap_ms": 583.882681,
+        "tab_ms": 100.679033,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332880,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 680.727384,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 308196,
+        "scroll_ms": 0,
+        "swap_ms": 623.629303,
+        "tab_ms": 81.912899,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 335624,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 736.109423,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330012,
+        "scroll_ms": 0,
+        "swap_ms": 601.908748,
+        "tab_ms": 92.287939,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330796,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 657.722246,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306744,
+        "scroll_ms": 0,
+        "swap_ms": 598.385354,
+        "tab_ms": 83.462215,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 336052,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 731.952272,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330612,
+        "scroll_ms": 0,
+        "swap_ms": 594.627395,
+        "tab_ms": 96.707419,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 331884,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 650.443485,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307964,
+        "scroll_ms": 0,
+        "swap_ms": 593.914754,
+        "tab_ms": 99.823068,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 336584,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 723.967857,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 329720,
+        "scroll_ms": 0,
+        "swap_ms": 610.028486,
+        "tab_ms": 93.821727,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332968,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 645.454295,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 305908,
+        "scroll_ms": 0,
+        "swap_ms": 585.13628,
+        "tab_ms": 103.390108,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 337440,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 738.867879,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331304,
+        "scroll_ms": 0,
+        "swap_ms": 605.949596,
+        "tab_ms": 92.657642,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330924,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 680.993324,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306644,
+        "scroll_ms": 0,
+        "swap_ms": 621.281611,
+        "tab_ms": 102.892379,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 336636,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 778.651643,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330292,
+        "scroll_ms": 0,
+        "swap_ms": 647.738072,
+        "tab_ms": 97.249305,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332852,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 680.637836,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307024,
+        "scroll_ms": 0,
+        "swap_ms": 619.658245,
+        "tab_ms": 101.693934,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 339568,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 733.76479,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331732,
+        "scroll_ms": 0,
+        "swap_ms": 616.505329,
+        "tab_ms": 93.278639,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 331124,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 661.623966,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307024,
+        "scroll_ms": 0,
+        "swap_ms": 601.86315,
+        "tab_ms": 79.100935,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338516,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 746.493183,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330592,
+        "scroll_ms": 0,
+        "swap_ms": 614.303429,
+        "tab_ms": 79.685288,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330324,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 663.038197,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307172,
+        "scroll_ms": 0,
+        "swap_ms": 602.523003,
+        "tab_ms": 101.238127,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 336864,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 706.738802,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330904,
+        "scroll_ms": 0,
+        "swap_ms": 597.040545,
+        "tab_ms": 93.375484,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 333520,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 685.23745,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 308028,
+        "scroll_ms": 0,
+        "swap_ms": 623.425177,
+        "tab_ms": 108.447719,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 339736,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 727.396251,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 333484,
+        "scroll_ms": 0,
+        "swap_ms": 609.943421,
+        "tab_ms": 77.571734,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330968,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 662.928105,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306756,
+        "scroll_ms": 0,
+        "swap_ms": 604.920365,
+        "tab_ms": 81.269407,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338280,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 747.364177,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330876,
+        "scroll_ms": 0,
+        "swap_ms": 609.053842,
+        "tab_ms": 95.010443,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332056,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 677.064401,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306800,
+        "scroll_ms": 0,
+        "swap_ms": 618.096169,
+        "tab_ms": 103.738687,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 336660,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 748.942045,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331584,
+        "scroll_ms": 0,
+        "swap_ms": 614.232477,
+        "tab_ms": 93.002069,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332892,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 681.226393,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307684,
+        "scroll_ms": 0,
+        "swap_ms": 622.856974,
+        "tab_ms": 103.668647,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 337212,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 759.059862,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 329992,
+        "scroll_ms": 0,
+        "swap_ms": 624.024495,
+        "tab_ms": 96.701784,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330068,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 668.523671,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306956,
+        "scroll_ms": 0,
+        "swap_ms": 610.277393,
+        "tab_ms": 101.931621,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338352,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 727.605322,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330904,
+        "scroll_ms": 0,
+        "swap_ms": 595.859386,
+        "tab_ms": 94.886794,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 333124,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 691.324069,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307768,
+        "scroll_ms": 0,
+        "swap_ms": 629.513591,
+        "tab_ms": 84.658267,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338916,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 767.422161,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 333180,
+        "scroll_ms": 0,
+        "swap_ms": 635.214253,
+        "tab_ms": 89.872565,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330720,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 655.314786,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307588,
+        "scroll_ms": 0,
+        "swap_ms": 597.262681,
+        "tab_ms": 98.737673,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 335068,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 744.04716,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330064,
+        "scroll_ms": 0,
+        "swap_ms": 607.064334,
+        "tab_ms": 95.220275,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332096,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 658.904996,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306216,
+        "scroll_ms": 0,
+        "swap_ms": 604.120313,
+        "tab_ms": 78.756487,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 335368,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 733.460766,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331160,
+        "scroll_ms": 0,
+        "swap_ms": 600.1572,
+        "tab_ms": 93.381705,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 333048,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 653.771453,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306524,
+        "scroll_ms": 0,
+        "swap_ms": 596.996834,
+        "tab_ms": 100.325731,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 337708,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 737.889847,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 328680,
+        "scroll_ms": 0,
+        "swap_ms": 603.010233,
+        "tab_ms": 94.253956,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 330308,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 657.284971,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306728,
+        "scroll_ms": 0,
+        "swap_ms": 598.844365,
+        "tab_ms": 80.331556,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338080,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 774.914246,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330592,
+        "scroll_ms": 0,
+        "swap_ms": 642.653418,
+        "tab_ms": 88.671582,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 332376,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 653.859113,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307244,
+        "scroll_ms": 0,
+        "swap_ms": 597.229577,
+        "tab_ms": 81.689287,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 340196,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 735.419143,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 332824,
+        "scroll_ms": 0,
+        "swap_ms": 610.289023,
+        "tab_ms": 87.854736,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 331244,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 654.414185,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307120,
+        "scroll_ms": 0,
+        "swap_ms": 597.93633,
+        "tab_ms": 81.827612,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 338712,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 744.492446,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 331160,
+        "scroll_ms": 0,
+        "swap_ms": 605.581326,
+        "tab_ms": 91.278764,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 328864,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 674.396162,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307148,
+        "scroll_ms": 0,
+        "swap_ms": 611.697758,
+        "tab_ms": 82.287123,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 337580,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 710.20133,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 330744,
+        "scroll_ms": 0,
+        "swap_ms": 594.403066,
+        "tab_ms": 97.354811,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 331772,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 648.746428,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 306732,
+        "scroll_ms": 0,
+        "swap_ms": 591.499406,
+        "tab_ms": 101.530566,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 340800,
+        "frames": 0,
+        "high": 10,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 714.415246,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 332076,
+        "scroll_ms": 0,
+        "swap_ms": 599.933039,
+        "tab_ms": 94.11511,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 331860,
+        "frames": 0,
+        "high": 9,
+        "low": 0,
+        "navigation": true,
+        "p99_ms": 0,
+        "peak_sample_kib": 0,
+        "ready_ms": 679.563609,
+        "recycled": false,
+        "rows": 10000,
+        "rss_kib": 307392,
+        "scroll_ms": 0,
+        "swap_ms": 623.936442,
+        "tab_ms": 106.301344,
+        "warm_kib": 0
+      },
+      {
+        "final_kib": 531688,
+        "frames": 80192,
+        "high": 99999,
+        "low": 0,
+        "navigation": false,
+        "p99_ms": 14.84,
+        "peak_sample_kib": 531688,
+        "ready_ms": 1045.762571,
+        "recycled": true,
+        "rows": 100000,
+        "rss_kib": 478720,
+        "scroll_ms": 600000.437216,
+        "swap_ms": 603.906936,
+        "tab_ms": 0,
+        "warm_kib": 531396
+      }
+    ],
+    "values": {
+      "navigation_ms": 101.61224999999999,
+      "startup_ms": 607.8552245,
+      "interactive_ms": 664.686685,
+      "empty_tab_ms": 21.976975,
+      "large_tab_ms": 93.37859449999999,
+      "rss_delta_kib": 171786.0,
+      "scroll_p99_ms": 14.84
+    },
+    "limits": {
+      "navigation_ms": 100,
+      "startup_ms": 400,
+      "interactive_ms": 400,
+      "empty_tab_ms": 120,
+      "large_tab_ms": 120,
+      "rss_delta_kib": 61440,
+      "scroll_p99_ms": 16.7
+    },
+    "exceeded": [
+      "navigation_ms",
+      "startup_ms",
+      "interactive_ms",
+      "rss_delta_kib"
+    ]
+  }
+}

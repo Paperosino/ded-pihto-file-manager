@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-025",
+  "spec": "| REQ-ENG-025 | `clone()` в горячем пути MUST NOT появляться без замера: комментарий `// PERF:` с номером бенчмарка либо ссылкой на замер в PR. | MUST NOT | клонирование строк/векторов на элемент — главный источник регрессий ([19](19-performance.md) §5) | ревью + бенчмарк горячего пути (`bench-compare.sh`) |",
+  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "criteria": [
+    {
+      "condition": "Стоимость разделяемых описаний",
+      "expected": "Проверить эффект на 100000 строк",
+      "observed": "Четыре положительные разницы RSS. Сравнение версий 0da01a64 и 14babb89 охватывает все изменения кэша совместно.",
+      "verdict": "PASS",
+      "route": "Листинг → проекция строк → сравнение выборок",
+      "check": "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities + script:view-perf",
+      "probes": [
+        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "script:view-perf"
+      ]
+    },
+    {
+      "condition": "Провести аудит остальных горячих путей и замеров clone вне MIME.",
+      "verdict": "NOT RUN",
+      "reason": "Провести аудит остальных горячих путей и замеров clone вне MIME."
+    }
+  ]
+}

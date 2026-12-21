@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-026",
+  "spec": "| REQ-ENG-026 | `String` MUST NOT использоваться там, где достаточно `&str` (параметры) или `SmolStr`/байтового типа (хранение имён). | MUST NOT | аллокация на каждый элемент каталога | ревью + бенчмарк листинга |",
+  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "criteria": [
+    {
+      "condition": "Данные для проверки типа",
+      "expected": "Убрать отладочную строку без потери точности сравнения",
+      "observed": "Для вида, идентичности, размера и времени изменение каждого поля исключает старое наблюдение.",
+      "verdict": "PASS",
+      "route": "Листинг → проекция строк → сравнение выборок",
+      "check": "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities + script:view-perf",
+      "probes": [
+        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "script:view-perf"
+      ]
+    },
+    {
+      "condition": "Не проверены все места хранения имён и параметры строк за пределами проекции.",
+      "verdict": "NOT RUN",
+      "reason": "Не проверены все места хранения имён и параметры строк за пределами проекции."
+    }
+  ]
+}

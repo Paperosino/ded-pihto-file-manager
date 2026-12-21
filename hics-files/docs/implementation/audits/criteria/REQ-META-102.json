@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-META-102",
+  "spec": "| REQ-META-102 | Порядок «glob → magic → sub-class-of» MUST соответствовать §12.2 и MUST быть покрыт golden-тестами на эталонном наборе. | MUST | тест на 500 файлов из `shared-mime-info` test suite |",
+  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "criteria": [
+    {
+      "condition": "Сопоставление диапазонов, альтернатив и точных имён",
+      "expected": "Учитывать позднее совпадение, типизированное уточнение и приоритет литерала",
+      "observed": "Пройдены модульные проверки альтернатив, маски, вложенности и буквальных имён. Исправлено 37 расхождений.",
+      "verdict": "PASS",
+      "route": "Листинг → проекция строк → сравнение выборок",
+      "check": "rust:hics-fm-core:mime::resolve_tests::magic_searches_each_offset_and_requires_one_alternative_at_each_level + rust:hics-fm-core:mime::resolve_tests::literal_names_override_suffixes_and_respect_case_flags + gui:MIME",
+      "probes": [
+        "rust:hics-fm-core:mime::resolve_tests::magic_searches_each_offset_and_requires_one_alternative_at_each_level",
+        "rust:hics-fm-core:mime::resolve_tests::literal_names_override_suffixes_and_respect_case_flags",
+        "gui:MIME"
+      ]
+    },
+    {
+      "condition": "Осталось 78 расхождений из 823 в combined-проверке shared-mime-info 2.5.1. Разделить различия ТЗ и ошибки реализации.",
+      "verdict": "FAIL",
+      "reason": "Осталось 78 расхождений из 823 в combined-проверке shared-mime-info 2.5.1. Разделить различия ТЗ и ошибки реализации."
+    }
+  ]
+}

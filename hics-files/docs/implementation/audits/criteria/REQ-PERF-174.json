@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-174",
   "spec": "| REQ-PERF-174 | RSS на 100 000 записей: ≤60 МиБ сверх базового | MUST | F-09 | `/proc/self/status` после полного листинга |",
-  "build": "a94ff9d5fd79d309855c044ae4194e89da3a1984",
+  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
   "review": "Самопроверка §32. Числа offscreen не сертифицируют эталонный стенд.",
   "criteria": [
     {
       "condition": "VmRSS после заполнения списка",
       "expected": "Сравнение с пустым окном",
-      "observed": "Разница 198790.0 КиБ",
+      "observed": "Разница 171786.0 КиБ",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
