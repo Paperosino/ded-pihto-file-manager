@@ -1239,6 +1239,18 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Could not open a new window.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ óṕéń á ńéŵ ŵíńđóŵ.·········</translation>
+        </message>
+        <message>
+            <source>Open folders in separate windows</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕš íń šéṕáŕáţé ŵíńđóŵš···········</translation>
+        </message>
+        <message>
+            <source>Copy to other panel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ţó óţĥéŕ ṕáńéĺ······</translation>
+        </message>
+        <message>
             <source>Extract beside archive</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ ƀéšíđé áŕĉĥíṽé·······</translation>
         </message>
@@ -6679,6 +6691,10 @@ Details: %2</source>
     </context>
     <context>
         <name>KeyEditor</name>
+        <message>
+            <source>Orthodox</source>
+            <translation>Ĥíĉš Fíĺéš: Óŕţĥóđóẋ··</translation>
+        </message>
         <message>
             <source>Invalid shortcut profile</source>
             <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šĥóŕţĉúţ ṕŕóƒíĺé········</translation>

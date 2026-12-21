@@ -150,7 +150,21 @@ bool ShellBridge::showInTerminal(const QString& directory) {
 }
 bool ShellBridge::openNewWindow(const QString& uri) {
     const QString executable = QCoreApplication::applicationFilePath();
-    return QProcess::startDetached(executable, uri.isEmpty() ? QStringList{} : QStringList{uri});
+    QStringList args{QStringLiteral("--new-window")};
+    if (!uri.isEmpty()) args << uri;
+    return QProcess::startDetached(executable, args);
+}
+
+bool ShellBridge::openSpatialFolder(const QString& uri) {
+    if (uri.isEmpty()) return false;
+    QProcess child;
+    child.setProgram(QCoreApplication::applicationFilePath());
+    child.setArguments({QStringLiteral("--new-window"), QStringLiteral("--spatial"), uri});
+    return child.startDetached();
+}
+
+bool ShellBridge::spatialStartup() const {
+    return QCoreApplication::arguments().contains(QStringLiteral("--spatial"));
 }
 
 // Smoke-only observation of directory reads and direct child opens. Watch failure,

@@ -50,6 +50,8 @@ public:
     explicit ShellBridge(QObject* parent = nullptr) : QObject(parent) {}
     Q_INVOKABLE bool showInTerminal(const QString& directory);
     Q_INVOKABLE bool openNewWindow(const QString& uri);
+    Q_INVOKABLE bool openSpatialFolder(const QString& uri);
+    Q_INVOKABLE bool spatialStartup() const;
 };
 
 /// One published row, as the accessibility bridge exposes it (probe reading only).

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+binary=$(realpath "$1")
+d=$(realpath -m "$2")
+umask 077
+mkdir "$d"
+g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+for mode in orthodox spatial;do
+    base="$d/$mode"
+    mkdir -p "$base"/{home/{A,B,C},run,config,data,cache,state}
+    printf "first data" >"$base/home/A/first"
+    touch "$base/home/B/second" "$base/home/C/third"
+    cd "$base/home"
+    flags=()
+    if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
+    timeout 40 env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
+      XDG_DATA_HOME="$base/data" XDG_STATE_HOME="$base/state" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" \
+      PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+      FIXTURE="$base" "${flags[@]}" dbus-run-session -- env LD_PRELOAD="$d/probe.so" "$binary"
+    if [[ $mode == orthodox ]];then
+        cmp A/first B/first
+    else
+        python3 - "$base" <<'PY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])
+if len({int((p/key).read_text()) for key in "ABC"}) != 3:
+    raise SystemExit("not three independent processes")
+PY
+    fi
+done

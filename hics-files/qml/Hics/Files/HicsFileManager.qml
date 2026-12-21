@@ -1182,6 +1182,7 @@ ApplicationWindow {
             if (window.focusNavigationAllowed) activeFileView.forceActiveFocus()
         }
     }
+    property bool spatialMode: shellBridge.spatialStartup()
     function openInNewWindow() {
         if (window.anyModalOpen || folder.busy || folder.creatingDirectory) return
         const source = activeFileView
@@ -1267,7 +1268,9 @@ ApplicationWindow {
         }
         onDirectoryResolved: uri => {
             if (window.activationDirectoryModel) {
-                if (window.activationView && window.activationView.columnsActive) window.activationView.navigateTo(uri)
+                if (window.spatialMode) {
+                    if (!shellBridge.openSpatialFolder(uri)) window.announceError(qsTr("Could not open a new window."))
+                } else if (window.activationView && window.activationView.columnsActive) window.activationView.navigateTo(uri)
                 else window.activationDirectoryModel.openDirectory(uri)
             }
         }
@@ -1361,7 +1364,7 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
-        onBusyChanged: if (!busy && !error.length) { rememberPrimary(); Qt.callLater(window.persistTabs); refreshVolumeSpace() }
+        onBusyChanged: if (!busy && !error.length) { rememberPrimary(); Qt.callLater(window.persistTabs); if (window.orthodoxLayout && !window.secondaryCreated) Qt.callLater(window.ensureOrthodoxLayout); refreshVolumeSpace() }
         function startInitialListing() {
             if (busy || location.length) return
             const restored = primaryFolderUri()
@@ -1736,6 +1739,14 @@ ApplicationWindow {
                             }
                             objectName: "viewOptionsMenu"
                             title: qsTr("View options")
+                            HicsMenuItem {
+                                objectName: "spatialModeAction"
+                                text: qsTr("Open folders in separate windows")
+                                symbol: "open_in_new"
+                                checkable: true
+                                checked: window.spatialMode
+                                onTriggered: registry.dispatch("spatialMode")
+                            }
                             HicsMenuItem {
                                 objectName: "defaultViewAction"
                                 text: qsTr("Use this view by default")
@@ -3287,6 +3298,8 @@ ApplicationWindow {
             action("addBookmark", qsTranslate("PlacesSidebar", "Add bookmark"), "bookmark_add", ["Ctrl+D"], placesModel.ready && !placesModel.busy ? "" : qsTr("Wait for the folder to finish loading"), () => window.addBookmarkHere()),
             action("undo", qsTranslate("NewFolderEditor", "Undo"), "undo", ["Ctrl+Z"], "", () => batchUndoBar.undo()),
             action("redo", qsTranslate("NewFolderEditor", "Redo"), "redo", ["Ctrl+Shift+Z", "Ctrl+Y"], "", () => batchUndoBar.redo()),
+            action("spatialMode", qsTr("Open folders in separate windows"), "open_in_new", [], "", () => { window.spatialMode = !window.spatialMode }),
+            action("copyOther", qsTr("Copy to other panel"), "file_copy", [], window.otherFileView && activeFileView.selectionCount > 0 && !window.otherFileView.activeDirectoryModel.busy ? busy : unavailable, () => window.sendToOtherPanel()),
             action("split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit()),
             action("filter", qsTr("Filter"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()),
             action("search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => searchDialog.showFor(activeFileView, "")),
@@ -3427,7 +3440,7 @@ ApplicationWindow {
             && !address.inputMethodComposing && !activeFileView.typeAheadComposing
         onActivated: registry.dispatch("palette")
     }
-    readonly property var bindingNames: {"fullscreen": "fullscreen", "help": "help", "palette": "palette.open", "address": "address", "addBookmark": "addBookmark", "split": "split", "filter": "filter", "search": "search", "refresh": "refresh", "places": "places", "sort": "sort", "icons": "icons", "list": "list", "columns": "columns", "tree": "tree", "gallery": "gallery", "openWith": "openWith", "showTerminal": "view.terminal", "batchRename": "batchRename", "rename": "view.rename", "newTab": "newTab", "closeTab": "closeTab", "nextTab": "nextTab", "previousTab": "previousTab", "pattern": "pattern", "focusNext": "focusNext", "focusPrevious": "focusPrevious", "newFile": "view.new_file", "newFolder": "view.new_folder"}
+    readonly property var bindingNames: {"copyOther": "copyOther", "fullscreen": "fullscreen", "help": "help", "palette": "palette.open", "address": "address", "addBookmark": "addBookmark", "split": "split", "filter": "filter", "search": "search", "refresh": "refresh", "places": "places", "sort": "sort", "icons": "icons", "list": "list", "columns": "columns", "tree": "tree", "gallery": "gallery", "openWith": "openWith", "showTerminal": "view.terminal", "batchRename": "batchRename", "rename": "view.rename", "newTab": "newTab", "closeTab": "closeTab", "nextTab": "nextTab", "previousTab": "previousTab", "pattern": "pattern", "focusNext": "focusNext", "focusPrevious": "focusPrevious", "newFile": "view.new_file", "newFolder": "view.new_folder"}
     KeyEditor {
         id: keyEditor
         entries: registry.actions
@@ -3440,6 +3453,12 @@ ApplicationWindow {
         }
     }
     readonly property var configuredKeys: JSON.parse(hicsPreferences.bindingsJson)
+    readonly property bool orthodoxLayout: configuredKeys._scheme === "orthodox"
+    onOrthodoxLayoutChanged: Qt.callLater(ensureOrthodoxLayout)
+    function ensureOrthodoxLayout() {
+        if (orthodoxLayout && !splitOpen && primaryFolder.location.length && !primaryFolder.busy)
+            toggleSplit()
+    }
     function keysFor(action, defaults) {
         const keys = configuredKeys[action]
         return keys === undefined ? keyEditor.schemeKeys(configuredKeys._scheme, action, defaults) : Format.portableKeys(keys, defaults)
@@ -3448,5 +3467,6 @@ ApplicationWindow {
     Shortcut { sequences: window.keysFor("view.new_folder", ["Ctrl+Shift+N", "F7"]); autoRepeat: false; enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newFolder") }
     Shortcut { sequences: window.keysFor("places", window.placesKeys); autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("places") }
     Shortcut { sequences: window.keysFor("addBookmark", ["Ctrl+D"]); enabled: !activeFileView.newFolderEditing && !window.anyModalOpen && placesModel.ready && !placesModel.busy; onActivated: registry.dispatch("addBookmark") }
+    Shortcut { sequences: window.keysFor("copyOther", []); autoRepeat: false; enabled: window.focusNavigationAllowed && window.splitOpen && window.activeFileView.activeFocus; onActivated: registry.dispatch("copyOther") }
     Shortcut { sequences: window.keysFor("refresh", window.refreshKeys); autoRepeat: false; enabled: window.focusNavigationAllowed; onActivated: registry.dispatch("refresh") }
 }

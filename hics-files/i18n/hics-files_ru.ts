@@ -1239,6 +1239,18 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Could not open a new window.</source>
+            <translation>Не удалось открыть новое окно.</translation>
+        </message>
+        <message>
+            <source>Open folders in separate windows</source>
+            <translation>Открывать папки в отдельных окнах</translation>
+        </message>
+        <message>
+            <source>Copy to other panel</source>
+            <translation>Копировать в другую панель</translation>
+        </message>
+        <message>
             <source>Extract beside archive</source>
             <translation>Распаковать рядом с архивом</translation>
         </message>
@@ -6679,6 +6691,10 @@ Details: %2</source>
     </context>
     <context>
         <name>KeyEditor</name>
+        <message>
+            <source>Orthodox</source>
+            <translation>Ортодоксальный</translation>
+        </message>
         <message>
             <source>Invalid shortcut profile</source>
             <translation>Неверный профиль сочетаний</translation>

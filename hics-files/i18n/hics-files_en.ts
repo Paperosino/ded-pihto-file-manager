@@ -1226,6 +1226,18 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Could not open a new window.</source>
+            <translation>Could not open a new window.</translation>
+        </message>
+        <message>
+            <source>Open folders in separate windows</source>
+            <translation>Open folders in separate windows</translation>
+        </message>
+        <message>
+            <source>Copy to other panel</source>
+            <translation>Copy to other panel</translation>
+        </message>
+        <message>
             <source>Extract beside archive</source>
             <translation>Extract beside archive</translation>
         </message>
@@ -6634,6 +6646,10 @@ Details: %2</translation>
     </context>
     <context>
         <name>KeyEditor</name>
+        <message>
+            <source>Orthodox</source>
+            <translation>Orthodox</translation>
+        </message>
         <message>
             <source>Invalid shortcut profile</source>
             <translation>Invalid shortcut profile</translation>

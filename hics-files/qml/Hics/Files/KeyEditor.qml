@@ -10,7 +10,7 @@ Dialog {
     required property var entries
     required property var current
     readonly property var actions: entries.filter(a => a.binding)
-    readonly property var schemes: ["default", "dolphin", "nautilus", "mc", "vim"]
+    readonly property var schemes: ["default", "dolphin", "nautilus", "mc", "orthodox", "vim"]
     property string recording: ""
     property string message: ""
     property string conflict: ""
@@ -34,6 +34,8 @@ Dialog {
         return entries.filter(a => a.keys.length).map(a => ({code:a.code, title:a.title, keys:a.keys}))
     }
     function schemeKeys(name, id, defaults) {
+        if (name === "orthodox" && id === "refresh") return ["Ctrl+R"]
+        if (name === "orthodox" && id === "copyOther") return ["F5"]
         if (name === "dolphin" && id === "split") return ["F3", "Ctrl+Alt+E"]
         if (name === "nautilus" && id === "search") return ["Ctrl+F", "Ctrl+Shift+F"]
         if (name === "nautilus" && id === "filter") return ["Ctrl+Alt+F"]
@@ -143,7 +145,7 @@ Dialog {
                 model: editor.schemes
                 delegate: ToolbarButton {
                     required property string modelData
-                    text: modelData === "default" ? qsTr("Default") : modelData
+                    text: modelData === "default" ? qsTr("Default") : modelData === "orthodox" ? qsTr("Orthodox") : modelData
                     objectName: "scheme-" + modelData
                     checked: editor.scheme === modelData
                     onClicked: {

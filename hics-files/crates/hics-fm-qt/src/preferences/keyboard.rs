@@ -15,7 +15,10 @@ fn invalid() -> Failure {
 }
 fn validate(p: &Profile) -> Result<(), Failure> {
     if p.version != 1
-        || !matches!(p.scheme.as_str(), "default" | "dolphin" | "nautilus" | "mc" | "vim")
+        || !matches!(
+            p.scheme.as_str(),
+            "default" | "dolphin" | "nautilus" | "mc" | "orthodox" | "vim"
+        )
         || p.bindings.len() > 512
     {
         return Err(invalid());

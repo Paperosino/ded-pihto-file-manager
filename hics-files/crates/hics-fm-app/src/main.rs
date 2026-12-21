@@ -178,9 +178,11 @@ fn run_session(
     };
     // GUI construction and early smoke errors must also drain the runtime.
     let mount_watch = runtime.spawn(hics_fm_qt::monitor_mounts());
-    let gui = run_gui(runtime);
+    let signal_time = std::sync::Arc::new(std::sync::OnceLock::new());
+    let gui = run_gui(runtime, signal_time.clone());
     mount_watch.abort();
-    let started = std::time::Instant::now();
+    // Include Qt event-loop exit and QObject teardown in the signal budget.
+    let started = signal_time.get().copied().unwrap_or_else(std::time::Instant::now);
     let budget = *remaining;
     let watch_stopped = match places_watch {
         Some(watch) => runtime
@@ -213,7 +215,10 @@ fn run_session(
 
 // Qt objects live only inside this scope. No synchronous runtime waits
 // may be introduced here or in the UI callbacks it installs.
-fn run_gui(runtime: &tokio::runtime::Runtime) -> Result<i32, Box<dyn Error>> {
+fn run_gui(
+    runtime: &tokio::runtime::Runtime,
+    signal_time: std::sync::Arc<std::sync::OnceLock<std::time::Instant>>,
+) -> Result<i32, Box<dyn Error>> {
     use std::os::unix::net::UnixStream;
     use tokio::signal::unix::{SignalKind, signal};
 
@@ -228,6 +233,7 @@ fn run_gui(runtime: &tokio::runtime::Runtime) -> Result<i32, Box<dyn Error>> {
             _ = terminate.recv() => {},
             _ = interrupt.recv() => {},
         }
+        signal_time.get_or_init(std::time::Instant::now);
         drop(writer);
     });
     // The SDF blob membrane is a custom scene-graph shader; its smoke probe needs the
