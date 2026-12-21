@@ -4,20 +4,38 @@ import Hics.Files 1.0
 
 /// The accessible container of a file view (REQ-A11Y-003/011).
 ///
-/// Qt publishes the accessibility tree from `QAccessibleInterface`s, and `Accessible`
-/// attached properties reach the tree only when they are set on a `Control`, on an item
-/// that owns a block of them, or on an item with a visible accessibility child. A bare
-/// `Item` that stores only its own name/role in attached properties stays invisible to a
-/// screen reader, and a role can never be set on the `ListView` itself because the view
-/// would then stop publishing its rows as children.
-///
-/// This element is that container: it carries the role, the name and the description of
-/// the folder view, and the view is its child. The role therefore belongs to the
-/// container while every row delegate stays an accessible child of it. `role` is a plain
-/// string so the view can pick the role from its mode; an unknown value falls back to
-/// `List`.
+/// Details and grid expose the complete projection through virtual_rows.cpp.
 Item {
     id: host
+    property Item rowOwner: null
+    onRowModelChanged: if (rowModel) rowModel.bindAccessibleView(host)
+    onFocusedRowChanged: if (rowModel && focusedRow >= 0) rowModel.announceAccessibleFocus(host, focusedRow)
+    readonly property var rowModel: rowOwner?.directoryModel ?? null
+    readonly property string rowTitle: rowOwner?.accessibilityName ?? ""
+    readonly property string rowSummary: rowOwner?.accessibilityDescription ?? ""
+    readonly property int focusedRow: rowOwner?.activeFocus ? rowOwner.cursorRow : -1
+    function rowCommand(index, command) {
+        const owner = rowOwner
+        const window = host.Window.window
+        if (!owner || !window || window.anyModalOpen || !visible || !enabled
+                || rowModel.busy || owner.switching || index < 0 || index >= rowModel.count) return
+        owner.activated()
+        owner.focusContent()
+        owner.currentIndex = index
+        rowModel.moveSelectionCursor(index)
+        viewport.positionViewAtIndex(index, ListView.Contain)
+        if (command === "focus") return
+        rowModel.selectRow(index, 0)
+        window.dispatchRowAction(owner, command)
+    }
+    function rowDetails(index, kind, directory, bytes, modified) {
+        const item = itemAtIndex(index)
+        if (item && item.accessibilityItemDescription) return item.accessibilityItemDescription
+        const parts = [kind || (directory ? qsTranslate("FileDelegate", "Folder") : qsTranslate("FileDelegate", "File"))]
+        if (!directory && bytes) parts.push(Format.dataSizeText(bytes))
+        if (modified) parts.push(qsTranslate("FileDelegate", "modified %1").arg(Format.relativeTimeText(modified)))
+        return parts.join(", ")
+    }
     implicitWidth: childrenRect.width
     implicitHeight: childrenRect.height
     /// "table" for the Details view, "list" for the icon grid and the tree (spec 21 §3.2,

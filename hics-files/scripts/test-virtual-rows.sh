@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+env -i HOME="$scratch" TMPDIR="$scratch" PATH="$PATH" XDG_RUNTIME_DIR="$scratch" GIO_USE_VFS=local LANG=C.UTF-8 dbus-run-session -- bash -ec '
+    /usr/lib/at-spi2-registryd &
+    registry=$!
+    trap "kill $registry 2>/dev/null || true" EXIT
+    python3 -B scripts/test-virtual-rows.py "$1"
+' -- "$1"
+# Trace just the app. The fixture creator touches every file before launching it.
+export HICS_AT_APP="$1" HICS_AT_TRACE="$scratch/trace"
+cat > "$scratch/trace-app" <<'SH'
+#!/usr/bin/env bash
+exec strace -f -qq -s 300 -o "$HICS_AT_TRACE" -e trace=write,statx "$HICS_AT_APP" "$@"
+SH
+chmod 700 "$scratch/trace-app"
+HICS_FM_DISABLE_IO_URING=1 HICS_FM_TEST_LIST_BATCHES=1 QT_ACCESSIBILITY=1 \
+    python3 -B scripts/gui-smoke.py --binary "$scratch/trace-app" --output "$scratch/batches.png" | tee "$scratch/batch-log"
+python3 -B - "$scratch/trace" <<'PY'
+from pathlib import Path
+import re
+import sys
+trace = Path(sys.argv[1]).read_text(errors='replace')
+# PR_SET_DUMPABLE=0 hides buffers from strace. Correlate ordered stderr
+# records with the write lengths and require a positive metadata control.
+log = Path(sys.argv[1]).with_name("batch-log").read_text()
+records = [s for s in log.splitlines() if s.startswith(("FIRST_WINDOW_SWAP","AT_RANGE ","LIST_BATCH "))]
+writes = list(re.finditer(r'\bwrite\(2, .*?, ([0-9]+)(?:\)| <unfinished)', trace))
+if not records or records[0]!='FIRST_WINDOW_SWAP' or [int(m[1]) for m in writes]!=[len(s)+1 for s in records]:
+    raise SystemExit(f"cannot correlate first frame and application writes: {records} vs {[m[1] for m in writes]}")
+before, after = trace[:writes[0].start()],trace[writes[0].end():]
+stat = r'statx\(\d+, [^,]+, AT_STATX_(?:FORCE|DONT)_SYNC\|AT_SYMLINK_NOFOLLOW\|AT_NO_AUTOMOUNT, STATX_ALL\|STATX_MNT_ID_UNIQUE'
+early = len(re.findall(stat,before))
+late = len(re.findall(stat,after))
+print("listing statx before/after swap",early,late)
+if early or late < 2000:
+    raise SystemExit("early per-entry statx or missing positive control")
+print("PASS first swap before entry statx")
+ranges = re.findall(r'AT_RANGE 2 (\d+) (\d+) (\d+)',log)
+if ranges != [('0','1023','1024'),('1024','2047','2048'),('2048','2304','2305')]:
+    raise SystemExit(f"unexpected accessible insertion ranges: {ranges}")
+print("PASS virtual insertion ranges")
+PY

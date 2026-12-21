@@ -29,6 +29,8 @@ public:
     ~FolderModelShim() override;
     bool clipboardBusy() const { return m_clipboardBusy; }
     QString clipboardError() const { return m_clipboardError; }
+    Q_INVOKABLE void bindAccessibleView(QObject *view);
+    Q_INVOKABLE void announceAccessibleFocus(QObject *view, int row);
     Q_INVOKABLE QVariantMap speechRow(int row) const;
     Q_INVOKABLE bool attachSelectionContext(FolderModelShim* owner);
     Q_INVOKABLE bool copyFilterFrom(FolderModelShim* owner);

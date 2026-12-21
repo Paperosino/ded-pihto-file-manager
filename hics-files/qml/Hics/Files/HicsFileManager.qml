@@ -879,7 +879,20 @@ ApplicationWindow {
         if (normalMaximized) showMaximized()
         else show()
         geometryReady = true
-        secondaryLocation = folder.splitFolder()
+    }
+    property bool initialFramePresented: false
+    Connections {
+        target: window
+        enabled: !window.initialFramePresented
+        function onFrameSwapped() {
+            if (window.initialFramePresented) return
+            window.initialFramePresented = true
+            window.startInitialViews()
+        }
+    }
+    function startInitialViews() {
+        primaryFolder.startInitialListing()
+        secondaryLocation = primaryFolder.splitFolder()
         if (secondaryLocation.length) {
             restoringSplit = true
             splitOpen = true
@@ -1171,8 +1184,8 @@ ApplicationWindow {
         id: primaryFolder
         objectName: "folderModel"
         onBusyChanged: if (!busy && !error.length) { rememberPrimary(); refreshVolumeSpace() }
-        // Keep home-based searches scoped. Only initial navigation falls back to root.
-        Component.onCompleted: {
+        function startInitialListing() {
+            if (busy || location.length) return
             const restored = primaryFolderUri()
             if (restored.length) restoreDirectory(restored)
             else if (homeLocation().length) goHome()
@@ -3018,6 +3031,9 @@ ApplicationWindow {
         }
     }
     ActionRegistry { id: registry }
+    function dispatchRowAction(view, code) {
+        if (view === activeFileView && !anyModalOpen) registry.dispatch(code)
+    }
     readonly property var contextCommands: {
         const result = { copyPath: { keys: ["Ctrl+Shift+C"] }, copyName: { keys: ["Ctrl+Alt+C"] } }
         for (const action of registry.actions) result[action.code] = action

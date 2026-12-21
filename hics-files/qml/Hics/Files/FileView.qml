@@ -2247,6 +2247,7 @@ FocusScope {
         id: list
         AccessibilityHost {
             id: listHost
+            rowOwner: root
             objectName: "listAccessibilityHost"
             role: root.accessibilityContainerRole
             Accessible.name: root.accessibilityName
@@ -2304,6 +2305,7 @@ FocusScope {
         id: grid
         AccessibilityHost {
             id: gridHost
+            rowOwner: root
             objectName: "gridAccessibilityHost"
             role: root.accessibilityContainerRole
             Accessible.name: root.accessibilityName

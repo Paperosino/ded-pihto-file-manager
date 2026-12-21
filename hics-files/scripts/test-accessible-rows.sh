@@ -23,6 +23,10 @@ for marker in ("PASS accessible filter excludes hidden rows", "a11y probe: PASS"
         raise SystemExit(f"{lang}: missing {marker} in {path}")
 if "QObject::connect:" in log:
     raise SystemExit(f"{lang}: invalid signal in {path}")
+ranges = re.findall(r"^AT_RANGE ([024]) ([-0-9]+) ([-0-9]+) (\d+)$",log,re.M)
+if ranges[:5] != [('2','0','2','3'), ('4','2','2','2'), ('4','0','0','1'),
+                 ('2','0','0','2'), ('2','2','2','3')]:
+    raise SystemExit(f"{lang}: wrong accessibility changes during filter: {ranges}")
 rows = re.findall(r"^a11y: row name=(.+?) description=(.+?) focused=([01]) selected=([01])$",log,re.M)
 if len(rows) != 3 or {r[0] for r in rows} != {"folder", "file2.txt", "file10.txt"}:
     raise SystemExit(f"{lang}: expected three distinct names after clearing filter, got {rows!r}")

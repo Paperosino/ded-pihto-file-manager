@@ -376,6 +376,8 @@ void watch_shutdown(QQmlApplicationEngine& engine, qint32 fd) {
 }
 
 void load_ui(QQmlApplicationEngine& engine) {
+    extern void installVirtualRows();
+    installVirtualRows();
     // REQ-UX-023/REQ-UX-025: X11 (including XWayland's xcb platform) is not a
     // supported product platform. The launcher refuses it before QPA selection;
     // this post-construction guard covers direct load_ui callers.
@@ -459,6 +461,9 @@ void load_ui(QQmlApplicationEngine& engine) {
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, QCoreApplication::instance(), [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     QObject::connect(&engine,&QQmlApplicationEngine::objectCreated,&engine,[](QObject* root,const QUrl&) {
         if(root) QCoreApplication::instance()->installEventFilter(new WatchInputObserver(root));
+        if (auto *window=qobject_cast<QQuickWindow*>(root); window && qEnvironmentVariableIntValue("HICS_FM_TEST_LIST_BATCHES")==1)
+            QObject::connect(window,&QQuickWindow::frameSwapped,window,[]{ qInfo("FIRST_WINDOW_SWAP"); },
+                Qt::ConnectionType(Qt::DirectConnection | Qt::SingleShotConnection));
     });
     // The window speaks through `extension.announce(text, assertive)`; the extension is
     // the bridge element the window declares, so registering it needs no native QML type
@@ -10130,8 +10135,8 @@ int SmokeProbe::accessibilityTreeState() {
         if (!child) return grid ? 14 : 6;
         if (child->object() && child->object()->objectName() == QLatin1String("typeAheadInput")) return 11;
     }
-    // The delegates are virtualized (REQ-A11Y-003): only the rows in and near the
-    // viewport have a `QQuickItem`, and only they are published. The model name of a row
+    if ((grid || detailsMode) && iface->childCount()!=model->property("count").toInt()) return 16;
+    // The virtual rows include entries without visible delegates. The model name of a row
     // is `RowSnapshot`; a child that carries a list item role but no model row is a
     // structural artifact of the container, not a file.
     QSet<QString> modelNames;
@@ -10146,6 +10151,8 @@ int SmokeProbe::accessibilityTreeState() {
     for (int index = 0; index < iface->childCount(); ++index) {
         QAccessibleInterface* child = iface->child(index);
         if (!child) continue;
+        if ((grid || detailsMode) && (child->object() || iface->indexOfChild(child)!=index ||
+            child!=iface->child(index) || !child->actionInterface())) return 16;
         if (child->role() != QAccessible::ListItem) {
             // A scroll bar is not a row; anything else that is not a row is reported, so a
             // delegate that lost its role cannot pass as decorative.
