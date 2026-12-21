@@ -785,7 +785,10 @@ mod projection_tests {
         let task = job(&entries, "499999");
         let cancelled = CancellationToken::new();
         cancelled.cancel();
-        assert!(job(&entries, "old").compute(&cancelled).is_none());
+        assert!(
+            job(&entries, "old").compute(&cancelled).is_none(),
+            "cancelled projection returned rows"
+        );
         let work = task.launch(CancellationToken::new());
         tokio::task::yield_now().await;
         assert!(!work.is_finished(), "500k projection must leave the event loop free");
@@ -814,18 +817,23 @@ mod projection_tests {
                 .map_err(|_| "filter failed")?;
             filtering.push(start.elapsed().as_micros());
             assert_eq!(total, 100_000);
-            assert!(!kept.is_empty());
+            assert!(!kept.is_empty(), "filter lost all matches for {query}");
             let start = Instant::now();
             let found =
                 crate::type_ahead::search(&entries, &visible, &query, None, false, true, &context)?;
             typing.push(start.elapsed().as_micros());
-            assert!(found.is_some());
+            assert!(found.is_some(), "type-ahead missed {query}");
         }
         filtering.sort_unstable();
         typing.sort_unstable();
         println!("100k filter p95 {} us, type-ahead p99 {} us", filtering[94], typing[98]);
         println!("100k filter max {} us", filtering[99]);
-        assert!(filtering[99] <= 50000 && typing[98] <= 16000);
+        assert!(
+            filtering[99] <= 50000 && typing[98] <= 16000,
+            "filter max {} us, type-ahead p99 {} us",
+            filtering[99],
+            typing[98]
+        );
         Ok(())
     }
 }

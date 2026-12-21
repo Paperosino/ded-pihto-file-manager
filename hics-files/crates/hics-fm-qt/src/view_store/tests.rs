@@ -1,0 +1,150 @@
+use super::*;
+
+#[tokio::test]
+async fn shutdown_joins_a_published_generation_and_retries_only_failures() -> io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SAVED_TEST: tokio::sync::Mutex<u64> = tokio::sync::Mutex::const_new(0);
+    let pending = AtomicU64::new(1);
+    let reject = || Err(io::Error::other("unexpected duplicate publication"));
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let write = || {
+        WRITES.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    };
+    let (writer, flush) = tokio::join!(
+        publish_once(&SAVED_TEST, &pending, 1, write),
+        publish_once(&SAVED_TEST, &pending, 1, write)
+    );
+    writer?;
+    flush?;
+    assert_eq!(
+        WRITES.load(Ordering::SeqCst),
+        1,
+        "two waiters must share one write for generation 1"
+    );
+    pending.store(3, Ordering::SeqCst);
+    publish_once(&SAVED_TEST, &pending, 2, reject).await?;
+    let error =
+        publish_once(&SAVED_TEST, &pending, 3, || Err(io::ErrorKind::PermissionDenied.into()))
+            .await;
+    assert_eq!(error.err().map(|e| e.kind()), Some(io::ErrorKind::PermissionDenied));
+    assert_eq!(*SAVED_TEST.lock().await, 1, "failed generation 3 marked durable");
+    publish_once(&SAVED_TEST, &pending, 3, || Ok(())).await?;
+    assert_eq!(*SAVED_TEST.lock().await, 3, "retry did not publish generation 3");
+    Ok(())
+}
+
+#[test]
+fn startup_diagnostic_never_echoes_config_values_and_preserves_safe_causes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let failure = decode_document(br#"{"global":{"zoom":"private-config-value"}}"#)
+        .err()
+        .ok_or("wrong typed view state must fail")?;
+    let diagnostic = startup_diagnostic(&failure);
+    assert!(diagnostic.contains("InvalidData"), "config diagnostic omitted InvalidData");
+    assert!(!diagnostic.contains("private-config-value"), "diagnostic leaked private config value");
+    assert!(diagnostic.len() < 256, "diagnostic exceeded 255 bytes: {}", diagnostic.len());
+    assert!(
+        startup_diagnostic(&invalid("unsupported view state version"))
+            .contains("unsupported view state version"),
+        "startup error lost unsupported version reason"
+    );
+    assert!(
+        startup_diagnostic(&io::Error::from_raw_os_error(libc::EACCES))
+            .contains("PermissionDenied"),
+        "startup error omitted PermissionDenied"
+    );
+    assert!(
+        startup_diagnostic(&invalid("x".repeat(VIEWS_BUDGET))).len() < 256,
+        "budget warning exceeded 255 bytes"
+    );
+    Ok(())
+}
+
+#[test]
+fn startup_folder_uri_preserves_non_unicode_and_reserved_path_bytes() {
+    use std::os::unix::ffi::OsStringExt;
+    let path =
+        PathBuf::from(std::ffi::OsString::from_vec(b"/var/config/a \xff#%/views.json".to_vec()));
+    assert_eq!(folder_uri(&path).as_deref(), Some("file:///var/config/a%20%FF%23%25"));
+}
+
+fn sample() -> Vec<(String, ViewState)> {
+    vec![
+        (
+            "/home/anna/work".to_owned(),
+            ViewState {
+                mode: ViewMode::Details,
+                zoom: 48,
+                sort_field: 2,
+                secondary_sort: -2,
+                sort_descending: true,
+                show_hidden: true,
+                scroll: Some((EntryId(11), -64)),
+                column_widths: [320, 90, 140, 60],
+                used: 0,
+            },
+        ),
+        ("/srv/data".to_owned(), ViewState::default()),
+    ]
+}
+
+#[test]
+fn atomic_save_does_not_follow_the_old_predictable_temporary_symlink()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("views.json");
+    let victim = root.path().join("unrelated");
+    fs::write(&victim, b"keep unrelated data")?;
+    let predictable = path.with_extension(format!("tmp.{}", std::process::id()));
+    std::os::unix::fs::symlink(&victim, &predictable)?;
+    fs::write(&path, b"{}")?;
+    save_at(&path, &sample(), &ViewState::default(), &[])?;
+    assert_eq!(fs::read(&victim)?, b"keep unrelated data");
+    let published = fs::read_to_string(&path)?;
+    assert_eq!(parse(&published)?.len(), 2);
+    assert_eq!(fs::read_link(&predictable)?, victim);
+    Ok(())
+}
+
+#[test]
+fn a_round_trip_preserves_every_field() -> io::Result<()> {
+    let encoded = encode(&sample())?;
+    let parsed = parse(&encoded)?;
+    assert_eq!(parsed.len(), 2);
+    let (path, state) = parsed.first().cloned().unwrap_or_default();
+    assert_eq!(path, "/home/anna/work");
+    assert_eq!(state.mode, ViewMode::Details);
+    assert_eq!(state.zoom, 48);
+    assert_eq!(state.sort_field, 2);
+    assert_eq!(state.secondary_sort, -2);
+    assert!(state.sort_descending, "decoded view lost descending order");
+    assert!(state.show_hidden, "decoded view lost show-hidden flag");
+    assert_eq!(state.scroll, Some((EntryId(11), -64)));
+    assert_eq!(state.column_widths, [320, 90, 140, 60], "widths survive the file");
+    Ok(())
+}
+
+#[test]
+fn a_path_with_quotes_and_newlines_round_trips() -> io::Result<()> {
+    let entries = vec![("/a/\"q\"\nb".to_owned(), ViewState::default())];
+    let parsed = parse(&encode(&entries)?)?;
+    assert_eq!(parsed.first().map(|(path, _)| path.as_str()), Some("/a/\"q\"\nb"));
+    Ok(())
+}
+
+#[test]
+fn a_malformed_file_yields_no_entries_instead_of_panicking() -> io::Result<()> {
+    for body in ["", "not json", "{\"views\":{", "{\"views\":{\"a\":{}"] {
+        assert!(parse(body).is_err(), "malformed view document accepted");
+    }
+    assert!(parse("{\"views\":{}}")?.is_empty(), "empty views document produced rows");
+    Ok(())
+}
+
+#[test]
+fn implicit_environment_cannot_enable_view_persistence() {
+    assert_eq!(views_path(), None);
+    assert!(crate::operations::journal_path().is_err(), "unexpected ambient journal");
+    assert_eq!(crate::preferences::config_path(), None);
+}
