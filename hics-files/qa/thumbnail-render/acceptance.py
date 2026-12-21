@@ -1,0 +1,1382 @@
+#!/usr/bin/env python3
+"""Independent measurement probe for thumbnail/preview latency and model batches.
+
+The probe is an external shared library loaded into the real product binary.  It
+does not import or patch the product.  Fixtures use two independent colours: the
+source PNG is red, while every valid TMS thumbnail is lime.  A rendered pixel is
+therefore an oracle for which data reached the screen, separately from the
+QML ``status``/model fields.
+
+Measured requirements:
+  REQ-THM-071  Space to first preview image frame for a cached file <= 60 ms.
+  REQ-THM-093  Grid scroll frame p99 <= 16.7 ms with >= 100 visible ready images.
+  REQ-THM-029  Model notification count, batched at most once per frame.
+
+Usage:
+  python3 -B qa/thumbnail-render/acceptance.py --binary PATH [--mode all]
+      [--work DIR] [--artifacts DIR] [--width 1600] [--height 1200]
+      [--files 600] [--space-attempts 5] [--grid-target-frames 600]
+
+The probe is built from the embedded source into the disk-backed work directory.
+No application build is performed here; the lead supplies the built binary.
+Exit 0 only when every runtime condition measured by this script passes.
+Exit 1 on a failed or incomplete measurement.  Exit 2 on invalid arguments.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+CANDIDATE_SIGNALS = {
+    "dataChanged",
+    "rowsInserted",
+    "rowsRemoved",
+    "rowsMoved",
+    "modelReset",
+    "layoutChanged",
+}
+
+PROBE_SOURCE = r'''// External observer for cached preview latency, grid frames and model signals.
+#include <QAbstractItemModel>
+#include <QColor>
+#include <QCoreApplication>
+#include <QEvent>
+#include <QHash>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QKeyEvent>
+#include <QList>
+#include <QMetaMethod>
+#include <QMetaObject>
+#include <QObject>
+#include <QPointF>
+#include <QPointer>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QSet>
+#include <QString>
+#include <QTest>
+#include <QSignalSpy>
+#include <QTimer>
+#include <QVector>
+#include <climits>
+#include <cmath>
+#include <ctime>
+#include <cstdio>
+
+namespace {
+qint64 monoNs() {
+    timespec t{};
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return static_cast<qint64>(t.tv_sec) * 1000000000LL + t.tv_nsec;
+}
+
+int envInt(const char *name, int fallback) {
+    bool ok = false;
+    const int value = qEnvironmentVariableIntValue(name, &ok);
+    return ok ? value : fallback;
+}
+
+QJsonArray rgbJson(const QColor &color) {
+    QJsonArray rgb;
+    if (color.isValid()) {
+        rgb.append(color.red());
+        rgb.append(color.green());
+        rgb.append(color.blue());
+    }
+    return rgb;
+}
+
+QString colorName(const QColor &color) {
+    if (!color.isValid()) return QStringLiteral("invalid");
+    if (color.red() <= 60 && color.green() >= 200 && color.blue() <= 60)
+        return QStringLiteral("cached-lime");
+    if (color.red() >= 200 && color.green() <= 60 && color.blue() <= 60)
+        return QStringLiteral("source-red");
+    return QStringLiteral("other");
+}
+
+bool isLime(const QColor &color) {
+    return color.isValid() && color.red() <= 60 && color.green() >= 200
+        && color.blue() <= 60;
+}
+
+bool isRed(const QColor &color) {
+    return color.isValid() && color.red() >= 200 && color.green() <= 60
+        && color.blue() <= 60;
+}
+
+bool isCandidateSignal(const QString &name) {
+    if (name.contains(QStringLiteral("thumb"), Qt::CaseInsensitive)) return true;
+    return name == QStringLiteral("dataChanged")
+        || name == QStringLiteral("rowsInserted")
+        || name == QStringLiteral("rowsRemoved")
+        || name == QStringLiteral("rowsMoved")
+        || name == QStringLiteral("modelReset")
+        || name == QStringLiteral("layoutChanged");
+}
+
+QQuickItem *visibleItem(QQuickWindow *window, const QString &name) {
+    for (auto *item : window->findChildren<QQuickItem *>(name)) {
+        if (item->isVisible() && item->width() > 0 && item->height() > 0)
+            return item;
+    }
+    return nullptr;
+}
+
+QColor sampleItem(QImage &shot, QQuickItem *item) {
+    if (shot.isNull() || !item || item->width() <= 0 || item->height() <= 0)
+        return QColor();
+    const QPointF scene = item->mapToScene(
+        QPointF(item->width() / 2.0, item->height() / 2.0));
+    const qreal dpr = shot.devicePixelRatio() > 0 ? shot.devicePixelRatio() : 1.0;
+    const int x = qRound(scene.x() * dpr);
+    const int y = qRound(scene.y() * dpr);
+    if (x < 0 || y < 0 || x >= shot.width() || y >= shot.height())
+        return QColor();
+    return shot.pixelColor(x, y);
+}
+
+struct GridStats {
+    int visible = 0;
+    int ready = 0;
+    QList<QQuickItem *> readyImages;
+};
+
+class Observer final : public QObject {
+    QString mode;
+    int rows = 0;
+    int windowWidth = 1600;
+    int windowHeight = 1200;
+    QPointer<QQuickWindow> window;
+    bool finished = false;
+    bool timedOut = false;
+    QString error;
+    qint64 constructedAt = 0;
+    qint64 lastHandledFrame = 0;
+    int totalFrames = 0;
+
+    // Space / QuickView state.
+    enum SpaceState { SWaitView, SArm, SWaitOpen, SColor, SWaitClose };
+    SpaceState spaceState = SWaitView;
+    QPointer<QQuickItem> ownerView;
+    QPointer<QQuickItem> spaceViewport;
+    QPointer<QObject> folderModel;
+    bool clickSent = false;
+    int clickFrames = 0;
+    QString selectionMethod = QStringLiteral("none");
+    bool focusForced = false;
+    qint64 spaceKeyAt = 0;
+    bool keyCaptured = false;
+    qint64 firstAttemptFrameAt = 0;
+    qint64 colorWaitAt = 0;
+    bool warmupDone = false;
+    int measuredAttempts = 0;
+    int targetAttempts = 5;
+    QJsonArray attempts;
+    QJsonObject pendingAttempt;
+    QString closeMethod = QStringLiteral("space");
+    int closeFrames = 0;
+    int closedFrames = 0;
+    int openTimeoutMs = 3000;
+
+    // Grid / notification state.
+    bool resized = false;
+    bool switched = false;
+    int switchTries = 0;
+    int switchFrames = 0;
+    bool switchFocusForced = false;
+    QPointer<QQuickItem> gridView;
+    bool modelAttached = false;
+    bool measuring = false;
+    bool colorChecked = false;
+    int targetFrames = 600;
+    int movePx = 8;
+    QVector<qint64> intervalsUs;
+    QVector<int> visibleArr;
+    QVector<int> readyArr;
+    QVector<int> newReadyArr;
+    QVector<int> modelCandidateArr;
+    QVector<int> modelAllArr;
+    QVector<bool> qualifiedArr;
+    QVector<bool> movedArr;
+    int pendingAll = 0;
+    int pendingCandidate = 0;
+    QHash<QString, int> signalNames;
+    struct SignalSpy { QString name; QSignalSpy *spy; int seen; };
+    QVector<SignalSpy> signalSpies;
+    QSet<QObject *> readySeen;
+    int readyEvents = 0;
+    int qualifiedFrames = 0;
+    qint64 lastFrameAt = 0;
+    qint64 scrollY = 0;
+    int scrollDir = 1;
+    int pauseFrames = 0;
+    int unqualifiedRun = 0;
+    bool prevQualified = false;
+    bool movedSinceLastFrame = false;
+    QJsonObject colorCheck;
+    QString gridShotPath;
+    int visibleMin = INT_MAX;
+    int readyMin = INT_MAX;
+
+public:
+    explicit Observer(QObject *app) : QObject(app) {
+        constructedAt = monoNs();
+        mode = qEnvironmentVariable("THM_PROBE_MODE", QStringLiteral("space"));
+        rows = envInt("THM_ROWS", 1);
+        windowWidth = envInt("THM_WIDTH", 1600);
+        windowHeight = envInt("THM_HEIGHT", 1200);
+        targetAttempts = envInt("THM_SPACE_ATTEMPTS", 5);
+        targetFrames = envInt("THM_GRID_TARGET_FRAMES", 600);
+        movePx = envInt("THM_GRID_MOVE_PX", 8);
+        openTimeoutMs = envInt("THM_OPEN_TIMEOUT_MS", 3000);
+        gridShotPath = qEnvironmentVariable("THM_GRID_SHOT");
+        bool ok = false;
+        qint64 timeoutMs = qEnvironmentVariable("THM_TIMEOUT_MS").toLongLong(&ok);
+        if (!ok) timeoutMs = mode == QStringLiteral("grid") ? 60000 : 30000;
+        QTimer::singleShot(static_cast<int>(timeoutMs), this, [this] { timeoutHit(); });
+        app->installEventFilter(this);
+    }
+
+private:
+    bool eventFilter(QObject *obj, QEvent *event) override {
+        if (!window && event->type() == QEvent::Show) {
+            if (auto *shown = qobject_cast<QQuickWindow *>(obj)) {
+                window = shown;
+                connect(shown, &QQuickWindow::frameSwapped, this, [this] {
+                    const qint64 t = monoNs();
+                    QMetaObject::invokeMethod(this, [this, t] {
+                        if (finished || !window || t <= lastHandledFrame) return;
+                        lastHandledFrame = t;
+                        frame(t);
+                    }, Qt::QueuedConnection);
+                }, Qt::DirectConnection);
+            }
+        }
+        if (mode == QStringLiteral("space") && spaceState == SArm
+            && event->type() == QEvent::KeyPress) {
+            auto *key = static_cast<QKeyEvent *>(event);
+            if (key->key() == Qt::Key_Space && !key->isAutoRepeat()) {
+                spaceKeyAt = monoNs();
+                keyCaptured = true;
+                spaceState = SWaitOpen;
+            }
+        }
+        return false;
+    }
+
+    void frame(qint64 t) {
+        if (!window) return;
+        ++totalFrames;
+        if (mode == QStringLiteral("grid")) frameGrid(t);
+        else frameSpace(t);
+    }
+
+    QQuickItem *ensureOwner() {
+        if (!ownerView) ownerView = window->findChild<QQuickItem *>("folderView");
+        if (!folderModel) folderModel = window->findChild<QObject *>("folderModel");
+        return ownerView;
+    }
+
+    QList<QQuickItem *> visibleDelegates(QQuickItem *viewport) {
+        QList<QQuickItem *> out;
+        auto *content = viewport->property("contentItem").value<QQuickItem *>();
+        if (!content) return out;
+        for (auto *child : content->childItems()) {
+            bool ok = false;
+            const int index = child->property("index").toInt(&ok);
+            if (!ok || index < 0 || !child->isVisible()) continue;
+            if (child->y() + child->height() <= -content->y()
+                || child->y() >= -content->y() + viewport->height()) continue;
+            out.append(child);
+        }
+        return out;
+    }
+
+    void frameSpace(qint64 t) {
+        auto *owner = ensureOwner();
+        if (!owner || !folderModel) {
+            window->update();
+            return;
+        }
+        if (!spaceViewport) {
+            spaceViewport = visibleItem(window, QStringLiteral("listViewport"));
+            if (!spaceViewport) spaceViewport = visibleItem(window, QStringLiteral("gridViewport"));
+        }
+        if (!spaceViewport) {
+            window->update();
+            return;
+        }
+        if (spaceViewport->property("count").toInt() != rows
+            || folderModel->property("busy").toBool()
+            || !window->isActive()) {
+            window->update();
+            return;
+        }
+        if (spaceState == SWaitView) {
+            if (!clickSent) {
+                const auto delegates = visibleDelegates(spaceViewport);
+                QQuickItem *first = nullptr;
+                for (auto *delegate : delegates) {
+                    bool ok = false;
+                    if (delegate->property("index").toInt(&ok) == 0 && ok) {
+                        first = delegate;
+                        break;
+                    }
+                }
+                if (!first) {
+                    window->update();
+                    return;
+                }
+                const QPointF point = first->mapToScene(
+                    QPointF(first->width() / 2.0, first->height() / 2.0));
+                QTest::mouseClick(window.data(), Qt::LeftButton, Qt::NoModifier,
+                                  point.toPoint());
+                clickSent = true;
+                clickFrames = 0;
+                window->update();
+                return;
+            }
+            if (owner->property("currentIndex").toInt() != 0) {
+                ++clickFrames;
+                if (clickFrames > 30) {
+                    if (auto *model = qobject_cast<QAbstractItemModel *>(folderModel.data())) {
+                        QMetaObject::invokeMethod(model, "selectRow",
+                                                  Q_ARG(int, 0), Q_ARG(int, 0));
+                    }
+                    owner->setProperty("currentIndex", 0);
+                    owner->forceActiveFocus();
+                    selectionMethod = QStringLiteral("model-fallback");
+                    focusForced = true;
+                    clickFrames = 0;
+                }
+                window->update();
+                return;
+            }
+            if (selectionMethod == QStringLiteral("none"))
+                selectionMethod = QStringLiteral("mouse");
+            if (!owner->hasActiveFocus()) {
+                owner->forceActiveFocus();
+                focusForced = true;
+            }
+            spaceState = SArm;
+            keyCaptured = false;
+            spaceKeyAt = 0;
+            QTest::keyClick(window.data(), Qt::Key_Space);
+            if (spaceState == SArm) {
+                spaceKeyAt = monoNs();
+                spaceState = SWaitOpen;
+            }
+            window->update();
+            return;
+        }
+
+        if (spaceState == SWaitOpen || spaceState == SColor) {
+            QObject *quick = window->findChild<QObject *>("quickView");
+            QQuickItem *image = window->findChild<QQuickItem *>("quickViewImage");
+            const bool visible = quick && quick->property("visible").toBool();
+            if (spaceState == SWaitOpen) {
+                if (visible && image && image->isVisible()
+                    && image->property("status").toInt() == 1) {
+                    QImage shot = window->grabWindow();
+                    const QColor first = sampleItem(shot, image);
+                    pendingAttempt = QJsonObject();
+                    const bool warmup = !warmupDone;
+                    pendingAttempt.insert("warmup", warmup);
+                    pendingAttempt.insert("measured_index", warmup ? -1 : measuredAttempts);
+                    pendingAttempt.insert("key_to_image_ms",
+                                          (t - spaceKeyAt) / 1000000.0);
+                    pendingAttempt.insert("key_timestamp",
+                        keyCaptured ? QStringLiteral("keypress-event-filter")
+                                    : QStringLiteral("before-keyclick"));
+                    pendingAttempt.insert("first_pixel", rgbJson(first));
+                    pendingAttempt.insert("first_color", colorName(first));
+                    pendingAttempt.insert("selection_method", selectionMethod);
+                    pendingAttempt.insert("focus_forced", focusForced);
+                    const QString shotDir = qEnvironmentVariable("THM_SPACE_SHOT_DIR");
+                    if (!shotDir.isEmpty() && !shot.isNull()) {
+                        const QString path = shotDir + QStringLiteral("/space-attempt-")
+                            + QString::number(attempts.size()) + QStringLiteral("-first.png");
+                        shot.save(path);
+                        pendingAttempt.insert("first_frame_shot", path);
+                    }
+                    if (auto *preview = window->findChild<QObject *>("previewModel")) {
+                        pendingAttempt.insert("preview_kind",
+                                              preview->property("kind").toString());
+                        pendingAttempt.insert("preview_error",
+                                              preview->property("errorCode").toString());
+                        pendingAttempt.insert("preview_busy",
+                                              preview->property("busy").toBool());
+                    }
+                    pendingAttempt.insert("image_status", image->property("status").toInt());
+                    pendingAttempt.insert("image_source",
+                                          image->property("source").toString());
+                    firstAttemptFrameAt = t;
+                    if (isLime(first) || isRed(first)) {
+                        pendingAttempt.insert("settled_pixel", rgbJson(first));
+                        pendingAttempt.insert("settled_color", colorName(first));
+                        pendingAttempt.insert("cached_color", isLime(first));
+                        pendingAttempt.insert("settle_ms", 0.0);
+                        settleAttempt(t, false, QImage());
+                    } else {
+                        colorWaitAt = t;
+                        spaceState = SColor;
+                    }
+                    window->update();
+                    return;
+                }
+                if (spaceKeyAt && t - spaceKeyAt > qint64(openTimeoutMs) * 1000000LL) {
+                    QJsonObject timeoutAttempt;
+                    const bool warmup = !warmupDone;
+                    timeoutAttempt.insert("warmup", warmup);
+                    timeoutAttempt.insert("measured_index",
+                                          warmup ? -1 : measuredAttempts);
+                    timeoutAttempt.insert("key_to_image_ms",
+                                          (t - spaceKeyAt) / 1000000.0);
+                    timeoutAttempt.insert("key_timestamp",
+                        keyCaptured ? QStringLiteral("keypress-event-filter")
+                                    : QStringLiteral("before-keyclick"));
+                    timeoutAttempt.insert("first_pixel", QJsonArray());
+                    timeoutAttempt.insert("first_color", QStringLiteral("invalid"));
+                    timeoutAttempt.insert("settled_pixel", QJsonArray());
+                    timeoutAttempt.insert("settled_color", QStringLiteral("invalid"));
+                    timeoutAttempt.insert("cached_color", false);
+                    timeoutAttempt.insert("selection_method", selectionMethod);
+                    timeoutAttempt.insert("focus_forced", focusForced);
+                    timeoutAttempt.insert("error",
+                                          QStringLiteral("timeout_waiting_for_image"));
+                    timeoutAttempt.insert("quick_visible", visible);
+                    if (auto *preview = window->findChild<QObject *>("previewModel")) {
+                        timeoutAttempt.insert("preview_kind",
+                                              preview->property("kind").toString());
+                        timeoutAttempt.insert("preview_error",
+                                              preview->property("errorCode").toString());
+                    }
+                    attempts.append(timeoutAttempt);
+                    error = QStringLiteral("space_open_timeout");
+                    finish();
+                    return;
+                }
+                window->update();
+                return;
+            }
+
+            // The popup may fade in; keep measuring latency from the first image
+            // frame, but read the settled colour before closing and closing frames.
+            QImage settledShot = window->grabWindow();
+            const QColor settled = sampleItem(settledShot, image);
+            const qint64 waited = t - colorWaitAt;
+            if (isLime(settled) || isRed(settled) || waited >= 1000000000LL) {
+                pendingAttempt.insert("settled_pixel", rgbJson(settled));
+                pendingAttempt.insert("settled_color", colorName(settled));
+                pendingAttempt.insert("cached_color", isLime(settled));
+                pendingAttempt.insert("settle_ms", waited / 1000000.0);
+                settleAttempt(t, true, settledShot);
+            }
+            window->update();
+            return;
+        }
+
+        if (spaceState == SWaitClose) {
+            QObject *quick = window->findChild<QObject *>("quickView");
+            const bool stillOpen = quick && quick->property("visible").toBool();
+            if (stillOpen) {
+                ++closeFrames;
+                if (closeFrames == 60 && closeMethod == QStringLiteral("space")) {
+                    QTest::keyClick(window.data(), Qt::Key_Escape);
+                    closeMethod = QStringLiteral("escape");
+                } else if (closeFrames >= 120 && closeMethod != QStringLiteral("api")) {
+                    if (quick) QMetaObject::invokeMethod(quick, "close");
+                    closeMethod = QStringLiteral("api");
+                }
+                window->update();
+                return;
+            }
+            ++closedFrames;
+            if (closedFrames < 2) {
+                window->update();
+                return;
+            }
+            pendingAttempt.insert("close_method", closeMethod);
+            attempts.append(pendingAttempt);
+            pendingAttempt = QJsonObject();
+            if (!warmupDone) warmupDone = true;
+            else ++measuredAttempts;
+            closeFrames = 0;
+            closedFrames = 0;
+            closeMethod = QStringLiteral("space");
+            spaceKeyAt = 0;
+            keyCaptured = false;
+            if (warmupDone && measuredAttempts >= targetAttempts) {
+                finish();
+                return;
+            }
+            spaceState = SWaitView;
+            window->update();
+            return;
+        }
+        window->update();
+    }
+
+    void settleAttempt(qint64 t, bool saveSettled, const QImage &settledShot) {
+        if (saveSettled) {
+            const QString shotDir = qEnvironmentVariable("THM_SPACE_SHOT_DIR");
+            if (!shotDir.isEmpty() && !settledShot.isNull()) {
+                const QString path = shotDir + QStringLiteral("/space-attempt-")
+                    + QString::number(attempts.size()) + QStringLiteral("-settled.png");
+                settledShot.save(path);
+                pendingAttempt.insert("settled_frame_shot", path);
+            }
+        }
+        pendingAttempt.insert("settle_after_first_ms",
+                              (t - firstAttemptFrameAt) / 1000000.0);
+        spaceState = SWaitClose;
+        closeMethod = QStringLiteral("space");
+        closeFrames = 0;
+        closedFrames = 0;
+        QTest::keyClick(window.data(), Qt::Key_Space);
+    }
+
+    void attachModel(QAbstractItemModel *model) {
+        if (!model || modelAttached) return;
+        modelAttached = true;
+        const QMetaObject *meta = model->metaObject();
+        for (int index = 0; index < meta->methodCount(); ++index) {
+            const QMetaMethod method = meta->method(index);
+            if (method.methodType() != QMetaMethod::Signal) continue;
+            const QString name = QString::fromLatin1(method.name());
+            if (name == QStringLiteral("destroyed")
+                || name == QStringLiteral("objectNameChanged")) continue;
+            auto *spy = new QSignalSpy(model, method);
+            if (!spy->isValid()) {
+                delete spy;
+                continue;
+            }
+            signalSpies.append({name, spy, 0});
+        }
+    }
+
+    void pollModelSignals() {
+        for (auto &entry : signalSpies) {
+            const int now = entry.spy->count();
+            for (int count = entry.seen; count < now; ++count)
+                noteModelSignal(entry.name);
+            entry.seen = now;
+        }
+    }
+
+    void noteModelSignal(const QString &name) {
+        if (!measuring) return;
+        ++pendingAll;
+        ++signalNames[name];
+        if (isCandidateSignal(name)) ++pendingCandidate;
+    }
+
+    GridStats scanGrid() {
+        GridStats stats;
+        auto *content = gridView->property("contentItem").value<QQuickItem *>();
+        if (!content) return stats;
+        for (auto *child : content->childItems()) {
+            bool ok = false;
+            const int index = child->property("index").toInt(&ok);
+            if (!ok || index < 0 || !child->isVisible()) continue;
+            if (child->y() + child->height() <= -content->y()
+                || child->y() >= -content->y() + gridView->height()) continue;
+            ++stats.visible;
+            auto *image = child->findChild<QQuickItem *>("gridCachedThumbnail");
+            if (image && image->isVisible() && image->property("status").toInt() == 1) {
+                ++stats.ready;
+                stats.readyImages.append(image);
+            }
+        }
+        return stats;
+    }
+
+    int trackReady() {
+        int added = 0;
+        auto *content = gridView->property("contentItem").value<QQuickItem *>();
+        if (!content) return added;
+        for (auto *child : content->childItems()) {
+            auto *image = child->findChild<QQuickItem *>("gridCachedThumbnail");
+            if (!image) continue;
+            const bool ready = image->property("status").toInt() == 1;
+            if (ready) {
+                if (!readySeen.contains(image)) {
+                    readySeen.insert(image);
+                    ++added;
+                    connect(image, &QObject::destroyed, this,
+                            [this, image] { readySeen.remove(image); });
+                }
+            } else if (readySeen.contains(image)) {
+                readySeen.remove(image);
+            }
+        }
+        return added;
+    }
+
+    void doColorCheck(const GridStats &stats) {
+        QImage shot = window->grabWindow();
+        if (shot.isNull()) return;
+        int samples = 0;
+        int lime = 0;
+        int red = 0;
+        int other = 0;
+        int invalid = 0;
+        for (auto *image : stats.readyImages) {
+            const QColor pixel = sampleItem(shot, image);
+            ++samples;
+            if (!pixel.isValid()) ++invalid;
+            else if (isLime(pixel)) ++lime;
+            else if (isRed(pixel)) ++red;
+            else ++other;
+        }
+        colorCheck = QJsonObject();
+        colorCheck.insert("samples", samples);
+        colorCheck.insert("cached_lime", lime);
+        colorCheck.insert("source_red", red);
+        colorCheck.insert("other", other);
+        colorCheck.insert("invalid", invalid);
+        colorCheck.insert("verified",
+            samples >= 100 && lime == samples && red == 0 && other == 0 && invalid == 0);
+        if (!gridShotPath.isEmpty()) {
+            shot.save(gridShotPath);
+            colorCheck.insert("screenshot", gridShotPath);
+        }
+        colorChecked = true;
+    }
+
+    bool moveScroll() {
+        const qreal origin = gridView->property("originY").toDouble();
+        const qreal range = gridView->property("contentHeight").toDouble()
+            - gridView->height();
+        if (range <= 1.0) {
+            error = QStringLiteral("grid_has_no_scroll_range");
+            finish();
+            return false;
+        }
+        scrollY += static_cast<qint64>(scrollDir) * movePx;
+        if (scrollY >= range) {
+            scrollY = static_cast<qint64>(range);
+            scrollDir = -1;
+        } else if (scrollY <= 0) {
+            scrollY = 0;
+            scrollDir = 1;
+        }
+        gridView->setProperty("contentY", origin + scrollY);
+        movedSinceLastFrame = true;
+        return true;
+    }
+
+    void beginMeasurement(qint64 t) {
+        measuring = true;
+        intervalsUs.clear();
+        visibleArr.clear();
+        readyArr.clear();
+        newReadyArr.clear();
+        modelCandidateArr.clear();
+        modelAllArr.clear();
+        qualifiedArr.clear();
+        movedArr.clear();
+        pendingAll = 0;
+        pendingCandidate = 0;
+        signalNames.clear();
+        for (auto &entry : signalSpies) entry.seen = entry.spy->count();
+        readySeen.clear();
+        readyEvents = 0;
+        qualifiedFrames = 0;
+        lastFrameAt = t;
+        scrollY = 0;
+        scrollDir = 1;
+        pauseFrames = 0;
+        unqualifiedRun = 0;
+        prevQualified = true;
+        movedSinceLastFrame = false;
+        colorChecked = false;
+        colorCheck = QJsonObject();
+        visibleMin = INT_MAX;
+        readyMin = INT_MAX;
+        trackReady(); // Ignore thumbnails that were already ready before scrolling.
+        moveScroll();
+    }
+
+    void frameGrid(qint64 t) {
+        if (!resized) {
+            window->resize(windowWidth, windowHeight);
+            resized = true;
+            window->update();
+            return;
+        }
+        auto *owner = ensureOwner();
+        if (!gridView) {
+            gridView = visibleItem(window, QStringLiteral("gridViewport"));
+            if (!gridView) {
+                auto *listViewport = visibleItem(window, QStringLiteral("listViewport"));
+                if (!listViewport) {
+                    if (switchTries >= 5 && switchFrames > 120) {
+                        error = QStringLiteral("grid_mode_not_reached");
+                        finish();
+                        return;
+                    }
+                    ++switchFrames;
+                    window->update();
+                    return;
+                }
+                if (!switched || (switchTries < 5 && switchFrames > 120)) {
+                    if (listViewport->property("count").toInt() == rows
+                        && !(folderModel && folderModel->property("busy").toBool())
+                        && window->isActive()) {
+                        if (owner && !owner->hasActiveFocus()) {
+                            owner->forceActiveFocus();
+                            switchFocusForced = true;
+                        }
+                        QTest::keyClick(window.data(), Qt::Key_1, Qt::ControlModifier);
+                        switched = true;
+                        ++switchTries;
+                        switchFrames = 0;
+                    }
+                } else {
+                    ++switchFrames;
+                }
+                window->update();
+                return;
+            }
+        }
+        if (!folderModel) folderModel = window->findChild<QObject *>("folderModel");
+        auto *model = qobject_cast<QAbstractItemModel *>(folderModel.data());
+        if (!model && owner) {
+            model = qobject_cast<QAbstractItemModel *>(
+                owner->property("activeDirectoryModel").value<QObject *>());
+        }
+        if (gridView->property("count").toInt() != rows
+            || (folderModel && folderModel->property("busy").toBool())) {
+            window->update();
+            return;
+        }
+        if (!modelAttached && model) attachModel(model);
+
+        if (!measuring) {
+            const GridStats stats = scanGrid();
+            if (stats.visible >= 100 && stats.ready == stats.visible) {
+                beginMeasurement(t);
+            }
+            window->update();
+            return;
+        }
+
+        const GridStats stats = scanGrid();
+        const bool qualified = stats.visible >= 100 && stats.ready == stats.visible;
+        const int addedReady = trackReady();
+        readyEvents += addedReady;
+        pollModelSignals();
+        if (lastFrameAt) {
+            intervalsUs.append(t - lastFrameAt);
+            visibleArr.append(stats.visible);
+            readyArr.append(stats.ready);
+            newReadyArr.append(addedReady);
+            modelAllArr.append(pendingAll);
+            modelCandidateArr.append(pendingCandidate);
+            const bool qualifies = movedSinceLastFrame && prevQualified && qualified;
+            qualifiedArr.append(qualifies);
+            movedArr.append(movedSinceLastFrame);
+            pendingAll = 0;
+            pendingCandidate = 0;
+            if (qualifies) ++qualifiedFrames;
+        }
+        if (!colorChecked && qualified) doColorCheck(stats);
+        if (qualified) {
+            visibleMin = qMin(visibleMin, stats.visible);
+            readyMin = qMin(readyMin, stats.ready);
+            unqualifiedRun = 0;
+        } else {
+            ++unqualifiedRun;
+        }
+        if (qualifiedFrames >= targetFrames && colorChecked) {
+            finish();
+            return;
+        }
+
+        if (pauseFrames > 0) {
+            --pauseFrames;
+            movedSinceLastFrame = false;
+        } else if (!qualified && unqualifiedRun > 30) {
+            pauseFrames = 12;
+            unqualifiedRun = 0;
+            movedSinceLastFrame = false;
+        } else if (!moveScroll()) {
+            return;
+        }
+        prevQualified = qualified;
+        lastFrameAt = t;
+        window->update();
+    }
+
+    void timeoutHit() {
+        if (finished) return;
+        timedOut = true;
+        if (mode == QStringLiteral("grid")) {
+            if (!measuring) error = QStringLiteral("grid_initial_ready_timeout");
+            else if (qualifiedFrames < targetFrames)
+                error = QStringLiteral("grid_measurement_timeout");
+        } else if (measuredAttempts < targetAttempts) {
+            error = QStringLiteral("space_attempts_timeout");
+        }
+        finish();
+    }
+
+    void finish() {
+        if (finished) return;
+        finished = true;
+        QJsonObject report;
+        report.insert("mode", mode);
+        report.insert("rows", rows);
+        report.insert("width", windowWidth);
+        report.insert("height", windowHeight);
+        report.insert("frames_seen", totalFrames);
+        report.insert("elapsed_ms", (monoNs() - constructedAt) / 1000000.0);
+        report.insert("timed_out", timedOut);
+        if (!error.isEmpty()) report.insert("error", error);
+
+        if (mode == QStringLiteral("space")) {
+            report.insert("attempts", attempts);
+            report.insert("measured_attempts", measuredAttempts);
+            report.insert("target_attempts", targetAttempts);
+            report.insert("warmup_done", warmupDone);
+            report.insert("selection_method", selectionMethod);
+            report.insert("focus_forced", focusForced);
+            if (ownerView) report.insert("selected_index",
+                                         ownerView->property("currentIndex").toInt());
+            if (folderModel) {
+                report.insert("model_count", folderModel->property("count").toInt());
+                report.insert("model_busy", folderModel->property("busy").toBool());
+            }
+        } else {
+            QJsonArray intervals;
+            QJsonArray qualified;
+            QJsonArray moved;
+            QJsonArray visibleItems;
+            QJsonArray readyItems;
+            QJsonArray newReady;
+            QJsonArray modelCandidate;
+            QJsonArray modelAll;
+            for (qint64 value : intervalsUs) intervals.append(value);
+            for (bool value : qualifiedArr) qualified.append(value);
+            for (bool value : movedArr) moved.append(value);
+            for (int value : visibleArr) visibleItems.append(value);
+            for (int value : readyArr) readyItems.append(value);
+            for (int value : newReadyArr) newReady.append(value);
+            for (int value : modelCandidateArr) modelCandidate.append(value);
+            for (int value : modelAllArr) modelAll.append(value);
+            QJsonObject names;
+            for (auto it = signalNames.cbegin(); it != signalNames.cend(); ++it)
+                names.insert(it.key(), it.value());
+            report.insert("intervals_us", intervals);
+            report.insert("qualified", qualified);
+            report.insert("moved", moved);
+            report.insert("visible_items", visibleItems);
+            report.insert("ready_items", readyItems);
+            report.insert("new_ready", newReady);
+            report.insert("model_candidate_counts", modelCandidate);
+            report.insert("model_all_counts", modelAll);
+            report.insert("model_signal_names", names);
+            report.insert("ready_events", readyEvents);
+            report.insert("qualified_frames", qualifiedFrames);
+            report.insert("target_frames", targetFrames);
+            report.insert("visible_min", visibleMin == INT_MAX ? -1 : visibleMin);
+            report.insert("ready_min", readyMin == INT_MAX ? -1 : readyMin);
+            report.insert("color_check", colorCheck);
+            report.insert("screenshot", gridShotPath);
+            report.insert("model_attached", modelAttached);
+            report.insert("switched", switched);
+            report.insert("switch_tries", switchTries);
+            report.insert("switch_focus_forced", switchFocusForced);
+            report.insert("scroll_range",
+                gridView ? gridView->property("contentHeight").toDouble()
+                    - gridView->height() : -1.0);
+        }
+        const QByteArray json = QJsonDocument(report).toJson(QJsonDocument::Compact);
+        std::fprintf(stdout, "THM_PROBE_JSON %s\n", json.constData());
+        std::fflush(stdout);
+        QCoreApplication::quit();
+    }
+};
+
+void install() {
+    if (!qEnvironmentVariableIsSet("THM_PROBE_MODE")) return;
+    new Observer(qApp);
+    qunsetenv("LD_PRELOAD");
+}
+} // namespace
+Q_COREAPP_STARTUP_FUNCTION(install)
+'''
+
+
+class Report:
+    def __init__(self) -> None:
+        self.passes = 0
+        self.failures = 0
+        self.rows: list[dict] = []
+
+    def check(self, rid: str, name: str, ok: bool, detail: str) -> bool:
+        if ok:
+            self.passes += 1
+            status = "PASS"
+        else:
+            self.failures += 1
+            status = "FAIL"
+        line = f"{status} {rid} {name}: {detail}"
+        print(line, flush=True)
+        self.rows.append({"status": status, "id": rid, "name": name, "detail": detail})
+        return ok
+
+    def emit(self) -> int:
+        print(
+            f"SUMMARY thumbnail-render: {self.passes} PASS, "
+            f"{self.failures} FAIL/GAP; 3 ids covered",
+            flush=True,
+        )
+        return 1 if self.failures else 0
+
+
+def rgb(value) -> tuple[int, int, int] | None:
+    if not isinstance(value, list) or len(value) != 3:
+        return None
+    try:
+        r, g, b = (int(part) for part in value)
+    except (TypeError, ValueError):
+        return None
+    if not all(0 <= part <= 255 for part in (r, g, b)):
+        return None
+    return r, g, b
+
+
+def is_lime(value) -> bool:
+    colour = rgb(value)
+    return colour is not None and colour[1] >= 200 and colour[0] <= 60 and colour[2] <= 60
+
+
+def is_red(value) -> bool:
+    colour = rgb(value)
+    return colour is not None and colour[0] >= 200 and colour[1] <= 60 and colour[2] <= 60
+
+
+def nearest_rank_p99_ms(values_us: list[int]) -> float:
+    ordered = sorted(values_us)
+    index = max(0, min(len(ordered) - 1, math.ceil(0.99 * len(ordered)) - 1))
+    return ordered[index] / 1000.0
+
+
+def fs_type(path: Path) -> str:
+    result = subprocess.run(
+        ["findmnt", "-n", "-o", "FSTYPE", "-T", str(path)],
+        check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    return result.stdout.strip()
+
+
+def ensure_disk_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    kind = fs_type(path)
+    if kind in {"tmpfs", "ramfs"}:
+        raise SystemExit(f"{path}: refusing {kind}; use a disk-backed directory")
+    (path / "runtime").mkdir(exist_ok=True)
+    (path / "runtime").chmod(0o700)
+    (path / "tmp").mkdir(exist_ok=True)
+
+
+def prepare_fixture(base: Path, count: int, source_size: int) -> None:
+    ensure_disk_dir(base)
+    home = base / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    cache = base / "cache" / "thumbnails" / "large"
+    cache.mkdir(parents=True, exist_ok=True)
+    (base / "cache" / "hics-fm" / "thumbs").mkdir(parents=True, exist_ok=True)
+    for name in ("config", "data", "state"):
+        (base / name).mkdir(parents=True, exist_ok=True)
+    source = io.BytesIO()
+    Image.new("RGB", (source_size, source_size), (255, 0, 0)).save(source, "PNG")
+    source_bytes = source.getvalue()
+    thumb = Image.new("RGB", (128, 128), (0, 255, 0))
+    for index in range(count):
+        path = home / f"{index:05d}.png"
+        path.write_bytes(source_bytes)
+        stat = path.stat()
+        uri = path.as_uri()
+        info = PngInfo()
+        info.add_text("Thumb::URI", uri)
+        info.add_text("Thumb::MTime", str(int(stat.st_mtime)))
+        info.add_text("Thumb::Size", str(stat.st_size))
+        info.add_text("Software", "Independent thumbnail-render fixture")
+        digest = hashlib.md5(uri.encode("utf-8")).hexdigest()
+        cached = cache / f"{digest}.png"
+        thumb.save(cached, pnginfo=info)
+        cached.chmod(0o600)
+
+
+def fixture_env(base: Path) -> dict[str, str]:
+    return {
+        "HOME": str(base / "home"),
+        "PATH": "/usr/bin:/bin",
+        "TMPDIR": str(base / "tmp"),
+        "XDG_RUNTIME_DIR": str(base / "runtime"),
+        "XDG_CACHE_HOME": str(base / "cache"),
+        "XDG_CONFIG_HOME": str(base / "config"),
+        "XDG_DATA_HOME": str(base / "data"),
+        "XDG_STATE_HOME": str(base / "state"),
+        "QT_QPA_PLATFORM": "offscreen",
+        "QT_QUICK_BACKEND": "software",
+    }
+
+
+def build_probe(work: Path) -> Path:
+    source = work / "thumbnail_render_probe.cpp"
+    source.write_text(PROBE_SOURCE, encoding="utf-8")
+    probe = work / "thumbnail_render_probe.so"
+    flags = subprocess.check_output(
+        ["pkg-config", "--cflags", "--libs", "Qt6Quick", "Qt6Test"], text=True
+    ).split()
+    subprocess.run(
+        ["c++", "-fPIC", "-shared", "-std=c++20", "-O2",
+         str(source), "-o", str(probe), *flags],
+        check=True,
+    )
+    return probe
+
+
+def parse_probe_stdout(text: str):
+    report = None
+    for line in text.splitlines():
+        if line.startswith("THM_PROBE_JSON "):
+            report = json.loads(line[len("THM_PROBE_JSON "):])
+    return report
+
+
+def run_probe(binary: Path, probe: Path, base: Path, artifacts: Path,
+              mode: str, args, timeout: int):
+    env = fixture_env(base)
+    env["LD_PRELOAD"] = str(probe)
+    env["THM_PROBE_MODE"] = mode
+    env["THM_ROWS"] = "1" if mode == "space" else str(args.files)
+    env["THM_WIDTH"] = str(args.width)
+    env["THM_HEIGHT"] = str(args.height)
+    env["THM_SPACE_ATTEMPTS"] = str(args.space_attempts)
+    env["THM_OPEN_TIMEOUT_MS"] = str(args.open_timeout_ms)
+    env["THM_GRID_TARGET_FRAMES"] = str(args.grid_target_frames)
+    env["THM_GRID_MOVE_PX"] = str(args.grid_move_px)
+    env["THM_SPACE_SHOT_DIR"] = str(artifacts)
+    env["THM_GRID_SHOT"] = str(artifacts / "grid.png")
+    env["THM_TIMEOUT_MS"] = str(args.probe_timeout_ms if mode == "space"
+                                else args.grid_timeout_ms)
+    result = subprocess.run(
+        [str(binary)], cwd=str(base), env=env, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, text=True, timeout=timeout, check=False,
+    )
+    (artifacts / f"{mode}.stdout.log").write_text(result.stdout, encoding="utf-8")
+    (artifacts / f"{mode}.stderr.log").write_text(result.stderr, encoding="utf-8")
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"{mode} app exit={result.returncode}; stderr written to "
+            f"{artifacts / (mode + '.stderr.log')}")
+    report = parse_probe_stdout(result.stdout)
+    if report is None:
+        raise RuntimeError(
+            f"{mode} probe produced no THM_PROBE_JSON line; see "
+            f"{artifacts / (mode + '.stdout.log')}")
+    return report
+
+
+def check_space(report: Report, data: dict, args) -> None:
+    attempts = data.get("attempts", [])
+    measured = [item for item in attempts if not item.get("warmup")]
+    bad = [item for item in measured if item.get("error")]
+    complete = len(measured) >= args.space_attempts and not bad
+    report.check(
+        "REQ-THM-071", "space-measurement-complete", complete,
+        (f"{len(measured)} measured opens, warmup={data.get('warmup_done')}, "
+         f"selection={data.get('selection_method')}, focus_forced={data.get('focus_forced')}")
+        if complete else
+        (f"expected at least {args.space_attempts} measured opens without errors; "
+         f"got {len(measured)}, warmup={data.get('warmup_done')}, "
+         f"errors={[(a.get('measured_index'), a.get('error')) for a in measured if a.get('error')]}, "
+         f"probe_error={data.get('error')}, timed_out={data.get('timed_out')}"),
+    )
+    if not measured:
+        report.check(
+            "REQ-THM-071", "space-to-first-image-frame-60ms", False,
+            f"no measured Space openings; probe_error={data.get('error')}, "
+            f"timed_out={data.get('timed_out')}",
+        )
+        return
+
+    latencies = [float(item.get("key_to_image_ms", -1.0)) for item in measured]
+    maximum = max(latencies)
+    median = sorted(latencies)[len(latencies) // 2]
+    report.check(
+        "REQ-THM-071", "space-to-first-image-frame-60ms", maximum <= 60.0,
+        (f"max={maximum:.3f} ms <= 60.000 ms; median={median:.3f} ms; "
+         f"attempts_ms={[round(value, 3) for value in latencies]}")
+        if maximum <= 60.0 else
+        (f"max={maximum:.3f} ms exceeds 60.000 ms; median={median:.3f} ms; "
+         f"attempts_ms={[round(value, 3) for value in latencies]}"),
+    )
+
+    settled = [item.get("settled_pixel") for item in measured]
+    colours_ok = all(is_lime(pixel) for pixel in settled)
+    red = sum(1 for pixel in settled if is_red(pixel))
+    unknown = [pixel for pixel in settled if not is_lime(pixel) and not is_red(pixel)]
+    report.check(
+        "REQ-THM-071", "cached-color-reaches-settled-frame", colours_ok,
+        (f"all {len(settled)} settled frames show cached lime; "
+         f"first_pixels={[item.get('first_pixel') for item in measured]}; "
+         f"settle_ms={[round(float(item.get('settle_ms', 0)), 3) for item in measured]}")
+        if colours_ok else
+        (f"cached lime missing in {len(settled) - sum(1 for p in settled if is_lime(p))} "
+         f"of {len(settled)} settled frames; red={red}, other={unknown}; "
+         f"first_colors={[item.get('first_color') for item in measured]}; "
+         f"settled_colors={[item.get('settled_color') for item in measured]}; "
+         f"a red settled frame means the original was decoded instead of cached data"),
+    )
+
+
+def screenshot_pixel_counts(path: Path) -> tuple[int, int] | None:
+    if not path.is_file():
+        return None
+    with Image.open(path) as frame:
+        image = frame.convert("RGB")
+        lime = 0
+        red = 0
+        colours = image.getcolors(maxcolors=image.width * image.height)
+        for count, (r, g, b) in colours or []:
+            if g >= 200 and r <= 60 and b <= 60:
+                lime += count
+            elif r >= 200 and g <= 60 and b <= 60:
+                red += count
+        return lime, red
+
+
+def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
+    intervals = data.get("intervals_us", [])
+    qualified = data.get("qualified", [])
+    moved = data.get("moved", [])
+    visible = data.get("visible_items", [])
+    ready = data.get("ready_items", [])
+    candidate = data.get("model_candidate_counts", [])
+    model_all = data.get("model_all_counts", [])
+    names = ("intervals_us", "qualified", "moved", "visible_items", "ready_items",
+             "model_candidate_counts", "model_all_counts")
+    lengths = {name: len(data.get(name, [])) for name in names}
+    aligned = len(set(lengths.values())) == 1 and len(intervals) > 0
+    report.check(
+        "REQ-THM-093", "grid-trace-aligned", aligned,
+        f"intervals={len(intervals)}, frames_seen={data.get('frames_seen')}, "
+        f"qualified={data.get('qualified_frames')}, target={data.get('target_frames')}, "
+        f"scroll_range={data.get('scroll_range')}"
+        if aligned else f"misaligned trace lengths={lengths}; error={data.get('error')}",
+    )
+    if not aligned:
+        report.check(
+            "REQ-THM-029", "thumbnail-model-notification-batches", False,
+            f"model notification trace unavailable: misaligned trace lengths={lengths}; "
+            f"error={data.get('error')}, model_attached={data.get('model_attached')}",
+        )
+        return
+
+    inconsistent = [
+        index for index, is_qualified in enumerate(qualified)
+        if is_qualified and (not moved[index] or int(visible[index]) < 100
+                             or int(ready[index]) < int(visible[index]))
+    ]
+    report.check(
+        "REQ-THM-093", "100-visible-ready-in-qualified-frames", not inconsistent,
+        (f"every qualified frame is a moving frame with >=100 visible and all visible "
+         f"ready; visible_min={data.get('visible_min')}, "
+         f"ready_min={data.get('ready_min')}, "
+         f"qualified_frames={sum(1 for q in qualified if q)}")
+        if not inconsistent else
+        f"{len(inconsistent)} qualified frames violate the 100-ready precondition: "
+        f"{inconsistent[:10]}",
+    )
+
+    qualified_indices = [index for index, flag in enumerate(qualified) if flag]
+    enough = (len(qualified_indices) >= args.grid_target_frames
+              and bool(data.get("color_check", {}).get("verified"))
+              and not data.get("timed_out"))
+    report.check(
+        "REQ-THM-093", "grid-measurement-complete", enough,
+        (f"{len(qualified_indices)} moving qualified frames >= {args.grid_target_frames}; "
+         f"color_verified={data.get('color_check', {}).get('verified')}")
+        if enough else
+        (f"qualified={len(qualified_indices)} target={args.grid_target_frames}, "
+         f"moving_qualified={sum(1 for i in qualified_indices if moved[i])}, "
+         f"color_verified={data.get('color_check', {}).get('verified')}, "
+         f"error={data.get('error')}, timed_out={data.get('timed_out')}"),
+    )
+
+    if qualified_indices:
+        values = [int(intervals[index]) for index in qualified_indices]
+        p99 = nearest_rank_p99_ms(values)
+        report.check(
+            "REQ-THM-093", "grid-scroll-frame-p99-16.7ms", p99 <= 16.7,
+            (f"p99={p99:.3f} ms <= 16.700 ms over {len(values)} moving qualified "
+             f"frames; visible_min={data.get('visible_min')}, "
+             f"ready_min={data.get('ready_min')}, width={data.get('width')}x{data.get('height')}")
+            if p99 <= 16.7 else
+            (f"p99={p99:.3f} ms exceeds 16.700 ms over {len(values)} moving qualified "
+             f"frames; visible_min={data.get('visible_min')}, "
+             f"ready_min={data.get('ready_min')}, width={data.get('width')}x{data.get('height')}"),
+        )
+    else:
+        report.check(
+            "REQ-THM-093", "grid-scroll-frame-p99-16.7ms", False,
+            "no moving frame had >=100 visible ready thumbnails; p99 not measurable",
+        )
+
+    check = data.get("color_check", {})
+    samples = int(check.get("samples", 0))
+    lime = int(check.get("cached_lime", 0))
+    red = int(check.get("source_red", 0))
+    other = int(check.get("other", 0))
+    invalid = int(check.get("invalid", 0))
+    shot_path = Path(str(check.get("screenshot") or data.get("screenshot") or ""))
+    counts = screenshot_pixel_counts(shot_path) if str(shot_path) else None
+    shot_ok = counts is not None and counts[0] > counts[1] and counts[0] > 0
+    colour_ok = (samples >= 100 and lime == samples and red == 0
+                 and other == 0 and invalid == 0 and shot_ok)
+    report.check(
+        "REQ-THM-093", "100-cached-colors-on-rendered-grid", colour_ok,
+        (f"{samples} visible centres all cached lime; independent screenshot "
+         f"lime_pixels={counts[0]}, red_pixels={counts[1]}, shot={shot_path}")
+        if colour_ok else
+        (f"samples={samples}, lime={lime}, red={red}, other={other}, invalid={invalid}; "
+         f"screenshot_lime={counts[0] if counts else None}, "
+         f"screenshot_red={counts[1] if counts else None}, shot={shot_path}"),
+    )
+
+    ready_events = int(data.get("ready_events", 0))
+    candidate_total = sum(int(value) for value in candidate)
+    all_total = sum(int(value) for value in model_all)
+    max_per_frame = max((int(value) for value in candidate), default=0)
+    max_all_per_frame = max((int(value) for value in model_all), default=0)
+    exercised = ready_events > 0 and candidate_total > 0
+    batched = max_per_frame <= 1 and candidate_total <= len(intervals)
+    report.check(
+        "REQ-THM-029", "thumbnail-model-notification-batches", exercised and batched,
+        (f"ready_events={ready_events}, candidate_notifications={candidate_total} "
+         f"<= frame_intervals={len(intervals)}, max_candidate_per_frame={max_per_frame} "
+         f"<= 1; max_all_model_signals_per_frame={max_all_per_frame}; "
+         f"signals={data.get('model_signal_names')}")
+        if exercised and batched else
+        (f"ready_events={ready_events}, candidate_notifications={candidate_total}, "
+         f"frame_intervals={len(intervals)}, max_candidate_per_frame={max_per_frame}, "
+         f"all_model_signals={all_total}, max_all_per_frame={max_all_per_frame}, "
+         f"signals={data.get('model_signal_names')}, model_attached={data.get('model_attached')}"
+         + ("; no thumbnail/model notification was emitted while thumbnails became ready"
+            if not exercised else "; notifications were not batched to <=1 per frame/intervals")),
+    )
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--mode", choices=["all", "space", "grid"], default="all")
+    parser.add_argument("--work", type=Path)
+    parser.add_argument("--artifacts", type=Path,
+                        default=Path(__file__).with_name("artifacts"))
+    parser.add_argument("--width", type=int, default=1600)
+    parser.add_argument("--height", type=int, default=1200)
+    parser.add_argument("--files", type=int, default=600)
+    parser.add_argument("--source-size", type=int, default=1024)
+    parser.add_argument("--space-attempts", type=int, default=5)
+    parser.add_argument("--grid-target-frames", type=int, default=600)
+    parser.add_argument("--grid-move-px", type=int, default=8)
+    parser.add_argument("--open-timeout-ms", type=int, default=3000)
+    parser.add_argument("--probe-timeout-ms", type=int, default=30000)
+    parser.add_argument("--grid-timeout-ms", type=int, default=60000)
+    args = parser.parse_args(argv[1:])
+    if args.width < 640 or args.height < 480 or args.files < 100:
+        parser.error("width/height/files are below the measurement precondition")
+    if args.space_attempts < 1 or args.grid_target_frames < 1:
+        parser.error("attempt/frame targets must be positive")
+    if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
+        parser.error(f"binary is not an executable file: {args.binary}")
+
+    scratch_root = args.work.resolve() if args.work else Path(__file__).with_name(".work")
+    ensure_disk_dir(scratch_root)
+    artifacts = args.artifacts.resolve()
+    ensure_disk_dir(artifacts)
+    report = Report()
+    summary = {"binary": str(args.binary.resolve()), "modes": {}}
+
+    with tempfile.TemporaryDirectory(prefix="run-", dir=scratch_root) as temp:
+        work = Path(temp)
+        try:
+            probe = build_probe(work)
+        except Exception as exc:
+            report.check("REQ-THM-029", "probe-build", False, f"probe build failed: {exc}")
+            report.check("REQ-THM-071", "probe-build", False, f"probe build failed: {exc}")
+            report.check("REQ-THM-093", "probe-build", False, f"probe build failed: {exc}")
+            return report.emit()
+
+        if args.mode in {"all", "space"}:
+            base = work / "space"
+            prepare_fixture(base, 1, args.source_size)
+            space_dir = artifacts / "space"
+            space_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                data = run_probe(
+                    args.binary, probe, base, space_dir, "space", args,
+                    timeout=(args.probe_timeout_ms / 1000.0) + 60,
+                )
+                (space_dir / "report.json").write_text(
+                    json.dumps(data, indent=2), encoding="utf-8")
+                summary["modes"]["space"] = {"report": str(space_dir / "report.json"),
+                                             "data": data}
+                check_space(report, data, args)
+            except Exception as exc:
+                report.check("REQ-THM-071", "space-probe", False, str(exc))
+                summary["modes"]["space"] = {"error": str(exc)}
+
+        if args.mode in {"all", "grid"}:
+            base = work / "grid"
+            prepare_fixture(base, args.files, args.source_size)
+            grid_dir = artifacts / "grid"
+            grid_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                data = run_probe(
+                    args.binary, probe, base, grid_dir, "grid", args,
+                    timeout=(args.grid_timeout_ms / 1000.0) + 90,
+                )
+                (grid_dir / "report.json").write_text(
+                    json.dumps(data, indent=2), encoding="utf-8")
+                summary["modes"]["grid"] = {"report": str(grid_dir / "report.json"),
+                                            "data": data}
+                check_grid(report, data, args, grid_dir)
+            except Exception as exc:
+                report.check("REQ-THM-029", "grid-probe", False, str(exc))
+                report.check("REQ-THM-093", "grid-probe", False, str(exc))
+                summary["modes"]["grid"] = {"error": str(exc)}
+
+    summary["checks"] = report.rows
+    (artifacts / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"EVIDENCE {artifacts / 'summary.json'}", flush=True)
+    return report.emit()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
