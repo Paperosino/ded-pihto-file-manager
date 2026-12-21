@@ -234,8 +234,13 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !quickView.directory && preview.kind === "text" && preview.truncated
-            text: qsTr("Only the first 64 KiB or 40 lines are shown.")
+            visible: !quickView.directory && !preview.busy && preview.truncated && !quickView.imageFailed
+            objectName: "quickViewLimitNotice"
+            text: preview.kind === "image" ? qsTr("Image too large. Showing an enlarged thumbnail.")
+                : qsTr("Only the first 64 KiB or 40 lines are shown.")
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+            font.pixelSize: Theme.fontSmall
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }

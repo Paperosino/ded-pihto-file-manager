@@ -90,6 +90,16 @@ with tempfile.TemporaryDirectory() as tmp:
     text, ms, _ = run(path, False)
     require(text == b"T1\n" + b"\n".join([b"bounded line"]*40) and ms <= 200, (text[:30], ms))
     print("PASS text 500MiB")
+    with path.open("r+b") as file:
+        file.truncate(4 * 1024**3)
+    huge, _, rss = run(path, False)
+    require(huge == text and rss <= 32768, ("4GiB text", rss))
+    print(f"4GiB sparse text peak {rss} KiB")
+    print("PASS text 4GiB")
+    import runpy
+    corpus = Path(__file__).resolve().parents[1] / "crates/hics-fm-testkit/fixtures/thumbs/corpus.py"
+    runpy.run_path(str(corpus))["exercise"](path.parent, helper, require)
+    print("PASS raster corpus")
     report = subprocess.check_output([app, "--diagnose"], timeout=6)
     require(b"preview isolation: bwrap+seccomp+landlock" in report, report[:200])
     print("PASS isolation")

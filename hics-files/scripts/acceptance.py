@@ -454,7 +454,7 @@ def audit_script(stage,text):
     elif stage=="script:preview-raster":
         require([line for line in text.splitlines() if line.startswith("PASS ")] == [
             "PASS EXIF 1-8", "PASS JPEG 12MP", "PASS PNG 12MP",
-            "PASS text 500MiB", "PASS isolation"], "incomplete decoder measurements")
+            "PASS text 500MiB", "PASS text 4GiB", "PASS raster corpus", "PASS isolation"], "incomplete decoder measurements")
         for fmt in ("JPEG","PNG"):
             matches=re.findall(r"^"+fmt+r" ([0-9.]+) ms ([0-9.]+) KiB$",text,re.M)
             require(len(matches)==1, "missing or repeated decoder metrics")

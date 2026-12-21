@@ -2997,6 +2997,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>QuickView</name>
         <message>
+            <source>Image too large. Showing an enlarged thumbnail.</source>
+            <translation>Изображение слишком велико. Показана увеличенная миниатюра.</translation>
+        </message>
+        <message>
             <source>Quick view: %1</source>
             <extracomment>%1 is a displayed file or folder name.</extracomment>
             <translation>Быстрый просмотр: %1</translation>

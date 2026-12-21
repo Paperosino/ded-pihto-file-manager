@@ -616,6 +616,20 @@ pub(crate) fn thumbnail_policy(path: Option<&Path>) -> hics_fm_core::FailPolicy 
 }
 
 // Quoted top-level TOML keys preserve the full namespace without deep nesting.
+/// Quick View may lower the decoder ceiling, never raise it.
+pub(crate) fn preview_max_pixels(path: Option<&Path>) -> u64 {
+    const MAX: u64 = 128_000_000;
+    let Some(bytes) = path.and_then(|p| read(p).ok().flatten()) else { return MAX };
+    let Ok(doc) = decode(&bytes) else { return MAX };
+    doc.get("thumbs")
+        .and_then(|v| v.get("preview_max_pixels"))
+        .or_else(|| doc.get("org.hics.files.thumbs.preview_max_pixels"))
+        .and_then(toml_edit::Item::as_integer)
+        .and_then(|n| u64::try_from(n).ok())
+        .filter(|n| (1..=MAX).contains(n))
+        .unwrap_or(MAX)
+}
+
 const FAIL_TTL: &str = "org.hics.files.thumbs.fail_ttl_days";
 const WRITE_ALL: &str = "org.hics.files.thumbs.write_all_classes";
 

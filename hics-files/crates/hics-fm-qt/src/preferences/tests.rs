@@ -319,3 +319,17 @@ fn failed_io_does_not_report_a_saved_policy_or_replace_original_bytes() -> TestR
     assert_eq!(fs::read(&path)?, too_large);
     Ok(())
 }
+
+#[test]
+fn quick_view_pixel_limit_cannot_raise_decoder_ceiling() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("config.toml");
+    for key in ["thumbs.preview_max_pixels", r#""org.hics.files.thumbs.preview_max_pixels""#] {
+        for value in [-1_i64, 0, 1, 10_000_000, 128_000_000, 128_000_001] {
+            std::fs::write(&path, format!("version=1\n{key}={value}\n"))?;
+            let expected = if (1..=128_000_000).contains(&value) { value } else { 128_000_000 };
+            assert_eq!(preview_max_pixels(Some(&path)), u64::try_from(expected)?);
+        }
+    }
+    Ok(())
+}

@@ -220,6 +220,11 @@ impl qobject::PreviewModel {
                     reply.prepared
                 });
                 match result {
+                    Ok(Prepared::EnlargedThumbnail(data)) => {
+                        model.as_mut().set_truncated(true);
+                        model.as_mut().set_image_source(QString::from(&data));
+                        model.as_mut().set_kind(QString::from("image"));
+                    },
                     Ok(Prepared::Image(data)) => {
                         model.as_mut().set_image_source(QString::from(&data));
                         model.as_mut().set_kind(QString::from("image"));
@@ -266,6 +271,7 @@ fn accept_reply(reply: u64, current: u64, cancellation: &CancellationToken) -> b
 #[derive(Debug, PartialEq, Eq, Clone)]
 enum Prepared {
     Image(String),
+    EnlargedThumbnail(String),
     Text { text: String, truncated: bool },
 }
 type Fingerprint = (u64, u64, u64, i64, i64, i64, i64);
@@ -377,7 +383,10 @@ fn prepare(
             mode == PreviewMode::CacheOnly,
         );
     }
-    let arguments: &[&str] = &[];
+    let limit =
+        crate::preferences::preview_max_pixels(crate::preferences::config_path().as_deref())
+            .to_string();
+    let arguments: &[&str] = &["--preview-max-pixels", &limit];
     let bytes =
         run_helper_observed(&file, &helper, cancellation, deadline, sandbox, arguments, |_| {})?;
     let after = file.metadata().map_err(|_| "read_failed")?;
@@ -385,14 +394,26 @@ fn prepare(
         return Err("source_changed");
     }
     let (level, payload) = isolation_header(&bytes)?;
-    if thumbnail && payload.starts_with(b"P\n") {
-        let png = &payload[2..];
-        if !valid_png_header(png)
-            || png.len() > MAX_THUMB_OUTPUT - 2
-            || u32::from_be_bytes(png[16..20].try_into().map_err(|_| "invalid_reply")?) > 256
-            || u32::from_be_bytes(png[20..24].try_into().map_err(|_| "invalid_reply")?) > 256
-        {
-            return Err("invalid_reply");
+    if matches!(payload, b"E:image_too_large\n" | b"E:image_input_too_large\n") {
+        // Only a validated existing thumbnail may be decoded. Never re-submit
+        // an oversized source for thumbnail generation.
+        match thumbnail_runtime::prepare(
+            &file,
+            uri,
+            &before,
+            cancellation,
+            deadline,
+            (&helper, sandbox),
+            true,
+        ) {
+            Ok(PreparedReply { prepared: Ok(Prepared::Image(image)), isolation }) => {
+                return Ok(PreparedReply {
+                    prepared: Ok(Prepared::EnlargedThumbnail(image)),
+                    isolation,
+                });
+            },
+            Err(code @ ("cancelled" | "source_changed" | "timeout")) => return Err(code),
+            _ => return Err("image_too_large"),
         }
     }
     Ok(PreparedReply { prepared: parse_reply(payload.to_vec()), isolation: level.to_owned() })
@@ -996,6 +1017,25 @@ mod tests {
         }
         std::fs::write(&path, bmp)?;
         let helper = helper_path().map_err(io::Error::other)?;
+        for (limit, expected) in [("307199", b"E:image_too_large\n".as_slice()), ("307200", b"P\n")]
+        {
+            let bytes = run_helper_observed(
+                &File::open(&path)?,
+                &helper,
+                &CancellationToken::new(),
+                Instant::now() + Duration::from_secs(2),
+                false,
+                &["--preview-max-pixels", limit],
+                |_| {},
+            )
+            .map_err(io::Error::other)?;
+            let (_, payload) = isolation_header(&bytes).map_err(io::Error::other)?;
+            assert!(
+                payload.starts_with(expected),
+                "unexpected raster reply at {limit}: {:?}",
+                payload.get(..20)
+            );
+        }
         let file = File::open(&path)?;
         let bytes = run_helper_observed(
             &file,

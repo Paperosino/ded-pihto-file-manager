@@ -710,9 +710,8 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         # whereas the private entry must describe the new generation.
         original_image = (home / "image-a.bmp").stat()
     if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1":
-        from PIL import Image as FixtureImage
-        preview_image = private / "preview-image.jpg"
-        FixtureImage.new("RGB",(4000,3000),"red").save(preview_image)
+        import preview_fixture
+        preview_image = preview_fixture.make_image(private, environment)
         environment["HICS_FM_TEST_PREVIEW_IMAGE_URI"] = preview_image.as_uri()
         bad = preview_image.with_name("truncated.mp4")
         bad.write_bytes(b"\x00\x00\x00\x20ftypisom")
@@ -1058,6 +1057,10 @@ argv=[{literal="60"}]
         expect_equal(drop_bookmarks.read_text(), drop_data, case=args.output.name)
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1" and any(
+        environment.get("HICS_FM_SMOKE_" + flag) == "1" for flag in ("OVERSIZED", "RESTRICTED")
+    ):
+        preview_fixture.verify_enlarged(output)
     if navigation:
         fixture_check(f"PASS navigation fixture {navigation}", "in", result.stderr)
         if navigation in ("1", "2", "6"):

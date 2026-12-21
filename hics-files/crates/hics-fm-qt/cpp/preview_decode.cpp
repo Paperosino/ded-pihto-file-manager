@@ -253,6 +253,12 @@ int main(int argc, char** argv) {
     const bool autoClasses = argc == 2 && QByteArray(argv[1]) == "--thumbnail-source-auto";
     const bool sourceThumbnail = bothClasses || autoClasses || (argc == 2 && QByteArray(argv[1]) == "--thumbnail-source");
     const bool thumbnail = sourceThumbnail || (argc == 2 && QByteArray(argv[1]) == "--thumbnail");
+    qint64 previewLimit = maxPixels;
+    if (argc == 3 && QByteArray(argv[1]) == "--preview-max-pixels") {
+        bool valid = false;
+        previewLimit = QByteArray(argv[2]).toLongLong(&valid);
+        if (!valid || previewLimit < 1 || previewLimit > maxPixels) return 121;
+    }
     const QSize target = thumbnail ? QSize(256, 256) : QSize(1600, 1200);
     const bool landlocked = landlock();
     bool landlockFileDenied = false;
@@ -302,6 +308,8 @@ int main(int argc, char** argv) {
     if (before.st_size > maxImageInput) return error("image_input_too_large");
     const auto originalSize = reader.size();
     if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)
+        return error("image_too_large");
+    if (!thumbnail && qint64(originalSize.width()) * originalSize.height() > previewLimit)
         return error("image_too_large");
     // The JPEG plugin selects a reduced IDCT. Leave the final resample
     // until after the EXIF transform, including portrait axis swaps.
