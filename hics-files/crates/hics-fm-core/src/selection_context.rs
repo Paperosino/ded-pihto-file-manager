@@ -39,7 +39,7 @@ pub struct SelectionRename<I> {
     revision: u64,
 }
 /// `I` is a frozen backend identity receipt, not a row ID.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct SelectionContext<I> {
     current: Scope<I>,
     scope: Option<String>,

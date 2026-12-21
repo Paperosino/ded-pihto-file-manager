@@ -331,6 +331,13 @@ pub(crate) mod qobject {
         #[cxx_name = "restoreSelectionSources"]
         fn restore_selection_sources(self: Pin<&mut FolderModel>, sources_json: &QString) -> i32;
         #[qinvokable]
+        #[cxx_name = "activateLocationTab"]
+        fn activate_location_tab(
+            self: Pin<&mut FolderModel>,
+            location: &QString,
+            transition: &QString,
+        ) -> bool;
+        #[qinvokable]
         #[cxx_name = "openDirectory"]
         fn open_directory(self: Pin<&mut FolderModel>, path: &QString) -> bool;
         #[qinvokable]
@@ -999,6 +1006,7 @@ pub struct FolderModelRust {
     // Preserve the delete intent across watcher notifications for this folder only.
     deletion_generation: Option<u64>,
     trash_cancellation: CancellationToken,
+    tabs: tabs::Deck,
     history: NavigationHistory,
     generation: u64,
     cancellation: CancellationToken,
@@ -1039,6 +1047,8 @@ mod navigation;
 mod ordering;
 #[path = "model/selection.rs"]
 mod selection;
+#[path = "model/tabs.rs"]
+mod tabs;
 #[path = "model/tree.rs"]
 mod tree;
 #[path = "model/type_ahead.rs"]

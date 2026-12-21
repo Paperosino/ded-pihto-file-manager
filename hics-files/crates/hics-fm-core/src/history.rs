@@ -1,7 +1,7 @@
 use crate::Uri;
 
 /// Bounded navigation history for one view. Reloading the current URI adds no visit.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct NavigationHistory {
     visits: Vec<Uri>,
     cursor: usize,

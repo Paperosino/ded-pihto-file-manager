@@ -748,7 +748,12 @@ impl qobject::FolderModel {
     pub(super) fn apply_remembered_view(mut self: Pin<&mut Self>, uri: &Uri) {
         let (path, important) = folder_state_key(uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
-        let state = crate::view_store::store(|store| store.resolve(&key));
+        let state = self
+            .rust()
+            .tabs
+            .incoming
+            .clone()
+            .unwrap_or_else(|| crate::view_store::store(|store| store.resolve(&key)));
         self.as_mut().set_sort_field(state.sort_field);
         self.as_mut().set_group_field(state.group_field);
         self.as_mut().set_secondary_sort(state.secondary_sort);

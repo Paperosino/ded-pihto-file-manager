@@ -51,16 +51,13 @@ ApplicationWindow {
     }
     function openNewTab(uri) {
         if (!uri || !uri.length || folder.busy) return
-        tabLocations = tabLocations.concat([uri])
-        activeTab = tabLocations.length - 1
-        primaryFolder.openDirectory(uri)
-        activeFileView.forceActiveFocus()
+        trail(tabLocations.length)
+        activateLocation(tabLocations.concat([uri]), jumpLists.slice(), tabLocations.length, 0)
     }
     function switchTab(index) {
         if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length || index === activeTab) return
-        activeTab = index
-        primaryFolder.openDirectory(tabLocations[index])
-        activeFileView.forceActiveFocus()
+        trail(tabLocations.length - 1)
+        activateLocation(tabLocations, jumpLists, index, 0)
     }
     function openSelectedInNewTab() {
         if (window.anyModalOpen || folder.busy || folder.creatingDirectory) return
@@ -91,8 +88,48 @@ ApplicationWindow {
     }
     // Per-tab cursor trails are parallel to locations. Identical paths are distinct tabs.
     property var jumpLists: []
+    property int nextTabKey: 0
+    property bool changingLocationTabs: false
+    function activateLocation(locations, logs, index, duplicate) {
+        const previous = trail(activeTab)
+        const next = logs[index]
+        if (previous !== next && view.newFolderEditing) return
+        if (previous !== next) {
+            view.cancelBand()
+            view.rememberDirectory()
+            previous.layout = {mode: view.mode, zoom: view.zoomLevel, widths: view.columnWidths.slice(),
+                               details: view.detailMask, history: view.returnHistory.slice()}
+        }
+        const layout = duplicate ? logs.find(entry => entry.key === duplicate)?.layout : next.layout
+        changingLocationTabs = true
+        const accepted = primaryFolder.activateLocationTab(locations[index],
+            JSON.stringify([previous.key, next.key, duplicate, logs.map(entry => entry.key)]))
+        changingLocationTabs = false
+        if (!accepted) return
+        jumpLists = logs
+        activeTab = index
+        tabLocations = locations
+        if (previous !== next) {
+            view.returnHistory = layout ? layout.history.slice() : []
+            view.pendingReturn = null
+            view.representationCursorUri = ""
+            if (layout) {
+                view.appliedLocation = primaryFolder.location
+                view.mode = layout.mode
+                view.zoomLevel = layout.zoom
+                view.columnWidths = layout.widths.slice()
+                view.detailMask = layout.details
+                const saved = view.returnHistory.find(item => item.key === primaryFolder.canonicalLocation(primaryFolder.location))
+                if (saved) view.pendingReturn = {receipt: saved, input: view.externalInputRevision}
+            } else {
+                view.appliedLocation = ""
+                view.reloadColumnWidths()
+            }
+        }
+        view.forceActiveFocus()
+    }
     function trail(index) {
-        while (jumpLists.length <= index) jumpLists.push({ items: [], at: -1 })
+        while (jumpLists.length <= index) jumpLists.push({ key: ++nextTabKey, items: [], at: -1 })
         return jumpLists[index]
     }
     function rememberJump(uri) {
@@ -116,13 +153,16 @@ ApplicationWindow {
         view.representationCursorUri = uri
         Qt.callLater(view.restoreRepresentationCursor)
     }
+    readonly property bool closingWindow: tabLocations.length === 1 && !splitOpen && previewReturnTab < 0
+    readonly property bool canCloseTab: !folder.creatingDirectory && (closingWindow || !folder.busy)
     function arrangeTabs(operation, index, to = -1) {
+        if (operation === "close" && index === 0 && closingWindow && canCloseTab) { window.close(); return }
         if (primaryFolder.busy || previewReturnTab >= 0 || index < 0 || index >= tabLocations.length) return
         trail(tabLocations.length - 1)
         const entries = tabLocations.map((uri, i) => ({ uri, log: jumpLists[i], current: i === activeTab }))
         const previous = entries[activeTab]
         if (operation === "close") {
-            if (entries.length === 1) { if (splitOpen) toggleSplit(); else window.close(); return }
+            if (entries.length === 1) { if (splitOpen) toggleSplit(); return }
             entries.splice(index, 1)
         } else if (operation === "left") entries.splice(0, index)
         else if (operation === "right") entries.splice(index + 1)
@@ -130,17 +170,14 @@ ApplicationWindow {
             const source = entries[index]
             previous.current = false
             entries.splice(index + 1, 0, {uri: source.uri, current: true,
-                log: {items: source.log.items.slice(), at: source.log.at}})
+                log: {key: ++nextTabKey, items: source.log.items.slice(), at: source.log.at}})
         } else if (operation === "move" && to >= 0 && to < entries.length && index !== to)
             entries.splice(to, 0, entries.splice(index, 1)[0])
         else return
         const current = entries.findIndex(entry => entry.current)
         const next = current >= 0 ? current : operation === "left" ? 0 : Math.min(index, entries.length - 1)
-        jumpLists = entries.map(entry => entry.log)
-        activeTab = next
-        tabLocations = entries.map(entry => entry.uri)
-        if (entries[next].uri !== previous.uri) primaryFolder.openDirectory(entries[next].uri)
-        view.forceActiveFocus()
+        activateLocation(entries.map(entry => entry.uri), entries.map(entry => entry.log), next,
+                         operation === "duplicate" ? entries[index].log.key : 0)
     }
     function closeTab() { arrangeTabs("close", activeTab) }
     HicsMenu {
@@ -1294,6 +1331,7 @@ ApplicationWindow {
     Connections {
         target: primaryFolder
         function onLocationChanged() {
+            if (window.changingLocationTabs) return
             if (window.tabLocations.length === 0) window.tabLocations = [primaryFolder.location]
             else if (window.activeTab >= 0 && window.activeTab < window.tabLocations.length
                 && window.tabLocations[window.activeTab] !== primaryFolder.location
@@ -3186,7 +3224,7 @@ ApplicationWindow {
     // REQ-KBD-046: the action registry advertises these chords; they own the same
     // window scope as the other view commands and are disabled while a modal or editor owns input.
     Shortcut { sequences: window.keysFor("newTab", ["Ctrl+T"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("newTab") }
-    Shortcut { sequences: window.keysFor("closeTab", ["Ctrl+W"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("closeTab") }
+    Shortcut { sequences: window.keysFor("closeTab", ["Ctrl+W"]); autoRepeat: false; enabled: !window.anyModalOpen && window.canCloseTab && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("closeTab") }
     Shortcut { sequences: window.keysFor("nextTab", ["Ctrl+Tab"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("nextTab") }
     Shortcut { sequences: window.keysFor("previousTab", ["Ctrl+Shift+Tab"]); autoRepeat: false; enabled: !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !address.inputMethodComposing; onActivated: registry.dispatch("previousTab") }
     Shortcut { sequences: window.keysFor("openWith", ["Ctrl+Shift+O"]); autoRepeat: false; enabled: activeFileView.activeFocus && activeFileView.selectionCount > 0 && !window.anyModalOpen && !folder.busy && !folder.creatingDirectory && !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing && !activeFileView.typeAheadText.length; onActivated: registry.dispatch("openWith") }
@@ -3265,7 +3303,7 @@ ApplicationWindow {
             action("openNewTab", qsTr("Open in new tab"), "add", ["Ctrl+Enter"], needsSelection, () => window.openSelectedInNewTab()),
             action("newTab", qsTr("Open in new tab"), "add", ["Ctrl+T"], busy, () => window.openNewTab(activeFileView.activeLocation)),
             action("tabMenu", qsTr("Tab actions"), "more_horiz", [], busy, () => { tabMenu.row = window.activeTab; tabMenu.popup() }),
-            action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], busy, () => window.closeTab()),
+            action("closeTab", qsTr("Close"), "close", ["Ctrl+W"], window.canCloseTab ? "" : unavailable, () => window.closeTab()),
             action("nextTab", qsTranslate("GalleryView", "Next"), "chevron_right", ["Ctrl+Tab"], busy, () => window.nextTab()),
             action("previousTab", qsTranslate("GalleryView", "Previous"), "chevron_left", ["Ctrl+Shift+Tab"], busy, () => window.previousTab()),
             action("contextMenu", qsTr("Selection"), "folder_special", ["Shift+F10", "Menu"], "", () => activeFileView.showKeyboardContext()),

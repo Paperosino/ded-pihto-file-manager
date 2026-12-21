@@ -7,7 +7,11 @@ impl qobject::FolderModel {
     }
     pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
         self.rust().filter_cancel.cancel();
-        let remember = !self.rust().loading_projection
+        if !self.rust().tabs.switching {
+            self.as_mut().rust_mut().tabs.incoming = None;
+        }
+        let remember = !self.rust().tabs.switching
+            && !self.rust().loading_projection
             && !self.rust().busy
             && !self.rust().projecting
             && self.rust().error.is_empty()
@@ -77,7 +81,7 @@ impl qobject::FolderModel {
         self.as_mut().set_archive_encoding(0);
         self.as_mut().clear_rows();
         self.as_mut().set_busy(true);
-        if changed_folder {
+        if changed_folder || self.rust().tabs.switching {
             // The old rows are already gone. Reapplying a filter here would
             // incorrectly publish an empty selection for the incoming folder.
             self.as_mut().rust_mut().highlights = None;
@@ -229,13 +233,19 @@ impl qobject::FolderModel {
                             if !model.rust().loading_projection
                                 && model.rust().filter.needle().is_empty()
                             {
-                                let saved = model.rust().uri.as_ref().and_then(|current| {
-                                    let (path, important) = folder_state_key(current);
-                                    let key = hics_fm_core::FolderKey { path: &path, important };
-                                    crate::view_store::store(|store| {
-                                        store.resolve(&key).saved_filter
+                                let saved = if let Some(view) = model.rust().tabs.incoming.as_ref()
+                                {
+                                    view.saved_filter.clone()
+                                } else {
+                                    model.rust().uri.as_ref().and_then(|current| {
+                                        let (path, important) = folder_state_key(current);
+                                        let key =
+                                            hics_fm_core::FolderKey { path: &path, important };
+                                        crate::view_store::store(|store| {
+                                            store.resolve(&key).saved_filter
+                                        })
                                     })
-                                });
+                                };
                                 if let Some((text, kind, case_sensitive)) = saved {
                                     model.as_mut().set_filter(
                                         &QString::from(text),
