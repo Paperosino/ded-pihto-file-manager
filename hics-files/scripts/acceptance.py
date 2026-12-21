@@ -87,6 +87,10 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:archive-fixtures":
+        exact_lines(text,["PASS ZIP structure encodings and limits",
+                          "PASS encrypted ZIP solid 7z RAR and TAR",
+                          "PASS ISO SquashFS AppImage and deb"])
     elif stage=="script:archive-extract":
         exact_lines(text,["PASS graphical extraction "+mode for mode in ("damaged","cancel","navigation")])
     elif stage=="script:archive-create":
@@ -560,6 +564,7 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
         "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],
         "script:archive-interrupt":PY+["qa/archive-undo/interrupt.py",binary.with_name("hics-fm-cli")],
