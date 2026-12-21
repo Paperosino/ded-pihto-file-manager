@@ -5151,7 +5151,24 @@ void SmokeProbe::check() {
         auto* view = root->findChild<QQuickItem*>("folderView");
         auto* projection = qobject_cast<QAbstractItemModel*>(model);
         if (!activation || !dialog || !view || !projection) { finishSmoke(80); return; }
+        auto* chooser = root->findChild<QObject*>("applicationChooser");
+        if (!chooser) { finishSmoke(80); return; }
+        // Without a portal the app may offer installed handlers first. Never
+        // launch one from a probe. Explicitly request the portal from the chooser.
+        if (chooser->property("visible").toBool()) {
+            if (chooser->property("opened").toBool()
+                    && !activation->property("applications").toString().isEmpty()) {
+                auto* other=root->findChild<QQuickItem*>("otherHandler");
+                if (!other || !other->isVisible() || !other->isEnabled()
+                    || !QMetaObject::invokeMethod(other,"click",Qt::QueuedConnection)) {
+                    finishSmoke(80); return;
+                }
+            }
+            return;
+        }
         if (m_activationStage == 0) {
+            connect(chooser,SIGNAL(opened()),this,SLOT(check()),Qt::QueuedConnection);
+            connect(chooser,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
             connect(activation,SIGNAL(preparationErrorChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(activation,SIGNAL(preparingChanged()),this,SLOT(check()));
             connect(activation,SIGNAL(portalBusyChanged()),this,SLOT(check()));
