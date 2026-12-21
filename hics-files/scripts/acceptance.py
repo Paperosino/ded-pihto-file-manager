@@ -74,6 +74,12 @@ def audit_script(stage,text):
     elif stage=="script:interprogram":
         require(re.search(r"^PASS: external DnD both directions and independent clipboard peer .+$",text,re.M),
                 "missing interprogram result")
+    elif stage=="script:termination":
+        require("PASS: persisted split, URI expansion, default mode and override, then closed split" in text,
+                "missing restored session after SIGTERM")
+        for prefix in ("SIGTERM shutdown seconds ", "PASS SIGTERM paused=True seconds=", "PASS SIGTERM paused=False seconds="):
+            elapsed=re.findall("^"+re.escape(prefix)+r"([0-9.]+)",text,re.M)
+            require(len(elapsed)==1 and 0 <= float(elapsed[0]) <= 2, "missing or slow "+prefix)
     elif stage=="script:long-pause":
         require(all(re.search("^PASS: long copy "+phase+" .+$",text,re.M) for phase in ("paused at","resumed after","finished")), "missing pause or resume proof")
     elif stage=="script:long-cancel":
@@ -598,6 +604,7 @@ def commands(out,binary,cases,selected,base):
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
+        "script:termination":["bash","scripts/check-session-termination.sh",binary,out/"termination"],
         "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],

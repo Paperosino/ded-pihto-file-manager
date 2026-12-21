@@ -1031,6 +1031,10 @@ argv=[{literal="60"}]
             command = ["bwrap", "--die-with-parent", "--bind", "/", "/", "--dev-bind", "/dev", "/dev",
                        "--proc", "/proc", "--ro-bind", str(cache_root), str(cache_root),
                        "--", *command]
+        if long_copy and os.environ.get("HICS_FM_TEST_TERMINATE_COPY") == "1":
+            import termination_fixture
+            termination_fixture.run(command, environment, private, home, payload_count, copy_pause_probe)
+            raise SystemExit(0)
         if environment.get("HICS_FM_SMOKE_KEYBOARD") == "1":
             import keyboard_fixture
             result = keyboard_fixture.run(command, environment, private, output)
