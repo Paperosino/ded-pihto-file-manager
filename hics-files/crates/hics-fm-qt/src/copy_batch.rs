@@ -1071,7 +1071,7 @@ pub(super) fn estimate_bytes(
 fn source_error(error: &VfsError) -> String {
     match error {
         VfsError::SourceChanged { .. } => copy_text("copy_source_identity", &[]),
-        _ => copy_text("copy_source_failed", &[&error.to_string()]),
+        _ => copy_text("copy_source_failed", &[&crate::model::vfs_guidance(error).to_string()]),
     }
 }
 pub(super) fn error_message(error: &OperationError) -> String {
