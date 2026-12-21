@@ -34,6 +34,8 @@ else:
         path.chmod(0o700)
     if env.get("HICS_FM_TEST_ROUTE")=="NATIVE":
         (tools/"hics-launch").unlink()
+        # The visual observer uses /usr/bin/env bash. Keep the system launcher off PATH.
+        (tools/"bash").symlink_to("/usr/bin/bash")
         env["PATH"]=str(tools)
         env["DBUS_SESSION_BUS_ADDRESS"]="unix:path="+str(private/"absent")
     for name in ("unsafe","viewer","terminal","wrong","missing","removed"):
