@@ -3434,6 +3434,41 @@ void SmokeProbe::check() {
             if(preview->property("kind").toString()!="text" || preview->property("text").toString()!="second file" || !text || text->property("text").toString()!="second file"){
                 qWarning()<<"preview text failure"<<preview->property("kind")<<preview->property("errorCode");finishSmoke(554);return;
             }
+            const auto initial = quick->property("entryUri").toString();
+            const auto go = [&](int code) {
+                QKeyEvent press(QEvent::KeyPress,code,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&press);
+                QKeyEvent release(QEvent::KeyRelease,code,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&release);
+                return quick->property("opened").toBool()
+                    && folder->property("selectionLeadUri")==quick->property("entryUri");
+            };
+            if(!go(Qt::Key_Right) || quick->property("entryUri").toString()==initial
+               || !go(Qt::Key_Left) || quick->property("entryUri").toString()!=initial) {
+                qWarning()<<"preview arrow selection"<<quick->property("entryUri")<<folder->property("selectionLeadUri");
+                finishSmoke(554);return;
+            }
+            auto *slide = root->findChild<QQuickItem*>("quickSlide");
+            if(!slide || !QMetaObject::invokeMethod(slide,"click") || !quick->property("playing").toBool()) {
+                finishSmoke(554);return;
+            }
+            auto *peer=new QWindow();
+            peer->setObjectName("previewFocusPeer");
+            peer->resize(50,50);
+            peer->show();
+            peer->requestActivate();
+            m_quickViewStage=20;tick();return;
+        }
+        if(m_quickViewStage==20){
+            auto *peer=QGuiApplication::focusWindow();
+            if(!peer || peer->objectName()!="previewFocusPeer"){tick();return;}
+            peer->close();peer->deleteLater();window->requestActivate();
+            if(quick->property("playing").toBool()){finishSmoke(554);return;}
+            m_quickViewStage=21;tick();return;
+        }
+        if(m_quickViewStage==21){
+            if(!window->isActive()){tick();return;}
+            if(quick->property("playing").toBool() || preview->property("text").toString()!="second file"){finishSmoke(554);return;}
             m_quickViewStage=2;m_quickViewGrab=window->contentItem()->grabToImage();connect(m_quickViewGrab.data(),&QQuickItemGrabResult::ready,this,&SmokeProbe::check);return;
         }
         if(m_quickViewStage==2){

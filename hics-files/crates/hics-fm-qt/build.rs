@@ -93,6 +93,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/smoke_display.inc");
     println!("cargo:rerun-if-changed=cpp/palette_display.h");
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
+    println!("cargo:rerun-if-changed=cpp/png_rows.h");
     let qt =
         pkg_config::Config::new().cargo_metadata(false).atleast_version("6.9").probe("Qt6Gui")?;
     let security = pkg_config::Config::new()
@@ -101,7 +102,7 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
         .probe("libseccomp")?;
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or("missing OUT_DIR")?);
     let helper = out.join("hics-fm-preview");
-    compiler.arg("cpp/preview_decode.cpp").arg("-o").arg(&helper);
+    compiler.arg("-O2").arg("cpp/preview_decode.cpp").arg("-lpng").arg("-o").arg(&helper);
     for path in qt.include_paths.into_iter().chain(security.include_paths) {
         compiler.arg("-I").arg(path);
     }

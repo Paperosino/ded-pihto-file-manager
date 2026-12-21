@@ -29,6 +29,11 @@ pub(super) async fn request(
     deadline: Instant,
     mode: super::PreviewMode,
 ) -> Reply {
+    // Refuse automatic reads before opening the source, including mounts
+    // exposed as file: by sshfs/GVfs. Explicit full previews remain available.
+    if !hics_fm_vfs::mounts::MountPlan::load().await.allows_automatic_thumbnail(&uri) {
+        return Err("unsupported");
+    }
     run(uri, cancel, deadline, mode == super::PreviewMode::CacheOnly, move |uri| {
         prepare(&uri, &CancellationToken::new(), deadline, mode)
     })

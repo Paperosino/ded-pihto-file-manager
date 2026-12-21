@@ -11,6 +11,53 @@ Dialog {
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
+    readonly property var host: parent ? parent.Window.window : null
+    readonly property bool canBrowse: !!returnFocusItem && !returnFocusItem.activeDirectoryModel.busy
+        && (returnFocusItem.treeActive ? !!returnFocusItem.readyTreeItem && returnFocusItem.readyTreeItem.rows.length > 1
+                                      : returnFocusItem.activeDirectoryModel.count > 1)
+    property bool playing: false
+    function advance(delta, wrap) {
+        const view = returnFocusItem
+        if (!view || !opened || !canBrowse) return false
+        const model = view.activeDirectoryModel
+        const tree = view.readyTreeItem
+        const count = tree ? tree.rows.length : model.count
+        const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex
+        if (row < 0) return false
+        const next = wrap ? (row + delta + count) % count : row + delta
+        if (next < 0 || next >= count) return false
+        if (tree) {
+            const item = tree.rows[next]
+            if (!item || !item.uri) return false
+            tree.currentIndex = next
+            tree.currentUri = item.uri
+            tree.directoryModel.treeSelectUri(item.uri, 0)
+            tree.positionViewAtIndex(next, ListView.Contain)
+            showFor(item.name, item.uri, item.directory)
+            return true
+        }
+        if (row >= count || model.rowUri(row) !== entryUri) return false
+        const uri = model.rowUri(next)
+        if (!uri.length) return false
+        model.selectRow(next, 0)
+        view.currentIndex = next
+        showFor(model.rowName(next), uri, model.isDirectoryRow(next))
+        return true
+    }
+    Connections {
+        target: quickView.host
+        function onActiveChanged() { if (!quickView.host.active) quickView.playing = false }
+    }
+    Timer {
+        interval: 4000
+        repeat: true
+        running: quickView.opened && quickView.playing
+        onTriggered: {
+            if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true))) quickView.playing = false
+        }
+    }
+    Shortcut { sequences: ["Left", "Up"]; enabled: quickView.opened; onActivated: quickView.advance(-1, false) }
+    Shortcut { sequences: ["Right", "Down"]; enabled: quickView.opened; onActivated: quickView.advance(1, false) }
     signal openRequested(string uri, string name)
     Shortcut {
         sequences: ["Return", "Enter"]
@@ -57,7 +104,7 @@ Dialog {
         entryUri = uri
         directory = isDirectory
         if (!directory) preview.inspect(uri)
-        open()
+        if (!visible) open()
     }
     /// Reported once the dialog is open: whether the keyboard focus really moved inside
     /// it. The probe and the accessibility bridge use this instead of reading focus
@@ -81,6 +128,7 @@ Dialog {
     padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
+    onAboutToHide: playing = false
     onClosed: {
         preview.cancel()
         image.source = ""
@@ -203,6 +251,17 @@ Dialog {
             anchors.fill: parent
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
+            ToolbarButton { compact: true; symbol: "chevron_left"; text: qsTranslate("GalleryView", "Previous"); enabled: quickView.canBrowse; onClicked: quickView.advance(-1, true) }
+            ToolbarButton {
+                objectName: "quickSlide"
+                symbol: quickView.playing ? "pause" : "play_arrow"
+                text: quickView.playing ? qsTr("Stop slideshow") : qsTr("Slideshow")
+                compact: quickView.width < Theme.scaled(640)
+                checked: quickView.playing
+                enabled: quickView.canBrowse
+                onClicked: quickView.playing = !quickView.playing
+            }
+            ToolbarButton { compact: true; symbol: "chevron_right"; text: qsTranslate("GalleryView", "Next"); enabled: quickView.canBrowse; onClicked: quickView.advance(1, true) }
             Item { Layout.fillWidth: true }
             ToolbarButton {
                 objectName: "quickViewRetry"

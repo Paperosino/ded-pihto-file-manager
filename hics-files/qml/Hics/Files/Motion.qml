@@ -31,7 +31,7 @@ QtObject {
         case "M04": return Theme.fastSpatialDuration
         case "M05": return Theme.defaultSpatialDuration
         case "M06": return Theme.fastEffectsDuration
-        case "M07": return Theme.fastEffectsDuration
+        case "M07": return 120
         case "M08": return Theme.fastEffectsDuration
         case "M09": return 0 // job progress interpolates on the backend side (M09)
         case "M10": return Theme.fastEffectsDuration

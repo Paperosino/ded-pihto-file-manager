@@ -2825,6 +2825,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <source>Close</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Slideshow</source>
+            <translation>Slideshow</translation>
+        </message>
+        <message>
+            <source>Stop slideshow</source>
+            <translation>Stop slideshow</translation>
+        </message>
     </context>
     <context>
         <name>RecoveryDialog</name>

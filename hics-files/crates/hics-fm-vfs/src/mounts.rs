@@ -269,6 +269,12 @@ impl MountPlan {
         .and_then(Result::ok)
         .unwrap_or_default()
     }
+    /// Automatic thumbnails must not trigger remote or user-space I/O.
+    #[must_use]
+    pub fn allows_automatic_thumbnail(&self, uri: &hics_fm_core::Uri) -> bool {
+        !self.0.is_empty() && self.lookup(uri).is_none()
+    }
+
     /// Return the most specific volume and its current Linux mount ID.
     #[must_use]
     pub fn lookup(&self, uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)> {
@@ -320,6 +326,22 @@ mod tests {
             matches!(child.check(), Err(crate::VfsError::Cancelled)),
             "parent cancellation did not reach the NFS child"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn remote_thumbnail_policy() -> Result<(), Box<dyn std::error::Error>> {
+        let uri = |s| hics_fm_core::Uri::from_absolute_bytes(s);
+        let remote = uri(b"/share/item")?;
+        assert!(!MountPlan::default().allows_automatic_thumbnail(&remote));
+        for kind in ["fuse.sshfs", "nfs4", "cifs", "fuse.gvfsd-fuse"] {
+            let mount = format!(
+                "12 0 0:1 / /share rw - {kind} server rw\n13 0 0:2 / /share/cache rw - ext4 disk rw\n"
+            );
+            let plan = MountPlan::read(mount.as_bytes())?;
+            assert!(!plan.allows_automatic_thumbnail(&remote), "{kind}");
+            assert!(plan.allows_automatic_thumbnail(&uri(b"/share/cache/item")?));
+        }
         Ok(())
     }
 

@@ -224,6 +224,28 @@ fn fingerprint(metadata: &std::fs::Metadata) -> Fingerprint {
         metadata.ctime_nsec(),
     )
 }
+/// Probe the installed decoder on empty input. Never retry a failed sandbox.
+#[must_use]
+pub fn preview_isolation() -> String {
+    let probe = || {
+        let cancel = CancellationToken::new();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let sandbox = bwrap_available(&cancel, deadline)?;
+        let input = File::open("/dev/null").map_err(|_| "input")?;
+        let bytes = run_helper_observed(
+            &input,
+            &helper_path()?,
+            &cancel,
+            deadline,
+            sandbox,
+            &["--self-test-isolation"],
+            |_| {},
+        )?;
+        isolation_header(&bytes).map(|(level, _)| level.to_owned())
+    };
+    probe().unwrap_or_else(|_| "none".into())
+}
+
 fn helper_path() -> Result<PathBuf, &'static str> {
     let executable = std::env::current_exe().map_err(|_| "helper_unavailable")?;
     if let Some(directory) = executable.parent() {

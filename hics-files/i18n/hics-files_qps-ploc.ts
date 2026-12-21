@@ -2852,6 +2852,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
+        <message>
+            <source>Slideshow</source>
+            <translation>Ĥíĉš Fíĺéš: Šĺíđéšĥóŵ···</translation>
+        </message>
+        <message>
+            <source>Stop slideshow</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕ šĺíđéšĥóŵ····</translation>
+        </message>
     </context>
     <context>
         <name>RecoveryDialog</name>

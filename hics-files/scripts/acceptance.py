@@ -314,6 +314,16 @@ def audit_script(stage,text):
         require(match and int(match.group(1))>=2,"block-on summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"block-on reported failure")
         require(re.search(r"^PASS REQ-ENG-061\b",text,re.M),"block-on missing REQ-ENG-061 PASS")
+    elif stage=="script:preview-raster":
+        require([line for line in text.splitlines() if line.startswith("PASS ")] == [
+            "PASS EXIF 1-8", "PASS JPEG 12MP", "PASS PNG 12MP",
+            "PASS text 500MiB", "PASS isolation"], "incomplete decoder measurements")
+        for fmt in ("JPEG","PNG"):
+            matches=re.findall(r"^"+fmt+r" ([0-9.]+) ms ([0-9.]+) KiB$",text,re.M)
+            require(len(matches)==1, "missing or repeated decoder metrics")
+            ms,kib=map(float,matches[0])
+            require(0 < kib <= 32768 and ms>0 and (fmt!="JPEG" or ms<=80), "decoder budget")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"decoder failure")
     elif stage=="script:text-preview":
         match=re.search(r"^SUMMARY text-preview: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"text-preview summary incomplete")
@@ -504,6 +514,7 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
+        "script:preview-raster":PY+["scripts/test-preview-raster.py",binary],
         "script:text-preview":PY+["qa/text-preview/acceptance.py"],
         "script:block-on":PY+["qa/block-on/acceptance.py"],
         "script:qml-registry":PY+["qa/qml-registry/acceptance.py"],

@@ -99,7 +99,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         gpus.sort();
         writeln!(
             io::stdout().lock(),
-            "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: {}\ngpu: {}\nbackends: {}\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
+            "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: {}\ngpu: {}\nbackends: {}\npreview isolation: {}\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
             env!("CARGO_PKG_VERSION"),
             kernel,
             if filesystems.is_empty() { "unavailable".to_owned() } else { filesystems.join(", ") },
@@ -107,6 +107,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             env!("HICS_QT_VERSION"),
             if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") },
             backends,
+            hics_fm_qt::preview_isolation(),
             rss_pages
         )?;
         return Ok(());

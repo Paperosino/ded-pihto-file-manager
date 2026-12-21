@@ -104,13 +104,12 @@ void warmPlugins() {
     // dlopen and codec library loading must finish BEFORE open* becomes forbidden.
     static const auto pixel = QByteArray::fromBase64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
     (void)QCoreApplication::applicationDirPath();
-    (void)QImageReader::supportedImageFormats();
-    (void)QImageWriter::supportedImageFormats();
     for (const auto& format : {QByteArray("png"), QByteArray("jpeg"), QByteArray("webp"), QByteArray("gif"), QByteArray("bmp")}) {
         QBuffer buffer;
         buffer.setData(pixel);
         buffer.open(QIODevice::ReadOnly);
         QImageReader reader(&buffer, format);
+        reader.setAutoDetectImageFormat(false);
         (void)reader.size();
         (void)reader.read();
     }
@@ -218,6 +217,7 @@ int text(QFile& input, qint64 size) {
     return writeAll(QByteArray(truncated ? "T1\n" : "T0\n") + rendered.toUtf8()) ? 0 : 121;
 }
 }
+#include "png_rows.h"
 int main(int argc, char** argv) {
     // Qt Gui smooth scaling otherwise starts a private thread pool after seccomp.
     // Keep full-quality scaling synchronous inside this already isolated worker.
@@ -290,15 +290,29 @@ int main(int argc, char** argv) {
     }
     QImageReader reader(&input);
     reader.setFormat(format);
+    reader.setAutoDetectImageFormat(false);
     reader.setAutoTransform(true);
     if (!raster(format)) return error("unsupported");
     if (before.st_size > maxImageInput) return error("image_input_too_large");
     const auto originalSize = reader.size();
     if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)
         return error("image_too_large");
-    const auto scaled = originalSize.scaled(target, Qt::KeepAspectRatio);
+    // The JPEG plugin selects a reduced IDCT. Leave the final resample
+    // until after the EXIF transform, including portrait axis swaps.
+    QSize bounds = target;
+    if (reader.transformation() & QImageIOHandler::TransformationRotate90) bounds.transpose();
+    auto scaled = originalSize.scaled(bounds, Qt::KeepAspectRatio).expandedTo(QSize(1,1));
+    if (format == "jpeg") {
+        int divisor = 1;
+        while (divisor < 8 && originalSize.width()/(2*divisor) >= scaled.width()
+               && originalSize.height()/(2*divisor) >= scaled.height()) divisor *= 2;
+        scaled = QSize(originalSize.width()/divisor, originalSize.height()/divisor);
+    }
     if (scaled.width() < originalSize.width() || scaled.height() < originalSize.height()) reader.setScaledSize(scaled);
-    QImage image = reader.read();
+    QImage image;
+    if (thumbnail && format=="png" && originalSize != scaled && originalSize.width() >= scaled.width())
+        image=PngRows().decode(input,originalSize,scaled);
+    else image=reader.read();
     if (image.isNull()) return error("decode_failed");
     if (image.width() > target.width() || image.height() > target.height()) image = image.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     // Convert a declared colour space before stripping metadata; untagged raster input

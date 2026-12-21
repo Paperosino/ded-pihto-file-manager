@@ -573,6 +573,11 @@ FocusScope {
                         Image {
                             anchors.fill: parent
                             source: thumb.imageSource
+                            opacity: status === Image.Ready ? 1 : 0
+                            Behavior on opacity {
+                                enabled: Motion.effectsEnabled
+                                NumberAnimation { duration: Motion.thumbnailDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.thumbnailCurve }
+                            }
                             visible: status === Image.Ready
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
