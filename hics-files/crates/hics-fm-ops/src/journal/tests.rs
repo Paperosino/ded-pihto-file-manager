@@ -642,3 +642,46 @@ fn copy_validation_keeps_interleaved_evidence_and_bounds_adjacent_reads()
     assert_eq!(reopened.events().len(), 99, "all operations replay after interleaving");
     Ok(())
 }
+
+#[test]
+fn window_barrier_failure_poisoning_blocks_further_copies() -> Result<(), Box<dyn std::error::Error>>
+{
+    use rustix::pipe::{PipeFlags, pipe_with};
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let mut journal = Journal::open(&path, Limits::default())?;
+    let op = OpId::new()?;
+    let begin = copy_begin(op)?;
+    assert!(
+        matches!(journal.append_window_commit(begin.clone()), Err(JournalError::Invalid(_))),
+        "Begin cannot be deferred"
+    );
+    journal.append(begin)?;
+    // A pipe accepts writes but cannot sync. Discard its unflushed suffix to
+    // model loss of all journal data since the last durable boundary.
+    let (_reader, writer) = pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK)?;
+    journal.file = File::from(writer);
+    journal.append(Event::new(
+        op,
+        EventKind::StepDone {
+            observed: None,
+            step: 0,
+            created: Some("file:///hics-test/target.bin".into()),
+            tmp: None,
+            unsafe_direct: false,
+        },
+    )?)?;
+    journal.append_window_commit(copy_commit(op, None)?)?;
+    assert!(
+        matches!(journal.sync_for_recovery(), Err(JournalError::Io(_))),
+        "failed fence cannot report success"
+    );
+    assert!(
+        matches!(journal.append(copy_begin(OpId::new()?)?), Err(JournalError::Poisoned)),
+        "poisoned writer cannot admit another mutation"
+    );
+    drop(journal);
+    let reopened = Journal::open_existing(&path, Limits::default())?;
+    assert_eq!(reopened.state(op), Some(State::Pending), "durable intent must remain reviewable");
+    Ok(())
+}

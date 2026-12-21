@@ -1,0 +1,14 @@
+stage 0
+stage 1
+stage 2
+stage 3
+stage 4
+stage 5
+stage 6
+MEASURE copy windows=79 items=5000
+MEASURE copy 5000 files wall_ms=57572 snapshots=638
+stage 7
+SYNC directory calls=5084 ns=17270644915 errors=0
+SYNC journal calls=5080 ns=17524442539 errors=0
+SYNC other calls=5085 ns=14782094019 errors=0
+PASS 5000 × 4096 bytes verified

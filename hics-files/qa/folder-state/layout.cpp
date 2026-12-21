@@ -23,7 +23,7 @@ static QQuickItem *visibleItem(QQuickItem *root, const char *name) {
 
 static void run() {
     auto *timer = new QTimer(qApp);
-    QTimer::singleShot(qEnvironmentVariableIsSet("COPY_BENCH") ? 300000 : 30000, qApp, [] { std::_Exit(99); });
+    QTimer::singleShot(qEnvironmentVariableIsSet("COPY_BENCH") ? 300000 : (qEnvironmentVariableIsSet("F01_EXIT_AFTER_SYNC") ? 110000 : 30000), qApp, [] { std::_Exit(99); });
     QObject::connect(timer, &QTimer::timeout, timer, [] {
         static int step = 0;
         const auto dir = qEnvironmentVariable("FIXTURE");
@@ -157,6 +157,16 @@ static void run() {
                     if (!click("copyStart")) return;
                     break;
                 case 7:
+                    if (qgetenv("F01_EXIT_AFTER_SYNC")=="eio") {
+                        if (job->property("busy").toBool()) return;
+                        const auto result=report();
+                        check(result["phase"].toInt()==5 && result["failed"].toInt()==1);
+                        check(result["copied"].toInt()==63 && result["processed"].toInt()==64);
+                        check(!job->property("canUndo").toBool() && !result["error"].toString().isEmpty());
+                        fprintf(stderr,"PASS sync failure stopped after 63 confirmed copies\n");
+                        qApp->quit();
+                        return;
+                    }
                     if (qEnvironmentVariableIsSet("SLOW_DESTINATION")) {
                         static int previous = 0;
                         static bool intermediate = false;

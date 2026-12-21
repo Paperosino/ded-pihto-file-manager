@@ -69,6 +69,7 @@ impl OperationEngine {
                     })
                     .await?;
             }
+            let mut pending_commit = None;
             let mut results = Vec::with_capacity(requests.len());
             for (source, target, options, size) in requests {
                 if let Err(e) = ctx.copy_step().await {
@@ -94,12 +95,35 @@ impl OperationEngine {
                         Mutation::CopyFile { source, target, options },
                         ctx.child(),
                         MoveMode::Ordinary,
+                        Some(&mut pending_commit),
                     )
                     .await;
                 let stop = result.is_err();
                 results.push(result);
                 if stop {
                     break;
+                }
+            }
+            // Always fence the last unsynced receipt, including short
+            // windows, cancellation and failure before the next Begin.
+            if let Some(op) = pending_commit {
+                let fence = engine
+                    .journal(|journal| {
+                        journal.sync_for_recovery()?;
+                        Ok(())
+                    })
+                    .await;
+                if let Err(error) = fence {
+                    let uncertain = engine.uncertain(op, error.to_string());
+                    let slot = results
+                        .iter_mut()
+                        .rev()
+                        .find(|r| r.as_ref().is_ok_and(|receipt| receipt.op == op));
+                    if let Some(slot) = slot {
+                        *slot = Err(uncertain);
+                    } else {
+                        return Err(uncertain);
+                    }
                 }
             }
             Ok(results)

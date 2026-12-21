@@ -846,6 +846,24 @@ impl Journal {
     /// StepDone and streamed BatchPlan writes are synced by the next boundary.
     /// BatchReady therefore flushes the whole checked plan before any mutation.
     pub fn append(&mut self, event: Event) -> Result<(), JournalError> {
+        self.append_record(event, false)
+    }
+
+    /// The window owns this unpublished receipt until another durable Begin
+    /// or an explicit final barrier. Ordinary append never defers a Commit.
+    pub(crate) fn append_window_commit(&mut self, event: Event) -> Result<(), JournalError> {
+        if !matches!(event.kind, EventKind::Commit { items: 1, .. })
+            || !self.events.iter().rev().any(|e| {
+                e.op == event.op
+                    && matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+            })
+        {
+            return Err(JournalError::Invalid("expected a file copy commit"));
+        }
+        self.append_record(event, true)
+    }
+
+    fn append_record(&mut self, event: Event, defer: bool) -> Result<(), JournalError> {
         self.writable()?;
         self.validate(&event)?;
         let mut bytes =
@@ -874,7 +892,7 @@ impl Journal {
         if let Err(error) = self
             .file
             .write_all(&bytes)
-            .and_then(|()| if boundary { self.file.sync_all() } else { Ok(()) })
+            .and_then(|()| if boundary && !defer { self.file.sync_all() } else { Ok(()) })
         {
             self.poisoned = true;
             return Err(error.into());

@@ -1,0 +1,24 @@
+{
+  "window": {
+    "case": "F5/5000x4096/debug/offscreen/software/v1",
+    "wall_ms": 57572,
+    "snapshots": 638,
+    "fsync": {
+      "directory": {
+        "calls": 5084,
+        "ns": 17270644915,
+        "errors": 0
+      },
+      "journal": {
+        "calls": 5080,
+        "ns": 17524442539,
+        "errors": 0
+      },
+      "other": {
+        "calls": 5085,
+        "ns": 14782094019,
+        "errors": 0
+      }
+    }
+  }
+}

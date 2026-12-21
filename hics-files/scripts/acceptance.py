@@ -78,6 +78,11 @@ def audit_script(stage,text):
         exact_lines(text,["PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause"])
     elif stage=="script:layout":
         exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
+    elif stage=="script:copy-barriers":
+        exact_lines(text,["PASS barrier 1 published=0 pending=1", "PASS barrier 2 published=1 pending=1",
+                          "PASS barrier 65 published=64 pending=0", "PASS barrier 408 published=401 pending=0",
+                          "INJECT journal sync 65 EIO", "PASS sync failure stopped after 63 confirmed copies",
+                          "PASS barrier eio published=64 pending=0"])
     elif stage=="script:copy-perf":
         exact_lines(text,["PASS F01 median threshold and verified profiles"])
     elif stage=="script:grouped-copy":
@@ -620,6 +625,7 @@ def commands(out,binary,cases,selected,base):
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
         "script:suspend":["bash","qa/folder-state/layout.sh",binary,out/"suspend","sleep"],
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
+        "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],
         "script:slow-copy":["bash","qa/folder-state/layout.sh",binary,out/"slow-copy","slow"],

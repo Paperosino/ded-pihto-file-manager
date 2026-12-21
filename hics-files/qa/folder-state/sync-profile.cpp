@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cstring>
+#include <cstdlib>
 
 namespace {
 struct Metric {
@@ -38,8 +39,20 @@ extern "C" int fsync(int fd) {
     const int rc=real(fd);
     const int saved=errno;
     const auto duration=duration_cast<nanoseconds>(steady_clock::now()-start).count();
-    auto &metric=groups[category(fd)];
-    ++metric.calls;
+    const int kind=category(fd);
+    auto &metric=groups[kind];
+    const auto count=++metric.calls;
+    if (!rc && kind==1) {
+        const char *stop=getenv("F01_EXIT_AFTER_SYNC");
+        if (stop && count==std::atoll(stop)) _exit(86);
+        // Model a lost acknowledgement. The bytes may already be durable.
+        if (stop && !strcmp(stop,"eio") && count==65) {
+            fprintf(stderr,"INJECT journal sync 65 EIO\n");
+            ++metric.errors;
+            errno=EIO;
+            return -1;
+        }
+    }
     metric.ns+=duration;
     if (rc) ++metric.errors;
     errno=saved;

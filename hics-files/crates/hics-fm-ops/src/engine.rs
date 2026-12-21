@@ -320,7 +320,7 @@ impl OperationEngine {
         mode: MoveMode,
     ) -> Result<Receipt, OperationError> {
         self.admitted(context, move |engine, context| async move {
-            engine.run(mutation, context, mode).await
+            engine.run(mutation, context, mode, None).await
         })
         .await
     }
@@ -421,6 +421,7 @@ impl OperationEngine {
         mutation: Mutation,
         mut context: OpContext,
         mode: MoveMode,
+        mut pending_commit: Option<&mut Option<OpId>>,
     ) -> Result<Receipt, OperationError> {
         self.ready()?;
         context.check()?;
@@ -823,6 +824,11 @@ impl OperationEngine {
                 Ok(op)
             })
             .await?;
+        // A successful Begin covers the preceding Commit even if this
+        // mutation later fails. Do not blame an earlier durable receipt.
+        if let Some(slot) = pending_commit.as_deref_mut() {
+            *slot = None;
+        }
         let mut created_directory = None;
         let mut created_file = None;
         let mut linked_file = None;
@@ -1261,6 +1267,8 @@ impl OperationEngine {
         }
         let applied_modes = permissions.as_ref().map(|(p, _)| [p.requested, p.applied]);
         let needs_recovery = after.is_err() || changed_identity;
+        let defer_commit = pending_commit.is_some()
+            && copied.is_some_and(|c| c.safety == hics_fm_vfs::CopySafety::Staged);
         let logged_target = target.to_string();
         if let Err(error) = self
             .journal(move |journal| {
@@ -1315,13 +1323,22 @@ impl OperationEngine {
                     )?;
                     commit.copy_method = copied.map(|copy| copy.method);
                     commit.archive_verified = verified_source;
-                    journal.append(commit)?;
+                    if defer_commit {
+                        journal.append_window_commit(commit)?;
+                    } else {
+                        journal.append(commit)?;
+                    }
                 }
                 Ok(())
             })
             .await
         {
             return Err(self.uncertain(op, error.to_string()));
+        }
+        if defer_commit && !needs_recovery {
+            if let Some(slot) = pending_commit {
+                *slot = Some(op);
+            }
         }
         match after {
             Ok(observed) if !changed_identity => Ok(Receipt {

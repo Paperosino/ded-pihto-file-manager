@@ -9,10 +9,12 @@ daemon=$(realpath qa/folder-state/notifications.py)
 modes=(orthodox spatial)
 if [[ ${3:-} == grouped ]];then modes=(undo);fi
 if [[ ${3:-} == bench ]];then modes=(bench);fi
-if [[ ${3:-} == profile ]];then
+if [[ ${3:-} == profile || ${3:-} == barriers ]];then
     modes=(bench)
     g++ -std=c++20 -Wall -Wextra -Werror -shared -fPIC -o "$d/sync.so" qa/folder-state/sync-profile.cpp -ldl
 fi
+if [[ ${3:-} == barriers ]];then modes=(1 2 65 408 eio);fi
+verify_barrier=$(realpath qa/folder-state/barriers.py)
 if [[ ${3:-} == sleep ]];then modes=(sleep);fi
 if [[ ${3:-} == notifications ]];then modes=(open undo replaced);fi
 if [[ ${3:-} == slow ]];then
@@ -39,7 +41,7 @@ BENCH
     fi
     launch=(env LD_PRELOAD="$d/probe.so" "$binary")
     if [[ ${3:-} == profile ]];then launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary");fi
-    if [[ $mode == undo ]];then
+    if [[ $mode == undo || ${3:-} == barriers ]];then
         for i in {1..400};do printf 'payload %d' "$i" >"A/item-$i";done
         flags+=(LARGE_UNDO=1)
     fi
@@ -56,10 +58,24 @@ BENCH
     fi
     if [[ ${3:-} == grouped ]];then flags+=(EXPECT_GROUPED=1);fi
     if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
+    rc=0
+    if [[ ${3:-} == barriers ]];then
+        deadline=120
+        flags+=(F01_EXIT_AFTER_SYNC="$mode")
+        launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary")
+    fi
     timeout "$deadline" env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
       XDG_DATA_HOME="$base/data" XDG_STATE_HOME="$base/state" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" \
       PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-      FIXTURE="$base" "${flags[@]}" dbus-run-session -- "${launch[@]}"
+      FIXTURE="$base" "${flags[@]}" dbus-run-session -- "${launch[@]}" || rc=$?
+    if [[ ${3:-} == barriers ]];then
+        expected=86
+        if [[ $mode == eio ]];then expected=0;fi
+        [[ $rc == "$expected" ]] || { echo "unexpected exit $rc" >&2; exit 1; }
+        python3 -B "$verify_barrier" "$(dirname "$binary")/hics-fm-cli" "$mode"
+        continue
+    fi
+    if (( rc ));then exit "$rc";fi
     if [[ $mode == undo ]];then
         python3 - <<'CHECK'
 from pathlib import Path

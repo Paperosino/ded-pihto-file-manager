@@ -73,6 +73,13 @@ class Gate(unittest.TestCase):
             self.assertIn("111 | PASS", (out / "f01.md").read_text())
             self.assertEqual(json.loads((out / "f01.json").read_text())["samples"][2]["wall_ms"], 111)
 
+    def test_window_fences(self):
+        data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"
+        reports = {"window": profile((data / "window.log").read_text())}
+        self.assertEqual(reports, json.loads((data / "window.json").read_text()))
+        self.assertEqual(markdown(reports), (data / "window.md").read_text())
+        self.assertEqual(reports["window"]["fsync"]["journal"]["calls"], 5000+79+1)
+
     def test_published_profiles(self):
         data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"
         reports = json.loads((data / "profile.json").read_text())

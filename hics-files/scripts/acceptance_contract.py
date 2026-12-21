@@ -125,7 +125,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-TEST-184": ("script:copy-perf", "script:grouped-copy"),
         "REQ-PERF-011": ("script:grouped-copy", "script:slow-copy"),
         "REQ-PERF-202": ("script:grouped-copy", "script:slow-copy", "script:long-pause", "script:long-cancel"),
-        "REQ-OPS-082": ("script:completion", "script:long-pause", "script:slow-copy"),
+        "REQ-OPS-082": ("script:copy-barriers", "script:completion", "script:long-pause", "script:slow-copy"),
         "REQ-OPS-134": ("script:long-pause","script:long-cancel"),
         "REQ-OPS-147": ("script:interprogram",),
         "REQ-META-101": ("script:interprogram",),
