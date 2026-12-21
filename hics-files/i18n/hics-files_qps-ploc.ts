@@ -1202,6 +1202,26 @@
             <source>This media file is damaged or unsupported.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥíš méđíá ƒíĺé íš đámáĝéđ óŕ úńšúṕṕóŕţéđ.··············</translation>
         </message>
+        <message>
+            <source>Dimensions</source>
+            <translation>Ĥíĉš Fíĺéš: Đíméńšíóńš···</translation>
+        </message>
+        <message>
+            <source>GPS coordinates</source>
+            <translation>Ĥíĉš Fíĺéš: ĜṔŠ ĉóóŕđíńáţéš·····</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţíóń···</translation>
+        </message>
+        <message>
+            <source>Selected: %1 · %2</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţéđ: %1 · %2·····</translation>
+        </message>
+        <message>
+            <source>File types</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ţýṕéš···</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>

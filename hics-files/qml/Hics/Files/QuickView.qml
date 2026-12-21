@@ -56,6 +56,7 @@ Dialog {
             if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true))) quickView.playing = false
         }
     }
+    Shortcut { sequence: "Space"; autoRepeat: false; enabled: quickView.visible; onActivated: quickView.close() }
     Shortcut { sequences: ["Left", "Up"]; enabled: quickView.opened; onActivated: quickView.advance(-1, false) }
     Shortcut { sequences: ["Right", "Down"]; enabled: quickView.opened; onActivated: quickView.advance(1, false) }
     signal openRequested(string uri, string name)

@@ -1202,6 +1202,26 @@
             <source>This media file is damaged or unsupported.</source>
             <translation>Медиафайл повреждён или его формат не поддерживается.</translation>
         </message>
+        <message>
+            <source>Dimensions</source>
+            <translation>Размеры</translation>
+        </message>
+        <message>
+            <source>GPS coordinates</source>
+            <translation>Координаты GPS</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Выделение</translation>
+        </message>
+        <message>
+            <source>Selected: %1 · %2</source>
+            <translation>Выбрано %1 · %2</translation>
+        </message>
+        <message>
+            <source>File types</source>
+            <translation>Типы файлов</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>

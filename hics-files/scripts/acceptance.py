@@ -314,6 +314,10 @@ def audit_script(stage,text):
         require(match and int(match.group(1))>=2,"block-on summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"block-on reported failure")
         require(re.search(r"^PASS REQ-ENG-061\b",text,re.M),"block-on missing REQ-ENG-061 PASS")
+    elif stage=="script:thumb-cache":
+        exact_lines(text,["PASS cache 10000"])
+        samples = re.findall(r"^hits=10000 p99_ns=([0-9]+)$",text,re.M)
+        require(len(samples)==1 and 0<int(samples[0])<=2000000,"invalid cache p99")
     elif stage=="script:media-preview":
         require([line for line in text.splitlines() if line.startswith("PASS ")] == [
             "PASS PDF500", "PASS NEF", "PASS rotation", "PASS PQ", "PASS APIC",
@@ -518,6 +522,7 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
+        "script:thumb-cache":["cargo","run","--locked","--offline","-p","hics-fm-core","--example","hics-fm-bench","--","thumbs","--from-cache"],
         "script:media-preview":PY+["scripts/test-media-preview.py",binary],
         "script:preview-raster":PY+["scripts/test-preview-raster.py",binary],
         "script:text-preview":PY+["qa/text-preview/acceptance.py"],

@@ -129,6 +129,11 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
             }
         }
         if (!mainReady(Qt::red)) { tick(); return; }
+        auto* dims=gallery->findChild<QQuickItem*>("galleryDimensions");
+        if(!dims || !dims->isVisible() || dims->property("value").toString()!=QStringLiteral("640 × 480")){
+            if(deadline.elapsed()>5000){fail("selected image dimensions");return;}
+            tick();return;
+        }
         auto* surface=gallery->findChild<QQuickItem*>("galleryPreviewSurface");
         if(!surface || surface->height()<180 || surface->width()<240 || image->property("paintedHeight").toDouble()<135 || image->property("paintedWidth").toDouble()<180) { fail("main preview collapsed geometry"); return; }
         auto* composition=gallery->findChild<QQuickItem*>("galleryPreviewComposition");
@@ -182,6 +187,13 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
     }
     if(stage==5) {
         if(model->property("selectedCount").toInt()!=2) { fail("Shift range"); return; }
+        auto *summary=gallery->findChild<QQuickItem*>("gallerySummary");
+        const auto facts=QJsonDocument::fromJson(model->property("selectionFacts").toString().toUtf8()).object();
+        if(!summary || !summary->isVisible() || summary->property("value").toString().isEmpty()
+            || facts["Count"].toString()!="2" || facts["Types"].toString().isEmpty()
+            || facts["Size"].toString()!=model->property("selectedSizeBytes").toString()
+            || !facts.contains("Earliest") || !facts.contains("Latest")){qWarning()<<"summary fields"<<facts.keys()<<model->property("selectedSizeBytes")<<summary;fail("selection summary");return;}
+        if(!window->grabWindow().save(m_output+".summary.png")){fail("summary screenshot");return;}
         cursorUri=gallery->property("currentUri").toString(); selected=selection(); stage=6;
         QMetaObject::invokeMethod(model,"sortBy",Q_ARG(int,0),Q_ARG(bool,true)); tick(); return;
     }

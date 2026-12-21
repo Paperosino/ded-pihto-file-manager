@@ -698,13 +698,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         # whereas the private entry must describe the new generation.
         original_image = (home / "image-a.bmp").stat()
     if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1":
-        # A tiny real RGB PNG outside the visible listing; no dependency on an image library.
-        import struct, zlib
-        def png_chunk(kind, data):
-            return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-        preview_image = private / "preview-image.png"
-        pixels = (b"\x00" + b"\xff\x00\x00" * 2) * 2
-        preview_image.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b""))
+        from PIL import Image as FixtureImage
+        preview_image = private / "preview-image.jpg"
+        FixtureImage.new("RGB",(4000,3000),"red").save(preview_image)
         environment["HICS_FM_TEST_PREVIEW_IMAGE_URI"] = preview_image.as_uri()
         bad = preview_image.with_name("truncated.mp4")
         bad.write_bytes(b"\x00\x00\x00\x20ftypisom")

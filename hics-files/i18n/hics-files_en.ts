@@ -1189,6 +1189,26 @@
             <source>This media file is damaged or unsupported.</source>
             <translation>This media file is damaged or unsupported.</translation>
         </message>
+        <message>
+            <source>Dimensions</source>
+            <translation>Dimensions</translation>
+        </message>
+        <message>
+            <source>GPS coordinates</source>
+            <translation>GPS coordinates</translation>
+        </message>
+        <message>
+            <source>Selection</source>
+            <translation>Selection</translation>
+        </message>
+        <message>
+            <source>Selected: %1 · %2</source>
+            <translation>Selected: %1 · %2</translation>
+        </message>
+        <message>
+            <source>File types</source>
+            <translation>File types</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>

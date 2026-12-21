@@ -563,6 +563,17 @@ pub(crate) fn allow_reflink() -> bool {
         .unwrap_or(true)
 }
 
+pub(crate) fn show_gps(path: Option<&Path>) -> bool {
+    path.and_then(|p| read(p).ok().flatten())
+        .and_then(|bytes| decode(&bytes).ok())
+        .and_then(|doc| {
+            doc.get("org.hics.files.meta.show_gps")
+                .or_else(|| doc.get("meta")?.get("show_gps"))?
+                .as_bool()
+        })
+        .unwrap_or(false)
+}
+
 pub(crate) fn thumbnail_memory_mib(path: Option<&Path>) -> usize {
     path.and_then(|p| read(p).ok().flatten())
         .and_then(|bytes| decode(&bytes).ok())

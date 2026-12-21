@@ -479,13 +479,29 @@ impl qobject::FolderModel {
         self.as_mut().set_selected_count(count);
         let selected: BTreeSet<EntryId> = ids.into_iter().collect();
         let mut total: u128 = 0;
+        let mut summary = crate::properties_registry::Summary::default();
+        let parent = self.rust().uri.as_ref().filter(|_| count > 1);
         for entry in self.rust().entries.iter() {
             if selected.contains(&entry.id) {
+                if let Some(uri) = parent {
+                    let mime = crate::row::cached_mime(uri, entry, &self.rust().mime_rows)
+                        .filter(|m| !m.is_empty())
+                        .unwrap_or_else(|| {
+                            match entry.kind {
+                                hics_fm_vfs::EntryKind::Directory => "inode/directory",
+                                hics_fm_vfs::EntryKind::Symlink => "inode/symlink",
+                                _ => "application/octet-stream",
+                            }
+                            .into()
+                        });
+                    summary.add(mime, entry.size, entry.modified.map(|stamp| stamp.sec));
+                }
                 if let Some(size) = entry.size {
                     total = total.saturating_add(u128::from(size));
                 }
             }
         }
+        self.as_mut().set_selection_facts(QString::from(&summary.json()));
         self.as_mut().set_selected_size_bytes(QString::from(&total.to_string()));
     }
 

@@ -230,6 +230,18 @@ FocusScope {
         focus: true
         Keys.onPressed: event => { event.accepted = gallery.handleKey(event) }
     }
+    readonly property bool multiple: directoryModel.selectedCount > 1
+    readonly property var selectionInfo: multiple && directoryModel.selectionFacts ? JSON.parse(directoryModel.selectionFacts) : ({})
+    readonly property string factsTarget: !multiple && metadataCard && metadataCard.isSelected && !directory ? entryUri : ""
+    readonly property var facts: factsTarget && detail.requestedUri === factsTarget && detail.text ? JSON.parse(detail.text) : ({})
+    function dateLabel(seconds) {
+        return seconds === undefined ? "—" : new Date(Number(seconds) * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+    }
+    onFactsTargetChanged: {
+        if (factsTarget) detail.inspectFacts(factsTarget)
+        else detail.cancel()
+    }
+    PreviewModel { id: detail; objectName: "galleryInspector" }
     PreviewModel { id: preview; objectName: "galleryPreviewModel" }
     Connections {
         target: gallery.directoryModel
@@ -410,7 +422,41 @@ FocusScope {
                             wrapMode: Text.Wrap
                             color: Theme.mOnSurfaceVariant
                         }
+                        PropertyField {
+                            objectName: "gallerySummary"
+                            Layout.fillWidth: true
+                            visible: gallery.multiple
+                            label: qsTr("Selection")
+                            //: %1 is the selection count and %2 the formatted total size.
+                            value: gallery.multiple ? qsTr("Selected: %1 · %2").arg(Format.number(gallery.directoryModel.selectedCount)).arg(Format.dataSizeText(gallery.directoryModel.selectedSizeBytes)) : ""
+                        }
+                        PropertyField {
+                            Layout.fillWidth: true
+                            visible: gallery.multiple
+                            label: qsTr("File types")
+                            value: gallery.selectionInfo.Types || ""
+                        }
+                        PropertyField {
+                            Layout.fillWidth: true
+                            visible: gallery.multiple
+                            label: qsTr("Modified")
+                            value: gallery.dateLabel(gallery.selectionInfo.Earliest) + " – " + gallery.dateLabel(gallery.selectionInfo.Latest)
+                        }
+                        PropertyField {
+                            objectName: "galleryDimensions"
+                            Layout.fillWidth: true
+                            visible: value.length > 0
+                            label: qsTr("Dimensions")
+                            value: gallery.facts.pixels || ""
+                        }
+                        PropertyField {
+                            Layout.fillWidth: true
+                            visible: value.length > 0
+                            label: qsTr("GPS coordinates")
+                            value: gallery.facts.gps || ""
+                        }
                         ColumnLayout {
+                            visible: !gallery.multiple
                             Layout.fillWidth: true
                             spacing: Theme.spaceXS
                             Label { text: qsTr("Name"); color: Theme.mOnSurfaceVariant }
@@ -430,12 +476,14 @@ FocusScope {
                         Label { objectName: "cutVisualBadge"; visible: gallery.entryCutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
                         PropertyField {
                             objectName: "galleryMetadataType"
+                            visible: !gallery.multiple
                             Layout.fillWidth: true
                             label: qsTr("Type")
                             value: gallery.metadataCard ? (gallery.metadataCard.typeDescription || qsTr("File")) : ""
                         }
                         PropertyField {
                             objectName: "galleryMetadataSize"
+                            visible: !gallery.multiple
                             readonly property string exactSize: gallery.metadataCard ? Format.exactBytesText(gallery.metadataCard.sizeBytes) : ""
                             HoverHandler { id: gallerySizeHover }
                             MetadataTip {
@@ -449,6 +497,7 @@ FocusScope {
                         }
                         PropertyField {
                             objectName: "galleryMetadataModified"
+                            visible: !gallery.multiple
                             Layout.fillWidth: true
                             label: qsTr("Modified")
                             value: gallery.metadataCard && gallery.metadataCard.modifiedAvailable ? Format.exactTimeText(gallery.metadataCard.modifiedText, gallery.metadataCard.modifiedNsec) : ""

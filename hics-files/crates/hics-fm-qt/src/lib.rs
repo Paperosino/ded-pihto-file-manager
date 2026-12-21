@@ -22,6 +22,7 @@ pub use places::places_json;
 mod places;
 mod preferences;
 mod preview;
+mod properties_registry;
 pub use preview::preview_isolation;
 mod properties;
 mod recovery;

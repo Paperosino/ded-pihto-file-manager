@@ -61,7 +61,7 @@ fn stamp(metadata: &std::fs::Metadata) -> String {
     let (dev, ino, size, mt, mn, ct, cn) = fingerprint(metadata);
     format!("{dev}:{ino}:{size}:{mt}:{mn}:{ct}:{cn}")
 }
-fn source_current(file: &File, uri: &Uri, before: &std::fs::Metadata) -> bool {
+pub(super) fn source_current(file: &File, uri: &Uri, before: &std::fs::Metadata) -> bool {
     let expected = fingerprint(before);
     file.metadata().is_ok_and(|now| fingerprint(&now) == expected)
         && OpenOptions::new()
@@ -294,6 +294,11 @@ fn prepare_at(
             if let Some(png) = payload.strip_prefix(b"P\n") {
                 if expected.is_none_or(|dims| fits_source(png, dims)) {
                     check_current(file, uri, before, cancel, deadline)?;
+                    if let Some(size) = expected.filter(|_| {
+                        matches!(meta.mime_type.as_str(), "image/jpeg" | "image/png" | "image/bmp")
+                    }) {
+                        super::inspector::remember(fingerprint(before), size);
+                    }
                     stats.cache_hits.fetch_add(1, Ordering::Relaxed);
                     return Ok(Some(PreparedReply {
                         prepared: parse_reply(payload.to_vec()),
@@ -444,6 +449,9 @@ fn prepare_at(
     if let Some(cache) = &shared {
         let _ = cache.clear_failure(uri.as_str());
     }
+    if matches!(meta.mime_type.as_str(), "image/jpeg" | "image/png" | "image/bmp") {
+        super::inspector::remember(fingerprint(before), source);
+    }
     if let Some(annotated) = annotate_thumbnail(png, &meta, &identity, source.0, source.1) {
         check_current(file, uri, before, cancel, deadline)?;
         // Publish the shared TMS classes independently of private admission.
@@ -552,6 +560,18 @@ mod tests {
         );
         assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 0, "cold hover launched helper");
         let raster = request(&path, &roots, &helper, &stats)?;
+        let source = fingerprint(&std::fs::metadata(&path)?);
+        let cached = super::super::inspector::inspect(
+            io::empty(),
+            source,
+            false,
+            &CancellationToken::new(),
+        )?;
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&cached)?["pixels"],
+            "4 × 2",
+            "missing dimensions after real decoder"
+        );
         assert_eq!(
             test_request(&path, &roots, &helper, &stats, true)?,
             raster,

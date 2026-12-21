@@ -24,6 +24,16 @@ pub(crate) struct CachedMime {
     origin: std::thread::ThreadId,
 }
 pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<String, CachedMime>>;
+pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Option<String> {
+    let key = child_uri(uri, &entry.name).ok()?;
+    mimes
+        .read()
+        .ok()?
+        .get(key.as_str())
+        .filter(|row| row.fingerprint == mime_fingerprint(entry))
+        .map(|row| row.mime.clone())
+}
+
 fn mime_fingerprint(entry: &DirEntry) -> String {
     format!("{:?}", (entry.kind, entry.local_identity, entry.size, entry.modified))
 }

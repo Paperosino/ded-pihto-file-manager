@@ -3501,11 +3501,13 @@ void SmokeProbe::check() {
             if(bad.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("truncated.mp4")),Q_ARG(QVariant,QVariant(bad)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
             m_quickViewStage=23;tick();return;
         }
+        static QElapsedTimer jpegTime;
         if(m_quickViewStage==23){
             auto *action=root->findChild<QQuickItem*>("quickViewExternal");
             if(preview->property("errorCode").toString()!="invalid_media" || !action || !action->isVisible() || !action->isEnabled() || quick->property("bodyText").toString().isEmpty() || !window->grabWindow().save(m_output+".preview-invalid.png")){qWarning()<<"invalid media route"<<preview->property("errorCode");finishSmoke(556);return;}
+            jpegTime.start();
             const auto uri=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI");
-            if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.png")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
+            if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.jpg")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
             // Old text/pixels must be cleared synchronously when the identifying URI changes.
             if(!preview->property("text").toString().isEmpty()){finishSmoke(557);return;}
             m_quickViewStage=3;tick();return;
@@ -3519,14 +3521,15 @@ void SmokeProbe::check() {
         }
         if(m_quickViewStage==4){
             if(!m_quickViewGrab || m_quickViewGrab->image().isNull())return;
-            if(!m_quickViewGrab->saveToFile(m_output+".preview-image.png")){finishSmoke(560);return;}m_quickViewGrab.clear();
+            if(!m_quickViewGrab->saveToFile(m_output+".preview-image.jpg")){finishSmoke(560);return;}m_quickViewGrab.clear();
             if(!root->property("lastActivationUri").toString().isEmpty()){finishSmoke(552);return;}
-            QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);QCoreApplication::sendEvent(window,&escape);
+            qInfo()<<"PASS 12MP JPEG to captured frame ms"<<jpegTime.elapsed();
+            QKeyEvent toggle(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&toggle);
             m_quickViewStage=5;tick();return;
         }
         if(quick->property("visible").toBool()){tick();return;}
         if(!view->hasActiveFocus()){finishSmoke(561);return;}
-        std::fprintf(stderr,"PASS: Space previews actual text, switches to a decoded image without stale payload, Escape restores focus; no activation\n");
+        std::fprintf(stderr,"PASS: Space previews actual text, switches to a decoded image without stale payload, second Space restores focus; no activation\n");
         m_quickViewChecked=true;
     }
 

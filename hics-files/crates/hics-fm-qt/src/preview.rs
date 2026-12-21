@@ -24,6 +24,9 @@ mod qobject {
         #[cxx_name = "inspectThumbnail"]
         fn inspect_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
+        #[cxx_name = "inspectFacts"]
+        fn inspect_facts(self: Pin<&mut PreviewModel>, uri: &QString);
+        #[qinvokable]
         #[cxx_name = "prefetchThumbnail"]
         fn prefetch_thumbnail(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
@@ -58,6 +61,8 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
+#[path = "preview_inspector.rs"]
+mod inspector;
 #[path = "preview_transport.rs"]
 mod transport;
 const MAX_TEXT: usize = 64 * 1024;
@@ -67,7 +72,7 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 impl PreviewMode {
     fn budget(self) -> Duration {
         match self {
-            Self::Full | Self::CacheOnly => Duration::from_secs(2),
+            Self::Facts | Self::Full | Self::CacheOnly => Duration::from_secs(2),
             Self::Thumbnail | Self::Prefetch => Duration::from_secs(5),
         }
     }
@@ -94,6 +99,7 @@ impl Drop for PreviewModelRust {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PreviewMode {
+    Facts,
     Full,
     Thumbnail,
     Prefetch,
@@ -114,6 +120,9 @@ impl qobject::PreviewModel {
     }
     pub fn inspect(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Full);
+    }
+    pub fn inspect_facts(self: Pin<&mut Self>, uri: &QString) {
+        self.inspect_mode(uri, PreviewMode::Facts);
     }
     pub fn inspect_thumbnail(self: Pin<&mut Self>, uri: &QString) {
         self.inspect_mode(uri, PreviewMode::Thumbnail);
@@ -179,6 +188,7 @@ impl qobject::PreviewModel {
         let deadline = Instant::now() + budget;
         runtime.spawn(async move {
             let job = async {
+                if mode==PreviewMode::Facts {return inspector::query(parsed,cancellation.clone()).await.map(|reply|(reply,None));}
                 let lease = schedule::policy(mode != PreviewMode::Full).await?;
                 if schedule::expired(start,schedule::boot(),budget) { return Err("expired") }
                 let reply = if mode == PreviewMode::Full {
