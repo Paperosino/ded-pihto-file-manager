@@ -464,6 +464,9 @@ pub(crate) mod qobject {
         #[cxx_name = "columnWidthsJson"]
         fn column_widths_json(self: &FolderModel) -> QString;
         #[qinvokable]
+        #[cxx_name = "archiveCandidate"]
+        fn archive_candidate(self: &FolderModel, name: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "openPickerArchive"]
         fn open_picker_archive(self: Pin<&mut FolderModel>, path: &QString, enter: bool) -> bool;
         #[qinvokable]

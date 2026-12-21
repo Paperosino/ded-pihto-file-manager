@@ -323,6 +323,11 @@ fn transaction(
     let name = target.file_name().ok_or("missing archive name")?;
     let parent = target.parent().ok_or("missing parent")?;
     let dir = open(parent, OFlags::DIRECTORY | OFlags::RDONLY)?;
+    if target.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("rar")) {
+        return Err(
+            hics_fm_vfs::VfsError::Unsupported { op: "write_rar", scheme: "archive" }.into()
+        );
+    }
     let zip = match target.extension().and_then(OsStr::to_str) {
         Some("zip") => true,
         Some("tar") => false,

@@ -807,6 +807,18 @@
     <context>
         <name>FileView</name>
         <message>
+            <source>Folders</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš··</translation>
+        </message>
+        <message>
+            <source>No extension</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó éẋţéńšíóń····</translation>
+        </message>
+        <message>
+            <source>Not available</source>
+            <translation>Ĥíĉš Fíĺéš: Ńóţ áṽáíĺáƀĺé····</translation>
+        </message>
+        <message>
             <source>on disk</source>
             <translation>Ĥíĉš Fíĺéš: óń đíšķ··</translation>
         </message>
@@ -1227,6 +1239,102 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Extract beside archive</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţ ƀéšíđé áŕĉĥíṽé·······</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé··</translation>
+        </message>
+        <message>
+            <source>Could not confirm archive creation. Check the selection and destination.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉóńƒíŕm áŕĉĥíṽé ĉŕéáţíóń. Ĉĥéĉķ ţĥé šéĺéĉţíóń áńđ đéšţíńáţíóń.·························</translation>
+        </message>
+        <message>
+            <source>Archive creation cancelled.</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé ĉŕéáţíóń ĉáńĉéĺĺéđ.·········</translation>
+        </message>
+        <message>
+            <source>Archive or temporary file already exists.</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé óŕ ţémṕóŕáŕý ƒíĺé áĺŕéáđý éẋíšţš.··············</translation>
+        </message>
+        <message>
+            <source>TAR archive created.</source>
+            <translation>Ĥíĉš Fíĺéš: ŢÁŔ áŕĉĥíṽé ĉŕéáţéđ.·······</translation>
+        </message>
+        <message>
+            <source>Regular files and empty folders only. Existing files are kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĝúĺáŕ ƒíĺéš áńđ émṕţý ƒóĺđéŕš óńĺý. Éẋíšţíńĝ ƒíĺéš áŕé ķéṕţ.·····················</translation>
+        </message>
+        <message>
+            <source>Select local files in one folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ĺóĉáĺ ƒíĺéš íń óńé ƒóĺđéŕ.···········</translation>
+        </message>
+        <message>
+            <source>Creating TAR…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ ŢÁŔ…····</translation>
+        </message>
+        <message>
+            <source>Create TAR archive</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ŢÁŔ áŕĉĥíṽé······</translation>
+        </message>
+        <message>
+            <source>Create TAR archive…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ŢÁŔ áŕĉĥíṽé…······</translation>
+        </message>
+        <message>
+            <source>CP1252</source>
+            <translation>Ĥíĉš Fíĺéš: ĈṔ1252··</translation>
+        </message>
+        <message>
+            <source>CP437</source>
+            <translation>Ĥíĉš Fíĺéš: ĈṔ437·</translation>
+        </message>
+        <message>
+            <source>UTF-8</source>
+            <translation>Ĥíĉš Fíĺéš: ÚŢƑ-8·</translation>
+        </message>
+        <message>
+            <source>Windows-1251</source>
+            <translation>Ĥíĉš Fíĺéš: Ŵíńđóŵš-1251····</translation>
+        </message>
+        <message>
+            <source>CP866</source>
+            <translation>Ĥíĉš Fíĺéš: ĈṔ866·</translation>
+        </message>
+        <message>
+            <source>Archive filename encoding</source>
+            <translation>Ĥíĉš Fíĺéš: Áŕĉĥíṽé ƒíĺéńámé éńĉóđíńĝ········</translation>
+        </message>
+        <message>
+            <source>Automatic</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţómáţíĉ···</translation>
+        </message>
+        <message>
+            <source>Check filename encoding</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ƒíĺéńámé éńĉóđíńĝ········</translation>
+        </message>
+        <message>
+            <source>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</source>
+            <translation>Ĥíĉš Fíĺéš: Đámáĝéđ áŕĉĥíṽé. Šĥóŵíńĝ ŕéĉóṽéŕéđ éńţŕíéš. Íńţéĝŕíţý íš ńóţ ĝúáŕáńţééđ.·························</translation>
+        </message>
+        <message>
+            <source>Could not open the browser.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ óṕéń ţĥé ƀŕóŵšéŕ.·········</translation>
+        </message>
+        <message>
+            <source>Download in browser</source>
+            <translation>Ĥíĉš Fíĺéš: Đóŵńĺóáđ íń ƀŕóŵšéŕ······</translation>
+        </message>
+        <message>
+            <source>Modified month (UTC)</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ móńţĥ (ÚŢĈ)·······</translation>
+        </message>
+        <message>
+            <source>Modified year (UTC)</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ ýéáŕ (ÚŢĈ)······</translation>
+        </message>
+        <message>
             <source>Unpack this file before opening it.</source>
             <translation>Ĥíĉš Fíĺéš: Úńṕáĉķ ţĥíš ƒíĺé ƀéƒóŕé óṕéńíńĝ íţ.············</translation>
         </message>
@@ -1589,6 +1697,34 @@
         <message>
             <source>Modified</source>
             <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ··</translation>
+        </message>
+        <message>
+            <source>Group by</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ ƀý··</translation>
+        </message>
+        <message>
+            <source>No grouping</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ĝŕóúṕíńĝ···</translation>
+        </message>
+        <message>
+            <source>Same as sort</source>
+            <translation>Ĥíĉš Fíĺéš: Šámé áš šóŕţ····</translation>
+        </message>
+        <message>
+            <source>File extension</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé éẋţéńšíóń····</translation>
+        </message>
+        <message>
+            <source>First letter</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíŕšţ ĺéţţéŕ····</translation>
+        </message>
+        <message>
+            <source>Size range</source>
+            <translation>Ĥíĉš Fíĺéš: Šížé ŕáńĝé···</translation>
+        </message>
+        <message>
+            <source>Modified day (UTC)</source>
+            <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ đáý (ÚŢĈ)······</translation>
         </message>
         <message>
             <source>Folders first</source>
@@ -2127,6 +2263,10 @@
     </context>
     <context>
         <name>FilePicker</name>
+        <message>
+            <source>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</source>
+            <translation>Ĥíĉš Fíĺéš: Đámáĝéđ áŕĉĥíṽé. Šĥóŵíńĝ ŕéĉóṽéŕéđ éńţŕíéš. Íńţéĝŕíţý íš ńóţ ĝúáŕáńţééđ.·························</translation>
+        </message>
         <message>
             <source>Remote folder unavailable</source>
             <translation>Ĥíĉš Fíĺéš: Ŕémóţé ƒóĺđéŕ úńáṽáíĺáƀĺé········</translation>
@@ -3339,6 +3479,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <source>Could not open this item. %1</source>
             <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ óṕéń ţĥíš íţém. %1·········</translation>
+        </message>
+        <message>
+            <source>Opening a single file may require decoding a solid 7z block larger than 1 GiB. This exceeds the preview limit.</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéńíńĝ á šíńĝĺé ƒíĺé máý ŕéqúíŕé đéĉóđíńĝ á šóĺíđ 7ž ƀĺóĉķ ĺáŕĝéŕ ţĥáń 1 ĜíƁ. Ţĥíš éẋĉééđš ţĥé ṕŕéṽíéŵ ĺímíţ.······································</translation>
+        </message>
+        <message>
+            <source>This build does not support RAR archives.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ƀúíĺđ đóéš ńóţ šúṕṕóŕţ ŔÁŔ áŕĉĥíṽéš.··············</translation>
         </message>
         <message>
             <source>Could not open this location. %1</source>
@@ -6607,6 +6755,79 @@ Details: %2</source>
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>ExtractionPanel</name>
+        <message>
+            <source>Check the operation journal before retrying extraction.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé óṕéŕáţíóń ĵóúŕńáĺ ƀéƒóŕé ŕéţŕýíńĝ éẋţŕáĉţíóń.···················</translation>
+        </message>
+        <message>
+            <source>Extracting %1 of %2</source>
+            <extracomment>%1 is processed entries, %2 is the total number of entries.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţíńĝ %1 óƒ %2······</translation>
+        </message>
+        <message>
+            <source>Preparing extraction…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṕáŕíńĝ éẋţŕáĉţíóń…·······</translation>
+        </message>
+        <message>
+            <source>Recovered entries extracted. The archive is incomplete.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉóṽéŕéđ éńţŕíéš éẋţŕáĉţéđ. Ţĥé áŕĉĥíṽé íš íńĉómṕĺéţé.···················</translation>
+        </message>
+        <message>
+            <source>Extraction complete.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţíóń ĉómṕĺéţé.·······</translation>
+        </message>
+        <message>
+            <source>Destination exists or is inaccessible.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń éẋíšţš óŕ íš íńáĉĉéššíƀĺé.·············</translation>
+        </message>
+        <message>
+            <source>Extraction cancelled.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţíóń ĉáńĉéĺĺéđ.·······</translation>
+        </message>
+        <message>
+            <source>Moving partial results to Trash…</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽíńĝ ṕáŕţíáĺ ŕéšúĺţš ţó Ţŕášĥ…···········</translation>
+        </message>
+        <message>
+            <source>Partial results moved to Trash.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕţíáĺ ŕéšúĺţš móṽéđ ţó Ţŕášĥ.··········</translation>
+        </message>
+        <message>
+            <source>Could not move partial results to Trash.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ móṽé ṕáŕţíáĺ ŕéšúĺţš ţó Ţŕášĥ.··············</translation>
+        </message>
+        <message>
+            <source>Damaged entries: %1</source>
+            <extracomment>%1 is the count of corrupt archive members.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đámáĝéđ éńţŕíéš: %1······</translation>
+        </message>
+        <message>
+            <source>Extraction failed. Check the format, permissions and free space.</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţŕáĉţíóń ƒáíĺéđ. Ĉĥéĉķ ţĥé ƒóŕmáţ, ṕéŕmíššíóńš áńđ ƒŕéé šṕáĉé.······················</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Details</source>
+            <translation>Ĥíĉš Fíĺéš: Đéţáíĺš··</translation>
+        </message>
+        <message>
+            <source>Undo</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó·</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+        <message>
+            <source>Partial results were kept. Undo moves the staging folder to Trash.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕţíáĺ ŕéšúĺţš ŵéŕé ķéṕţ. Úńđó móṽéš ţĥé šţáĝíńĝ ƒóĺđéŕ ţó Ţŕášĥ.·······················</translation>
         </message>
     </context>
 </TS>

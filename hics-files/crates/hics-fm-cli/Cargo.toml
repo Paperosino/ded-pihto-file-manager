@@ -29,6 +29,8 @@ tempfile.workspace = true
 workspace = true
 
 [features]
+default = ["archive-rar"]
+archive-rar = ["hics-fm-backend-archive/archive-rar"]
 gvfs = ["dep:hics-fm-backend-gvfs"]
 
 [dependencies.hics-fm-backend-gvfs]

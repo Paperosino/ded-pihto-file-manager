@@ -12,6 +12,7 @@ mod copy_job;
 mod copy_sources;
 mod index_search;
 mod index_worker;
+pub use hics_fm_backend_archive::archive_process;
 pub use hics_fm_search::document_process;
 pub use index_worker::index_process;
 mod model;

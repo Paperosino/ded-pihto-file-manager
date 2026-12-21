@@ -424,7 +424,11 @@ impl Archive {
         use std::os::unix::fs::FileExt;
         let r = &self.records[index];
         // Nested offsets refer to the in-memory container, never the outer fd.
-        if self.address.chain.is_empty() && r.method == 0 && r.size == r.compressed {
+        if !self.snapshot
+            && self.address.chain.is_empty()
+            && r.method == 0
+            && r.size == r.compressed
+        {
             let mut offset = Self::payload_offset(&mut *self.input, r, self.boundary)?;
             let mut left = usize::try_from(r.size)?;
             while left > 0 {

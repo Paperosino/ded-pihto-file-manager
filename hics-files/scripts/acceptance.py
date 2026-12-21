@@ -87,6 +87,15 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:archive-formats":
+        exact_lines(text,["PASS graphical archive "+mode for mode in
+                          ("zip","tar.gz","tar.zst","tar.bz2","tar.xz","7z","rar4","rar5","solid")])
+    elif stage=="script:archive-feature":
+        exact_lines(text,["PASS graphical archive disabled","PASS archive feature graph and restored application"])
+    elif stage=="script:archive-decode":
+        exact_lines(text,["PASS list read extract and invalid TAR."+suffix for suffix in
+                          ("gz","zst","bz2","xz")]+["PASS solid 7z extraction and truncated input",
+                          "PASS read-only rar4","PASS read-only rar5"])
     elif stage=="script:archive-fixtures":
         exact_lines(text,["PASS ZIP structure encodings and limits",
                           "PASS encrypted ZIP solid 7z RAR and TAR",
@@ -564,6 +573,9 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:archive-formats":["bash","qa/archive-formats/run.sh",binary,out/"archive-formats"],
+        "script:archive-feature":["bash","qa/archive-formats/feature.sh",binary,out/"archive-feature"],
+        "script:archive-decode":PY+["scripts/test-compressed-tar.py",binary.with_name("hics-fm-cli")],
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
         "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],

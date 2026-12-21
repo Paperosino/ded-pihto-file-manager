@@ -1,6 +1,9 @@
 //! Transactional ZIP and TAR editing, read-only ZIP and TAR directories, bounded entry decoding and byte-exact archive URIs.
 mod address;
+mod archive_worker;
 mod backend;
+mod compressed;
+pub use archive_worker::archive_process;
 pub mod drag;
 pub mod edit;
 mod extract;
@@ -189,6 +192,7 @@ fn inflate(
 
 /// Descriptor-pinned archive view. Consumers must call it outside the GUI thread.
 pub struct Archive {
+    snapshot: bool,
     truncated: bool,
     file: File,
     initial: Metadata,
@@ -262,8 +266,28 @@ impl Archive {
             cx.check()?;
         }
         let mut input: Box<dyn Input> = Box::new(file.try_clone()?);
-        let (records, boundary, truncated) = browse_index(&mut *input, cx)?;
-        Ok(Self { truncated, file, initial, input, records, boundary, address, chunk })
+        let snapshot = compressed::tar_snapshot(&mut *input, &file, cx)?;
+        let materialized = snapshot.is_some();
+        let (records, boundary, truncated) = if let Some(bytes) = snapshot {
+            let len = u64::try_from(bytes.len())?;
+            input = Box::new(Cursor::new(bytes));
+            let (records, _) = tar_index::load(&mut *input, len, cx)?;
+            let (records, boundary) = index::validated(records, len, cx)?;
+            (records, boundary, false)
+        } else {
+            browse_index(&mut *input, cx)?
+        };
+        Ok(Self {
+            snapshot: materialized,
+            truncated,
+            file,
+            initial,
+            input,
+            records,
+            boundary,
+            address,
+            chunk,
+        })
     }
     fn check(&self) -> Result<()> {
         if stamp(&self.file.metadata()?) != stamp(&self.initial) {

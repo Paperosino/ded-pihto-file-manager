@@ -18,6 +18,7 @@ cxx-qt-build.workspace = true
 workspace = true
 
 [features]
+archive-rar = ["hics-fm-qt/archive-rar"]
 gvfs = ["hics-fm-qt/gvfs"]
-default = ["native-sftp", "gvfs"]
+default = ["archive-rar", "native-sftp", "gvfs"]
 native-sftp = ["hics-fm-qt/native-sftp"]

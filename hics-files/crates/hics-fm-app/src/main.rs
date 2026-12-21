@@ -19,9 +19,11 @@ fn main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
-    if let Some(ok) = hics_fm_qt::document_process().or_else(|| {
-        hics_fm_qt::index_process(hics_fm_qt::SearchPaths::from_environment().ok().as_ref())
-    }) {
+    if let Some(ok) =
+        hics_fm_qt::archive_process().or_else(hics_fm_qt::document_process).or_else(|| {
+            hics_fm_qt::index_process(hics_fm_qt::SearchPaths::from_environment().ok().as_ref())
+        })
+    {
         return if ok { ExitCode::SUCCESS } else { ExitCode::FAILURE };
     }
     match run() {

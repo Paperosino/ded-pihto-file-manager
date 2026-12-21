@@ -1274,7 +1274,7 @@ ApplicationWindow {
             searchDialog.showPortable(sourceView, uri)
             return
         }
-        if (!ask && !folder.isDirectoryRow(row) && /\.(zip|tar)$/i.test(folder.rowName(row))) {
+        if (!ask && !folder.isDirectoryRow(row) && folder.archiveCandidate(folder.rowName(row))) {
             folder.openPickerArchive(uri, true)
             return
         }

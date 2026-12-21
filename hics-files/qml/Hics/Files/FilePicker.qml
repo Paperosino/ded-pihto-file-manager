@@ -282,7 +282,7 @@ Dialog {
                     readonly property string name: remote ? model.modelData.label : model.name
                     readonly property string entryUri: remote ? "" : model.entryUri
                     readonly property bool canEnter: !!dialog && !remote && !dialog.localOnly && !isDirectory && enabled
-                        && /\.(zip|tar)$/i.test(entryUri)
+                        && picker.archiveCandidate(entryUri)
                     function enterArchive() {
                         if (!canEnter) return
                         moveFolderList.forceActiveFocus()

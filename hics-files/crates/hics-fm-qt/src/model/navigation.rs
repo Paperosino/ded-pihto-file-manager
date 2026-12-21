@@ -90,6 +90,15 @@ fn restored_directory(original: &Uri) -> Uri {
 }
 
 impl qobject::FolderModel {
+    pub fn archive_candidate(&self, name: &QString) -> bool {
+        let lower = name.to_string().to_ascii_lowercase();
+        [
+            ".zip", ".tar", ".tar.gz", ".tgz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tar.xz",
+            ".txz", ".7z", ".rar",
+        ]
+        .iter()
+        .any(|suffix| lower.ends_with(suffix))
+    }
     pub fn open_picker_archive(mut self: Pin<&mut Self>, path: &QString, enter: bool) -> bool {
         let text = path.to_string();
         let parsed = Uri::parse(&text).ok().and_then(|uri| {

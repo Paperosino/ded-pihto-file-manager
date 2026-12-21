@@ -294,6 +294,8 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("activation_denied")) return tr("You do not have permission to open this item.");
     //: %1 is the diagnostic returned by the operation.
     if (key == QLatin1String("action_open")) return tr("Could not open this item. %1").arg(arguments);
+    if (key == QLatin1String("archive_solid_limit")) return tr("Opening a single file may require decoding a solid 7z block larger than 1 GiB. This exceeds the preview limit.");
+    if (key == QLatin1String("archive_rar_disabled")) return tr("This build does not support RAR archives.");
     //: %1 is the diagnostic returned by the operation.
     if (key == QLatin1String("action_location")) return tr("Could not open this location. %1").arg(arguments);
     //: %1 is the diagnostic returned by the operation.

@@ -3481,6 +3481,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Не удалось открыть объект. %1</translation>
         </message>
         <message>
+            <source>Opening a single file may require decoding a solid 7z block larger than 1 GiB. This exceeds the preview limit.</source>
+            <translation>Чтение одного файла может потребовать распаковки непрерывного блока 7z больше 1 ГиБ. Это превышает лимит просмотра.</translation>
+        </message>
+        <message>
+            <source>This build does not support RAR archives.</source>
+            <translation>Эта сборка не поддерживает архивы RAR.</translation>
+        </message>
+        <message>
             <source>Could not open this location. %1</source>
             <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось открыть это расположение. %1</translation>
