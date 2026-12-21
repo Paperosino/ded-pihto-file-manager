@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-049",
+  "spec": "| REQ-VFS-049 | Удаление тома MUST порождать событие `VolumeRemoved` и инвалидировать кэши всех его путей. | MUST | интеграционный тест с флешкой в `hics-fm-testkit` (loop-устройство) |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Отсоединение тома",
+      "expected": "Выдать VolumeRemoved и сменить поколение данных",
+      "observed": "После umount получен ключ именно снятого bind, прежнее поколение недействительно",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk"
+      ],
+      "route": "Локальный backend → обход и кэш → Отсоединение тома",
+      "check": "script:cache-walk"
+    }
+  ]
+}

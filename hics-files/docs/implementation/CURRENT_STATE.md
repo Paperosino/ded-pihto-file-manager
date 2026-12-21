@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 21 декабря 2026
 
+[Кэш каталогов и обход](sessions/20261221T063700Z.md) — 1b17591d. Приняты десять VFS и META. В реестре 1414 met, 2 partial, 462 unassessed. [Настройка и ограничения](DIRECTORY_CACHE.md).
+
 [Тома и листинг](sessions/20261221T061549Z.md) — d4e65528. Приняты десять VFS и META. В реестре 1404 met, 2 partial, 472 unassessed. [Функции и ограничения](VOLUME_DISCOVERY.md).
 
 [Инспектор выделения](sessions/20261221T055106Z.md) — 599ebbb1. Приняты десять THM, VIEW и META. В реестре 1394 met, 2 partial, 482 unassessed. [Новые функции и границы](INSPECTOR.md).

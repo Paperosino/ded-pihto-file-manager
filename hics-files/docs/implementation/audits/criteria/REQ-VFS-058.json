@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-058",
+  "spec": "| REQ-VFS-058 | Смена бэкенда схемы, `VolumeRemoved`, `IN_Q_OVERFLOW` MUST полностью очищать затронутые кэши. | MUST | интеграционный тест |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Смена поставщика и потеря событий",
+      "expected": "Сбросить снимки и запретить позднюю публикацию",
+      "observed": "Проверены регистрация приоритетного провайдера, реальный IN_Q_OVERFLOW, смена поколения при umount, отклонение старого билета",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+      ],
+      "route": "Локальный backend → обход и кэш → Смена поставщика и потеря событий",
+      "check": "script:cache-walk + rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+    }
+  ]
+}

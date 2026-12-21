@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-052",
+  "spec": "| REQ-VFS-052 | Атрибутный кэш MUST ключеваться `(dev, ino)`, а не путём. | MUST | unit-тест: rename не создаёт вторую запись |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Ключ атрибута после смены имени",
+      "expected": "Совпадающие dev и inode разделяют атрибуты при разных именах",
+      "observed": "Две строки с разными именами используют один набор атрибутов, имя при наложении сохранено",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+      ],
+      "route": "Локальный backend → обход и кэш → Ключ атрибута после смены имени",
+      "check": "script:cache-walk + rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-053",
+  "spec": "| REQ-VFS-053 | Суммарный бюджет кэшей VFS (атрибуты + листинг + прочее) MUST быть ≤ 80 МиБ; кэш миниатюр учитывается отдельно ([10](10-thumbnails-and-preview.md) §7) и настраиваться. | MUST | `HICS_FM_MEMSTATS` в тесте: RSS-прирост < 64 МиБ |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Ограничение памяти представлений",
+      "expected": "Конфигурируемый бюджет и прирост RSS до 64 МиБ на стенде",
+      "observed": "80 снимков по 4096 строк с идентичностью, лимит RSS выдержан, проверены верхняя граница настройки и вытеснение",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation",
+        "rust:hics-fm-vfs:view_cache::tests::categories"
+      ],
+      "route": "Локальный backend → обход и кэш → Ограничение памяти представлений",
+      "check": "script:cache-walk + rust:hics-fm-vfs:view_cache::tests::aliases_and_generation + rust:hics-fm-vfs:view_cache::tests::categories"
+    }
+  ]
+}

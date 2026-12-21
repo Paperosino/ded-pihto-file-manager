@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-054",
+  "spec": "| REQ-VFS-054 | TTL MUST быть конфигурируемым по категориям; значения по умолчанию — из таблицы §8.1. | SHOULD | unit-тест чтения конфига |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Срок жизни данных по категориям",
+      "expected": "Проверить локальные, фоновые, сетевые и пространственные TTL",
+      "observed": "Сверены 1, 2, 30, 5, 30, 60 секунд, настройка нуля, изменение сетевого срока и отказ отрицательного значения",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::categories"
+      ],
+      "route": "Локальный backend → обход и кэш → Срок жизни данных по категориям",
+      "check": "script:cache-walk + rust:hics-fm-vfs:view_cache::tests::categories"
+    }
+  ]
+}

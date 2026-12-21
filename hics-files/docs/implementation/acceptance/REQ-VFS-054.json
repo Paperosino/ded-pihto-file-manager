@@ -1,0 +1,62 @@
+{
+  "id": "REQ-VFS-054",
+  "schema": 2,
+  "sources": "d673aad1aff5c41d31ccbe85f7ee27a89c7375bf74a84af160a244500e8ea7a6",
+  "requirement": "820f2ad5f8be0379e655765b818a7cf4356e866470451d2ec878c6291de22148",
+  "matrix": "93b778a5e68bf0ed3679840236fb95b045639e415351c854aaf23046bfbd9b74",
+  "spec": "a27dba8b1071cd2bdd4e3e6d4cfa642850aa1c37954a7b4c360bb3603b50ef97",
+  "status": "PASS",
+  "mode": "development",
+  "base": "de348b37852d88f97f18dabffefa5d8a84f0b579",
+  "binary": "d40636b789ad28ca274243933181c0a8083921677f02892ad3371722b83c869c",
+  "cli": "803607fcae466467ea30befae94570c11ba6c09a67231ad32290cec35919de28",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34fd01d73e630bc8d2ebcf719454ed9ee2386346f370a7812870ea6a8c224ad2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9553ae7d13b74022bcf979c4f7f56ef3663f7a5958ec81d97b29fa306c0bd8d9",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c6e5e6d5c49394e9632db64ebbf87cae667ebcbf682d4ddadd2334d653da8658",
+      "cacheKey": "32632d7f73926c43b283996e3afdb1f6c81c43c76af9af86e442e2053918e1b3",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d7d6058f8f421b6965cae475e114c9bdd3d5d444cb2a6cd5b189af71ecfb4d6",
+      "cacheKey": "3f0213a939f32a6f7da1ed6ab1e7559eb2ed1a1cb4986dadedc1684420bab87d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ece749f079d571390113cdb0fbf1a1a6817a72c1780f19597d6e2f2a2081bf80",
+      "cacheKey": "af7f4d9f8f81c2e107809bf1ac7126078eebe06516703819684a1acd36507a7d",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:view_cache::tests::categories": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c4e57d0b49b7b61ef272f30058dbaa65c7500fe8b2b344d0b95e0585b7f9f3ec",
+      "cacheKey": "1925b7ce06123d83b66e5a36c407711d19dafe036cf055a868ecdf6f35100f42",
+      "reused": false
+    },
+    "script:cache-walk": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d8dedf41f69e27e1d319507522798144d3e6a7d2017a9730462e277744d95b22"
+    }
+  },
+  "frames": {}
+}

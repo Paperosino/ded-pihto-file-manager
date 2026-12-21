@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-056",
+  "spec": "| REQ-VFS-056 | Кэш листинга MUST отдавать данные немедленно и перепроверять их асинхронно. | SHOULD | тест задержки первого батча |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Навигация назад и обновление",
+      "expected": "Предварительный снимок доступен до завершения повторного чтения",
+      "observed": "Барьер удерживает обновление до попадания в кэш, после снятия получена новая метка. Проверен возврат в папку",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "gui:NARROW",
+        "rust:hics-fm-qt:model::refresh::tests::refresh_keeps_raw_identity_and_allocates_new_ids_for_replacement_and_new_names"
+      ],
+      "route": "Локальный backend → обход и кэш → Навигация назад и обновление",
+      "check": "script:cache-walk + gui:NARROW + rust:hics-fm-qt:model::refresh::tests::refresh_keeps_raw_identity_and_allocates_new_ids_for_replacement_and_new_names"
+    }
+  ]
+}

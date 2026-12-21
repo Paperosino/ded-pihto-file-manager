@@ -11491,18 +11491,55 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1800,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-132.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "gui:PARTIAL_USAGE",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-META-133",
       "source": "docs/spec/08-metadata.md",
       "line": 1801,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-133.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-META-134",
@@ -25941,9 +25978,27 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1286,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-034.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-VFS-035",
@@ -26224,9 +26279,26 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1464,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-049.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk"
+      ]
     },
     {
       "id": "REQ-VFS-050",
@@ -26259,45 +26331,137 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1564,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-052.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+      ]
     },
     {
       "id": "REQ-VFS-053",
       "source": "docs/spec/06-vfs.md",
       "line": 1565,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-053.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation",
+        "rust:hics-fm-vfs:view_cache::tests::categories"
+      ]
     },
     {
       "id": "REQ-VFS-054",
       "source": "docs/spec/06-vfs.md",
       "line": 1566,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-054.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::categories"
+      ]
     },
     {
       "id": "REQ-VFS-055",
       "source": "docs/spec/06-vfs.md",
       "line": 1567,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-055.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+      ]
     },
     {
       "id": "REQ-VFS-056",
       "source": "docs/spec/06-vfs.md",
       "line": 1568,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-056.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "gui:NARROW",
+        "rust:hics-fm-qt:model::refresh::tests::refresh_keeps_raw_identity_and_allocates_new_ids_for_replacement_and_new_names"
+      ]
     },
     {
       "id": "REQ-VFS-057",
@@ -26323,9 +26487,27 @@
       "source": "docs/spec/06-vfs.md",
       "line": 1570,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/DIRECTORY_CACHE.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-vfs/src/registry.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/properties.rs",
+        "qml/Hics/Files/PropertiesDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-058.json",
+        "scripts/test-cache-walk.sh",
+        "crates/hics-fm-backend-local/examples/cache_walk.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+      ]
     },
     {
       "id": "REQ-VFS-059",

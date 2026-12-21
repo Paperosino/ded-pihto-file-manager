@@ -1,0 +1,126 @@
+{
+  "id": "REQ-META-132",
+  "schema": 2,
+  "sources": "d673aad1aff5c41d31ccbe85f7ee27a89c7375bf74a84af160a244500e8ea7a6",
+  "requirement": "41967c3c2c7952f97858a05c20162e1da2fe96ebe27caf758a82df6fdfffb6a5",
+  "matrix": "b952c5b4cffec03394bc9d80010d46a624c4891fa6f8feb7255164285379d68c",
+  "spec": "c14a73437ac86b9ac62ce0ee0309d995545be0d617ee3a81978b2b026cd77912",
+  "status": "PASS",
+  "mode": "development",
+  "base": "de348b37852d88f97f18dabffefa5d8a84f0b579",
+  "binary": "d40636b789ad28ca274243933181c0a8083921677f02892ad3371722b83c869c",
+  "cli": "803607fcae466467ea30befae94570c11ba6c09a67231ad32290cec35919de28",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34fd01d73e630bc8d2ebcf719454ed9ee2386346f370a7812870ea6a8c224ad2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9553ae7d13b74022bcf979c4f7f56ef3663f7a5958ec81d97b29fa306c0bd8d9",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c6e5e6d5c49394e9632db64ebbf87cae667ebcbf682d4ddadd2334d653da8658",
+      "cacheKey": "32632d7f73926c43b283996e3afdb1f6c81c43c76af9af86e442e2053918e1b3",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d7d6058f8f421b6965cae475e114c9bdd3d5d444cb2a6cd5b189af71ecfb4d6",
+      "cacheKey": "3f0213a939f32a6f7da1ed6ab1e7559eb2ed1a1cb4986dadedc1684420bab87d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ece749f079d571390113cdb0fbf1a1a6817a72c1780f19597d6e2f2a2081bf80",
+      "cacheKey": "af7f4d9f8f81c2e107809bf1ac7126078eebe06516703819684a1acd36507a7d",
+      "reused": false
+    },
+    "script:cache-walk": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d8dedf41f69e27e1d319507522798144d3e6a7d2017a9730462e277744d95b22"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "3f16a535a0d4c7c11a5d970a813d61a67302a64ba633f66e208c0e7ee085b49b",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "5a16ec3bd1630ca45d2aba6397d6b77ad8369570f85ac9f2218d50ccad4fd9fb",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecd93e5c2e907917c105044fe7d7ae029c1af29a40f9703fc06d5e528fe21837",
+      "cacheKey": "c042a406ca68ff06daaca12d2b5f936c5f67d56b24bb624139ac92349082886f",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "1623e48da6282a138524b1ae0a81f7a37b816f327fd6a1585a311ac89a329691",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "556b4891306c23bb7247abd7d890b96a1728d78c636bddfcd91ed10941fa12cc",
+      "cacheKey": "2e18ecee0b79a8fd4b2f1427d129d45e5bfad69558f7104fe003644c2929350f",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff5f2a1285016ce97e7ad57031fdc3143e78dfb034d63f515c4b76e0996629b9"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "51b11efdd68b1dedb278c375027a88d115ed6f1d52589c86d66a673f88920130"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a100360912253c50aed49e2eb6bc66bf2a8dc43dbb50db0e9ac0e7cf9340868"
+    }
+  },
+  "frames": {
+    "PARTIAL_USAGE": {
+      "path": "PARTIAL_USAGE/frames/3000057-16.png",
+      "png": "65a211265eefe1aaa4d9360f74defd65e21a86eeaaf21f41358977086e5924d3",
+      "observation": "В блоке хранения под расчётом видны 69,63 кБ и 69 632 байт. Красная вторая строка про одну недоступную папку целиком выше подвала, рамка фокуса не задевает надпись."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/3000113-16.png",
+      "png": "08f72c14a9d9543ab315ad5d5a2beed70f71e0d11a970bc6a9e27591eb937750",
+      "observation": "При полном результате сумма без повторного учёта ссылок показана одной строкой. Нет ошибочного предупреждения, нижняя кнопка закрытия вне области прокрутки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3000157-5.png",
+      "png": "0fb0c1c879fcb5d1bd644e6d3e9dc312f72dd242df21d7b378806d9d1f2cad01",
+      "observation": "Карточка file2.txt выделена отдельно от соседних объектов. Счётчик 1 из 3 и размер выделения 11 Б соответствуют состоянию сетки."
+    }
+  }
+}

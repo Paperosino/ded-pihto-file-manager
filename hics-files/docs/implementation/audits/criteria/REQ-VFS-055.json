@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-055",
+  "spec": "| REQ-VFS-055 | Любое событие watcher'а MUST инвалидировать атрибуты соответствующего имени. | MUST | интеграционный тест: `touch` → новый mtime |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Смена времени записи",
+      "expected": "Уведомление исключает старые атрибуты",
+      "observed": "После записи в файл с исходным временем эпохи старый снимок недоступен, новая метка совпадает со stat",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+      ],
+      "route": "Локальный backend → обход и кэш → Смена времени записи",
+      "check": "script:cache-walk + rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+    }
+  ]
+}

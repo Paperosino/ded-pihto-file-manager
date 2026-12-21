@@ -1,0 +1,128 @@
+{
+  "id": "REQ-VFS-056",
+  "schema": 2,
+  "sources": "d673aad1aff5c41d31ccbe85f7ee27a89c7375bf74a84af160a244500e8ea7a6",
+  "requirement": "4e139d9c66361ad4b13d57f88a0d20ed5d3c854a88804d4d5faf0bb557b0df6f",
+  "matrix": "d1c9874f0979eef321e75c9229382ba6bffea411547995cb3b04efa984bbe87a",
+  "spec": "b9aeeb4b0448d144fd0796af34a99abd59db81bb2c14ad244949dcd18077306c",
+  "status": "PASS",
+  "mode": "development",
+  "base": "de348b37852d88f97f18dabffefa5d8a84f0b579",
+  "binary": "d40636b789ad28ca274243933181c0a8083921677f02892ad3371722b83c869c",
+  "cli": "803607fcae466467ea30befae94570c11ba6c09a67231ad32290cec35919de28",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "34fd01d73e630bc8d2ebcf719454ed9ee2386346f370a7812870ea6a8c224ad2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9553ae7d13b74022bcf979c4f7f56ef3663f7a5958ec81d97b29fa306c0bd8d9",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c6e5e6d5c49394e9632db64ebbf87cae667ebcbf682d4ddadd2334d653da8658",
+      "cacheKey": "32632d7f73926c43b283996e3afdb1f6c81c43c76af9af86e442e2053918e1b3",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d7d6058f8f421b6965cae475e114c9bdd3d5d444cb2a6cd5b189af71ecfb4d6",
+      "cacheKey": "3f0213a939f32a6f7da1ed6ab1e7559eb2ed1a1cb4986dadedc1684420bab87d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ece749f079d571390113cdb0fbf1a1a6817a72c1780f19597d6e2f2a2081bf80",
+      "cacheKey": "af7f4d9f8f81c2e107809bf1ac7126078eebe06516703819684a1acd36507a7d",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::refresh::tests::refresh_keeps_raw_identity_and_allocates_new_ids_for_replacement_and_new_names": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a109bd5f1dfefca4461633a00b4cc16f16dc85f69f8a86e6f0a7750369bc20b2",
+      "cacheKey": "06a8f00548f2b4e550612d0c792307da4dbdd8eedb31a772370cb848ad5c9da7",
+      "reused": false
+    },
+    "script:cache-walk": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d8dedf41f69e27e1d319507522798144d3e6a7d2017a9730462e277744d95b22"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "3f16a535a0d4c7c11a5d970a813d61a67302a64ba633f66e208c0e7ee085b49b",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "5a16ec3bd1630ca45d2aba6397d6b77ad8369570f85ac9f2218d50ccad4fd9fb",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecd93e5c2e907917c105044fe7d7ae029c1af29a40f9703fc06d5e528fe21837",
+      "cacheKey": "c042a406ca68ff06daaca12d2b5f936c5f67d56b24bb624139ac92349082886f",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "1623e48da6282a138524b1ae0a81f7a37b816f327fd6a1585a311ac89a329691",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "556b4891306c23bb7247abd7d890b96a1728d78c636bddfcd91ed10941fa12cc",
+      "cacheKey": "2e18ecee0b79a8fd4b2f1427d129d45e5bfad69558f7104fe003644c2929350f",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff5f2a1285016ce97e7ad57031fdc3143e78dfb034d63f515c4b76e0996629b9"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "51b11efdd68b1dedb278c375027a88d115ed6f1d52589c86d66a673f88920130"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a100360912253c50aed49e2eb6bc66bf2a8dc43dbb50db0e9ac0e7cf9340868"
+    }
+  },
+  "frames": {
+    "NARROW": {
+      "path": "NARROW/frames/3000016-14.png",
+      "png": "febf0956d0ce07a86318e99f9681213f8095e867aa98e3bb61ff043d9d0881b0",
+      "observation": "В узком окне после перехода в folder видны пустое состояние, создание папки и счётчик нулевого выделения. Инструменты переносятся на второй ряд."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3000157-5.png",
+      "png": "0fb0c1c879fcb5d1bd644e6d3e9dc312f72dd242df21d7b378806d9d1f2cad01",
+      "observation": "Карточка file2.txt выделена отдельно от соседних объектов. Счётчик 1 из 3 и размер выделения 11 Б соответствуют состоянию сетки."
+    }
+  }
+}

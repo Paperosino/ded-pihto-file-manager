@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-META-133",
+  "spec": "| REQ-META-133 | Обход MUST отслеживать посещённые `(mnt_id, ino)` для защиты от циклов bind-mount. | MUST | тест с bind-mount каталога в самого себя |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Циклический bind корня",
+      "expected": "Не войти повторно в каталог при обходе",
+      "observed": "Обход с ключом монтирования и inode завершился в пределах таймаута без дублирования записей",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "gui:PROPERTIES"
+      ],
+      "route": "Локальный backend → обход и кэш → Циклический bind корня",
+      "check": "script:cache-walk + gui:PROPERTIES"
+    }
+  ]
+}

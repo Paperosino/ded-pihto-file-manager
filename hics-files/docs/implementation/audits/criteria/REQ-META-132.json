@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-META-132",
+  "spec": "| REQ-META-132 | Обход дерева MUST пропускать `EACCES`/`ENOENT` и MUST сообщать итог («N каталогов недоступно»). | MUST | тест на дереве с закрытым каталогом |",
+  "build": "1b17591dacd39fa77d5c996a1cd3b838099ee886",
+  "review": "Самопроверка §32. Частное пространство монтирования и реальная очередь inotify.",
+  "criteria": [
+    {
+      "condition": "Неполный размер в свойствах",
+      "expected": "Продолжить обход после отказа доступа и вывести количество пропусков",
+      "observed": "Доступная часть учтена, закрытая папка пропущена, проверен локализованный итог и число 1",
+      "verdict": "PASS",
+      "probes": [
+        "script:cache-walk",
+        "gui:PARTIAL_USAGE",
+        "gui:PROPERTIES"
+      ],
+      "route": "Локальный backend → обход и кэш → Неполный размер в свойствах",
+      "check": "script:cache-walk + gui:PARTIAL_USAGE + gui:PROPERTIES"
+    }
+  ]
+}
