@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-INT-140",
+  "spec": "| REQ-INT-140 | Палитра MUST читаться из `$XDG_STATE_HOME/hics/scheme.json`; чтение из `$XDG_CONFIG_HOME/hics/` MUST NOT использоваться как источник цветов. | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Источник палитры HICS",
+      "expected": "Состояние из state без чтения цветов config",
+      "observed": "tests/palette.cpp создаёт конкурирующий файл config и сверяет 74 роли после записи и замены в state.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-INT-149",
+  "spec": "| REQ-INT-149 | Прозрачность и коррекция слоёв (`tPalette`-эквивалент) MUST вычисляться нами; MUST NOT утверждаться попиксельное совпадение с оболочкой. | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Вычисление слоёв в Theme",
+      "expected": "Прозрачность и коррекция без записи темы оболочки",
+      "observed": "Тень выводится через Qt.alpha от shadow с коэффициентом 0.35 либо 0.55. Сверена коррекция outline и сохранность исходного цвета в обеих схемах.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast"
+    }
+  ]
+}

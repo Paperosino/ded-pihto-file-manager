@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "REQ-A11Y-034",
+  "spec": "| REQ-A11Y-034 | При `reduce_motion` MUST отключаться все необязательные анимации. | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Сокращение движения",
+      "expected": "Отсутствуют необязательные анимации",
+      "observed": "В обеих схемах проверены Motion.reduced и нулевая длительность всех двенадцати паспортов. Проверены реальные переходы в обычном и сокращённом режимах.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast",
+        "motion"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast + motion"
+    }
+  ]
+}

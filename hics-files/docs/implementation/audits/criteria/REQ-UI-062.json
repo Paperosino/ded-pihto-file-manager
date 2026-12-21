@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "REQ-UI-062",
+  "spec": "| REQ-UI-062 | Тема MUST следовать системной (`QStyleHints::colorScheme`), с возможностью ручного выбора. | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Системный и ручной выбор",
+      "expected": "Смена светлой и тёмной схем в одном окне, сохранение выбора",
+      "observed": "В одном окне проверена яркость поверхности после каждой смены и соответствие всех 74 ролей. Прочитан итоговый TOML.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast",
+        "rust:hics-fm-qt:preferences::tests::display_policy_roundtrip_and_validation"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast + rust:hics-fm-qt:preferences::tests::display_policy_roundtrip_and_validation"
+    }
+  ]
+}

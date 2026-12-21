@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-UI-063",
+  "spec": "| REQ-UI-063 | High contrast режим MUST обеспечивать контраст ≥ 4.5:1 (текст) и ≥ 3:1 (UI). | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Пороги в усиленном режиме",
+      "expected": "Текст от 4.5, интерфейс от 3",
+      "observed": "Отдельная формула Python проверила по 75 пар из C++ в обеих усиленных схемах. Проверены роли настоящего окна.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast"
+    }
+  ]
+}

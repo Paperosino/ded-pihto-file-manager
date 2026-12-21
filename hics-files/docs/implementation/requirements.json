@@ -351,9 +351,28 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 304,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-029.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-A11Y-030",
@@ -414,9 +433,29 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 331,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-034.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast",
+        "motion"
+      ]
     },
     {
       "id": "REQ-A11Y-035",
@@ -6963,9 +7002,28 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 176,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-140.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-INT-141",
@@ -7061,9 +7119,28 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 182,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-146.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-INT-147",
@@ -7087,27 +7164,84 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 184,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-148.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-INT-149",
       "source": "docs/spec/18-system-integration.md",
       "line": 185,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-149.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-INT-150",
       "source": "docs/spec/18-system-integration.md",
       "line": 186,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-150.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-INT-151",
@@ -23907,27 +24041,86 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 353,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-062.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast",
+        "rust:hics-fm-qt:preferences::tests::display_policy_roundtrip_and_validation"
+      ]
     },
     {
       "id": "REQ-UI-063",
       "source": "docs/spec/11-ui-architecture.md",
       "line": 354,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-063.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ]
     },
     {
       "id": "REQ-UI-064",
       "source": "docs/spec/11-ui-architecture.md",
       "line": 355,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/DISPLAY_POLICY.md",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/cpp/palette.cpp",
+        "crates/hics-fm-qt/cpp/palette_display.h",
+        "README.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-064.json",
+        "crates/hics-fm-qt/cpp/smoke_display.inc",
+        "scripts/gui-smoke.py",
+        "tests/display_palette.cpp",
+        "tests/palette.cpp",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast",
+        "rust:hics-fm-qt:preferences::tests::display_policy_roundtrip_and_validation"
+      ]
     },
     {
       "id": "REQ-UI-070",

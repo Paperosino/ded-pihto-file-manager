@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-INT-146",
+  "spec": "| REQ-INT-146 | При отсутствии файла `mode` MUST браться из `QStyleHints::colorScheme`. | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Старт без сохранённого снимка",
+      "expected": "Режим Qt при отсутствии схемы",
+      "observed": "При пустом профиле сверены роли с QStyleHints в VIEWS. Обе ветки подсказки проверены в tests/display_palette.cpp.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast"
+    }
+  ]
+}

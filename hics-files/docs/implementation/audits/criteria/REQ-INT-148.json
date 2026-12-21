@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-INT-148",
+  "spec": "| REQ-INT-148 | High contrast MUST реализовываться нами из базовой палитры (оболочка его не публикует); MUST NOT утверждаться, что он совпадает с режимом оболочки. | MUST |",
+  "build": "c5555213c2496f91cb9e606a092ea91bffcbedef",
+  "review": "Самопроверка §32. Изолированное окно Qt, проверки C++ и независимый расчёт Python. Физические мониторы не проверялись.",
+  "criteria": [
+    {
+      "condition": "Местное усиление контраста",
+      "expected": "Усиленные границы и текст на основе исходных ролей",
+      "observed": "Для обеих схем изменены контуры, сохранена независимая роль shadow. Фокусная рамка совпала с onSurface.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "gui:VIEWS",
+        "contrast"
+      ],
+      "route": "Qt → PreferencesModel → Theme → проверка ролей окна и конфигурации",
+      "check": "gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS + contrast"
+    }
+  ]
+}
