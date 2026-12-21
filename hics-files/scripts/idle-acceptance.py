@@ -101,7 +101,7 @@ def check(root, env):
 
 
 DBusGMainLoop(set_as_default=True)
-with tempfile.TemporaryDirectory(dir='/var/tmp/dpfm') as folder:
+with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as folder:
     root = Path(folder)
     (root / 'home').mkdir()
     (root / 'home/.idle-fixture').touch()
