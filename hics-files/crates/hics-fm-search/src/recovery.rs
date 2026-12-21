@@ -159,6 +159,8 @@ mod tests {
         let status = Command::new(env::current_exe()?)
             .args(["--exact", "recovery::tests::restart_after_pending_event"])
             .env(CHILD, tmp.path())
+            // The killed child cannot emit a complete libtest summary.
+            .stdout(std::process::Stdio::null())
             .status()?;
         assert_eq!(status.signal(), Some(libc::SIGKILL), "writer did not die in pending window");
         let slot = cache.join("catalog-v3");
