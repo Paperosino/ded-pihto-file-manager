@@ -125,3 +125,23 @@ void DesktopProgress::finish()
     id = 0;
 }
 }
+
+namespace hics {
+SleepMonitor::SleepMonitor(QObject* parent) : QObject(parent)
+{
+    auto bus = QDBusConnection::systemBus();
+    if (bus.isConnected() &&
+        !bus.connect(QStringLiteral("org.freedesktop.login1"),
+                     QStringLiteral("/org/freedesktop/login1"),
+                     QStringLiteral("org.freedesktop.login1.Manager"),
+                     QStringLiteral("PrepareForSleep"), QStringLiteral("b"),
+                     this, SLOT(prepareForSleep(bool))))
+        qWarning("Could not subscribe to login1 sleep events");
+}
+
+void SleepMonitor::prepareForSleep(bool sleeping)
+{
+    if (!sleeping)
+        Q_EMIT resumed();
+}
+}

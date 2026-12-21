@@ -220,6 +220,15 @@ ApplicationWindow {
         openNewTab(uri)
     }
     onNarrowPlacesChanged: if (!narrowPlaces) placesDrawer.close()
+    Connections {
+        target: sleepMonitor
+        function onResumed() {
+            primaryFolder.refresh()
+            primaryFolder.refreshVolumeSpace()
+            placesModel.refresh()
+            storageDialog.revalidateMounts()
+        }
+    }
     PlacesModel { id: placesModel; objectName: "placesModel"; Component.onCompleted: initialize() }
     Drawer {
         id: placesDrawer
@@ -2557,6 +2566,13 @@ ApplicationWindow {
                     property string cursorIdentity: ""
                     function onSortAboutToApply() { cursorIdentity = target.rowIdentity(secondaryView.currentIndex) }
                     function onSortApplied() { secondaryView.currentIndex = target.rowForIdentity(cursorIdentity) }
+                }
+                Connections {
+                    target: sleepMonitor
+                    function onResumed() {
+                        secondaryFolder.refresh()
+                        secondaryFolder.refreshVolumeSpace()
+                    }
                 }
                 FolderModel {
                     id: secondaryFolder

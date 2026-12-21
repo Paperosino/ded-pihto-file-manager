@@ -222,14 +222,30 @@ Dialog {
             password.clear()
         } else service.request("connect", address.text.trim())
     }
+    // The closed dialog always enumerates afresh on open. Never replace
+    // an active remote listing or interrupt a mount challenge on resume.
+    property bool mountRefreshPending: false
+    readonly property bool canReloadDrives: opened && !service.busy && !service.waiting
+        && !listing && !document && !editing && !confirming && !mountChallenge
+    function revalidateMounts() {
+        mountRefreshPending = visible
+        flushMountRefresh()
+    }
+    function flushMountRefresh() {
+        if (!mountRefreshPending || !canReloadDrives) return
+        mountRefreshPending = false
+        service.request("list", "")
+    }
+    onCanReloadDrivesChanged: if (canReloadDrives) Qt.callLater(flushMountRefresh)
     onOpened: {
+        mountRefreshPending = false
         service.request("list", "")
         // REQ-A11Y-015/016: listing marks the address field disabled while the
         // request is in flight; focus an enabled control inside the dialog.
         if (address.visible && address.enabled) address.forceActiveFocus()
         else closeButton.forceActiveFocus()
     }
-    onAboutToHide: { uploadPicker.close(); dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; draftSources = ""; draftLabel = ""; uploadName = "" }
+    onAboutToHide: { mountRefreshPending = false; uploadPicker.close(); dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; draftSources = ""; draftLabel = ""; uploadName = "" }
     onClosed: { dialog.invalidatePasteScopes(); if (owner && owner.visible) owner.forceActiveFocus() }
     StorageModel {
         id: service

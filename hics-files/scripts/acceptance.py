@@ -145,6 +145,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS Miller band","PASS search file URI"])
     elif stage=="script:group-views":
         exact_lines(text,["PASS group header top and bottom","PASS tree band"])
+    elif stage=="script:resume":
+        exact_lines(text,["PASS resume refreshed both directories and mounted devices"])
     elif stage=="script:tab-state":
         exact_lines(text,["PASS independent tab selection navigation duplicate and layout"])
     elif stage=="script:folder-state":
@@ -621,6 +623,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
         "script:group-views":["bash","qa/group-views/run.sh",str(binary),str(out/"group-views")],
+        "script:resume":["bash","qa/folder-state/resume.sh",binary,out/"resume"],
         "script:tab-state":["bash","qa/folder-state/independent.sh",binary,out/"independent-tabs"],
         "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],
         "script:virtual-rows":["bash","scripts/test-virtual-rows.sh",str(binary)],

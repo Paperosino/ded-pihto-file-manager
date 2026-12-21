@@ -4,6 +4,19 @@
 #include <QString>
 
 namespace hics {
+// One system-bus subscription per QML engine. Keep it independent of the
+// session bus used for desktop notifications.
+class SleepMonitor final : public QObject {
+    Q_OBJECT
+public:
+    explicit SleepMonitor(QObject* parent);
+Q_SIGNALS:
+    void resumed();
+private Q_SLOTS:
+    void prepareForSleep(bool sleeping);
+};
+
+
 // One coalescing progress channel for the mutually exclusive local transfer jobs.
 // The boundary accepts only a translated application title, operation label and fraction.
 class DesktopProgress final : public QObject {

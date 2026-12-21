@@ -411,6 +411,7 @@ void load_ui(QQmlApplicationEngine& engine) {
     qmlRegisterType<hics::PassiveTapObserver>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "PassiveTapObserver");
     qmlRegisterType<hics::FilenamePastePolicy>("Hics.Native", QT_VERSION_MAJOR, QT_VERSION_MINOR, "FilenamePastePolicy");
     const auto dateLocale = install_translations();
+    engine.rootContext()->setContextProperty("sleepMonitor", new hics::SleepMonitor(&engine));
     engine.rootContext()->setContextProperty("desktopProgress", new hics::DesktopProgress(&engine));
     engine.rootContext()->setContextProperty("cutLifecycle", &ClipboardIntentTracker::instance());
     engine.rootContext()->setContextProperty("fileClipboardReader", new WaylandClipboardReader(&engine));

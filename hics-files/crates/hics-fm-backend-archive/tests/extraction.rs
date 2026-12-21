@@ -78,15 +78,18 @@ fn legacy_zip_preflight_checks_all_members_before_publication() -> Test {
         .stdout(Stdio::null())
         .spawn()?;
     make.stdin.take().ok_or("stdin")?.write_all(b"example\nexample\n")?;
-    assert!(make.wait()?.success());
+    assert!(make.wait()?.success(), "7z failed to create the legacy fixture");
     let input = dir.join("input.zip");
     let open = || Archive::open(Address::parse(&format!("archive://{}!/", input.display()), 2)?);
     let ctx = OpContext::new(DirGeneration(1));
-    assert!(open()?.legacy_password_required());
-    assert!(open()?.plan(ExtractionOptions::default(), &ctx).is_err());
+    assert!(open()?.legacy_password_required(), "missing ZipCrypto challenge");
+    assert!(
+        open()?.plan(ExtractionOptions::default(), &ctx).is_err(),
+        "passwordless plan accepted encrypted members"
+    );
     let verify =
         |password: &[u8]| open()?.plan_with_password(ExtractionOptions::default(), &ctx, password);
-    assert!(verify(b"wrong").is_err());
+    assert!(verify(b"wrong").is_err(), "wrong password accepted");
     let output = tempfile::tempdir_in(dir)?;
     fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700))?;
     verify(b"example")?.write(&File::open(output.path())?, &ctx, |_| Ok(()))?;
@@ -96,6 +99,6 @@ fn legacy_zip_preflight_checks_all_members_before_publication() -> Test {
     let central = bytes.windows(4).position(|x| x == b"PK\x01\x02").ok_or("central directory")?;
     bytes[central - 1] ^= 1;
     fs::write(&input, bytes)?;
-    assert!(verify(b"example").is_err());
+    assert!(verify(b"example").is_err(), "damaged final member accepted");
     Ok(())
 }
