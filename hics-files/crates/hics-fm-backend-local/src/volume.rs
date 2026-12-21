@@ -14,11 +14,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Key {
     dev: u64,
     mount: u64,
     magic: i64,
+    namespace: hics_fm_vfs::mounts::VolumeKey,
 }
 #[derive(Debug, Clone, Copy)]
 /// Observations on files created under the requested directory.
@@ -145,11 +146,12 @@ impl crate::LocalBackend {
             dev: parent.metadata()?.dev(),
             mount: stat.stx_mnt_id,
             magic: fs::fstatfs(&parent)?.f_type,
+            namespace: crate::listing_volume::mounted(&parent)?,
         };
         if let Some(caps) = CACHE
             .lock()
             .map_err(|_| io::Error::other("volume cache poisoned"))?
-            .lookup(key, Instant::now())
+            .lookup(key.clone(), Instant::now())
         {
             return Ok((caps, key.mount, true));
         }
@@ -174,7 +176,7 @@ impl crate::LocalBackend {
         let caps = result?;
         check(ctx)?;
         CACHE.lock().map_err(|_| io::Error::other("volume cache poisoned"))?.store(
-            key,
+            key.clone(),
             Instant::now(),
             caps,
         );
@@ -184,23 +186,34 @@ impl crate::LocalBackend {
 #[test]
 fn remount_and_expiry_prevent_stale_probe_hits() {
     let mut cache = Cache::default();
-    let key = Key { dev: 1, mount: 2, magic: 3 };
+    let key = Key {
+        dev: 1,
+        mount: 2,
+        magic: 3,
+        namespace: hics_fm_vfs::mounts::VolumeKey {
+            mount: 12,
+            unique: None,
+            device: (1, 0),
+            filesystem: b"btrfs".to_vec(),
+            root: b"/".to_vec(),
+        },
+    };
     let start = Instant::now();
     cache.store(
-        key,
+        key.clone(),
         start,
         VolumeCapabilities { reflink: true, sparse: true, xattr: true, acl: true, btime: true },
     );
     assert!(
-        cache.lookup(Key { mount: 4, ..key }, start).is_none(),
+        cache.lookup(Key { mount: 4, ..key.clone() }, start).is_none(),
         "remount must invalidate same-device observation"
     );
     assert!(
-        cache.lookup(key, start + Duration::from_secs(299)).is_some(),
+        cache.lookup(key.clone(), start + Duration::from_secs(299)).is_some(),
         "original mount must hit before expiry"
     );
     assert!(
-        cache.lookup(key, start + Duration::from_secs(300)).is_none(),
+        cache.lookup(key.clone(), start + Duration::from_secs(300)).is_none(),
         "300-second TTL must expire inclusively"
     );
 }

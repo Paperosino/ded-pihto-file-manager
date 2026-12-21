@@ -53,7 +53,9 @@ async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn
     let names: BTreeSet<_> = entries.iter().map(|e| e.name.as_bytes()).collect();
     assert_eq!(names, BTreeSet::from([raw.as_bytes(), b"folder".as_slice(), b"broken".as_slice()]));
     assert!(
-        entries.iter().any(|e| e.name.as_bytes() == b"broken" && e.kind == EntryKind::Symlink),
+        entries.iter().any(|e| e.name.as_bytes() == b"broken"
+            && e.kind == EntryKind::Symlink
+            && e.broken_link),
         "broken target must still yield a symlink row, got {entries:?}"
     );
     assert!(
@@ -439,5 +441,39 @@ async fn sibling_preflight_keeps_raw_names_order_and_full_identity()
         backend.stat_siblings(&files, StatSync::Refresh, 64, ctx()).is_none(),
         "different parents must not share a directory fd"
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn broken_target_is_a_flag() -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    fs::write(root.path().join("real"), b"data")?;
+    for (link, target) in [("ok", "real"), ("missing", "/nonexistent"), ("cycle", "cycle")] {
+        symlink(target, root.path().join(link))?;
+    }
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+    let rows = observed_entries(&uri).await?;
+    assert_eq!(rows.len(), 4);
+    for row in rows {
+        let name = row.name.as_bytes();
+        assert_eq!(
+            row.broken_link,
+            matches!(name, b"missing" | b"cycle"),
+            "target state for {name:?}"
+        );
+        if name != b"real" {
+            assert_eq!(row.kind, EntryKind::Symlink);
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn maintenance_stat_policy() -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    fs::create_dir(root.path().join("scan-child"))?;
+    fs::write(root.path().join("scan-child/scan-leaf"), b"cached")?;
+    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+    LocalBackend.directory_size(&uri, OpContext::new(DirGeneration(2))).await?;
     Ok(())
 }

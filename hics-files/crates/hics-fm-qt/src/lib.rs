@@ -15,6 +15,8 @@ mod index_worker;
 pub use hics_fm_search::document_process;
 pub use index_worker::index_process;
 mod model;
+mod mount_signals;
+pub use mount_signals::monitor_mounts;
 mod move_tree;
 mod operations;
 mod paste_job;
@@ -57,6 +59,9 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
         .map_err(std::io::Error::other)?;
     view_store::initialize().await
 }
+
+/// Install local mount discovery before any desktop worker starts.
+pub use hics_fm_backend_local::install_mount_reader;
 
 /// Bounded startup-only diagnostic; never echoes values from the configuration.
 pub fn view_state_startup_diagnostic() -> &'static str {

@@ -31,7 +31,9 @@ pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
 
 /// Classify using mountinfo without statting a possibly blocked mount point.
 mod priority;
+mod volume;
 pub use priority::{Foreground, Maintenance};
+pub use volume::{Volume, VolumeKey, pseudo, share_id, uuid_id};
 
 fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)> {
     let mut fields = line.split(|b| *b == b' ');
@@ -106,11 +108,11 @@ pub async fn listing_mount(uri: &hics_fm_core::Uri) -> Option<(MountedKind, u64)
 /// One traversal uses one mountinfo snapshot. A nested local mount masks a
 /// remote parent. The snapshot is a scheduling hint, never an identity guard.
 #[derive(Default, Clone)]
-pub struct MountPlan(Arc<Vec<MountEntry>>);
+pub struct MountPlan(Arc<Vec<MountEntry>>, Arc<volume::Records>);
 type MountEntry = (std::path::PathBuf, Option<(MountedKind, u64)>);
 
 struct Snapshot {
-    file: File,
+    monitor: Monitor,
     plan: MountPlan,
     raw: Arc<[u8]>,
 }
@@ -137,20 +139,73 @@ fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
     Ok(())
 }
 
-// Linux proc mounts reports changes via POLLPRI. Poll the descriptor used to
-// read the snapshot, so a change during parsing cannot be missed.
-fn changed(file: &File) -> std::io::Result<bool> {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    let mut fds = [PollFd::new(file, PollFlags::PRI)];
-    Ok(poll(&mut fds, Some(&Timespec { tv_sec: 0, tv_nsec: 0 }))? != 0)
+type Reader = fn() -> std::io::Result<Vec<u8>>;
+static NATIVE: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
+/// Wire the local backend before workers start. Only the first registration is used.
+pub fn install_reader(reader: Reader) {
+    NATIVE.get_or_init(|| reader);
+}
+static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Invalidate without blocking the D-Bus dispatcher on filesystem access.
+pub fn invalidate() {
+    EPOCH.fetch_add(1, std::sync::atomic::Ordering::Release);
+}
+fn epoch() -> u64 {
+    EPOCH.load(std::sync::atomic::Ordering::Acquire)
 }
 
+struct Monitor {
+    file: File,
+    watch: Option<std::os::fd::OwnedFd>,
+    epoch: u64,
+}
+impl Monitor {
+    fn new() -> std::io::Result<Self> {
+        use rustix::fs::inotify::{self, CreateFlags, WatchFlags};
+        let watch =
+            inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK).ok().and_then(|fd| {
+                inotify::add_watch(
+                    &fd,
+                    "/proc/self/mountinfo",
+                    WatchFlags::MODIFY | WatchFlags::ATTRIB,
+                )
+                .ok()?;
+                Some(fd)
+            });
+        Ok(Self { file: File::open("/proc/self/mounts")?, watch, epoch: epoch() })
+    }
+    fn changed(&self) -> std::io::Result<bool> {
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+        if self.epoch != epoch() {
+            return Ok(true);
+        }
+        let mut events =
+            [PollFd::new(&self.file, PollFlags::PRI), PollFd::new(&self.file, PollFlags::empty())];
+        if let Some(fd) = &self.watch {
+            events[1] = PollFd::new(fd, PollFlags::IN);
+        }
+        Ok(poll(&mut events, Some(&Timespec { tv_sec: 0, tv_nsec: 0 }))? != 0)
+    }
+}
+fn table() -> std::io::Result<Vec<u8>> {
+    if let Some(reader) = NATIVE.get() {
+        if let Ok(bytes) = reader() {
+            return Ok(bytes);
+        }
+    }
+    let mut bytes = Vec::new();
+    File::open("/proc/self/mountinfo")?.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
 fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
     let mut cache = CACHE.lock().map_err(|_| std::io::Error::other("mount cache poisoned"))?;
     if let Some(current) = cache.current.as_ref() {
-        if matches!(changed(&current.file), Ok(false)) {
+        if matches!(current.monitor.changed(), Ok(false)) {
             return Ok(select(current));
         }
+    }
+    if cache.current.is_some() {
+        wait_for_read(std::time::Instant::now() + std::time::Duration::from_millis(100))?;
     }
     // A poll consumes the event. Never reuse that generation after a failed reload.
     cache.current = None;
@@ -159,25 +214,24 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
         if let Some(deadline) = cache.next_read {
             wait_for_read(deadline)?;
         }
-        let opened = File::open("/proc/self/mountinfo");
+        let monitor = Monitor::new()?;
+        let result = table();
         cache.next_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
-        let file = opened?;
-        let mut bytes = Vec::new();
-        let result = (&file).take(MAX + 1).read_to_end(&mut bytes);
-        cache.next_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
-        result?;
+        let bytes = result?;
         if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
             return Err(std::io::Error::other("incomplete mount table"));
         }
         let plan = MountPlan::read(bytes.as_slice())?;
-        if !changed(&file)? {
-            return Ok(select(cache.current.insert(Snapshot { file, plan, raw: bytes.into() })));
+        if !monitor.changed()? {
+            ISSUES.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+            return Ok(select(cache.current.insert(Snapshot { monitor, plan, raw: bytes.into() })));
         }
     }
     Err(std::io::Error::other("unstable mount table"))
 }
 
-fn cached_plan() -> std::io::Result<MountPlan> {
+/// Read the cached generation from a blocking worker.
+pub fn cached_plan() -> std::io::Result<MountPlan> {
     snapshot(|s| s.plan.clone())
 }
 
@@ -191,6 +245,18 @@ pub fn mountinfo_bytes() -> Result<Arc<[u8]>, crate::VfsError> {
 }
 
 impl MountPlan {
+    /// Resolve by kernel row ID, including pseudo mounts for direct paths.
+    pub fn volume(&self, id: u64) -> Option<&Volume> {
+        self.1.values().find(|row| row.key.mount == id)
+    }
+    /// Resolve the deepest namespace mount, independent of presentation filters.
+    pub fn at(&self, path: &Path) -> Option<&Volume> {
+        self.1
+            .values()
+            .filter(|row| path.starts_with(&row.point))
+            .max_by_key(|row| row.point.as_os_str().len())
+    }
+
     /// Keep one absolute budget across staging, retries and publication.
     /// Never abandon a mutation future: only its owner can report a late receipt.
     #[must_use]
@@ -238,6 +304,8 @@ impl MountPlan {
 
     fn read(file: impl Read) -> std::io::Result<Self> {
         let mut mounts = Vec::new();
+        let uuid = volume::uuids();
+        let mut records = volume::Records::new();
         for line in BufReader::new(file.take(8 * 1024 * 1024)).split(b'\n') {
             let line = line?;
             let Some((path, kind)) = mount_record(&line) else { continue };
@@ -249,9 +317,12 @@ impl MountPlan {
             else {
                 continue;
             };
+            if let Some(record) = volume::record(&line, &uuid) {
+                records.insert(record.key.clone(), record);
+            }
             mounts.push((path, kind.map(|k| (k, id))));
         }
-        Ok(Self(Arc::new(mounts)))
+        Ok(Self(Arc::new(mounts), Arc::new(records)))
     }
     /// Read mount metadata off the runtime thread.
     pub async fn load() -> Self {

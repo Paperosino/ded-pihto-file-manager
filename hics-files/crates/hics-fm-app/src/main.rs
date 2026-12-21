@@ -33,6 +33,7 @@ fn main() -> ExitCode {
     }
 }
 fn run() -> Result<(), Box<dyn Error>> {
+    hics_fm_qt::install_mount_reader();
     // Qt input buffers and third-party libraries may retain transient credentials.
     rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
     if rustix::process::dumpable_behavior()? != rustix::process::DumpableBehavior::NotDumpable {
@@ -168,7 +169,9 @@ fn run_session(
         },
     };
     // GUI construction and early smoke errors must also drain the runtime.
+    let mount_watch = runtime.spawn(hics_fm_qt::monitor_mounts());
     let gui = run_gui(runtime);
+    mount_watch.abort();
     let started = std::time::Instant::now();
     let budget = *remaining;
     let watch_stopped = match places_watch {

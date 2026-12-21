@@ -13,6 +13,9 @@ fn entry(line: &[u8]) -> Option<Value> {
     let mount = fields.nth(3)?;
     fields.find(|field| *field == b"-")?;
     let fs = fields.next()?;
+    if mounts::pseudo(fs) {
+        return None;
+    }
     let kind = match fs {
         b"nfs" | b"nfs4" => "NFS",
         b"cifs" | b"smb3" => "SMB",
@@ -29,7 +32,7 @@ fn entry(line: &[u8]) -> Option<Value> {
     let uri = local(path).ok()?;
     let label = path.file_name()?.to_string_lossy().replace(char::is_control, " ");
     Some(
-        json!({"network":true,"fuse":fs.starts_with(b"fuse."),"nfs":kind=="NFS","id":id.to_string(),"label":format!("{kind} · {label}"),"uri":uri}),
+        json!({"network":true,"volumeId":mounts::share_id(line)?.0,"fuse":fs.starts_with(b"fuse."),"nfs":kind=="NFS","id":id.to_string(),"label":format!("{kind} · {label}"),"uri":uri}),
     )
 }
 

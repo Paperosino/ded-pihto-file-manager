@@ -311,6 +311,16 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         };
         let Some(node) = block.get("Device").and_then(Variant::get::<Vec<u8>>) else { continue };
         let label = block.get("IdLabel").and_then(Variant::str).filter(|s| !s.is_empty());
+        if block
+            .get("IdType")
+            .and_then(Variant::str)
+            .is_some_and(|t| hics_fm_vfs::mounts::pseudo(t.as_bytes()))
+        {
+            continue;
+        }
+        let volume_id = |uuid: &str| {
+            (!uuid.is_empty()).then(|| hics_fm_vfs::mounts::uuid_id(uuid.as_bytes()).0)
+        };
         let uuid = block.get("IdUUID").and_then(Variant::str).unwrap_or_default();
         let mounts = filesystem
             .get("MountPoints")
@@ -322,7 +332,7 @@ fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
         let uri = path.map(local).transpose()?.unwrap_or_default();
         let node = String::from_utf8_lossy(node.strip_suffix(&[0]).unwrap_or(&node));
         let drive = block.get("Drive").and_then(Variant::str).filter(|d| ejectable.contains(*d));
-        rows.push(json!({"drive":drive,"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"label":label.unwrap_or(&node),"uri":uri}));
+        rows.push(json!({"drive":drive,"id":id.as_str(),"device":device.to_string(),"uuid":uuid,"volumeId":volume_id(uuid),"label":label.unwrap_or(&node),"uri":uri}));
     }
     Ok(rows)
 }

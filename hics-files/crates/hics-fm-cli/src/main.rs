@@ -31,6 +31,7 @@ impl std::fmt::Display for Usage {
 }
 impl Error for Usage {}
 fn main() -> ExitCode {
+    hics_fm_backend_local::install_mount_reader();
     if let Some(ok) = hics_fm_search::document_process() {
         return ExitCode::from(if ok { 0 } else { 3 });
     }

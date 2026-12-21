@@ -251,6 +251,7 @@ pub(crate) fn make_row(
         // REQ-META-027: the icon follows the type, so an image never shows a document glyph.
         icon: match entry.kind {
             EntryKind::Directory => "folder",
+            EntryKind::Symlink if entry.broken_link => "warning",
             EntryKind::Symlink => "link",
             EntryKind::Special => "settings_input_component",
             _ => symbol.unwrap_or_else(|| {

@@ -46,10 +46,15 @@ mod watch;
 pub use prepare::{PreparedFile, PreparedOpen};
 use sys::xattr_fd;
 pub use watch::initialize_watch_budget;
+mod listing_volume;
 mod sys;
 pub use sys::launch::spawn_desktop;
 pub use sys::removal::remove_checked;
 pub use sys::{inotify, linux, sealed};
+/// Register the Linux syscall provider before the first VFS snapshot. No I/O here.
+pub fn install_mount_reader() {
+    hics_fm_vfs::mounts::install_reader(sys::mount_table::enumerate);
+}
 
 use std::{
     ffi::OsStr,
@@ -661,10 +666,11 @@ fn list_directory(
     );
     drop(pin);
     let fd = directory.as_raw_fd();
+    let remote = listing_volume::remote(&directory);
     if let Some(expected) = options.expected_directory {
-        let actual =
-            sys::stat_at(fd, b".", hics_fm_vfs::Follow::NoFollow, hics_fm_vfs::StatSync::Refresh)
-                .map_err(|error| VfsError::from_io(error, uri))?;
+        let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
+        let actual = sys::stat_at(fd, b".", hics_fm_vfs::Follow::NoFollow, options.stat_sync)
+            .map_err(|error| VfsError::from_io(error, uri))?;
         if actual.kind != EntryKind::Directory
             || !actual.local_identity.is_some_and(|id| expected.matches_observation(id))
         {
@@ -706,10 +712,74 @@ fn list_directory(
         }
         let mut pending = pending.into_iter();
         while !pending.as_slice().is_empty() {
-            let width = pending.len().min(sys::stat_batch::WIDTH);
+            let width = if remote { 1 } else { pending.len().min(sys::stat_batch::WIDTH) };
             let mut chunk: Vec<_> = pending.by_ref().take(width).collect();
-            let keep =
-                observe_entries(&mut batch, fd, &mut chunk, uri, options, maintenance, context)?;
+            let keep = {
+                let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
+                let keep = observe_entries(
+                    &mut batch,
+                    fd,
+                    &mut chunk,
+                    uri,
+                    options,
+                    maintenance,
+                    context,
+                )?;
+                for entry in &mut chunk {
+                    if entry.kind == EntryKind::Symlink {
+                        context.check()?;
+                        // A separate O_PATH probe never supplies row metadata. Do not follow
+                        // magic links or trigger mounts across a filesystem boundary.
+                        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+                        entry.broken_link = openat2(
+                            &directory,
+                            entry.name.as_bytes(),
+                            OFlags::PATH | OFlags::CLOEXEC,
+                            Mode::empty(),
+                            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
+                        )
+                        .or_else(|err| {
+                            // NO_XDEV also refuses the initial jump to / in an absolute
+                            // symlink. Start that lookup at / and keep the same fence.
+                            if err != rustix::io::Errno::XDEV {
+                                return Err(err);
+                            }
+                            let dst = rustix::fs::readlinkat(
+                                &directory,
+                                entry.name.as_bytes(),
+                                Vec::new(),
+                            )?;
+                            let Some(relative) = dst.as_bytes().strip_prefix(b"/") else {
+                                return Err(err);
+                            };
+                            let root = rustix::fs::open(
+                                "/",
+                                OFlags::PATH | OFlags::CLOEXEC,
+                                Mode::empty(),
+                            )?;
+                            if relative.is_empty() {
+                                return Ok(root);
+                            }
+                            openat2(
+                                &root,
+                                relative,
+                                OFlags::PATH | OFlags::CLOEXEC,
+                                Mode::empty(),
+                                ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
+                            )
+                        })
+                        .is_err_and(|e| {
+                            matches!(
+                                e,
+                                rustix::io::Errno::NOENT
+                                    | rustix::io::Errno::NOTDIR
+                                    | rustix::io::Errno::LOOP
+                            )
+                        });
+                    }
+                }
+                keep
+            };
             for (entry, visible) in chunk.into_iter().zip(keep) {
                 if !visible {
                     continue;
@@ -811,7 +881,7 @@ impl LocalBackend {
                 .stat(
                     &uri,
                     hics_fm_vfs::Follow::NoFollow,
-                    hics_fm_vfs::StatSync::Refresh,
+                    hics_fm_vfs::StatSync::Cached,
                     context.child(),
                 )
                 .await?;

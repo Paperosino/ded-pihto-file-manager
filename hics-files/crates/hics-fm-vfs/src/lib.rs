@@ -273,6 +273,8 @@ pub struct DirEntry {
     pub name: EntryName,
     /// File type, without following symlinks.
     pub kind: EntryKind,
+    /// BROKEN_LINK: the target is missing or cyclic. Permission errors are inconclusive.
+    pub broken_link: bool,
     /// Logical byte size, absent when not queried or unavailable.
     pub size: Option<u64>,
     /// Numeric owner only. Name service queries are deferred until requested.
@@ -303,6 +305,7 @@ impl DirEntry {
             id,
             name,
             kind,
+            broken_link: false,
             size: None,
             uid: None,
             gid: None,
