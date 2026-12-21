@@ -64,7 +64,6 @@ ApplicationWindow {
             : (row >= 0 && model.isDirectoryRow(row) ? model.rowUri(row) : source.activeLocation)
         if (uri.length) openNewTab(uri)
     }
-    property string initialLocation: typeof hicsInitialLocation === "string" ? hicsInitialLocation : ""
     property bool placesVisible: true
     readonly property var placesKeys: ["F9", "F10", "Ctrl+Alt+P"]
     readonly property var refreshKeys: ["F5", "Ctrl+R"]
@@ -606,6 +605,7 @@ ApplicationWindow {
     }
     QuickView {
         id: quickView
+        onOpenRequested: (uri,name) => window.activateUri(window.activeFileView.activeDirectoryModel, uri, name, false, true)
         onClosed: window.finishPreviewTab()
         onAboutToShow: returnFocusItem = window.activeFileView
         returnFocusItem: window.activeFileView
@@ -886,7 +886,6 @@ ApplicationWindow {
         }
         syncWatchActivity()
         tabLocations = [primaryFolder.location]
-        if (initialLocation.length) Qt.callLater(() => { if (initialLocation.length) activeFileView.navigateTo(initialLocation) })
     }
     function operationCounts(total, processed, failed) {
         //: %Ln counts processed entries, %1 skipped entries, %2 failures.
@@ -1057,14 +1056,15 @@ ApplicationWindow {
     }
     property var activationDirectoryModel: null
     property var activationView: null
-    function activateUri(model, uri, name, ask) {
+    function activateUri(model, uri, name, ask, preferred = false) {
         if (!model || model.busy || !uri.length) return
         activationDirectoryModel = model
         activationView = view.activeDirectoryModel === model ? view
             : secondaryLoader.item && secondaryLoader.item.fileView.activeDirectoryModel === model
                 ? secondaryLoader.item.fileView : null
         riskDialog.returnFocusItem = activationView
-        activation.open(uri, name, ask)
+        if (preferred) activation.openPreferred(uri, name)
+        else activation.open(uri, name, ask)
     }
     Connections {
         target: window.activationView
@@ -1084,6 +1084,7 @@ ApplicationWindow {
     }
     FileActivation {
         id: activation
+        onPortalUnavailable: fallbackApplication()
         Component.onCompleted: listenDesktop()
         onDesktopRequested: payload => desktop.acceptRequest(JSON.parse(payload))
         objectName: "fileActivation"

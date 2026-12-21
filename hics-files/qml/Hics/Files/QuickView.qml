@@ -11,6 +11,17 @@ Dialog {
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
+    signal openRequested(string uri, string name)
+    Shortcut {
+        sequences: ["Return", "Enter"]
+        enabled: quickView.opened && !quickView.directory
+        onActivated: {
+            const uri = quickView.entryUri
+            const name = quickView.entryName
+            quickView.close()
+            quickView.openRequested(uri, name)
+        }
+    }
     /// The name a screen reader hears: the dialog kind and the file being previewed.
     //: %1 is a displayed file or folder name.
     readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(Format.displayName(entryName)) : qsTr("Quick view")

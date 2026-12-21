@@ -1050,7 +1050,7 @@ argv=[{literal="60"}]
             expect_equal((home/"file2.txt").read_bytes(), b"second file", case="spring original")
             fixture_check(Path(str(output)+".hold.png").is_file(), invariant="hold frame missing")
     if environment.get("HICS_FM_TEST_HANDLERS")=="1":
-        handler_fixture.verify(private,home,result.stderr)
+        handler_fixture.verify(private,home,result.stderr,environment.get("HICS_FM_TEST_ROUTE"))
     if environment.get("HICS_FM_TEST_ACTIONS") == "1":
         fixture_check("PASS extensions selection, focus during timeout and recovery", "in", result.stderr)
         fixture_check("unsupported api_version", "in", result.stderr)

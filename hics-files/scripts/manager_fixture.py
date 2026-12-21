@@ -95,6 +95,40 @@ def run(command, environment, home, output):
         subprocess.run([environment.get("HICS_VISUAL_APP", command[0])], env=second,
                        timeout=5, check=True, capture_output=True)
         wait(lambda s: s["serial"] == state["serial"] + 1 and len(s["tabs"]) == 6)
+        # A separate process must load its own location without touching the owner.
+        own_serial = wait(lambda s:not s["busy"])["serial"]
+        extra = str(output) + ".separate"
+        for suffix in (".state",".done"):
+            Path(extra+suffix).unlink(missing_ok=True)
+        other = dict(environment,HICS_FM_SMOKE_OUTPUT=extra)
+        with subprocess.Popen([environment.get("HICS_VISUAL_APP", command[0]), "--smoke-test",
+                               "--new-window", "--uri", paths[0]], env=other,
+                              stdout=subprocess.DEVNULL,stderr=subprocess.PIPE, text=True) as peer:
+            try:
+                deadline = time.monotonic()+7
+                while time.monotonic()<deadline and peer.poll() is None:
+                    if Path(extra+".state").exists():
+                        snapshot=json.loads(Path(extra+".state").read_text())
+                        if not snapshot["busy"] and snapshot["location"]==str(folders[0]):
+                            break
+                    time.sleep(.025)
+                else:
+                    raise RuntimeError("separate window failed to load target")
+                Path(extra+".done").touch()
+                require(peer.wait(timeout=4)==0, "secondary window exit")
+            finally:
+                if peer.poll() is None:
+                    peer.kill()
+        require(wait(lambda s:not s["busy"])["serial"]==own_serial,"new window forwarded")
+        for option, target in [("--uri",home.as_uri()),("--tab",paths[0]),("--select",files[0])]:
+            serial=wait(lambda s:not s["busy"])["serial"]
+            subprocess.run([environment.get("HICS_VISUAL_APP", command[0]),option,target],
+                           env=second,timeout=5,check=True,capture_output=True)
+            actual=wait(lambda s:s["serial"]==serial+1 and not s["busy"])
+            if option=="--select":
+                require(actual["selected"]==[target],actual)
+            else:
+                require(Path(actual["location"]).as_uri()==target,actual)
         submit("ShowItemProperties", [files[0]])
         wait(lambda s: s["details"])
         submit("ShowItemProperties", [files[0]])

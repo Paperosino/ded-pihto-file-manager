@@ -11,6 +11,7 @@ pub(crate) use native::{
 pub(crate) mod access;
 pub(crate) mod copy_io;
 pub mod inotify;
+pub mod launch;
 pub mod linux;
 pub mod sealed;
 pub(crate) mod xattr_fd;

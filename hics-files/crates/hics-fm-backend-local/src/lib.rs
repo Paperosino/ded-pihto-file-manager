@@ -47,6 +47,7 @@ pub use prepare::{PreparedFile, PreparedOpen};
 use sys::xattr_fd;
 pub use watch::initialize_watch_budget;
 mod sys;
+pub use sys::launch::spawn_desktop;
 pub use sys::removal::remove_checked;
 pub use sys::{inotify, linux, sealed};
 

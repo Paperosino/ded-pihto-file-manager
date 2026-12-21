@@ -17,6 +17,7 @@ struct Application {
     exec: String,
     terminal: bool,
     cwd: Option<PathBuf>,
+    actions: Vec<(String, String)>,
 }
 
 fn invalid(reason: &str) -> io::Error {
@@ -31,6 +32,73 @@ fn executable(word: &OsStr) -> Option<PathBuf> {
     glib::find_program_in_path(path).filter(|p| p.is_absolute() && p.is_file())
 }
 
+fn trusted(path: &Path) -> bool {
+    let Ok(meta) = path.symlink_metadata() else { return false };
+    let user_entry = path.starts_with(glib::user_data_dir()) || path.starts_with(glib::home_dir());
+    meta.is_file()
+        && meta.len() <= 1024 * 1024
+        && meta.mode() & 0o022 == 0
+        && (meta.uid() == rustix::process::geteuid().as_raw() || (!user_entry && meta.uid() == 0))
+}
+
+fn environment() -> Vec<OsString> {
+    [
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "PATH",
+        "LANG",
+        "LANGUAGE",
+        "LC_ALL",
+        "LC_CTYPE",
+        "LC_MESSAGES",
+        "TZ",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "XDG_RUNTIME_DIR",
+        "XDG_CURRENT_DESKTOP",
+        "XDG_SESSION_TYPE",
+        "XDG_SESSION_DESKTOP",
+        "XDG_ACTIVATION_TOKEN",
+        "XDG_CONFIG_HOME",
+        "XDG_DATA_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_STATE_HOME",
+        "XDG_CONFIG_DIRS",
+        "XDG_DATA_DIRS",
+        "SSH_AUTH_SOCK",
+        "XMODIFIERS",
+        "GTK_IM_MODULE",
+        "QT_IM_MODULE",
+    ]
+    .into_iter()
+    .filter_map(|key| {
+        let mut var = OsString::from(key);
+        var.push("=");
+        var.push(std::env::var_os(key)?);
+        Some(var)
+    })
+    .collect()
+}
+
+async fn reap(pid: rustix::process::Pid) {
+    use rustix::process::{PidfdFlags, WaitOptions, pidfd_open, waitpid};
+    if let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) {
+        if let Ok(signal) = tokio::io::unix::AsyncFd::new(fd) {
+            let _ready = signal.readable().await;
+        }
+    }
+    loop {
+        match waitpid(Some(pid), WaitOptions::NOHANG) {
+            Ok(None) => tokio::time::sleep(std::time::Duration::from_secs(1)).await,
+            Err(rustix::io::Errno::INTR) => continue,
+            _ => return,
+        }
+    }
+}
+
 impl Application {
     fn read(app: &DesktopAppInfo, mime: &str) -> Option<Self> {
         if !app.should_show()
@@ -42,10 +110,29 @@ impl Application {
         if let Some(check) = app.string("TryExec") {
             executable(OsStr::new(check.as_str()))?;
         }
+        let entry = app.filename()?;
+        if !trusted(&entry) {
+            return None;
+        }
+        let key = glib::KeyFile::new();
+        key.load_from_file(&entry, glib::KeyFileFlags::NONE).ok()?;
+        let actions = app
+            .list_actions()
+            .iter()
+            .take(32)
+            .filter_map(|action| {
+                let group = format!("Desktop Action {action}");
+                let exec = key.string(&group, "Exec").ok()?;
+                let label = app.action_name(action);
+                (!label.is_empty() && !exec.is_empty())
+                    .then(|| (label.to_string(), exec.to_string()))
+            })
+            .collect();
         Some(Self {
+            actions,
             id: app.id()?.to_string(),
             name: app.name().to_string(),
-            entry: app.filename()?,
+            entry,
             icon: app.string("Icon").map(|s| s.to_string()).filter(|s| !s.is_empty()),
             exec: app.string("Exec")?.to_string(),
             terminal: app.boolean("Terminal"),
@@ -54,12 +141,21 @@ impl Application {
     }
 
     fn expand(&self, files: &[PathBuf]) -> io::Result<Vec<OsString>> {
+        self.expand_impl(files, true)
+    }
+
+    fn expand_impl(&self, files: &[PathBuf], append: bool) -> io::Result<Vec<OsString>> {
         // Tokenize before substitution. No expansion of variables or shell evaluation.
         let words = glib::shell_parse_argv(&self.exec)
             .map_err(|_| invalid("Invalid Desktop Entry Exec"))?;
         let (program, rest) = words.split_first().ok_or_else(|| invalid("Missing program"))?;
         if program.as_bytes().contains(&b'%') {
             return Err(invalid("Invalid executable"));
+        }
+        if Path::new(program).file_name().is_some_and(|p| {
+            matches!(p.as_bytes(), b"sh" | b"bash" | b"dash" | b"zsh" | b"fish" | b"ksh")
+        }) {
+            return Err(invalid("Shell launch is not supported"));
         }
         let mut args = vec![
             executable(program).ok_or_else(|| invalid("Application unavailable"))?.into_os_string(),
@@ -106,7 +202,7 @@ impl Application {
                 _ => return Err(invalid("Unknown Exec field")),
             }
         }
-        if !selected {
+        if append && !selected && !files.is_empty() {
             args.extend(files.iter().map(|p| p.as_os_str().to_owned()));
         }
         if self.terminal {
@@ -137,6 +233,7 @@ pub(super) struct Choices {
     mime: String,
     apps: Vec<Application>,
     default: Option<String>,
+    explicit: Option<String>,
 }
 
 // GIO computes associations (including inherited types and removals). Only
@@ -172,7 +269,7 @@ fn preferred(mime: &str, apps: &[Application]) -> Option<String> {
             }
         }
     }
-    apps.iter().min_by_key(|app| &app.entry).map(|app| app.id.clone())
+    None
 }
 
 impl Choices {
@@ -188,14 +285,22 @@ impl Choices {
             .filter_map(|a| Application::read(a.downcast_ref::<DesktopAppInfo>()?, &mime))
             .take(256)
             .collect::<Vec<_>>();
-        let default = preferred(&mime, &apps);
+        let explicit = preferred(&mime, &apps);
+        let default = explicit
+            .clone()
+            .or_else(|| apps.iter().min_by_key(|app| &app.entry).map(|app| app.id.clone()));
         apps.sort_by_key(|a| Some(&a.id) != default.as_ref());
-        Some(Self { path, mime, apps, default })
+        Some(Self { path, mime, apps, default, explicit })
+    }
+
+    pub(super) fn default_index(&self) -> Option<i32> {
+        let id = self.explicit.as_ref()?;
+        self.apps.iter().position(|a| &a.id == id).and_then(|i| i32::try_from(i).ok())
     }
 
     pub(super) fn json(&self) -> String {
         let rows:Vec<_>=self.apps.iter().map(|a|serde_json::json!({
-            "name":a.name,"id":a.id,"defaultApp":Some(&a.id)==self.default.as_ref(),"terminal":a.terminal
+            "name":a.name,"id":a.id,"defaultApp":Some(&a.id)==self.default.as_ref(),"terminal":a.terminal, "actions":a.actions.iter().map(|(name,_)|name).collect::<Vec<_>>()
         })).collect();
         serde_json::json!({"mime":self.mime,"rows":rows}).to_string()
     }
@@ -205,6 +310,7 @@ impl Choices {
         file: PreparedFile,
         index: usize,
         remember: bool,
+        action: Option<usize>,
         token: &tokio_util::sync::CancellationToken,
     ) -> io::Result<bool> {
         let app = self.apps.get(index).ok_or_else(|| invalid("Choose an application"))?;
@@ -213,24 +319,28 @@ impl Choices {
         if Application::read(&live, &self.mime).as_ref() != Some(app) {
             return Err(invalid("Application changed"));
         }
-        let args = app.expand(std::slice::from_ref(&self.path))?;
+        let files = std::slice::from_ref(&self.path);
+        let args = if let Some(i) = action {
+            let mut selected = Application::read(&live, &self.mime)
+                .ok_or_else(|| invalid("Application changed"))?;
+            selected.exec =
+                app.actions.get(i).ok_or_else(|| invalid("Action unavailable"))?.1.clone();
+            selected.expand_impl(files, false)?
+        } else {
+            app.expand(files)?
+        };
         let original = file.file.metadata()?;
         let now = std::fs::metadata(&self.path)?;
         if (original.dev(), original.ino()) != (now.dev(), now.ino()) {
             return Err(invalid("File changed"));
         }
-        let mut command = tokio::process::Command::new(&args[0]);
-        command.args(&args[1..]).stdin(std::process::Stdio::null());
-        if let Some(cwd) = &app.cwd {
-            command.current_dir(cwd);
-        }
         if token.is_cancelled() {
             return Err(io::ErrorKind::Interrupted.into());
         }
-        let mut child = command.spawn()?;
-        tokio::runtime::Handle::current().spawn(async move {
-            let _status = child.wait().await;
-        });
+        let pid = hics_fm_backend_local::spawn_desktop(&args, &environment(), app.cwd.as_deref())?;
+        if let Some(id) = rustix::process::Pid::from_raw(pid) {
+            tokio::runtime::Handle::current().spawn(reap(id));
+        }
         Ok(!remember || live.set_as_default_for_type(&self.mime).is_ok())
     }
 }
@@ -249,6 +359,7 @@ mod tests {
             exec: format!("/usr/bin/true {exec}"),
             terminal: false,
             cwd: None,
+            actions: Vec::new(),
         }
     }
 

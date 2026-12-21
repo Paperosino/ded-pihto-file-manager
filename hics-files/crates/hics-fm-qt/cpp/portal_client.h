@@ -29,10 +29,11 @@ public:
     ~PortalClient() override;
     bool portalBusy() const { return m_busy; }
     QString portalError() const { return m_error; }
-    bool start_portal(int descriptor, bool ask, bool writable);
+    bool start_portal(int descriptor, bool ask, bool writable, bool localFallback);
     void cancel_portal();
     void clear_portal_error();
 signals:
+    void portalUnavailable();
     void portalBusyChanged();
     void portalErrorChanged();
     void portalFinished(uint response);
@@ -54,6 +55,7 @@ private:
     QString m_error;
     quint64 m_serial = 0;
     bool m_busy = false;
+    bool m_localFallback = false;
     PortalResponseReceiver* m_receiver = nullptr;
 };
 }

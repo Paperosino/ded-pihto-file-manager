@@ -66,7 +66,35 @@ Dialog {
             Keys.onReturnPressed: if (currentItem) currentItem.click()
             Keys.onEnterPressed: if (currentItem) currentItem.click()
             Keys.onSpacePressed: if (currentItem) currentItem.click()
+            Keys.onPressed: event => {
+                if (currentItem && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) {
+                    event.accepted = currentItem.showActions()
+                }
+            }
             delegate: ToolbarButton {
+                id: handler
+                function showActions() {
+                    if (!modelData.actions.length) return false
+                    actions.popup(handler, 0, handler.height)
+                    return true
+                }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: handler.showActions()
+                }
+                HicsMenu {
+                    id: actions
+                    Repeater {
+                        model: handler.modelData.actions
+                        delegate: HicsMenuItem {
+                            required property int index
+                            required property string modelData
+                            objectName: "desktopAction-" + index
+                            text: modelData
+                            onTriggered: dialog.launcher.chooseAction(handler.index, index)
+                        }
+                    }
+                }
                 required property int index
                 required property var modelData
                 objectName: "handler-" + modelData.id

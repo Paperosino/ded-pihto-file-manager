@@ -9,6 +9,7 @@ rust-version.workspace = true
 license.workspace = true
 build = "build.rs"
 [dependencies]
+rustix = { version = "=1.1.2", features = ["fs", "process"] }
 zbus = { version = "=5.5.0", default-features = false, features = ["tokio"] }
 gio = { version = "=0.20.12", features = ["v2_66"] }
 hics-fm-api = { path = "../hics-fm-api", features = ["unstable"] }
@@ -38,7 +39,6 @@ nix = { version = "=0.31.1", features = ["user"] }
 zeroize = "=1.8.2"
 [dev-dependencies]
 hics-fm-test-fs.workspace = true
-rustix = { version = "=1.1.2", features = ["fs", "process"] }
 
 [build-dependencies]
 pkg-config = "=0.3.32"

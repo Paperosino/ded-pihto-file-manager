@@ -21,7 +21,8 @@ def install(private, env):
         path.write_text("""#!/usr/bin/python3
 import json, os, sys
 from pathlib import Path
-root=Path(os.environ["HICS_FM_HANDLER_RECEIPT"])
+root=Path(__file__).parent.parent/"received"
+if "HICS_FM_HANDLER_RECEIPT" in os.environ: sys.exit(22)
 tool=Path(sys.argv[0]).name
 (root.parent/tool).write_text(json.dumps(sys.argv[1:]))
 if tool=="qa-editor":
@@ -31,7 +32,11 @@ else:
     os.execv(sys.argv[start],sys.argv[start:])
 """)
         path.chmod(0o700)
-    for name in ("viewer","terminal","wrong","missing","removed"):
+    if env.get("HICS_FM_TEST_ROUTE")=="NATIVE":
+        (tools/"hics-launch").unlink()
+        env["PATH"]=str(tools)
+        env["DBUS_SESSION_BUS_ADDRESS"]="unix:path="+str(private/"absent")
+    for name in ("unsafe","viewer","terminal","wrong","missing","removed"):
         kind="image/png" if name=="wrong" else "text/plain"
         check="qa-never-installed" if name=="missing" else "qa-editor"
         title="Terminal Editor" if name=="terminal" else "Text Viewer"
@@ -44,6 +49,9 @@ Exec=qa-editor "two words" %i %c %k %f
 Terminal={'true' if name=='terminal' else 'false'}
 Icon=qa-icon
 """)
+    (apps/"qa-unsafe.desktop").chmod(0o664)
+    with (apps/"qa-viewer.desktop").open("a") as out:
+        out.write("Actions=Inspect;\n[Desktop Action Inspect]\nName=Inspect\nExec=qa-editor inspect %u\n")
     subprocess.run(["update-desktop-database",str(apps)],check=True)
     config="[Added Associations]\ntext/plain=qa-terminal.desktop;\n[Removed Associations]\ntext/plain=qa-removed.desktop;\n"
     if env.get("HICS_FM_TEST_FALLBACK")=="1":
@@ -54,10 +62,17 @@ Icon=qa-icon
     (private/"config/mimeapps.list").write_text(config)
 
 
-def verify(private,home,stderr):
+def verify(private,home,stderr,route):
     fixture_check("PASS handler selection and launch","in",stderr)
     tools=private/"tools"
     expected=["two words","--icon","qa-icon","Terminal Editor",str(private/"data/applications/qa-terminal.desktop"),str(home/"file2.txt")]
+    if route:
+        expected[3:5]=["Text Viewer",str(private/"data/applications/qa-viewer.desktop")]
+        if route=="ACTION":
+            expected=["inspect",(home/"file2.txt").as_uri()]
+        expect_equal(json.loads((private/"qa-editor").read_text()),expected,case=route)
+        expect_equal((private/"hics-launch").exists(),route!="NATIVE",case="launcher")
+        return
     for name,prefix in [("qa-editor",[]),("xdg-terminal-exec",[str(tools/"qa-editor")]),
                         ("hics-launch",["--",str(tools/"xdg-terminal-exec"),str(tools/"qa-editor")])]:
         expect_equal(json.loads((private/name).read_text()),prefix+expected,case=name)

@@ -91,11 +91,13 @@ void PortalClient::portal_response(uint response, const QVariantMap&) {
     if (response == 0 || response == 1) finish(response);
     else fail(tr("Could not open the file in the application"));
 }
-bool PortalClient::start_portal(int descriptor, bool ask, bool writable) {
+bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool localFallback) {
+    m_localFallback = localFallback;
     cancel_portal();
     clear_portal_error();
     if (m_serial == std::numeric_limits<quint64>::max()) { fail(tr("The request counter is exhausted")); return false; }
     if (!m_bus.isConnected() || !(m_bus.connectionCapabilities() & QDBusConnection::UnixFileDescriptorPassing)) {
+        if (localFallback) { QTimer::singleShot(0,this,[this,serial=m_serial]{ if(serial==m_serial) emit portalUnavailable(); }); return false; }
         fail(tr("The file opening service is unavailable")); return false;
     }
     const QDBusUnixFileDescriptor file(descriptor); // Qt duplicates; caller retains ownership.
@@ -144,6 +146,13 @@ void PortalClient::send_open(const QDBusMessage& message, quint64 serial) {
         watcher->deleteLater();
         if (serial != m_serial || !m_busy) {
             if (serial != m_serial && !reply.isError()) close_request(reply.value().path());
+            return;
+        }
+        //: %1 is diagnostic detail supplied by the operation or system service.
+        if (m_localFallback && reply.isError() && (reply.error().type()==QDBusError::ServiceUnknown ||
+                                reply.error().name()==QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner"))) {
+            cancel_portal();
+            emit portalUnavailable();
             return;
         }
         //: %1 is diagnostic detail supplied by the operation or system service.

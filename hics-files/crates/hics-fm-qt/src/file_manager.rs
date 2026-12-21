@@ -75,8 +75,43 @@ pub enum DesktopOwner {
     Standalone,
 }
 
-async fn register() -> zbus::Result<DesktopOwner> {
-    let (tx, rx) = mpsc::channel(16);
+#[derive(Default)]
+struct Startup {
+    separate: bool,
+    select: bool,
+    uris: Vec<String>,
+}
+
+impl Startup {
+    fn parse(args: impl Iterator<Item = String>) -> Option<Self> {
+        let mut start = Self::default();
+        let mut needs_path = false;
+        for arg in args {
+            match arg.as_str() {
+                "--new-window" => start.separate = true,
+                "--select" => {
+                    start.select = true;
+                    needs_path = true;
+                },
+                "--uri" => needs_path = true,
+                "--tab" => {},
+                _ if arg.starts_with('-') => continue,
+                _ => {
+                    start
+                        .uris
+                        .push(crate::model::canonical_location_uri(&arg).ok()?.as_str().to_owned());
+                    needs_path = false;
+                },
+            }
+        }
+        (!needs_path).then_some(start)
+    }
+    fn method(&self) -> &'static str {
+        if self.select { "ShowItems" } else { "ShowFolders" }
+    }
+}
+
+async fn register(start: &Startup, tx: mpsc::Sender<String>) -> zbus::Result<DesktopOwner> {
     let bus = Connection::session().await?;
     bus.object_server().at(OWN_PATH, Endpoint(tx.clone())).await?;
     bus.object_server().at(PATH, Endpoint(tx)).await?;
@@ -90,8 +125,8 @@ async fn register() -> zbus::Result<DesktopOwner> {
                     Some(OWN),
                     OWN_PATH,
                     Some(NAME),
-                    "ShowFolders",
-                    &(Vec::<String>::new(), token),
+                    start.method(),
+                    &(&start.uris, token),
                 ),
             )
             .await;
@@ -104,9 +139,7 @@ async fn register() -> zbus::Result<DesktopOwner> {
         Err(e) => return Err(e),
         Ok(_) => {},
     }
-    if REQUESTS.set(Mutex::new(Some(rx))).is_err() {
-        return Ok(DesktopOwner::Standalone);
-    }
+
     // Never evict another desktop's registered provider.
     let _alias = bus.request_name_with_flags(NAME, flags).await;
     Ok(DesktopOwner::Primary(bus))
@@ -114,15 +147,45 @@ async fn register() -> zbus::Result<DesktopOwner> {
 
 /// Startup is bounded even when the session bus accepts but never replies.
 pub async fn desktop_owner() -> DesktopOwner {
-    match tokio::time::timeout(Duration::from_secs(3), register()).await {
-        Ok(Ok(owner)) => owner,
-        _ => DesktopOwner::Standalone,
+    let Some(start) = Startup::parse(std::env::args().skip(1)) else {
+        return DesktopOwner::Rejected;
+    };
+    let (tx, rx) = mpsc::channel(16);
+    if !start.uris.is_empty()
+        && Endpoint(tx.clone()).dispatch(start.method(), start.uris.clone(), String::new()).is_err()
+    {
+        return DesktopOwner::Rejected;
     }
+    let owner = if start.separate {
+        DesktopOwner::Standalone
+    } else {
+        match tokio::time::timeout(Duration::from_secs(3), register(&start, tx)).await {
+            Ok(Ok(owner)) => owner,
+            _ => DesktopOwner::Standalone,
+        }
+    };
+    if REQUESTS.set(Mutex::new(Some(rx))).is_err() {
+        return DesktopOwner::Rejected;
+    }
+    owner
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn startup_routes() -> Result<(), Box<dyn std::error::Error>> {
+        let start =
+            Startup::parse(["--new-window", "--select", "/a b"].into_iter().map(String::from))
+                .ok_or("missing route")?;
+        assert!(start.separate, "separate process required");
+        assert_eq!(start.method(), "ShowItems");
+        assert_eq!(start.uris, ["file:///a%20b"]);
+        for args in [vec!["--uri"], vec!["--select", "https://example.org"]] {
+            assert!(Startup::parse(args.into_iter().map(String::from)).is_none(), "invalid route");
+        }
+        Ok(())
+    }
     #[test]
     fn bounded_dispatch() -> Result<(), Box<dyn std::error::Error>> {
         let (tx, mut rx) = mpsc::channel(1);
