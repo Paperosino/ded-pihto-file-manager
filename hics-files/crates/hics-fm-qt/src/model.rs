@@ -1039,6 +1039,9 @@ mod views;
 
 fn listing_failure_kind(error: &VfsError) -> &'static str {
     match error {
+        VfsError::Unsupported { op: "read_rar" | "solid_over_limit", scheme: "archive" } => {
+            "archiveLimit"
+        },
         VfsError::Timeout => "timeout",
         VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ESTALE) => "stale",
         VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ENOTCONN) => {
