@@ -72,6 +72,9 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().row_by_id.clear();
         self.as_mut().set_selected_count(0);
         self.as_mut().set_total_count(0);
+        self.as_mut().set_archive_truncated(false);
+        self.as_mut().set_archive_ambiguous(false);
+        self.as_mut().set_archive_encoding(0);
         self.as_mut().clear_rows();
         self.as_mut().set_busy(true);
         if changed_folder {
@@ -146,6 +149,23 @@ impl qobject::FolderModel {
                                 crate::require_gui_thread();
                                 if model.rust().generation == generation {
                                     let offset = model.rust().entries.len();
+                                    if offset == 0 {
+                                        if let Some(n) =
+                                            batch.first().and_then(|e| e.archive_names.as_ref())
+                                        {
+                                            model.as_mut().set_archive_encoding(
+                                                i32::try_from(n.selected).unwrap_or_default(),
+                                            );
+                                        }
+                                        model.as_mut().set_archive_truncated(
+                                            batch.first().is_some_and(|e| e.archive_truncated),
+                                        );
+                                    }
+                                    if batch.iter().any(|e| {
+                                        e.archive_names.as_ref().is_some_and(|n| n.uncertain)
+                                    }) {
+                                        model.as_mut().set_archive_ambiguous(true);
+                                    }
                                     let serial = batch
                                         .iter()
                                         .map(|entry| entry.id.0)
@@ -204,6 +224,7 @@ impl qobject::FolderModel {
                                 }
                                 return;
                             }
+                            model.as_mut().publish_total_count();
                             model.as_mut().observe_selection_parent();
                             if !model.rust().loading_projection
                                 && model.rust().filter.needle().is_empty()
@@ -245,6 +266,73 @@ impl qobject::FolderModel {
                     });
                 },
             }
+        });
+    }
+}
+
+impl qobject::FolderModel {
+    pub fn choose_archive_encoding(mut self: Pin<&mut Self>, mode: i32) {
+        if !(0..=5).contains(&mode)
+            || self.rust().busy
+            || self.rust().sorting
+            || self.rust().projecting
+            || self.rust().refreshing
+        {
+            return;
+        }
+        let Some(uri) = self.rust().uri.clone().filter(Uri::is_archive) else { return };
+        let Some(handle) = crate::runtime_handle() else { return };
+        let state = self.rust();
+        let Some(names) = state.entries.first().and_then(|e| e.archive_names.as_ref()) else {
+            return;
+        };
+        let key = names.key.clone();
+        let generation = state.generation;
+        let cancellation = state.cancellation.clone();
+        let snapshot = state.entries.clone();
+        let visible = state.visible.clone();
+        let mimes = state.mime_rows.clone();
+        let qt = self.qt_thread();
+        self.as_mut().set_busy(true);
+        handle.spawn(async move {
+            let selected = usize::try_from(mode).unwrap_or_default();
+            let result = tokio::task::spawn_blocking(move || {
+                let mut entries = (*snapshot).clone();
+                for entry in &mut entries {
+                    if cancellation.is_cancelled() {
+                        return None;
+                    }
+                    hics_fm_backend_archive::select_encoding(entry, selected);
+                }
+                let updates = visible
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, index)| {
+                        Some(qobject::RowInsertion {
+                            row: i32::try_from(i).ok()?,
+                            entry: make_row(&uri, entries.get(index)?, &mimes).ok()?,
+                        })
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                Some((entries, updates))
+            })
+            .await;
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if model.rust().generation != generation {
+                    return;
+                }
+                if let Some((entries, _)) =
+                    result.ok().flatten().filter(|(_, updates)| model.as_mut().update_rows(updates))
+                {
+                    model.as_mut().rust_mut().entries = Arc::new(entries);
+                    crate::view_store::archive_encoding(&key, Some(selected));
+                    model.as_mut().set_archive_encoding(mode);
+                } else {
+                    model.as_mut().set_error(internal_state("archive_encoding"));
+                }
+                model.as_mut().set_busy(false);
+            });
         });
     }
 }

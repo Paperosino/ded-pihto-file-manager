@@ -1538,6 +1538,26 @@ ApplicationWindow {
                         HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: activeFileView.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
                         HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; lastChoice: true; objectName: "viewMode-tree"; checkable: true; checked: activeFileView.treeActive; onTriggered: viewMenu.chooseMode("tree") }
                         HicsMenu {
+                            title: qsTr("Archive filename encoding")
+                            enabled: !!window.selectionStatusModel?.location.startsWith("archive://") && !window.selectionStatusModel.busy
+                            component EncodingItem: HicsMenuItem {
+                                required property int code
+                                choice: true
+                                checkable: true
+                                checked: window.selectionStatusModel?.archiveEncoding === code
+                                onTriggered: {
+                                    window.selectionStatusModel.chooseArchiveEncoding(code)
+                                    checked = Qt.binding(() => window.selectionStatusModel?.archiveEncoding === code)
+                                }
+                            }
+                            EncodingItem { code: 0; text: qsTr("Automatic"); firstChoice: true }
+                            EncodingItem { code: 1; text: qsTr("CP866") }
+                            EncodingItem { code: 2; text: qsTr("Windows-1251") }
+                            EncodingItem { code: 3; text: qsTr("UTF-8") }
+                            EncodingItem { code: 4; text: qsTr("CP437") }
+                            EncodingItem { code: 5; text: qsTr("CP1252"); lastChoice: true }
+                        }
+                        HicsMenu {
                             objectName: "sizeUnitsMenu"
                             title: qsTr("File size units")
                             component UnitChoice: HicsMenuItem {
@@ -2079,11 +2099,13 @@ ApplicationWindow {
                 }
             }
         }
+        ArchiveEncodingBar { listing: window.selectionStatusModel }
         Label {
             objectName: "volumeReadOnlyNotice"
             Layout.fillWidth: true
             visible: !!window.selectionStatusModel && window.selectionStatusModel.volumeReadOnly && window.selectionStatusModel.listingFailure !== "disconnected"
-            text: window.selectionStatusModel?.location.startsWith("archive://")
+            text: window.selectionStatusModel?.archiveTruncated ? qsTr("Damaged archive. Showing recovered entries. Integrity is not guaranteed.")
+                : window.selectionStatusModel?.location.startsWith("archive://")
                 ? qsTr("Read-only archive. Extract files to edit them.")
                 : qsTranslate("StorageDialog", "Read-only volume")
             color: Theme.onSurfaceVariant

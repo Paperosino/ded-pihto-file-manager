@@ -1239,6 +1239,42 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>CP1252</source>
+            <translation>CP1252</translation>
+        </message>
+        <message>
+            <source>CP437</source>
+            <translation>CP437</translation>
+        </message>
+        <message>
+            <source>UTF-8</source>
+            <translation>UTF-8</translation>
+        </message>
+        <message>
+            <source>Windows-1251</source>
+            <translation>Windows-1251</translation>
+        </message>
+        <message>
+            <source>CP866</source>
+            <translation>CP866</translation>
+        </message>
+        <message>
+            <source>Archive filename encoding</source>
+            <translation>Кодировка имён архива</translation>
+        </message>
+        <message>
+            <source>Automatic</source>
+            <translation>Автоматически</translation>
+        </message>
+        <message>
+            <source>Check filename encoding</source>
+            <translation>Проверьте кодировку имён</translation>
+        </message>
+        <message>
+            <source>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</source>
+            <translation>Архив повреждён. Показаны восстановленные записи. Целостность не гарантируется.</translation>
+        </message>
+        <message>
             <source>Could not open the browser.</source>
             <translation>Не удалось открыть браузер.</translation>
         </message>
@@ -2183,6 +2219,10 @@
     </context>
     <context>
         <name>FilePicker</name>
+        <message>
+            <source>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</source>
+            <translation>Архив повреждён. Показаны восстановленные записи. Целостность не гарантируется.</translation>
+        </message>
         <message>
             <source>Remote folder unavailable</source>
             <translation>Удалённая папка недоступна</translation>

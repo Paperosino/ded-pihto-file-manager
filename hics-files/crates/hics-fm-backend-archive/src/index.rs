@@ -51,6 +51,7 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
     let start = len.saturating_sub(65557);
     let tail = read_at(source, start, usize::try_from(len - start)?)?;
     let mut excessive = None;
+    let mut found = false;
     for pos in (0..=tail.len() - 22).rev() {
         if let Some(ctx) = ctx {
             ctx.check()?;
@@ -60,6 +61,7 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
         {
             continue;
         }
+        found = true;
         if word(record, 4)? != 0 || word(record, 6)? != 0 || word(record, 8)? != word(record, 10)? {
             continue;
         }
@@ -111,6 +113,9 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
             }
         }
     }
+    if !found && magic == b"PK\x03\x04" {
+        return invalid("absent EOCD");
+    }
     invalid(excessive.unwrap_or("missing, oversized or inconsistent ZIP directory"))
 }
 
@@ -155,7 +160,7 @@ fn extend(n: u32, extra: &mut &[u8]) -> Result<u64> {
     *extra = &extra[8..];
     Ok(value)
 }
-fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
+pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
     if !bytes.starts_with(b"PK\x01\x02") {
         return invalid("bad central record");
     }
@@ -263,7 +268,7 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
     validated(records, directory.offset, ctx)
 }
 
-fn validated(
+pub(super) fn validated(
     records: Vec<Record>,
     boundary: u64,
     ctx: Option<&OpContext>,

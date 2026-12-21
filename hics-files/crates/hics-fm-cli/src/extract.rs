@@ -139,7 +139,14 @@ async fn extract(req: Request, ctx: OpContext, remaining: &mut Option<String>) -
         let prompt =
             !options.confirm_ratio && io::stdin().is_terminal() && io::stderr().is_terminal();
         options.confirm_ratio |= prompt;
-        let plan = Archive::open(Address::parse(&src, 2)?)?.plan(options, &child)?;
+        let archive = Archive::open(Address::parse(&src, 2)?)?;
+        if archive.truncated() {
+            writeln!(
+                io::stderr().lock(),
+                "Damaged archive: recovered entries only, integrity is not guaranteed"
+            )?;
+        }
+        let plan = archive.plan(options, &child)?;
         if prompt && plan.high_ratio() {
             use rustix::event::{PollFd, PollFlags, Timespec, poll};
             let input = io::stdin();

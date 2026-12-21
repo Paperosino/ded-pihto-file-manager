@@ -8,6 +8,7 @@ pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::{OpContext, VfsError};
 mod index;
 mod names;
+mod recovery;
 mod stream;
 mod tar_index;
 
@@ -15,7 +16,7 @@ pub use address::Address;
 pub use backend::ArchiveBackend;
 use hics_fm_core::EntryName;
 use index::{Input, Record, read_at, word};
-pub use names::Legacy;
+pub use names::{Legacy, select_encoding};
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
@@ -65,6 +66,8 @@ fn invalid<T>(message: &'static str) -> Result<T> {
 
 /// One immediate child of an archive directory.
 pub struct Entry {
+    /// TRUNCATED: reconstructed without a central directory.
+    pub truncated: bool,
     /// Byte-exact segment, independent of the display encoding.
     pub name: EntryName,
     /// Decoded label for presentation.
@@ -186,6 +189,7 @@ fn inflate(
 
 /// Descriptor-pinned archive view. Consumers must call it outside the GUI thread.
 pub struct Archive {
+    truncated: bool,
     file: File,
     initial: Metadata,
     input: Box<dyn Input>,
@@ -194,7 +198,19 @@ pub struct Archive {
     address: Address,
     chunk: usize,
 }
+fn browse_index(input: &mut dyn Input, cx: Option<&OpContext>) -> Result<(Vec<Record>, u64, bool)> {
+    match index::load(input, cx) {
+        Ok((r, n)) => Ok((r, n, false)),
+        Err(Error::Invalid("absent EOCD")) => recovery::scan(input, cx).map(|(r, n)| (r, n, true)),
+        Err(e) => Err(e),
+    }
+}
 impl Archive {
+    /// True if this archive or its parent was reconstructed from local headers.
+    #[must_use]
+    pub fn truncated(&self) -> bool {
+        self.truncated
+    }
     /// Index the selected container without extracting its members to disk.
     pub fn open(address: Address) -> Result<Self> {
         Self::open_with_chunk(address, DEFAULT_CHUNK)
@@ -205,7 +221,10 @@ impl Archive {
         for i in 0..view.address.chain.len() {
             let bytes = view.read_path(&view.address.chain[i].clone())?;
             view.input = Box::new(bytes);
-            (view.records, view.boundary) = index::load(&mut *view.input, None)?;
+            let (records, boundary, truncated) = browse_index(&mut *view.input, None)?;
+            view.records = records;
+            view.boundary = boundary;
+            view.truncated |= truncated;
         }
         view.check()?;
         Ok(view)
@@ -243,8 +262,8 @@ impl Archive {
             cx.check()?;
         }
         let mut input: Box<dyn Input> = Box::new(file.try_clone()?);
-        let (records, boundary) = index::load(&mut *input, cx)?;
-        Ok(Self { file, initial, input, records, boundary, address, chunk })
+        let (records, boundary, truncated) = browse_index(&mut *input, cx)?;
+        Ok(Self { truncated, file, initial, input, records, boundary, address, chunk })
     }
     fn check(&self) -> Result<()> {
         if stamp(&self.file.metadata()?) != stamp(&self.initial) {
@@ -304,6 +323,7 @@ impl Archive {
                 .checked_sub(uri.len())
                 .ok_or(Error::Invalid("archive listing exceeds URI budget"))?;
             let entry = Entry {
+                truncated: self.truncated,
                 name: EntryName::new(name.to_vec())
                     .map_err(|_| Error::Invalid("invalid child name"))?,
                 label,

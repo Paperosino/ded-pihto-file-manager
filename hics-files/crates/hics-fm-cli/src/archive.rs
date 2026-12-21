@@ -38,6 +38,12 @@ pub(super) fn run(
         Address::parse(path.to_str().ok_or(crate::Usage("archive URI must be text"))?, depth)?;
     let selected = if command == "stat" { address.select_parent() } else { None };
     let mut archive = Archive::open_with_chunk(address, chunk)?;
+    if archive.truncated() {
+        writeln!(
+            io::stderr().lock(),
+            "Damaged archive: recovered entries only, integrity is not guaranteed"
+        )?;
+    }
     let mut out = io::BufWriter::new(io::stdout().lock());
     if read {
         if io::stdout().is_terminal() {
@@ -88,7 +94,7 @@ pub(super) fn run(
 
 fn metadata(entry: &hics_fm_backend_archive::Entry) -> serde_json::Value {
     serde_json::json!({
-        "name":entry.label,"encoding_uncertain":entry.uncertain,
+        "name":entry.label,"encoding_uncertain":entry.uncertain,"truncated":entry.truncated,
         "original_bytes":entry.original,"encoding":entry.encoding,"uri":entry.uri,
         "directory":entry.directory,"size":entry.size,"method":entry.method,
         "encrypted":entry.encrypted,"mtime":entry.modified,

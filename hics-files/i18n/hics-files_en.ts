@@ -1226,6 +1226,42 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>CP1252</source>
+            <translation>CP1252</translation>
+        </message>
+        <message>
+            <source>CP437</source>
+            <translation>CP437</translation>
+        </message>
+        <message>
+            <source>UTF-8</source>
+            <translation>UTF-8</translation>
+        </message>
+        <message>
+            <source>Windows-1251</source>
+            <translation>Windows-1251</translation>
+        </message>
+        <message>
+            <source>CP866</source>
+            <translation>CP866</translation>
+        </message>
+        <message>
+            <source>Archive filename encoding</source>
+            <translation>Archive filename encoding</translation>
+        </message>
+        <message>
+            <source>Automatic</source>
+            <translation>Automatic</translation>
+        </message>
+        <message>
+            <source>Check filename encoding</source>
+            <translation>Check filename encoding</translation>
+        </message>
+        <message>
+            <source>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</source>
+            <translation>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</translation>
+        </message>
+        <message>
             <source>Could not open the browser.</source>
             <translation>Could not open the browser.</translation>
         </message>
@@ -2159,6 +2195,10 @@
     </context>
     <context>
         <name>FilePicker</name>
+        <message>
+            <source>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</source>
+            <translation>Damaged archive. Showing recovered entries. Integrity is not guaranteed.</translation>
+        </message>
         <message>
             <source>Remote folder unavailable</source>
             <translation>Remote folder unavailable</translation>

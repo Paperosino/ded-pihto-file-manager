@@ -91,9 +91,12 @@ pub(super) fn detect(records: &[Record], policy: Legacy) -> Choice {
     if !legacy {
         return manual(encoding_rs::UTF_8);
     }
+    // Two equally plausible single-byte tables start at 50 points.
+    // Each point of language-score separation adds one confidence point.
+    let confidence = if ambiguous { 50 } else { 50 + difference.unsigned_abs().min(50) };
     Choice {
         encoding: if ambiguous || difference > 0 { IBM866 } else { WINDOWS_1251 },
-        uncertain: ambiguous || difference == 0,
+        uncertain: confidence < 85,
     }
 }
 pub(super) fn label(record: &Record, legacy: &'static Encoding) -> (String, &'static str) {
@@ -106,4 +109,37 @@ pub(super) fn label(record: &Record, legacy: &'static Encoding) -> (String, &'st
         }
     }
     (legacy.decode_without_bom_handling(&record.path).0.into_owned(), legacy.name())
+}
+
+/// Apply a presentation override to the immutable raw child name.
+pub fn select_encoding(entry: &mut hics_fm_vfs::DirEntry, mode: usize) {
+    const CP437: [char; 128] = [
+        'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å', 'É', 'æ',
+        'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ', 'á', 'í', 'ó', 'ú',
+        'ñ', 'Ñ', 'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»', '░', '▒', '▓', '│', '┤', '╡',
+        '╢', '╖', '╕', '╣', '║', '╗', '╝', '╜', '╛', '┐', '└', '┴', '┬', '├', '─', '┼', '╞', '╟',
+        '╚', '╔', '╩', '╦', '╠', '═', '╬', '╧', '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘',
+        '┌', '█', '▄', '▌', '▐', '▀', 'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ',
+        '∞', 'φ', 'ε', '∩', '≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²',
+        '■', ' ',
+    ];
+    let Some(names) = &mut entry.archive_names else { return };
+    names.selected = mode;
+    let raw = entry.name.as_bytes();
+    names.manual = if names.legacy {
+        match mode {
+            1 => Some(IBM866.decode_without_bom_handling(raw).0.into_owned()),
+            2 => Some(WINDOWS_1251.decode_without_bom_handling(raw).0.into_owned()),
+            3 => Some(String::from_utf8_lossy(raw).into_owned()),
+            4 => Some(
+                raw.iter()
+                    .map(|&b| if b < 128 { char::from(b) } else { CP437[usize::from(b - 128)] })
+                    .collect(),
+            ),
+            5 => Some(encoding_rs::WINDOWS_1252.decode_without_bom_handling(raw).0.into_owned()),
+            _ => None,
+        }
+    } else {
+        None
+    };
 }

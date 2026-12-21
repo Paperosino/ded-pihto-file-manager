@@ -240,11 +240,12 @@ Dialog {
                 onClicked: dialog.navigate(dialog.previousFolder)
             }
         }
+        ArchiveEncodingBar { listing: picker }
         Label {
             Layout.fillWidth: true
             visible: text.length > 0
             text: dialog.network ? (dialog.remoteModel.failure || (!dialog.currentUri && dialog.settled)
-                ? qsTr("Remote folder unavailable") : "") : picker.error
+                ? qsTr("Remote folder unavailable") : "") : picker.error || (picker.archiveTruncated ? qsTr("Damaged archive. Showing recovered entries. Integrity is not guaranteed.") : "")
             textFormat: Text.PlainText
             maximumLineCount: 3
             elide: Text.ElideRight

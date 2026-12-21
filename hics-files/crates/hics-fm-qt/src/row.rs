@@ -217,7 +217,12 @@ pub(crate) fn make_row(
     // REQ-I18N-025: a displayed name is isolated (FSI…PDI) so its digits cannot jump
     // against a right-to-left layout. The `uri` stays raw: it is the identity used for
     // every operation, and isolation characters must never reach it (REQ-I18N-028).
-    let display = entry.name.display_one_line();
+    let spelling = entry
+        .archive_names
+        .as_ref()
+        .map(|n| n.manual.as_ref().unwrap_or(&n.automatic))
+        .and_then(|s| hics_fm_core::EntryName::new(s.as_bytes().to_vec()).ok());
+    let display = spelling.as_ref().unwrap_or(&entry.name).display_one_line();
     // This constructor is called by UI projection/filter paths. Never initialize
     // the MIME database, open a path, or sniff content here.
     let key = child_uri(uri, &entry.name)?.to_string();

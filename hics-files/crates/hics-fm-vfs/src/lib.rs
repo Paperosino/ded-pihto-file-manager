@@ -264,6 +264,22 @@ impl LocalIdentity {
     }
 }
 
+/// Display spellings for a ZIP listing. Never use as an address.
+#[derive(Clone, Debug)]
+pub struct ArchiveNames {
+    /// Outer URI, length and last modification timestamp.
+    pub key: std::sync::Arc<str>,
+    /// Original inferred label.
+    pub automatic: String,
+    /// Explicit Unicode metadata takes precedence over manual decoding.
+    pub legacy: bool,
+    /// Active display override, computed off the GUI thread.
+    pub manual: Option<String>,
+    /// Initial inference needs user confirmation.
+    pub uncertain: bool,
+    /// Index of the selected spelling.
+    pub selected: usize,
+}
 /// In-memory entry information. Display strings never replace raw name bytes.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -276,6 +292,10 @@ pub struct DirEntry {
     pub kind: EntryKind,
     /// BROKEN_LINK: the target is missing or cyclic. Permission errors are inconclusive.
     pub broken_link: bool,
+    /// Reconstructed archive member without a central directory.
+    pub archive_truncated: bool,
+    /// Alternate display labels for archive members.
+    pub archive_names: Option<Box<ArchiveNames>>,
     /// Logical byte size, absent when not queried or unavailable.
     pub size: Option<u64>,
     /// Numeric owner only. Name service queries are deferred until requested.
@@ -307,6 +327,8 @@ impl DirEntry {
             name,
             kind,
             broken_link: false,
+            archive_truncated: false,
+            archive_names: None,
             size: None,
             uid: None,
             gid: None,

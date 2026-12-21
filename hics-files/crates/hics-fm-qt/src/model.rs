@@ -123,6 +123,9 @@ pub(crate) mod qobject {
         #[qproperty(QString, tree_selected_size_bytes, cxx_name = "treeSelectedSizeBytes")]
         /// Available bytes on the current volume as a decimal u128 string; empty when the
         /// backend cannot report it (REQ-VIEW-114: shown only when available).
+        #[qproperty(i32, archive_encoding, cxx_name = "archiveEncoding")]
+        #[qproperty(bool, archive_ambiguous, cxx_name = "archiveAmbiguous")]
+        #[qproperty(bool, archive_truncated, cxx_name = "archiveTruncated")]
         #[qproperty(bool, volume_read_only, cxx_name = "volumeReadOnly")]
         #[qproperty(QString, volume_free_bytes, cxx_name = "volumeFreeBytes")]
         #[qproperty(
@@ -445,6 +448,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "openPickerArchive"]
         fn open_picker_archive(self: Pin<&mut FolderModel>, path: &QString, enter: bool) -> bool;
+        #[qinvokable]
+        #[cxx_name = "chooseArchiveEncoding"]
+        fn choose_archive_encoding(self: Pin<&mut FolderModel>, mode: i32);
         #[qinvokable]
         #[cxx_name = "pickerFolder"]
         fn picker_folder(self: &FolderModel, category: &QString) -> QString;
@@ -929,6 +935,9 @@ pub struct FolderModelRust {
     selection_facts: QString,
     selected_size_bytes: QString,
     tree_selected_size_bytes: QString,
+    archive_encoding: i32,
+    archive_ambiguous: bool,
+    archive_truncated: bool,
     volume_read_only: bool,
     volume_free_bytes: QString,
     total_count: i32,
@@ -1450,39 +1459,8 @@ mod folder_key_bytes_tests;
 #[path = "model/tree_delete_selection_tests.rs"]
 mod tree_delete_selection_tests;
 
-// A Tree rename carries one frozen identity and splits raw bytes, never display text.
-fn tree_rename_source(snapshot: &str) -> Option<(Uri, hics_fm_vfs::LocalIdentity, Uri, EntryName)> {
-    let mut sources = strict_tree_sources(snapshot).ok()?;
-    if sources.len() != 1 {
-        return None;
-    }
-    let source = sources.pop()?;
-    let identity = source.expected?;
-    let bytes = source.uri.local_bytes();
-    let at = bytes.iter().rposition(|byte| *byte == b'/')?;
-    let parent = Uri::from_absolute_bytes(if at == 0 { b"/" } else { &bytes[..at] }).ok()?;
-    let name = EntryName::new(bytes[at + 1..].to_vec()).ok()?;
-    Some((source.uri, identity, parent, name))
-}
-// Listing generations do not grant mutation authority: the engine checks the frozen
-// identity. They only gate migration of projection state after completion.
-fn rename_scope_matches(target: &RenameTarget, uri: Option<&Uri>) -> bool {
-    match &target.tree_scope {
-        Some(root) => uri == Some(root),
-        None => uri == Some(&target.parent),
-    }
-}
-fn remap_tree_uri(uri: &Uri, from: &Uri, to: &Uri) -> Option<Uri> {
-    let raw = uri.local_bytes();
-    let prefix = from.local_bytes();
-    if raw == prefix || (raw.starts_with(prefix) && raw.get(prefix.len()) == Some(&b'/')) {
-        let mut mapped = to.local_bytes().to_vec();
-        mapped.extend_from_slice(&raw[prefix.len()..]);
-        Uri::from_absolute_bytes(&mapped).ok()
-    } else {
-        Some(uri.clone())
-    }
-}
+mod tree_rename_helpers;
+use tree_rename_helpers::{remap_tree_uri, rename_scope_matches, tree_rename_source};
 
 #[cfg(test)]
 #[path = "model/tree_rename_tests.rs"]

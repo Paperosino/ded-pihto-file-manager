@@ -324,6 +324,9 @@ impl VfsBackend for ArchiveBackend {
             worker.check()?;
             let archive = Archive::open_with_chunk(address, backend.chunk)
                 .map_err(|error| map_error(error, &uri, "list"))?;
+            let (len, sec, ns, _, _) = super::stamp(&archive.initial);
+            let key: std::sync::Arc<str> =
+                format!("{}|{len}|{sec}|{ns}", archive.address.outer).into();
             let entries = archive.list().map_err(|error| map_error(error, &uri, "list"))?;
             worker.check()?;
             let mut children = Vec::new();
@@ -345,6 +348,16 @@ impl VfsBackend for ArchiveBackend {
                 };
                 let mut child = DirEntry::new(EntryId(next_id), entry.name, kind);
                 child.size = entry.size;
+                child.archive_truncated = entry.truncated;
+                let legacy = matches!(entry.encoding, "IBM866" | "windows-1251");
+                child.archive_names = Some(Box::new(hics_fm_vfs::ArchiveNames {
+                    key: key.clone(),
+                    automatic: entry.label,
+                    legacy,
+                    manual: None,
+                    uncertain: entry.uncertain,
+                    selected: 0,
+                }));
                 child.modified = entry.modified.map(|sec| Timestamp { sec, nsec: 0 });
                 children.push(child);
             }

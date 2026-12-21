@@ -546,6 +546,8 @@ pub(crate) fn remember_geometry(width: i32, height: i32, maximized: bool) {
 #[serde(default)]
 struct Session {
     #[serde(skip_serializing_if = "Vec::is_empty")]
+    archive_encodings: Vec<(String, usize)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     picker_folders: Vec<(String, String)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     window: Option<WindowGeometry>,
@@ -564,6 +566,8 @@ const TREE_BYTES: usize = 128 * 1024;
 
 impl Session {
     fn validate(&mut self) {
+        self.archive_encodings.retain(|(k, v)| k.len() <= 16384 && matches!(*v, 1..=5));
+        self.archive_encodings.truncate(500);
         let mut seen = std::collections::BTreeSet::new();
         self.picker_folders.retain(|(category, uri)| {
             valid_picker_entry(category, uri) && seen.insert(category.clone())
@@ -1416,4 +1420,22 @@ fn picker_history_round_trips_by_category() -> Result<(), Box<dyn std::error::Er
     assert_eq!(session.picker_folders.len(), PICKER_LIMIT);
     assert_eq!(session.picker_folders.last().map(|(key, _)| key.as_str()), Some("category-1"));
     Ok(())
+}
+
+pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {
+    let mut store = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let choices = &mut store.session.archive_encodings;
+    if let Some(value) = change {
+        choices.retain(|(k, _)| k != key);
+        if value != 0 && key.len() <= 16384 {
+            choices.insert(0, (key.to_owned(), value));
+            choices.truncate(500);
+        }
+        drop(store);
+        request_save();
+        return value;
+    }
+    let Some(index) = choices.iter().position(|(k, _)| k == key) else { return 0 };
+    choices[..=index].rotate_right(1);
+    choices[0].1
 }
