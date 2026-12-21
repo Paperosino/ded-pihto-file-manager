@@ -706,6 +706,9 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         pixels = (b"\x00" + b"\xff\x00\x00" * 2) * 2
         preview_image.write_bytes(b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + png_chunk(b"IDAT", zlib.compress(pixels)) + png_chunk(b"IEND", b""))
         environment["HICS_FM_TEST_PREVIEW_IMAGE_URI"] = preview_image.as_uri()
+        bad = preview_image.with_name("truncated.mp4")
+        bad.write_bytes(b"\x00\x00\x00\x20ftypisom")
+        environment["HICS_FM_TEST_PREVIEW_BAD_URI"] = bad.as_uri()
     retained_probe = environment.get("HICS_FM_SMOKE_RETAINED_HISTORY") == "1"
     if retained_probe:
         allowed = {"HICS_FM_SMOKE_RETAINED_HISTORY", "HICS_FM_SMOKE_VERBOSE", "HICS_FM_SMOKE_NARROW"}

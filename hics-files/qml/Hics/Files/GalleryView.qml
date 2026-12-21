@@ -203,6 +203,7 @@ FocusScope {
         case "encoding_unsupported": return qsTr("This text encoding is not supported by quick preview.")
         case "image_too_large": return qsTr("The image is too large for quick preview.")
         case "not_regular": return qsTr("Quick preview supports regular files. Symbolic links and special files are not followed.")
+        case "invalid_media": return qsTr("This media file is damaged or unsupported.")
         case "timeout": return qsTr("Preparing the preview took too long. Try again.")
         case "helper_unavailable": return qsTr("The preview helper is not installed or could not be started.")
         case "read_failed": return qsTr("The file could not be read for preview.")
@@ -586,20 +587,16 @@ FocusScope {
                         Connections { target: card; function onEntryUriChanged() { thumb.inspectThumbnail(card.entryUri) } }
                         Connections { target: gallery; function onThumbnailRevisionChanged() { thumb.inspectThumbnail(card.entryUri) } }
                         Component.onDestruction: thumb.cancel()
-                        Image {
+                        ViewportImage {
                             anchors.fill: parent
-                            source: thumb.imageSource
+                            inViewport: card.inViewport
+                            thumbnailSource: thumb.imageSource
                             opacity: status === Image.Ready ? 1 : 0
                             Behavior on opacity {
                                 enabled: Motion.effectsEnabled
                                 NumberAnimation { duration: Motion.thumbnailDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.thumbnailCurve }
                             }
                             visible: status === Image.Ready
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            cache: false
-                            sourceSize.width: 256
-                            sourceSize.height: 256
                         }
                         // A timed-out queue request is not a broken file. The explicit
                         // retry avoids persistent timers and offscreen decoder work.

@@ -58,6 +58,8 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio_util::sync::CancellationToken;
+#[path = "preview_transport.rs"]
+mod transport;
 const MAX_TEXT: usize = 64 * 1024;
 const MAX_OUTPUT: usize = 32 * 1024 * 1024;
 const MAX_THUMB_OUTPUT: usize = 512 * 1024;
@@ -156,7 +158,23 @@ impl qobject::PreviewModel {
         self.as_mut().rust_mut().cancellation = cancellation.clone();
         self.as_mut().set_busy(true);
         let qt = self.qt_thread();
-        let budget = mode.budget();
+        let budget = if matches!(mode, PreviewMode::Prefetch | PreviewMode::Thumbnail) {
+            match parsed
+                .as_str()
+                .rsplit('.')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+                .as_str()
+            {
+                "nef" | "dng" | "cr2" | "arw" => Duration::from_secs(8),
+                "mp4" | "mov" | "mkv" | "avi" | "webm" => Duration::from_secs(6),
+                "mp3" | "ogg" | "flac" | "wav" => Duration::from_secs(4),
+                _ => mode.budget(),
+            }
+        } else {
+            mode.budget()
+        };
         let start = schedule::boot();
         let deadline = Instant::now() + budget;
         runtime.spawn(async move {
@@ -180,6 +198,7 @@ impl qobject::PreviewModel {
                     return;
                 }
                 model.as_mut().set_busy(false);
+                if mode==PreviewMode::Prefetch {return;}
                 if schedule::expired(start,schedule::boot(),budget) {
                     model.as_mut().set_error_code(QString::from("timeout"));
                     model.as_mut().set_kind(QString::from("error"));
@@ -491,6 +510,36 @@ fn run_helper_observed(
     if cancellation.is_cancelled() {
         return Err("cancelled");
     }
+    use std::os::unix::fs::FileExt;
+    static MEDIA: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let mut sig = [0; 12];
+    let n = file.read_at(&mut sig, 0).map_err(|_| "read_failed")?;
+    let data = &sig[..n];
+    let heavy = helper.file_name().is_some_and(|x| x == "hics-fm-preview")
+        && (data.get(4..8) == Some(b"ftyp")
+            || (data.starts_with(b"RIFF") && matches!(data.get(8..12), Some(b"AVI " | b"WAVE")))
+            || matches!(data, [255, 224..=251, ..])
+            || [
+                b"%PDF-".as_slice(),
+                b"II*\0",
+                b"MM\0*",
+                b"ID3",
+                b"fLaC",
+                b"OggS",
+                b"\x1aE\xdf\xa3",
+            ]
+            .iter()
+            .any(|magic| data.starts_with(magic)));
+    let media = helper.with_file_name("hics-fm-media");
+    let _slot = if heavy { Some(MEDIA.lock().map_err(|_| "helper_failed")?) } else { None };
+    if cancellation.is_cancelled() {
+        return Err("cancelled");
+    }
+    if Instant::now() >= deadline {
+        return Err("timeout");
+    }
+    let helper = if heavy { media.as_path() } else { helper };
+    let result_file = transport::create()?;
     let input = file.try_clone().map_err(|_| "read_failed")?;
     let mut command = if sandbox {
         let mut command = Command::new("/usr/bin/bwrap");
@@ -539,16 +588,16 @@ fn run_helper_observed(
         .args(arguments)
         .env_clear()
         .stdin(Stdio::from(input))
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stdout(Stdio::from(result_file.try_clone().map_err(|_| "helper_failed")?))
+        .stderr(Stdio::piped())
         .process_group(0)
         .spawn()
         .map_err(|_| "helper_unavailable")?;
     let mut guard = ChildGuard { child, reaped: false };
     spawned(guard.child.id());
-    let mut stdout = guard.child.stdout.take().ok_or("helper_failed")?;
-    hics_fm_backend_local::linux::nonblocking(&stdout).map_err(|_| "helper_failed")?;
-    let mut output = Vec::new();
+    let mut diagnostics = guard.child.stderr.take().ok_or("helper_failed")?;
+    hics_fm_backend_local::linux::nonblocking(&diagnostics).map_err(|_| "helper_failed")?;
+    let mut drained = 0;
     let mut buffer = [0_u8; 16 * 1024];
     let mut eof = false;
     loop {
@@ -560,22 +609,16 @@ fn run_helper_observed(
             return Err("timeout");
         }
         loop {
-            match stdout.read(&mut buffer) {
+            match diagnostics.read(&mut buffer) {
                 Ok(0) => {
                     eof = true;
                     break;
                 },
                 Ok(count) => {
-                    if output.len() + count
-                        > if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
-                            MAX_THUMB_OUTPUT
-                        } else {
-                            MAX_OUTPUT
-                        }
-                    {
-                        return Err("output_too_large");
+                    drained += count;
+                    if drained > 65536 {
+                        return Err("helper_failed");
                     }
-                    output.extend_from_slice(&buffer[..count]);
                 },
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
@@ -591,6 +634,14 @@ fn run_helper_observed(
         if eof {
             if let Some(status) = guard.child.try_wait().map_err(|_| "helper_failed")? {
                 guard.reaped = true;
+                let output = transport::collect(
+                    result_file,
+                    if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
+                        MAX_THUMB_OUTPUT
+                    } else {
+                        MAX_OUTPUT
+                    },
+                )?;
                 let declared_error = output.starts_with(b"E:")
                     || isolation_header(&output)
                         .is_ok_and(|(_, payload)| payload.starts_with(b"E:"));
@@ -600,11 +651,11 @@ fn run_helper_observed(
                 return Err("helper_failed");
             }
         }
-        // Keep the child unreaped until its stdout reaches EOF; its PID cannot be reused
+        // Keep the child unreaped until its diagnostics reaches EOF; its PID cannot be reused
         // while the group still needs timeout/cancellation cleanup.
         let timeout = u16::try_from(remaining.as_millis().min(50)).unwrap_or(50).max(1);
         if let Err(e) =
-            hics_fm_backend_local::linux::wait_readable((!eof).then_some(&stdout), timeout)
+            hics_fm_backend_local::linux::wait_readable((!eof).then_some(&diagnostics), timeout)
         {
             if e.kind() != io::ErrorKind::Interrupted {
                 return Err("helper_failed");
@@ -630,6 +681,7 @@ fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
     }
     if let Some(code) = bytes.strip_prefix(b"E:") {
         return Err(match code.strip_suffix(b"\n").unwrap_or(code) {
+            b"invalid_media" => "invalid_media",
             b"unsupported" => "unsupported",
             b"sandbox_failed" => "sandbox_failed",
             b"encoding_unsupported" => "encoding_unsupported",

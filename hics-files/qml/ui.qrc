@@ -48,6 +48,7 @@
 <file alias="FolderTree.qml">Hics/Files/FolderTree.qml</file>
 <file alias="ColumnsView.qml">Hics/Files/ColumnsView.qml</file>
 <file alias="GalleryView.qml">Hics/Files/GalleryView.qml</file>
+<file alias="ViewportImage.qml">Hics/Files/ViewportImage.qml</file>
 <file alias="HeaderCell.qml">Hics/Files/HeaderCell.qml</file>
 <file alias="AccessibilityHost.qml">Hics/Files/AccessibilityHost.qml</file>
 <file alias="AnnounceBridge.qml">Hics/Files/AnnounceBridge.qml</file>

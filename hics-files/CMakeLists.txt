@@ -25,6 +25,7 @@ install(PROGRAMS
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-app"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-cli"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-preview"
+    "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-media"
     DESTINATION "${CMAKE_INSTALL_BINDIR}")
 enable_testing()
 add_test(NAME rust-contracts COMMAND "${CARGO_EXECUTABLE}" test --locked --workspace

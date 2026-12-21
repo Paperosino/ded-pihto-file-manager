@@ -3497,6 +3497,13 @@ void SmokeProbe::check() {
                || !window->grabWindow().save(m_output+".preview-timeout.png")){
                 qWarning()<<"missing preview timeout action";finishSmoke(555);return;
             }
+            const auto bad=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_BAD_URI");
+            if(bad.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("truncated.mp4")),Q_ARG(QVariant,QVariant(bad)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
+            m_quickViewStage=23;tick();return;
+        }
+        if(m_quickViewStage==23){
+            auto *action=root->findChild<QQuickItem*>("quickViewExternal");
+            if(preview->property("errorCode").toString()!="invalid_media" || !action || !action->isVisible() || !action->isEnabled() || quick->property("bodyText").toString().isEmpty() || !window->grabWindow().save(m_output+".preview-invalid.png")){qWarning()<<"invalid media route"<<preview->property("errorCode");finishSmoke(556);return;}
             const auto uri=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI");
             if(uri.isEmpty() || !QMetaObject::invokeMethod(quick,"showFor",Q_ARG(QVariant,QVariant("preview-image.png")),Q_ARG(QVariant,QVariant(uri)),Q_ARG(QVariant,QVariant(false)))){finishSmoke(556);return;}
             // Old text/pixels must be cleared synchronously when the identifying URI changes.

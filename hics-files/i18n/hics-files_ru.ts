@@ -1198,6 +1198,10 @@
             <source>Modified</source>
             <translation>Изменён</translation>
         </message>
+        <message>
+            <source>This media file is damaged or unsupported.</source>
+            <translation>Медиафайл повреждён или его формат не поддерживается.</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>
@@ -2863,6 +2867,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Open externally</source>
             <translation>Открыть во внешнем приложении</translation>
+        </message>
+        <message>
+            <source>This media file is damaged or unsupported.</source>
+            <translation>Медиафайл повреждён или его формат не поддерживается.</translation>
         </message>
     </context>
     <context>

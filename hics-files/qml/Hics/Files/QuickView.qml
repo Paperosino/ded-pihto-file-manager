@@ -89,6 +89,7 @@ Dialog {
         case "image_too_large": return qsTr("The image is too large for quick preview.")
         case "source_changed": return qsTr("The file changed while the preview was being prepared. Try again.")
         case "not_regular": return qsTr("Quick preview supports regular files. Symbolic links and special files are not followed.")
+        case "invalid_media": return qsTr("This media file is damaged or unsupported.")
         case "timeout": return qsTr("Preparing the preview took too long. Try again.")
         case "helper_unavailable": return qsTr("The preview helper is not installed or could not be started.")
         case "read_failed": return qsTr("The file could not be read for preview.")
@@ -272,7 +273,7 @@ Dialog {
                 compact: externalMetrics.advanceWidth(text) + Theme.scaled(360) > quickView.width
                 symbol: compact ? "open_in_new" : ""
                 text: qsTr("Open externally")
-                visible: !quickView.directory && !preview.busy && preview.errorCode === "timeout"
+                visible: !quickView.directory && !preview.busy && (preview.errorCode === "timeout" || preview.errorCode === "invalid_media")
                 onClicked: quickView.openExternal()
             }
             ToolbarButton {

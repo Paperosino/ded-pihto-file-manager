@@ -1185,6 +1185,10 @@
             <source>Modified</source>
             <translation>Modified</translation>
         </message>
+        <message>
+            <source>This media file is damaged or unsupported.</source>
+            <translation>This media file is damaged or unsupported.</translation>
+        </message>
     </context>
     <context>
         <name>HicsFileManager</name>
@@ -2836,6 +2840,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <message>
             <source>Open externally</source>
             <translation>Open externally</translation>
+        </message>
+        <message>
+            <source>This media file is damaged or unsupported.</source>
+            <translation>This media file is damaged or unsupported.</translation>
         </message>
     </context>
     <context>

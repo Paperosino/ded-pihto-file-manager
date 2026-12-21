@@ -131,7 +131,7 @@ pub fn nonblocking(file: &impl AsRawFd) -> io::Result<()> {
 }
 /// Bounded wait for a worker's pipe, or for a child whose pipe is already closed.
 pub fn wait_readable(
-    pipe: Option<&std::process::ChildStdout>,
+    pipe: Option<&std::process::ChildStderr>,
     milliseconds: u16,
 ) -> io::Result<()> {
     let mut entry = libc::pollfd {

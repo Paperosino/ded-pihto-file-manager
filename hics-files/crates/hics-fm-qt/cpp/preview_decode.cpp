@@ -218,6 +218,9 @@ int text(QFile& input, qint64 size) {
 }
 }
 #include "png_rows.h"
+#ifdef HICS_MEDIA
+#include "media_preview.h"
+#endif
 int main(int argc, char** argv) {
     // Qt Gui smooth scaling otherwise starts a private thread pool after seccomp.
     // Keep full-quality scaling synchronous inside this already isolated worker.
@@ -271,6 +274,9 @@ int main(int argc, char** argv) {
     if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return error("read_failed");
     struct stat before{};
     if (::fstat(STDIN_FILENO, &before) != 0 || !S_ISREG(before.st_mode)) return error("not_regular");
+#ifdef HICS_MEDIA
+    return media::render(input,before.st_size,target,thumbnail);
+#endif
     // Sniff raster signatures ourselves: QImageReader's plugin probing on arbitrary
     // text can hand attacker-controlled bytes to format plugins that allocate based
     // on a fake header (observed kimg_tim crashing the helper). Only explicitly
