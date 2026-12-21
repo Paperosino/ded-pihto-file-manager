@@ -32,10 +32,10 @@ Path(sys.argv[1]).write_bytes((rar4 if sys.argv[2]=="rar4" else rar5)(b"first.tx
         tar.xz) tar cJf "$target" first.txt second.txt ;;
         tar.gz) tar czf "$target" first.txt second.txt ;;
         tar.zst)
-            head -c 75497472 /dev/urandom >first.txt
+            head -c 75497472 /dev/urandom >second.txt
             tar --zstd -cf "$target" first.txt second.txt
             test "$(stat -c %s "$target")" -gt 67108864
-            echo first >first.txt ;;
+            echo second >second.txt ;;
     esac
     cd "$base/$mode"
     timeout 25 env -i MODE="$mode" HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_DATA_HOME="$base/data" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD="$base/probe.so" "$binary"

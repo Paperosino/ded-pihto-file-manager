@@ -109,7 +109,11 @@ mod tests {
         fs::File::open(names.join(MARK))?.set_modified(SystemTime::UNIX_EPOCH)?;
         let guard = exclusive(&cache)?;
         assert!(enforce(&cache, true, false, 10 << 20, &guard)?, "recent text root was evicted");
-        assert!(!names.exists() && body.is_dir(), "wrong LRU victim");
+        assert!(
+            names.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+                && body.is_dir(),
+            "wrong LRU victim"
+        );
         drop(guard);
         let answer: Json =
             serde_json::from_str(&run(&b, "content:needle", Some(&cache), false, || false)?)?;
@@ -118,7 +122,11 @@ mod tests {
         fs::File::create_new(names.join("fixture"))?.set_len(6 << 20)?;
         let guard = exclusive(&cache)?;
         assert!(!enforce(&cache, false, true, 10 << 20, &guard)?, "oversized root survived");
-        assert!(!names.exists() && !body.exists(), "eviction left part of a root");
+        assert!(
+            names.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
+                && body.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound),
+            "eviction left part of a root"
+        );
         Ok(())
     }
 }

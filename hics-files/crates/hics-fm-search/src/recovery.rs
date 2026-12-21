@@ -170,7 +170,10 @@ mod tests {
             "missed update after restart"
         );
         assert!(
-            !slot.join(PENDING).exists() && !slot.join(REPLAY).exists(),
+            [PENDING, REPLAY].iter().all(|name| slot
+                .join(name)
+                .symlink_metadata()
+                .is_err_and(|e| e.kind() == io::ErrorKind::NotFound)),
             "successful refresh not acknowledged"
         );
         Ok(())
@@ -221,7 +224,10 @@ mod tests {
         );
         let result: Json = serde_json::from_str(&query()?)?;
         assert_eq!(result["rows"].as_array().map(Vec::len), Some(1), "retry missed healthy file");
-        assert!(!state.exists(), "error remained after successful recovery");
+        assert!(
+            state.symlink_metadata().is_err_and(|e| e.kind() == io::ErrorKind::NotFound),
+            "error remained after successful recovery"
+        );
         Ok(())
     }
 }
