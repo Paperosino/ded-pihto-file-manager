@@ -512,3 +512,86 @@ fn archive_verified_is_only_valid_on_a_matching_commit() -> Result<(), Box<dyn s
     );
     Ok(())
 }
+
+#[test]
+fn copy_history_rotation_preserves_exact_suffix_and_refuses_external_edits()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let limits = Limits { operations: 2, ..Limits::default() };
+    let mut journal = Journal::open(&path, limits)?;
+    for _ in 0..2 {
+        let op = OpId::new()?;
+        journal.append(copy_begin(op)?)?;
+        journal.append(Event::new(
+            op,
+            EventKind::StepDone {
+                observed: None,
+                step: 0,
+                created: Some("file:///hics-test/target.bin".into()),
+                tmp: None,
+                unsafe_direct: false,
+            },
+        )?)?;
+        journal
+            .append(Event::new(op, EventKind::Commit { warnings: None, items: 1, bytes: 512 })?)?;
+    }
+    let raw = std::fs::read(&path)?;
+    let mut edited = raw.clone();
+    edited[0] = b'!';
+    std::fs::write(&path, edited.clone())?;
+    assert!(
+        matches!(journal.reserve(OpId::new()?, 3, 4096), Err(JournalError::UnsafeFile)),
+        "rotation must not overwrite an external same-size edit"
+    );
+    assert_eq!(std::fs::read(&path)?, edited, "external bytes must survive refusal");
+    std::fs::write(&path, &raw)?;
+    journal.reserve(OpId::new()?, 3, 4096)?;
+    let suffix =
+        raw.split_inclusive(|b| *b == b'\n').skip(3).flatten().copied().collect::<Vec<_>>();
+    assert_eq!(std::fs::read(&path)?, suffix, "rotation must remove exactly the oldest copy");
+    drop(journal);
+    let reopened = Journal::open_existing(&path, limits)?;
+    assert_eq!(reopened.events().len(), 3, "the other copy must replay completely");
+    Ok(())
+}
+
+#[test]
+fn copy_slot_reclamation_requires_exact_ordered_job_history()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let limits = Limits { operations: 4, ..Limits::default() };
+    let mut journal = Journal::open(&path, limits)?;
+    let mut ids = Vec::new();
+    for _ in 0..4 {
+        let op = OpId::new()?;
+        ids.push(op);
+        journal.append(copy_begin(op)?)?;
+        journal.append(Event::new(
+            op,
+            EventKind::StepDone {
+                observed: None,
+                step: 0,
+                created: Some("file:///hics-test/target.bin".into()),
+                tmp: None,
+                unsafe_direct: false,
+            },
+        )?)?;
+        journal
+            .append(Event::new(op, EventKind::Commit { warnings: None, items: 1, bytes: 512 })?)?;
+    }
+    let raw = std::fs::read(&path)?;
+    ids.swap(0, 1);
+    journal.prepare_copy_slots(&ids, 2)?;
+    assert_eq!(std::fs::read(&path)?, raw, "different history must not be rotated early");
+    ids.swap(0, 1);
+    journal.prepare_copy_slots(&ids, 2)?;
+    let suffix =
+        raw.split_inclusive(|b| *b == b'\n').skip(6).flatten().copied().collect::<Vec<_>>();
+    assert_eq!(std::fs::read(&path)?, suffix, "a single rotation must retain the exact suffix");
+    drop(journal);
+    let reopened = Journal::open_existing(&path, limits)?;
+    assert_eq!(reopened.events().len(), 6, "two complete triplets must survive");
+    Ok(())
+}

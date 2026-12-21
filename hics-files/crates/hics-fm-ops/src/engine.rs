@@ -22,6 +22,7 @@ mod providers;
 mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
 mod copy_batch_undo;
+mod copy_window;
 mod extraction_undo;
 #[path = "retirement.rs"]
 mod retirement;
@@ -318,6 +319,18 @@ impl OperationEngine {
         context: OpContext,
         mode: MoveMode,
     ) -> Result<Receipt, OperationError> {
+        self.admitted(context, move |engine, context| async move {
+            engine.run(mutation, context, mode).await
+        })
+        .await
+    }
+
+    async fn admitted<T, F, Fut>(&self, context: OpContext, work: F) -> Result<T, OperationError>
+    where
+        T: Send + 'static,
+        F: FnOnce(Self, OpContext) -> Fut + Send + 'static,
+        Fut: Future<Output = Result<T, OperationError>> + Send + 'static,
+    {
         let context = context.child();
         let guard = CancelOnDrop(context.clone());
         self.ready()?;
@@ -332,8 +345,7 @@ impl OperationEngine {
         let (sender, receiver) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
             let (_queued, _running) = (queued, running);
-            let result = engine.run(mutation, context, mode).await;
-            drop(engine);
+            let result = work(engine, context).await;
             drop((_queued, _running));
             let _ = sender.send(result);
         });

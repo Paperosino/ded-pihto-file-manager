@@ -7,6 +7,15 @@ impl Journal {
         let reserved = self.reservations.keys().filter(|id| !self.states.contains_key(id)).count();
         let full = self.states.len() + reserved >= self.limits.operations;
         let cutoff = history_cutoff()?;
+        // The common case is a contiguous history of independent successful
+        // file copies. No group graph or second JSON decode is needed there.
+        if original.is_none() && self.only_clean_copies(&cutoff) {
+            if !full {
+                return Ok(());
+            }
+            let oldest = self.events.first().ok_or(JournalError::Capacity)?.op;
+            return self.compact(&BTreeSet::from([oldest]), true);
+        }
         // A persisted inverse depends on its forward plan. Retire the whole
         // connected group or keep it intact, including rolled-back retries.
         let mut roots = std::collections::BTreeMap::new();
@@ -56,6 +65,51 @@ impl Journal {
             return Ok(());
         }
 
+        self.compact(&expired, false)
+    }
+
+    fn only_clean_copies(&self, cutoff: &str) -> bool {
+        self.reservations.is_empty()
+            && self.image.is_some()
+            && self.events.len() == self.states.len() * 3
+            && self.events.chunks_exact(3).all(|group| {
+                let first = &group[0];
+                group.iter().all(|e| e.op == first.op && e.v == 1 && e.retirement.is_none())
+                    && matches!(first.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+                    && matches!(group[1].kind, EventKind::StepDone { unsafe_direct: false, .. })
+                    && matches!(group[2].kind, EventKind::Commit { warnings: None, .. })
+                    && group[2].ts.as_str() >= cutoff
+            })
+    }
+
+    /// Reclaim slots for a local window in one rotation. This is only allowed
+    /// inside the same in-flight copy job: the caller holds every receipt for
+    /// the final grouped Undo. Never evict history from another operation here.
+    pub(crate) fn prepare_copy_slots(
+        &mut self,
+        recent: &[OpId],
+        incoming: usize,
+    ) -> Result<(), JournalError> {
+        self.writable()?;
+        let limit = self.limits.operations;
+        if !(2..=64).contains(&incoming)
+            || incoming >= limit
+            || recent.len() != limit
+            || self.states.len() != limit
+            || !self.only_clean_copies(&history_cutoff()?)
+            || !self.events.chunks_exact(3).map(|g| g[0].op).eq(recent.iter().copied())
+        {
+            return Ok(());
+        }
+        let expired = recent[..incoming].iter().copied().collect();
+        self.compact(&expired, true)
+    }
+
+    fn compact(
+        &mut self,
+        expired: &std::collections::BTreeSet<OpId>,
+        prefix: bool,
+    ) -> Result<(), JournalError> {
         // Preserve unknown compatible fields byte-for-byte. Refuse if the file was
         // altered outside our writer, rather than replacing someone else's records.
         use std::os::unix::fs::FileExt;
@@ -65,21 +119,36 @@ impl Journal {
         if self.image.as_ref().is_some_and(|known| known != &raw) {
             return Err(JournalError::UnsafeFile);
         }
-        let mut lines = raw.split_inclusive(|b| *b == b'\n');
         let mut kept = Vec::with_capacity(raw.len());
-        for event in &self.events {
-            let line = lines.next().ok_or(JournalError::UnsafeFile)?;
-            if !line.ends_with(b"\n")
-                || (self.image.is_none()
-                    && serde_json::from_slice::<Event>(line).as_ref().ok() != Some(event))
-            {
+        if prefix {
+            // The entire image matched. Only find the end of the retired
+            // triplets, then copy the rest in one pass.
+            let (end, _) = raw
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| **b == b'\n')
+                .nth(expired.len() * 3 - 1)
+                .ok_or(JournalError::UnsafeFile)?;
+            kept.extend_from_slice(&raw[end + 1..]);
+        } else {
+            let mut lines = raw.split_inclusive(|b| *b == b'\n');
+            for event in &self.events {
+                let line = lines.next().ok_or(JournalError::UnsafeFile)?;
+                if !line.ends_with(b"\n")
+                    || (self.image.is_none()
+                        && serde_json::from_slice::<Event>(line).as_ref().ok() != Some(event))
+                {
+                    return Err(JournalError::UnsafeFile);
+                }
+                if !expired.contains(&event.op) {
+                    kept.extend_from_slice(line);
+                }
+            }
+            if lines.next().is_some() {
                 return Err(JournalError::UnsafeFile);
             }
-            if !expired.contains(&event.op) {
-                kept.extend_from_slice(line);
-            }
         }
-        if lines.next().is_some() || self.file.metadata()?.len() != self.bytes as u64 {
+        if self.file.metadata()?.len() != self.bytes as u64 {
             return Err(JournalError::UnsafeFile);
         }
         let mut replacement =

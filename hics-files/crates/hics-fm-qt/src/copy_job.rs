@@ -517,13 +517,9 @@ impl qobject::CopyJob {
         self.as_mut()
             .set_snapshot(QString::from(&Report { phase: 1, ..Report::default() }.encode(true)));
         self.as_mut().set_busy(true);
-        // Keep phase boundaries observable to the engine even for tiny batches. The
-        // The progress callback only stores the latest report; a 100 ms timer recomputes
-        // the speed/ETA presentation and publishes it. This trailing-edge throttle bounds
-        // both the rate (at most 10/s) and the display latency (no more than one period
-        // after the last state change). The terminal callback bypasses the timer so
-        // completion is never delayed.
-        let latest_report: Arc<Mutex<Option<Report>>> = Arc::new(Mutex::new(None));
+        // Keep report rows and Undo identities on the worker. A presentation
+        // tick must never clone the accumulated data under the shared lock.
+        let latest_report: Arc<Mutex<Option<Arc<Report>>>> = Arc::new(Mutex::new(None));
         let finished = Arc::new(AtomicBool::new(false));
         let timer_latest = latest_report.clone();
         let timer_finished = finished.clone();
@@ -567,8 +563,9 @@ impl qobject::CopyJob {
         let mut progress = {
             let latest_report = latest_report.clone();
             move |state: &Report| {
+                let sample = Arc::new(state.presentation());
                 if let Ok(mut slot) = latest_report.lock() {
-                    *slot = Some(state.clone());
+                    *slot = Some(sample);
                 }
             }
         };
@@ -784,6 +781,8 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
 }
 #[derive(Clone)]
 struct Report {
+    windows: usize,
+    window_items: usize,
     phase: u8,
     total: usize,
     processed: usize,
@@ -825,6 +824,8 @@ struct Report {
 impl Default for Report {
     fn default() -> Self {
         Self {
+            windows: 0,
+            window_items: 0,
             phase: 0,
             total: 0,
             processed: 0,
@@ -865,6 +866,38 @@ impl Report {
     }
     // Each selected root contributes one unit. Fractional coverage is logical,
     // independent of sparse data throughput and of the previous file's size.
+    fn presentation(&self) -> Self {
+        Self {
+            windows: self.windows,
+            window_items: self.window_items,
+            phase: self.phase,
+            total: self.total,
+            processed: self.processed,
+            checked_sources: self.checked_sources,
+            copied: self.copied,
+            failed: self.failed,
+            skipped: self.skipped,
+            warnings: self.warnings,
+            bytes: self.bytes,
+            current: self.current.clone(),
+            current_is_tree: self.current_is_tree,
+            changed: self.changed,
+            transfer: self.transfer,
+            estimate: self.estimate,
+            pause: self.pause,
+            error: self.error.clone(),
+            bytes_total: self.bytes_total,
+            required_bytes: self.required_bytes,
+            available_bytes: self.available_bytes,
+            space_warning_kind: self.space_warning_kind.clone(),
+            direct_copies: self.direct_copies,
+            uncertain_direct: self.uncertain_direct.clone(),
+            copy_safety: self.copy_safety.clone(),
+            rows: Vec::new(),
+            created_targets: Vec::new(),
+            undo_op: None,
+        }
+    }
     fn batch_sample(&self) -> CopyProgressSnapshot {
         const UNIT: u64 = 1_000_000;
         if self.phase != 2 || self.pause != PauseStatus::Running || self.total == 0 {
@@ -894,7 +927,7 @@ impl Report {
         snapshot
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"copyWindows":self.windows,"windowItems":self.window_items,"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,

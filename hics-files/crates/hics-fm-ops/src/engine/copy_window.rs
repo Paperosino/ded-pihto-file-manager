@@ -1,0 +1,109 @@
+//! One bounded admission for independent local regular files. Retain the
+//! ordinary mutation path for its checks, namespace locks and durable receipts.
+use super::*;
+
+impl OperationEngine {
+    /// Submit up to 64 captured files sharing one pinned destination.
+    /// Results are an ordered prefix, including the first attempted error.
+    /// A short prefix means that the untouched suffix requires fresh per-item
+    /// decisions. Never replay a returned result, even on cancellation.
+    /// Pass only receipts from the current job that are still held for Undo,
+    /// or an empty list to use per-operation journal rotation.
+    pub async fn copy_regular_window(
+        &self,
+        requests: Vec<(Uri, Uri, CopyFileOptions, u64)>,
+        recent: Vec<OpId>,
+        context: OpContext,
+    ) -> Result<Vec<Result<Receipt, OperationError>>, OperationError> {
+        let Some((directory, _)) = &context.batch_directory else {
+            return Ok(Vec::new());
+        };
+        let mut bytes = 0u64;
+        let mut targets = std::collections::BTreeSet::new();
+        if !(2..=64).contains(&requests.len())
+            || !directory.is_local()
+            || !requests.iter().all(|(source, target, options, size)| {
+                bytes = bytes.saturating_add(*size);
+                source.is_local()
+                    && target.is_local()
+                    && source != target
+                    && options.expected_source.is_some()
+                    && options.expected_target_parent.is_some()
+                    && targets.insert(target.as_str())
+                    && bytes <= 256 * 1024 * 1024
+                    && target.local_bytes().iter().rposition(|b| *b == b'/').is_some_and(|index| {
+                        let parent = &target.local_bytes()[..index];
+                        let leaf = &target.local_bytes()[index + 1..];
+                        !leaf.is_empty()
+                            && (if parent.is_empty() { b"/".as_slice() } else { parent })
+                                == directory.local_bytes()
+                    })
+            })
+        {
+            return Ok(Vec::new());
+        }
+        let directory = directory.clone();
+        self.admitted(context, move |engine, ctx| async move {
+            // Advice only. A racing creator is still protected by the
+            // backend's no-replace publication. Any ambiguity declines the
+            // entire window before the first namespace change.
+            let names = requests.iter().map(|(_, target, _, _)| target.clone()).collect::<Vec<_>>();
+            let Some(probe) =
+                engine.0.backend.stat_siblings(&names, StatSync::Refresh, 64, ctx.child())
+            else {
+                return Ok(Vec::new());
+            };
+            let Ok(states) = probe.await else { return Ok(Vec::new()) };
+            if states.len() != names.len()
+                || !states.iter().all(|r| matches!(r, Err(VfsError::NotFound { .. })))
+            {
+                return Ok(Vec::new());
+            }
+            ctx.copy_step().await?;
+            let count = requests.len();
+            if !recent.is_empty() {
+                engine
+                    .journal(move |journal| {
+                        journal.prepare_copy_slots(&recent, count)?;
+                        Ok(())
+                    })
+                    .await?;
+            }
+            let mut results = Vec::with_capacity(requests.len());
+            for (source, target, options, size) in requests {
+                if let Err(e) = ctx.copy_step().await {
+                    results.push(Err(e.into()));
+                    break;
+                }
+                let space = engine.0.backend.filesystem_space(&directory, ctx.child()).await;
+                let Ok(space) = space else { break };
+                let need = hics_fm_core::needed_bytes(u128::from(size), space.allocation_unit);
+                if space.read_only
+                    || hics_fm_core::choose_mode(
+                        need,
+                        Some(space.available_bytes),
+                        space.total_bytes,
+                    )
+                    .mode
+                        == hics_fm_core::CopyMode::Direct
+                {
+                    break;
+                }
+                let result = engine
+                    .run(
+                        Mutation::CopyFile { source, target, options },
+                        ctx.child(),
+                        MoveMode::Ordinary,
+                    )
+                    .await;
+                let stop = result.is_err();
+                results.push(result);
+                if stop {
+                    break;
+                }
+            }
+            Ok(results)
+        })
+        .await
+    }
+}

@@ -1,6 +1,8 @@
 //! Execution and publication of a preflighted local copy batch.
 use super::*;
 
+#[path = "copy_dispatch.rs"]
+mod dispatch;
 #[path = "copy_window.rs"]
 mod window;
 use window::{Group, Window};
@@ -387,15 +389,27 @@ pub(super) async fn run_batch(
     let mut context = context;
     let mut groups =
         Group::new(report.total > 1 && !batch.allow_low_space && mounts.lookup(&target).is_none());
-    for (index, (captured, metadata)) in sources.into_iter().zip(preflight).enumerate() {
-        let source = captured.uri;
+    let mut pending = std::collections::VecDeque::new();
+    let mut next_dispatch = 0;
+    let mut recent = std::collections::VecDeque::new();
+    let mut rest = preflight.into_iter();
+    for (index, captured) in sources.iter().enumerate() {
+        let Some(metadata) = rest.next() else {
+            report.phase = 5;
+            report.error = copy_text("copy_source_identity", &[]);
+            return report;
+        };
+        let source = captured.uri.clone();
+        let completed = pending.pop_front();
         let regular = metadata
             .as_ref()
             .ok()
             .filter(|m| m.kind == EntryKind::File)
             .and_then(|m| m.size)
             .filter(|_| mounts.lookup(&source).is_none());
-        groups.admit(regular, report.failed, &target, &mut context).await;
+        if completed.is_none() {
+            groups.admit(regular, report.failed, &target, &mut context).await;
+        }
         let group = metadata
             .as_ref()
             .ok()
@@ -408,43 +422,48 @@ pub(super) async fn run_batch(
         } else {
             metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
         };
-        // Consent covers measured scarcity only. Even an empty file needs a writable
-        // directory entry. Never bypass a failed measurement or a read-only remount.
-        let space =
-            mounts.preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx)).await;
-        let measured = match space {
-            Err(VfsError::Cancelled | VfsError::Timeout) => {
+        // Drain every returned receipt before observing a later cancellation,
+        // mount change or shortage. The group checked space before each mutation.
+        if completed.is_none() {
+            // Consent covers measured scarcity only. Even an empty file needs a writable
+            // directory entry. Never bypass a failed measurement or a read-only remount.
+            let space = mounts
+                .preflight(&target, &context, |ctx| backend.filesystem_space(&target, ctx))
+                .await;
+            let measured = match space {
+                Err(VfsError::Cancelled | VfsError::Timeout) => {
+                    report.phase = 4;
+                    return report;
+                },
+                Err(error) => {
+                    report.phase = 5;
+                    report.space_warning_kind = "unreadable".into();
+                    report.error = copy_text("copy_space_failed", &[&error.to_string()]);
+                    return report;
+                },
+                Ok(space) if space.read_only => {
+                    report.phase = 5;
+                    report.error = copy_text("copy_readonly", &[]);
+                    return report;
+                },
+                Ok(space) => space,
+            };
+            if !batch.allow_low_space
+                && hics_fm_core::batch_space(index, 1, next_needed, Some(measured.available_bytes))
+                    == hics_fm_core::BatchSpace::Stop
+            {
+                report.space_warning_kind = "short".into();
+                report.available_bytes = Some(measured.available_bytes);
+                report.required_bytes = Some(next_needed);
+                report.copy_safety = "direct".into();
+                report.phase = 6;
+                report.current.clear();
+                return report;
+            }
+            if context.check().is_err() {
                 report.phase = 4;
-                return report;
-            },
-            Err(error) => {
-                report.phase = 5;
-                report.space_warning_kind = "unreadable".into();
-                report.error = copy_text("copy_space_failed", &[&error.to_string()]);
-                return report;
-            },
-            Ok(space) if space.read_only => {
-                report.phase = 5;
-                report.error = copy_text("copy_readonly", &[]);
-                return report;
-            },
-            Ok(space) => space,
-        };
-        if !batch.allow_low_space
-            && hics_fm_core::batch_space(index, 1, next_needed, Some(measured.available_bytes))
-                == hics_fm_core::BatchSpace::Stop
-        {
-            report.space_warning_kind = "short".into();
-            report.available_bytes = Some(measured.available_bytes);
-            report.required_bytes = Some(next_needed);
-            report.copy_safety = "direct".into();
-            report.phase = 6;
-            report.current.clear();
-            return report;
-        }
-        if context.check().is_err() {
-            report.phase = 4;
-            break;
+                break;
+            }
         }
         report.current = source.to_string();
         report.transfer = CopyProgressSnapshot::default();
@@ -515,9 +534,46 @@ pub(super) async fn run_batch(
         copy_context.copy_progress = Some(transfer.clone());
         report.current_is_tree = metadata.kind == EntryKind::Directory;
         let tree = trees.remove(source.as_str());
+        let pause_handle = context.copy_pause.clone();
         let mut tree_receipts = Vec::new();
+        let mut submitted = 0;
         let result = {
             let copying = async {
+                if let Some(result) = completed {
+                    return result;
+                }
+                if !batch.keep_both
+                    && !batch.allow_low_space
+                    && sibling.is_none()
+                    && index >= next_dispatch
+                    && context.batch_directory.is_some()
+                {
+                    let candidates = dispatch::Candidates {
+                        recent: &recent,
+                        sources: &sources[index..],
+                        first: &metadata,
+                        rest: rest.as_slice(),
+                        directory: &target,
+                        mounts: &mounts,
+                        options,
+                    };
+                    let outcomes = candidates.submit(engine, context.child()).await?;
+                    next_dispatch = index + if outcomes.is_empty() { 64 } else { outcomes.len() };
+                    if outcomes.is_empty() {
+                        context.batch_directory = None;
+                        groups = Group::new(false);
+                    }
+                    if !outcomes.is_empty() {
+                        submitted = outcomes.len();
+                        let outcomes_ok = outcomes.iter().all(Result::is_ok);
+                        pending.extend(outcomes);
+                        context.batch_directory = None;
+                        groups = Group::new(outcomes_ok);
+                        if let Some(result) = pending.pop_front() {
+                            return result;
+                        }
+                    }
+                }
                 if let Some(plan) = &tree {
                     match copy_tree_with_policy(
                         engine,
@@ -602,7 +658,7 @@ pub(super) async fn run_batch(
             };
             tokio::pin!(copying);
             let mut estimator = TransferEstimate::default();
-            let mut pause_changes = context.copy_pause.as_ref().map(|pause| pause.subscribe());
+            let mut pause_changes = pause_handle.as_ref().map(|pause| pause.subscribe());
             let period = UPDATE_PERIOD;
             let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
             ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -618,7 +674,7 @@ pub(super) async fn run_batch(
                             changed
                         });
                         if pause_changed { estimator = TransferEstimate::default(); }
-                        report.pause = context.copy_pause.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
+                        report.pause = pause_handle.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
                         if report.pause == PauseStatus::Running {
                             report.estimate = estimator.observe(report.transfer, Instant::now());
                         } else {
@@ -633,6 +689,10 @@ pub(super) async fn run_batch(
                 }
             }
         };
+        if submitted > 0 {
+            report.windows += 1;
+            report.window_items += submitted;
+        }
         report.changed |= !tree_receipts.is_empty();
         report.bytes += tree_receipts
             .iter()
@@ -654,6 +714,12 @@ pub(super) async fn run_batch(
                             (metadata.size, metadata.mtime, metadata.ctime),
                         ),
                     );
+                }
+                if receipt.copied.is_some() && created_identity(&receipt).is_some() {
+                    if recent.len() == hics_fm_ops::Limits::default().operations {
+                        recent.pop_front();
+                    }
+                    recent.push_back(receipt.op);
                 }
                 report.copied += 1;
                 if tree.is_some() {

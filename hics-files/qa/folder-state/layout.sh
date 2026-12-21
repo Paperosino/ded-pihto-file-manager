@@ -7,6 +7,7 @@ mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
 daemon=$(realpath qa/folder-state/notifications.py)
 modes=(orthodox spatial)
+if [[ ${3:-} == grouped ]];then modes=(undo);fi
 if [[ ${3:-} == bench ]];then modes=(bench);fi
 if [[ ${3:-} == sleep ]];then modes=(sleep);fi
 if [[ ${3:-} == notifications ]];then modes=(open undo replaced);fi
@@ -48,6 +49,7 @@ BENCH
         flags+=(SLOW_DESTINATION="$PWD/B")
         launch=(python3 -B "$daemon" "$d/slow.so:$d/probe.so" "$binary")
     fi
+    if [[ ${3:-} == grouped ]];then flags+=(EXPECT_GROUPED=1);fi
     if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
     timeout "$deadline" env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
       XDG_DATA_HOME="$base/data" XDG_STATE_HOME="$base/state" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" \

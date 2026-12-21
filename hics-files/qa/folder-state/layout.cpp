@@ -166,6 +166,7 @@ static void run() {
                         previous = copied;
                         if (!job->property("busy").toBool()) {
                             check(intermediate && copied == 401);
+                            check(report()["windowItems"].toInt(-1)==0);
                             fprintf(stderr,"PASS monotonic progress on slow destination\n");
                         }
                     }
@@ -173,6 +174,8 @@ static void run() {
                         if (job->property("busy").toBool()) return;
                         check(report()["copied"].toInt()==5000 && job->property("canUndo").toBool());
                         check(samples->size()>=2);
+                        fprintf(stderr,"MEASURE copy windows=%d items=%d\n",
+                            report()["copyWindows"].toInt(-1),report()["windowItems"].toInt(-1));
                         fprintf(stderr,"MEASURE copy 5000 files wall_ms=%lld snapshots=%lld\n",
                             static_cast<long long>(elapsed.elapsed()),static_cast<long long>(samples->size()));
                         samples.reset();
@@ -237,6 +240,12 @@ static void run() {
                         auto *button = visibleItem(w->contentItem(),"undoCopyButton");
                         if (!button || !button->property("text").toString().contains("Подтверд",Qt::CaseInsensitive)) return;
                         if (qEnvironmentVariableIsSet("LARGE_UNDO")) {
+                            if (qEnvironmentVariableIsSet("EXPECT_GROUPED")) {
+                                const auto summary=report();
+                                fprintf(stderr,"MEASURE windows=%d items=%d\n",summary["copyWindows"].toInt(-1),summary["windowItems"].toInt(-1));
+                                check(summary["copyWindows"].toInt()==7 && summary["windowItems"].toInt()==401);
+                                fprintf(stderr,"PASS automatic 401 files in 7 windows\n");
+                            }
                             check(report()["copied"].toInt()==401);
                             check(QFile::exists(home+"/B/first"));
                             for (int i=1;i<=400;++i) {

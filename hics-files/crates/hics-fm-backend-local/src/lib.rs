@@ -4,6 +4,8 @@
 mod acl;
 mod acl_edit;
 mod ancestry;
+mod batch_access;
+pub use batch_access::batch_readable;
 mod blocking;
 mod capabilities;
 mod copy;

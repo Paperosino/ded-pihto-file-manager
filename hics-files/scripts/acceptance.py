@@ -78,6 +78,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause"])
     elif stage=="script:layout":
         exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
+    elif stage=="script:grouped-copy":
+        exact_lines(text,["PASS automatic 401 files in 7 windows","PASS confirmed Undo removed 401 targets and preserved all originals"])
     elif stage=="script:slow-copy":
         exact_lines(text,["INJECT destination fstatfs 12ms","PASS monotonic progress on slow destination",
                           "PASS confirmed Undo removed 401 targets and preserved all originals"])
@@ -616,6 +618,7 @@ def commands(out,binary,cases,selected,base):
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
         "script:suspend":["bash","qa/folder-state/layout.sh",binary,out/"suspend","sleep"],
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
+        "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],
         "script:slow-copy":["bash","qa/folder-state/layout.sh",binary,out/"slow-copy","slow"],
         "script:completion":["bash","qa/folder-state/layout.sh",binary,out/"completion","notifications"],
         "script:termination":["bash","scripts/check-session-termination.sh",binary,out/"termination"],
