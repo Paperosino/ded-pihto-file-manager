@@ -1,4 +1,5 @@
 //! Only a checkpoint referenced by a committed Tantivy generation may be resumed.
+mod quota;
 use super::*;
 use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
@@ -165,7 +166,14 @@ fn reopen(
     drop(previous);
     let mut record = record;
     index.tokenizers().register("name_ngram", NgramTokenizer::all_ngrams(1, 3)?);
+    let replay = recovery::claim(dir)?;
     let changed = refresh(&index, dir, &mut record, background, cancel)?;
+    if replay {
+        if changed == 0 || record.cursor.is_some() || cancel() {
+            return Err("interrupted pending refresh".into());
+        }
+        recovery::acknowledge(dir)?;
+    }
     Ok((index, record, changed))
 }
 
@@ -181,6 +189,8 @@ pub(super) fn purge(base: &Path) -> Result<()> {
             remove_slot(&entry.path())?;
         }
     }
+    recovery::clear(base, false)?;
+    recovery::clear(base, true)?;
     for slot in ["catalog-v3", "text-v3"] {
         remove_slot(&base.join(slot))?;
     }
@@ -257,8 +267,36 @@ pub(super) fn obtain(
     cancel: &impl Fn() -> bool,
 ) -> Result<Snapshot> {
     let guard = exclusive(base)?;
+    let result = build(root, base, respect, full, background, cancel, &guard);
+    match result {
+        Err(e) if recovery::is_io_fault(&e) => {
+            recovery::save(base, full, root, mount_id(root).unwrap_or_default(), "error")?;
+            Err(e)
+        },
+        Err(e) => Err(e),
+        Ok((index, scan, mount, reused, resumed, refreshed)) => {
+            if !scan.incomplete() {
+                recovery::clear(base, full)?;
+                if !quota::enforce(base, full, !background, quota::budget(base)?, &guard)? {
+                    return Err("index root exceeds quota".into());
+                }
+            }
+            Ok(Snapshot { index, scan, mount, reused, resumed, refreshed, _guard: guard })
+        },
+    }
+}
+
+fn build(
+    root: &Path,
+    base: &Path,
+    respect: bool,
+    full: bool,
+    background: bool,
+    cancel: &impl Fn() -> bool,
+    _guard: &IndexLock,
+) -> Result<(Index, Scan, u64, bool, usize, usize)> {
     let dir = base.join(if full { "text-v3" } else { "catalog-v3" });
-    let mount = mount_id(root).ok_or("missing root")?;
+    let mount = try_mount_id(root)?.ok_or("missing root")?;
     let params = Record {
         version: VERSION,
         root: root.as_os_str().as_bytes().to_vec(),
@@ -272,9 +310,16 @@ pub(super) fn obtain(
         dirs: Default::default(),
         stamps: Vec::new(),
     };
-    let allowed = !exclusions().iter().any(|p| root.starts_with(p))
-        && indexing_allowed(root).unwrap_or(false);
-    let previous = allowed.then(|| reopen(&dir, &params, background, cancel).ok()).flatten();
+    let allowed = !exclusions().iter().any(|p| root.starts_with(p)) && indexing_allowed(root)?;
+    let previous = if allowed {
+        match reopen(&dir, &params, background, cancel) {
+            Ok(snapshot) => Some(snapshot),
+            Err(e) if recovery::is_io_fault(&e) => return Err(e),
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
     if cancel() {
         return Err("cancelled".into());
     }
@@ -282,6 +327,9 @@ pub(super) fn obtain(
     let (index, mut record, refreshed) = if let Some(pair) = previous {
         pair
     } else {
+        if allowed {
+            recovery::save(base, full, root, mount, "pending")?;
+        }
         remove_slot(&dir)?;
         let temp = tempfile::Builder::new().prefix(".catalog-").tempdir_in(base)?;
         fs::set_permissions(temp.path(), fs::Permissions::from_mode(0o700))?;
@@ -306,15 +354,14 @@ pub(super) fn obtain(
                 .searcher()
                 .num_docs(),
         )? + 1;
-        return Ok(Snapshot {
+        return Ok((
             index,
-            scan: Scan { entries: record.entries, ..Scan::default() },
+            Scan { entries: record.entries, ..Scan::default() },
             mount,
-            reused: true,
-            resumed: 0,
+            true,
+            0,
             refreshed,
-            _guard: guard,
-        });
+        ));
     }
     let resumed = record.entries;
     let cursor = record.cursor.take().map(|v| PathBuf::from(std::ffi::OsString::from_vec(v)));
@@ -370,7 +417,7 @@ pub(super) fn obtain(
     commit(&mut writer, &record, &dir)?;
     writer.wait_merging_threads()?;
     protect(&dir)?;
-    Ok(Snapshot { index, scan, mount, reused: false, refreshed, resumed, _guard: guard })
+    Ok((index, scan, mount, false, resumed, refreshed))
 }
 
 // Each catalog is scoped to one root. Keep the two 64-bit components lossless.
@@ -433,6 +480,9 @@ fn refresh(
         }
         let path = Path::new(std::ffi::OsStr::from_bytes(raw));
         let current = path.symlink_metadata();
+        if let Err(e) = &current {
+            recovery::check(e)?;
+        }
         // Old ext4 inodes only have whole-second ctime. An unlink and
         // immediate reuse can leave the entire parent stamp unchanged.
         if current.as_ref().is_ok_and(|m| stamp(m) == *old && m.ctime_nsec() != 0) {
@@ -466,7 +516,7 @@ fn refresh(
     let mut last = Instant::now();
     let mut delta = Vec::new();
     for folder in &dirty {
-        if mount_id(folder) != Some(record.mount)
+        if try_mount_id(folder)? != Some(record.mount)
             || !indexing_allowed(folder)?
             || (record.respect
                 && [".gitignore", ".ignore", ".git/info/exclude"]
@@ -551,23 +601,19 @@ const RESCAN: &str = ".rescan";
 /// Persist loss before coalescing wakeups. A stale subscription can only mark
 /// the generation it was attached to, never the replacement at the same path.
 fn needs_wake(slot: &fs::File, event: notify::Result<notify::Event>) -> bool {
-    use rustix::fs::{Mode, OFlags, openat};
-    match event {
-        Ok(ev) if !ev.need_rescan() => !matches!(ev.kind, notify::EventKind::Access(_)),
-        _ => {
-            if let Err(err) = openat(
-                slot,
-                RESCAN,
-                OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY,
-                Mode::RUSR | Mode::WUSR,
-            ) {
-                if err != rustix::io::Errno::EXIST {
-                    eprintln!("search rescan marker unavailable: {err}");
-                }
+    let result = match event {
+        Ok(ev) if !ev.need_rescan() => {
+            if matches!(ev.kind, notify::EventKind::Access(_)) {
+                return false;
             }
-            true
+            recovery::pending(slot)
         },
+        _ => recovery::enqueue(slot, RESCAN),
+    };
+    if let Err(e) = result {
+        eprintln!("search pending marker unavailable: {e}");
     }
+    true
 }
 
 #[test]
@@ -611,6 +657,7 @@ impl Changes {
         let signal = tx.clone();
         let owner = std::thread::current();
         let watched_slot = fs::File::open(&slot)?;
+        let gap_slot = watched_slot.try_clone()?;
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
                 if !needs_wake(&watched_slot, event) {
@@ -639,6 +686,7 @@ impl Changes {
             }
             let path = Path::new(std::ffi::OsStr::from_bytes(&raw));
             if !path.symlink_metadata().is_ok_and(|m| stamp(&m) == expected) {
+                recovery::pending(&gap_slot)?;
                 if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = tx.try_send(()) {
                     return Err("subscription closed".into());
                 }
@@ -672,12 +720,16 @@ impl Changes {
 
 /// Only resume explicit content indexing for an already enrolled local root.
 pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
-    let record = root_record(base, full)?;
-    let root = PathBuf::from(std::ffi::OsString::from_vec(record.root));
+    let (root, mount) = if let Some(state) = recovery::retry(base, full)? {
+        state
+    } else {
+        let record = root_record(base, full)?;
+        (PathBuf::from(std::ffi::OsString::from_vec(record.root)), record.mount)
+    };
     if !root.is_absolute()
         || root.canonicalize()? != root
         || !allowed_root(&root)
-        || mount_id(&root) != Some(record.mount)
+        || mount_id(&root) != Some(mount)
     {
         return Err("unavailable root".into());
     }

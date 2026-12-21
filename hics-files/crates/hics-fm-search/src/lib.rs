@@ -28,6 +28,7 @@ mod profile;
 pub use extractor::document_process;
 pub use profile::SearchPaths;
 mod durable;
+mod recovery;
 use hics_fm_core::{EntryName, Uri};
 use ignore::WalkBuilder;
 use serde_json::{Value as Json, json};
@@ -223,15 +224,21 @@ impl Scan {
 
 const MOUNT_MASK: u32 = hics_fm_backend_local::linux::UNIQUE_MOUNT_MASK;
 fn mount_id(path: &Path) -> Option<u64> {
+    try_mount_id(path).ok().flatten()
+}
+fn try_mount_id(path: &Path) -> std::io::Result<Option<u64>> {
+    #[cfg(test)]
+    if recovery::fault(path) {
+        return Err(std::io::Error::from_raw_os_error(libc::EIO));
+    }
     use rustix::fs::{AtFlags, CWD, StatxFlags, statx};
     let stat = statx(
         CWD,
         path,
         AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
         StatxFlags::from_bits_retain(MOUNT_MASK),
-    )
-    .ok()?;
-    (stat.stx_mask & MOUNT_MASK != 0).then_some(stat.stx_mnt_id)
+    )?;
+    Ok((stat.stx_mask & MOUNT_MASK != 0).then_some(stat.stx_mnt_id))
 }
 
 // A resumed DFS must use the same ordering for siblings and cursor pruning.
@@ -278,13 +285,17 @@ fn walk(
     mut visit: impl FnMut(&Path, &fs::Metadata, bool) -> Result<bool>,
 ) -> Result<Scan> {
     let mut scan = Scan::default();
-    let mount = mount_id(root).ok_or("mount unavailable")?;
+    let mount = try_mount_id(root)?.ok_or("mount unavailable")?;
     let mut excluded = exclusions();
     excluded.extend(scratch.map(Path::to_path_buf));
-    let allowed = indexing_allowed(root).unwrap_or_else(|error| {
-        scan.skip(Some(&error));
-        false
-    });
+    let allowed = match indexing_allowed(root) {
+        Ok(value) => value,
+        Err(error) => {
+            recovery::check(&error)?;
+            scan.skip(Some(&error));
+            false
+        },
+    };
     if !allowed || excluded.iter().any(|p| root.starts_with(p)) {
         scan.excluded = true;
         return Ok(scan);
@@ -298,6 +309,15 @@ fn walk(
     let documents = root.join("Documents");
     let priority = documents.clone();
     let resume = documents.clone();
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let failed_io = std::sync::Arc::new(AtomicBool::new(false));
+    let fatal = failed_io.clone();
+    let check_io = || -> Result<()> {
+        if failed_io.load(Ordering::Acquire) {
+            return Err(std::io::Error::from_raw_os_error(libc::EIO).into());
+        }
+        Ok(())
+    };
     let walker = WalkBuilder::new(root)
         .sort_by_file_path(move |a, b| scan_order(&priority, a, b))
         .follow_links(false)
@@ -318,9 +338,16 @@ fn walk(
             {
                 return false;
             }
-            match mount_id(path) {
-                Some(id) if id != mount => return false,
-                None => {
+            if fatal.load(Ordering::Acquire) {
+                return false;
+            }
+            match try_mount_id(path) {
+                Ok(Some(id)) if id != mount => return false,
+                Err(e) if e.raw_os_error() == Some(libc::EIO) => {
+                    fatal.store(true, Ordering::Release);
+                    return false;
+                },
+                Err(_) | Ok(None) => {
                     skipped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     return false;
                 },
@@ -346,6 +373,9 @@ fn walk(
                     || match marker_present(path) {
                         Ok(present) => !present,
                         Err(error) => {
+                            if error.raw_os_error() == Some(libc::EIO) {
+                                fatal.store(true, Ordering::Release);
+                            }
                             skipped.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                             if error.kind() == std::io::ErrorKind::PermissionDenied {
                                 blocked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -356,6 +386,7 @@ fn walk(
         })
         .build();
     for (n, result) in walker.enumerate() {
+        check_io()?;
         if cancel() {
             return Err("cancelled".into());
         }
@@ -372,6 +403,9 @@ fn walk(
         let entry = match result {
             Ok(entry) => entry,
             Err(error) => {
+                if let Some(io) = error.io_error() {
+                    recovery::check(io)?;
+                }
                 scan.skip(error.io_error());
                 continue;
             },
@@ -379,6 +413,7 @@ fn walk(
         let meta = match entry.path().symlink_metadata() {
             Ok(meta) => meta,
             Err(error) => {
+                recovery::check(&error)?;
                 scan.skip(Some(&error));
                 continue;
             },
@@ -392,6 +427,7 @@ fn walk(
             break;
         }
     }
+    check_io()?;
     scan.denied += denied.load(std::sync::atomic::Ordering::Relaxed);
     let inaccessible = failed.load(std::sync::atomic::Ordering::Relaxed);
     scan.errors += inaccessible;
@@ -827,6 +863,7 @@ fn with_fallback(
     let result = cache.and_then(|base| run(root, text, Some(&base), respect, &cancel));
     match result {
         Err(_) if cancel() => Err("cancelled".into()),
+        Err(e) if recovery::is_io_fault(&e) => Err(e),
         Err(_) if !text.trim().starts_with("content:") => {
             let mut answer: Json = serde_json::from_str(&run(root, text, None, respect, cancel)?)?;
             answer["indexUnavailable"] = Json::Bool(true);

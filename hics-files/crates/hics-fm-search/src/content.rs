@@ -12,8 +12,16 @@ pub(super) const INPUT: u64 = 8 * 1024 * 1024;
 pub(super) const OUTPUT: usize = 1024 * 1024;
 
 pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<File> {
+    open_checked(root, relative, expected).ok().flatten()
+}
+
+fn open_checked(
+    root: &File,
+    relative: &Path,
+    expected: &Metadata,
+) -> std::io::Result<Option<File>> {
     if !expected.is_file() || expected.len() > INPUT {
-        return None;
+        return Ok(None);
     }
     let fd = openat2(
         root,
@@ -21,11 +29,10 @@ pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<
         OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
         Mode::empty(),
         ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
-    )
-    .ok()?;
+    )?;
     let file = File::from(fd);
-    let actual = file.metadata().ok()?;
-    (actual.is_file() && stamp(&actual) == stamp(expected)).then_some(file)
+    let actual = file.metadata()?;
+    Ok((actual.is_file() && stamp(&actual) == stamp(expected)).then_some(file))
 }
 
 pub(super) fn text(
@@ -35,7 +42,14 @@ pub(super) fn text(
     meta: &Metadata,
     cancel: &impl Fn() -> bool,
 ) -> Result<Option<String>> {
-    let Some(file) = open(root, relative, meta) else { return Ok(None) };
+    let file = match open_checked(root, relative, meta) {
+        Ok(Some(file)) => file,
+        Err(e) => {
+            super::recovery::check(&e)?;
+            return Ok(None);
+        },
+        Ok(None) => return Ok(None),
+    };
     read_verified(cache, file, relative, meta, cancel)
 }
 
@@ -65,7 +79,13 @@ pub(super) fn read_verified(
             return Ok(None);
         }
         let remaining = chunk.len().min(limit - input.len());
-        let Ok(n) = file.read(&mut chunk[..remaining]) else { return Ok(None) };
+        let n = match file.read(&mut chunk[..remaining]) {
+            Ok(n) => n,
+            Err(e) => {
+                super::recovery::check(&e)?;
+                return Ok(None);
+            },
+        };
         if n == 0 {
             break;
         }
@@ -74,7 +94,13 @@ pub(super) fn read_verified(
         }
         input.extend_from_slice(&chunk[..n]);
     }
-    if !file.metadata().is_ok_and(|m| stamp(&m) == stamp(meta)) {
+    if !match file.metadata() {
+        Ok(m) => stamp(&m) == stamp(meta),
+        Err(e) => {
+            super::recovery::check(&e)?;
+            false
+        },
+    } {
         return Ok(None);
     }
     if document {
