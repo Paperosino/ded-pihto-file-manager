@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-PERF-176",
+  "spec": "| REQ-PERF-176 | Старт приложения до интерактивности: ≤400 мс | MUST | F-09 | замер от `execve` до первого кадра |",
+  "build": "a94ff9d5fd79d309855c044ae4194e89da3a1984",
+  "review": "Самопроверка §32. Числа offscreen не сертифицируют эталонный стенд.",
+  "criteria": [
+    {
+      "condition": "Тёплый запуск до первого кадра",
+      "expected": "30 измерений до frameSwapped",
+      "observed": "Медиана 608.25 мс",
+      "verdict": "PASS",
+      "route": "Release → изолированный профиль Qt → измерение",
+      "check": "scripts/view-perf.py, полный режим",
+      "probes": [
+        "script:view-perf"
+      ]
+    },
+    {
+      "condition": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Порог 400 мс, уточнить момент execve.",
+      "verdict": "BLOCKED",
+      "reason": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Порог 400 мс, уточнить момент execve."
+    }
+  ]
+}

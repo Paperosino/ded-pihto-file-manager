@@ -4865,9 +4865,22 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 938,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/test-view-budgets.py",
+        "scripts/perf_gate.py",
+        "crates/hics-fm-core/examples/mime_names.rs",
+        "crates/hics-fm-core/examples/uri_clone.rs",
+        "crates/hics-fm-core/examples/batch_preview_bench.rs",
+        "crates/hics-fm-core/examples/view_budget.rs",
+        "crates/hics-fm-core/examples/hics-fm-bench.rs",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-114.json",
+        "script:view-budgets",
+        "script:thumb-cache"
+      ]
     },
     {
       "id": "REQ-ENG-115",
@@ -4883,9 +4896,28 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 940,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/test-view-budgets.py",
+        "scripts/perf_gate.py",
+        "crates/hics-fm-core/examples/mime_names.rs",
+        "crates/hics-fm-core/examples/uri_clone.rs",
+        "crates/hics-fm-core/examples/batch_preview_bench.rs",
+        "crates/hics-fm-core/examples/view_budget.rs",
+        "crates/hics-fm-core/examples/hics-fm-bench.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-116.json",
+        "script:view-budgets",
+        "script:thumb-cache",
+        "script:view-perf",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-ENG-117",
@@ -16186,45 +16218,100 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1145,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-173.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Отделить первый содержательный кадр от конца загрузки, порог 100 мс."
     },
     {
       "id": "REQ-PERF-174",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1146,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-174.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить прирост не выше 60 МиБ."
     },
     {
       "id": "REQ-PERF-175",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1147,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-175.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить бюджет 16,7 мс при настоящей прокрутке."
     },
     {
       "id": "REQ-PERF-176",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1148,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-176.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Порог 400 мс, уточнить момент execve."
     },
     {
       "id": "REQ-PERF-177",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1149,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-177.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить вкладку и отдельное окно в пределах 120 мс."
     },
     {
       "id": "REQ-PERF-201",
@@ -26754,18 +26841,40 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 389,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-105.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить бюджет 16,7 мс при настоящей прокрутке."
     },
     {
       "id": "REQ-UX-001",
       "source": "docs/spec/00-vision.md",
       "line": 184,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-001.json",
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
+      ],
+      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить интерактивность в пределах 400 мс."
     },
     {
       "id": "REQ-UX-002",
@@ -29871,14 +29980,18 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/FileView.qml",
-        "docs/implementation/SCROLL_RSS_100K.md"
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/src/row.rs",
+        "qa/view-perf/probe.cpp",
+        "scripts/view-perf.py",
+        "docs/implementation/VIEW_BUDGETS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-202.json",
-        "docs/implementation/SCROLL_RSS_100K.md"
+        "docs/implementation/sessions/20261221T203108Z-view.json",
+        "script:view-perf"
       ],
-      "remaining": "Установить причину увеличения RSS после прогрева и повторить 10 минут прокрутки."
+      "remaining": "RSS после минуты 573516 КиБ, в конце 573988 КиБ. Проверить стабильность на повторной трассе и причины изменений."
     },
     {
       "id": "REQ-VIEW-203",
