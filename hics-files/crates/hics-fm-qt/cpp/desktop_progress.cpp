@@ -27,7 +27,85 @@ DesktopProgress::DesktopProgress(QObject* parent) : QObject(parent)
     connect(&timer, &QTimer::timeout, this, &DesktopProgress::publish);
 }
 
-DesktopProgress::~DesktopProgress() { finish(); }
+DesktopProgress::~DesktopProgress() { finish(); invalidateCompletion(); }
+
+void DesktopProgress::retireCompletion()
+{
+    auto bus = QDBusConnection::sessionBus();
+    if (!completionOwner.isEmpty()) {
+        bus.disconnect(completionOwner, path, service, "ActionInvoked", this, SLOT(invoked(uint,QString)));
+        bus.disconnect(completionOwner, path, service, "NotificationClosed", this, SLOT(closed(uint,uint)));
+    }
+    completionOwner.clear();
+    completionId = 0;
+    undoAvailable = false;
+    ++completionEpoch;
+}
+
+void DesktopProgress::invalidateCompletion()
+{
+    closeProgress(completionOwner, completionId);
+    retireCompletion();
+}
+
+void DesktopProgress::closed(uint number, uint)
+{
+    if (number && number == completionId) retireCompletion();
+}
+
+void DesktopProgress::invoked(uint number, const QString& key)
+{
+    if (!number || number != completionId ||
+        (key != "open" && !(key == "undo" && undoAvailable))) return;
+    invalidateCompletion();
+    Q_EMIT completionAction(key == "undo");
+}
+
+void DesktopProgress::complete(const QString& title, const QString& body, const QString& open,
+                               const QString& undo, bool canUndo)
+{
+    finish();
+    invalidateCompletion();
+    auto bus = QDBusConnection::sessionBus();
+    if (!bus.isConnected()) return;
+    auto lookup = QDBusMessage::createMethodCall("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                                 "org.freedesktop.DBus", "GetNameOwner");
+    lookup << service;
+    auto* watcher = new QDBusPendingCallWatcher(bus.asyncCall(lookup, 1500), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, epoch=completionEpoch, title, body, open, undo, canUndo](auto* reply) {
+        reply->deleteLater();
+        QDBusPendingReply<QString> result = *reply;
+        if (epoch != completionEpoch || result.isError() || !result.value().startsWith(':')) return;
+        const auto recipient = result.value();
+        auto channel = QDBusConnection::sessionBus();
+        completionOwner = recipient;
+        if (!channel.connect(recipient,path,service,"ActionInvoked",this,SLOT(invoked(uint,QString))) ||
+            !channel.connect(recipient,path,service,"NotificationClosed",this,SLOT(closed(uint,uint)))) {
+            retireCompletion();
+            return;
+        }
+        QStringList actions;
+        if (canUndo) actions << "undo" << undo;
+        actions << "open" << open;
+        auto msg = QDBusMessage::createMethodCall(recipient,path,service,"Notify");
+        msg.setAutoStartService(false);
+        msg << title << uint(0) << QStringLiteral("folder-copy") << body << QString()
+            << actions << QVariantMap{{"desktop-entry",appId}} << 10000;
+        auto* pendingReply = new QDBusPendingCallWatcher(channel.asyncCall(msg,1500),this);
+        connect(pendingReply,&QDBusPendingCallWatcher::finished,this,[this,epoch,recipient,canUndo](auto* notification) {
+            notification->deleteLater();
+            QDBusPendingReply<uint> answer = *notification;
+            if (epoch != completionEpoch) {
+                if (!answer.isError()) closeProgress(recipient,answer.value());
+                return;
+            }
+            if (answer.isError() || !answer.value()) { retireCompletion(); return; }
+            completionId = answer.value();
+            undoAvailable = canUndo;
+        });
+    });
+}
 
 void DesktopProgress::update(bool active, double fraction, const QString& title, const QString& label)
 {

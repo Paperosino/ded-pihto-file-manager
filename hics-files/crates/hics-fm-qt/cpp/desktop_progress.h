@@ -26,6 +26,21 @@ public:
     ~DesktopProgress() override;
     Q_INVOKABLE void update(bool active, double fraction, const QString& title, const QString& label);
 private:
+    void retireCompletion();
+    uint completionId = 0;
+    quint64 completionEpoch = 0;
+    QString completionOwner;
+    bool undoAvailable = false;
+public:
+    Q_INVOKABLE void complete(const QString& title, const QString& body, const QString& open,
+                              const QString& undo, bool canUndo);
+    Q_INVOKABLE void invalidateCompletion();
+Q_SIGNALS:
+    void completionAction(bool undo);
+private Q_SLOTS:
+    void invoked(uint id, const QString& key);
+    void closed(uint id, uint reason);
+private:
     void publish();
     void notify();
     void launcher(bool visible);

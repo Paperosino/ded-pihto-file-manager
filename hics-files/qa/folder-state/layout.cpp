@@ -121,7 +121,25 @@ static void run() {
                     break;
                 case 7:
                     if (!QFile::exists(home+"/B/first") || find("copyJob")->property("busy").toBool()) return;
+                    if (qEnvironmentVariableIsSet("NOTIFY_ACTION")) break;
                     fprintf(stderr,"PASS Orthodox F5 copied to opposite pane\n");
+                    qApp->quit();
+                    break;
+                case 8:
+                    if (qEnvironmentVariable("NOTIFY_ACTION") == "open") {
+                        if (path != home+"/B") return;
+                        frame("opened");
+                        qApp->quit();
+                    } else {
+                        auto *button = visibleItem(w->contentItem(),"undoCopyButton");
+                        if (!button || !button->property("text").toString().contains("Подтверд",Qt::CaseInsensitive)) return;
+                        frame("confirm");
+                        check(click("undoCopyButton"));
+                    }
+                    break;
+                case 9:
+                    if (QFile::exists(home+"/B/first") || find("copyJob")->property("busy").toBool()) return;
+                    check(QFile::exists(home+"/A/first"));
                     qApp->quit();
                     break;
                 }

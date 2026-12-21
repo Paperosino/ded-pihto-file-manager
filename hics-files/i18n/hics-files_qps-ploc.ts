@@ -1239,6 +1239,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Open folder</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ƒóĺđéŕ···</translation>
+        </message>
+        <message>
+            <source>Copy complete</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ĉómṕĺéţé····</translation>
+        </message>
+        <message>
             <source>Could not open a new window.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ óṕéń á ńéŵ ŵíńđóŵ.·········</translation>
         </message>

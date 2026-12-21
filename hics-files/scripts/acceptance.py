@@ -74,6 +74,10 @@ def audit_script(stage,text):
     elif stage=="script:interprogram":
         require(re.search(r"^PASS: external DnD both directions and independent clipboard peer .+$",text,re.M),
                 "missing interprogram result")
+    elif stage=="script:layout":
+        exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
+    elif stage=="script:completion":
+        exact_lines(text,["PASS notification action open","PASS notification action undo"])
     elif stage=="script:termination":
         require("PASS: persisted split, URI expansion, default mode and override, then closed split" in text,
                 "missing restored session after SIGTERM")
@@ -604,6 +608,8 @@ def commands(out,binary,cases,selected,base):
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
+        "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
+        "script:completion":["bash","qa/folder-state/layout.sh",binary,out/"completion","notifications"],
         "script:termination":["bash","scripts/check-session-termination.sh",binary,out/"termination"],
         "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],

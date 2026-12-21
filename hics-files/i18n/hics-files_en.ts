@@ -1226,6 +1226,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Open folder</source>
+            <translation>Open folder</translation>
+        </message>
+        <message>
+            <source>Copy complete</source>
+            <translation>Copy complete</translation>
+        </message>
+        <message>
             <source>Could not open a new window.</source>
             <translation>Could not open a new window.</translation>
         </message>

@@ -23,6 +23,12 @@ class Recorder(dbus.service.Object):
 
     @dbus.service.method(SERVICE, in_signature="susssasa{sv}i", out_signature="u")
     def Notify(self, app, previous, icon, title, body, actions, hints, expiry):
+        if actions:
+            expect_equal(previous, 0, case="completion uses a separate notification")
+            expect_equal(title, "Копирование завершено", case="completion label")
+            expect_equal(body, "", case="completion has no path")
+            expect_equal(list(actions)[::2], ["undo","open"], case="completion actions")
+            return 732
         self.sent.append((time.monotonic(), int(previous), str(title), str(body), hints))
         return 731
 
@@ -76,7 +82,7 @@ def run(directory):
             if i:
                 fixture_check(stamp-events[i-1][0], ">=", 0.5)
         fixture_check(max(row[4]["progress"] for row in events), ">", 0)
-        expect_equal(recorder.closed, [731], case="retire progress on completion")
+        expect_equal([n for n in recorder.closed if n != 732], [731], case="retire progress on completion")
         fixture_check(len(recorder.launcher), ">=", 3)
         for app, visible, fraction in recorder.launcher[:-1]:
             fixture_check(app.startswith("application://") and app.endswith(".desktop"))

@@ -486,6 +486,9 @@ ApplicationWindow {
             Qt.callLater(window.publishDesktopProgress)
             const report = copyDialog.report
             if (copyDialog.reportJob.busy) {
+                desktopProgress.invalidateCompletion()
+                window.completedCopyFolder = ""
+                window.confirmNotificationUndo = false
                 spoken = "start"
                 window.announce(window.progressMessage("start", 0, report.total, 0, ""), false)
             } else if (spoken.length) {
@@ -614,6 +617,35 @@ ApplicationWindow {
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""
     property var pendingReportView: null
+    property string completedCopyFolder: ""
+    property bool confirmNotificationUndo: false
+    Connections {
+        target: desktopProgress
+        function onCompletionAction(undo) {
+            const job = copyDialog.reportJob
+            const target = window.completedCopyFolder
+            window.completedCopyFolder = ""
+            if (!target || job.busy || (window.anyModalOpen && !copyDialog.visible && !copyReport.visible)) return
+            activation.presentDesktopRequest(window, "")
+            if (undo) {
+                if (!job.canUndo) return
+                if (copyReport.visible) {
+                    copyReport.showResults = false
+                    copyReport.undoArmed = true
+                } else {
+                    window.confirmNotificationUndo = true
+                    if (copyDialog.visible) {
+                        window.pendingCopyReport = true
+                        copyDialog.close()
+                    } else copyReport.open()
+                }
+            } else {
+                if (copyDialog.visible) copyDialog.close()
+                if (copyReport.visible) copyReport.close()
+                Qt.callLater(() => window.activeFileView.navigateTo(target))
+            }
+        }
+    }
     function openPendingCopyReport() { if (pendingCopyReport) { pendingCopyReport = false; Qt.callLater(() => copyReport.open()) } }
     function openPendingReportDirectory() {
         if (pendingReportDirectory.length) {
@@ -645,6 +677,10 @@ ApplicationWindow {
     }
     CopyReportDialog {
         id: copyReport
+        onOpened: {
+            if (window.confirmNotificationUndo && copyJob.canUndo) undoArmed = true
+            window.confirmNotificationUndo = false
+        }
         onAboutToShow: returnFocusItem = window.activeFileView
         copyJob: copyDialog.reportJob
         returnFocusItem: window.activeFileView
@@ -776,7 +812,14 @@ ApplicationWindow {
         id: copyDialog
         onMoveDecision: proceed => pasteJob.resolveMove(proceed)
         returnFocusItem: window.activeFileView
-        onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory, sources)
+        onEntriesPublished: (directory, sources) => {
+            window.activeFileView.stagePublished(directory, sources)
+            if (report.phase === 3 && !report.failed) {
+                window.completedCopyFolder = directory
+                desktopProgress.complete(window.title, qsTr("Copy complete"), qsTr("Open folder"),
+                                         qsTranslate("ExtractionPanel", "Undo"), reportJob.canUndo)
+            }
+        }
         onDirectoryChanged: directory => {
             primaryFolder.refreshDirectory(directory)
             if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)

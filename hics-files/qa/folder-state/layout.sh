@@ -5,19 +5,26 @@ d=$(realpath -m "$2")
 umask 077
 mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in orthodox spatial;do
+daemon=$(realpath qa/folder-state/notifications.py)
+modes=(orthodox spatial)
+if [[ ${3:-} == notifications ]];then modes=(open undo);fi
+for mode in "${modes[@]}";do
     base="$d/$mode"
     mkdir -p "$base"/{home/{A,B,C},run,config,data,cache,state}
     printf "first data" >"$base/home/A/first"
     touch "$base/home/B/second" "$base/home/C/third"
     cd "$base/home"
     flags=()
+    launch=(env LD_PRELOAD="$d/probe.so" "$binary")
+    if [[ $mode == open || $mode == undo ]];then launch=(python3 -B "$daemon" "$d/probe.so" "$binary");fi
     if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
     timeout 40 env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \
       XDG_DATA_HOME="$base/data" XDG_STATE_HOME="$base/state" XDG_RUNTIME_DIR="$base/run" TMPDIR="$base/run" \
       PATH=/usr/bin LANG=ru_RU.UTF-8 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-      FIXTURE="$base" "${flags[@]}" dbus-run-session -- env LD_PRELOAD="$d/probe.so" "$binary"
-    if [[ $mode == orthodox ]];then
+      FIXTURE="$base" "${flags[@]}" dbus-run-session -- "${launch[@]}"
+    if [[ $mode == undo ]];then
+        test ! -e B/first && test -s A/first || exit 1
+    elif [[ $mode != spatial ]];then
         cmp A/first B/first
     else
         python3 - "$base" <<'PY'
