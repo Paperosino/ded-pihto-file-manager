@@ -1,0 +1,146 @@
+{
+  "id": "REQ-SEL-064",
+  "schema": 2,
+  "sources": "8b471b797338a76bfd4ea8cfc54e5cd5165b7a0972900686135035a8c4c88842",
+  "requirement": "ee9b4d8739fa95579e8571f497bfe439c27220a43b1c4f8a2d5bd97bb7c7125d",
+  "matrix": "f4bf4cbcd0de0dee0f8bbbf04c17a8ab8c5300b3647d9e83b335446a2c4dc474",
+  "spec": "3181ad5a0121e988b3d7009edd58de278a42a1f6845959a8c51e0466837c5788",
+  "status": "PASS",
+  "mode": "development",
+  "base": "50602bb260b3e9cbac9ebfc4abdac74971823cea",
+  "binary": "97dea439e0784032c25feb3e0929359a760d9f88622e49f8b74402b091e531e2",
+  "cli": "9b1fabe76cd1b6597a52606ae9911d2a6943884152dab3ec7a3cf8cc92b2345d",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "255efbc244d7c1de91dfec047b6837beb76ea69fbb899b743609bbac0e8605c0"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "9070095254fad6b130f2d0087db26ac1d7903e0d03206cad2311803f85d79dfc",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5a465d65b315a6d67a3ba7ad9507e8b1ace5231f66df9f8adab868647047822",
+      "cacheKey": "ba8c24721e56fc140186faa7f931fe2daba295eb2ce7a4b0a3c406c120366609",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8300bc7b672e1ee2f846b66b7b69472234b1ef845584643b54f4eea0f3b79911",
+      "cacheKey": "02e1776d3ddffa4cc854a42772c22da729f65aea8f1621470ced5bd19198da35",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "796c0d7aaaad3387d744aea35b860cc4f51f75a8d552084515fafc1f93497f55",
+      "cacheKey": "0a913d3d2003c632b09a87c795e8b9c233286139f15f0d583e79c23074cb3569",
+      "reused": false
+    },
+    "script:drop-routing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b74aa287e0240c7a8c9d50519f1f0c84283616392bf25ff31f22deedfb6465fa"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "3db6b45140b3269c9c3c0f72447d8656fe99756b91485686e98346009fd756aa",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "eaddc1e49904ffda3016148feed10a1313fb52d69f61bcdfc771e029358553c1",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2b30e6a4c31b396fb277dfbc33e1ba9b257745a997d0a23f761eedfa2d63216f",
+      "cacheKey": "6ad2d7ae42bbf05662a1939f3da49c6e3d2860d2871dd004cfa38e524b0dbb88",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "6105782b1cf4187269104217fc956fe55745cb1502c2ae5b222d574147c8ccc7",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "931828aa5d7f25f6765dc6f97aac71e8d509dd5a346036090e97d57005ba7ca7",
+      "cacheKey": "9d8baf66428dd8df845d6ce75d5f8f07cdf9096a900c1658ad4a999ff8a304fb",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f106ad7801a8a17b84186ed2e8fbbabb9fc9431b3e4d24196cd73d14d1e2e204"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2f3804563a8426fdee32e8eb6342fa85de9bad17b5f5ab334ad859aef3bb5934"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "833916cbf6baf52ba7a5e6f1993ce587fbd68bf0d5a1ac92ded53ab0604d88f6"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ca501001a1dba6da8d128ec914d58e1670bd299a64de25f4473a8d026138e16f"
+    }
+  },
+  "frames": {
+    "DROP_BUSY": {
+      "path": "DROP_BUSY/frames/3589085-9.png",
+      "png": "f7da07e6d721b82cc01d4f7fbeb1c4b9f49051bd1d14ec4d3027b4ce9e30d143",
+      "observation": "После разблокировки очереди видно сообщение о переносе с кнопкой отмены над областью итогов."
+    },
+    "DROP_COPY": {
+      "path": "DROP_COPY/frames/3589126-10.png",
+      "png": "6753fa96366585851696a706194fe39c6aa016b88ab835edfaf90c203d4120c2",
+      "observation": "Диалог копирования содержит итог одного файла и три действия в нижней части, границы соблюдены."
+    },
+    "DROP_FALLBACK": {
+      "path": "DROP_FALLBACK/frames/3589173-10.png",
+      "png": "acfc671caa634aa2ff64111f6029d6c46177c9e741f6d743b6bc612b2ad3ad32",
+      "observation": "При предложении только копирования виден диалог с одной успешной записью, текст отчёта размещён под полем пути."
+    },
+    "DROP_MOVE": {
+      "path": "DROP_MOVE/frames/3589219-9.png",
+      "png": "5b5ddcc7018ad2de65e53be917ff78d441c2bc2e8c6729f8eddd0f0522f63684",
+      "observation": "В списке появился drop.txt, сообщение об отмене перемещения не перекрывает новую строку."
+    },
+    "DROP_PATH": {
+      "path": "DROP_PATH/frames/3589260-9.png",
+      "png": "15669cc5ae187331cf91e0cb1185c56f3f7e05c8012570ad5267e9488ef9854a",
+      "observation": "После сброса на крошку осталось две строки, сообщение о переносе видно внизу рядом с MIME."
+    },
+    "DROP_PLACE": {
+      "path": "DROP_PLACE/frames/3589301-10.png",
+      "png": "3f4cef98c6518018dc18aaa1fe89aa9b0cd423612045020b5777ccbfc8bbb469",
+      "observation": "В боковой панели видна закладка, в источнике остались две строки. Уведомление с отменой внутри окна."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3589380-6.png",
+      "png": "c0b98b9282fcdd40416a9afe2998b6949c04946b7334664f573dea738cb0b275",
+      "observation": "В светлой сетке рамка file2.txt внутри карточки. Дополнительные кадры HTTP и HTTPS в drop-routing показывают источник слева и кнопку загрузки справа в пределах панели."
+    }
+  }
+}

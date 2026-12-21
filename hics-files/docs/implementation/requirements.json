@@ -19385,9 +19385,20 @@
       "source": "docs/spec/13-interaction.md",
       "line": 657,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qa/drop-routing/probe.cpp",
+        "qa/drop-routing/run.sh",
+        "docs/implementation/DROP_ROUTING.md",
+        "crates/hics-fm-qt/src/model/mutations.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-062.json",
+        "script:drop-routing",
+        "gui:DROP_MOVE"
+      ]
     },
     {
       "id": "REQ-SEL-063",
@@ -19407,9 +19418,26 @@
       "source": "docs/spec/13-interaction.md",
       "line": 686,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qa/drop-routing/probe.cpp",
+        "qa/drop-routing/run.sh",
+        "docs/implementation/DROP_ROUTING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-064.json",
+        "script:drop-routing",
+        "gui:DROP_PLACE",
+        "gui:DROP_PATH",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_FALLBACK",
+        "gui:DROP_BUSY"
+      ]
     },
     {
       "id": "REQ-SEL-065",
@@ -19846,9 +19874,22 @@
       "source": "docs/spec/13-interaction.md",
       "line": 848,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qa/drop-routing/probe.cpp",
+        "qa/drop-routing/run.sh",
+        "docs/implementation/DROP_ROUTING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-089.json",
+        "script:drop-routing",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-SEL-090",
@@ -21381,9 +21422,21 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1546,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qa/drop-routing/probe.cpp",
+        "qa/drop-routing/run.sh",
+        "docs/implementation/DROP_ROUTING.md",
+        "qml/Hics/Files/FileDrop.qml",
+        "qml/Hics/Files/FileView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-987.json",
+        "script:drop-routing",
+        "gui:DROP_READONLY"
+      ]
     },
     {
       "id": "REQ-SEL-988",

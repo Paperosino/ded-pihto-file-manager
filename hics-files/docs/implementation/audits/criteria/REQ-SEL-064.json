@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-064",
+  "spec": "| REQ-SEL-064 | Эффект по умолчанию MUST быть `Move` в пределах одной ФС и `Copy` между ФС. | MUST |",
+  "build": "314f72c49bb745dabde3b848927da5f0c7914b95",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Сброс на свободную область одной и другой файловой системы",
+      "expected": "При разрешённом переносе одна ФС даёт Move, разные ФС дают Copy",
+      "observed": "Две разные st_dev. Проверены эффект до отпускания, байты назначения, отсутствие исходника после переноса и сохранность после копии",
+      "verdict": "PASS",
+      "probes": [
+        "script:drop-routing",
+        "gui:DROP_PLACE",
+        "gui:DROP_PATH",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_FALLBACK",
+        "gui:DROP_BUSY"
+      ],
+      "route": "Основное окно → представление каталога → Сброс на свободную область одной и другой файловой системы",
+      "check": "script:drop-routing + gui:DROP_PLACE + gui:DROP_PATH + gui:DROP_COPY + gui:DROP_MOVE + gui:DROP_FALLBACK + gui:DROP_BUSY"
+    }
+  ]
+}

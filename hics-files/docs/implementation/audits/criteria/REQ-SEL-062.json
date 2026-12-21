@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-062",
+  "spec": "| REQ-SEL-062 | Сброс на корзину MUST выполнять `Trash`, а не `Delete`, независимо от модификаторов. | MUST |",
+  "build": "314f72c49bb745dabde3b848927da5f0c7914b95",
+  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "criteria": [
+    {
+      "condition": "Перетащить файл на кнопку корзины без модификаторов, с Ctrl, Shift и Ctrl+Shift",
+      "expected": "При каждом варианте остаются файл в Trash/files и описание пути в Trash/info",
+      "observed": "Проверены байты файла, Path в .trashinfo и отсутствие источника в четырёх отдельных профилях",
+      "verdict": "PASS",
+      "probes": [
+        "script:drop-routing",
+        "gui:DROP_MOVE"
+      ],
+      "route": "Основное окно → представление каталога → Перетащить файл на кнопку корзины без модификаторов, с Ctrl, Shift и Ctrl+Shift",
+      "check": "script:drop-routing + gui:DROP_MOVE"
+    }
+  ]
+}
