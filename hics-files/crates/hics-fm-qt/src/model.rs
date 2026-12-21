@@ -1313,6 +1313,12 @@ fn describe_checked_trash_error(error: &VfsError) -> QString {
     }
 }
 
+/// Keep the stable code visible without interpolating backend-controlled strings.
+pub(crate) fn vfs_guidance(error: &VfsError) -> QString {
+    let ui = error.ui_error();
+    message("vfs_diagnostic", &[&message(ui.guidance, &[]).to_string(), ui.code])
+}
+
 /// Localized reason for a failed trash attempt (REQ-OPS-063, REQ-I18N-002).
 ///
 /// The backend returns a structured error; the sentence is chosen by code and translated
@@ -1333,9 +1339,9 @@ fn describe_trash_error(error: &VfsError) -> QString {
             Some(libc::EBUSY | libc::ETXTBSY) => message(codes::TRASH_BUSY, &[]),
             Some(libc::EACCES) => message(codes::TRASH_NO_ACCESS, &[]),
             Some(libc::EXDEV) => message(codes::TRASH_OTHER_FILESYSTEM, &[]),
-            _ => message(codes::TRASH_REFUSED, &[&source.to_string()]),
+            _ => vfs_guidance(error),
         },
-        other => message(codes::TRASH_REFUSED, &[&other.to_string()]),
+        other => vfs_guidance(other),
     }
 }
 

@@ -119,6 +119,9 @@ def probes(key, matrix, strict=True):
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
     names.update({
+        "REQ-OBS-292": ("script:vfs-guidance",),
+        "REQ-VFS-103": ("script:vfs-guidance",),
+        "REQ-ENG-040": ("script:vfs-guidance",),
         "REQ-OBS-291": ("script:cli-history",),
         "REQ-API-125": ("gui:FILE_MANAGER","script:cli-history"),
         "REQ-UX-009": ("script:ux009-network",),

@@ -3515,6 +3515,114 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉĥéĉķ ţĥé šóúŕĉé. %1··········</translation>
         </message>
         <message>
+            <source>Storage unavailable. Check the connection and sign in again.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóŕáĝé úńáṽáíĺáƀĺé. Ĉĥéĉķ ţĥé ĉóńńéĉţíóń áńđ šíĝń íń áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>Protocol error. Check the server address and connection settings.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóţóĉóĺ éŕŕóŕ. Ĉĥéĉķ ţĥé šéŕṽéŕ áđđŕéšš áńđ ĉóńńéĉţíóń šéţţíńĝš.······················</translation>
+        </message>
+        <message>
+            <source>Item not found. Refresh the folder and check the path.</source>
+            <translation>Ĥíĉš Fíĺéš: Íţém ńóţ ƒóúńđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ ĉĥéĉķ ţĥé ṕáţĥ.··················</translation>
+        </message>
+        <message>
+            <source>Changes are blocked. Ask the owner to check the immutable flag.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝéš áŕé ƀĺóĉķéđ. Ášķ ţĥé óŵńéŕ ţó ĉĥéĉķ ţĥé ímmúţáƀĺé ƒĺáĝ.······················</translation>
+        </message>
+        <message>
+            <source>Only appending is allowed. Choose a different file.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý áṕṕéńđíńĝ íš áĺĺóŵéđ. Ĉĥóóšé á đíƒƒéŕéńţ ƒíĺé.·················</translation>
+        </message>
+        <message>
+            <source>Access denied. Check the file and folder permissions.</source>
+            <translation>Ĥíĉš Fíĺéš: Áĉĉéšš đéńíéđ. Ĉĥéĉķ ţĥé ƒíĺé áńđ ƒóĺđéŕ ṕéŕmíššíóńš.··················</translation>
+        </message>
+        <message>
+            <source>Operation unavailable. Choose another storage location.</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéŕáţíóń úńáṽáíĺáƀĺé. Ĉĥóóšé áńóţĥéŕ šţóŕáĝé ĺóĉáţíóń.···················</translation>
+        </message>
+        <message>
+            <source>Input/output error. Check the device and the operation report.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṕúţ/óúţṕúţ éŕŕóŕ. Ĉĥéĉķ ţĥé đéṽíĉé áńđ ţĥé óṕéŕáţíóń ŕéṕóŕţ.·····················</translation>
+        </message>
+        <message>
+            <source>The item was published. Check both locations before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé íţém ŵáš ṕúƀĺíšĥéđ. Ĉĥéĉķ ƀóţĥ ĺóĉáţíóńš ƀéƒóŕé ŕéţŕýíńĝ.·····················</translation>
+        </message>
+        <message>
+            <source>Source changed. Refresh the folder and select the item again.</source>
+            <translation>Ĥíĉš Fíĺéš: Šóúŕĉé ĉĥáńĝéđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ šéĺéĉţ ţĥé íţém áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>Destination changed. Inspect the current version before continuing.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń ĉĥáńĝéđ. Íńšṕéĉţ ţĥé ĉúŕŕéńţ ṽéŕšíóń ƀéƒóŕé ĉóńţíńúíńĝ.·······················</translation>
+        </message>
+        <message>
+            <source>Destination inside source. Choose a folder outside the source.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéšţíńáţíóń íńšíđé šóúŕĉé. Ĉĥóóšé á ƒóĺđéŕ óúţšíđé ţĥé šóúŕĉé.·····················</translation>
+        </message>
+        <message>
+            <source>Cancelled. Check completed items in the report.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺéđ. Ĉĥéĉķ ĉómṕĺéţéđ íţémš íń ţĥé ŕéṕóŕţ.················</translation>
+        </message>
+        <message>
+            <source>Time limit reached. Check the connection and the operation status.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţímé ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķ ţĥé ĉóńńéĉţíóń áńđ ţĥé óṕéŕáţíóń šţáţúš.·······················</translation>
+        </message>
+        <message>
+            <source>Background task interrupted. Check the operation status before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓáĉķĝŕóúńđ ţášķ íńţéŕŕúṕţéđ. Ĉĥéĉķ ţĥé óṕéŕáţíóń šţáţúš ƀéƒóŕé ŕéţŕýíńĝ.·························</translation>
+        </message>
+        <message>
+            <source>Unsupported version. Check the system requirements.</source>
+            <translation>Ĥíĉš Fíĺéš: Úńšúṕṕóŕţéđ ṽéŕšíóń. Ĉĥéĉķ ţĥé šýšţém ŕéqúíŕéméńţš.·················</translation>
+        </message>
+        <message>
+            <source>Invalid input. Check the name and path.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ íńṕúţ. Ĉĥéĉķ ţĥé ńámé áńđ ṕáţĥ.·············</translation>
+        </message>
+        <message>
+            <source>No space left. Free space or choose another volume.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó šṕáĉé ĺéƒţ. Ƒŕéé šṕáĉé óŕ ĉĥóóšé áńóţĥéŕ ṽóĺúmé.·················</translation>
+        </message>
+        <message>
+            <source>Storage quota exceeded. Free space within your quota or request an increase.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóŕáĝé qúóţá éẋĉééđéđ. Ƒŕéé šṕáĉé ŵíţĥíń ýóúŕ qúóţá óŕ ŕéqúéšţ áń íńĉŕéášé.··························</translation>
+        </message>
+        <message>
+            <source>Read-only storage. Choose a writable volume.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđ-óńĺý šţóŕáĝé. Ĉĥóóšé á ŵŕíţáƀĺé ṽóĺúmé.···············</translation>
+        </message>
+        <message>
+            <source>Item busy. Close applications using it before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Íţém ƀúšý. Ĉĺóšé áṕṕĺíĉáţíóńš úšíńĝ íţ ƀéƒóŕé ŕéţŕýíńĝ.···················</translation>
+        </message>
+        <message>
+            <source>Too many symbolic links. Check the link chain.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţóó máńý šýmƀóĺíĉ ĺíńķš. Ĉĥéĉķ ţĥé ĺíńķ ĉĥáíń.················</translation>
+        </message>
+        <message>
+            <source>Name or path too long. Shorten it or choose a closer folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé óŕ ṕáţĥ ţóó ĺóńĝ. Šĥóŕţéń íţ óŕ ĉĥóóšé á ĉĺóšéŕ ƒóĺđéŕ.·····················</translation>
+        </message>
+        <message>
+            <source>Part of the path is not a folder. Check the parent path.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕáŕţ óƒ ţĥé ṕáţĥ íš ńóţ á ƒóĺđéŕ. Ĉĥéĉķ ţĥé ṕáŕéńţ ṕáţĥ.···················</translation>
+        </message>
+        <message>
+            <source>A file was expected. Select a file instead of a folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ƒíĺé ŵáš éẋṕéĉţéđ. Šéĺéĉţ á ƒíĺé íńšţéáđ óƒ á ƒóĺđéŕ.···················</translation>
+        </message>
+        <message>
+            <source>File size limit reached. Check the volume and process limits.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé šížé ĺímíţ ŕéáĉĥéđ. Ĉĥéĉķ ţĥé ṽóĺúmé áńđ ṕŕóĉéšš ĺímíţš.·····················</translation>
+        </message>
+        <message>
+            <source>Name already taken. Check the existing item or choose a new name.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé áĺŕéáđý ţáķéń. Ĉĥéĉķ ţĥé éẋíšţíńĝ íţém óŕ ĉĥóóšé á ńéŵ ńámé.······················</translation>
+        </message>
+        <message>
             <source>Could not complete the copy. %1</source>
             <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉómṕĺéţé ţĥé ĉóṕý. %1··········</translation>

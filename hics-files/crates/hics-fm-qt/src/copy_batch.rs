@@ -1090,6 +1090,7 @@ pub(super) fn error_message(error: &OperationError) -> String {
         },
         OperationError::Backend(VfsError::SourceChanged { .. }) => copy_text("copy_changed", &[]),
         OperationError::Backend(VfsError::Cancelled) => copy_text("copy_cancelled", &[]),
+        OperationError::Backend(reason) => crate::model::vfs_guidance(reason).to_string(),
         _ => copy_text("copy_operation_failed", &[&error.to_string()]),
     }
 }

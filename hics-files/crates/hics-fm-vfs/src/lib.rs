@@ -17,6 +17,8 @@ pub type StatGroup =
     Pin<Box<dyn Future<Output = Result<Vec<Result<StatxLike, VfsError>>, VfsError>> + Send + Sync>>;
 /// Kernel-unique mount identity for file observations, distinct from mountinfo row IDs.
 pub const UNIQUE_MOUNT_MASK: u32 = linux_raw_sys::general::STATX_MNT_ID_UNIQUE;
+mod diagnostics;
+pub use diagnostics::UiError;
 mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
 pub mod blocking;

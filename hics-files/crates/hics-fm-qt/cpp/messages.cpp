@@ -315,6 +315,35 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_address_failed")) return tr("Could not construct the destination address. %1").arg(arguments);
     //: %1 is the diagnostic returned by the operation.
     if (key == QLatin1String("copy_source_failed")) return tr("Could not check the source. %1").arg(arguments);
+    if (key == QLatin1String("vfs_diagnostic"))
+        return parts.value(0) + QStringLiteral(" [") + parts.value(1) + QLatin1Char(']');
+    if (key == QLatin1String("vfs.backend_unavailable")) return tr("Storage unavailable. Check the connection and sign in again.");
+    if (key == QLatin1String("vfs.protocol")) return tr("Protocol error. Check the server address and connection settings.");
+    if (key == QLatin1String("vfs.not_found")) return tr("Item not found. Refresh the folder and check the path.");
+    if (key == QLatin1String("vfs.immutable")) return tr("Changes are blocked. Ask the owner to check the immutable flag.");
+    if (key == QLatin1String("vfs.append_only")) return tr("Only appending is allowed. Choose a different file.");
+    if (key == QLatin1String("vfs.permission_denied")) return tr("Access denied. Check the file and folder permissions.");
+    if (key == QLatin1String("vfs.unsupported")) return tr("Operation unavailable. Choose another storage location.");
+    if (key == QLatin1String("vfs.io")) return tr("Input/output error. Check the device and the operation report.");
+    if (key == QLatin1String("vfs.published")) return tr("The item was published. Check both locations before retrying.");
+    if (key == QLatin1String("vfs.source_changed")) return tr("Source changed. Refresh the folder and select the item again.");
+    if (key == QLatin1String("vfs.destination_changed")) return tr("Destination changed. Inspect the current version before continuing.");
+    if (key == QLatin1String("vfs.destination_inside_source")) return tr("Destination inside source. Choose a folder outside the source.");
+    if (key == QLatin1String("vfs.cancelled")) return tr("Cancelled. Check completed items in the report.");
+    if (key == QLatin1String("vfs.timeout")) return tr("Time limit reached. Check the connection and the operation status.");
+    if (key == QLatin1String("vfs.worker")) return tr("Background task interrupted. Check the operation status before retrying.");
+    if (key == QLatin1String("vfs.unsupported_release")) return tr("Unsupported version. Check the system requirements.");
+    if (key == QLatin1String("vfs.invalid_input")) return tr("Invalid input. Check the name and path.");
+    if (key == QLatin1String("vfs.ENOSPC")) return tr("No space left. Free space or choose another volume.");
+    if (key == QLatin1String("vfs.EDQUOT")) return tr("Storage quota exceeded. Free space within your quota or request an increase.");
+    if (key == QLatin1String("vfs.EROFS")) return tr("Read-only storage. Choose a writable volume.");
+    if (key == QLatin1String("vfs.EBUSY")) return tr("Item busy. Close applications using it before retrying.");
+    if (key == QLatin1String("vfs.ELOOP")) return tr("Too many symbolic links. Check the link chain.");
+    if (key == QLatin1String("vfs.ENAMETOOLONG")) return tr("Name or path too long. Shorten it or choose a closer folder.");
+    if (key == QLatin1String("vfs.ENOTDIR")) return tr("Part of the path is not a folder. Check the parent path.");
+    if (key == QLatin1String("vfs.EISDIR")) return tr("A file was expected. Select a file instead of a folder.");
+    if (key == QLatin1String("vfs.EFBIG")) return tr("File size limit reached. Check the volume and process limits.");
+    if (key == QLatin1String("vfs.EEXIST")) return tr("Name already taken. Check the existing item or choose a new name.");
     //: %1 is the diagnostic returned by the operation.
     if (key == QLatin1String("copy_operation_failed")) return tr("Could not complete the copy. %1").arg(arguments);
     if (key == QLatin1String("properties_gone")) return tr("The item no longer exists. Refresh the folder.");

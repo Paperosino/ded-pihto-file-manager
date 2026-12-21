@@ -3515,6 +3515,114 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Не удалось проверить источник. %1</translation>
         </message>
         <message>
+            <source>Storage unavailable. Check the connection and sign in again.</source>
+            <translation>Хранилище недоступно. Проверьте подключение и войдите снова.</translation>
+        </message>
+        <message>
+            <source>Protocol error. Check the server address and connection settings.</source>
+            <translation>Ошибка протокола. Проверьте адрес сервера и параметры подключения.</translation>
+        </message>
+        <message>
+            <source>Item not found. Refresh the folder and check the path.</source>
+            <translation>Объект не найден. Обновите папку и проверьте путь.</translation>
+        </message>
+        <message>
+            <source>Changes are blocked. Ask the owner to check the immutable flag.</source>
+            <translation>Изменения запрещены. Попросите владельца проверить флаг immutable.</translation>
+        </message>
+        <message>
+            <source>Only appending is allowed. Choose a different file.</source>
+            <translation>Разрешено только дописывание. Выберите другой файл.</translation>
+        </message>
+        <message>
+            <source>Access denied. Check the file and folder permissions.</source>
+            <translation>Доступ запрещён. Проверьте права на файл и папку.</translation>
+        </message>
+        <message>
+            <source>Operation unavailable. Choose another storage location.</source>
+            <translation>Операция недоступна. Выберите другое хранилище.</translation>
+        </message>
+        <message>
+            <source>Input/output error. Check the device and the operation report.</source>
+            <translation>Ошибка ввода-вывода. Проверьте устройство и отчёт об операции.</translation>
+        </message>
+        <message>
+            <source>The item was published. Check both locations before retrying.</source>
+            <translation>Объект уже опубликован. Перед повтором проверьте оба расположения.</translation>
+        </message>
+        <message>
+            <source>Source changed. Refresh the folder and select the item again.</source>
+            <translation>Источник изменился. Обновите папку и выберите объект заново.</translation>
+        </message>
+        <message>
+            <source>Destination changed. Inspect the current version before continuing.</source>
+            <translation>Назначение изменилось. Перед продолжением проверьте текущую версию.</translation>
+        </message>
+        <message>
+            <source>Destination inside source. Choose a folder outside the source.</source>
+            <translation>Назначение внутри источника. Выберите папку за его пределами.</translation>
+        </message>
+        <message>
+            <source>Cancelled. Check completed items in the report.</source>
+            <translation>Отменено. Проверьте завершённые действия в отчёте.</translation>
+        </message>
+        <message>
+            <source>Time limit reached. Check the connection and the operation status.</source>
+            <translation>Время ожидания истекло. Проверьте подключение и состояние операции.</translation>
+        </message>
+        <message>
+            <source>Background task interrupted. Check the operation status before retrying.</source>
+            <translation>Фоновая задача прервана. Перед повтором проверьте состояние операции.</translation>
+        </message>
+        <message>
+            <source>Unsupported version. Check the system requirements.</source>
+            <translation>Версия не поддерживается. Проверьте системные требования.</translation>
+        </message>
+        <message>
+            <source>Invalid input. Check the name and path.</source>
+            <translation>Некорректные данные. Проверьте имя и путь.</translation>
+        </message>
+        <message>
+            <source>No space left. Free space or choose another volume.</source>
+            <translation>Недостаточно места. Освободите место или выберите другой том.</translation>
+        </message>
+        <message>
+            <source>Storage quota exceeded. Free space within your quota or request an increase.</source>
+            <translation>Квота исчерпана. Освободите место в пределах квоты или запросите её увеличение.</translation>
+        </message>
+        <message>
+            <source>Read-only storage. Choose a writable volume.</source>
+            <translation>Хранилище доступно только для чтения. Выберите том с правом записи.</translation>
+        </message>
+        <message>
+            <source>Item busy. Close applications using it before retrying.</source>
+            <translation>Объект занят. Перед повтором закройте использующие его приложения.</translation>
+        </message>
+        <message>
+            <source>Too many symbolic links. Check the link chain.</source>
+            <translation>Слишком много символических ссылок. Проверьте цепочку ссылок.</translation>
+        </message>
+        <message>
+            <source>Name or path too long. Shorten it or choose a closer folder.</source>
+            <translation>Слишком длинное имя или путь. Сократите имя или выберите папку ближе к корню.</translation>
+        </message>
+        <message>
+            <source>Part of the path is not a folder. Check the parent path.</source>
+            <translation>Часть пути не является папкой. Проверьте родительский путь.</translation>
+        </message>
+        <message>
+            <source>A file was expected. Select a file instead of a folder.</source>
+            <translation>Ожидался файл. Выберите файл вместо папки.</translation>
+        </message>
+        <message>
+            <source>File size limit reached. Check the volume and process limits.</source>
+            <translation>Достигнут предел размера файла. Проверьте ограничения тома и процесса.</translation>
+        </message>
+        <message>
+            <source>Name already taken. Check the existing item or choose a new name.</source>
+            <translation>Имя занято. Проверьте существующий объект или выберите другое имя.</translation>
+        </message>
+        <message>
             <source>Could not complete the copy. %1</source>
             <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Не удалось завершить копирование. %1</translation>

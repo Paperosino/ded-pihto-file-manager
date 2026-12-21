@@ -3483,6 +3483,114 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Could not check the source. %1</translation>
         </message>
         <message>
+            <source>Storage unavailable. Check the connection and sign in again.</source>
+            <translation>Storage unavailable. Check the connection and sign in again.</translation>
+        </message>
+        <message>
+            <source>Protocol error. Check the server address and connection settings.</source>
+            <translation>Protocol error. Check the server address and connection settings.</translation>
+        </message>
+        <message>
+            <source>Item not found. Refresh the folder and check the path.</source>
+            <translation>Item not found. Refresh the folder and check the path.</translation>
+        </message>
+        <message>
+            <source>Changes are blocked. Ask the owner to check the immutable flag.</source>
+            <translation>Changes are blocked. Ask the owner to check the immutable flag.</translation>
+        </message>
+        <message>
+            <source>Only appending is allowed. Choose a different file.</source>
+            <translation>Only appending is allowed. Choose a different file.</translation>
+        </message>
+        <message>
+            <source>Access denied. Check the file and folder permissions.</source>
+            <translation>Access denied. Check the file and folder permissions.</translation>
+        </message>
+        <message>
+            <source>Operation unavailable. Choose another storage location.</source>
+            <translation>Operation unavailable. Choose another storage location.</translation>
+        </message>
+        <message>
+            <source>Input/output error. Check the device and the operation report.</source>
+            <translation>Input/output error. Check the device and the operation report.</translation>
+        </message>
+        <message>
+            <source>The item was published. Check both locations before retrying.</source>
+            <translation>The item was published. Check both locations before retrying.</translation>
+        </message>
+        <message>
+            <source>Source changed. Refresh the folder and select the item again.</source>
+            <translation>Source changed. Refresh the folder and select the item again.</translation>
+        </message>
+        <message>
+            <source>Destination changed. Inspect the current version before continuing.</source>
+            <translation>Destination changed. Inspect the current version before continuing.</translation>
+        </message>
+        <message>
+            <source>Destination inside source. Choose a folder outside the source.</source>
+            <translation>Destination inside source. Choose a folder outside the source.</translation>
+        </message>
+        <message>
+            <source>Cancelled. Check completed items in the report.</source>
+            <translation>Cancelled. Check completed items in the report.</translation>
+        </message>
+        <message>
+            <source>Time limit reached. Check the connection and the operation status.</source>
+            <translation>Time limit reached. Check the connection and the operation status.</translation>
+        </message>
+        <message>
+            <source>Background task interrupted. Check the operation status before retrying.</source>
+            <translation>Background task interrupted. Check the operation status before retrying.</translation>
+        </message>
+        <message>
+            <source>Unsupported version. Check the system requirements.</source>
+            <translation>Unsupported version. Check the system requirements.</translation>
+        </message>
+        <message>
+            <source>Invalid input. Check the name and path.</source>
+            <translation>Invalid input. Check the name and path.</translation>
+        </message>
+        <message>
+            <source>No space left. Free space or choose another volume.</source>
+            <translation>No space left. Free space or choose another volume.</translation>
+        </message>
+        <message>
+            <source>Storage quota exceeded. Free space within your quota or request an increase.</source>
+            <translation>Storage quota exceeded. Free space within your quota or request an increase.</translation>
+        </message>
+        <message>
+            <source>Read-only storage. Choose a writable volume.</source>
+            <translation>Read-only storage. Choose a writable volume.</translation>
+        </message>
+        <message>
+            <source>Item busy. Close applications using it before retrying.</source>
+            <translation>Item busy. Close applications using it before retrying.</translation>
+        </message>
+        <message>
+            <source>Too many symbolic links. Check the link chain.</source>
+            <translation>Too many symbolic links. Check the link chain.</translation>
+        </message>
+        <message>
+            <source>Name or path too long. Shorten it or choose a closer folder.</source>
+            <translation>Name or path too long. Shorten it or choose a closer folder.</translation>
+        </message>
+        <message>
+            <source>Part of the path is not a folder. Check the parent path.</source>
+            <translation>Part of the path is not a folder. Check the parent path.</translation>
+        </message>
+        <message>
+            <source>A file was expected. Select a file instead of a folder.</source>
+            <translation>A file was expected. Select a file instead of a folder.</translation>
+        </message>
+        <message>
+            <source>File size limit reached. Check the volume and process limits.</source>
+            <translation>File size limit reached. Check the volume and process limits.</translation>
+        </message>
+        <message>
+            <source>Name already taken. Check the existing item or choose a new name.</source>
+            <translation>Name already taken. Check the existing item or choose a new name.</translation>
+        </message>
+        <message>
             <source>Could not complete the copy. %1</source>
             <extracomment>%1 is the diagnostic returned by the operation.</extracomment>
             <translation>Could not complete the copy. %1</translation>
