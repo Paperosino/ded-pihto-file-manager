@@ -1,0 +1,126 @@
+{
+  "id": "REQ-THM-078",
+  "schema": 2,
+  "sources": "3f8f849b452529e346d2038f8931f0b3a2147ed8fb798b0eae813e46419cbb35",
+  "requirement": "a0bfa154910698a0e17fb14203ddfd9a3e00948825cbbddc4529e481e5abb63b",
+  "matrix": "e43894a078d1c670636bcfe066470f63265ef19fdcde39f32a88aeab55236d77",
+  "spec": "6db6924c0e63d33abe197d7ee3cae81ace61265e5ec2ef1b2cca2bdc491e3389",
+  "status": "PASS",
+  "mode": "development",
+  "base": "844bbb25951d51fe36a69776b8a43f68587b25f7",
+  "binary": "7af746f05ee1d8d48e91be0539b7bcb2649b19be5d60a9f3bc795a3e9af15687",
+  "cli": "c03007e4722508a9971d160da1ee0055db8eaa15c6cdb2d0d003cfb0a6a76724",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "760d844d8eb521b5aaec7f1f49784e8942b678c3719ad327b1fd420b29201aa9"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "77a543f0c15a15f5038f98696439d9310ddf49fdaa0e2cd5c33ce2364820e8cb",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ba3ecc81b016450a351b7cd792eb5a35403a5df5857bebdddc531b943e73db96",
+      "cacheKey": "8467dc5cc44d1ae5fcbd418ffc5879a0952a3a9dfea335db005b5c634a469fb5",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7c62b60bc331b0c5aeaf81d40dc17c094e7aa6c9eb2053a52fbe75fd9a1f7b58",
+      "cacheKey": "6ebc5ec5cba75a160ffb1f68f655445beceaf8c67f11b8cd56c8d71dea512cb7",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f9912c26f746f349490908e74ecdb0a9e0814136ad48a28a8a8572790592142",
+      "cacheKey": "55ed565c3ed4c5d39a1595ee9e7d0f6baadb56b758a295c5f2ee75e173014a38",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4f497af564b9bf9d1e48131a0319fc5094c402a656e2407b45757f89e1aedd2d",
+      "cacheKey": "dfb8a6162b84be48e1e9c3b0d5f70770565acc79f6d9804f23bf67a1ade71f11",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3ec35b9fbc237dde027585c684442c830dc7447135889a90f6f2b949b852ad12",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "692efcc66c9f5fea087a8c89fa766a17f131fd7333f60781dc2481d21a586e45",
+      "cacheKey": "8bd27df912f6d0a7127985f24ee396741440b03047b4b020b3e4e37cf7e74627",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a7e6aa11176365cd90c2c7db897b65a296e7f00a6114884e36ae68ab151813cc",
+      "cacheKey": "d584a75492e0267352a5b0f67c99a5c2ec2562afb4d02d8eedd637df83ab6cc7",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bc6402c0b7814aa5a5344b6d8d8e3f65637e599940742ee9f65dc8274731c196",
+      "cacheKey": "b252b6ddbcc59623f6d4439d30a35bd021bcc372d00e9866082307fb4001c4e7",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7aa6ba1f583e69969c86052b34561fef84af881101c99aced35978c7fddeb020"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff3f8ede3c5a0633f115193c637620362ac6f2bbc4d18679d59d664db3dd73f2"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "71c53f730b9949012a6979cd6c769ad4272e995cb26f4706f77a71b534f8c5ef"
+    },
+    "normal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "67cc2a442faac5e719a7e0b6d783ecf1c21b6eadb7e3e73415315cec26965836"
+    },
+    "reduced": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "88ba72e11ec12e29aef45e5cdfbe6483297c0b87be74a2fd167419ce9a1619c0"
+    }
+  },
+  "frames": {
+    "QUICKVIEW": {
+      "path": "QUICKVIEW/frames/2743422-15.png",
+      "png": "14e7d9f3d1bdac9ec0782d68435f59bf5aba07c54202cae0e348f96a7724505c",
+      "observation": "После выхода выделен file2.txt. На дополнительном кадре preview-image.png кнопки слайд-шоу и закрытия внутри нижней панели, красный растр не перекрывает URI."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2743488-5.png",
+      "png": "94a86e3277a464e50fdc7022462eb04558429247dbf2a156ebd7c07efd3cb893",
+      "observation": "В сетке видны три элемента, рамка file2.txt и подписи не пересекаются. Индикатор размера значков выше строки состояния."
+    }
+  }
+}

@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 21 декабря 2026
 
+[Миниатюры и просмотр](sessions/20261221T020615Z.md) — a5e1d3c4. Принято десять THM. В реестре 1364 met, 2 partial, 512 unassessed. [Декодирование и тесты](PREVIEW_RASTER.md).
+
 [Профили клавиш](sessions/20261221T014201Z.md) — 9e87cb2d. Принято десять KBD. В реестре 1354 met, 2 partial, 522 unassessed. [Область действия](KEYBOARD_PROFILES.md).
 
 [Выдача поиска](sessions/20261221T012412Z.md) — 0902dd78. Принято десять SEARCH. В реестре 1344 met, 2 partial, 532 unassessed. [Маршруты и проверки](SEARCH_RESULTS.md).

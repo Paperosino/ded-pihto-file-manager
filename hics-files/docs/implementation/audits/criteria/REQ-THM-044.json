@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-THM-044",
+  "spec": "| REQ-THM-044 | Текст MUST читать не более 64 КиБ и рендерить не более 40 строк. | MUST | Тест с файлом 500 МиБ; время ≤ 200 мс. |",
+  "build": "a5e1d3c4f8529c307732d152513fab689e19c55a",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Ограничение текста",
+      "expected": "64 КиБ и не более 40 строк за 200 мс",
+      "observed": "Помощник вернул ровно 40 строк с флагом усечения для разреженного файла 500 МиБ.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:QUICKVIEW",
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::tests::large_text_preview_is_bounded_and_fast"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:QUICKVIEW + script:preview-raster + rust:hics-fm-qt:preview::tests::large_text_preview_is_bounded_and_fast"
+    }
+  ]
+}

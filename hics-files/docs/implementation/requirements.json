@@ -23302,9 +23302,19 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 572,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/png_rows.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-027.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "script:preview-raster"
+      ]
     },
     {
       "id": "REQ-THM-028",
@@ -23372,18 +23382,38 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 867,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/png_rows.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-033.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "script:preview-raster"
+      ]
     },
     {
       "id": "REQ-THM-034",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 868,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/png_rows.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-034.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "script:preview-raster"
+      ]
     },
     {
       "id": "REQ-THM-035",
@@ -23490,9 +23520,20 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 878,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/png_rows.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-044.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:QUICKVIEW",
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::tests::large_text_preview_is_bounded_and_fast"
+      ]
     },
     {
       "id": "REQ-THM-045",
@@ -23624,9 +23665,20 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1133,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/preview.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-055.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::tests::isolation_header_is_bounded_and_rejects_invented_levels"
+      ]
     },
     {
       "id": "REQ-THM-056",
@@ -23695,9 +23747,19 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1219,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/Motion.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-062.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "motion"
+      ]
     },
     {
       "id": "REQ-THM-063",
@@ -23797,9 +23859,17 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1453,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-072.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:QUICKVIEW"
+      ]
     },
     {
       "id": "REQ-THM-073",
@@ -23865,9 +23935,17 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1459,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-078.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:QUICKVIEW"
+      ]
     },
     {
       "id": "REQ-THM-079",
@@ -23945,9 +24023,19 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1533,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-086.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "rust:hics-fm-vfs:mounts::tests::remote_thumbnail_policy"
+      ]
     },
     {
       "id": "REQ-THM-087",
@@ -24007,9 +24095,19 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1584,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/PREVIEW_RASTER.md",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/png_rows.h"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-092.json",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/test-preview-raster.py",
+        "gui:GALLERY",
+        "script:preview-raster"
+      ]
     },
     {
       "id": "REQ-THM-093",

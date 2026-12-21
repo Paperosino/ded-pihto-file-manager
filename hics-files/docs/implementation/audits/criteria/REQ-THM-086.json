@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-THM-086",
+  "spec": "| REQ-THM-086 | На сетевых ФС по умолчанию миниатюры MUST NOT генерироваться. | SHOULD | Тест с `sshfs`-монтированием. |",
+  "build": "a5e1d3c4f8529c307732d152513fab689e19c55a",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Автоматические запросы на сетевых томах",
+      "expected": "Запрещены до открытия источника, вложенный локальный том доступен",
+      "observed": "Реальная классификация синтетических mountinfo для sshfs, GVfs, NFS4 и CIFS. Проверены локальное перекрытие и отсутствие карты.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-vfs:mounts::tests::remote_thumbnail_policy"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-vfs:mounts::tests::remote_thumbnail_policy"
+    }
+  ]
+}

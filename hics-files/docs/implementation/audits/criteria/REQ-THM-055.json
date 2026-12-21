@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-THM-055",
+  "spec": "| REQ-THM-055 | Уровень изоляции MUST быть виден в диагностике (`bwrap+seccomp+landlock`, `seccomp+landlock`, `none`). | MUST | `hics-fm --diagnose` в трёх конфигурациях. |",
+  "build": "a5e1d3c4f8529c307732d152513fab689e19c55a",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Диагностика изоляции",
+      "expected": "Отчёт запускает самопроверку и показывает фактические механизмы",
+      "observed": "--diagnose показал bwrap+seccomp+landlock. Разбор уровня без bwrap и отказ на неизвестное значение проверяются отдельно.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "script:preview-raster",
+        "rust:hics-fm-qt:preview::tests::isolation_header_is_bounded_and_rejects_invented_levels"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + script:preview-raster + rust:hics-fm-qt:preview::tests::isolation_header_is_bounded_and_rejects_invented_levels"
+    }
+  ]
+}
