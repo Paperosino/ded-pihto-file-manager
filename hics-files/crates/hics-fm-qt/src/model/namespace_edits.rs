@@ -24,7 +24,7 @@ impl qobject::FolderModel {
         let Some(parent) = self.rust().uri.clone() else {
             return false;
         };
-        let Ok(source) = child_uri(&parent, &entry.name) else {
+        let Ok(source) = entry.resolve_uri(&parent) else {
             return false;
         };
         let display = QString::from(entry.name.edit_text().as_ref());
@@ -447,7 +447,7 @@ impl qobject::FolderModel {
                 entry.name.as_bytes() == pending.name.as_bytes()
                     && publication_entry_matches(
                         &pending.target,
-                        child_uri(&pending.parent, &entry.name).ok().as_ref(),
+                        entry.resolve_uri(&pending.parent).ok().as_ref(),
                         pending.identity,
                         entry.local_identity,
                     )

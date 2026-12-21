@@ -351,7 +351,12 @@ impl VfsBackend for ArchiveBackend {
                 } else {
                     EntryKind::File
                 };
+                let target = archive
+                    .address
+                    .child_uri(&entry.name)
+                    .map_err(|error| map_error(error, &uri, "list"))?;
                 let mut child = DirEntry::new(EntryId(next_id), entry.name, kind);
+                child.uri_override = Some(target);
                 child.size = entry.size;
                 child.archive_truncated = entry.truncated;
                 let legacy = matches!(entry.encoding, "IBM866" | "windows-1251");
@@ -716,6 +721,8 @@ mod tests {
             let batch = batch?;
             complete = batch.complete;
             for entry in batch.entries {
+                let expected = format!("{}{}", uri.as_str(), entry.name.display_one_line());
+                assert_eq!(entry.resolve_uri(&uri)?.as_str(), expected);
                 names.push(entry.name.as_bytes().to_vec());
             }
         }

@@ -346,10 +346,9 @@ impl qobject::FolderModel {
                                 if let Some(identity) = strong_identity(previous)
                                     .filter(|identity| Some(*identity) == strong_identity(entry))
                                 {
-                                    if let (Ok(from), Ok(to)) = (
-                                        child_uri(parent, &previous.name),
-                                        child_uri(parent, &entry.name),
-                                    ) {
+                                    if let (Ok(from), Ok(to)) =
+                                        (previous.resolve_uri(parent), entry.resolve_uri(parent))
+                                    {
                                         selection.rename_receipt(
                                             from.as_str(),
                                             to.as_str(),

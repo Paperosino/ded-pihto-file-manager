@@ -20,8 +20,8 @@ pub(super) async fn list_tree_children(
             context.copy_step().await?;
             let batch = batch?;
             for entry in batch.entries {
-                let child = child_uri(uri, &entry.name)
-                    .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                let child =
+                    entry.resolve_uri(uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
                 bytes_used += child.as_str().len();
                 if rows.len() >= 100_000 || bytes_used > 16 * 1024 * 1024 {
                     return Err(VfsError::InvalidInput("tree listing budget exceeded".into()));
@@ -106,6 +106,7 @@ pub(crate) async fn collect(
     };
     let _visible = mounts::Foreground::start(id);
     let mut child = context.child();
+    child.first_byte = std::time::Duration::from_secs(8);
     let now = std::time::Instant::now();
     let limit = now + std::time::Duration::from_secs(30);
     let end = child.deadline.map_or(limit, |deadline| deadline.min(limit));
@@ -213,7 +214,7 @@ async fn collect_once(
             }
             for entry in &entries {
                 context.check()?;
-                child_uri(&uri, &entry.name).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                entry.resolve_uri(&uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
             }
             Default::default()
         } else {

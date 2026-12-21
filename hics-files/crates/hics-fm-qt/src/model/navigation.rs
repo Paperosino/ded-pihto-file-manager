@@ -525,7 +525,7 @@ impl qobject::FolderModel {
     pub fn row_uri(&self, row: i32) -> QString {
         let uri = self
             .entry_at_row(row)
-            .and_then(|entry| child_uri(self.rust().uri.as_ref()?, &entry.name).ok());
+            .and_then(|entry| entry.resolve_uri(self.rust().uri.as_ref()?).ok());
         QString::from(&uri.map(|uri| uri.to_string()).unwrap_or_default())
     }
     pub fn selected_uris_json(&self) -> QString {
@@ -548,7 +548,7 @@ impl qobject::FolderModel {
             let Some(entry) = self.entry_at_row(row) else {
                 return QString::default();
             };
-            let Ok(uri) = child_uri(parent, &entry.name) else {
+            let Ok(uri) = entry.resolve_uri(parent) else {
                 return QString::default();
             };
             bytes += uri.as_str().len() + 4;
@@ -579,7 +579,7 @@ impl qobject::FolderModel {
             let Some(entry) = self.entry_at_row(row) else {
                 return QString::default();
             };
-            let Ok(uri) = child_uri(parent, &entry.name) else {
+            let Ok(uri) = entry.resolve_uri(parent) else {
                 return QString::default();
             };
             bytes += uri.as_str().len();
@@ -613,7 +613,7 @@ impl qobject::FolderModel {
             let Some(entry) = self.entry_at_row(row) else {
                 return QString::default();
             };
-            let Ok(uri) = child_uri(parent, &entry.name) else {
+            let Ok(uri) = entry.resolve_uri(parent) else {
                 return QString::default();
             };
             bytes += uri.as_str().len();

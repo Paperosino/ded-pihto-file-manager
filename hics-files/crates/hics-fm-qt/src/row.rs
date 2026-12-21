@@ -25,7 +25,7 @@ pub(crate) struct CachedMime {
 }
 pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<String, CachedMime>>;
 pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Option<String> {
-    let key = child_uri(uri, &entry.name).ok()?;
+    let key = entry.resolve_uri(uri).ok()?;
     mimes
         .read()
         .ok()?
@@ -69,7 +69,7 @@ pub(crate) fn sniff_entry(
     let Some(expected) = entry.local_identity else { return Ok(generic()) };
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(50);
     let child =
-        child_uri(uri, &entry.name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        entry.resolve_uri(uri).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
     let Ok(mut file) = std::fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC)
@@ -180,8 +180,8 @@ pub(crate) fn collect_mimes(
                 )
             })
             .clone();
-        let uri = child_uri(uri, &entry.name)
-            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        let uri =
+            entry.resolve_uri(uri).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
         values.insert(
             uri.to_string(),
             CachedMime {
@@ -225,7 +225,7 @@ pub(crate) fn make_row(
     let display = spelling.as_ref().unwrap_or(&entry.name).display_one_line();
     // This constructor is called by UI projection/filter paths. Never initialize
     // the MIME database, open a path, or sniff content here.
-    let key = child_uri(uri, &entry.name)?.to_string();
+    let key = entry.resolve_uri(uri)?.to_string();
     let (mime, type_description, symbol) = mimes
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -235,7 +235,7 @@ pub(crate) fn make_row(
         .unwrap_or_default();
     Ok(qobject::UiRow {
         name: hics_fm_core::isolate_name(&display),
-        uri: child_uri(uri, &entry.name)?.to_string(),
+        uri: entry.resolve_uri(uri)?.to_string(),
         directory: entry.kind == EntryKind::Directory,
         id: entry.id.0,
         // A directory has no meaningful size of its own; -1 lets the view show a dash
@@ -381,7 +381,8 @@ pub(crate) async fn enrich_sort_metadata(
                 continue;
             }
             targets.push(
-                child_uri(&uri, &entry.name)
+                entry
+                    .resolve_uri(&uri)
                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
             );
             indices.push(index);

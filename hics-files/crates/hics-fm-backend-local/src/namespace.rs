@@ -182,3 +182,23 @@ async fn local_refuses_archive_stream_before_lookup() -> Result<(), Box<dyn std:
     }
     Ok(())
 }
+
+#[test]
+fn shared_opener_refuses_implicit_cwd_and_parent_escape() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let root = File::open(dir.path())?;
+    let flags = libc::O_PATH | libc::O_DIRECTORY;
+    assert_eq!(
+        crate::sys::open_at(None, c".", flags, 0).err().map(|e| e.kind()),
+        Some(io::ErrorKind::InvalidInput)
+    );
+    assert_eq!(
+        crate::sys::open_at(Some(&root), c"..", flags, 0).err().and_then(|e| e.raw_os_error()),
+        Some(libc::EXDEV)
+    );
+    let opened = File::from(crate::sys::open_at(Some(&root), c".", flags, 0)?);
+    use std::os::unix::fs::MetadataExt;
+    assert_eq!(opened.metadata()?.ino(), root.metadata()?.ino());
+    Ok(())
+}

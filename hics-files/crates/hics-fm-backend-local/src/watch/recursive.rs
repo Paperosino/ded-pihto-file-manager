@@ -69,7 +69,7 @@ fn probe_changes(plan: &Plan, cx: &OpContext, nodes: &[Probe]) -> Result<bool, V
     for node in nodes {
         cx.check()?;
         stack.truncate(usize::from(node.depth));
-        let parent = stack.last().map_or(libc::AT_FDCWD, AsRawFd::as_raw_fd);
+        let parent = stack.last();
         let file = match crate::sys::open_at(
             parent,
             &node.name,

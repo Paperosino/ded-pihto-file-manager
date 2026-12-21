@@ -1373,7 +1373,7 @@ use crate::row::child_uri;
 
 fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
     let expected = entry.local_identity?;
-    let uri = child_uri(parent, &entry.name).ok()?;
+    let uri = entry.resolve_uri(parent).ok()?;
     crate::copy_sources::encode(&[crate::copy_sources::Source { uri, expected: Some(expected) }])
         .ok()
 }

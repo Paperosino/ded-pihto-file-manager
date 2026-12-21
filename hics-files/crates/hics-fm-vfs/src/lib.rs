@@ -291,6 +291,8 @@ pub struct ArchiveNames {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct DirEntry {
+    /// Explicit backend address for virtual rows. Never infer it from a display label.
+    pub uri_override: Option<Uri>,
     /// Identity within the attached directory generation.
     pub id: EntryId,
     /// Exact Linux name bytes.
@@ -326,6 +328,24 @@ pub struct DirEntry {
 }
 
 impl DirEntry {
+    /// Prefer the backend target, deriving an ordinary child only when absent.
+    pub fn resolve_uri(&self, parent: &Uri) -> Result<Uri, hics_fm_core::UriError> {
+        self.resolve_with(|| parent.join(self.name.as_bytes()))
+    }
+
+    /// Virtual containers (e.g. search results) have no joinable directory.
+    /// Their location is only needed if the producer omitted an explicit target.
+    pub fn resolve_location(&self, location: &str) -> Result<Uri, hics_fm_core::UriError> {
+        self.resolve_with(|| Uri::parse(location)?.join(self.name.as_bytes()))
+    }
+
+    fn resolve_with(
+        &self,
+        derive: impl FnOnce() -> Result<Uri, hics_fm_core::UriError>,
+    ) -> Result<Uri, hics_fm_core::UriError> {
+        self.uri_override.clone().map_or_else(derive, Ok)
+    }
+
     /// Construct an entry with lazily unknown metadata.
     #[must_use]
     pub fn new(id: EntryId, name: EntryName, kind: EntryKind) -> Self {
@@ -334,6 +354,7 @@ impl DirEntry {
             name,
             kind,
             broken_link: false,
+            uri_override: None,
             archive_truncated: false,
             archive_names: None,
             size: None,
@@ -413,6 +434,8 @@ impl Default for ListOptions {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub struct OpContext {
+    /// Listing budget until the first batch. Independent of the total deadline.
+    pub first_byte: std::time::Duration,
     /// Child cancellation scope belonging to this request.
     pub cancellation: CancellationToken,
     /// Monotonic deadline, if applicable.
@@ -440,6 +463,7 @@ impl OpContext {
     pub fn new(generation: DirGeneration) -> Self {
         Self {
             cancellation: CancellationToken::new(),
+            first_byte: std::time::Duration::from_millis(1200),
             deadline: None,
             generation,
             direct_copy_confirmed: false,
@@ -455,6 +479,7 @@ impl OpContext {
     pub fn child(&self) -> Self {
         Self {
             cancellation: self.cancellation.child_token(),
+            first_byte: self.first_byte,
             deadline: self.deadline,
             generation: self.generation,
             direct_copy_confirmed: self.direct_copy_confirmed,
@@ -497,6 +522,7 @@ impl OpContext {
 /// Bounded directory stream. Dropping its owner cancels the blocking producer.
 #[derive(Debug)]
 pub struct DirStream {
+    first_until: Option<Instant>,
     receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
     context: OpContext,
     terminal: bool,
@@ -512,7 +538,14 @@ impl DirStream {
         context: OpContext,
         worker: JoinHandle<()>,
     ) -> Self {
-        Self { receiver, context, terminal: false, worker: Some(worker), admission: None }
+        Self {
+            first_until: Instant::now().checked_add(context.first_byte),
+            receiver,
+            context,
+            terminal: false,
+            worker: Some(worker),
+            admission: None,
+        }
     }
 
     /// Keep the listing slot until both the producer and its handle are gone.
@@ -531,7 +564,7 @@ impl DirStream {
             return None;
         }
         let deadline = async {
-            match self.context.deadline {
+            match self.context.deadline.into_iter().chain(self.first_until).min() {
                 Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
                 None => std::future::pending::<()>().await,
             }
@@ -542,6 +575,11 @@ impl DirStream {
             _ = deadline => Some(Err(VfsError::Timeout)),
             value = self.receiver.recv() => value,
         };
+        self.first_until = None;
+        if matches!(value, Some(Err(VfsError::Timeout))) {
+            self.context.cancellation.cancel();
+            self.admission.take();
+        }
         if value.is_none() || matches!(value, Some(Err(_))) {
             self.terminal = true;
             self.receiver.close();
@@ -1116,3 +1154,79 @@ pub type PermissionRequest = Pin<
             + Sync,
     >,
 >;
+
+#[cfg(test)]
+mod listing_contract {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn override_wins_over_label_and_join_preserves_bytes() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let parent = Uri::parse("file:///root")?;
+        let mut row =
+            DirEntry::new(EntryId(1), EntryName::new(b"raw-\xff".to_vec())?, EntryKind::File);
+        assert_eq!(row.resolve_uri(&parent)?.local_bytes(), b"/root/raw-\xff");
+        let target = Uri::parse("file:///elsewhere")?;
+        let search = "search://01J8Z3QK0V/0";
+        assert!(
+            row.resolve_location(search).is_err(),
+            "virtual parent fabricated a path without a target"
+        );
+        assert_eq!(row.resolve_location(parent.as_str())?, row.resolve_uri(&parent)?);
+        row.uri_override = Some(target.clone());
+        assert_eq!(row.resolve_location(search)?, target);
+        assert_eq!(row.resolve_uri(&parent)?, target);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn stalled_first_batch_cancels_worker_and_closes_channel() -> Result<(), VfsError> {
+        let parent = OpContext::new(DirGeneration(1));
+        let mut cx = parent.child();
+        cx.first_byte = Duration::from_millis(10);
+        let token = cx.cancellation.clone();
+        let (sender, receiver) = mpsc::channel(1);
+        let worker = tokio::spawn(async move {
+            token.cancelled().await;
+            sender.closed().await;
+        });
+        let mut stream = DirStream::new(receiver, cx, worker);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            assert!(
+                matches!(stream.next().await, Some(Err(VfsError::Timeout))),
+                "slow producer did not time out"
+            );
+            assert!(stream.next().await.is_none(), "timed-out stream delivered additional rows");
+            stream.close().await
+        })
+        .await
+        .map_err(|e| VfsError::Worker(e.to_string()))??;
+        parent.check()
+    }
+
+    #[tokio::test]
+    async fn first_budget_disarms_after_batch_and_cancel_has_priority() -> Result<(), VfsError> {
+        let mut cx = OpContext::new(DirGeneration(1));
+        cx.first_byte = Duration::from_secs(5);
+        let (sender, receiver) = mpsc::channel(1);
+        let worker = tokio::spawn(async move {
+            let _result =
+                sender.send(Ok(DirectoryBatch::new(DirGeneration(1), vec![], false))).await;
+        });
+        let mut stream = DirStream::new(receiver, cx, worker);
+        assert!(matches!(stream.next().await, Some(Ok(_))), "first batch missing");
+        assert_eq!(stream.first_until, None);
+        stream.close().await?;
+        let mut cancelled = OpContext::new(DirGeneration(2));
+        cancelled.first_byte = Duration::ZERO;
+        cancelled.cancellation.cancel();
+        let (_sender, receiver) = mpsc::channel(1);
+        let mut stream = DirStream::new(receiver, cancelled, tokio::spawn(async {}));
+        assert!(
+            matches!(stream.next().await, Some(Err(VfsError::Cancelled))),
+            "timeout masked cancellation"
+        );
+        stream.close().await
+    }
+}

@@ -253,21 +253,27 @@ pub(crate) fn mkdir_at(parent: RawFd, name: &std::ffi::CStr, mode: u32) -> io::R
     }
 }
 
-/// `openat`, returning an owned file or the raw error.
+/// Open a child through the common constrained resolver. Only absolute roots may
+/// omit the parent, including the first node of a recursive watch.
 pub(crate) fn open_at(
-    parent: RawFd,
+    parent: Option<&std::fs::File>,
     name: &std::ffi::CStr,
     flags: i32,
     mode: u32,
 ) -> io::Result<std::os::fd::OwnedFd> {
-    // SAFETY: `parent` and `name` are valid for the call, and `O_CLOEXEC` is added so the
-    // descriptor cannot leak into a child process.
-    let fd = unsafe { libc::openat(parent, name.as_ptr(), flags | libc::O_CLOEXEC, mode) };
-    if fd < 0 {
-        return Err(io::Error::last_os_error());
+    if let Some(dir) = parent {
+        return crate::namespace::opened(dir, name, flags, mode).map(Into::into);
     }
-    // SAFETY: `fd` was just returned by openat and is not owned anywhere else.
-    Ok(unsafe { <std::os::fd::OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+    if !name.to_bytes().starts_with(b"/") {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput));
+    }
+    rustix::fs::open(
+        name,
+        rustix::fs::OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes()))
+            | rustix::fs::OFlags::CLOEXEC,
+        rustix::fs::Mode::from_raw_mode(mode),
+    )
+    .map_err(io::Error::from)
 }
 
 /// POSIX permits an indeterminate result. Never reinterpret -1 as a length.

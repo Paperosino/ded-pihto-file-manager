@@ -25,7 +25,8 @@ impl qobject::FolderModel {
                 .and_then(|row| self.entry_at_row(row))
                 .ok_or_else(|| message(codes::SOURCE_CHANGED, &[]))
                 .and_then(|entry| {
-                    let uri = child_uri(&parent, &entry.name)
+                    let uri = entry
+                        .resolve_uri(&parent)
                         .map_err(|_| message(codes::SOURCE_CHANGED, &[]))?;
                     checked_trash_source(uri, entry.local_identity)
                 });

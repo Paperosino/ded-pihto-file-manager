@@ -165,7 +165,7 @@ impl qobject::FolderModel {
         let uri = self
             .entry_at_row(row)
             .filter(|entry| entry.kind == EntryKind::Directory)
-            .and_then(|entry| child_uri(self.rust().uri.as_ref()?, &entry.name).ok());
+            .and_then(|entry| entry.resolve_uri(self.rust().uri.as_ref()?).ok());
         if let Some(uri) = uri {
             self.start_listing(uri);
         }
@@ -297,7 +297,7 @@ impl qobject::FolderModel {
                     .row_by_id
                     .get(id)
                     .and_then(|row| self.entry_at_row(*row))
-                    .and_then(|entry| child_uri(&parent, &entry.name).ok())
+                    .and_then(|entry| entry.resolve_uri(&parent).ok())
                     .is_some_and(|uri| {
                         wanted.get(uri.as_str()).is_some_and(|identity| {
                             self.entry_receipt(**id)
@@ -532,7 +532,7 @@ impl qobject::FolderModel {
             .and_then(|row| self.entry_at_row(*row))
             .or_else(|| self.rust().entries.iter().find(|entry| entry.id == id))?;
         Some((
-            child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?.to_string(),
+            entry.resolve_uri(self.rust().uri.as_ref()?).ok()?.to_string(),
             entry.local_identity?,
         ))
     }
@@ -621,7 +621,7 @@ impl qobject::FolderModel {
                         .entries
                         .iter()
                         .filter_map(|entry| {
-                            let uri = child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?;
+                            let uri = entry.resolve_uri(self.rust().uri.as_ref()?).ok()?;
                             let identity = entry.local_identity?;
                             context.contains(uri.as_str(), &identity).then_some(entry.id)
                         })
@@ -680,7 +680,7 @@ impl qobject::FolderModel {
             .iter()
             .filter_map(|entry| {
                 Some((
-                    child_uri(self.rust().uri.as_ref()?, &entry.name).ok()?.to_string(),
+                    entry.resolve_uri(self.rust().uri.as_ref()?).ok()?.to_string(),
                     entry.local_identity?,
                 ))
             })

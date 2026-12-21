@@ -429,7 +429,7 @@ mod tests {
         std::fs::write(&file, b"x")?;
         std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644))?;
         let name = std::ffi::CString::new(file.as_os_str().as_encoded_bytes())?;
-        let path_only = File::from(crate::sys::open_at(libc::AT_FDCWD, &name, libc::O_PATH, 0)?);
+        let path_only = File::from(crate::sys::open_at(None, &name, libc::O_PATH, 0)?);
         let status = crate::linux::chmod(&path_only, 0o600);
         let errno = io::Error::last_os_error().raw_os_error();
         assert_eq!(status, -1);

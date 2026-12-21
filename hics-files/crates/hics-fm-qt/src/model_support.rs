@@ -56,7 +56,7 @@ pub(crate) fn matching_visible_source_ids(
         .filter_map(|index| {
             let entry = entries.get(*index)?;
             let actual = entry.local_identity?;
-            let uri = super::child_uri(parent, &entry.name).ok()?;
+            let uri = entry.resolve_uri(parent).ok()?;
             expected.get(uri.as_str()).filter(|id| id.matches_observation(actual)).map(|_| entry.id)
         })
         .collect()
@@ -172,7 +172,7 @@ mod tests {
             .iter()
             .map(|entry| {
                 Ok(crate::copy_sources::Source {
-                    uri: super::super::child_uri(&parent, &entry.name)?,
+                    uri: entry.resolve_uri(&parent)?,
                     expected: Some(identity),
                 })
             })

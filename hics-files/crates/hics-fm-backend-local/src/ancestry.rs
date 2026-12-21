@@ -29,46 +29,66 @@ pub(crate) fn check(
         }
         let forbidden: HashSet<_> = sources.into_iter().map(key).collect();
         worker_context.blocking_copy_step()?;
-        let mut current = crate::namespace::open(directory.local_bytes(), &directory)?;
+        let current = crate::namespace::open(directory.local_bytes(), &directory)?;
         let initial = identity(&current, &directory)?;
         if !expected.matches_observation(initial) {
             return Err(VfsError::DestinationChanged { uri: directory });
         }
-        let mut seen = HashSet::new();
-        for _ in 0..=10_000 {
-            worker_context.blocking_copy_step()?;
-            let id = identity(&current, &directory)?;
-            // Ignore mount/birth here conservatively: aliases of one inode are unsafe too.
-            if forbidden.contains(&key(id)) {
-                return Err(VfsError::DestinationInsideSource { uri: directory.clone() });
-            }
-            let location = (key(id), id.mount_id);
-            if !seen.insert(location) {
-                return Err(VfsError::InvalidInput("destination ancestry cycle".into()));
-            }
-            let parent = rustix::fs::openat(
-                &current,
-                c"..",
-                rustix::fs::OFlags::PATH
-                    | rustix::fs::OFlags::DIRECTORY
-                    | rustix::fs::OFlags::NOFOLLOW
-                    | rustix::fs::OFlags::CLOEXEC,
-                rustix::fs::Mode::empty(),
-            )
-            .map(std::fs::File::from)
-            .map_err(std::io::Error::from)
-            .map_err(|e| VfsError::from_io(e, &directory))?;
-            let parent_id = identity(&parent, &directory)?;
-            if location == (key(parent_id), parent_id.mount_id) {
-                // Revalidate the caller's path before returning an observation.
-                let reopened = crate::namespace::open(directory.local_bytes(), &directory)?;
-                if !expected.matches_observation(identity(&reopened, &directory)?) {
-                    return Err(VfsError::DestinationChanged { uri: directory });
-                }
-                return Ok(());
-            }
-            current = parent;
+        walk(current, &directory, &forbidden, &worker_context)?;
+        // Revalidate the caller's path before returning an observation.
+        let reopened = crate::namespace::open(directory.local_bytes(), &directory)?;
+        if !expected.matches_observation(identity(&reopened, &directory)?) {
+            return Err(VfsError::DestinationChanged { uri: directory });
         }
-        Err(VfsError::InvalidInput("destination ancestry depth budget exceeded".into()))
+        Ok(())
     })
+}
+
+pub(crate) fn guard_move(
+    destination: &File,
+    directory: &Uri,
+    source: LocalIdentity,
+    context: &OpContext,
+) -> Result<(), VfsError> {
+    let current = destination.try_clone().map_err(|e| VfsError::from_io(e, directory))?;
+    walk(current, directory, &HashSet::from([key(source)]), context)
+}
+
+fn walk(
+    mut current: File,
+    directory: &Uri,
+    forbidden: &HashSet<(u32, u32, u64)>,
+    worker_context: &OpContext,
+) -> Result<(), VfsError> {
+    let mut seen = HashSet::new();
+    for _ in 0..=10_000 {
+        worker_context.blocking_copy_step()?;
+        let id = identity(&current, directory)?;
+        // Ignore mount/birth here conservatively: aliases of one inode are unsafe too.
+        if forbidden.contains(&key(id)) {
+            return Err(VfsError::DestinationInsideSource { uri: directory.clone() });
+        }
+        let location = (key(id), id.mount_id);
+        if !seen.insert(location) {
+            return Err(VfsError::InvalidInput("destination ancestry cycle".into()));
+        }
+        let parent = rustix::fs::openat(
+            &current,
+            c"..",
+            rustix::fs::OFlags::PATH
+                | rustix::fs::OFlags::DIRECTORY
+                | rustix::fs::OFlags::NOFOLLOW
+                | rustix::fs::OFlags::CLOEXEC,
+            rustix::fs::Mode::empty(),
+        )
+        .map(std::fs::File::from)
+        .map_err(std::io::Error::from)
+        .map_err(|e| VfsError::from_io(e, directory))?;
+        let parent_id = identity(&parent, directory)?;
+        if location == (key(parent_id), parent_id.mount_id) {
+            return Ok(());
+        }
+        current = parent;
+    }
+    Err(VfsError::InvalidInput("destination ancestry depth budget exceeded".into()))
 }

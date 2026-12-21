@@ -139,7 +139,7 @@ impl EntryPath {
     /// xattrs under the link's name. `O_PATH` avoids needing read permission.
     pub(crate) fn open_entry(&self) -> io::Result<File> {
         crate::sys::open_at(
-            self.parent.as_raw_fd(),
+            Some(&self.parent),
             &self.name,
             libc::O_PATH | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             0,
@@ -155,7 +155,7 @@ impl EntryPath {
     /// target, and the caller reports "no ACL stored" for it rather than the target's.
     fn open_entry_readable(&self) -> io::Result<File> {
         crate::sys::open_at(
-            self.parent.as_raw_fd(),
+            Some(&self.parent),
             &self.name,
             libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK,
             0,
@@ -177,7 +177,7 @@ impl EntryPath {
     ///   which is what REQ-META-046/047 require.
     pub(crate) fn open_held(&self) -> io::Result<File> {
         crate::sys::open_at(
-            self.parent.as_raw_fd(),
+            Some(&self.parent),
             &self.name,
             libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
             0,

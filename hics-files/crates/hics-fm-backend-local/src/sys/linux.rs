@@ -25,7 +25,7 @@ pub fn open_report(dir: &File, name: &CStr) -> io::Result<File> {
         return Err(io::Error::from(io::ErrorKind::InvalidInput));
     }
     let flags = libc::O_RDONLY | libc::O_NOCTTY | libc::O_NOFOLLOW | libc::O_NONBLOCK;
-    super::open_at(dir.as_raw_fd(), name, flags, 0).map(File::from)
+    super::open_at(Some(dir), name, flags, 0).map(File::from)
 }
 
 /// Acquire a nonblocking advisory lock on the open description.

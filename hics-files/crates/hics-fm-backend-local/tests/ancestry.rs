@@ -121,3 +121,31 @@ async fn rejects_replaced_parent_invalid_budget_and_cancel()
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn move_into_aliased_descendant_refused_before_rename()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let source = dir.path().join("tree");
+    let child = source.join("child");
+    std::fs::create_dir_all(&child)?;
+    let alias = dir.path().join("alias");
+    symlink(&child, &alias)?;
+    for destination in [alias.join("new"), child.join("new"), source.join("new")] {
+        let result = LocalBackend.move_entry(&uri(&source)?, &uri(&destination)?, context()).await;
+        assert!(
+            matches!(result, Err(VfsError::DestinationInsideSource { .. })),
+            "missing typed refusal for {destination:?}: {:?}",
+            result.err()
+        );
+        assert!(
+            child.is_dir() && !destination.exists(),
+            "mutation despite containment error for {destination:?}"
+        );
+    }
+    let sibling = dir.path().join("tree-sibling");
+    let receipt = LocalBackend.move_entry(&uri(&source)?, &uri(&sibling)?, context()).await?;
+    assert_eq!(receipt.target, sibling);
+    assert!(sibling.join("child").is_dir(), "lexical prefix incorrectly rejected");
+    Ok(())
+}

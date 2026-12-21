@@ -728,7 +728,7 @@ fn list_directory(
     };
     let directory = std::fs::File::from(
         sys::open_at(
-            pin.as_raw_fd(),
+            Some(&pin),
             c".",
             libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
             0,

@@ -213,7 +213,7 @@ impl qobject::FolderModel {
             let mut source_bytes = 0usize;
             for entry in state.visible.iter().filter_map(|source| state.entries.get(*source)) {
                 if let (Ok(uri), Some(snapshot)) =
-                    (child_uri(&root, &entry.name), entry_source_snapshot(&root, entry))
+                    (entry.resolve_uri(&root), entry_source_snapshot(&root, entry))
                 {
                     source_bytes = source_bytes.saturating_add(uri.as_str().len() + snapshot.len());
                     if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {

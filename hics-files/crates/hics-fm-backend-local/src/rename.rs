@@ -45,6 +45,20 @@ pub(crate) fn rename(
                 return Err(VfsError::DestinationChanged { uri: to.clone() });
             }
         }
+        // Never follow a source link. A second check in renameat2 remains authoritative.
+        let source_stat = crate::sys::stat_at(
+            source.as_raw_fd(),
+            source_name.as_bytes(),
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(|error| VfsError::from_io(error, &from))?;
+        if source_stat.kind == hics_fm_vfs::EntryKind::Directory {
+            let id = source_stat
+                .local_identity
+                .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?;
+            crate::ancestry::guard_move(destination, &to, id, context)?;
+        }
         // Keep the checked inode alive, including symlinks/FIFOs/devices, without opening
         // content. Holding this fd does not make renameat2 conditional on its inode.
         let _pin = if let RenameFlags::NoReplaceChecked { expected_source } = flags {
