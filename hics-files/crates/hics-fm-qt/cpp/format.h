@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QJSValue>
 #include <QSize>
 #include <QLocale>
 #include <optional>
@@ -23,6 +24,7 @@ class FormatHelper : public QObject
 
 public:
     /// Offer an immutable local URI snapshot to the platform's copy-only data device.
+    Q_INVOKABLE void prepareExternalMember(const QString& uri, QJSValue ready);
     Q_INVOKABLE bool dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink);
     Q_INVOKABLE void observeDragWindow(QObject* window);
     Q_INVOKABLE double dragClockMs() const {

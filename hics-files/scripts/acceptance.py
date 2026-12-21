@@ -87,6 +87,8 @@ def audit_script(stage,text):
                           "PASS wayland app filename paste route",
                           "PASS wayland hyprland policy clipboard+primary",
                           "PASS wayland acceptance complete"])
+    elif stage=="script:archive-drag":
+        exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
     elif stage=="script:group-views":
@@ -544,6 +546,7 @@ def commands(out,binary,cases,selected,base):
         "script:long-cancel":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-cancel.png","--mode","cancel"],
         "script:progress":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"progress.png","--mode","progress"],
         "script:wayland":PY+["scripts/test-wayland.py","--binary",binary,"--output",out/"wayland"],
+        "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
         "script:group-views":["bash","qa/group-views/run.sh",str(binary),str(out/"group-views")],
         "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],

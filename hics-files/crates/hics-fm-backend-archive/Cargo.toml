@@ -8,11 +8,12 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+tempfile.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
 tokio.workspace = true
 libc.workspace = true
-rustix = { version = "=1.1.2", features = ["fs", "rand"] }
+rustix = { version = "=1.1.2", features = ["fs", "rand", "process"] }
 thiserror.workspace = true
 crc32fast = "=1.5.6"
 flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
@@ -23,7 +24,6 @@ tar = { version = "=0.4.46", default-features = false }
 zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 rustix = { version = "=1.1.2", features = ["mount"] }
-tempfile.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-backend-local.workspace = true
 

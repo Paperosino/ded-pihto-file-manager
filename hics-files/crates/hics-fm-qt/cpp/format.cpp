@@ -15,9 +15,38 @@
 #include <limits>
 #include <cmath>
 
+#include "hics-fm-qt/src/clipboard.cxx.h"
+#include <QStandardPaths>
+#include <QFutureWatcher>
+#include <QPointer>
+#include <QtConcurrent/QtConcurrentRun>
+
+static QString exportRoot()
+{
+    const auto cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    return cache.isEmpty() ? QString() : cache + "/archive-exports";
+}
+
+static void reapExports()
+{
+    const auto root = exportRoot();
+    if (root.isEmpty()) return;
+    QThreadPool::globalInstance()->start([root] {
+        try {
+            hics::sweep_offers(rust::String(root.toStdString()));
+        } catch (const std::exception&) {
+            qWarning("Archive export cache unavailable");
+        }
+    });
+}
+
 FormatHelper::FormatHelper(QObject* parent)
     : QObject(parent)
 {
+    auto* sweep = new QTimer(this);
+    connect(sweep, &QTimer::timeout, this, reapExports);
+    sweep->start(30 * 60 * 1000);
+    reapExports();
     m_clock.setSingleShot(true);
     m_clock.setInterval(30000);
     connect(&m_clock, &QTimer::timeout, this, &FormatHelper::clockChanged);
@@ -433,13 +462,70 @@ QStringList FormatHelper::portableKeys(const QStringList& keys, const QStringLis
 #include <QWindow>
 #include <QDropEvent>
 
+void FormatHelper::prepareExternalMember(const QString& uri, QJSValue ready)
+{
+    const auto root = exportRoot();
+    auto* watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [watcher, ready]() mutable {
+        const auto result = watcher->result();
+        watcher->deleteLater();
+        if (ready.isCallable()) ready.call({QJSValue(result)});
+    });
+    watcher->setFuture(QtConcurrent::run([root, uri]() -> QString {
+        if (root.isEmpty()) return {};
+        try {
+            const auto url = hics::external_member(rust::String(root.toStdString()),
+                                                   rust::String(uri.toStdString()));
+            return QString::fromUtf8(url.data(), url.size());
+        } catch (const std::exception&) {
+            return {};
+        }
+    }));
+}
+
 bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, const QColor& ink)
 {
     auto* window = QGuiApplication::focusWindow();
     if (!window || entries.isEmpty() || entries.size() > 10000) return false;
+    using Lease = std::shared_ptr<rust::Box<hics::ArchiveOffer>>;
+    Lease lease;
+    QStringList local = entries;
+    if (entries.first().startsWith("archive://")) {
+        const auto root = exportRoot();
+        if (root.isEmpty()) return false;
+        QPointer<QWindow> origin(window);
+        QFutureWatcher<Lease> watcher;
+        QEventLoop loop;
+        connect(&watcher, &QFutureWatcher<Lease>::finished, &loop, &QEventLoop::quit);
+        watcher.setFuture(QtConcurrent::run([root, entries]() -> Lease {
+            try {
+                rust::Vec<rust::String> members;
+                qsizetype size = 0;
+                for (const auto& entry : entries) {
+                    const auto bytes = entry.toUtf8();
+                    size += bytes.size() + 2;
+                    if (size > 4 * 1024 * 1024) return {};
+                    members.push_back(rust::String(bytes.toStdString()));
+                }
+                return std::make_shared<rust::Box<hics::ArchiveOffer>>(
+                    hics::prepare_offer(rust::String(root.toStdString()), std::move(members)));
+            } catch (const std::exception&) {
+                return {};
+            }
+        }));
+        // Keep processing paint and release events while the worker verifies the members.
+        if (!watcher.isFinished()) loop.exec();
+        if (!watcher.isFinished() || !origin || QGuiApplication::focusWindow() != origin
+            || !(QGuiApplication::mouseButtons() & Qt::LeftButton)) return false;
+        lease = watcher.result();
+        if (!lease) return false;
+        local.clear();
+        for (const auto& url : hics::offer_urls(**lease))
+            local.append(QString::fromUtf8(url.data(), url.size()));
+    }
     QList<QUrl> urls;
     qsizetype bytes = 0;
-    for (const auto& entry : entries) {
+    for (const auto& entry : local) {
         const auto encoded = entry.toUtf8();
         bytes += encoded.size() + 2;
         if (bytes > 4 * 1024 * 1024) return false;
@@ -453,6 +539,8 @@ bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, 
     auto* drag = new QDrag(window);
     auto* data = new QMimeData;
     data->setUrls(urls);
+    // The local asynchronous drop queue cannot retain a session-scoped URI.
+    if (lease) data->setData("application/x-hics-archive-lease", "1");
     drag->setMimeData(data);
     const auto scale = window->devicePixelRatio();
     QPixmap badge(QSize(88, 40) * scale);

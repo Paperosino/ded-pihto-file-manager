@@ -174,6 +174,7 @@ DropArea {
         event.action = Qt.CopyAction
     }
     onEntered: drag => {
+        if (drag.formats.indexOf("application/x-hics-archive-lease") >= 0) { drag.accepted = false; return }
         invalidated = false
         cut = !host.draggingUris && ((drag.formats.indexOf("application/x-kde-cutselection") >= 0
             && /^1(\r?\n)?$/.test(drag.getDataAsString("application/x-kde-cutselection")))

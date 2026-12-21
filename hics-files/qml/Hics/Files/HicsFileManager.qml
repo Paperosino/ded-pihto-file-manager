@@ -1149,13 +1149,27 @@ ApplicationWindow {
         returnFocusItem: window.activeFileView
     }
     function activateRow(row, ask) { activateRowFor(row, ask, activeFileView) }
+    property bool preparingMember: false
     function activateRowFor(row, ask, sourceView) {
+        if (preparingMember) return
         const folder = sourceView.activeDirectoryModel
         if (sourceView.treeActive) { window.activateUri(folder, sourceView.treeCurrentUri, sourceView.treeCurrentName, ask); return }
         const uri = folder.rowUri(row)
         if (uri.startsWith("archive://")) {
             if (folder.isDirectoryRow(row)) sourceView.navigateTo(uri)
-            else window.announceError(qsTr("Unpack this file before opening it."))
+            else {
+                const name = folder.rowName(row)
+                const location = folder.location
+                preparingMember = true
+                Format.prepareExternalMember(uri, local => {
+                    window.preparingMember = false
+                    if (!folder || !sourceView || window.activeFileView !== sourceView
+                        || sourceView.activeDirectoryModel !== folder || folder.location !== location
+                        || folder.busy || window.otherModalOpen || folder.rowUri(row) !== uri) return
+                    if (!local.length) window.announceError(qsTr("Unpack this file before opening it."))
+                    else window.activateUri(folder, local, name, true)
+                })
+            }
             return
         }
         if (!ask && !folder.isDirectoryRow(row) && /\.(zip|tar)$/i.test(folder.rowName(row))) {
