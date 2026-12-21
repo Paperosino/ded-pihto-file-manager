@@ -23420,9 +23420,24 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 869,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-035.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-THM-036",
@@ -23442,36 +23457,96 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 871,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-037.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-THM-038",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 872,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-038.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-THM-039",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 873,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-039.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-THM-040",
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 874,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-040.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-THM-041",
@@ -23616,9 +23691,25 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1128,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-050.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::transport::tests::sealed_reply",
+        "rust:hics-fm-qt:preview::tests::real_thumbnail_scales_raster_and_does_not_read_text_payload"
+      ]
     },
     {
       "id": "REQ-THM-051",
@@ -23860,9 +23951,24 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1311,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-065.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-THM-066",
@@ -23900,9 +24006,24 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1315,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-069.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::transport::tests::reuse"
+      ]
     },
     {
       "id": "REQ-THM-070",
@@ -24012,9 +24133,24 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1458,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-077.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:QUICKVIEW",
+        "gui:QUICKVIEW_NARROW"
+      ]
     },
     {
       "id": "REQ-THM-078",
@@ -24336,9 +24472,26 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 1002,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/MEDIA_PREVIEW.md",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp",
+        "crates/hics-fm-qt/cpp/media_preview.h",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ViewportImage.qml",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-252.json",
+        "scripts/test-media-preview.py",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline",
+        "rust:hics-fm-qt:preview::tests::real_helper_denies_file_network_and_process_creation",
+        "script:media-preview"
+      ]
     },
     {
       "id": "REQ-UI-001",

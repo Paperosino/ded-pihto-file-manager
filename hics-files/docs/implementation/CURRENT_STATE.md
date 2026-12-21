@@ -4,6 +4,8 @@
 
 ## Текущее состояние, 21 декабря 2026
 
+[Медиапросмотр](sessions/20261221T052742Z.md) — 57f44fc2. Принято десять THM. В реестре 1384 met, 2 partial, 492 unassessed. [Зависимости и границы](MEDIA_PREVIEW.md).
+
 [Планировщик миниатюр](sessions/20261221T022433Z.md) — 3b8e94af. Принято десять THM. В реестре 1374 met, 2 partial, 502 unassessed. [Ограничения и тесты](THUMBNAIL_SCHEDULING.md).
 
 [Миниатюры и просмотр](sessions/20261221T020615Z.md) — a5e1d3c4. Принято десять THM. В реестре 1364 met, 2 partial, 512 unassessed. [Декодирование и тесты](PREVIEW_RASTER.md).

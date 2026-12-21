@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-THM-252",
+  "spec": "| REQ-THM-252 | Генераторы (PDF, видео, RAW) — вне процесса, с таймаутом и лимитом памяти | MUST | B11 | 500-страничный PDF |",
+  "build": "57f44fc2b6107cde1f80040ea7b90a90478ea14c",
+  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "criteria": [
+    {
+      "condition": "Изоляция тяжёлых декодеров",
+      "expected": "Отдельный процесс для PDF, видео и RAW с лимитами и дедлайном",
+      "observed": "Проверены 500 страниц, видео и NEF под bwrap, seccomp и Landlock. Общий надзор проверен на заблокированном дочернем процессе.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline",
+        "rust:hics-fm-qt:preview::tests::real_helper_denies_file_network_and_process_creation",
+        "script:media-preview"
+      ],
+      "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline + rust:hics-fm-qt:preview::tests::real_helper_denies_file_network_and_process_creation + script:media-preview"
+    }
+  ]
+}
