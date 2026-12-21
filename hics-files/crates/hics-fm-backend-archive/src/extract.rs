@@ -276,59 +276,48 @@ impl Extraction {
         if let Some(index) = step.member {
             let r = &self.archive.records[index];
             ctx.check()?;
-            let (file, named) = match fs::openat2(
-                &parent,
-                ".",
-                OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
-                Mode::from_raw_mode(0o644),
-                RESOLVE,
-            ) {
-                Ok(fd) => {
-                    let mut file = File::from(fd);
-                    self.archive.write_unpublished(index, &mut file, ctx)?;
-                    (file, None)
-                },
-                Err(
-                    rustix::io::Errno::OPNOTSUPP
-                    | rustix::io::Errno::INVAL
-                    | rustix::io::Errno::ISDIR,
-                ) => {
-                    // A named fallback must never expose unverified bytes.
-                    let data = Archive::decode(
-                        &mut *self.archive.input,
-                        r,
-                        self.archive.boundary,
-                        self.archive.chunk,
-                        Some(ctx),
-                    )?;
-                    ctx.check()?;
-                    let mut random = [0_u8; 16];
-                    if rustix::rand::getrandom(
-                        &mut random[..],
-                        rustix::rand::GetRandomFlags::empty(),
-                    )? != random.len()
-                    {
-                        return invalid("cannot allocate private member name");
-                    }
-                    let temporary = format!(".hics-{:032x}.partial", u128::from_le_bytes(random));
-                    let mut file = File::from(fs::openat2(
-                        &parent,
-                        temporary.as_str(),
-                        OFlags::WRONLY
-                            | OFlags::CREATE
-                            | OFlags::EXCL
-                            | OFlags::NOFOLLOW
-                            | OFlags::CLOEXEC,
-                        Mode::from_raw_mode(0o644),
-                        RESOLVE,
-                    )?);
-                    for block in data.get_ref().chunks(self.archive.chunk) {
+            // TAR hard links carry the earlier member's data range. Always materialize
+            // that range into a fresh inode, even on filesystems supporting linkat.
+            let (file, named) = if r.crc.is_none() {
+                let (mut file, temporary) = named_member(&parent)?;
+                self.archive.write_unpublished(index, &mut file, ctx)?;
+                (file, Some(temporary))
+            } else {
+                match fs::openat2(
+                    &parent,
+                    ".",
+                    OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
+                    Mode::from_raw_mode(0o644),
+                    RESOLVE,
+                ) {
+                    Ok(fd) => {
+                        let mut file = File::from(fd);
+                        self.archive.write_unpublished(index, &mut file, ctx)?;
+                        (file, None)
+                    },
+                    Err(
+                        rustix::io::Errno::OPNOTSUPP
+                        | rustix::io::Errno::INVAL
+                        | rustix::io::Errno::ISDIR,
+                    ) => {
+                        // A named fallback must never expose unverified bytes.
+                        let data = Archive::decode(
+                            &mut *self.archive.input,
+                            r,
+                            self.archive.boundary,
+                            self.archive.chunk,
+                            Some(ctx),
+                        )?;
                         ctx.check()?;
-                        file.write_all(block)?;
-                    }
-                    (file, Some(temporary))
-                },
-                Err(error) => return Err(error.into()),
+                        let (mut file, temporary) = named_member(&parent)?;
+                        for block in data.get_ref().chunks(self.archive.chunk) {
+                            ctx.check()?;
+                            file.write_all(block)?;
+                        }
+                        (file, Some(temporary))
+                    },
+                    Err(error) => return Err(error.into()),
+                }
             };
             self.archive.check()?;
             if let Some(seconds) = self.archive.records[index].modified {
@@ -431,4 +420,22 @@ impl Archive {
 fn identity(file: &File) -> std::io::Result<(u64, u64)> {
     let stat = file.metadata()?;
     Ok((stat.dev(), stat.ino()))
+}
+
+fn named_member(parent: &File) -> Result<(File, String)> {
+    let mut random = [0_u8; 16];
+    if rustix::rand::getrandom(&mut random[..], rustix::rand::GetRandomFlags::empty())?
+        != random.len()
+    {
+        return invalid("cannot allocate private member name");
+    }
+    let temporary = format!(".hics-{:032x}.partial", u128::from_le_bytes(random));
+    let file = File::from(fs::openat2(
+        parent,
+        temporary.as_str(),
+        OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::from_raw_mode(0o644),
+        RESOLVE,
+    )?);
+    Ok((file, temporary))
 }

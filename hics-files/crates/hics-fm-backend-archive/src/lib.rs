@@ -1,6 +1,7 @@
-//! Read-only ZIP and TAR directories, bounded entry decoding and byte-exact archive URIs.
+//! Transactional ZIP and TAR editing, read-only ZIP and TAR directories, bounded entry decoding and byte-exact archive URIs.
 mod address;
 mod backend;
+pub mod edit;
 mod extract;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::{OpContext, VfsError};

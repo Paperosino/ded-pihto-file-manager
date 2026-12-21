@@ -20,9 +20,9 @@ encoding_rs = "=0.8.35"
 chrono = { version = "=0.4.46", default-features = false, features = ["clock"] }
 tar = { version = "=0.4.46", default-features = false }
 
+zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 tempfile.workspace = true
-zip = { version = "=2.4.2", default-features = false, features = ["deflate"] }
 hics-fm-ops.workspace = true
 hics-fm-backend-local.workspace = true
 

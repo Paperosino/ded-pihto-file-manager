@@ -14,7 +14,7 @@ pub(super) fn load(
     input: &mut dyn Input,
     len: u64,
     ctx: Option<&OpContext>,
-) -> Result<Vec<Record>> {
+) -> Result<(Vec<Record>, u64)> {
     if let Some(ctx) = ctx {
         ctx.check()?;
     }
@@ -95,5 +95,5 @@ pub(super) fn load(
     {
         return invalid("TAR requires two zero end blocks");
     }
-    Ok(records)
+    Ok((records, end))
 }

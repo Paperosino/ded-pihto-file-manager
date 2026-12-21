@@ -314,6 +314,10 @@ def audit_script(stage,text):
         require(match and int(match.group(1))>=2,"block-on summary incomplete")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"block-on reported failure")
         require(re.search(r"^PASS REQ-ENG-061\b",text,re.M),"block-on missing REQ-ENG-061 PASS")
+    elif stage=="script:archive-edit":
+        exact_lines(text,["PASS "+item for item in ("empty directory roundtrip","tar closure",
+                    "atomic ZIP and CRC","password rejection","independent hardlink",
+                    "mount boundary","cancel halfway","raw copy budget","virtual trash rejected")])
     elif stage=="script:volume-access":
         exact_lines(text,["PASS mount read-only","PASS detached tabs"])
     elif stage=="script:cache-walk":
@@ -538,6 +542,7 @@ def commands(out,binary,cases,selected,base):
         "script:thumbnail-fail":PY+["qa/thumbnail-fail/acceptance.py"],
         "script:thumbnail-concurrency":PY+["qa/thumbnail-concurrency/acceptance.py"],
         "script:thumbnail-budget":PY+["qa/thumbnail-budget/acceptance.py"],
+        "script:archive-edit":PY+["scripts/test-archive-edit.py"],
         "script:volume-access":["bash","scripts/test-volume-access.sh"],
         "script:cache-walk":["bash","scripts/test-cache-walk.sh"],
         "script:volume-table":["bash","scripts/test-volume-table.sh"],

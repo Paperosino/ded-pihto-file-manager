@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod actions;
 mod archive;
+mod archive_edit;
 mod commands;
 mod extract;
 #[cfg(feature = "gvfs")]
@@ -139,10 +140,14 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os().skip(1);
     let command = args.next().unwrap_or_default();
+    if command == "archive" {
+        return archive_edit::run(args.collect());
+    }
     if command == "actions" {
         return actions::run(args);
     }
     if command == "--help" || command == "-h" {
+        writeln!(io::stdout().lock(), "{}", archive_edit::HELP)?;
         writeln!(
             io::stdout().lock(),
             "Usage: hics-fm-cli actions list URI MIME\n       hics-fm-cli actions run URI MIME --enable-once PLUGIN ACTION GRANT...\n       hics-fm-cli watch ABSOLUTE_PATH [--depth N [--max-dirs N]]\n       hics-fm-cli list ABSOLUTE_PATH [--json] [--hidden] [--details]\n       hics-fm-cli stat ABSOLUTE_PATH [--json] [--follow] [--refresh]\n       hics-fm-cli journal ABSOLUTE_JOURNAL_PATH [--json] [--ack-reviewed ULID]"

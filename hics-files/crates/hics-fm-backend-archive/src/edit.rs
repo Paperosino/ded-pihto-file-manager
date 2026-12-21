@@ -1,0 +1,365 @@
+//! Single-container transactions. Only plain files and explicit empty directories are accepted.
+mod compact;
+use crate::{index, stamp, tar_index};
+use hics_fm_vfs::OpContext;
+use rustix::fs::{self, AtFlags, Mode, OFlags, RenameFlags, ResolveFlags};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    ffi::{OsStr, OsString},
+    fs::File,
+    io::{self, Read, Seek, Write},
+    os::unix::fs::MetadataExt,
+    path::Path,
+};
+use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
+type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
+
+/// One edit to a local archive. Creation never replaces an existing path.
+pub enum Edit<'a> {
+    /// Each source contributes its basename.
+    Create(&'a [std::path::PathBuf]),
+    /// Add one entry to an existing TAR or ZIP.
+    Add(&'a Path),
+    /// Change the name of a regular ZIP entry.
+    Rename(&'a str, &'a str),
+    /// Remove one regular ZIP entry.
+    Delete(&'a str),
+    /// Replace the bytes of a regular ZIP entry.
+    Replace(&'a str, &'a Path),
+}
+
+fn valid(name: &str) -> Result<()> {
+    if name.is_empty()
+        || name.contains(['\\', '\0'])
+        || name.split('/').any(|s| matches!(s, "" | "." | "..") || s.len() > 255 || s.contains(':'))
+    {
+        return Err("invalid member path".into());
+    }
+    Ok(())
+}
+fn open(path: &Path, flags: OFlags) -> Result<File> {
+    if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
+        return Err("absolute path required".into());
+    }
+    Ok(fs::openat2(
+        fs::CWD,
+        path,
+        flags | OFlags::CLOEXEC | OFlags::NONBLOCK,
+        Mode::empty(),
+        ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
+    )?
+    .into())
+}
+fn key(f: &File) -> io::Result<(u64, u64)> {
+    let m = f.metadata()?;
+    Ok((m.dev(), m.ino()))
+}
+fn matches(dir: &File, name: &OsStr, id: (u64, u64)) -> bool {
+    fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(|s| (s.st_dev, s.st_ino) == id)
+}
+struct Part<'a> {
+    dir: &'a File,
+    name: OsString,
+    id: (u64, u64),
+    published: bool,
+}
+impl Drop for Part<'_> {
+    fn drop(&mut self) {
+        if !self.published && matches(self.dir, &self.name, self.id) {
+            let _cleanup = fs::unlinkat(self.dir, &self.name, AtFlags::empty());
+        }
+    }
+}
+struct Checked<'a>(&'a mut File, &'a OpContext);
+impl Write for Checked<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.1.check().map_err(io::Error::other)?;
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+impl Seek for Checked<'_> {
+    fn seek(&mut self, pos: io::SeekFrom) -> io::Result<u64> {
+        self.0.seek(pos)
+    }
+}
+struct Source<'a> {
+    file: io::Take<File>,
+    ctx: &'a OpContext,
+    initial: std::fs::Metadata,
+}
+impl Read for Source<'_> {
+    fn read(&mut self, b: &mut [u8]) -> io::Result<usize> {
+        self.ctx.check().map_err(io::Error::other)?;
+        self.file.read(b)
+    }
+}
+impl<'a> Source<'a> {
+    fn new(path: &Path, ctx: &'a OpContext) -> Result<Self> {
+        let file = open(path, OFlags::RDONLY)?;
+        let initial = file.metadata()?;
+        if !(initial.is_file()
+            || initial.is_dir()
+                && fs::Dir::read_from(&file)?
+                    .all(|e| e.is_ok_and(|v| matches!(v.file_name().to_bytes(), b"." | b".."))))
+        {
+            return Err("expected regular file or empty directory".into());
+        }
+        Ok(Self { file: file.take(initial.len()), ctx, initial })
+    }
+    fn verify(&self) -> Result<()> {
+        if (self.initial.is_file() && self.file.limit() != 0)
+            || stamp(&self.initial) != stamp(&self.file.get_ref().metadata()?)
+        {
+            return Err("source changed".into());
+        }
+        Ok(())
+    }
+}
+fn add_name(path: &Path) -> Result<&str> {
+    let s = path.file_name().and_then(OsStr::to_str).ok_or("UTF-8 basename required")?;
+    valid(s)?;
+    Ok(s)
+}
+fn add_zip(
+    out: &mut ZipWriter<io::BufWriter<Checked<'_>>>,
+    name: &str,
+    path: &Path,
+    ctx: &OpContext,
+    replace: bool,
+) -> Result<()> {
+    let mut src = Source::new(path, ctx)?;
+    let options = SimpleFileOptions::default().large_file(src.initial.len() >= u64::from(u32::MAX));
+    if src.initial.is_dir() {
+        if replace {
+            return Err("regular file required".into());
+        }
+        out.add_directory(name, options)?;
+    } else {
+        out.start_file(name, options)?;
+        let n = io::copy(&mut src, out)?;
+        if n != src.initial.len() {
+            return Err("short input".into());
+        }
+    }
+    src.verify()
+}
+fn reserve(names: &mut BTreeSet<String>, name: &str) -> Result<()> {
+    valid(name)?;
+    if !names.insert(name.to_owned()) {
+        return Err("duplicate member".into());
+    }
+    Ok(())
+}
+fn zip_edit(
+    output: Checked<'_>,
+    mut old: Option<&mut File>,
+    edit: &Edit<'_>,
+    ctx: &OpContext,
+) -> Result<()> {
+    if let (Some(input), Edit::Delete(name)) = (old.as_deref_mut(), edit) {
+        if compact::remove(input, output.0, name, ctx)? {
+            return Ok(());
+        }
+    }
+    let mut out = ZipWriter::new(io::BufWriter::with_capacity(crate::DEFAULT_CHUNK, output));
+    let mut names = BTreeSet::new();
+    if let Some(input) = old {
+        let (records, boundary) = index::load(input, Some(ctx))?;
+        input.rewind()?;
+        let mut zip = ZipArchive::new(io::BufReader::with_capacity(crate::DEFAULT_CHUNK, input))?;
+        if zip.len() != records.len() || zip.offset() != 0 || !zip.comment().is_empty() {
+            return Err("ambiguous or extended ZIP".into());
+        }
+        let mut found = false;
+        for (i, r) in records.iter().enumerate() {
+            ctx.check()?;
+            let entry = zip.by_index_raw(i)?;
+            let name = std::str::from_utf8(&r.raw)?;
+            if r.special
+                || r.flags & 1 != 0
+                || !matches!(r.method, 0 | 8)
+                || entry.name_raw() != r.raw
+                || entry.name() != name
+                || entry.compressed_size() != r.compressed
+                || entry.data_start().checked_add(r.compressed).is_none_or(|end| end > boundary)
+            {
+                return Err("unsupported ZIP member".into());
+            }
+            let mut dest = name;
+            match edit {
+                Edit::Delete(n) if *n == name && !r.dir => {
+                    found = true;
+                    continue;
+                },
+                Edit::Rename(n, to) if *n == name && !r.dir => {
+                    valid(to)?;
+                    dest = to;
+                    found = true
+                },
+                Edit::Replace(n, path) if *n == name && !r.dir => {
+                    reserve(&mut names, name)?;
+                    add_zip(&mut out, name, path, ctx, true)?;
+                    found = true;
+                    continue;
+                },
+                _ => {},
+            }
+            reserve(&mut names, dest.strip_suffix('/').unwrap_or(dest))?;
+            out.raw_copy_file_rename(entry, dest)?;
+        }
+        if !found && !matches!(edit, Edit::Add(_)) {
+            return Err("regular member not found".into());
+        }
+    }
+    for path in additions(edit) {
+        let name = add_name(path)?;
+        reserve(&mut names, name)?;
+        add_zip(&mut out, name, path, ctx, false)?;
+    }
+    out.finish()?.flush()?;
+    Ok(())
+}
+fn additions<'a>(edit: &'a Edit<'_>) -> Box<dyn Iterator<Item = &'a Path> + 'a> {
+    match edit {
+        Edit::Create(paths) => Box::new(paths.iter().map(|p| p.as_path())),
+        Edit::Add(path) => Box::new(std::iter::once(*path)),
+        _ => Box::new(std::iter::empty()),
+    }
+}
+fn tar_edit(
+    mut output: Checked<'_>,
+    old: Option<&mut File>,
+    edit: &Edit<'_>,
+    ctx: &OpContext,
+) -> Result<()> {
+    let mut names = BTreeSet::new();
+    if let Some(input) = old {
+        if !matches!(edit, Edit::Add(_)) {
+            return Err("only append supported for TAR".into());
+        }
+        let len = input.metadata()?.len();
+        let (records, end) = tar_index::load(input, len, Some(ctx))?;
+        for r in records {
+            reserve(&mut names, std::str::from_utf8(&r.path)?)?;
+        }
+        let mut buf = [0; 8192];
+        loop {
+            ctx.check()?;
+            let n = input.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            if buf[..n].iter().any(|b| *b != 0) {
+                return Err("trailing TAR data".into());
+            }
+        }
+        input.rewind()?;
+        if io::copy(&mut input.take(end), &mut output)? != end {
+            return Err("short TAR".into());
+        }
+    }
+    let mut tar = tar::Builder::new(output);
+    for path in additions(edit) {
+        let name = add_name(path)?;
+        reserve(&mut names, name)?;
+        let mut src = Source::new(path, ctx)?;
+        let mut header = tar::Header::new_ustar();
+        if src.initial.is_dir() {
+            header.set_entry_type(tar::EntryType::Directory);
+            header.set_size(0);
+            header.set_mode(0o755);
+            tar.append_data(&mut header, name, io::empty())?;
+        } else {
+            header.set_size(src.initial.len());
+            header.set_mode(0o644);
+            header.set_entry_type(tar::EntryType::Regular);
+            tar.append_data(&mut header, name, &mut src)?;
+        }
+        src.verify()?;
+    }
+    tar.finish()?;
+    Ok(())
+}
+/// Write in the destination directory. Never remove an existing part or replace on creation.
+pub fn apply(target: &Path, edit: Edit<'_>, ctx: &OpContext) -> Result<()> {
+    ctx.check()?;
+    let name = target.file_name().ok_or("missing archive name")?;
+    let parent = target.parent().ok_or("missing parent")?;
+    let dir = open(parent, OFlags::DIRECTORY | OFlags::RDONLY)?;
+    let zip = match target.extension().and_then(OsStr::to_str) {
+        Some("zip") => true,
+        Some("tar") => false,
+        _ => return Err("expected .zip or .tar".into()),
+    };
+    fs::flock(&dir, fs::FlockOperation::NonBlockingLockExclusive)?;
+    let mut old = if matches!(edit, Edit::Create(_)) {
+        None
+    } else {
+        let file = File::from(fs::openat(
+            &dir,
+            name,
+            OFlags::RDWR | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?);
+        let m = file.metadata()?;
+        if !m.is_file() || m.nlink() != 1 || m.uid() != dir.metadata()?.uid() {
+            return Err("expected single-link archive owned by directory owner".into());
+        }
+        Some((file, m))
+    };
+    let mut part_name = name.to_owned();
+    part_name.push(".part");
+    let mut file = File::from(fs::openat(
+        &dir,
+        &part_name,
+        OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC | OFlags::NOFOLLOW,
+        Mode::from_raw_mode(0o600),
+    )?);
+    let mut part = Part { dir: &dir, name: part_name, id: key(&file)?, published: false };
+    let owner = file.metadata()?.uid();
+    if old.as_ref().is_some_and(|(_, m)| m.uid() != owner) {
+        return Err("cannot replace another owner's archive".into());
+    }
+    let replacement = match edit {
+        Edit::Replace(_, path) => Some(path),
+        _ => None,
+    };
+    for path in additions(&edit).chain(replacement) {
+        ctx.check()?;
+        if key(&open(path, OFlags::PATH)?)? == part.id {
+            return Err("archive cannot contain its staging file".into());
+        }
+    }
+    let previous = old.as_mut().map(|(f, _)| f);
+    if zip {
+        zip_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
+    } else {
+        tar_edit(Checked(&mut file, ctx), previous, &edit, ctx)?;
+    }
+    ctx.check()?;
+    file.rewind()?;
+    index::load(&mut file, Some(ctx))?;
+    file.sync_all()?;
+    let flags = if let Some((source, m)) = old {
+        if stamp(&source.metadata()?) != stamp(&m) || !matches(&dir, name, key(&source)?) {
+            return Err("archive changed".into());
+        }
+        RenameFlags::empty()
+    } else {
+        RenameFlags::NOREPLACE
+    };
+    if key(&open(parent, OFlags::DIRECTORY | OFlags::RDONLY)?)? != key(&dir)?
+        || !matches(&dir, &part.name, part.id)
+    {
+        return Err("destination changed".into());
+    }
+    ctx.check()?;
+    fs::renameat_with(&dir, &part.name, &dir, name, flags)?;
+    part.published = true;
+    dir.sync_all().map_err(|_| "published, directory sync failed")?;
+    Ok(())
+}

@@ -25,8 +25,8 @@ struct Request {
     options: ExtractionOptions,
 }
 pub(super) fn absolute(path: &OsStr) -> Result<Uri> {
-    let uri = if path.as_bytes().starts_with(b"file://") {
-        Uri::parse(path.to_str().ok_or("invalid file URI")?)?
+    let uri = if !path.as_bytes().starts_with(b"/") && path.as_bytes().contains(&b':') {
+        hics_fm_vfs::transfer_uri(path.to_str().ok_or("invalid transfer URI")?)?
     } else {
         Uri::from_absolute_bytes(path.as_bytes())?
     };

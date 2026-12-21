@@ -236,7 +236,7 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
         if !matches!(&header[..4], b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x06\x06")
             && (&header[257..262] == b"ustar" || header.iter().all(|b| *b == 0))
         {
-            let records = super::tar_index::load(source, len, ctx)?;
+            let (records, _) = super::tar_index::load(source, len, ctx)?;
             return validated(records, len, ctx);
         }
     }
