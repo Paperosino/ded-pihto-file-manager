@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-025",
+  "spec": "| REQ-SRC-025 | Псевдо-ФС (`proc`, `sys`, `dev`, `cgroup*`, `debugfs`, `tracefs`, `securityfs`) MUST быть скрыты по умолчанию. | MUST |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Скрытие служебных ФС",
+      "expected": "Исключены системные типы",
+      "observed": "Табличный фильтр и сценарий STORAGE сохраняют пользовательский том",
+      "verdict": "PASS",
+      "probes": [
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::device_filter_and_volatile_fields"
+      ],
+      "route": "Панель мест → Qt → Скрытие служебных ФС",
+      "check": "gui:STORAGE + rust:hics-fm-storage:tests::device_filter_and_volatile_fields"
+    }
+  ]
+}

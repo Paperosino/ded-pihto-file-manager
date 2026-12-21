@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-024",
+  "spec": "| REQ-SRC-024 | Смонтированные сетевые ФС MUST NOT показываться как «устройства». | MUST |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Отделение сетевых ресурсов",
+      "expected": "Нет сетевых строк среди дисков",
+      "observed": "Фильтр исключает сетевые типы, shares сохраняет сетевые подключения отдельно",
+      "verdict": "PASS",
+      "probes": [
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::device_filter_and_volatile_fields",
+        "rust:hics-fm-storage:shares::tests::only_explicit_network_mounts_and_no_peer_data"
+      ],
+      "route": "Панель мест → Qt → Отделение сетевых ресурсов",
+      "check": "gui:STORAGE + rust:hics-fm-storage:tests::device_filter_and_volatile_fields + rust:hics-fm-storage:shares::tests::only_explicit_network_mounts_and_no_peer_data"
+    }
+  ]
+}

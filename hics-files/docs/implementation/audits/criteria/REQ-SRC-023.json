@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-023",
+  "spec": "| REQ-SRC-023 | Извлечение («Safely remove») MUST проверять занятость и MUST сообщать, кто держит устройство, если это определимо. | MUST |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Безопасное извлечение",
+      "expected": "Занятость блокирует извлечение с пояснением",
+      "observed": "Получен PID держателя, повторный запрос успешен, соседний раздел защищён",
+      "verdict": "PASS",
+      "probes": [
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::mounted_hidden_sibling_blocks_drive_ejection"
+      ],
+      "route": "Панель мест → Qt → Безопасное извлечение",
+      "check": "gui:STORAGE + rust:hics-fm-storage:tests::mounted_hidden_sibling_blocks_drive_ejection"
+    }
+  ]
+}

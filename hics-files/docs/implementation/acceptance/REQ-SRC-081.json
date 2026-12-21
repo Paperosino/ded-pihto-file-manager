@@ -1,0 +1,123 @@
+{
+  "id": "REQ-SRC-081",
+  "schema": 2,
+  "sources": "b71c2e28f0695b833f76fe0ac1803608730cba7aef5a31eb1de8bb51664552a4",
+  "requirement": "59bb23115b8fa1325a20a14e4c7bcfbafd590bcf61faab6f803459fd4e7f460f",
+  "matrix": "0e5a05c4cafab6236fa5d98b746bf7dfe9bd406a5722acd9bdde501727dc9419",
+  "spec": "e29adc3193c12ed5e7f3903939fca1bcb43d180553c20577381e14cc82c078a9",
+  "status": "PASS",
+  "mode": "development",
+  "base": "abfff2a5966382e5c60b47d47dbc626567beb33b",
+  "binary": "a37c2046b58d06508d932098bf305b876873424b840c242104744d645480d61b",
+  "cli": "3db4b189afb0d4b24b7a8df4e90e2476ba147a0ed14afd77bf4e66994a6ad730",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b4dc8187f61a1fbc210950f8e1242ab9ad6ff342b223de1aed1010f2c67556fb"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "2787f61367c5da1ac32312691f54a74e769686581871e7db78d4f8b0e2bdbbb5",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bcaf8dbc549775a192a0dc55e5c461205e328168ace8e116b381d4091b3a32c0",
+      "cacheKey": "584b9406bf45b1bd93f92107fabcb60187820675c0f6d3ffdf4211eb045d29fe",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1eea2c78e4497241b9561dde779f94a577338542b7fa500c4557e82e3ead989c",
+      "cacheKey": "e0854bd2d7a02776b843240ae94b8f021563b29e79ee157b93af9969937cf38e",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97d31f6569b976298bbbb5bcf2b1e4f5ac952682f4d76b4fc724a873b9d9e8a1",
+      "cacheKey": "f048cc8fae3a8f85843b217b9e821de650617544468a65cb5d88e997a4ca008b",
+      "reused": false
+    },
+    "rust:hics-fm-search:recent::tests::five_thousand_unobserved_targets": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6c3c48f360c10792b55527bfda9737b8634fc99a7a404783ec713fdcf8f39342",
+      "cacheKey": "177ecd101a6dc98cc8e5514174a34dccec6358ea790b6d2c6ac168ff95ea5cf3",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
+      "cacheKey": "b77125b0e335d8ab9fb98b1e4ac814134369c094870f6db0e65a070be51e5b02",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "919781fbcf5798fb2e89cc9c2af81a7dc82efa56ceeffadf71616ed0c62ac460",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
+      "cacheKey": "1dbfe2964ca1d9bd627962dd557286d75786b39d8699188b61a26f51af66cdc7",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
+      "cacheKey": "93641ddeaea52799add2513c4a7544bc32e0eb21b00def9ff4ac061caa6bc4b1",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4c27e156f2b44175f23ebc7c08d800841b386f28756740729c09e998f793a431",
+      "cacheKey": "547cf23d77410bbe917e6739c95cf2dac13050b2672a7a34c9fef052647bc7a3",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "538979fde01c8d5e9d68e6b5c017f4e02f02afd29322eaefd9cc3bc873d399c1"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d75cdc0778c82bc76896efbee58eea437b5042b2d2d8130631d537afc8b969a9"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3951546e200b1103e4920c7180dff829ac8b78e59a10c432318e28f43efc9441"
+    }
+  },
+  "frames": {
+    "RECENT": {
+      "path": "RECENT/frames/3057940-14.png",
+      "png": "ca4a2fe495c3bd136265612e2d50c7ee41169c83cb7c2999e985b4d6d80dc7a3",
+      "observation": "В списке выделен b.txt, внизу одна запись. Дополнительно frame.recent показывает предупреждение и две читаемые строки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3058043-5.png",
+      "png": "08de5b6f7e48af64659f1449e0c93999972f505785b1f49f9834e90560fd5123",
+      "observation": "Значки не пересекаются, рамка file2.txt охватывает имя, подсказка масштаба выше строки состояния."
+    }
+  }
+}

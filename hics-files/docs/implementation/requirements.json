@@ -11455,9 +11455,23 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1797,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-129.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "script:volume-access",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable"
+      ]
     },
     {
       "id": "REQ-META-130",
@@ -20963,54 +20977,134 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 116,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-021.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::device_filter_and_volatile_fields"
+      ]
     },
     {
       "id": "REQ-SRC-022",
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 117,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-022.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::never_navigate_after_device_replacement"
+      ]
     },
     {
       "id": "REQ-SRC-023",
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 118,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-023.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::mounted_hidden_sibling_blocks_drive_ejection"
+      ]
     },
     {
       "id": "REQ-SRC-024",
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 119,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-024.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::device_filter_and_volatile_fields",
+        "rust:hics-fm-storage:shares::tests::only_explicit_network_mounts_and_no_peer_data"
+      ]
     },
     {
       "id": "REQ-SRC-025",
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 120,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-025.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::device_filter_and_volatile_fields"
+      ]
     },
     {
       "id": "REQ-SRC-026",
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 121,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-026.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:STORAGE",
+        "script:volume-access",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ]
     },
     {
       "id": "REQ-SRC-040",
@@ -21229,18 +21323,42 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 153,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/RECENT.md",
+        "crates/hics-fm-search/src/recent/record.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/SearchDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-080.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK",
+        "gui:RECENT",
+        "rust:hics-fm-search:recent::record::tests::roundtrip"
+      ]
     },
     {
       "id": "REQ-SRC-081",
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 154,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/RECENT.md",
+        "crates/hics-fm-search/src/recent/record.rs",
+        "crates/hics-fm-qt/src/activation.rs",
+        "qml/Hics/Files/SearchDialog.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-081.json",
+        "scripts/handler_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "gui:RECENT",
+        "rust:hics-fm-search:recent::tests::five_thousand_unobserved_targets"
+      ]
     },
     {
       "id": "REQ-SRC-082",
@@ -26909,9 +27027,24 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2043,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/VOLUME_DISCOVERY.md",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "qml/Hics/Files/StorageDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-088.json",
+        "scripts/storage_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
+        "script:volume-access",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable",
+        "rust:hics-fm-backend-local:sys::removal::tests::immutable_requires_both_support_and_attribute"
+      ]
     },
     {
       "id": "REQ-VFS-089",

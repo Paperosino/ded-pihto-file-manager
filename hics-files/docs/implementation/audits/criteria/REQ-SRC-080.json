@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-080",
+  "spec": "| REQ-SRC-080 | «Недавние» MUST читаться из `recently-used.xbel` (recent-files 0.3) и MUST дописываться туда же при открытии файла. | MUST |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Общая история XBEL",
+      "expected": "Открытие дополняет читаемую историю",
+      "observed": "GLib читает запись в отдельном XDG, повтор не дублирует URI",
+      "verdict": "PASS",
+      "probes": [
+        "gui:HANDLERS",
+        "gui:HANDLER_FALLBACK",
+        "gui:RECENT",
+        "rust:hics-fm-search:recent::record::tests::roundtrip"
+      ],
+      "route": "Панель мест → Qt → Общая история XBEL",
+      "check": "gui:HANDLERS + gui:HANDLER_FALLBACK + gui:RECENT + rust:hics-fm-search:recent::record::tests::roundtrip"
+    }
+  ]
+}

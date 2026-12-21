@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-026",
+  "spec": "| REQ-SRC-026 | Отключение тома во время работы MUST приводить к понятной ошибке в открытых вкладках, а не к зависанию. | MUST |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Потеря тома",
+      "expected": "Подписчики получают отключение без блокировки",
+      "observed": "После umount обе подписки получили событие, соседняя не сработала",
+      "verdict": "PASS",
+      "probes": [
+        "gui:STORAGE",
+        "script:volume-access",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ],
+      "route": "Панель мест → Qt → Потеря тома",
+      "check": "gui:STORAGE + script:volume-access + rust:hics-fm-qt:mount_signals::tests::bus_event"
+    }
+  ]
+}

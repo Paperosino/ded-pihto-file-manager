@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-081",
+  "spec": "| REQ-SRC-081 | «Недавние» MUST NOT содержать файлы, к которым утрачен доступ; они помечаются, но не удаляются из xbel. | SHOULD |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Утрата доступа при выборе",
+      "expected": "Убрать недоступную строку с пояснением без удаления истории",
+      "observed": "RECENT проверяет метку отказа, следующий выбор и неизменность XBEL, массового stat нет",
+      "verdict": "PASS",
+      "probes": [
+        "gui:RECENT",
+        "rust:hics-fm-search:recent::tests::five_thousand_unobserved_targets"
+      ],
+      "route": "Панель мест → Qt → Утрата доступа при выборе",
+      "check": "gui:RECENT + rust:hics-fm-search:recent::tests::five_thousand_unobserved_targets"
+    }
+  ]
+}

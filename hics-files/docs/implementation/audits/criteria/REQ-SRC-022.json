@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-022",
+  "spec": "| REQ-SRC-022 | Монтирование MUST выполняться через udisks2 (polkit), а не `mount(8)` от пользователя. | MUST |",
+  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
+  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "criteria": [
+    {
+      "condition": "Подключение через UDisks2",
+      "expected": "Отказ не открывает каталог",
+      "observed": "Тестовая шина фиксирует отказ и успешный Mount, подмена блокирует переход",
+      "verdict": "PASS",
+      "probes": [
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::never_navigate_after_device_replacement"
+      ],
+      "route": "Панель мест → Qt → Подключение через UDisks2",
+      "check": "gui:STORAGE + rust:hics-fm-storage:tests::never_navigate_after_device_replacement"
+    }
+  ]
+}
