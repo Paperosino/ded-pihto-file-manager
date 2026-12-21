@@ -180,13 +180,18 @@ impl qobject::CopyJob {
                 job.as_mut().rust_mut().undo_op = None;
                 job.as_mut().set_can_undo(false);
                 if let Ok(receipts) = result {
-                    for receipt in receipts {
-                        if let Some(parent) =
-                            receipt.target.to_string().rsplit_once('/').map(|(p, _)| p.to_string())
-                        {
-                            job.as_mut().directory_changed(&QString::from(&parent));
-                        }
+                    let parents: std::collections::BTreeSet<_> = receipts
+                        .iter()
+                        .filter_map(|receipt| {
+                            receipt.target.as_str().rsplit_once('/').map(|(p, _)| p)
+                        })
+                        .collect();
+                    for parent in parents {
+                        job.as_mut().directory_changed(&QString::from(parent));
                     }
+                } else {
+                    job.as_mut().set_report_error(true);
+                    job.as_mut().set_report_status(crate::model::message("copy_undo_stopped", &[]));
                 }
             });
         });
@@ -609,8 +614,19 @@ impl qobject::CopyJob {
                                         identity: (*identity).into(),
                                     })
                                     .collect();
-                                report.undo_op =
-                                    engine.remember_copy_batch(entries, undo_context).await.ok();
+                                match engine.remember_copy_batch(entries, undo_context).await {
+                                    Ok(op) => report.undo_op = Some(op),
+                                    Err(_) => {
+                                        report.warnings += 1;
+                                        if !report.error.is_empty() {
+                                            report.error.push('\n');
+                                        }
+                                        report.error.push_str(
+                                            &crate::model::message("copy_undo_unavailable", &[])
+                                                .to_string(),
+                                        );
+                                    },
+                                }
                             }
                             report
                         },

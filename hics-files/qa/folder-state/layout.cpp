@@ -135,7 +135,7 @@ static void run() {
                     if (s->property("busy").toBool() || path != home+"/A" ||
                         s->property("location").toString()!=home+"/B") return;
                     v->forceActiveFocus();
-                    if (sleep) check(QMetaObject::invokeMethod(m,"selectAll"));
+                    if (sleep || qEnvironmentVariableIsSet("LARGE_UNDO")) check(QMetaObject::invokeMethod(m,"selectAll"));
                     else check(QMetaObject::invokeMethod(m,"selectRow",Q_ARG(int,0),Q_ARG(int,0)));
                     break;
                 case 5:
@@ -205,11 +205,36 @@ static void run() {
                     } else {
                         auto *button = visibleItem(w->contentItem(),"undoCopyButton");
                         if (!button || !button->property("text").toString().contains("Подтверд",Qt::CaseInsensitive)) return;
+                        if (qEnvironmentVariableIsSet("LARGE_UNDO")) {
+                            check(report()["copied"].toInt()==401);
+                            check(QFile::exists(home+"/B/first"));
+                            for (int i=1;i<=400;++i) {
+                                auto leaf = QString("/item-%1").arg(i);
+                                QFile src(home+"/A"+leaf), dst(home+"/B"+leaf);
+                                check(src.open(QIODevice::ReadOnly) && dst.open(QIODevice::ReadOnly));
+                                check(src.readAll()==dst.readAll());
+                            }
+                        }
                         frame("confirm");
+                        if (qEnvironmentVariableIsSet("REPLACE_UNDO")) {
+                            check(QFile::rename(home+"/B/first",home+"/B/retained"));
+                            QFile other(home+"/B/first");
+                            check(other.open(QIODevice::NewOnly|QIODevice::WriteOnly));
+                            check(other.write("foreign")==7);
+                        }
                         check(click("undoCopyButton"));
                     }
                     break;
                 case 9:
+                    if (qEnvironmentVariableIsSet("REPLACE_UNDO")) {
+                        if (job->property("busy").toBool()) return;
+                        auto *status = visibleItem(w->contentItem(),"copyReportStatus");
+                        if (!status || !job->property("reportError").toBool()) return;
+                        check(status->property("text").toString().contains("Отмена остановлена"));
+                        frame("refused");
+                        qApp->quit();
+                        break;
+                    }
                     if (QFile::exists(home+"/B/first") || find("copyJob")->property("busy").toBool()) return;
                     check(QFile::exists(home+"/A/first"));
                     qApp->quit();

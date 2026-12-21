@@ -4103,6 +4103,14 @@ Last observed location: %2
             <translation>Ĥíĉš Fíĺéš: Ţĥé šóúŕĉé ĉĥáńĝéđ óŕ ĉóúĺđ ńóţ ƀé ṽéŕíƒíéđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ šéĺéĉţ ţĥé íţém áĝáíń.·······························</translation>
         </message>
         <message>
+            <source>Undo stopped. Some copies may already have been removed. Check the destination.</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó šţóṕṕéđ. Šómé ĉóṕíéš máý áĺŕéáđý ĥáṽé ƀééń ŕémóṽéđ. Ĉĥéĉķ ţĥé đéšţíńáţíóń.···························</translation>
+        </message>
+        <message>
+            <source>Could not save Undo for this copy. Created files remain in place.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé Úńđó ƒóŕ ţĥíš ĉóṕý. Ĉŕéáţéđ ƒíĺéš ŕémáíń íń ṕĺáĉé.······················</translation>
+        </message>
+        <message>
             <source>The destination already exists. Nothing was overwritten.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé đéšţíńáţíóń áĺŕéáđý éẋíšţš. Ńóţĥíńĝ ŵáš óṽéŕŵŕíţţéń.···················</translation>
         </message>

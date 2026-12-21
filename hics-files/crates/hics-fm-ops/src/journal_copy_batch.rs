@@ -13,7 +13,10 @@ pub struct CopyBatchEntry {
 }
 
 pub(super) fn valid(event: &Event, limit: usize) -> Result<(), JournalError> {
-    let EventKind::CopyBatch { entries } = &event.kind else { return Ok(()) };
+    let (EventKind::CopyBatch { entries } | EventKind::CopyPart { entries, .. }) = &event.kind
+    else {
+        return Ok(());
+    };
     if entries.is_empty() || entries.len() > 10_000 {
         return Err(JournalError::Invalid("copy batch requires 1..10000 entries"));
     }
@@ -43,14 +46,95 @@ pub(super) fn last(
         return Ok(None);
     }
     let Some(last) = journal.events().last() else { return Ok(None) };
-    let (op, entries) = match &last.kind {
-        EventKind::CopyBatch { entries } => (last.op, entries.clone()),
-        _ => return Ok(None),
-    };
-    if !journal.events().iter().any(|e| {
-        e.op == op && matches!(e.kind, EventKind::CopyBatch { .. }) && e.ts.as_str() >= cutoff
-    }) {
+    if last.ts.as_str() < cutoff {
         return Ok(None);
     }
-    Ok(Some((op, entries)))
+    let entries = match &last.kind {
+        EventKind::CopyBatch { entries } => entries.clone(),
+        EventKind::CopyPart { index, count, .. } if index + 1 == *count => {
+            let mut all = Vec::new();
+            for part in &journal.events()[journal.events().len() - count..] {
+                if let EventKind::CopyPart { entries, .. } = &part.kind {
+                    all.extend_from_slice(entries);
+                }
+            }
+            all
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some((last.op, entries)))
+}
+pub(super) fn split(
+    op: OpId,
+    entries: Vec<CopyBatchEntry>,
+    limit: usize,
+) -> Result<Vec<Event>, JournalError> {
+    // Bound the encoded record, including JSON escaping. Reserve room for
+    // envelope, timestamp and both indices before allocating each part.
+    let mut groups = Vec::new();
+    let mut current = Vec::new();
+    let mut used = 256;
+    for entry in entries {
+        let n = serde_json::to_vec(&entry).map_err(|_| JournalError::Capacity)?.len() + 1;
+        if used + n > limit && !current.is_empty() {
+            groups.push(std::mem::take(&mut current));
+            used = 256;
+        }
+        used += n;
+        current.push(entry);
+    }
+    groups.push(current);
+    let count = groups.len();
+    groups
+        .into_iter()
+        .enumerate()
+        .map(|(index, entries)| {
+            let kind = if count == 1 {
+                EventKind::CopyBatch { entries }
+            } else {
+                EventKind::CopyPart { index, count, entries }
+            };
+            let event = Event::new(op, kind)?;
+            valid(&event, limit)?;
+            if serde_json::to_vec(&event).map_err(|_| JournalError::Capacity)?.len() + 1 > limit {
+                return Err(JournalError::Capacity);
+            }
+            Ok(event)
+        })
+        .collect()
+}
+
+pub(super) fn check_part(
+    journal: &Journal,
+    event: &Event,
+    index: usize,
+    count: usize,
+) -> Result<(), JournalError> {
+    let events = journal.events();
+    let invalid = JournalError::Invalid("invalid copy group sequence");
+    if !(2..=10_000).contains(&count) || index >= count || journal.state(event.op).is_some() {
+        return Err(invalid);
+    }
+    if index == 0 {
+        if events.iter().any(|e| e.op == event.op) {
+            return Err(invalid);
+        }
+    } else if !events.last().is_some_and(|e| {
+        e.op == event.op
+            && matches!(e.kind,EventKind::CopyPart{index:i,count:c,..} if i+1==index && c==count)
+    }) {
+        return Err(invalid);
+    }
+    if index + 1 == count {
+        let mut targets = std::collections::BTreeSet::new();
+        for part in events.iter().rev().take(index).chain(std::iter::once(event)) {
+            let EventKind::CopyPart { entries, .. } = &part.kind else { return Err(invalid) };
+            for entry in entries {
+                if !targets.insert(&entry.target) || targets.len() > 10_000 {
+                    return Err(invalid);
+                }
+            }
+        }
+    }
+    Ok(())
 }

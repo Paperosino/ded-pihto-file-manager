@@ -79,7 +79,8 @@ def audit_script(stage,text):
     elif stage=="script:layout":
         exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
     elif stage=="script:completion":
-        exact_lines(text,["PASS notification action open","PASS notification action undo"])
+        exact_lines(text,["PASS notification action open","PASS notification action undo","PASS confirmed Undo removed 401 targets and preserved all originals",
+                          "PASS refused Undo after destination replacement"])
     elif stage=="script:termination":
         require("PASS: persisted split, URI expansion, default mode and override, then closed split" in text,
                 "missing restored session after SIGTERM")

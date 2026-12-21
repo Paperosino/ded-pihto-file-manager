@@ -4071,6 +4071,14 @@ Last observed location: %2
             <translation>The source changed or could not be verified. Refresh the folder and select the item again.</translation>
         </message>
         <message>
+            <source>Undo stopped. Some copies may already have been removed. Check the destination.</source>
+            <translation>Undo stopped. Some copies may already have been removed. Check the destination.</translation>
+        </message>
+        <message>
+            <source>Could not save Undo for this copy. Created files remain in place.</source>
+            <translation>Could not save Undo for this copy. Created files remain in place.</translation>
+        </message>
+        <message>
             <source>The destination already exists. Nothing was overwritten.</source>
             <translation>The destination already exists. Nothing was overwritten.</translation>
         </message>

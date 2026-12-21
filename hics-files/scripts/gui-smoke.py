@@ -1434,10 +1434,30 @@ argv=[{literal="60"}]
             fixture_check(not os.path.lexists(home / "background-draft"), invariant="canceled background draft created a namespace entry")
         journal = private / "state/hics-fm/undo.jsonl"
         all_records = [json.loads(line) for line in journal.read_text().splitlines()]
-        # A completed copy job writes one standalone copy.batch Undo record with
-        # its own op id; the per-file mutation count below covers op.* records.
+        # Large groups outlive the 500 per-file operations retained in the journal.
+        parts = [event for event in all_records if event["k"] == "copy.part"]
         batch_records = [event for event in all_records if event["k"] == "copy.batch"]
-        records = [event for event in all_records if event["k"] != "copy.batch"]
+        records = [event for event in all_records if event["k"] not in ("copy.batch", "copy.part")]
+        if long_copy:
+            fixture_check(len(parts) >= 2, invariant="missing multi-record copy Undo")
+            expect_equal(all_records[-len(parts):], parts, case="contiguous Undo tail")
+            expected_paths = {path.as_uri(): path for path in (home / folder_name).iterdir()}
+            expect_equal(len(expected_paths), payload_count + 2, case="all copy targets on disk")
+            seen = set()
+            for index, part in enumerate(parts):
+                expect_equal((part["op"], part["index"], part["count"]),
+                             (parts[0]["op"], index, len(parts)), case="Undo sequence")
+                for entry in part["entries"]:
+                    uri = entry["target"]
+                    fixture_check(uri in expected_paths and uri not in seen, invariant="unexpected Undo target")
+                    seen.add(uri)
+                    st = expected_paths[uri].lstat()
+                    obj = entry["identity"]["object"]
+                    expect_equal((obj["device_major"], obj["device_minor"], obj["inode"]),
+                                 (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino), case=uri)
+            expect_equal(seen, set(expected_paths), case="complete Undo coverage")
+        else:
+            fixture_check(not parts, invariant="unexpected multipart Undo")
         created_targets = set()
         pending = set()
         for event in records:
@@ -1486,8 +1506,7 @@ argv=[{literal="60"}]
             expected = 500 * 3
         assert len(records) == expected, (len(records), expected)
         if environment.get("HICS_FM_SMOKE_COPY_JOB") == "1":
-            # Long background copy probes exercise pause/cancel/progress without a
-            # single batch Undo record; their exact 500 per-file commits are checked above.
+            # Long copies use copy.part, checked separately against every real inode.
             expected_batches = 0 if long_copy else 1 + int(environment.get("HICS_FM_SMOKE_COPY_RENAME") == "1")
             fixture_check(len(batch_records), '==', expected_batches, invariant="copy.batch count")
         else:

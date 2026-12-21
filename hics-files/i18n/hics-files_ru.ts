@@ -4103,6 +4103,14 @@ Last observed location: %2
             <translation>Исходный объект изменился или его идентичность не подтверждена. Обновите папку и выберите объект заново.</translation>
         </message>
         <message>
+            <source>Undo stopped. Some copies may already have been removed. Check the destination.</source>
+            <translation>Отмена остановлена. Некоторые копии уже могли быть удалены. Проверьте папку назначения.</translation>
+        </message>
+        <message>
+            <source>Could not save Undo for this copy. Created files remain in place.</source>
+            <translation>Не удалось сохранить отмену копирования. Созданные файлы остались на месте.</translation>
+        </message>
+        <message>
             <source>The destination already exists. Nothing was overwritten.</source>
             <translation>Цель уже существует. Объект не перезаписан.</translation>
         </message>

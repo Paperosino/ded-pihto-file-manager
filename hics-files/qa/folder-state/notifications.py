@@ -11,7 +11,7 @@ SERVICE = "org.freedesktop.Notifications"
 DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
 base = Path(os.environ["FIXTURE"])
-action = base.name
+action = "undo" if base.name == "replaced" else base.name
 loop = GLib.MainLoop()
 
 

@@ -457,3 +457,22 @@ fn retention_expires_completed_history_but_rejects_replaced_file()
     assert_eq!(fs::read(dir.path().join("moved"))?, original);
     Ok(())
 }
+
+#[test]
+fn retention_refuses_same_length_external_edit() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let mut journal = Journal::open(&path, Limits { operations: 1, ..Limits::default() })?;
+    let op = OpId::new()?;
+    journal.append(begin(op)?)?;
+    journal.append(commit(op)?)?;
+    let mut changed = fs::read(&path)?;
+    changed[0] = b'!';
+    fs::write(&path, &changed)?;
+    assert!(
+        matches!(journal.reserve(OpId::new()?, 2, 4096), Err(JournalError::UnsafeFile)),
+        "rotation must not overwrite a changed journal"
+    );
+    assert_eq!(fs::read(&path)?, changed, "foreign bytes must survive rejection");
+    Ok(())
+}

@@ -27,7 +27,7 @@ impl OperationEngine {
         }
         let op = OpId::new()?;
         self.journal(move |journal| {
-            journal.append(Event::new(op, EventKind::CopyBatch { entries })?)?;
+            journal.append_copy(op, entries)?;
             Ok(op)
         })
         .await
@@ -58,15 +58,33 @@ impl OperationEngine {
                 Ok(entries)
             })
             .await?;
-        let mut receipts = Vec::with_capacity(entries.len());
+        // A replaced ancestor must stop the whole plan before a single child
+        // is removed. Recheck at execution too, then let rmdir reject arrivals.
+        let mut plan = Vec::with_capacity(entries.len());
         for entry in entries {
-            let target = Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
-            let receipt = self
-                .execute(
-                    Mutation::DeletePermanent { source: target, expected: entry.identity.local() },
-                    context.child(),
-                )
+            context.check()?;
+            let source = Uri::parse(&entry.target).map_err(|e| invalid(&e.to_string()))?;
+            let expected = entry.identity.local();
+            let stat = self
+                .0
+                .backend
+                .stat(&source, Follow::NoFollow, StatSync::Refresh, context.child())
                 .await?;
+            if !stat.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
+                return Err(VfsError::SourceChanged { uri: source }.into());
+            }
+            let depth = source.local_bytes().iter().filter(|b| **b == b'/').count();
+            let mutation = if stat.kind == EntryKind::Directory {
+                Mutation::RemoveEmptyDirectory { source, expected }
+            } else {
+                Mutation::DeletePermanent { source, expected }
+            };
+            plan.push((std::cmp::Reverse(depth), mutation));
+        }
+        plan.sort_by_key(|(depth, _)| *depth);
+        let mut receipts = Vec::with_capacity(plan.len());
+        for (_, mutation) in plan {
+            let receipt = self.execute(mutation, context.child()).await?;
             receipts.push(receipt);
         }
         Ok(receipts)
@@ -130,6 +148,144 @@ mod tests {
             engine.latest_copy_batch().await?.is_none(),
             "copy batch undo must not be offered twice"
         );
+        Ok(())
+    }
+    async fn undo_tree(scenario: &str) -> TestResult {
+        let root = tempfile::tempdir()?;
+        let dir = root.path().join("created");
+        let nested = dir.join("sub");
+        let leaf = nested.join("leaf");
+        let outside = root.path().join("outside");
+        let link = dir.join("link");
+        fs::create_dir_all(&nested)?;
+        fs::write(&leaf, b"copy")?;
+        fs::write(&outside, b"external")?;
+        std::os::unix::fs::symlink(&outside, &link)?;
+        let backend = Arc::new(LocalBackend);
+        let mut entries = Vec::new();
+        for path in [&dir, &nested, &leaf, &link] {
+            let target = uri(path)?;
+            let id = backend
+                .stat(&target, Follow::NoFollow, StatSync::Refresh, context())
+                .await?
+                .local_identity
+                .ok_or("identity")?;
+            entries.push(CopyBatchEntry { target: target.to_string(), identity: id.into() });
+        }
+        let engine =
+            OperationEngine::open(root.path().join("state/undo.jsonl"), backend, Limits::default())
+                .await?;
+        let op = engine.remember_copy_batch(entries, context()).await?;
+        if scenario == "replacement" {
+            fs::rename(&link, root.path().join("old-link"))?;
+            fs::write(&link, b"replacement")?;
+        } else if scenario == "arrival" {
+            fs::write(nested.join("new"), b"foreign")?;
+        }
+        let result = engine.undo_copy_batch(op, context()).await;
+        match scenario {
+            "replacement" => {
+                assert!(result.is_err(), "a replaced link must block the whole preflight");
+                assert_eq!(fs::read(&link)?, b"replacement", "replacement must survive");
+                assert_eq!(fs::read(&leaf)?, b"copy", "preflight must run before deletion");
+            },
+            "arrival" => {
+                assert!(result.is_err(), "a nonempty directory cannot be removed");
+                assert_eq!(
+                    fs::read(nested.join("new"))?,
+                    b"foreign",
+                    "unrecorded descendants must survive"
+                );
+            },
+            _ => {
+                assert_eq!(result?.len(), 4, "remove two directories, one file and a link");
+                hics_fm_test_fs::assert_absent!(&dir, "created tree must be gone");
+            },
+        }
+        assert_eq!(fs::read(outside)?, b"external", "must never follow the link");
+        Ok(())
+    }
+    #[tokio::test]
+    async fn undo_created_tree_is_postorder() -> TestResult {
+        undo_tree("normal").await
+    }
+    #[tokio::test]
+    async fn undo_created_tree_refuses_replaced_link() -> TestResult {
+        undo_tree("replacement").await
+    }
+    #[tokio::test]
+    async fn undo_created_tree_preserves_unrecorded_arrivals() -> TestResult {
+        undo_tree("arrival").await
+    }
+}
+
+#[cfg(test)]
+mod large_tests {
+    use super::*;
+    use hics_fm_backend_local::LocalBackend;
+    use hics_fm_core::DirGeneration;
+    use hics_fm_vfs::{Follow, StatSync, VfsBackend};
+    use std::{fs, os::unix::ffi::OsStrExt, sync::Arc};
+
+    #[tokio::test]
+    async fn multipart_copy_undo_reopens_and_removes_only_created_files()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("state/undo.jsonl");
+        let ctx = || OpContext::new(DirGeneration(1));
+        let backend = Arc::new(LocalBackend);
+        let source = root.path().join("source");
+        fs::write(&source, b"untouched")?;
+        let mut entries = Vec::new();
+        let folder = root.path().join("copies");
+        fs::create_dir(&folder)?;
+        for i in 0..512 {
+            let file = folder.join(format!("copy-{i}"));
+            fs::copy(&source, &file)?;
+            let target = Uri::from_absolute_bytes(file.as_os_str().as_bytes())?;
+            let id = backend
+                .stat(&target, Follow::NoFollow, StatSync::Refresh, ctx())
+                .await?
+                .local_identity
+                .ok_or("no identity")?;
+            entries.push(CopyBatchEntry { target: target.to_string(), identity: id.into() });
+        }
+        let engine =
+            OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+        let op = engine.remember_copy_batch(entries.clone(), ctx()).await?;
+        drop(engine);
+        let raw = fs::read(&path)?;
+        let mut lines = raw.split_inclusive(|b| *b == b'\n');
+        let first = lines.next().ok_or("no first part")?;
+        let second = lines.next().ok_or("no second part")?;
+        assert!(
+            first.len() <= 65536 && second.len() <= 65536,
+            "Undo parts must fit the record limit"
+        );
+        fs::write(&path, first)?;
+        let interrupted =
+            OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+        assert!(
+            interrupted.latest_copy_batch().await?.is_none(),
+            "prefix must never authorize partial deletion"
+        );
+        drop(interrupted);
+        fs::write(&path, second)?;
+        assert!(
+            OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await.is_err(),
+            "noninitial part cannot start a group"
+        );
+        fs::write(&path, &raw)?;
+        let reopened = OperationEngine::open(path, backend, Limits::default()).await?;
+        assert_eq!(
+            reopened.latest_copy_batch().await?,
+            Some((op, entries)),
+            "all identities must survive restart"
+        );
+        let receipts = reopened.undo_copy_batch(op, ctx()).await?;
+        assert_eq!(receipts.len(), 512, "one receipt per created file");
+        assert!(fs::read_dir(&folder)?.next().is_none(), "every created file must be removed");
+        assert_eq!(fs::read(source)?, b"untouched", "source data must survive Undo");
         Ok(())
     }
 }

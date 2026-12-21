@@ -165,6 +165,8 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_no_identity")) return tr("The destination identity is missing.");
     if (key == QLatin1String("copy_exhausted")) return tr("The first 10,000 names are taken. Free a name or choose another folder.");
     if (key == QLatin1String("copy_source_identity")) return tr("The source changed or could not be verified. Refresh the folder and select the item again.");
+    if (key == QLatin1String("copy_undo_stopped")) return tr("Undo stopped. Some copies may already have been removed. Check the destination.");
+    if (key == QLatin1String("copy_undo_unavailable")) return tr("Could not save Undo for this copy. Created files remain in place.");
     if (key == QLatin1String("copy_conflict")) return tr("The destination already exists. Nothing was overwritten.");
     if (key == QLatin1String("copy_denied")) return tr("You do not have permission to copy this item.");
     if (key == QLatin1String("copy_recursive")) return tr("Choose a destination outside the folder you are copying.");

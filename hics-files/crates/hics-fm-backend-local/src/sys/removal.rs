@@ -26,6 +26,23 @@ pub fn remove_checked(
     expected: LocalIdentity,
     context: &hics_fm_vfs::OpContext,
 ) -> Result<(), VfsError> {
+    remove_one(uri, expected, context, false)
+}
+
+pub(crate) fn remove_empty(
+    uri: &Uri,
+    expected: LocalIdentity,
+    context: &hics_fm_vfs::OpContext,
+) -> Result<(), VfsError> {
+    remove_one(uri, expected, context, true)
+}
+
+fn remove_one(
+    uri: &Uri,
+    expected: LocalIdentity,
+    context: &hics_fm_vfs::OpContext,
+    directory: bool,
+) -> Result<(), VfsError> {
     context.check()?;
     let (parent, name) = namespace::split(uri)?;
     let dir = namespace::open(parent, uri)?;
@@ -45,13 +62,18 @@ pub fn remove_checked(
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         }
         required = actual;
-        if current.kind == EntryKind::Directory {
-            return Err(VfsError::from_io(io::Error::from_raw_os_error(libc::EISDIR), uri));
+        if (current.kind == EntryKind::Directory) != directory {
+            return Err(VfsError::from_io(
+                io::Error::from_raw_os_error(if directory { libc::ENOTDIR } else { libc::EISDIR }),
+                uri,
+            ));
         }
     }
     context.check()?;
-    // SAFETY: live directory descriptor and validated single component, no AT_REMOVEDIR.
-    if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0) } != 0 {
+    let flags = if directory { libc::AT_REMOVEDIR } else { 0 };
+    // SAFETY: live parent descriptor and a validated single component. The
+    // kernel rejects nonempty directories including late arrivals.
+    if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), flags) } != 0 {
         return Err(denied(io::Error::last_os_error(), &pin, uri));
     }
     Ok(())

@@ -14,6 +14,7 @@ pub(super) fn retirement_event_valid(events: &[Event], event: &Event) -> bool {
                 | EventKind::Commit { .. }
                 | EventKind::Abort { .. }
                 | EventKind::Reviewed
+                | EventKind::CopyPart { .. }
                 | EventKind::CopyBatch { .. }
         ) | (
             3,

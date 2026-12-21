@@ -776,6 +776,19 @@ pub trait VfsBackend: Send + Sync + 'static {
         })
     }
 
+    /// Remove the confirmed directory only if still empty. Never recurse.
+    fn rmdir_checked(
+        &self,
+        _uri: &Uri,
+        _expected: LocalIdentity,
+        context: OpContext,
+    ) -> Pin<Box<dyn Future<Output = Result<(), VfsError>> + Send + Sync>> {
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::Unsupported { op: "rmdir_checked", scheme: "unknown" })
+        })
+    }
+
     /// Permanently unlink only the confirmed non-directory identity, without following a link.
     fn unlink_checked(
         &self,

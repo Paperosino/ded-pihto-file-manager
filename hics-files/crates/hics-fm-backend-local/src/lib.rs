@@ -277,6 +277,19 @@ impl VfsBackend for LocalBackend {
         })
     }
 
+    fn rmdir_checked(
+        &self,
+        uri: &Uri,
+        expected: hics_fm_vfs::LocalIdentity,
+        context: OpContext,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
+    {
+        let uri = uri.clone();
+        blocking::run_mutation(context, move |context| {
+            sys::removal::remove_empty(&uri, expected, context)
+        })
+    }
+
     fn unlink_checked(
         &self,
         uri: &Uri,

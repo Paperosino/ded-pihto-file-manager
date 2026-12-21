@@ -122,6 +122,7 @@ def plan(key, matrix, paths, strict=True):
     names.update({
         "REQ-UX-009": ("script:ux009-network",),
         "REQ-OPS-133": ("script:progress",),
+        "REQ-OPS-082": ("script:completion", "script:long-pause"),
         "REQ-OPS-134": ("script:long-pause","script:long-cancel"),
         "REQ-OPS-147": ("script:interprogram",),
         "REQ-META-101": ("script:interprogram",),

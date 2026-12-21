@@ -86,6 +86,13 @@ pub enum Mutation {
         /// Identity of the payload observed in the trash.
         expected: hics_fm_vfs::LocalIdentity,
     },
+    /// Remove a created directory during copy Undo, without recursion.
+    RemoveEmptyDirectory {
+        /// Captured leaf URI.
+        source: Uri,
+        /// Identity from before confirmation, not reconstructed at commit.
+        expected: hics_fm_vfs::LocalIdentity,
+    },
     /// Explicitly confirmed permanent removal, never offered as Undo.
     DeletePermanent {
         /// Captured leaf URI.
@@ -461,7 +468,8 @@ impl OperationEngine {
                         .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
                 (Some(uri.clone()), uri, MutationKind::DeletePermanent)
             },
-            Mutation::DeletePermanent { source, .. } => {
+            Mutation::RemoveEmptyDirectory { source, .. }
+            | Mutation::DeletePermanent { source, .. } => {
                 (Some(source.clone()), source.clone(), MutationKind::DeletePermanent)
             },
             Mutation::Mkdir { target, mode } | Mutation::MkdirChecked { target, mode, .. } => {
@@ -624,6 +632,13 @@ impl OperationEngine {
         {
             if !expected_source.is_some_and(|actual| expected.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: target.clone() }.into());
+            }
+        }
+        if let Mutation::RemoveEmptyDirectory { source, expected } = &mutation {
+            if !expected_source.is_some_and(|id| expected.matches_observation(id))
+                || !source_metadata.as_ref().is_some_and(|m| m.kind == EntryKind::Directory)
+            {
+                return Err(VfsError::SourceChanged { uri: source.clone() }.into());
             }
         }
         if let Mutation::DeletePermanent { source, expected } = &mutation {
@@ -947,6 +962,15 @@ impl OperationEngine {
                         .await
                         .map(|()| None),
                     None => Err(VfsError::SourceChanged { uri: target.clone() }),
+                },
+                Mutation::RemoveEmptyDirectory { source, .. } => match expected_source {
+                    Some(id) => self
+                        .0
+                        .backend
+                        .rmdir_checked(&source, id, context.child())
+                        .await
+                        .map(|()| None),
+                    None => Err(VfsError::SourceChanged { uri: source }),
                 },
                 Mutation::DeletePermanent { source, .. } => match expected_source {
                     Some(id) => self
