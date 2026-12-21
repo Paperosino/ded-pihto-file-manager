@@ -258,6 +258,7 @@ Rectangle {
             }
             Loader {
                 id: gridThumb
+                asynchronous: true
                 anchors.fill: parent
                 readonly property var viewport: row.GridView.view
                 active: row.controller.icons && row.visible && !!viewport && row.index >= 0
