@@ -1,6 +1,7 @@
 //! Private per-file open statistics. A successful launch must not modify the document.
 use crate::{Error, Result, cache};
 use rusqlite::TransactionBehavior;
+use rustix::fs::{FlockOperation, flock};
 use std::{
     fs::File,
     path::Path,
@@ -11,6 +12,17 @@ const COUNT: &str = "local.opened";
 const LAST: &str = "local.opened-at-ns";
 const XATTR_OPENED: &str = "user.hics.opened";
 const XATTR_OPENED_AT: &str = "user.hics.opened-at-ns";
+
+struct FileLock<'a>(&'a File);
+impl Drop for FileLock<'_> {
+    fn drop(&mut self) {
+        let _ = flock(self.0, FlockOperation::Unlock);
+    }
+}
+fn lock_file(file: &File) -> Result<FileLock<'_>> {
+    flock(file, FlockOperation::LockExclusive)?;
+    Ok(FileLock(file))
+}
 
 fn unsupported(error: &Error) -> bool {
     matches!(
@@ -32,9 +44,7 @@ pub(crate) fn read_portable(file: &File) -> Result<Option<u64>> {
 
 fn read_portable_at(file: &File) -> Result<Option<u128>> {
     match crate::file::read(file, XATTR_OPENED_AT) {
-        Ok(Some(raw)) => {
-            raw.parse::<u128>().map(Some).map_err(|_| Error::Invalid("invalid portable open time"))
-        },
+        Ok(Some(raw)) => Ok(raw.parse::<u128>().ok()),
         Ok(None) => Ok(None),
         Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => Ok(None),
         Err(error) => Err(error),
@@ -114,13 +124,15 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
         return Err(Error::Invalid("expected regular file"));
     }
     let now = now()?;
+    let _lock = lock_file(file)?;
     let previous = cache::get(&tx, &meta, COUNT)?
         .map(|(raw, _)| raw.parse::<u64>().map_err(|_| Error::Invalid("invalid open count")))
         .transpose()?
         .unwrap_or_default();
     // The portable xattr is authoritative when it has a higher count (for
     // example after copying a file with its xattrs or deleting the cache).
-    let base = previous.max(read_portable(file)?.unwrap_or(0));
+    let portable = read_portable(file)?;
+    let base = portable.unwrap_or(previous);
     let cached_last = cache::get(&tx, &meta, LAST)?
         .map(|(raw, _)| raw.parse::<u128>().map_err(|_| Error::Invalid("invalid last opening")))
         .transpose()?;
@@ -231,6 +243,20 @@ mod tests {
         assert_eq!(read(&db, &file.metadata()?)?.as_deref(), Some("43"));
         assert!(!record_at(&dir, &file, || Ok(101))?, "repeat inside 60 s must stay suppressed");
         assert_eq!(crate::file::read(&file, XATTR_OPENED)?.as_deref(), Some("43"));
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_portable_timestamp_is_ignored()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("malformed");
+        fs::write(&path, "data")?;
+        let file = File::open(&path)?;
+        crate::file::write(&file, XATTR_OPENED_AT, None, "garbage")?;
+        let dir = root.path().join("cache");
+        assert!(record_at(&dir, &file, || Ok(100))?, "malformed timestamp must not stop counting");
+        assert_eq!(crate::file::read(&file, XATTR_OPENED)?.as_deref(), Some("1"));
         Ok(())
     }
 }
