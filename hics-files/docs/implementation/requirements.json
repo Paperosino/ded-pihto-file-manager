@@ -1148,7 +1148,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json"
       ],
-      "remaining": "Remote ShowItems opens StorageDialog.showAddress (dialog only), not corresponding backend; mixed/multi-remote not GUI-probed; MTP/other supported schemes absent; matrix/protocol/docs SHA drift."
+      "remaining": "Archive combined frame has evidence; remote queue/auto-connect and MTP schemes added, but mixed/multi-remote GUI probe not stable; demo final frame falls back to home; remote backend not end-to-end proven."
     },
     {
       "id": "REQ-API-042",
