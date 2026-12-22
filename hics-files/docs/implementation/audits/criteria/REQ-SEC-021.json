@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
-  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов.",
+  "build": "891689d920abdc0d2f46e4adedad13730f57e4f9",
+  "review": "Самопроверка §32. Сопоставлены исходники и наблюдения на диске. CI проверяет прямые вызовы в продуктовых исходниках. Тестовые фикстуры и лексический Uri::canonicalize разобраны отдельно.",
   "criteria": [
+    {
+      "condition": "Открытие дочерних записей поиска через openat2",
+      "route": "Scope::metadata и scope::resolve",
+      "expected": "Ссылка остаётся ссылкой, повтор ограничен",
+      "observed": "Внешний объект недоступен через ссылку и родительский переход, IO не повторялся",
+      "check": "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata, rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
+        "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors"
+      ]
+    },
     {
       "condition": "Защита каталогов info и files",
       "route": "trash_directory и открытие дочерних записей через namespace::beneath",

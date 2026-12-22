@@ -18490,7 +18490,12 @@
         "crates/hics-fm-backend-local/src/metadata.rs",
         "crates/hics-fm-backend-local/src/watch/recursive.rs",
         "docs/implementation/VFS_MIGRATION.md",
-        "crates/hics-fm-backend-local/src/trash.rs"
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-search/src/content.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -18498,7 +18503,8 @@
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name"
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
+        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -18514,7 +18520,12 @@
         "crates/hics-fm-backend-local/src/metadata.rs",
         "crates/hics-fm-backend-local/src/watch/recursive.rs",
         "docs/implementation/VFS_MIGRATION.md",
-        "crates/hics-fm-backend-local/src/trash.rs"
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-search/src/content.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -18522,7 +18533,9 @@
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
-        "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory"
+        "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
+        "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
+        "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -18531,16 +18544,30 @@
       "source": "docs/spec/20-security.md",
       "line": 132,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/trash.rs",
-        "crates/hics-fm-backend-local/src/namespace.rs"
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-vfs/src/mounts/volume.rs",
+        "scripts/check-root-policy.py",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-search/src/content.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-022.json",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name"
-      ],
-      "remaining": "Перевести проверку allowed_root в hics-fm-search с canonicalize на закреплённые пути и проверить остальные потребители."
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
+        "rust:hics-fm-search:scope::tests::explicit_alias_and_saved_root_differ",
+        "rust:hics-fm-search:scope::tests::magic_and_virtual_roots_are_refused",
+        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
+        "rust:hics-fm-search:scope::tests::saved_catalog_requires_same_directory",
+        "rust:hics-fm-search:scope::tests::pending_and_error_require_same_directory",
+        "rust:hics-fm-search:scope::tests::non_utf8_selection_round_trips",
+        "script:root-policy",
+        "rust:hics-fm-vfs:mounts::volume::device_alias_uses_path_handle"
+      ]
     },
     {
       "id": "REQ-SEC-023",
@@ -27894,7 +27921,12 @@
         "crates/hics-fm-backend-local/src/metadata.rs",
         "crates/hics-fm-backend-local/src/watch/recursive.rs",
         "docs/implementation/VFS_MIGRATION.md",
-        "crates/hics-fm-backend-local/src/trash.rs"
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-search/src/content.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -27902,7 +27934,8 @@
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation"
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
+        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -27918,14 +27951,21 @@
         "docs/implementation/VFS_MIGRATION.md",
         "crates/hics-fm-backend-local/src/trash.rs",
         "crates/hics-fm-backend-local/src/volume.rs",
-        "crates/hics-fm-backend-local/src/trash/location.rs"
+        "crates/hics-fm-backend-local/src/trash/location.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-search/src/content.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
         "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
-        "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory"
+        "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
+        "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
+        "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata"
       ],
       "remaining": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
     },

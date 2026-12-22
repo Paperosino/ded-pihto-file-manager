@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-VFS-033",
   "spec": "| REQ-VFS-033 | Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз). | MUST | тест с гонкой rename каталога |",
-  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
-  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов.",
+  "build": "891689d920abdc0d2f46e4adedad13730f57e4f9",
+  "review": "Самопроверка §32. Сопоставлены исходники и наблюдения на диске. CI проверяет прямые вызовы в продуктовых исходниках. Тестовые фикстуры и лексический Uri::canonicalize разобраны отдельно.",
   "criteria": [
+    {
+      "condition": "Открытия при поиске и чтении текста",
+      "route": "scope::resolve и openat2 при обходе",
+      "expected": "Не более трёх повторов EAGAIN, запрет перехода через предка",
+      "observed": "Четыре попытки AGAIN с учётом первой, одна при XDEV и IO. Ссылка не вывела чтение за границу",
+      "check": "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors, rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
+        "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata"
+      ]
+    },
     {
       "condition": "Открытия пробы тома и layout корзины",
       "route": "namespace::beneath для временного объекта и подкаталогов",

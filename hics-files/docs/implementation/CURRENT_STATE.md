@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Область поиска](sessions/20261222T205737Z.md) — 1557 met, 37 partial, 284 unassessed. [Автоматическое возобновление](SEARCH_SCOPE.md).
+
 [Корзина и пробы тома](sessions/20261222T204626Z.md) — 1556 met, 38 partial, 284 unassessed. [Поведение при подменах](TRASH_DESCRIPTOR.md).
 
 [Отмена пяти операций](sessions/20261222T202235Z.md) — 1556 met, 36 partial, 286 unassessed. [114 сочетаний режима и границы](CANCELLATION_MATRIX.md).
