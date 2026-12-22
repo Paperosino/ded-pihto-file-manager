@@ -85,11 +85,15 @@ Dialog {
             const remote = paths.filter(uri => /^(sftp|ftp|ftps|smb|davs|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri))
             const local = paths.filter(uri => !remote.includes(uri))
             if (remote.length) {
-                if (host.storageDialogRef) {
-                    host.storageDialogRef.showAddress(pane, remote[0])
-                    pendingRemote = remote.slice(1)
+                if (!local.length) {
+                    if (host.storageDialogRef) {
+                        host.storageDialogRef.showAddress(pane, remote[0])
+                        pendingRemote = remote.slice(1)
+                    }
+                    finishRequest()
+                    return
                 }
-                if (!local.length) { finishRequest(); return }
+                pendingRemote = remote
             }
             const batch = new Map()
             for (const uri of local.length ? local : paths) {
@@ -137,6 +141,10 @@ Dialog {
                 pane.forceActiveFocus()
             }
             if (rows.length !== items.length) warn(qsTr("Some requested items could not be found."))
+        }
+        if (pendingRemote.length) {
+            const next = pendingRemote.shift()
+            if (host.storageDialogRef) host.storageDialogRef.showAddress(pane, next)
         }
         if (request) finishRequest()
     }

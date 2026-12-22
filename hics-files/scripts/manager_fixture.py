@@ -166,6 +166,10 @@ def run(command, environment, home, output, cli):
         member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
         state = submit("ShowItems", [member])
         require(member in state["selected"], ("archive selection", member, state))
+        state = submit("ShowItems", [files[0], "sftp://example.invalid/path"])
+        require(files[0] in state["selected"] and state["storage"], ("mixed remote/local ShowItems", state))
+        marker("escape").touch()
+        wait(lambda s: not s["storage"])
         other = member.replace("member.txt", "other.txt")
         call("ShowItemProperties", [member, other])
         state = wait(lambda s: s["list"])
