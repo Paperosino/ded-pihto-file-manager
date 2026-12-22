@@ -173,6 +173,8 @@ def run(command, environment, home, output, cli):
         time.sleep(0.5)
         marker("escape").touch()
         wait(lambda s: not s["list"])
+        import manager_remote_fixture
+        manager_remote_fixture.exercise(submit, marker, wait, require)
         state = submit("ShowItems", [files[0], "sftp://example.invalid/path"])
         require(files[0] in state["selected"] and state["storage"], ("mixed remote/local ShowItems", state))
         marker("escape").touch()

@@ -31,7 +31,41 @@ Dialog {
     readonly property bool mountChallenge: service.mountPrompt !== 0
     readonly property bool mountUser: (service.mountPrompt & 5) !== 0
     readonly property bool mountSecret: (service.mountPrompt & 2) !== 0
-    onListingChanged: if (visible && listing && !listing.offline && service.remote.length && !service.preliminary.length) markRemoteOpened()
+    property var requestedNames: []
+    property var highlightedRows: []
+    property bool missingRequested: false
+    property int revealEpoch: 0
+    property string revealAddress: ""
+    onListingChanged: {
+        missingRequested = false
+        highlightedRows = []
+        const epoch = ++revealEpoch
+        if (!visible || !listing || listing.offline || !service.remote.length || service.preliminary.length) return
+        Qt.callLater(function() {
+            if (epoch !== revealEpoch || !visible || !listing || listing.offline || service.preliminary.length) return
+            if (requestedNames.length && address.text.trim() === revealAddress && !remoteSignaled) {
+                const wanted = new Set(requestedNames)
+                const rows = []
+                for (let i = 0; i < listing.items.length; ++i) {
+                    const item = listing.items[i]
+                    let leaf = item.label
+                    if (item.leaf !== undefined) {
+                        try { leaf = decodeURIComponent(item.leaf) }
+                        catch (_) { continue }
+                    }
+                    if (wanted.delete(leaf)) rows.push(i)
+                }
+                highlightedRows = rows
+                missingRequested = wanted.size > 0
+                if (rows.length) {
+                    remoteList.currentIndex = rows[0]
+                    remoteList.positionViewAtIndex(rows[0], ListView.Contain)
+                    remoteList.forceActiveFocus()
+                } else remoteList.currentIndex = -1
+            }
+            markRemoteOpened()
+        })
+    }
     onMountChallengeChanged: {
         password.clear()
         if (mountChallenge) Qt.callLater(function() {
@@ -214,7 +248,13 @@ Dialog {
         autoConnectPending = false
         connectServer("", true)
     }
-    function showAddress(view, uri) {
+    function showAddress(view, uri, names = []) {
+        ++revealEpoch
+        autoConnectPending = false
+        if (visible) service.leave()
+        requestedNames = names
+        highlightedRows = []
+        filterButton.checked = false
         remoteSignaled = false
         remoteFailureSignaled = false
         autoConnectPending = false
@@ -230,6 +270,7 @@ Dialog {
             loginName.text = credentials[0]
             if (credentials.length > 1) password.text = credentials.slice(1).join(":")
         } else address.text = trimmed
+        revealAddress = address.text.trim()
         if (/^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(address.text.trim())) {
             autoConnectPending = true
             Qt.callLater(dialog.tryAutoConnect)
@@ -280,7 +321,7 @@ Dialog {
         if (address.visible && address.enabled) address.forceActiveFocus()
         else closeButton.forceActiveFocus()
     }
-    onAboutToHide: { mountRefreshPending = false; uploadPicker.close(); dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; draftSources = ""; draftLabel = ""; uploadName = "" }
+    onAboutToHide: { ++revealEpoch; requestedNames = []; highlightedRows = []; revealAddress = ""; autoConnectPending = false; mountRefreshPending = false; uploadPicker.close(); dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; draftSources = ""; draftLabel = ""; uploadName = "" }
     onClosed: { dialog.invalidatePasteScopes(); if (owner && owner.visible) owner.forceActiveFocus() }
     StorageModel {
         id: service
@@ -537,6 +578,14 @@ Dialog {
         TextPasteStatus {
             objectName: "storageBridgePasteStatus"
             policy: bridgeLocationPaste
+        }
+        Label {
+            objectName: "remoteMissingItems"
+            Layout.fillWidth: true
+            visible: dialog.missingRequested
+            text: qsTranslate("DesktopRouter", "Some requested items could not be found.")
+            wrapMode: Text.Wrap
+            color: Theme.onSurface
         }
         Label {
             Layout.fillWidth: true
@@ -1114,6 +1163,8 @@ Dialog {
                 height: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                 readonly property int sourceIndex: remoteList.sourceRow(index)
                 objectName: "remoteItem-" + sourceIndex
+                readonly property bool revealed: dialog.highlightedRows.includes(sourceIndex)
+                Accessible.selected: revealed
                 enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (!dialog.offline || !!modelData.cached)
                 activeFocusOnTab: true
                 focusPolicy: Qt.StrongFocus
@@ -1129,6 +1180,7 @@ Dialog {
                     MaterialIcon { symbol: remoteRow.modelData.folder ? "folder" : "draft"; color: Theme.primary }
                     Label {
                         Layout.fillWidth: true
+                        objectName: "remoteRowName"
                         text: remoteRow.modelData.label
                         textFormat: Text.PlainText
                         font.family: Theme.fontFamily
@@ -1197,7 +1249,7 @@ Dialog {
                     MaterialIcon { visible: ((!dialog.cameraListing && !dialog.gvfsListing) || remoteRow.modelData.folder) && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
                 }
                 background: Rectangle {
-                    color: remoteRow.down ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                    color: remoteRow.down || remoteRow.revealed ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
                     radius: remoteRow.down ? Theme.radiusSmall : Theme.radiusMedium
                     border.width: Theme.focusStrokeWidth
                     border.color: remoteRow.visualFocus || remoteRow.activeFocus || (remoteList.activeFocus && remoteRow.ListView.isCurrentItem) ? Theme.focusRingColor : "transparent"

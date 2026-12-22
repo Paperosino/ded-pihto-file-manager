@@ -302,13 +302,30 @@ mod tests {
             String::new(),
         );
         assert!(archive.is_ok(), "archive URI must reach the archive backend");
-        let (tx_remote, _rx_remote) = mpsc::channel(1);
-        assert!(
-            Endpoint(tx_remote)
-                .dispatch("ShowItems", vec!["sftp://host/path".into()], String::new())
-                .is_ok(),
-            "remote URI must reach the connection UI"
-        );
+        let (tx_remote, mut rx_remote) = mpsc::channel(1);
+        let schemes = [
+            "SFTP",
+            "ftp",
+            "ftps",
+            "smb",
+            "davs",
+            "dav",
+            "nfs",
+            "s3",
+            "mtp",
+            "gphoto2",
+            "afc",
+            "obex",
+            "google-drive",
+            "onedrive",
+            "owncloud",
+            "nextcloud",
+        ];
+        let remote: Vec<_> = schemes.iter().map(|s| format!("{s}://host/dir/a%20b.txt")).collect();
+        Endpoint(tx_remote).dispatch("ShowItems", remote.clone(), String::new())?;
+        let body: serde_json::Value = serde_json::from_str(&rx_remote.try_recv()?)?;
+        assert_eq!(body["method"], "ShowItems");
+        assert_eq!(body["uris"], serde_json::json!(remote));
         Ok(())
     }
 }

@@ -655,6 +655,11 @@ def reviewed_frames(folder,cases):
         if case == "HOVER_ACTIONS":
             files=[min(files,key=lambda p:p.stat().st_mtime_ns)]
         png=owner_frame(scene) if case=="OWNER" else max(files,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")
+        if case in ("FILE_MANAGER", "FILE_MANAGER_NARROW"):
+            require("PASS ShowItems FTP parent, escaped names, grouped selection and queued directory"
+                    in (scene/"probe.log").read_text(), "missing remote ShowItems assertions")
+            png = scene/"final.png.remote.png"
+            require(png.is_file(), "missing remote selection frame")
         if case=="PARTIAL_USAGE":
             captured=scene/"final.png.usage.png"
             require(captured.is_file(), "missing partial usage capture")

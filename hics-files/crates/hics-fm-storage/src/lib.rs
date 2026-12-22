@@ -692,6 +692,29 @@ pub fn cancel(token: &Cancellable) {
 mod tests {
     use super::*;
     #[test]
+    fn show_items_dispatches_parent_to_gvfs_mount_boundary() -> Result<()> {
+        let cancel = Cancellable::new();
+        for (scheme, authority) in [
+            ("dav", "dav.invalid"),
+            ("mtp", "[usb:001,002]"),
+            ("gphoto2", "[usb:003,004]"),
+            ("afc", "device.invalid"),
+            ("obex", "device.invalid"),
+            ("nfs", "nfs.invalid"),
+            ("google-drive", "account@example.invalid"),
+            ("onedrive", "account@example.invalid"),
+            ("owncloud", "account@example.invalid"),
+            ("nextcloud", "account@example.invalid"),
+        ] {
+            let uri = format!("{scheme}://{authority}/dir%20one/");
+            let result =
+                network_with(&uri, &cancel, |target, backend, _| Ok(json!([target, backend])))?;
+            assert_eq!(result, json!([uri, scheme]), "wrong parent or backend for {scheme}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn remote_admission_host_accepts_bracketed_device_uris() {
         for (uri, host) in [
             ("mtp://[usb:001,002]/", "usb:001,002"),

@@ -31,29 +31,56 @@ Dialog {
         target: router.details
         function onClosed() { router.inspected = "" }
     }
+    property int remoteEpoch: 0
+    function remoteGroups(paths, select) {
+        const byParent = new Map()
+        for (const raw of paths) {
+            const uri = raw.replace(/^[^:]+/, scheme => scheme.toLowerCase())
+            const root = uri.indexOf("/", uri.indexOf("://") + 3)
+            const path = root < 0 ? "" : uri.slice(root).replace(/\/+$/, "")
+            let parent = uri
+            let name = ""
+            if (select && path.length && !/[?#]/.test(path)) {
+                const split = path.lastIndexOf("/") + 1
+                try { name = decodeURIComponent(path.slice(split)) }
+                catch (_) { name = "" }
+                if (!name || name === "." || name === ".." || /[\x00/]/.test(name)) {
+                    warn(qsTr("Some requested items could not be found."))
+                    continue
+                }
+                // A share itself is the root of an SMB connection.
+                if (uri.startsWith("smb://") && split === 1) name = ""
+                else parent = uri.slice(0, root) + path.slice(0, split)
+            }
+            if (!byParent.has(parent)) byParent.set(parent, { address: parent, names: [] })
+            const group = byParent.get(parent)
+            if (name && !group.names.includes(name)) group.names.push(name)
+        }
+        return Array.from(byParent.values())
+    }
+    function nextRemote() {
+        if (!pendingRemote.length || !host.storageDialogRef) return
+        const next = pendingRemote.shift()
+        host.storageDialogRef.showAddress(pane, next.address, next.names)
+    }
+    function scheduleRemote() {
+        const epoch = ++remoteEpoch
+        Qt.callLater(function() { if (epoch === remoteEpoch) nextRemote() })
+    }
     Connections {
         target: router.host.storageDialogRef
         function onRemoteOpened(uri) {
-            if (!router.pendingRemote.length) return
-            Qt.callLater(function() {
-                if (!router.pendingRemote.length) return
-                const next = router.pendingRemote.shift()
-                if (router.host.storageDialogRef) router.host.storageDialogRef.showAddress(router.pane, next)
-            })
+            // Keep a highlighted result visible until the user dismisses it.
+            if (!router.host.storageDialogRef.requestedNames.length) router.scheduleRemote()
         }
-        function onRemoteFailed(uri) {
-            if (!router.pendingRemote.length) return
-            Qt.callLater(function() {
-                if (!router.pendingRemote.length) return
-                const next = router.pendingRemote.shift()
-                if (router.host.storageDialogRef) router.host.storageDialogRef.showAddress(router.pane, next)
-            })
-        }
+        function onRemoteFailed(uri) { router.scheduleRemote() }
+        function onClosed() { router.scheduleRemote() }
     }
     function acceptRequest(message) {
         launcher.presentDesktopRequest(host, message.startup || "")
         delete message.startup
         if (banner.reviewOp === "desktop") banner.visible = false
+        ++remoteEpoch
         pendingRemote = []
         request = message
         notice = ""
@@ -97,15 +124,12 @@ Dialog {
             const remote = paths.filter(uri => /^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri))
             const local = paths.filter(uri => !remote.includes(uri))
             if (remote.length) {
+                pendingRemote = remoteGroups(remote, request.method === "ShowItems")
                 if (!local.length) {
-                    if (host.storageDialogRef) {
-                        host.storageDialogRef.showAddress(pane, remote[0])
-                        pendingRemote = remote.slice(1)
-                    }
+                    nextRemote()
                     finishRequest()
                     return
                 }
-                pendingRemote = remote
             }
             const batch = new Map()
             for (const uri of local.length ? local : paths) {
@@ -154,11 +178,7 @@ Dialog {
             }
             if (rows.length !== items.length) warn(qsTr("Some requested items could not be found."))
         }
-        if (pendingRemote.length) {
-            const next = pendingRemote.shift()
-            if (host.storageDialogRef) host.storageDialogRef.showAddress(pane, next)
-        }
-        if (request) finishRequest()
+        if (request) { nextRemote(); finishRequest() }
     }
 
     parent: Overlay.overlay

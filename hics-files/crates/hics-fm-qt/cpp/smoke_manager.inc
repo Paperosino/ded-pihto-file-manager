@@ -29,6 +29,28 @@
             {"activeTab",root->property("activeTab").toInt()},{"windows",QGuiApplication::topLevelWindows().size()==1},
             {"storage",root->findChild<QObject*>("storageDialog") && root->findChild<QObject*>("storageDialog")->property("visible").toBool()}
         };
+        if (auto *list = root->findChild<QQuickItem*>("remoteList"); list && list->isVisible()) {
+            QJsonArray selectedRemote;
+            auto *content = list->property("contentItem").value<QQuickItem*>();
+            if (content) for (auto *row : content->childItems()) {
+                if (!row->property("revealed").toBool() || !row->isVisible()) continue;
+                auto *bg = row->property("background").value<QQuickItem*>();
+                if (!bg || !bg->isVisible()) continue;
+                auto *name = row->findChild<QQuickItem*>("remoteRowName");
+                auto *accessible = QAccessible::queryAccessibleInterface(row);
+                if (name && name->isVisible() && accessible && accessible->state().selected)
+                    selectedRemote.append(name->property("text").toString());
+            }
+            auto *missing = root->findChild<QQuickItem*>("remoteMissingItems");
+            state["remoteMissing"] = missing && missing->isVisible();
+            state["remoteSelected"] = selectedRemote;
+            state["remoteCurrent"] = list->property("currentIndex").toInt();
+            state["remoteCount"] = list->property("count").toInt();
+            if (!selectedRemote.isEmpty() && QFile::exists(m_output+".capture") &&
+                window->grabWindow().save(m_output+".remote.png")) QFile::remove(m_output+".capture");
+        }
+        if (auto *storage = root->findChild<QObject*>("storageModel"))
+            state["storageIssue"] = storage->property("failure").toString().section(':',0,0);
         if (state["list"].toBool() && !QFile::exists(m_output) && !window->grabWindow().save(m_output)) { finishSmoke(602); return; }
         QSaveFile snapshot(m_output+".state");
         if(!snapshot.open(QIODevice::WriteOnly) || snapshot.write(QJsonDocument(state).toJson())<0 || !snapshot.commit()) {
