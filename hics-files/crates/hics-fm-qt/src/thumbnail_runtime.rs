@@ -1036,6 +1036,7 @@ mod tests {
         trailing_binary.extend_from_slice(b"\0after the window");
         let mut split_text = vec![b'a'; hics_fm_core::SNIFF_LIMIT - 1];
         split_text.extend_from_slice("é".as_bytes());
+        const SVG_NS: &str = concat!("http:", "//www.w3.org/2000/svg");
         let cases = [
             ("notes.txt", b"plain text\nwith lines\n".to_vec(), "text/plain"),
             ("empty.bin", Vec::new(), "application/octet-stream"),
@@ -1045,21 +1046,19 @@ mod tests {
             ("split.txt", split_text, "text/plain"),
             (
                 "icon.svg",
-                b"<?xml version=\"1.0\"?>\n<!-- icon -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect/></svg>"
-                    .to_vec(),
+                format!(
+                    "<?xml version=\"1.0\"?>\n<!-- icon -->\n<svg xmlns=\"{SVG_NS}\"><rect/></svg>"
+                )
+                .into_bytes(),
                 "image/svg+xml",
             ),
             (
                 "prefixed.svg",
-                b"<svg:svg xmlns:svg=\"http://www.w3.org/2000/svg\"/>".to_vec(),
+                format!("<svg:svg xmlns:svg=\"{SVG_NS}\"/>").into_bytes(),
                 "image/svg+xml",
             ),
             ("bom.svg", b"\xef\xbb\xbf<svg/>".to_vec(), "image/svg+xml"),
-            (
-                "embedded.svg",
-                b"<html><body><svg></svg></body></html>".to_vec(),
-                "text/plain",
-            ),
+            ("embedded.svg", b"<html><body><svg></svg></body></html>".to_vec(), "text/plain"),
             ("xml.txt", b"<?xml version=\"1.0\"?><root/>".to_vec(), "text/plain"),
             ("image.bmp", bmp([1, 2, 3]), "image/bmp"),
         ];

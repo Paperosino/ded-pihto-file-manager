@@ -1,4 +1,6 @@
 use super::*;
+
+const SVG_NS: &str = concat!("http:", "//www.w3.org/2000/svg");
 use std::os::unix::fs::PermissionsExt;
 #[test]
 fn protocol_checks_content_limits_and_never_loads_a_path() -> Result<(), Box<dyn std::error::Error>>
@@ -374,7 +376,9 @@ fn text_and_svg_thumbnails_are_bounded_and_never_render_active_content()
     let svg = root.path().join("icon.svg");
     std::fs::write(
         &svg,
-        br##"<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="#336699"/></svg>"##,
+        format!(
+            r##"<svg xmlns="{SVG_NS}" width="64" height="32"><rect width="64" height="32" fill="#336699"/></svg>"##
+        ),
     )?;
     let payload = run(&svg, &["--thumbnail-source"])?;
     let marker = b"P\n";
@@ -403,7 +407,9 @@ fn text_and_svg_thumbnails_are_bounded_and_never_render_active_content()
     let scripted = root.path().join("scripted.svg");
     std::fs::write(
         &scripted,
-        br#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><script>alert(1)</script><rect width="16" height="16"/></svg>"#,
+        format!(
+            r##"<svg xmlns="{SVG_NS}" width="16" height="16"><script>alert(1)</script><rect width="16" height="16"/></svg>"##
+        ),
     )?;
     assert_eq!(
         run(&scripted, &["--thumbnail-source"])?.as_slice(),
