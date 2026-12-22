@@ -163,6 +163,7 @@ def run(command, environment, home, output, cli):
         member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
         state = submit("ShowItems", [member])
         require(member in state["selected"], ("archive selection", member, state))
+        time.sleep(0.5)
         marker("done").touch()
         stdout, stderr = app.communicate(timeout=5)
         return subprocess.CompletedProcess(command, app.returncode, stdout, stderr)
