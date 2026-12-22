@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-THM-024",
   "spec": "| REQ-THM-024 | Кодек L2 MUST переключаться `thumbs.l2_codec` (`webp`/`avif`), по умолчанию `webp`. | MAY | Тест конфигурации. |",
-  "build": "cc6573cbd34455428e30a9469aa7e427fae68bf4 (code/QA; targeted core 8 + qt 3 + preferences 2 PASS)",
+  "build": "9e3c35e0 (L2 codec switch; qt preview 46 + core 362 tests)",
   "review": "Independent audit pending final protocol; engine L2 code reviewed by lead; residual: ffmpeg external encoder, AVIF encode path tested structurally/config, not runtime full render, TMS remains PNG.",
   "criteria": [
     {

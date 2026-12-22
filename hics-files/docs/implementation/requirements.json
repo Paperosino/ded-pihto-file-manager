@@ -24788,15 +24788,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 433,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-016.json",
-        "crates/hics-fm-core/src/thumbnails.rs; crates/hics-fm-core/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/preferences.rs"
+        "crates/hics-fm-core/src/thumbnails.rs; crates/hics-fm-qt/cpp/preview_decode.cpp; crates/hics-fm-qt/src/thumbnail_runtime.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-THM-016.json"
-      ],
-      "remaining": "Screenshot detection runs on canonical percent-encoded URI (non-ASCII/space names missed); text/* and image/svg+xml thumbnail generation branches are not reachable from product helper."
+        "docs/implementation/audits/criteria/REQ-THM-016.json",
+        "docs/implementation/acceptance/REQ-THM-016.json"
+      ]
     },
     {
       "id": "REQ-THM-017",

@@ -1,83 +1,83 @@
 {
   "id": "REQ-THM-024",
   "schema": 2,
-  "sources": "bc09ab9ef0be6dcd3ed89743254f203c8e317b36f0be8a1d19309260e9667992",
+  "sources": "06f79ea1426660206dbc2de34e8d72f3e9876c511bc771b29f45b9d2e71fb686",
   "requirement": "28f2a93a712230110a757965e1dc5dd1de27dab961a85c2eb5718dda635f9cab",
-  "matrix": "1ff5c3fd213baaee592f1dc71c090dd30c35452612ab02c852531db4033f54d1",
+  "matrix": "765003bd97b4aa46895ae71853a1ffd2c5f0eadeacbe10b1b9dd16951d0415dd",
   "spec": "05370ba7385a329df4f2f0faa989eab635c88afb43e3a55b46598efb1a3f3a97",
   "status": "PASS",
   "mode": "development",
   "base": "d80f0293557756020669659b1e813c7259182d01",
-  "binary": "b8fed59ca480261f909585873a44387f480bdcc47f0c0705b53b0d3ccf659520",
-  "cli": "a0731aa3555f34099c5db3f8116a85c00c72c5ed36c8889846c343929d00848f",
+  "binary": "67dbfe90b11b6bf441c9a3aeff7f2dcb0df5209e90fea9084820e1dd0a0a99f6",
+  "cli": "6e2b97162cde16564db3179a5ed746cb15dac2967a5b5dce3c0b122cd8be825c",
   "environment": "0a122cb86d7ee03a817ddeee7213bede55a85f632428fa59c21a9afb7ba9e44c",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "d884fd32e967ee8182aeb242dd6abfec3094033c82b8b6ee07d9275d6a0a1b20"
+      "log": "dd1d9600be6c05713057a6f56e23b556c12662253cd2c1248615e747577f08b2"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "fa56a66abe3d36a865e9a8ec457a191c3faff8cd6908ba118cf9315d1d893d38",
-      "reused": true
+      "cacheKey": "3f2a4fba4fba637a1f9cc30d286926f46940a7c93812ff591f6789e0b3302b81",
+      "reused": false
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "9cd9084e276712e9cb05aa68af05692d57773d66bf153d13e6a017cccf667d81",
-      "cacheKey": "11bdb11ecaee9d640e8b74507f874476e2a54cc1e9a867c84587db73e3abe05e",
-      "reused": true
+      "log": "bfb9c90102dcb668f8a819406621aa2378160efac19d60f259b4da1b67f0cd55",
+      "cacheKey": "2a128e3a771d27d6529b493c48ae2b58454de07dedf9e90b55e690a3b9dba9eb",
+      "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "9cdb9c26ccd1514fb429680e3f41559181ade1b93243128b03997493e1339ac5",
-      "cacheKey": "74a7d17627a9eb85f75f0d6939029470e9495d66df36aed8b42233ac56845418",
-      "reused": true
+      "log": "c23d6afa6829fa36548fe4e7c8395f8f9bdd57f27bf61873af4ac27b7dd1f967",
+      "cacheKey": "6afc6c86d76c4f5f2499bf456e607e8cea1501689c03b696e6bb7bfe0722bdcf",
+      "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "9c41387171bf09dcd9d98c26ec452a13afd97d2c30cbc9e1a3baa849688a29cf",
-      "cacheKey": "c48bdd1a4c1a2100ebced26e2c418c40a2c065fcb736ceadab72e3120a11b619",
-      "reused": true
+      "log": "4c218f746aaba74b3ccc755c26609e4d46ed913b6842e3935fe78216ffac2834",
+      "cacheKey": "1f912b8fdb79157159c9d8e3a0f354a66361a7e0b0e97bae2c4f8a40b2030ebc",
+      "reused": false
     },
     "rust:hics-fm-core:thumbnails::runtime::tests::l2_avif_is_stored_with_its_codec_and_metadata": {
       "exit": 0,
       "status": "PASS",
-      "log": "654f5522128e36b76778d58d267064e88d74122e5815d9c9d4aa902640ec0471",
-      "cacheKey": "143d03dbfa52e4bd9500f41b6415637211f1db5f13ebe8c0cefe901ac5f86a92",
+      "log": "13dbb6c9a32e935ad45515c80b33a7f0c0da6c01bed8f2d80e69c5e33666f988",
+      "cacheKey": "ac6afd9bed7d19c236bb9c915fbb64eeabf597e7e5b483788f8f7311a8c564fc",
       "reused": false
     },
     "rust:hics-fm-core:thumbnails::tests::l2_container_check_distinguishes_webp_and_avif": {
       "exit": 0,
       "status": "PASS",
-      "log": "50c28a8f60f4934dad368bb145e89fc9ac62eb6c65aff178265068fe986ee984",
-      "cacheKey": "2111e01df1e79e2d0422aa3967d558bb272c1cfe1514670e9b164549661cec9f",
+      "log": "7e287debdc8f5c77a45a2885d78673c2b5bd48c58d5ebdc37eda7d41fa01da5a",
+      "cacheKey": "8ad9b13ca2866c70ad41e4c7305351e614c882127fd8ef0660fe9c46096ef761",
       "reused": false
     },
     "rust:hics-fm-qt:preferences::l2_codec_tests::l2_codec_defaults_to_webp_and_selects_both_spellings": {
       "exit": 0,
       "status": "PASS",
-      "log": "d609e75995a55c4c062e41f3dfe53e11d8fc73ada9dd581a394e77877e415dc4",
-      "cacheKey": "44e2d0b616a47fc023618cc689506dddaf513725ad57f843ad39ac0638cc83e7",
+      "log": "55ff85be00e463841549bcb995af8369d86a973533b1f389201dd63242119566",
+      "cacheKey": "62f3f5163f944123df39b60e940d96b2d3af1cdfb3de1f851c25cad6a32c8c52",
       "reused": false
     },
     "rust:hics-fm-qt:preferences::l2_codec_tests::l2_codec_rejects_invalid_values_and_duplicate_spellings": {
       "exit": 0,
       "status": "PASS",
-      "log": "ca342c372db7179bd84f66426fb929eafced7e6825464a13ea10c7630fdb4777",
-      "cacheKey": "454e60105fb5a53e3e55eafcd766be6c355260f270f0ba0908b6e13a85181de8",
+      "log": "cd9da80b0942550acce6b863bf60d7fb32d2b8f3c8bff8dc7579a454e4cb0a6e",
+      "cacheKey": "d6380d9313709c80489052d07c76ac0fb00fbe1b3453749317d9c14a8d9c06ae",
       "reused": false
     },
     "rust:hics-fm-qt:preview::thumbnail_runtime::tests::l2_codec_selection_produces_real_webp_lossless_and_lossy": {
       "exit": 0,
       "status": "PASS",
-      "log": "dbfb11bfcdc5f914efe46193c8c11347b624e108e151878f9bd15ba7b9a7edb0",
-      "cacheKey": "58fe41be111313ed600c345cfaddb5e451ca1c637a6334176e63b09f9e8e394c",
+      "log": "a9edaae4daf403f4a8fd0d851f03b6e8485d67710a4c9745eac950eaa9199c42",
+      "cacheKey": "105d097eb32a71432c21401a444139278b27e2bc5c03df9ceabc40f5256fe665",
       "reused": false
     }
   },

@@ -2,37 +2,48 @@
   "version": 1,
   "id": "REQ-THM-016",
   "spec": "| REQ-THM-016 | Миниатюры L2 MUST храниться в WebP (lossless для `text/*`, `image/svg+xml`, скриншотов; lossy q=82 иначе). | MUST | Тест на выбор кодека по MIME. |",
-  "build": "cc6573cbd34455428e30a9469aa7e427fae68bf4 (code/QA; targeted core 8 + qt 3 + preferences 2 PASS)",
-  "review": "Independent audit audit-thumb-07: screenshot detection and text/SVG reachability defects found; THM-016 remains partial pending fixes.",
+  "build": "9e3c35e0 (text/SVG helper + canonical screenshot decode; core 362 tests, qt preview 46 tests PASS)",
+  "review": "Audit-thumb-07 fail (percent-encoded screenshots, text/SVG unreachable) addressed; helper now renders bounded safe text/SVG thumbnails and source_mime detects them; canonical percent decode tested; residual: safe SVG subset, heuristic screenshot names, external ffmpeg.",
+  "criteria_change": "Прежний FAIL-критерий заменён уточнёнными атомарными условиями: canonical screenshot URI, реальная text/SVG генерация, metadata/TMS; смысл исходного MUST сохранён. Основание: docs/spec/10-thumbnails-and-preview.md:433 и 296-313.",
   "criteria": [
     {
-      "condition": "L2 хранит WebP, общий TMS остаётся PNG; lossless для text/*, image/svg+xml и скриншотов, lossy q=82 иначе",
-      "expected": "codec choice по MIME/URI; реальный WebP lossless (VP8L) и lossy (VP8/VP8X); TMS PNG",
-      "route": "hics-fm-core thumbnails + thumbnail_runtime L2 encode/read; qa probes",
-      "check": "cargo test -p hics-fm-core --lib l2_ && cargo test -p hics-fm-qt --lib l2_codec",
-      "observed": "PASS: core 8 passed; qt l2_codec 3 passed; l2_codec_choice и l2_codec_selection/l2_round_trip проверяют MIME/контейнеры/политику",
-      "verdict": "FAIL",
-      "probes": [
-        "rust:hics-fm-core:thumbnails::tests::l2_codec_choice_by_mime_and_screenshot_name",
-        "rust:hics-fm-core:thumbnails::tests::l2_container_check_distinguishes_webp_and_avif",
-        "rust:hics-fm-core:thumbnails::runtime::tests::l2_round_trip_validates_metadata_identity_codec_and_container",
-        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::l2_codec_selection_produces_real_webp_lossless_and_lossy",
-        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss"
-      ],
-      "reason": "Audit: canonical percent-encoded screenshot URIs miss literal filename needles; text/* and image/svg+xml lossless branches are unreachable from source_mime/helper."
-    },
-    {
-      "condition": "L2-запись и миграция старого PNG сохраняют метаданные/идентичность источника и не подменяют TMS",
-      "expected": "private WebP с metadata; legacy PNG мигрирует только при точной identity; TMS PNG остаётся",
-      "route": "PrivateThumbnailSession::replace_l2/read_l2/read_legacy_png + qt thumbnail_runtime",
-      "check": "cargo test -p hics-fm-core --lib l2_ && cargo test -p hics-fm-qt --lib preview::thumbnail_runtime -- --nocapture",
-      "observed": "PASS: l2_avif_is_stored..., l2_migrates_legacy..., disk_hit...; 8 core + 3 qt L2 tests",
+      "condition": "L2 хранит WebP; lossless для text/*, image/svg+xml и скриншотов; lossy q=82 иначе; общий TMS остаётся PNG",
+      "expected": "Реальные text/SVG thumbnail через helper, canonical percent-encoded имена скриншотов, WebP lossless/lossy, TMS PNG",
+      "route": "preview_decode.cpp text/SVG -> thumbnail_runtime source_mime/L2 -> ThumbnailCache WebP; TMS PNG",
+      "check": "cargo test -p hics-fm-core --lib l2_ && cargo test -p hics-fm-qt --lib preview",
+      "observed": "PASS: core 362 tests, qt preview 46 tests; text/SVG helper returns D/P PNG; source_mime text/plain + image/svg+xml; canonical screenshot URIs lossless; helper/QA",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-core:thumbnails::runtime::tests::l2_avif_is_stored_with_its_codec_and_metadata",
+        "rust:hics-fm-core:thumbnails::l2_lossless_tests::canonical_percent_encoded_screenshot_uris_are_lossless",
+        "rust:hics-fm-core:thumbnails::tests::l2_codec_choice_by_mime_and_screenshot_name",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::source_mime_detects_bounded_text_and_svg",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::l2_codec_selection_produces_real_webp_lossless_and_lossy"
+      ]
+    },
+    {
+      "condition": "Текст и SVG действительно доходят до L2 как миниатюры; активный SVG/desktop/binary отклоняются",
+      "expected": "text/SVG thumbnail generation в пределах 64KiB/256KiB/100k nodes; safe SVG subset; active/external SVG rejected; desktop/binary unsupported",
+      "route": "preview --thumbnail-source → helper text/SVG PNG → L2/TMS",
+      "check": "rust:hics-fm-qt:preview::tests::text_and_svg_thumbnails_are_bounded_and_never_render_active_content + helper runtime",
+      "observed": "PASS: helper text/SVG PNG D:256:256/D:256:128; active/desktop/binary E:unsupported; qt preview tests 46 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:preview::tests::text_and_svg_thumbnails_are_bounded_and_never_render_active_content",
+        "rust:hics-fm-qt:preview::tests::real_thumbnail_scales_raster_and_does_not_read_text_payload",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss"
+      ]
+    },
+    {
+      "condition": "Метаданные/идентичность/миграция старого PNG; TMS PNG сохранён",
+      "expected": "L2 metadata source identity; old PNG migrate; TMS PNG remains",
+      "route": "PrivateThumbnailSession::read_l2/replace_l2/read_legacy_png",
+      "check": "cargo test -p hics-fm-core --lib l2_",
+      "observed": "PASS: core 8 L2 tests including avif storage, migration, roundtrip, budget",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:thumbnails::runtime::tests::l2_round_trip_validates_metadata_identity_codec_and_container",
         "rust:hics-fm-core:thumbnails::runtime::tests::l2_migrates_legacy_private_png_after_encoded_publish",
-        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::legacy_private_png_migrates_to_webp_on_cache_hit",
-        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::legacy_private_png_migrates_to_webp_on_cache_hit"
       ]
     }
   ]
