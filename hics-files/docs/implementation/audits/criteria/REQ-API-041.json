@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "1e14ba60 (remote ShowItems to StorageDialog; archive member final rendered frame; desktopRows resolved URI)",
-  "review": "API-041 still partial after visual review; final frame does not show selected archive row.",
+  "build": "faad5a61 (archive final frame after closing both properties chooser and details; remote ShowItems)",
+  "review": "API-041 still partial; visual archive frame did not update.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -22,14 +22,14 @@
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: manager fixture waits for rendered archive selection; remote sftp accepted/routed; archive desktopRows regressions",
+      "observed": "PASS: manager fixture closes both details/list, then selects archive member and waits for render; remote accepted/routed; desktopRows regressions",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER",
         "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
         "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
       ],
-      "reason": "final visual frame still properties chooser; archive highlight/remote GUI proof absent."
+      "reason": "final visual frame still properties chooser despite closing both details/list; visual archive highlight not proven."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
