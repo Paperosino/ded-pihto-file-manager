@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "0402e793922d434e63d94f63f0212817639fe00e (ShowItems accepts archive:// URIs and Startup routes them; file_manager unit tests 2 PASS)",
-  "review": "Archive scheme routing implemented and unit tested; independent audit pending protocol. Remote schemes outside typed Uri remain rejected.",
+  "build": "188fedbb (archive ShowItems selection uses resolve_uri; startup archive test; file_manager 3 tests PASS)",
+  "review": "audit-thumb-17 found archive member highlight bug; fixed desktopRows to match resolved URI; startup archive test added; independent audit pending final protocol.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -22,10 +22,11 @@
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: archive:///tmp/a.zip!/dir/ accepted by dispatch; file URI canonicalization preserved; sftp:// still rejected; unit tests 2 PASS",
+      "observed": "PASS: archive:// accepted, DesktopRouter parent rows matched by resolved URI (archive members no longer empty local_bytes); startup archive URI preserved; sftp rejected; tests 3 PASS",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
-        "gui:FILE_MANAGER"
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::startup_archive_routes"
       ]
     }
   ],
