@@ -273,9 +273,10 @@ static void run() {
                                 check(summary["copyWindows"].toInt()==7 && summary["windowItems"].toInt()==401);
                                 fprintf(stderr,"PASS automatic 401 files in 7 windows\n");
                             }
-                            check(report()["copied"].toInt()==401);
+                            const int expected = qEnvironmentVariableIsSet("NOTIFY_1024") ? 1024 : 401;
+                            check(report()["copied"].toInt()==expected);
                             check(QFile::exists(home+"/B/first"));
-                            for (int i=1;i<=400;++i) {
+                            for (int i=1;i<expected;++i) {
                                 auto leaf = QString("/item-%1").arg(i);
                                 QFile src(home+"/A"+leaf), dst(home+"/B"+leaf);
                                 check(src.open(QIODevice::ReadOnly) && dst.open(QIODevice::ReadOnly));

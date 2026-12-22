@@ -42,7 +42,9 @@ BENCH
     launch=(env LD_PRELOAD="$d/probe.so" "$binary")
     if [[ ${3:-} == profile ]];then launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary");fi
     if [[ $mode == undo || ${3:-} == barriers ]];then
-        for i in {1..400};do printf 'payload %d' "$i" >"A/item-$i";done
+        count=400
+        if [[ ${3:-} == notifications && $mode == undo ]];then count=1023;flags+=(NOTIFY_1024=1);fi
+        for ((i=1;i<=count;i++));do printf 'payload %d' "$i" >"A/item-$i";done
         deadline=120
         flags+=(LARGE_UNDO=1)
     fi
@@ -76,6 +78,7 @@ BENCH
         continue
     fi
     if (( rc ));then exit "$rc";fi
+    if [[ ${3:-} == notifications && $mode == undo ]];then continue; fi
     if [[ $mode == undo ]];then
         python3 - <<'CHECK'
 from pathlib import Path
