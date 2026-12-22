@@ -206,7 +206,8 @@ Dialog {
         owner = view
         const model = view.activeDirectoryModel
         localPath = view.activeLocation
-        localFolder = model.canonicalLocation(localPath)
+        const destination = model.canonicalLocation(localPath)
+        localFolder = destination.startsWith("file://") ? destination : ""
         captured = view.selectionSourcesJson()
         const names = JSON.parse(model.sourceNamesJson(captured) || "[]")
         uploadName = names.length === 1 ? names[0] : ""
@@ -1076,7 +1077,8 @@ Dialog {
                 //: %1 is a folder or file location. Preserve its spelling.
                 : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.draftLabel)) :
                     //: %1 is a folder or file location. Preserve its spelling.
-                    qsTr("Download to %1").arg(Format.displayPath(dialog.localPath))
+                    dialog.localFolder ? qsTr("Download to %1").arg(Format.displayPath(dialog.localPath)) :
+                    qsTranslate("ColumnsView", "Choose an absolute local folder.")
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
             wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
@@ -1145,7 +1147,9 @@ Dialog {
             }
             ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) {
-                if (dialog.cameraListing && !remoteList.model[currentIndex].folder) service.transfer("download", sourceRow(currentIndex), dialog.localFolder, "")
+                if (dialog.cameraListing && !remoteList.model[currentIndex].folder) {
+                    if (dialog.localFolder) service.transfer("download", sourceRow(currentIndex), dialog.localFolder, "")
+                }
                 else dialog.visitRemote(sourceRow(currentIndex))
             }
             Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; dialog.visitRemote(-1) } }
@@ -1173,7 +1177,9 @@ Dialog {
                 Keys.onEnterPressed: onClicked()
                 onClicked: {
                     remoteList.currentIndex = index
-                    if (dialog.cameraListing && !modelData.folder) cameraDownload.forceActiveFocus()
+                    if (dialog.cameraListing && !modelData.folder) {
+                        if (cameraDownload.visible) cameraDownload.forceActiveFocus()
+                    }
                     else dialog.visitRemote(sourceIndex)
                 }
                 contentItem: RowLayout {
@@ -1208,7 +1214,7 @@ Dialog {
                     ToolbarButton {
                         id: cameraDownload
                         objectName: "downloadRemote-" + remoteRow.sourceIndex
-                        visible: !dialog.gvfsListing && !dialog.offline && !remoteRow.modelData.folder
+                        visible: !!dialog.localFolder && !dialog.gvfsListing && !dialog.offline && !remoteRow.modelData.folder
                         symbol: "download"
                         compact: true
                         text: qsTr("Download")

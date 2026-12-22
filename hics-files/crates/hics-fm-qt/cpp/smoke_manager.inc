@@ -31,8 +31,11 @@
         };
         if (auto *list = root->findChild<QQuickItem*>("remoteList"); list && list->isVisible()) {
             QJsonArray selectedRemote;
+            bool downloadVisible = false;
             auto *content = list->property("contentItem").value<QQuickItem*>();
             if (content) for (auto *row : content->childItems()) {
+                if (auto *button = row->findChild<QQuickItem*>("downloadRemote-0"))
+                    downloadVisible = button->isVisible() && button->isEnabled();
                 if (!row->property("revealed").toBool() || !row->isVisible()) continue;
                 auto *bg = row->property("background").value<QQuickItem*>();
                 if (!bg || !bg->isVisible()) continue;
@@ -44,6 +47,7 @@
             auto *missing = root->findChild<QQuickItem*>("remoteMissingItems");
             state["remoteMissing"] = missing && missing->isVisible();
             state["remoteSelected"] = selectedRemote;
+            state["downloadVisible"] = downloadVisible;
             state["remoteCurrent"] = list->property("currentIndex").toInt();
             state["remoteCount"] = list->property("count").toInt();
             if (!selectedRemote.isEmpty() && QFile::exists(m_output+".capture") &&
