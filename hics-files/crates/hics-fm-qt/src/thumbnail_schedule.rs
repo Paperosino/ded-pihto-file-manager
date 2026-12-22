@@ -91,8 +91,9 @@ impl Drop for Ticket {
     }
 }
 
-// Allow cached results on battery, but do not start a video or an unknown
-// generator. The caller supplies the input signature, not the extension.
+// Allow cached results on battery, but do not start a video, a text/SVG
+// source the raster thumbnail helper refuses, or an unknown generator. The
+// caller supplies the input signature, not the extension.
 pub(super) fn permits_source(mime: &str) -> bool {
     QUEUE.lock().is_ok_and(|q| q.permits_source(mime))
 }
@@ -231,7 +232,18 @@ mod tests {
         assert!(!q.take(second, 16), "two heavy jobs admitted");
         q.battery = true;
         assert!(!q.permits_source("video/mp4"), "video admitted on battery");
-        assert!(!q.permits_source("application/octet-stream"), "unknown source on battery");
+        assert!(
+            !q.permits_source("application/octet-stream"),
+            "unknown binary source admitted on battery"
+        );
+        assert!(
+            !q.permits_source("text/plain"),
+            "plain text admitted on battery although the thumbnail helper only renders rasters"
+        );
+        assert!(
+            !q.permits_source("image/svg+xml"),
+            "SVG admitted on battery although the thumbnail helper only renders rasters"
+        );
         assert!(q.permits_source("image/png"), "PNG blocked on battery");
         let other = q.push(Priority::Background, false);
         assert!(!q.take(other, 16), "extra worker on battery");

@@ -348,20 +348,86 @@ pub(super) fn prepare(
         },
     )
 }
-// Sniff only the formats accepted by the raster helper. Positional reads
-// leave the inherited input offset unchanged, including after a cache miss.
+// Trim only a trailing incomplete UTF-8 sequence at a bounded-prefix cut, so
+// a long text file is not mislabeled binary merely because a codepoint spans
+// the window boundary. Malformed bytes elsewhere still fail text_or_binary.
+fn trim_incomplete_utf8(bytes: &[u8]) -> &[u8] {
+    let end = bytes.len();
+    let mut start = end;
+    while start > 0 && (bytes[start - 1] & 0xc0) == 0x80 {
+        start -= 1;
+    }
+    if start == 0 {
+        return bytes;
+    }
+    let lead = bytes[start - 1];
+    let length = if (0xc2..=0xdf).contains(&lead) {
+        2usize
+    } else if (0xe0..=0xef).contains(&lead) {
+        3
+    } else if (0xf0..=0xf4).contains(&lead) {
+        4
+    } else {
+        1
+    };
+    if length > end - (start - 1) { &bytes[..start - 1] } else { bytes }
+}
+
+// Recognize an XML document whose document element is SVG. The input is the
+// already bounded prefix; a root outside the window is not guessed.
+fn svg_document(bytes: &[u8]) -> bool {
+    use quick_xml::{Reader, events::Event};
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    let first = bytes.iter().position(|byte| !byte.is_ascii_whitespace()).unwrap_or(bytes.len());
+    let mut reader = Reader::from_reader(&bytes[first..]);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
+                let name = element.name();
+                let local = name.as_ref().rsplit(|byte| *byte == b':').next().unwrap_or_default();
+                return local == b"svg";
+            },
+            Ok(Event::Eof) | Err(_) => return false,
+            Ok(_) => {},
+        }
+    }
+}
+
+// Sniff raster signatures, text/plain and image/svg+xml from one bounded
+// prefix. Positional reads leave the inherited input offset unchanged,
+// including after a cache miss.
 fn source_mime(file: &File) -> &'static str {
     use std::os::unix::fs::FileExt;
-    let mut bytes = [0u8; 12];
-    let n = file.read_at(&mut bytes, 0).unwrap_or_default();
-    match &bytes[..n] {
-        [0xff, 0xd8, 0xff, ..] => "image/jpeg",
-        [b'B', b'M', ..] => "image/bmp",
-        b if b.starts_with(b"\x89PNG\r\n\x1a\n") => "image/png",
-        b if b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a") => "image/gif",
-        b if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP") => "image/webp",
-        _ => "application/octet-stream",
+    let mut bytes = [0u8; hics_fm_core::SNIFF_LIMIT];
+    let mut filled = 0usize;
+    while filled < bytes.len() {
+        match file.read_at(&mut bytes[filled..], filled as u64) {
+            Ok(0) => break,
+            Ok(count) => filled += count,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {},
+            Err(_) => return "application/octet-stream",
+        }
     }
+    let header = &bytes[..filled];
+    match header {
+        [0xff, 0xd8, 0xff, ..] => return "image/jpeg",
+        [b'B', b'M', ..] => return "image/bmp",
+        bytes if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => return "image/png",
+        bytes if bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a") => {
+            return "image/gif";
+        },
+        bytes if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") => {
+            return "image/webp";
+        },
+        _ => {},
+    }
+    let truncated = filled == hics_fm_core::SNIFF_LIMIT
+        && file.metadata().is_ok_and(|metadata| metadata.len() > filled as u64);
+    let text = if truncated { trim_incomplete_utf8(header) } else { header };
+    if hics_fm_core::text_or_binary(Some(text)) != "text/plain" {
+        return "application/octet-stream";
+    }
+    if svg_document(text) { "image/svg+xml" } else { "text/plain" }
 }
 fn prepare_at(
     file: &File,
@@ -926,9 +992,18 @@ mod tests {
         assert_eq!(stats.helper_launches.load(Ordering::Relaxed), 0);
         assert_eq!(stats.source_generations.load(Ordering::Relaxed), 0);
         std::fs::write(&path, bmp([0, 40, 80]))?;
-        let file = File::open(&path)?;
+        let mut file = File::open(&path)?;
         let before = file.metadata()?;
-        assert_eq!(source_mime(&file), "image/bmp", "suffix must not dictate source metadata");
+        {
+            use std::io::{Seek, SeekFrom};
+            file.seek(SeekFrom::Start(7))?;
+            assert_eq!(source_mime(&file), "image/bmp", "suffix must not dictate source metadata");
+            assert_eq!(
+                file.stream_position()?,
+                7,
+                "source_mime must not move the inherited input offset"
+            );
+        }
         std::fs::write(&path, b"changed")?;
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         assert_eq!(
@@ -955,22 +1030,73 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn source_mime_detects_bounded_text_and_svg() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let mut trailing_binary = vec![b'a'; hics_fm_core::SNIFF_LIMIT];
+        trailing_binary.extend_from_slice(b"\0after the window");
+        let mut split_text = vec![b'a'; hics_fm_core::SNIFF_LIMIT - 1];
+        split_text.extend_from_slice("é".as_bytes());
+        let cases = [
+            ("notes.txt", b"plain text\nwith lines\n".to_vec(), "text/plain"),
+            ("empty.bin", Vec::new(), "application/octet-stream"),
+            ("binary.bin", b"header\0tail".to_vec(), "application/octet-stream"),
+            ("invalid.txt", vec![0xff, 0xfe, b'a'], "application/octet-stream"),
+            ("bounded.txt", trailing_binary, "text/plain"),
+            ("split.txt", split_text, "text/plain"),
+            (
+                "icon.svg",
+                b"<?xml version=\"1.0\"?>\n<!-- icon -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect/></svg>"
+                    .to_vec(),
+                "image/svg+xml",
+            ),
+            (
+                "prefixed.svg",
+                b"<svg:svg xmlns:svg=\"http://www.w3.org/2000/svg\"/>".to_vec(),
+                "image/svg+xml",
+            ),
+            ("bom.svg", b"\xef\xbb\xbf<svg/>".to_vec(), "image/svg+xml"),
+            (
+                "embedded.svg",
+                b"<html><body><svg></svg></body></html>".to_vec(),
+                "text/plain",
+            ),
+            ("xml.txt", b"<?xml version=\"1.0\"?><root/>".to_vec(), "text/plain"),
+            ("image.bmp", bmp([1, 2, 3]), "image/bmp"),
+        ];
+        for (name, content, expected) in cases {
+            let path = temp.path().join(name);
+            std::fs::write(&path, content)?;
+            let file = File::open(&path)?;
+            assert_eq!(source_mime(&file), expected, "bounded sniff for {name}");
+        }
+        Ok(())
+    }
+
+    #[test]
     fn real_helper_rejects_active_content_archives_and_oversized_headers()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
         let helper = helper_path().map_err(io::Error::other)?;
         let stats = RuntimeStats::default();
         let roots = (temp.path().join("shared"), temp.path().join("private"));
-        for (name, content) in [
-            ("external.svg", include_str!("../tests/fixtures/external.svg")),
-            ("document.docm", "PK\x03\x04word/vbaProject.bin"),
-            ("launch.desktop", "[Desktop Entry]\nType=Application\nExec=false"),
-            ("archive.zip", "PK\x03\x04"),
+        for (name, content, expected_mime) in [
+            ("external.svg", include_str!("../tests/fixtures/external.svg"), Some("image/svg+xml")),
+            ("document.docm", "PK\x03\x04word/vbaProject.bin", None),
+            ("launch.desktop", "[Desktop Entry]\nType=Application\nExec=false", Some("text/plain")),
+            ("archive.zip", "PK\x03\x04", None),
         ] {
             let path = temp.path().join(name);
             std::fs::write(&path, content)?;
             if name == "archive.zip" {
                 File::options().write(true).open(&path)?.set_len(1 << 30)?;
+            }
+            if let Some(expected) = expected_mime {
+                let file = File::open(&path)?;
+                assert_eq!(
+                    source_mime(&file),
+                    expected,
+                    "{name} must be sniffed from its bounded bytes before the helper refuses it"
+                );
             }
             assert_eq!(
                 request(&path, &roots, &helper, &stats).err().map(|e| e.to_string()).as_deref(),
@@ -1170,11 +1296,19 @@ mod tests {
         );
         assert_eq!(stats.cache_hits.load(Ordering::Relaxed), hits);
         let unsupported = temp.path().join("unsupported.txt");
-        std::fs::write(&unsupported, b"not a raster image")?;
+        std::fs::write(&unsupported, b"[Desktop Entry]\nType=Application\n")?;
+        let text_uri = Uri::from_absolute_bytes(unsupported.as_os_str().as_bytes())?;
         let failure_start = stats.source_generations.load(Ordering::Relaxed);
         assert!(
             request(&unsupported, &roots, &helper, &stats).is_err(),
             "unsupported source unexpectedly decoded"
+        );
+        let text_fail = ThumbnailCache::new(&roots.0).own_fail_path(text_uri.as_str());
+        let text_meta = hics_fm_core::parse_metadata(&std::fs::read(text_fail)?)
+            .ok_or("text failure metadata missing")?;
+        assert_eq!(
+            text_meta.mime_type, "text/plain",
+            "plain text must be classified as text/plain before the helper refuses a thumbnail"
         );
         assert!(
             request(&unsupported, &roots, &helper, &stats).is_err(),
@@ -1256,7 +1390,9 @@ mod tests {
         let helper = helper_path().map_err(io::Error::other)?;
         let stats = RuntimeStats::default();
         let path = temp.path().join("fail.bmp");
-        std::fs::write(&path, b"invalid bitmap")?;
+        let mut corrupt = bmp([1, 2, 3]);
+        corrupt.truncate(54);
+        std::fs::write(&path, corrupt)?;
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         let info = path.metadata()?;
         let facts = ThumbnailMeta {

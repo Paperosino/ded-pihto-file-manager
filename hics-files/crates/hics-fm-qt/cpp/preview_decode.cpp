@@ -24,13 +24,16 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <algorithm>
+#include <cstring>
 
 namespace {
 constexpr qint64 maxText = 64 * 1024;
 constexpr qint64 maxImageInput = 256 * 1024 * 1024;
+constexpr qint64 maxSvgInput = 256 * 1024;
 constexpr qint64 maxOutput = 32 * 1024 * 1024;
 constexpr qint64 maxPixels = 128 * 1000 * 1000;
 constexpr int maxLines = 40;
+constexpr int maxSvgNodes = 100000;
 void limit(decltype(RLIMIT_AS) resource, rlim_t amount) {
     const rlimit value{amount, amount};
     if (::setrlimit(resource, &value) != 0) ::_exit(120);
@@ -113,6 +116,18 @@ void warmPlugins() {
         (void)reader.size();
         (void)reader.read();
     }
+    // The Qt SVG image plugin is loaded before Landlock/seccomp. Only the already
+    // validated, link-free SVG subset ever reaches it afterwards.
+    const QByteArray svg = QByteArrayLiteral(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\">"
+        "<rect width=\"1\" height=\"1\"/></svg>");
+    QBuffer svgBuffer;
+    svgBuffer.setData(svg);
+    svgBuffer.open(QIODevice::ReadOnly);
+    QImageReader svgReader(&svgBuffer, "svg");
+    svgReader.setAutoDetectImageFormat(false);
+    (void)svgReader.size();
+    (void)svgReader.read();
     QImage image(1, 1, QImage::Format_RGBA8888);
     image.fill(Qt::transparent);
     QByteArray bytes;
@@ -152,19 +167,23 @@ bool raster(const QByteArray& format) {
     return format == "png" || format == "jpeg" || format == "jpg" || format == "webp"
         || format == "gif" || format == "bmp" || format == "avif";
 }
-int text(QFile& input, qint64 size) {
+// Shared by the plain-text preview and the bounded text thumbnail. Mapping is bounded
+// even for multi-gigabyte text. A concurrent truncate can terminate this helper
+// (SIGBUS), never the UI process; the parent treats that as a failed preview.
+bool decodeText(QFile& input, qint64 size, QString& decoded, bool& truncated, const char*& code) {
+    code = nullptr;
+    decoded.clear();
+    truncated = false;
     const auto count = std::min(size, maxText);
-    if (count == 0) return writeAll("T0\n") ? 0 : 121;
-    // Mapping is bounded even for multi-gigabyte text. A concurrent truncate can terminate
-    // this helper (SIGBUS), never the UI process; the parent treats that as a failed preview.
+    if (count == 0) return true;
     auto* mapped = input.map(0, count);
-    if (!mapped) return error("read_failed");
+    if (!mapped) { code = "read_failed"; return false; }
     QByteArray bytes(reinterpret_cast<const char*>(mapped), qsizetype(count));
     input.unmap(mapped);
-    bool truncated = size > count;
+    truncated = size > count;
     int lines = 0;
     for (qsizetype i = 0; i < bytes.size(); ++i) {
-        if (bytes[i] == '\0') return error("unsupported");
+        if (bytes[i] == '\0') { code = "unsupported"; return false; }
         if (bytes[i] == '\n' && ++lines == maxLines) {
             truncated = truncated || i + 1 < bytes.size();
             bytes.truncate(i + 1);
@@ -184,12 +203,24 @@ int text(QFile& input, qint64 size) {
         }
     }
     QStringDecoder decoder(QStringDecoder::Utf8);
-    const QString decoded = decoder(bytes);
-    if (decoder.hasError()) return error("encoding_unsupported");
+    decoded = decoder(bytes);
+    if (decoder.hasError()) { decoded.clear(); code = "encoding_unsupported"; return false; }
     // Control bytes other than ordinary text whitespace make this a binary object.
     for (auto c : decoded) {
-        if (c.unicode() < 0x20 && c != '\n' && c != '\r' && c != '\t') return error("unsupported");
+        if (c.unicode() < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+            decoded.clear();
+            code = "unsupported";
+            return false;
+        }
     }
+    return true;
+}
+int text(QFile& input, qint64 size) {
+    QString decoded;
+    bool truncated = false;
+    const char* code = nullptr;
+    if (!decodeText(input, size, decoded, truncated, code))
+        return error(code ? code : "read_failed");
     // Render at most 40 displayed lines and force-wrap very long lines at 200
     // characters, so one minified line cannot become hundreds of rows.
     QString rendered;
@@ -215,6 +246,242 @@ int text(QFile& input, qint64 size) {
     }
     truncated = truncated || cut;
     return writeAll(QByteArray(truncated ? "T1\n" : "T0\n") + rendered.toUtf8()) ? 0 : 121;
+}
+// Fixed 3x5 bitmap glyphs keep text thumbnails independent of fontconfig/font files,
+// so no path access or font parser runs after the sandbox is installed.
+void glyphPattern(ushort u, quint8 rows[5]) {
+    static const quint8 font[36][5] = {
+        {2,5,7,5,5}, {6,5,6,5,6}, {3,4,4,4,3}, {6,5,5,5,6}, {7,4,6,4,7}, {7,4,6,4,4},
+        {3,4,5,5,3}, {5,5,7,5,5}, {7,2,2,2,7}, {1,1,1,5,2}, {5,5,6,5,5}, {4,4,4,4,7},
+        {5,7,5,5,5}, {6,5,5,5,5}, {2,5,5,5,2}, {6,5,6,4,4}, {2,5,5,6,3}, {6,5,6,5,5},
+        {3,4,2,1,6}, {7,2,2,2,2}, {5,5,5,5,7}, {5,5,5,5,2}, {5,5,7,7,5}, {5,5,2,5,5},
+        {5,5,2,2,2}, {7,1,2,4,7},
+        {7,5,5,5,7}, {2,6,2,2,7}, {6,1,2,4,7}, {6,1,2,1,6}, {5,5,7,1,1}, {7,4,6,1,6},
+        {3,4,7,5,7}, {7,1,2,2,2}, {7,5,7,5,7}, {7,5,7,1,6},
+    };
+    ushort c = u;
+    if (c >= 'a' && c <= 'z') c = ushort(c - ('a' - 'A'));
+    if (c >= 'A' && c <= 'Z') { std::copy_n(font[c - 'A'], 5, rows); return; }
+    if (c >= '0' && c <= '9') { std::copy_n(font[26 + c - '0'], 5, rows); return; }
+    const auto set = [&](quint8 a, quint8 b, quint8 d, quint8 e, quint8 f) {
+        rows[0] = a; rows[1] = b; rows[2] = d; rows[3] = e; rows[4] = f;
+    };
+    switch (c) {
+        case ' ': set(0,0,0,0,0); return;
+        case '.': set(0,0,0,0,2); return;
+        case ',': set(0,0,0,2,4); return;
+        case '-': set(0,0,7,0,0); return;
+        case '_': set(0,0,0,0,7); return;
+        case '/': set(1,1,2,4,4); return;
+        case '\\': set(4,4,2,1,1); return;
+        case ':': set(0,2,0,2,0); return;
+        case ';': set(0,2,0,2,4); return;
+        case '!': set(2,2,2,0,2); return;
+        case '?': set(6,1,2,0,2); return;
+        case '(': set(2,4,4,4,2); return;
+        case ')': set(2,1,1,1,2); return;
+        case '[': set(6,2,2,2,6); return;
+        case ']': set(3,1,1,1,3); return;
+        case '{': set(2,4,6,4,2); return;
+        case '}': set(2,1,3,1,2); return;
+        case '=': set(0,7,0,7,0); return;
+        case '+': set(0,2,7,2,0); return;
+        case '*': set(0,5,2,5,0); return;
+        case '#': set(5,7,5,7,5); return;
+        case '%': set(5,1,2,4,5); return;
+        case '&': set(2,5,2,5,3); return;
+        case '$': set(3,6,2,3,6); return;
+        case '@': set(3,5,7,4,3); return;
+        case '\'': set(2,2,0,0,0); return;
+        case '"': set(5,5,0,0,0); return;
+        case '<': set(1,2,4,2,1); return;
+        case '>': set(4,2,1,2,4); return;
+        case '|': set(2,2,2,2,2); return;
+        case '^': set(2,5,0,0,0); return;
+        case '`': set(4,2,0,0,0); return;
+        case '~': set(0,3,5,0,0); return;
+        default: set(7,5,5,5,7); return;
+    }
+}
+QImage textThumbnailImage(const QString& text) {
+    constexpr int edge = 256, scale = 2, margin = 8, columns = 30, lines = 20;
+    constexpr int cellW = 8, cellH = 12;
+    QImage image(edge, edge, QImage::Format_RGBA8888);
+    if (image.isNull()) return {};
+    image.fill(Qt::white);
+    int line = 0, column = 0;
+    for (const QChar qc : text) {
+        const ushort u = qc.unicode();
+        if (u == '\r') continue;
+        if (u == '\n') {
+            if (++line >= lines) break;
+            column = 0;
+            continue;
+        }
+        if (u == '\t') {
+            const int next = (column / 4 + 1) * 4;
+            while (column < next) {
+                if (column >= columns) {
+                    if (++line >= lines) return image;
+                    column = 0;
+                }
+                ++column;
+            }
+            continue;
+        }
+        if (column >= columns) {
+            if (++line >= lines) break;
+            column = 0;
+        }
+        quint8 glyph[5];
+        glyphPattern(u, glyph);
+        const int x0 = margin + column * cellW;
+        const int y0 = margin + line * cellH;
+        for (int gy = 0; gy < 5; ++gy)
+            for (int gx = 0; gx < 3; ++gx)
+                if (glyph[gy] & (1 << (2 - gx)))
+                    for (int sy = 0; sy < scale; ++sy) {
+                        uchar* row = image.scanLine(y0 + gy * scale + sy) + (x0 + gx * scale) * 4;
+                        for (int sx = 0; sx < scale; ++sx) {
+                            row[sx * 4] = 32;
+                            row[sx * 4 + 1] = 32;
+                            row[sx * 4 + 2] = 32;
+                            row[sx * 4 + 3] = 255;
+                        }
+                    }
+        ++column;
+    }
+    image.setColorSpace(QColorSpace::SRgb);
+    return image;
+}
+bool desktopEntry(const QString& text) {
+    qsizetype i = 0;
+    while (i < text.size() && text[i].isSpace()) ++i;
+    return text.mid(i).startsWith(QStringLiteral("[Desktop Entry]"), Qt::CaseInsensitive);
+}
+bool hasAt(const QByteArray& bytes, qsizetype pos, const char* literal) {
+    const auto length = qsizetype(std::strlen(literal));
+    return pos >= 0 && pos + length <= bytes.size()
+        && std::memcmp(bytes.constData() + pos, literal, size_t(length)) == 0;
+}
+bool isSvgDocument(const QByteArray& bytes) {
+    const auto space = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    qsizetype pos = 0;
+    if (bytes.size() >= 3 && uchar(bytes[0]) == 0xef && uchar(bytes[1]) == 0xbb && uchar(bytes[2]) == 0xbf)
+        pos = 3;
+    for (;;) {
+        while (pos < bytes.size() && space(bytes[pos])) ++pos;
+        if (hasAt(bytes, pos, "<?")) {
+            const auto end = bytes.indexOf("?>", pos + 2);
+            if (end < 0) return false;
+            pos = end + 2;
+            continue;
+        }
+        if (hasAt(bytes, pos, "<!--")) {
+            const auto end = bytes.indexOf("-->", pos + 4);
+            if (end < 0) return false;
+            pos = end + 3;
+            continue;
+        }
+        if (hasAt(bytes, pos, "<!DOCTYPE") || hasAt(bytes, pos, "<!doctype")) return true;
+        break;
+    }
+    if (!hasAt(bytes, pos, "<svg")) return false;
+    const qsizetype next = pos + 4;
+    return next < bytes.size() && (space(bytes[next]) || bytes[next] == '>' || bytes[next] == '/');
+}
+const char* svgProblem(const QByteArray& bytes) {
+    if (bytes.size() > maxSvgInput) return "image_input_too_large";
+    QStringDecoder decoder(QStringDecoder::Utf8);
+    const QString text = decoder(bytes);
+    if (decoder.hasError()) return "encoding_unsupported";
+    for (const QChar c : text)
+        if (c.unicode() < 0x20 && c != '\n' && c != '\r' && c != '\t') return "unsupported";
+    int nodes = 0;
+    for (const char byte : bytes)
+        if (byte == '<' && ++nodes > maxSvgNodes) return "unsupported";
+    const QByteArray lower = bytes.toLower();
+    // No active content, external references, external styles or text/font loading.
+    for (const char* forbidden : {"<!doctype", "<!entity", "<script", "<foreignobject", "<iframe",
+             "<object", "<embed", "<image", "<use", "<text", "<tspan", "<textpath", "<flowroot",
+             "@import", "expression(", "javascript:", "xml:base", "xml-stylesheet"}) {
+        if (lower.contains(forbidden)) return "unsupported";
+    }
+    const auto isAlpha = [](char c) { return c >= 'a' && c <= 'z'; };
+    const auto isAlphaNum = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); };
+    const auto isSpace = [](char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; };
+    const auto isBoundary = [&](char c) { return isSpace(c) || c == '<' || c == '/' || c == '>' || c == ':'; };
+    for (qsizetype i = 0; i + 2 < lower.size(); ++i) {
+        if (lower[i] != 'o' || lower[i + 1] != 'n' || !isAlpha(lower[i + 2])) continue;
+        if (i > 0 && !isBoundary(lower[i - 1])) continue;
+        qsizetype j = i + 2;
+        while (j < lower.size() && isAlphaNum(lower[j])) ++j;
+        while (j < lower.size() && isSpace(lower[j])) ++j;
+        if (j < lower.size() && lower[j] == '=') return "unsupported";
+    }
+    const auto externalAttribute = [&](const char* name) {
+        const auto length = qsizetype(std::strlen(name));
+        for (qsizetype i = 0; i + length < lower.size(); ++i) {
+            if (std::memcmp(lower.constData() + i, name, size_t(length)) != 0) continue;
+            if (i > 0 && !isBoundary(lower[i - 1])) continue;
+            qsizetype j = i + length;
+            while (j < lower.size() && isSpace(lower[j])) ++j;
+            if (j >= lower.size() || lower[j] != '=') continue;
+            ++j;
+            while (j < lower.size() && isSpace(lower[j])) ++j;
+            if (j >= lower.size()) return true;
+            if (lower[j] != '#' && lower[j] != '"' && lower[j] != '\'') return true;
+            if (lower[j] == '"' || lower[j] == '\'') {
+                const char quote = lower[j++];
+                if (j >= lower.size() || lower[j] != '#') return true;
+                const auto end = lower.indexOf(quote, j);
+                if (end < 0) return true;
+            }
+        }
+        return false;
+    };
+    if (externalAttribute("href") || externalAttribute("src")) return "unsupported";
+    for (qsizetype i = 0; i + 4 <= lower.size(); ++i) {
+        if (std::memcmp(lower.constData() + i, "url(", 4) != 0) continue;
+        qsizetype j = i + 4;
+        while (j < lower.size() && isSpace(lower[j])) ++j;
+        if (j < lower.size() && (lower[j] == '"' || lower[j] == '\'')) ++j;
+        if (j >= lower.size() || lower[j] != '#') return "unsupported";
+    }
+    return nullptr;
+}
+QImage svgThumbnailImage(QFile& input, qint64 size, const QSize& target, QSize& sourceSize, const char*& code) {
+    code = nullptr;
+    if (size <= 0) { code = "unsupported"; return {}; }
+    if (size > maxSvgInput) { code = "image_input_too_large"; return {}; }
+    auto* mapped = input.map(0, size);
+    if (!mapped) { code = "read_failed"; return {}; }
+    const QByteArray bytes(reinterpret_cast<const char*>(mapped), qsizetype(size));
+    input.unmap(mapped);
+    if (!isSvgDocument(bytes)) { code = "unsupported"; return {}; }
+    if (const char* problem = svgProblem(bytes)) { code = problem; return {}; }
+    QBuffer buffer;
+    buffer.setData(bytes);
+    if (!buffer.open(QIODevice::ReadOnly)) { code = "read_failed"; return {}; }
+    QImageReader reader(&buffer, "svg");
+    reader.setAutoDetectImageFormat(false);
+    const QSize original = reader.size();
+    if (!original.isValid() || original.width() <= 0 || original.height() <= 0) {
+        code = "decode_failed";
+        return {};
+    }
+    if (original.width() > 65535 || original.height() > 65535
+        || qint64(original.width()) * original.height() > maxPixels) {
+        code = "image_too_large";
+        return {};
+    }
+    const QSize scaled = original.scaled(target, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    reader.setScaledSize(scaled);
+    QImage image = reader.read();
+    if (image.isNull()) { code = "decode_failed"; return {}; }
+    if (qint64(image.width()) * image.height() > maxPixels) { code = "image_too_large"; return {}; }
+    sourceSize = image.size();
+    return image;
 }
 }
 #include "png_rows.h"
@@ -286,7 +553,8 @@ int main(int argc, char** argv) {
     // Sniff raster signatures ourselves: QImageReader's plugin probing on arbitrary
     // text can hand attacker-controlled bytes to format plugins that allocate based
     // on a fake header (observed kimg_tim crashing the helper). Only explicitly
-    // recognized rasters ever reach the image decoder; everything else is text.
+    // recognized rasters reach the raster image decoder; validated text/SVG
+    // thumbnails use their own bounded, link-free paths.
     const QByteArray head = input.peek(16);
     if (!input.seek(0)) return error("read_failed");
     QByteArray format;
@@ -297,39 +565,69 @@ int main(int argc, char** argv) {
     else if (head.size() >= 12 && head.startsWith("RIFF") && head.mid(8, 4) == "WEBP") format = "webp";
     else if (head.size() >= 12 && head.mid(4, 4) == "ftyp"
              && (head.mid(8, 4) == "avif" || head.mid(8, 4) == "avis")) format = "avif";
-    if (format.isEmpty()) {
-        if (thumbnail) return error("unsupported");
-        // SVG/HTML/archives are never rendered or executed. Text is displayed as plain text.
-        return text(input, before.st_size);
-    }
-    QImageReader reader(&input);
-    reader.setFormat(format);
-    reader.setAutoDetectImageFormat(false);
-    reader.setAutoTransform(true);
-    if (!raster(format)) return error("unsupported");
-    if (before.st_size > maxImageInput) return error("image_input_too_large");
-    const auto originalSize = reader.size();
-    if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)
-        return error("image_too_large");
-    if (!thumbnail && qint64(originalSize.width()) * originalSize.height() > previewLimit)
-        return error("image_too_large");
-    // The JPEG plugin selects a reduced IDCT. Leave the final resample
-    // until after the EXIF transform, including portrait axis swaps.
-    QSize bounds = target;
-    if (reader.transformation() & QImageIOHandler::TransformationRotate90) bounds.transpose();
-    auto scaled = originalSize.scaled(bounds, Qt::KeepAspectRatio).expandedTo(QSize(1,1));
-    if (format == "jpeg") {
-        int divisor = 1;
-        while (divisor < 8 && originalSize.width()/(2*divisor) >= scaled.width()
-               && originalSize.height()/(2*divisor) >= scaled.height()) divisor *= 2;
-        scaled = QSize(originalSize.width()/divisor, originalSize.height()/divisor);
-    }
-    if (scaled.width() < originalSize.width() || scaled.height() < originalSize.height()) reader.setScaledSize(scaled);
     QImage image;
-    if (thumbnail && format=="png" && originalSize != scaled && originalSize.width() >= scaled.width())
-        image=PngRows().decode(input,originalSize,scaled);
-    else image=reader.read();
-    if (image.isNull()) return error("decode_failed");
+    QSize originalSize;
+    if (format.isEmpty()) {
+        if (before.st_size == 0) {
+            if (thumbnail) return error("unsupported");
+            return text(input, before.st_size);
+        }
+        if (!thumbnail) {
+            // SVG/HTML/archives are never rendered or executed. Text is displayed as plain text.
+            return text(input, before.st_size);
+        }
+        // Only bounded, validated text/SVG reaches these thumbnail renderers. SVG fixtures
+        // with external links or active content are rejected as unsupported.
+        const auto probeSize = std::min(qint64(before.st_size), qint64(4096));
+        auto* probe = input.map(0, probeSize);
+        if (!probe) return error("read_failed");
+        const QByteArray headBytes(reinterpret_cast<const char*>(probe), qsizetype(probeSize));
+        input.unmap(probe);
+        if (isSvgDocument(headBytes)) {
+            const char* code = nullptr;
+            image = svgThumbnailImage(input, before.st_size, target, originalSize, code);
+            if (image.isNull()) return error(code ? code : "decode_failed");
+        } else {
+            const char* code = nullptr;
+            QString decoded;
+            bool truncated = false;
+            if (!decodeText(input, before.st_size, decoded, truncated, code))
+                return error(code ? code : "read_failed");
+            (void)truncated;
+            if (desktopEntry(decoded)) return error("unsupported");
+            image = textThumbnailImage(decoded);
+            if (image.isNull()) return error("decode_failed");
+            originalSize = image.size();
+        }
+    } else {
+        QImageReader reader(&input);
+        reader.setFormat(format);
+        reader.setAutoDetectImageFormat(false);
+        reader.setAutoTransform(true);
+        if (!raster(format)) return error("unsupported");
+        if (before.st_size > maxImageInput) return error("image_input_too_large");
+        originalSize = reader.size();
+        if (!originalSize.isValid() || qint64(originalSize.width()) * originalSize.height() > maxPixels)
+            return error("image_too_large");
+        if (!thumbnail && qint64(originalSize.width()) * originalSize.height() > previewLimit)
+            return error("image_too_large");
+        // The JPEG plugin selects a reduced IDCT. Leave the final resample
+        // until after the EXIF transform, including portrait axis swaps.
+        QSize bounds = target;
+        if (reader.transformation() & QImageIOHandler::TransformationRotate90) bounds.transpose();
+        auto scaled = originalSize.scaled(bounds, Qt::KeepAspectRatio).expandedTo(QSize(1,1));
+        if (format == "jpeg") {
+            int divisor = 1;
+            while (divisor < 8 && originalSize.width()/(2*divisor) >= scaled.width()
+                   && originalSize.height()/(2*divisor) >= scaled.height()) divisor *= 2;
+            scaled = QSize(originalSize.width()/divisor, originalSize.height()/divisor);
+        }
+        if (scaled.width() < originalSize.width() || scaled.height() < originalSize.height()) reader.setScaledSize(scaled);
+        if (thumbnail && format=="png" && originalSize != scaled && originalSize.width() >= scaled.width())
+            image=PngRows().decode(input,originalSize,scaled);
+        else image=reader.read();
+        if (image.isNull()) return error("decode_failed");
+    }
     if (image.width() > target.width() || image.height() > target.height()) image = image.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation);
     // Convert a declared colour space before stripping metadata; untagged raster input
     // is treated as sRGB for this initial preview path rather than inventing a profile.

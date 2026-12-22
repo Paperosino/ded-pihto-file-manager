@@ -269,17 +269,18 @@ impl ThumbnailCache {
     /// The source MIME decides `text/*` and `image/svg+xml`. A screenshot is
     /// recognized by its URI basename because no portable MIME exists for that
     /// role: common desktop screenshot names such as `Screenshot …`, `screen
-    /// shot …`, `Копия экрана`/`Снимок экрана` and `скриншот`. Percent-encoded
-    /// non-ASCII names are compared only in their raw form, so an encoded
-    /// Russian screenshot name is not classified as lossless. Other raster and
-    /// media sources use lossy WebP quality 82.
+    /// shot …`, `Копия экрана`/`Снимок экрана` and `скриншот`. Canonical URIs
+    /// percent-encode spaces and non-ASCII letters, so the basename is decoded
+    /// before the lowercase comparison; encoded and literal spellings classify
+    /// the same. Other raster and media sources use lossy WebP quality 82.
     #[must_use]
     pub fn l2_is_lossless(mime: &str, uri: &str) -> bool {
         let lower_mime = mime.to_ascii_lowercase();
         if lower_mime.starts_with("text/") || lower_mime.starts_with("image/svg+xml") {
             return true;
         }
-        let basename = uri.rsplit('/').next().unwrap_or(uri).to_lowercase();
+        let raw_basename = uri.rsplit('/').next().unwrap_or(uri);
+        let basename = decode_percent_encoded(raw_basename).to_lowercase();
         [
             "screenshot",
             "screen shot",
@@ -349,6 +350,37 @@ impl ThumbnailCache {
                 .join(format!("{}.{extension}", crate::md5::md5_hex(uri.as_bytes()))),
         )
     }
+}
+
+fn hex_digit(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Decode one URI path component for the screenshot-name heuristic. Malformed
+/// escapes stay literal; canonical URIs never contain them.
+fn decode_percent_encoded(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let high = bytes.get(index + 1).copied().and_then(hex_digit);
+            let low = bytes.get(index + 2).copied().and_then(hex_digit);
+            if let (Some(high), Some(low)) = (high, low) {
+                decoded.push((high << 4) | low);
+                index += 3;
+                continue;
+            }
+        }
+        decoded.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
 }
 
 #[cfg(test)]
@@ -523,6 +555,52 @@ pub fn parse_metadata(bytes: &[u8]) -> Option<ThumbnailMeta> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod l2_lossless_tests {
+    use super::*;
+
+    /// REQ-THM-016: canonical percent-encoded screenshot URIs classify lossless.
+    #[test]
+    fn canonical_percent_encoded_screenshot_uris_are_lossless() -> Result<(), crate::UriError> {
+        for path in [
+            "/home/user/Screenshot 2026-12-22 at 10.00.png",
+            "/home/user/screen shot 2.png",
+            "/home/user/Снимок экрана 2026-12-22.png",
+            "/home/user/скриншот.png",
+            "/home/user/Копия экрана.png",
+        ] {
+            let uri = crate::Uri::from_absolute_bytes(path.as_bytes())?;
+            assert!(
+                uri.as_str().contains('%'),
+                "fixture must use canonical percent encoding: {}",
+                uri.as_str()
+            );
+            assert!(
+                ThumbnailCache::l2_is_lossless("image/png", uri.as_str()),
+                "canonical screenshot URI must be lossless: {}",
+                uri.as_str()
+            );
+        }
+        for path in ["/home/user/photo 1.png", "/home/user/фото.png", "/home/user/screen.png"] {
+            let uri = crate::Uri::from_absolute_bytes(path.as_bytes())?;
+            assert!(
+                !ThumbnailCache::l2_is_lossless("image/png", uri.as_str()),
+                "non-screenshot URI must stay lossy: {}",
+                uri.as_str()
+            );
+        }
+        assert!(
+            ThumbnailCache::l2_is_lossless("text/plain", "file:///notes.txt"),
+            "text/plain L2 must be lossless"
+        );
+        assert!(
+            ThumbnailCache::l2_is_lossless("image/svg+xml", "file:///icon.svg"),
+            "SVG L2 must be lossless"
+        );
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod software_tests {
     use super::*;
