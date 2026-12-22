@@ -29,6 +29,8 @@ struct Record {
     version: u64,
     root: Vec<u8>,
     mount: u64,
+    #[serde(default)]
+    identity: Option<scope::Identity>,
     respect: bool,
     global_ignore: Option<GlobalIgnore>,
     content: bool,
@@ -41,6 +43,15 @@ struct Record {
     stamps: Vec<(Vec<u8>, Stamp)>,
 }
 impl Record {
+    fn binding(&self) -> Result<Scope> {
+        let path = Path::new(std::ffi::OsStr::from_bytes(&self.root));
+        let scope = Scope::exact(path)?;
+        if scope.mount != self.mount || Some(scope.id) != self.identity {
+            return Err("catalog root replaced".into());
+        }
+        Ok(scope)
+    }
+
     fn remember(&mut self, path: &Path, m: &fs::Metadata) {
         self.stamps.push((path.as_os_str().as_bytes().to_vec(), stamp(m)));
     }
@@ -60,6 +71,7 @@ impl Record {
             && (self.cursor.is_none() || self.clean_prefix)
             && self.root == params.root
             && self.mount == params.mount
+            && self.identity == params.identity
             && self.respect == params.respect
             && self.global_ignore == params.global_ignore
             && self.content == params.content
@@ -228,9 +240,11 @@ fn interim(writer: &mut tantivy::IndexWriter, record: &mut Record, dir: &Path) -
 }
 
 fn commit(writer: &mut tantivy::IndexWriter, record: &Record, dir: &Path) -> Result<()> {
+    let scope = record.binding()?;
     let payload = serde_json::to_string(record)?;
     let mut commit = writer.prepare_commit()?;
     commit.set_payload(&payload);
+    scope.verify()?;
     commit.commit()?;
     protect(dir)
 }
@@ -270,19 +284,22 @@ pub(super) fn obtain(
     background: bool,
     cancel: &impl Fn() -> bool,
 ) -> Result<Snapshot> {
+    let scope = Scope::exact(root)?;
     let guard = exclusive(base)?;
+    scope.verify()?;
     // A foreground request may have replaced the slot while we waited.
     if background && previous_root(base, full)? != root {
         return Err("background selection changed".into());
     }
-    let result = build(root, base, respect, full, background, cancel, &guard);
+    let result = build(&scope, base, respect, full, background, cancel, &guard);
     match result {
         Err(e) if recovery::is_io_fault(&e) => {
-            recovery::save(base, full, root, mount_id(root).unwrap_or_default(), "error")?;
+            recovery::save(base, full, &scope, "error")?;
             Err(e)
         },
         Err(e) => Err(e),
         Ok((index, scan, mount, reused, resumed, refreshed)) => {
+            scope.verify()?;
             if !scan.incomplete() {
                 recovery::clear(base, full)?;
                 if !quota::enforce(base, full, !background, quota::budget(base)?, &guard)? {
@@ -295,7 +312,7 @@ pub(super) fn obtain(
 }
 
 fn build(
-    root: &Path,
+    scope: &Scope,
     base: &Path,
     respect: bool,
     full: bool,
@@ -304,9 +321,11 @@ fn build(
     _guard: &IndexLock,
 ) -> Result<(Index, Scan, u64, bool, usize, usize)> {
     let dir = base.join(if full { "text-v3" } else { "catalog-v3" });
-    let mount = try_mount_id(root)?.ok_or("missing root")?;
+    let root = scope.path.as_path();
+    let mount = scope.mount;
     let params = Record {
         selected: true,
+        identity: Some(scope.id),
         version: VERSION,
         root: root.as_os_str().as_bytes().to_vec(),
         mount,
@@ -337,7 +356,7 @@ fn build(
         pair
     } else {
         if allowed {
-            recovery::save(base, full, root, mount, "pending")?;
+            recovery::save(base, full, scope, "pending")?;
         }
         remove_slot(&dir)?;
         let temp = tempfile::Builder::new().prefix(".catalog-").tempdir_in(base)?;
@@ -380,7 +399,7 @@ fn build(
         }
     }
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
-    let root_fd = fs::File::open(root)?;
+    let root_fd = &scope.file;
     let mut last = Instant::now();
     let mut scan =
         walk(Some(base), root, respect, cancel, cursor.as_deref(), 32, |p, m, clean_prefix| {
@@ -396,7 +415,7 @@ fn build(
                 if background {
                     std::thread::park_timeout(Duration::from_millis(5));
                 }
-                let doc = document(&index, root, &root_fd, p, m, full.then_some(base), cancel)?;
+                let doc = document(&index, root, root_fd, p, m, full.then_some(base), cancel)?;
                 writer.add_document(doc)?;
             }
             record.cursor = Some(p.as_os_str().as_bytes().to_vec());
@@ -518,7 +537,7 @@ fn refresh(
     if dirty.len() > 64 {
         return Err("rescan".into());
     }
-    let fd = fs::File::open(&root)?;
+    let fd = record.binding()?.file;
     let parent = index.schema().get_field("parent")?;
     let key = index.schema().get_field("file_key")?;
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
@@ -729,23 +748,14 @@ impl Changes {
 
 /// Only resume explicit content indexing for an already enrolled local root.
 pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
-    let (root, mount) = if let Some(state) = recovery::retry(base, full)? {
-        state
-    } else {
-        let record = root_record(base, full)?;
-        if !record.selected {
-            return Err("root needs explicit selection".into());
-        }
-        (PathBuf::from(std::ffi::OsString::from_vec(record.root)), record.mount)
-    };
-    if !root.is_absolute()
-        || root.canonicalize()? != root
-        || !allowed_root(&root)
-        || mount_id(&root) != Some(mount)
-    {
-        return Err("unavailable root".into());
+    if let Some(path) = recovery::retry(base, full)? {
+        return Ok(path);
     }
-    Ok(root)
+    let record = root_record(base, full)?;
+    if !record.selected {
+        return Err("root needs explicit selection".into());
+    }
+    Ok(record.binding()?.path)
 }
 
 fn root_record(base: &Path, full: bool) -> Result<Record> {

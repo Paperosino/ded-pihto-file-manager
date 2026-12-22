@@ -64,6 +64,8 @@ def audit_script(stage,text):
             "PASS release versioned workspace and unstable opt-in",
             "PASS release workflow candidate binding",
         ])
+    elif stage=="script:root-policy":
+        exact_lines(text,["PASS descriptor root policy"])
     elif stage=="script:vfs-guidance":
         exact_lines(text,[f"PASS {lang} 17 VFS variants and 10 errno messages" for lang in ("ru","en")])
     elif stage=="script:tag-rename":
@@ -715,6 +717,7 @@ def commands(out,binary,cases,selected,base):
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
         "script:release-policy":PY+["qa/release/acceptance.py"],
+        "script:root-policy":PY+["scripts/check-root-policy.py"],
         "script:vfs-guidance":PY+["scripts/test-vfs-guidance.py"],
         "script:tag-rename":PY+["scripts/test-tag-rename.py",binary.with_name("hics-fm-cli")],
         "script:cli-history":PY+["scripts/test-headless-cli.py",binary.with_name("hics-fm-cli")],

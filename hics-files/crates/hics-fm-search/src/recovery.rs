@@ -65,19 +65,21 @@ struct State {
     selected: bool,
     root: Vec<u8>,
     mount: u64,
+    identity: scope::Identity,
     status: String,
 }
 fn state_file(base: &Path, full: bool) -> PathBuf {
     base.join(if full { ".text-v3.recovery" } else { ".catalog-v3.recovery" })
 }
-pub(super) fn save(base: &Path, full: bool, root: &Path, mount: u64, status: &str) -> Result<()> {
+pub(super) fn save(base: &Path, full: bool, scope: &Scope, status: &str) -> Result<()> {
     let file = tempfile::NamedTempFile::new_in(base)?;
     serde_json::to_writer(
         file.as_file(),
         &State {
             selected: true,
-            root: root.as_os_str().as_bytes().to_vec(),
-            mount,
+            root: scope.path.as_os_str().as_bytes().to_vec(),
+            mount: scope.mount,
+            identity: scope.id,
             status: status.to_owned(),
         },
     )?;
@@ -94,7 +96,7 @@ pub(super) fn clear(base: &Path, full: bool) -> Result<()> {
     }
     Ok(())
 }
-pub(super) fn retry(base: &Path, full: bool) -> Result<Option<(PathBuf, u64)>> {
+pub(super) fn retry(base: &Path, full: bool) -> Result<Option<PathBuf>> {
     use io::Read;
     use std::os::unix::fs::OpenOptionsExt;
     let file = match fs::File::options()
@@ -113,7 +115,11 @@ pub(super) fn retry(base: &Path, full: bool) -> Result<Option<(PathBuf, u64)>> {
     if !state.selected {
         return Err("unconfirmed recovery root".into());
     }
-    Ok(Some((PathBuf::from(std::ffi::OsStr::from_bytes(&state.root)), state.mount)))
+    let scope = Scope::exact(Path::new(std::ffi::OsStr::from_bytes(&state.root)))?;
+    if scope.id != state.identity || scope.mount != state.mount {
+        return Err("recovery root replaced".into());
+    }
+    Ok(Some(scope.path))
 }
 
 #[cfg(test)]
@@ -207,7 +213,7 @@ mod tests {
     #[test]
     fn disk_fault_stops_root_and_recovers() -> Result<()> {
         let tree = tempfile::tempdir()?;
-        let root = tree.path().canonicalize()?;
+        let root = Scope::select(tree.path())?.path;
         let cache = tempfile::tempdir()?;
         let bad = root.join("a");
         fs::write(&bad, b"first")?;

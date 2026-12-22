@@ -85,11 +85,31 @@ pub(super) fn record(line: &[u8], uuid: &BTreeMap<Vec<u8>, Vec<u8>>) -> Option<V
         point: Path::new(OsStr::from_bytes(&point)).to_owned(),
     })
 }
+// For mountinfo correlation only. O_PATH never activates the underlying device.
+fn device_path(path: &Path) -> std::io::Result<PathBuf> {
+    use std::os::{fd::AsRawFd, unix::fs::OpenOptionsExt};
+    let fd = std::fs::File::options()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_CLOEXEC)
+        .open(path)?;
+    std::fs::read_link(format!("/proc/self/fd/{}", fd.as_raw_fd()))
+}
+
+#[test]
+fn device_alias_uses_path_handle() -> std::io::Result<()> {
+    assert_eq!(device_path(Path::new("/dev/../dev/null"))?, Path::new("/dev/null"));
+    assert_eq!(
+        device_path(Path::new("/dev/null/missing")).err().and_then(|e| e.raw_os_error()),
+        Some(libc::ENOTDIR)
+    );
+    Ok(())
+}
+
 pub(super) fn uuids() -> BTreeMap<Vec<u8>, Vec<u8>> {
     let mut map = BTreeMap::new();
     if let Ok(rows) = std::fs::read_dir("/dev/disk/by-uuid") {
         for row in rows.flatten().take(4096) {
-            if let Ok(path) = row.path().canonicalize() {
+            if let Ok(path) = device_path(&row.path()) {
                 map.insert(
                     path.as_os_str().as_bytes().to_vec(),
                     row.file_name().as_bytes().to_vec(),

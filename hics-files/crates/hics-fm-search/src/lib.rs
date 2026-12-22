@@ -161,12 +161,8 @@ fn private_cache(paths: &SearchPaths) -> Result<PathBuf> {
     fs::set_permissions(&path, fs::Permissions::from_mode(0o700))?;
     Ok(path)
 }
-fn allowed_root(path: &Path) -> bool {
-    if path == Path::new("/") || ["/proc", "/sys", "/dev"].iter().any(|p| path.starts_with(p)) {
-        return false;
-    }
-    rustix::fs::statfs(path).is_ok_and(|stats| local_filesystem(stats.f_type))
-}
+mod scope;
+use scope::Scope;
 
 fn local_filesystem(kind: libc::c_long) -> bool {
     matches!(
@@ -285,8 +281,12 @@ fn walk(
     depth: usize,
     mut visit: impl FnMut(&Path, &fs::Metadata, bool) -> Result<bool>,
 ) -> Result<Scan> {
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    let scope = Scope::exact(root)?;
     let mut scan = Scan::default();
-    let mount = try_mount_id(root)?.ok_or("mount unavailable")?;
+    let mount = scope.mount;
     let mut excluded = exclusions();
     excluded.extend(scratch.map(Path::to_path_buf));
     let allowed = match indexing_allowed(root) {
@@ -411,7 +411,7 @@ fn walk(
                 continue;
             },
         };
-        let meta = match entry.path().symlink_metadata() {
+        let meta = match scope.metadata(entry.path()) {
             Ok(meta) => meta,
             Err(error) => {
                 recovery::check(&error)?;
@@ -429,6 +429,7 @@ fn walk(
         }
     }
     check_io()?;
+    scope.verify()?;
     scan.denied += denied.load(std::sync::atomic::Ordering::Relaxed);
     let inaccessible = failed.load(std::sync::atomic::Ordering::Relaxed);
     scan.errors += inaccessible;
@@ -814,11 +815,11 @@ pub fn walk_names(location: &Uri, text: &str, cancel: impl Fn() -> bool) -> Resu
     if location.scheme() != hics_fm_core::UriScheme::File || text.trim().starts_with("content:") {
         return Err(SearchError::Invalid("local name search required"));
     }
-    let root = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes())).canonicalize()?;
-    if !allowed_root(&root) {
-        return Err(SearchError::Invalid("unsupported search root"));
+    let scope = Scope::select(Path::new(std::ffi::OsStr::from_bytes(location.local_bytes())))?;
+    if !indexing_allowed(&scope.path)? {
+        return Ok(json!({"rows":[],"partial":true,"excluded":true,"scanIncomplete":true,"indexed":false,"visited":0}).to_string());
     }
-    run(&root, text, None, true, cancel)
+    scope.finish(run(&scope.path, text, None, true, cancel))
 }
 
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
@@ -831,27 +832,38 @@ pub fn search(
 ) -> Result<String> {
     lower_priority();
     let location = Uri::parse(uri)?;
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    if location.scheme() != hics_fm_core::UriScheme::File {
+        return Err("local search root required".into());
+    }
     let raw = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes()));
-    let Ok(root) = raw.canonicalize() else {
-        return Ok(json!({"rootUnavailable":true,"rows":[],"partial":true}).to_string());
+    let scope = match Scope::select(raw) {
+        Ok(scope) => scope,
+        Err(error) if recovery::is_io_fault(&error) => return Err(error),
+        Err(SearchError::System(_) | SearchError::Io(_)) => {
+            return Ok(json!({"rootUnavailable":true,"rows":[],"partial":true}).to_string());
+        },
+        Err(error) => return Err(error),
     };
-    if !root.is_dir() || !indexing_allowed(&root).unwrap_or(false) {
+    let root = &scope.path;
+    if !indexing_allowed(root)? {
         return Ok(json!({"rootUnavailable":true,"rows":[],"partial":true,"excluded":true,"scanIncomplete":true}).to_string());
     }
-    if !allowed_root(&root) {
-        return Err("unsupported search root".into());
-    }
-    let (enabled, respect) = settings(paths)?;
-    if !enabled && clear_index(paths).is_err() {
-        // Keep the opt-out effective even when the cache cannot be modified.
-        let mut result: Json = serde_json::from_str(&run(&root, text, None, respect, cancel)?)?;
-        result["cleanupFailed"] = Json::Bool(true);
-        return Ok(result.to_string());
-    }
-    if !enabled || walk_only {
-        return run(&root, text, None, respect, cancel);
-    }
-    with_fallback(&root, text, private_cache(paths), respect, cancel)
+    scope.finish((|| {
+        let (enabled, respect) = settings(paths)?;
+        if !enabled && clear_index(paths).is_err() {
+            // Keep the opt-out effective even when the cache cannot be modified.
+            let mut result: Json = serde_json::from_str(&run(root, text, None, respect, cancel)?)?;
+            result["cleanupFailed"] = Json::Bool(true);
+            return Ok(result.to_string());
+        }
+        if !enabled || walk_only {
+            return run(root, text, None, respect, cancel);
+        }
+        with_fallback(root, text, private_cache(paths), respect, cancel)
+    })())
 }
 
 fn with_fallback(

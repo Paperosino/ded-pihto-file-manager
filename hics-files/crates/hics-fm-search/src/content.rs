@@ -23,13 +23,18 @@ fn open_checked(
     if !expected.is_file() || expected.len() > INPUT {
         return Ok(None);
     }
-    let fd = openat2(
-        root,
-        relative,
-        OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
-        Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
-    )?;
+    let fd = super::scope::resolve(|| {
+        openat2(
+            root,
+            relative,
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
+            Mode::empty(),
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV
+                | ResolveFlags::NO_MAGICLINKS,
+        )
+    })?;
     let file = File::from(fd);
     let actual = file.metadata()?;
     Ok((actual.is_file() && stamp(&actual) == stamp(expected)).then_some(file))
