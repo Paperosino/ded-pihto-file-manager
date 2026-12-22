@@ -2,9 +2,27 @@
   "version": 1,
   "id": "REQ-META-128",
   "spec": "| REQ-META-128 | `immutable`/`append` MUST обнаруживаться до попытки операции и объясняться в диалоге. | MUST | UI-тест |",
-  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "0bc307e1acf667d47590f7cd7432e3d602e2b930",
+  "review": "Самопроверка §32. Синтетические флаги statx для одного inode и реальный второй том. Без проверки GUI.",
   "criteria": [
+    {
+      "condition": "Проверить защиту до изменения локальных объектов",
+      "route": "statx и removal::preflight в rename, chmod, ACL, метаданных каталога, hardlink и корзине",
+      "expected": "Не менять защищённое имя, содержимое, права и пару корзины",
+      "observed": "Подставлены биты immutable и append конкретного inode. Для каждого получена отдельная причина и проверена сохранность объектов.",
+      "check": "rust:hics-fm-backend-local:permission_edit::protected_mode",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:permission_edit::protected_mode",
+        "rust:hics-fm-backend-local:acl_edit::protected_acl",
+        "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
+        "rust:hics-fm-backend-local:hardlink::protected_link",
+        "rust:hics-fm-backend-local:protected_tests::trash_protected_source",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        "rust:hics-fm-backend-local:directory_metadata::protected_directory_target",
+        "script:vfs-guidance"
+      ]
+    },
     {
       "condition": "Флаги подтверждены маской",
       "expected": "Разные коды для append и immutable",

@@ -11921,9 +11921,17 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1434,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/hardlink.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-099.json",
+        "rust:hics-fm-backend-local:hardlink::protected_link",
+        "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
+        "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link"
+      ],
+      "remaining": "Добавить и проверить доступность пользовательской команды «Копировать как ссылки» для каталогов и разных томов в UI."
     },
     {
       "id": "REQ-META-100",
@@ -12360,11 +12368,24 @@
         "crates/hics-fm-backend-local/src/namespace.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/trash.rs",
-        "docs/implementation/VFS_MIGRATION.md"
+        "docs/implementation/VFS_MIGRATION.md",
+        "crates/hics-fm-backend-local/src/hardlink.rs",
+        "crates/hics-fm-backend-local/src/acl_edit.rs",
+        "crates/hics-fm-backend-local/src/permission_edit.rs",
+        "crates/hics-fm-backend-local/src/directory_metadata.rs",
+        "crates/hics-fm-backend-local/src/rename.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-128.json",
-        "rust:hics-fm-backend-local:namespace::tests::protected_flags_are_masked_and_distinct"
+        "rust:hics-fm-backend-local:namespace::tests::protected_flags_are_masked_and_distinct",
+        "rust:hics-fm-backend-local:permission_edit::protected_mode",
+        "rust:hics-fm-backend-local:acl_edit::protected_acl",
+        "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
+        "rust:hics-fm-backend-local:hardlink::protected_link",
+        "rust:hics-fm-backend-local:protected_tests::trash_protected_source",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        "rust:hics-fm-backend-local:directory_metadata::protected_directory_target",
+        "script:vfs-guidance"
       ],
       "remaining": "Нет полной проверки всех операций с реальными флагами и диалогами."
     },

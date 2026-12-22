@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-META-099",
+  "spec": "| REQ-META-099 | «Копировать как ссылки» MUST быть недоступно для каталогов и MUST проверять, что источник и приёмник на одной ФС. | MUST | UI-тест: пункт задизейблен на другом томе |",
+  "criteria": [
+    {
+      "condition": "Исключить каталог и другой том из источников жёсткой ссылки",
+      "route": "hardlink::create_inner до before_link",
+      "expected": "Отказать до linkat, не оставить новое имя",
+      "observed": "Каталог отклонён как Unsupported, на другой дисковой ФС получен EXDEV, назначение пусто",
+      "check": "rust:hics-fm-backend-local:hardlink::protected_link",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:hardlink::protected_link",
+        "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
+        "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link"
+      ]
+    },
+    {
+      "condition": "Добавить и проверить доступность пользовательской команды «Копировать как ссылки» для каталогов и разных томов в UI.",
+      "reason": "Добавить и проверить доступность пользовательской команды «Копировать как ссылки» для каталогов и разных томов в UI.",
+      "verdict": "NOT RUN"
+    }
+  ],
+  "build": "0bc307e1acf667d47590f7cd7432e3d602e2b930",
+  "review": "Самопроверка §32. Синтетические флаги statx для одного inode и реальный второй том. Без проверки GUI."
+}
