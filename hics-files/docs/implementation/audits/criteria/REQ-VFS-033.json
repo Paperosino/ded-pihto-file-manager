@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-VFS-033",
   "spec": "| REQ-VFS-033 | Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз). | MUST | тест с гонкой rename каталога |",
-  "build": "891689d920abdc0d2f46e4adedad13730f57e4f9",
-  "review": "Самопроверка §32. Сопоставлены исходники и наблюдения на диске. CI проверяет прямые вызовы в продуктовых исходниках. Тестовые фикстуры и лексический Uri::canonicalize разобраны отдельно.",
+  "build": "4352e10b87b55cc68be4a176fc9e0aa64073de3b",
+  "review": "Самопроверка §32. Воспроизведены подмена каталога, потеря унаследованного правила и удаление исходного маркера. Сохранены открытые условия по остальным путям.",
   "criteria": [
+    {
+      "condition": "Разрешение родителя в инкрементальном поиске",
+      "route": "scope::resolve и openat2 с BENEATH, NO_MAGICLINKS, NO_XDEV и NO_SYMLINKS",
+      "expected": "Не пройти через промежуточную ссылку",
+      "observed": "Запрос через новый дескриптор отказал, индекс не вернул вынесенный объект",
+      "check": "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+      ]
+    },
     {
       "condition": "Открытия при поиске и чтении текста",
       "route": "scope::resolve и openat2 при обходе",

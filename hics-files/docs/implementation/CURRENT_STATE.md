@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Инкрементальный поиск](sessions/20261222T211234Z.md) — 1557 met, 37 partial, 284 unassessed. [Маркеры и смена каталогов](INCREMENTAL_SCOPE.md).
+
 [Область поиска](sessions/20261222T205737Z.md) — 1557 met, 37 partial, 284 unassessed. [Автоматическое возобновление](SEARCH_SCOPE.md).
 
 [Корзина и пробы тома](sessions/20261222T204626Z.md) — 1556 met, 38 partial, 284 unassessed. [Поведение при подменах](TRASH_DESCRIPTOR.md).

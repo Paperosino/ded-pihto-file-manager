@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-SEC-020",
   "spec": "| REQ-SEC-020 | Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией. | MUST |",
-  "build": "891689d920abdc0d2f46e4adedad13730f57e4f9",
-  "review": "Самопроверка §32. Сопоставлены исходники и наблюдения на диске. CI проверяет прямые вызовы в продуктовых исходниках. Тестовые фикстуры и лексический Uri::canonicalize разобраны отдельно.",
+  "build": "4352e10b87b55cc68be4a176fc9e0aa64073de3b",
+  "review": "Самопроверка §32. Воспроизведены подмена каталога, потеря унаследованного правила и удаление исходного маркера. Сохранены открытые условия по остальным путям.",
   "criteria": [
+    {
+      "condition": "Сверка изменённых каталогов и установка наблюдения",
+      "route": "Record::binding, StampReader и Changes::attach",
+      "expected": "При замене каталога не использовать старую подписку и метки",
+      "observed": "Подписка на замену отклонена, повторное открытие перестроило каталог, метка читается по fd",
+      "check": "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches, rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches",
+        "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+      ]
+    },
     {
       "condition": "Сохранение привязки результата при замене каталога поиска",
       "route": "Scope::metadata и finish",

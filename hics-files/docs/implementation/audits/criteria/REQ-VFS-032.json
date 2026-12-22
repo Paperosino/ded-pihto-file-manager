@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-VFS-032",
   "spec": "| REQ-VFS-032 | Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том. | MUST | `strace`-аудит: нет `open(\"/…\")` после первого |",
-  "build": "891689d920abdc0d2f46e4adedad13730f57e4f9",
-  "review": "Самопроверка §32. Сопоставлены исходники и наблюдения на диске. CI проверяет прямые вызовы в продуктовых исходниках. Тестовые фикстуры и лексический Uri::canonicalize разобраны отдельно.",
+  "build": "4352e10b87b55cc68be4a176fc9e0aa64073de3b",
+  "review": "Самопроверка §32. Воспроизведены подмена каталога, потеря унаследованного правила и удаление исходного маркера. Сохранены открытые условия по остальным путям.",
   "criteria": [
+    {
+      "condition": "Сверка записей индекса относительно удерживаемого родителя",
+      "route": "StampReader::read → statx дочернего имени",
+      "expected": "Не читать заменивший каталог по старому пути",
+      "observed": "После смены родителя прежний дескриптор даёт исходную метку, новый обход отвергает ссылку. Смена inode требует перестройки",
+      "check": "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+      ]
+    },
     {
       "condition": "Метаданные поисковой выдачи относительно выбранного каталога",
       "route": "Scope::metadata по дескриптору исходного каталога",

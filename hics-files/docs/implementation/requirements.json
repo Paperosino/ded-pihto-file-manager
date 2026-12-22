@@ -18495,7 +18495,8 @@
         "crates/hics-fm-search/src/lib.rs",
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
-        "crates/hics-fm-search/src/content.rs"
+        "crates/hics-fm-search/src/content.rs",
+        "crates/hics-fm-search/src/background.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -18504,7 +18505,10 @@
         "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
-        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory"
+        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
+        "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches",
+        "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -18525,7 +18529,8 @@
         "crates/hics-fm-search/src/lib.rs",
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
-        "crates/hics-fm-search/src/content.rs"
+        "crates/hics-fm-search/src/content.rs",
+        "crates/hics-fm-search/src/background.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -18535,7 +18540,9 @@
         "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
         "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
         "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
-        "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors"
+        "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
+        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -27926,7 +27933,8 @@
         "crates/hics-fm-search/src/lib.rs",
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
-        "crates/hics-fm-search/src/content.rs"
+        "crates/hics-fm-search/src/content.rs",
+        "crates/hics-fm-search/src/background.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -27935,7 +27943,10 @@
         "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
-        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory"
+        "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
+        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -27956,7 +27967,8 @@
         "crates/hics-fm-search/src/lib.rs",
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
-        "crates/hics-fm-search/src/content.rs"
+        "crates/hics-fm-search/src/content.rs",
+        "crates/hics-fm-search/src/background.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -27965,7 +27977,9 @@
         "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
         "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
         "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
-        "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata"
+        "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
+        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
       ],
       "remaining": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
     },
