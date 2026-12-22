@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "c0a555be",
+  "build": "a1c1f0e5",
   "review": "Самопроверка §32 + audit planned: broad other-scheme criterion restored; dispatcher/storage accept; bracketed device hosts admitted via native::admission_host; auto-connect retries on busy/waiting; remoteOpened/remoteFailed advance queue.",
   "criteria": [
     {
