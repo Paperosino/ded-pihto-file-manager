@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
-  "build": "e78f05b7 (portable user.hics.opened-at-ns timestamp; cross-cache 60 s window; count xattr authority)",
+  "build": "016f9410 (portable count+timestamp protected by per-file flock; malformed timestamp ignored; portable count preferred)",
   "review": "Portable count plus open timestamp now shared via user.hics.opened-at-ns; cache fallback and unsupported handling retained; independent audit pending protocol.",
   "criteria": [
     {
@@ -44,10 +44,11 @@
     {
       "condition": "Ограничение 60 с сохраняется между кэшами/профилями",
       "expected": "Второй кэш читает переносимую метку времени и не инкрементирует счётчик в пределах 60 с; после окна инкрементирует",
-      "observed": "PASS: record_at с другим cache-каталогом не инкрементирует при 50 мс, затем инкрементирует после 60 с; portable count 2→3",
+      "observed": "PASS: second cache within 60s suppressed; after window increments; per-file flock serializes cross-cache update; malformed timestamp ignored; portable count authority",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds"
+        "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
+        "rust:hics-fm-meta:opened::tests::malformed_portable_timestamp_is_ignored"
       ],
       "route": "opened::record_at → user.hics.opened-at-ns → second cache",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds"
