@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-100",
   "spec": "| REQ-INT-100 | По `logind.PrepareForSleep(true)` MUST ставиться пауза фоновым задачам и чекпоинт журнала. | MUST |",
-  "build": "1c881c86 (suspend fixture uses 161×1MiB files so copy remains active; login1 pause/checkpoint/resume/manual pause; thumbnail admission pause)",
-  "review": "audit-thumb-19 VERDICT fail; INT-100 partial pending global background pause and sleep barrier.",
+  "build": "9474cf343c5cc014a5a915e6bab99f471b91d699",
+  "review": "Повторная проверка по §32. Для каждой пробы фиксируются границы. Открытый критерий не входит в принятые требования.",
   "criteria": [
     {
       "condition": "Пауза копирования и синхронизация журнала",
@@ -18,17 +18,53 @@
       "check": "script:suspend + gui:COPY"
     },
     {
-      "condition": "Пауза остальных фоновых задач и завершение барьера до физического сна",
-      "verdict": "FAIL",
-      "expected": "SearchDialog idle/index search cancels, copy pauses, thumbnail/preview scheduler stops new admission, journal checkpoint completes; resume restores and manual pause remains respected",
-      "route": "logind PrepareForSleep → SleepMonitor → HicsFileManager → searchDialog.suspendIdle + FolderModel.setThumbnailPaused + copy pause + checkpointJournal",
-      "check": "script:suspend + gui:COPY; source inspection of thumbnail_schedule PAUSED and SearchDialog/idle cancellation",
-      "observed": "PASS: script:suspend exit 0, pause/checkpoint/resume/manual pause all verified; 161×1MiB keeps copy active; thumbnail/preview scheduler paused and search idle canceled",
+      "condition": "Задержка logind и защита от запоздавших ответов",
+      "route": "Inhibit → PrepareForSleep → контрольная точка → освобождение fd",
+      "expected": "Дескриптор освобождается и запрашивается снова после пробуждения. Чужой цикл не влияет.",
+      "observed": "Проверено два цикла передачи fd на частной шине, таймаут, повтор и устаревшее подтверждение.",
+      "verdict": "PASS",
       "probes": [
         "script:suspend",
         "gui:COPY"
       ],
-      "reason": "audit-thumb-19: pause not all background work; checkpoint not a barrier before physical sleep; evidence does not assert PAUSED/index/barrier."
+      "check": "script:suspend + gui:COPY"
+    },
+    {
+      "condition": "Остановка фонового индексатора",
+      "route": "Скрытый поиск → подготовка ко сну → повторный idle → пробуждение",
+      "expected": "Процесс отсутствует во время паузы и появляется после возобновления",
+      "observed": "В двух циклах проверено состояние процессов через дочерние PID.",
+      "verdict": "PASS",
+      "probes": [
+        "script:suspend",
+        "script:resume",
+        "gui:COPY"
+      ],
+      "check": "script:suspend + script:resume + gui:COPY"
+    },
+    {
+      "condition": "Запрет новых заданий декодирования под блокировкой очереди",
+      "route": "Планировщик миниатюр → пауза → освобождение билета → возобновление",
+      "expected": "Новые билеты не выдаются, запрос остаётся в очереди",
+      "observed": "Проверен ожидающий билет при занятом и свободном слоте во время паузы и после неё.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters"
+      ],
+      "check": "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters"
+    },
+    {
+      "condition": "Пауза остальных фоновых задач и завершение барьера до физического сна",
+      "verdict": "NOT RUN",
+      "expected": "SearchDialog idle/index search cancels, copy pauses, thumbnail/preview scheduler stops new admission, journal checkpoint completes; resume restores and manual pause remains respected",
+      "route": "logind PrepareForSleep → SleepMonitor → HicsFileManager → searchDialog.suspendIdle + FolderModel.setThumbnailPaused + copy pause + checkpointJournal",
+      "check": "Проверенные части выделены в отдельные условия. Не хватает полного покрытия.",
+      "observed": "Действующим декодерам даётся время завершиться. При превышении бюджета ожидание ограничено, полная остановка всех фоновых задач не доказана. Нужны проверка активного долгого декодера и испытание физического сна.",
+      "probes": [
+        "script:suspend",
+        "gui:COPY"
+      ],
+      "reason": "Действующим декодерам даётся время завершиться. При превышении бюджета ожидание ограничено, полная остановка всех фоновых задач не доказана. Нужны проверка активного долгого декодера и испытание физического сна."
     }
   ],
   "criteria_change": "NOT RUN-критерий о фоновых задачах и барьере до сна сохранён по смыслу, уточнён и переведён в FAIL после падения script:suspend на шаге 22; первые два условия не изменены."

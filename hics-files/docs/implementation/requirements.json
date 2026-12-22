@@ -7580,13 +7580,23 @@
       "status": "partial",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/BatchRenameDialog.qml",
         "qml/Hics/Files/BatchUndoBar.qml",
-        "crates/hics-fm-qt/cpp/smoke_manager.inc"
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "crates/hics-fm-qt/src/operations.rs",
+        "crates/hics-fm-qt/src/model/mutations.rs",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "docs/implementation/FOLDER_SESSION.md"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-INT-081.json"
+        "docs/implementation/audits/criteria/REQ-INT-081.json",
+        "gui:BATCH",
+        "gui:COPY",
+        "gui:MOVE",
+        "script:completion"
       ],
-      "remaining": "1024-file copy completion + batch rename notification implemented; audit-thumb-27: batch rename Open folder/Undo was blocked while dialog open; fixed to close dialog first and allow action; other reversible operations and runtime rename notification test remain unproven."
+      "remaining": "Отдельные перемещения пока не имеют общей квитанции Undo. Нет полной приёмки остальных операций, включая восстановление из корзины и частичную распаковку."
     },
     {
       "id": "REQ-INT-082",
@@ -7621,13 +7631,22 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "docs/implementation/audits/criteria/REQ-INT-100.json",
-        "qml/Hics/Files/HicsFileManager.qml; crates/hics-fm-qt/src/thumbnail_schedule.rs; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/thumbnail_batch.rs"
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/SearchDialog.qml",
+        "docs/implementation/FOLDER_SESSION.md"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-INT-100.json"
+        "docs/implementation/audits/criteria/REQ-INT-100.json",
+        "gui:COPY",
+        "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters",
+        "script:resume",
+        "script:suspend"
       ],
-      "remaining": "Copy pause + manual pause preservation + thumbnail/preview admission pause + search-dialog idle cancel реализованы, но: активные декодеры/фоновые задачи не останавливаются, background index не имеет собственного sleep state, journal checkpoint отправляется fire-and-forget без sleep-inhibitor/barrier до физического сна; script:suspend проверяет только QML bool + copy/checkpoint; SHA binding."
+      "remaining": "Действующим декодерам даётся время завершиться. При превышении бюджета ожидание ограничено, полная остановка всех фоновых задач не доказана. Нужны проверка активного долгого декодера и испытание физического сна."
     },
     {
       "id": "REQ-INT-101",

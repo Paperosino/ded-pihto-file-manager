@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Проход 22 декабря](sessions/20261222T181329Z.md) — 1549 met, 31 partial, 298 unassessed. Добавлены действия для переименования и перемещения, проверка квитанций и ожидание контрольной точки перед сном. Границы приведены в [FOLDER_SESSION](FOLDER_SESSION.md).
+
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
 ## 22 декабря 2026 · Продолжение после DSH
