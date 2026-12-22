@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "85b57dfa (remote ShowItems queue + manager fixture storage dialog; archive combined frame)",
-  "review": "audit-thumb-20 VERDICT fail; API-041 partial pending mixed remote handling and remote backend GUI proof.",
+  "build": "aded3dfa (audited; audit-thumb-21 fail)",
+  "review": "audit-thumb-21 VERDICT fail: remote opens connection dialog only; mixed/multi-remote unprobed; MTP missing; SHA/docs drift.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -18,7 +18,7 @@
     },
     {
       "condition": "Адреса других схем (archive://) передаются в соответствующий бэкенд, а не отклоняются как file-only",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
@@ -28,7 +28,8 @@
         "gui:FILE_MANAGER",
         "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
         "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
-      ]
+      ],
+      "reason": "audit-thumb-21: remote backend not opened; mixed/multi-remote unprobed; MTP missing; record drift."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
