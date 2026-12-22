@@ -206,6 +206,7 @@ class Observer final : public QObject {
     bool modelAttached = false;
     bool measuring = false;
     bool colorChecked = false;
+    int colorAttempts = 0;
     int targetFrames = 600;
     int movePx = 8;
     QVector<qint64> intervalsUs;
@@ -659,7 +660,8 @@ private:
             shot.save(gridShotPath);
             colorCheck.insert("screenshot", gridShotPath);
         }
-        colorChecked = true;
+        colorChecked = bool(colorCheck.value("verified").toBool());
+        if (!colorChecked) ++colorAttempts;
     }
 
     bool moveScroll() {
@@ -709,6 +711,7 @@ private:
         prevQualified = true;
         movedSinceLastFrame = false;
         colorChecked = false;
+        colorAttempts = 0;
         colorCheck = QJsonObject();
         visibleMin = INT_MAX;
         readyMin = INT_MAX;
@@ -799,7 +802,8 @@ private:
             pendingCandidate = 0;
             if (qualifies) ++qualifiedFrames;
         }
-        if (!colorChecked && qualified) doColorCheck(stats);
+        if (!colorChecked && qualified && (colorAttempts < 8 || qualifiedFrames % 100 == 0))
+            doColorCheck(stats);
         if (qualified) {
             visibleMin = qMin(visibleMin, stats.visible);
             readyMin = qMin(readyMin, stats.ready);
@@ -985,7 +989,7 @@ def is_red(value) -> bool:
 def nearest_rank_p99_ms(values_us: list[int]) -> float:
     ordered = sorted(values_us)
     index = max(0, min(len(ordered) - 1, math.ceil(0.99 * len(ordered)) - 1))
-    return ordered[index] / 1000.0
+    return ordered[index] / 1_000_000.0
 
 
 def fs_type(path: Path) -> str:

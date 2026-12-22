@@ -104,7 +104,7 @@ void warmPlugins() {
     // dlopen and codec library loading must finish BEFORE open* becomes forbidden.
     static const auto pixel = QByteArray::fromBase64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==");
     (void)QCoreApplication::applicationDirPath();
-    for (const auto& format : {QByteArray("png"), QByteArray("jpeg"), QByteArray("webp"), QByteArray("gif"), QByteArray("bmp")}) {
+    for (const auto& format : {QByteArray("png"), QByteArray("jpeg"), QByteArray("webp"), QByteArray("gif"), QByteArray("bmp"), QByteArray("avif")}) {
         QBuffer buffer;
         buffer.setData(pixel);
         buffer.open(QIODevice::ReadOnly);
@@ -150,7 +150,7 @@ int isolationTest(bool landlocked, bool filtered, bool landlockFileDenied) {
 }
 bool raster(const QByteArray& format) {
     return format == "png" || format == "jpeg" || format == "jpg" || format == "webp"
-        || format == "gif" || format == "bmp";
+        || format == "gif" || format == "bmp" || format == "avif";
 }
 int text(QFile& input, qint64 size) {
     const auto count = std::min(size, maxText);
@@ -295,6 +295,8 @@ int main(int argc, char** argv) {
     else if (head.startsWith("GIF87a") || head.startsWith("GIF89a")) format = "gif";
     else if (head.startsWith("BM")) format = "bmp";
     else if (head.size() >= 12 && head.startsWith("RIFF") && head.mid(8, 4) == "WEBP") format = "webp";
+    else if (head.size() >= 12 && head.mid(4, 4) == "ftyp"
+             && (head.mid(8, 4) == "avif" || head.mid(8, 4) == "avis")) format = "avif";
     if (format.isEmpty()) {
         if (thumbnail) return error("unsupported");
         // SVG/HTML/archives are never rendered or executed. Text is displayed as plain text.
