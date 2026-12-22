@@ -13,10 +13,7 @@ const XATTR_OPENED: &str = "user.hics.opened";
 
 fn read_portable(file: &File) -> Result<Option<u64>> {
     match crate::file::read(file, XATTR_OPENED) {
-        Ok(Some(raw)) => raw
-            .parse::<u64>()
-            .map(Some)
-            .map_err(|_| Error::Invalid("invalid portable opened counter")),
+        Ok(Some(raw)) => Ok(raw.parse::<u64>().ok()),
         Ok(None) => Ok(None),
         Err(Error::Io(error))
             if matches!(
