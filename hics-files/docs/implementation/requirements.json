@@ -11457,15 +11457,15 @@
       "source": "docs/spec/08-metadata.md",
       "line": 956,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-META-073.json",
-        "crates/hics-fm-meta/src/opened.rs"
+        "crates/hics-fm-meta/src/opened.rs; crates/hics-fm-meta/src/cache.rs; crates/hics-fm-meta/src/own.rs; crates/hics-fm-qt/src/activation.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-META-073.json"
-      ],
-      "remaining": "Портативный xattr и нормальный 60s путь работают, но нет доказательства/реализации для ФС без birth time и ctime_nsec=0; EROFS/ENOSYS/EINVAL и Invalid UTF-8 xattr не обрабатываются как unsupported; own::metadata читает opened только из SQLite; матрица/protocol не привязаны к точному SHA."
+        "docs/implementation/audits/criteria/REQ-META-073.json",
+        "docs/implementation/acceptance/REQ-META-073.json"
+      ]
     },
     {
       "id": "REQ-META-074",
