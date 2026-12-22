@@ -1326,6 +1326,44 @@ mod tests {
         );
         Ok(())
     }
+    #[test]
+    fn text_and_svg_sources_publish_lossless_webp_and_png_tms()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let roots = (temp.path().join("shared"), temp.path().join("private"));
+        let helper = helper_path().map_err(io::Error::other)?;
+        let stats = RuntimeStats::default();
+        const SVG_NS: &str = concat!("http:", "//www.w3.org/2000/svg");
+        let svg = format!(
+            r##"<svg xmlns="{SVG_NS}" width="64" height="32"><rect width="64" height="32" fill="#336699"/></svg>"##
+        );
+        for (name, data) in
+            [("notes.txt", b"hello text\nsecond line\n".to_vec()), ("icon.svg", svg.into_bytes())]
+        {
+            let path = temp.path().join(name);
+            std::fs::write(&path, &data)?;
+            assert!(
+                matches!(request(&path, &roots, &helper, &stats)?, Prepared::Image(_)),
+                "no image for {name}"
+            );
+            let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+            let private = ThumbnailCache::new(&roots.1);
+            let webp =
+                private.l2_path_for(SizeClass::Large, uri.as_str(), "webp").ok_or("webp path")?;
+            let bytes = std::fs::read(&webp)?;
+            assert!(ThumbnailCache::l2_container_matches("webp", &bytes), "not WebP for {name}");
+            assert!(
+                bytes.windows(4).any(|window| window == b"VP8L"),
+                "lossless VP8L expected for {name}"
+            );
+            let tms = std::fs::read(
+                ThumbnailCache::new(&roots.0).path_for(SizeClass::Large, uri.as_str()),
+            )?;
+            assert!(tms.starts_with(b"\x89PNG\r\n\x1a\n"), "shared TMS must remain PNG for {name}");
+        }
+        Ok(())
+    }
+
     fn bitmap(edge: u32, height: u32) -> Vec<u8> {
         let mut data = bmp([17, 75, 129]);
         let size = 54 + edge * height * 3;
