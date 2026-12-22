@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "94c7e7da",
-  "review": "Самопроверка §32 + audit planned: archive combined frame; mixed local+remote; dispatcher/storage accept device/cloud/dav; StorageDialog auto-connect/userinfo; remote queue advances on listing; DesktopRouter classifies dav.",
+  "build": "0799fb66",
+  "review": "Самопроверка §32 + audit planned: network_with admits dav/device URIs; auto-connect waits for busy idle; remote failure advances queue; dispatcher and storage accept device/cloud/dav.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
