@@ -341,6 +341,8 @@ pub struct DirEntry {
     pub modified: Option<Timestamp>,
     /// Local identity when requested and reported by the backend.
     pub local_identity: Option<LocalIdentity>,
+    /// Optional per-listing metadata for a requested grouping. Never an identity.
+    pub group_key: Option<std::sync::Arc<str>>,
 }
 
 impl DirEntry {
@@ -380,6 +382,7 @@ impl DirEntry {
             allocated: None,
             modified: None,
             local_identity: None,
+            group_key: None,
         }
     }
 }

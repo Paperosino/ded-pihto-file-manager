@@ -92,8 +92,14 @@ impl EntrySort {
         row: usize,
     ) -> Option<String> {
         let at = |i: usize| entries.get(i).map(super::key);
-        let current = at(*indices.get(row)?)?;
-        let same = |i: &usize| at(*i).is_some_and(|entry| self.group_cmp(entry, current).is_eq());
+        let selected = entries.get(*indices.get(row)?)?;
+        let current = super::key(selected);
+        let same = |i: &usize| {
+            if matches!(self.group, 8 | 9) {
+                return entries.get(*i).is_some_and(|other| other.group_key == selected.group_key);
+            }
+            at(*i).is_some_and(|entry| self.group_cmp(entry, current).is_eq())
+        };
         // Equal keys form one contiguous range. No per-frame directory traversal.
         let first = indices[..row].partition_point(|i| !same(i));
         let end = row + indices[row..].partition_point(same);
@@ -136,6 +142,12 @@ impl EntrySort {
                     .and_then(|t| chrono::DateTime::from_timestamp(t.0, 0))
                     .map(|d| d.format(fmt).to_string())
             },
+            (8 | 9, _) => selected.group_key.as_deref().map(|key| {
+                if self.group == 8 && key.is_empty() {
+                    kind = "untagged";
+                }
+                hics_fm_core::log_name(key.as_bytes())
+            }),
             _ => return None,
         };
         Some(serde_json::json!({"kind":kind,"label":value,"count":end-first}).to_string())

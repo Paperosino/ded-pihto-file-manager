@@ -853,6 +853,10 @@
             <translation>Папки</translation>
         </message>
         <message>
+            <source>No tags</source>
+            <translation>Без тегов</translation>
+        </message>
+        <message>
             <source>No extension</source>
             <translation>Без расширения</translation>
         </message>
@@ -1775,6 +1779,14 @@
         <message>
             <source>Same as sort</source>
             <translation>Как при сортировке</translation>
+        </message>
+        <message>
+            <source>Tag (first alphabetically)</source>
+            <translation>Тег (первый по алфавиту)</translation>
+        </message>
+        <message>
+            <source>MIME type</source>
+            <translation>MIME-тип</translation>
         </message>
         <message>
             <source>File extension</source>

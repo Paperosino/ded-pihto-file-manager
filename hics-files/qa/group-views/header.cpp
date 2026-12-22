@@ -6,7 +6,7 @@
 static void capture() {
   auto *timer = new QTimer(qApp);
   QObject::connect(timer, &QTimer::timeout, timer, [timer] {
-    static int stage = 0;
+    static int stage = qEnvironmentVariableIsSet("RESTORE_GROUP") ? 5 : 0;
     static double top = 0;
     for (auto win : QGuiApplication::allWindows()) {
       auto *w = qobject_cast<QQuickWindow *>(win);
@@ -15,7 +15,7 @@ static void capture() {
       auto *viewport = w->findChild<QQuickItem *>("listViewport");
       auto *model = w->findChild<QObject *>("folderModel");
       if (!viewport || !model || model->property("busy").toBool() ||
-          model->property("sorting").toBool() ||
+          model->property("sorting").toBool() || model->property("refreshing").toBool() ||
           viewport->property("count").toInt() != 90)
         continue;
       if (stage == 0) {
@@ -35,12 +35,33 @@ static void capture() {
       const auto name = title->property("text").toString();
       const int n = count->property("text").toInt();
       double y = bar->mapToScene(QPointF()).y();
-      if (stage == 1)
+      if (stage == 1 || stage == 5)
         top = y;
       fprintf(stderr, "%d %s %d top %.1f\n", stage, qPrintable(name), n, y);
       if (!w->grabWindow().save(qEnvironmentVariable("D") + "/stage" +
                                 QString::number(stage) + ".png")) {
         QCoreApplication::exit(5);
+        return;
+      }
+      if (stage >= 3) {
+        const int group = stage == 3 ? 8 : 9;
+        if (model->property("groupField").toInt() != group ||
+            (group == 8 ? (name != "work" || n != 90)
+                        : !((name == "image/png" && n == 40) ||
+                            (name == "text/plain" && n == 50)))) {
+          QCoreApplication::exit(7);
+          return;
+        }
+        if (stage == 3) {
+          ++stage;
+          auto *action = w->findChild<QObject *>("groupBy-9");
+          if (!action || !QMetaObject::invokeMethod(action, "click"))
+            QCoreApplication::exit(8);
+          return;
+        }
+        timer->stop();
+        puts(stage == 5 ? "PASS restored MIME group" : "PASS group tag and MIME");
+        QCoreApplication::quit();
         return;
       }
       if (y != top ||
@@ -57,9 +78,11 @@ static void capture() {
                                   viewport->height());
         return;
       }
-      timer->stop();
       puts("PASS group header top and bottom");
-      QCoreApplication::quit();
+      ++stage;
+      auto *action = w->findChild<QObject *>("groupBy-8");
+      if (!action || !QMetaObject::invokeMethod(action, "click"))
+        QCoreApplication::exit(8);
       return;
     }
   });

@@ -180,3 +180,13 @@ fn restored_tabs_keep_duplicates_and_reject_invalid_sets() {
     assert_eq!(valid_tabs((0, vec![a.clone(), "relative".to_owned()])), None);
     assert_eq!(valid_tabs((0, vec![a; 129])), None);
 }
+
+#[test]
+fn metadata_group_criteria_round_trip() -> io::Result<()> {
+    for group in [8, 9] {
+        let mut rows = sample();
+        rows[0].1.group_field = group;
+        assert_eq!(parse(&encode(&rows)?)?[0].1.group_field, group);
+    }
+    Ok(())
+}

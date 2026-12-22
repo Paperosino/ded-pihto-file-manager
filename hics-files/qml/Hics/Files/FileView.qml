@@ -2123,6 +2123,7 @@ FocusScope {
         function title(data) {
             if (!data) return ""
             if (data.kind === "folders") return qsTr("Folders")
+            if (data.kind === "untagged") return qsTr("No tags")
             if (data.kind === "none") return qsTr("No extension")
             if (data.label === null) return qsTr("Not available")
             if (data.kind !== "size") return data.label

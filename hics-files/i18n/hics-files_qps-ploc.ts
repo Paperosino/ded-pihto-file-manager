@@ -853,6 +853,10 @@
             <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕš··</translation>
         </message>
         <message>
+            <source>No tags</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ţáĝš··</translation>
+        </message>
+        <message>
             <source>No extension</source>
             <translation>Ĥíĉš Fíĺéš: Ńó éẋţéńšíóń····</translation>
         </message>
@@ -1775,6 +1779,14 @@
         <message>
             <source>Same as sort</source>
             <translation>Ĥíĉš Fíĺéš: Šámé áš šóŕţ····</translation>
+        </message>
+        <message>
+            <source>Tag (first alphabetically)</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáĝ (ƒíŕšţ áĺṕĥáƀéţíĉáĺĺý)·········</translation>
+        </message>
+        <message>
+            <source>MIME type</source>
+            <translation>Ĥíĉš Fíĺéš: MÍMÉ ţýṕé···</translation>
         </message>
         <message>
             <source>File extension</source>

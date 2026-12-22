@@ -213,7 +213,7 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("sortDescending", state.sort_descending);
     field!("secondarySort", state.secondary_sort);
     field!("groupField", state.group_field);
-    if !(0..=7).contains(&state.group_field) {
+    if !(0..=9).contains(&state.group_field) {
         state.group_field = 0;
     }
     if !(-4..=4).contains(&state.secondary_sort)

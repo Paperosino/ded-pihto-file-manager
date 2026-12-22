@@ -842,6 +842,10 @@
             <translation>Folders</translation>
         </message>
         <message>
+            <source>No tags</source>
+            <translation>No tags</translation>
+        </message>
+        <message>
             <source>No extension</source>
             <translation>No extension</translation>
         </message>
@@ -1762,6 +1766,14 @@
         <message>
             <source>Same as sort</source>
             <translation>Same as sort</translation>
+        </message>
+        <message>
+            <source>Tag (first alphabetically)</source>
+            <translation>Tag (first alphabetically)</translation>
+        </message>
+        <message>
+            <source>MIME type</source>
+            <translation>MIME type</translation>
         </message>
         <message>
             <source>File extension</source>

@@ -2151,7 +2151,7 @@ ApplicationWindow {
                                 choice: true
                                 checkable: true
                                 checked: folder.groupField === criterion
-                                enabled: !folder.busy && !folder.sorting
+                                enabled: !folder.busy && !folder.sorting && !folder.refreshing
                                 onTriggered: {
                                     activeFileView.forceActiveFocus()
                                     folder.groupBy(criterion)
@@ -2160,6 +2160,8 @@ ApplicationWindow {
                             }
                             GroupChoice { criterion: 0; text: qsTr("No grouping") }
                             GroupChoice { criterion: 1; text: qsTr("Same as sort") }
+                            GroupChoice { criterion: 8; text: qsTr("Tag (first alphabetically)") }
+                            GroupChoice { criterion: 9; text: qsTr("MIME type") }
                             GroupChoice { criterion: 2; text: qsTr("File extension") }
                             GroupChoice { criterion: 3; text: qsTr("First letter") }
                             GroupChoice { criterion: 4; text: qsTr("Size range") }

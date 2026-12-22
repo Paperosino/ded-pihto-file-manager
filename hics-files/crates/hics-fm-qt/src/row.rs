@@ -178,6 +178,60 @@ fn themed_symbol(mime: &str, key: &str) -> &'static str {
     hics_fm_core::symbol_for(representative, false)
 }
 
+pub(crate) fn group_mime(row: &CachedMime, entry: &DirEntry) -> Option<String> {
+    (row.fingerprint == mime_fingerprint(entry)).then(|| row.description.mime.clone())
+}
+
+// Only requested for local tag grouping. Unknown and confirmed-empty are distinct.
+fn first_tag(root: &Uri, entry: &DirEntry) -> Option<String> {
+    use std::os::unix::ffi::OsStrExt;
+    if !matches!(entry.kind, EntryKind::File | EntryKind::Directory) || entry.uri_override.is_some()
+    {
+        return None;
+    }
+    let expected = entry.local_identity?;
+    let uri = entry.resolve_uri(root).ok()?;
+    let path = std::path::Path::new(std::ffi::OsStr::from_bytes(uri.local_bytes()));
+    let (file, tags) = hics_fm_meta::own::portable_tags(path).ok()?;
+    if !expected.matches_observation(observed_identity(&file)?) {
+        return None;
+    }
+    Some(tags.iter().map(|name| hics_fm_meta::own::tag_key(name)).min().unwrap_or_default())
+}
+
+pub(crate) fn prepare_groups(
+    group: i32,
+    root: &Uri,
+    entries: &mut [DirEntry],
+    context: &OpContext,
+    mounted: bool,
+    mime: impl Fn(&DirEntry) -> Option<String>,
+) -> Result<(), VfsError> {
+    if !matches!(group, 8 | 9) {
+        return Ok(());
+    }
+    let mut keys = std::collections::BTreeSet::<Arc<str>>::new();
+    let mut remaining = 8 * 1024 * 1024_usize;
+    for entry in entries {
+        context.check()?;
+        let key = match group {
+            8 if !mounted && root.is_local() => first_tag(root, entry),
+            9 => mime(entry),
+            _ => None,
+        };
+        entry.group_key = key.and_then(|key| {
+            if let Some(old) = keys.get(key.as_str()) {
+                return Some(old.clone());
+            }
+            remaining = remaining.checked_sub(key.len() + 64)?;
+            let value: Arc<str> = key.into();
+            keys.insert(value.clone());
+            Some(value)
+        });
+    }
+    Ok(())
+}
+
 pub(crate) fn collect_mimes(
     uri: &Uri,
     entries: &[DirEntry],
@@ -352,6 +406,12 @@ pub(crate) fn compare_entries(
     left: &DirEntry,
     right: &DirEntry,
 ) -> std::cmp::Ordering {
+    if matches!(sort.group, 8 | 9) {
+        let cmp = left.group_key.cmp(&right.group_key);
+        if !cmp.is_eq() {
+            return cmp;
+        }
+    }
     sort.compare(key(left), key(right))
 }
 
@@ -525,6 +585,53 @@ mod mime_worker_tests {
             }
             assert_eq!(cached_mime(&uri, &altered, &cache), None);
         }
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn portable_group_projection_and_refresh() -> Result<(), Box<dyn std::error::Error>> {
+        use rustix::fs::{XattrFlags, setxattr};
+        let root = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let cache = Arc::new(MimeRows::default());
+        let load = |group| {
+            crate::model::collect(
+                &uri,
+                OpContext::new(hics_fm_core::DirGeneration(1)),
+                EntrySort { group, ..EntrySort::default() },
+                true,
+                cache.clone(),
+            )
+        };
+        for (name, value) in [("b", "Zoo,Work"), ("a", "work"), ("c", ""), ("d", "Zebra")] {
+            let path = root.path().join(name);
+            std::fs::write(&path, b"plain text\n")?;
+            if !value.is_empty() {
+                setxattr(&path, "user.xdg.tags", value.as_bytes(), XattrFlags::CREATE)?;
+            }
+        }
+        let rows = load(8).await?;
+        assert_eq!(
+            rows.iter().map(|e| e.name.as_bytes()).collect::<Vec<_>>(),
+            [b"c", b"a", b"b", b"d"]
+        );
+        let sort = EntrySort { group: 8, ..EntrySort::default() };
+        let summary = |i| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+            Ok(serde_json::from_str(&sort.summary(&rows, &[0, 1, 2, 3], i).ok_or("no summary")?)?)
+        };
+        assert_eq!(summary(0)?["kind"], "untagged");
+        assert_eq!(summary(1)?["label"], "work");
+        assert_eq!(summary(2)?["count"], 2);
+        let path = root.path().join("b");
+        let stale = snapshot(&path)?;
+        std::fs::rename(&path, root.path().join("old"))?;
+        std::fs::write(&path, b"replacement\n")?;
+        assert_eq!(first_tag(&uri, &stale), None);
+        setxattr(&path, "user.xdg.tags", b"Alpha", XattrFlags::CREATE)?;
+        let updated = load(8).await?;
+        assert_eq!(updated[1].group_key.as_deref(), Some("alpha"));
+        assert_eq!(load(9).await?[0].group_key.as_deref(), Some("text/plain"));
+        assert_eq!(load(0).await?[0].group_key, None);
         Ok(())
     }
 

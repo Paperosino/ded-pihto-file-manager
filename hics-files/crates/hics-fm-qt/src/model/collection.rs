@@ -220,6 +220,10 @@ async fn collect_once(
         } else {
             crate::row::collect_mimes(&uri, &entries, &context)?
         };
+        crate::row::prepare_groups(sort.group, &uri, &mut entries, &context, mounted, |entry| {
+            let key = entry.resolve_uri(&uri).ok()?;
+            crate::row::group_mime(values.get(key.as_str())?, entry)
+        })?;
         entries.sort_by(|a, b| compare_entries(sort, a, b));
         context.check()?;
         let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);

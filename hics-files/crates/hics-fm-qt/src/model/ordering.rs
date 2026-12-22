@@ -226,7 +226,7 @@ impl qobject::FolderModel {
         self.request_sort(field, descending, !enabled, secondary, group);
     }
     pub fn group_by(self: Pin<&mut Self>, group: i32) {
-        if !(0..=7).contains(&group) {
+        if !(0..=9).contains(&group) {
             return;
         }
         let s = self.rust();
@@ -259,6 +259,7 @@ impl qobject::FolderModel {
         let uri = self.rust().uri.clone();
         let entries = Arc::clone(&self.rust().entries);
         let mut visible = self.rust().visible.clone();
+        let mimes = self.rust().mime_rows.clone();
         let generation = self.rust().generation;
         self.rust().sort_cancellation.cancel();
         let cancellation = CancellationToken::new();
@@ -273,6 +274,28 @@ impl qobject::FolderModel {
             let enriched = async {
                 let entries =
                     enrich_sort_metadata(entries, uri.clone(), sort_field, context.child()).await?;
+                let entries = if matches!(group, 8 | 9) {
+                    let root = uri.clone().ok_or(VfsError::Cancelled)?;
+                    let ctx = context.child();
+                    let mounted =
+                        group == 8 && hics_fm_vfs::mounts::listing_mount(&root).await.is_some();
+                    tokio::task::spawn_blocking(move || {
+                        let mut rows = entries;
+                        crate::row::prepare_groups(
+                            group,
+                            &root,
+                            Arc::make_mut(&mut rows).as_mut_slice(),
+                            &ctx,
+                            mounted,
+                            |entry| crate::row::cached_mime(&root, entry, &mimes),
+                        )?;
+                        Ok::<_, VfsError>(rows)
+                    })
+                    .await
+                    .map_err(|e| VfsError::InvalidInput(e.to_string()))??
+                } else {
+                    entries
+                };
                 match extra {
                     Some((key, _)) => enrich_sort_metadata(entries, uri, key, context).await,
                     None => Ok(entries),

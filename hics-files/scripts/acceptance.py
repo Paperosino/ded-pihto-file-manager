@@ -259,8 +259,10 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:sort-locales":
+        exact_lines(text,["PASS byte and locale collation","PASS shift secondary sort"])
     elif stage=="script:group-views":
-        exact_lines(text,["PASS group header top and bottom","PASS tree band"])
+        exact_lines(text,["PASS group header top and bottom","PASS tree band","PASS group tag and MIME","PASS restored MIME group"])
     elif stage=="script:resume":
         exact_lines(text,["PASS resume refreshed both directories and mounted devices"])
     elif stage=="script:tab-state":
@@ -794,6 +796,7 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:sort-locales":["bash","qa/group-views/sorting.sh",str(binary),str(out/"sorting")],
         "script:group-views":["bash","qa/group-views/run.sh",str(binary),str(out/"group-views")],
         "script:resume":["bash","qa/folder-state/resume.sh",binary,out/"resume"],
         "script:tab-state":["bash","qa/folder-state/independent.sh",binary,out/"independent-tabs"],
