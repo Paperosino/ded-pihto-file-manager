@@ -27,7 +27,12 @@ impl Admission {
             }
             url.as_str().trim_end_matches('/').replacen("davs://", "https://", 1)
         } else {
-            super::address(location)?;
+            if ["mtp://[", "gphoto2://[", "afc://[", "obex://["]
+                .iter()
+                .any(|prefix| location.starts_with(prefix))
+            {
+                super::address(location)?;
+            }
             location.trim_end_matches('/').to_owned()
         };
         let mut c = COUNTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
