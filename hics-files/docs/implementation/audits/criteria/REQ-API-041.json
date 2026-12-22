@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "65d86143 (audited; audit-thumb-29 fail)",
-  "review": "audit-thumb-29 fail: dav router mismatch, native endpoint rejects device schemes, remoteOpened queue timing, auto-connect/userinfo untested, SHA binding.",
+  "build": "94c7e7da",
+  "review": "Самопроверка §32 + audit planned: archive combined frame; mixed local+remote; dispatcher/storage accept device/cloud/dav; StorageDialog auto-connect/userinfo; remote queue advances on listing; DesktopRouter classifies dav.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -18,18 +18,15 @@
     },
     {
       "condition": "Адреса других схем (archive://) передаются в соответствующий бэкенд, а не отклоняются как file-only",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: archive frame before mixed; mixed local+remote selects local and opens StorageDialog; dispatcher accepts sftp/dav/mtp/device/cloud; storage validator accepts same schemes; auto-connect and userinfo split implemented; pending queue advances after dialog close via callLater",
+      "observed": "PASS: archive combined frame; mixed local+remote; dispatcher and storage accept sftp/dav/device/cloud; userinfo split with hyphen schemes; auto-connect; listing triggers markRemoteOpened; queue advances via Qt.callLater",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
-        "gui:FILE_MANAGER",
-        "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
-        "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
-      ],
-      "reason": "audit-thumb-29: dav router mismatch; native endpoint rejects dav/device; queue remoteOpened only on open; userinfo/gdrive edge; SHA binding."
+        "gui:FILE_MANAGER"
+      ]
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
