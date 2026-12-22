@@ -163,7 +163,7 @@ Dialog {
         interval: 250
         repeat: false
         onTriggered: {
-            if (quickView.opened && !quickView.directory && quickView.entryUri.length > 0)
+            if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
                 preview.inspectPlayback(quickView.entryUri)
         }
     }
@@ -175,7 +175,7 @@ Dialog {
         function onErrorCodeChanged() {
             if (cachedPreview.errorCode.length > 0) {
                 fullPreviewDelay.stop()
-                if (quickView.opened && !quickView.directory && quickView.entryUri.length > 0)
+                if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
                     preview.inspectPlayback(quickView.entryUri)
             }
         }
