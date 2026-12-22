@@ -135,7 +135,7 @@ pub enum VfsError {
         scheme: &'static str,
     },
     /// Storage exhaustion before publication. Watch limits are not disk capacity.
-    #[error("vfs.no_space quota={quota} needed={needed:?}: {source}")]
+    #[error("vfs.no_space quota={quota} needed={needed:?} {source}")]
     NoSpace {
         /// Destination whose storage refused the write.
         uri: Uri,
