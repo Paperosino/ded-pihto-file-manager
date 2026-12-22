@@ -33,7 +33,7 @@ Dialog {
     }
     Connections {
         target: router.host.storageDialogRef
-        function onClosed() {
+        function onRemoteOpened(uri) {
             if (!router.pendingRemote.length) return
             const next = router.pendingRemote.shift()
             if (router.host.storageDialogRef) router.host.storageDialogRef.showAddress(router.pane, next)

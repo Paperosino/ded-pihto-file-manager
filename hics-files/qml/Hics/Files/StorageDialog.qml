@@ -197,12 +197,21 @@ Dialog {
         }
         service.transfer(editing, editIndex, editing === "upload" ? draftSources : "", targetName.text)
     }
+    signal remoteOpened(string uri)
     function showAddress(view, uri) {
         showFor(view)
-        address.text = uri
-        if (/^[a-z0-9]+:\/\/[^/]*@/.test(uri.trim())) {
+        const trimmed = uri.trim()
+        const userinfo = /^([a-z0-9]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
+        if (userinfo) {
+            address.text = userinfo[1] + "://" + userinfo[3]
+            const credentials = userinfo[2].split(":")
+            loginName.text = credentials[0]
+            if (credentials.length > 1) password.text = credentials.slice(1).join(":")
+        } else address.text = trimmed
+        if (/^(sftp|ftp|ftps|smb|davs|nfs|s3):\/\//i.test(address.text.trim())) {
+            const value = address.text.trim()
             Qt.callLater(function() {
-                if (dialog.visible && address.text.trim() === uri && !service.busy) dialog.connectServer()
+                if (dialog.visible && address.text.trim() === value && !service.busy) dialog.connectServer("", true)
             })
         }
     }
@@ -212,14 +221,14 @@ Dialog {
         if (index < 0 && listing.back) service.request("snapshot", listing.id + "/" + listing.parent)
         else if (item?.cached) service.request("snapshot", listing.id + "/" + (listing.path ? listing.path + "/" : "") + item.label)
     }
-    function openUri(uri) { close(); navigate(uri) }
+    function openUri(uri) { remoteOpened(uri); close(); navigate(uri) }
     property string attemptedAddress: ""
     readonly property string offeredHash: service.failure.startsWith("certificate:") && attemptedAddress === address.text.trim() ? service.failure.slice(12) : ""
     readonly property bool sshOffer: offeredHash.startsWith("SHA256:") && attemptedAddress.startsWith("sftp://")
-    function connectServer(fingerprint = "") {
+    function connectServer(fingerprint = "", automatic = false) {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
         if (useNative) {
-            needsLogin = !anonymous && !loginName.text && !/^[a-z0-9]+:\/\/[^/]*@/.test(address.text.trim())
+            needsLogin = !automatic && !anonymous && !loginName.text
             if (needsLogin) { service.cancel(); return }
             attemptedAddress = address.text.trim()
             activePlace = JSON.stringify([attemptedAddress, loginName.text])
