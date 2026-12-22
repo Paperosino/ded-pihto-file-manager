@@ -206,8 +206,7 @@ Dialog {
         owner = view
         const model = view.activeDirectoryModel
         localPath = view.activeLocation
-        const destination = model.canonicalLocation(localPath)
-        localFolder = destination.startsWith("file://") ? destination : ""
+        localFolder = model.localDestination(localPath)
         captured = view.selectionSourcesJson()
         const names = JSON.parse(model.sourceNamesJson(captured) || "[]")
         uploadName = names.length === 1 ? names[0] : ""

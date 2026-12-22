@@ -252,6 +252,11 @@ impl qobject::FolderModel {
         }
         crate::view_store::mode_preference(uri, Some((mode, global)));
     }
+    pub fn local_destination(&self, path: &QString) -> QString {
+        canonical_location_uri(&path.to_string())
+            .map(|uri| QString::from(uri.as_str()))
+            .unwrap_or_default()
+    }
     pub fn canonical_location(&self, path: &QString) -> QString {
         navigation_uri(&path.to_string()).map(|uri| QString::from(uri.as_str())).unwrap_or_default()
     }

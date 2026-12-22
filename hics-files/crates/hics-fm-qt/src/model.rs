@@ -326,7 +326,11 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "clearFilter"]
         fn clear_filter(self: Pin<&mut FolderModel>);
-        /// Normalize a local path/file URI without filesystem access.
+        /// Accept only local paths and file URIs for native downloads.
+        #[qinvokable]
+        #[cxx_name = "localDestination"]
+        fn local_destination(self: &FolderModel, path: &QString) -> QString;
+        /// Normalize a navigation target, including virtual archives.
         #[qinvokable]
         #[cxx_name = "canonicalLocation"]
         fn canonical_location(self: &FolderModel, path: &QString) -> QString;
