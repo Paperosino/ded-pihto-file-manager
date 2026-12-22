@@ -16,7 +16,7 @@ fi
 if [[ ${3:-} == barriers ]];then modes=(1 2 65 408 eio);fi
 verify_barrier=$(realpath qa/folder-state/barriers.py)
 if [[ ${3:-} == sleep ]];then modes=(sleep);fi
-if [[ ${3:-} == notifications ]];then modes=(open undo replaced);fi
+if [[ ${3:-} == notifications ]];then modes=(open undo replaced move-{open,undo,multi} cut-{open,undo,multi} rename-{open,undo,away-open,away-undo,blocked-open,blocked-undo,expired,closed,replay-open,replay-undo});fi
 if [[ ${3:-} == slow ]];then
     modes=(undo)
     g++ -shared -fPIC -o "$d/slow.so" qa/folder-state/slow-statfs.cpp -ldl
@@ -53,6 +53,10 @@ BENCH
         flags+=(SLEEP_TEST=1)
         launch=(bash -c 'export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"; unset DBUS_SESSION_BUS_ADDRESS; LD_PRELOAD="$1" exec "$2"' _ "$d/probe.so" "$binary")
     fi
+    if [[ $mode == rename-* || $mode == move-* || $mode == cut-* ]];then
+        printf 'other data' >A/second
+        launch=(python3 -B "$daemon" "$d/probe.so" "$binary")
+    fi
     if [[ $mode == replaced ]];then flags+=(REPLACE_UNDO=1);fi
     if [[ $mode == open || $mode == undo || $mode == replaced ]];then launch=(python3 -B "$daemon" "$d/probe.so" "$binary");fi
     if [[ ${3:-} == slow ]];then
@@ -78,6 +82,7 @@ BENCH
         continue
     fi
     if (( rc ));then exit "$rc";fi
+    if [[ $mode == rename-* || $mode == move-* || $mode == cut-* ]];then continue;fi
     if [[ ${3:-} == notifications && $mode == undo ]];then
         CHECK_HOME="$base/home" python3 - <<'CHECK1024'
 from pathlib import Path

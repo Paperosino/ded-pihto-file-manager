@@ -155,6 +155,13 @@ def audit_script(stage,text):
     elif stage=="script:completion":
         exact_lines(text,["PASS notification action open","PASS notification action undo","PASS confirmed Undo removed 1024 targets and preserved all originals",
                           "PASS refused Undo after destination replacement"])
+        for route, cases in {
+            "rename": ("open", "undo", "away-open", "away-undo", "blocked-open", "blocked-undo",
+                       "expired", "closed", "replay-open", "replay-undo"),
+            "move": ("open", "undo", "multi"),
+            "cut": ("open", "undo", "multi"),
+        }.items():
+            exact_lines(text, [f"PASS notification action {route}-{case}" for case in cases])
     elif stage=="script:termination":
         require("PASS: persisted split, URI expansion, default mode and override, then closed split" in text,
                 "missing restored session after SIGTERM")

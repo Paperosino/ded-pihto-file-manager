@@ -226,7 +226,7 @@ pub(crate) async fn create_file(
 
 /// Journaled GUI move outcome. A copied source is never reported as a completed move.
 pub(crate) enum MoveResult {
-    Renamed,
+    Renamed(hics_fm_ops::OpId),
     /// No copy is implied: the rename or guarded copy refused a busy object.
     Busy,
     SourceRetained(Box<Receipt>),
@@ -305,7 +305,7 @@ async fn move_entry_with_engine(
 ) -> Result<MoveResult, OperationError> {
     use hics_fm_vfs::{EntryKind, Follow, StatSync, VfsBackend as _, VfsError};
     match engine.move_checked(source.clone(), target.clone(), expected, context.child()).await {
-        Ok(_) => return Ok(MoveResult::Renamed),
+        Ok(receipt) => return Ok(MoveResult::Renamed(receipt.op)),
         Err(OperationError::Backend(VfsError::Io { source: error, .. }))
             if error.raw_os_error() == Some(libc::EXDEV) => {},
         Err(error) => return Err(error),
@@ -501,7 +501,7 @@ mod move_tests {
         assert!(
             matches!(
                 move_entry_with_engine(&engine, source_uri, target_uri, current, context()).await?,
-                MoveResult::Renamed
+                MoveResult::Renamed(_)
             ),
             "same-volume move did not return atomic rename"
         );

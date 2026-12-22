@@ -29,6 +29,9 @@ mod qobject {
         #[cxx_name = "restoreUndo"]
         fn restore_undo(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
+        #[cxx_name = "undoReceipt"]
+        fn undo_receipt(self: &BatchRenameModel) -> QString;
+        #[qinvokable]
         fn undo(self: Pin<&mut BatchRenameModel>);
         #[qinvokable]
         fn redo(self: Pin<&mut BatchRenameModel>);
@@ -338,6 +341,9 @@ impl qobject::BatchRenameModel {
                 model.as_mut().can_redo_changed();
             });
         });
+    }
+    fn undo_receipt(&self) -> QString {
+        self.rust().undo_id.map(|id| QString::from(&id.0.to_string())).unwrap_or_default()
     }
     fn undo(mut self: Pin<&mut Self>) {
         if self.rust().busy || !self.rust().can_undo {

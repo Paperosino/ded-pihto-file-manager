@@ -12,6 +12,8 @@ DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
 base = Path(os.environ["FIXTURE"])
 action = "undo" if base.name == "replaced" else base.name
+moving = action.startswith(("move-", "cut-"))
+mutation = moving or action.startswith("rename-")
 loop = GLib.MainLoop()
 
 
@@ -22,10 +24,15 @@ class Service(dbus.service.Object):
     def Notify(self, app, previous, icon, title, body, actions, hints, expiry):
         if not actions:
             return 25
-        if list(actions) != ["undo", "Отменить", "open", "Открыть папку"]:
+        expected = ["open", "Открыть папку"]
+        if not action.endswith("multi"):
+            expected = ["undo", "Отменить", *expected]
+        if list(actions) != expected:
             raise ValueError(f"unexpected actions {actions!r}")
-        if title != "Копирование завершено" or body or previous or expiry != 10000:
+        if title != ("Файловые операции" if mutation else "Копирование завершено") or body or previous or expiry != 10000:
             raise ValueError("unexpected title, paths or replacement")
+        if mutation:
+            (base/"received").touch(exist_ok=False)
         self.received = True
         GLib.timeout_add(140, self.exercise)
         return 73
@@ -36,9 +43,28 @@ class Service(dbus.service.Object):
 
     @dbus.service.method(SERVICE, in_signature="u", out_signature="")
     def CloseNotification(self, number):
+        if mutation and number == 73:
+            (base/"consumed").touch()
+
+    @dbus.service.signal(SERVICE, signature="uu")
+    def NotificationClosed(self, number, reason):
         pass
 
     def exercise(self):
+        if mutation:
+            if not (base/"ready").exists():
+                return True
+            command = "undo" if action.endswith("undo") else "open"
+            other = "open" if command == "undo" else "undo"
+            self.ActionInvoked(74, other)
+            self.ActionInvoked(73, "unknown")
+            if action.endswith(("closed", "expired")):
+                self.NotificationClosed(73, 1 if action.endswith("expired") else 2)
+            self.ActionInvoked(73, command)
+            if "replay" in action:
+                self.ActionInvoked(73, other)
+            (base/"sent").touch()
+            return False
         self.ActionInvoked(74, "undo" if action == "open" else "open")
         self.ActionInvoked(73, "unknown")
         self.ActionInvoked(73, action)
@@ -57,4 +83,22 @@ with subprocess.Popen([sys.argv[2]], env=env) as child:
     loop.run()
     if child.returncode or not service.received:
         raise SystemExit(f"notification action {action} failed rc={child.returncode} received={service.received}")
+if moving:
+    src, dst = base/"home/A", base/"home/C"
+    moved = {} if action.endswith("undo") else {"first": b"first data"}
+    if action.endswith("multi"):
+        moved["second"] = b"other data"
+    before = {"first": b"first data", "second": b"other data"}
+    for folder, wanted in [(dst, {"third": b"", **moved}),
+                           (src, {k:v for k,v in before.items() if k not in moved})]:
+        actual = {p.name:p.read_bytes() for p in folder.iterdir()}
+        if actual != wanted:
+            raise SystemExit(f"{action}: {folder} expected {wanted}, got {actual}")
+elif mutation:
+    original = {"first": b"first data", "second": b"other data"}
+    renamed = {"first-1": b"first data", "second-2": b"other data"}
+    actual = {p.name: p.read_bytes() for p in (base/"home/A").iterdir()}
+    expected = original if action.endswith("undo") and "blocked" not in action else renamed
+    if actual != expected:
+        raise SystemExit(f"{action}: expected {expected}, found {actual}")
 print("PASS notification action", action)

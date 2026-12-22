@@ -221,6 +221,10 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "moveSelectionTo"]
         fn move_selection_to(self: Pin<&mut FolderModel>, destination: &QString);
+        /// Emitted for a completely committed move. Only a single rename has one undo receipt.
+        #[qsignal]
+        #[cxx_name = "moveCommitted"]
+        fn move_committed(self: Pin<&mut FolderModel>, directory: &QString, receipt: &QString);
         /// Consume an immutable, identity-bearing selection snapshot.
         #[qinvokable]
         #[cxx_name = "moveSourcesTo"]

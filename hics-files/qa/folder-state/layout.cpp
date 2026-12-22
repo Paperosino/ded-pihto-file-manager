@@ -3,6 +3,8 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QJsonDocument>
+#include <QJsonArray>
+#include <QUrl>
 #include <QJsonObject>
 #include <QSignalSpy>
 #include <memory>
@@ -54,7 +56,7 @@ static void run() {
             auto *v = w->findChild<QQuickItem *>("folderView");
             auto *reg = find("actionRegistry");
             if (!m || !v || !reg || m->property("busy").toBool() ||
-                m->property("refreshing").toBool() || !m->property("totalCount").toInt()) continue;
+                m->property("refreshing").toBool()) continue;
             auto path = m->property("location").toString();
             auto check = [&](bool ok) {
                 if (!ok) {
@@ -76,6 +78,9 @@ static void run() {
                 return true;
             };
             auto frame = [&](QString name) { check(w->grabWindow().save(dir+"/"+name+".png")); };
+            #include "rename-notice.inc"
+            #include "move-notice.inc"
+            if (!m->property("totalCount").toInt()) continue;
             if (args.contains("--spatial")) {
                 if (path == home) return;
                 check(args.contains("--new-window") && w->property("spatialMode").toBool());

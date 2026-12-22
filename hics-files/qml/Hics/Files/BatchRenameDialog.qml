@@ -15,6 +15,7 @@ Dialog {
     readonly property string defaultPatternTemplate: "{name}-#"
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
     property var sourceOwner: null
+    property string sourceFolder: ""
     readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing || replacement.inputMethodComposing
     readonly property bool pasteBusy: (presetName ? presetName.pasteBusy : false) || (pattern ? pattern.pasteBusy : false) || (find ? find.pasteBusy : false) || (replacement ? replacement.pasteBusy : false)
     readonly property bool pasteFailed: (presetName ? presetName.pasteFailed : false) || (pattern ? pattern.pasteFailed : false) || (find ? find.pasteFailed : false) || (replacement ? replacement.pasteFailed : false)
@@ -281,10 +282,11 @@ Dialog {
         updatePreview()
     }
     function submit() { if (canSubmit) renameModel.apply() }
-    function showFor(sources, owner) {
+    function showFor(sources, owner, folder) {
         if (renameModel.busy) return
         initializing = true
         sourceOwner = owner
+        sourceFolder = folder
         page = 0
         renameModel.begin(sources)
         open()

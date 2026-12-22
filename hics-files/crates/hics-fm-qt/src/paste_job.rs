@@ -77,6 +77,10 @@ mod qobject {
         #[qsignal]
         #[cxx_name = "moveConflicts"]
         fn move_conflicts(self: Pin<&mut PasteJob>, sources: &QString, target: &QString);
+        /// Emitted for a completely committed move. Only a single rename has one undo receipt.
+        #[qsignal]
+        #[cxx_name = "moveCommitted"]
+        fn move_committed(self: Pin<&mut PasteJob>, directory: &QString, receipt: &QString);
         /// Emitted only after every cut entry has a known committed Rename.
         #[qsignal]
         #[cxx_name = "cutCompleted"]
@@ -407,6 +411,7 @@ impl qobject::PasteJob {
         runtime.spawn(async move {
             let mut requested=0;
             let mut published=Vec::new();
+            let mut receipt_id = String::new();
             let result = async {
                 let pinned = if frozen {Some(copy_sources::decode(&uris)?)} else {None};
                 let uris = if let Some(items) = &pinned {
@@ -516,7 +521,8 @@ impl qobject::PasteJob {
                             };
                             (status, detail, true)
                         },
-                        Ok(crate::operations::MoveResult::Renamed) => {
+                        Ok(crate::operations::MoveResult::Renamed(op)) => {
+                            if total == 1 { receipt_id = op.to_string(); }
                             published.push(Source{uri:destination.clone(),expected:Some(expected)});
                             copied += 1;
                             changed.push(source.uri.clone());
@@ -568,7 +574,10 @@ impl qobject::PasteJob {
                     },
                     Ok((None, snapshot, changed, completed)) => {
                         job.as_mut().set_snapshot(QString::from(&snapshot));
-                        if completed { job.as_mut().cut_completed(); }
+                        if completed {
+                            job.as_mut().cut_completed();
+                            job.as_mut().move_committed(&QString::from(target.uri.as_str()), &QString::from(&receipt_id));
+                        }
                         job.as_mut().directory_changed(&QString::from(target.uri.as_str()));
                         if let Some(entries)=published {
                             job.as_mut().entries_published(&QString::from(target.uri.as_str()),&QString::from(&entries));

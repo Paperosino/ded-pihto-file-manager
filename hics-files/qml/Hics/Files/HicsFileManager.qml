@@ -304,10 +304,11 @@ ApplicationWindow {
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
-    readonly property bool otherModalOpen: tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
-        || recoveryDialog.visible || copyDialog.visible || copyReport.visible || batchRenameDialog.visible || searchDialog.visible || storageDialog.visible
+    readonly property bool unrelatedModalOpen: tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
+        || recoveryDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || trashPanel.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
+    readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible || copyReport.visible || batchRenameDialog.visible
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
     readonly property bool fontsReady: Theme.bodyFont.status === FontLoader.Ready && Theme.symbolFont.status === FontLoader.Ready
     readonly property int motionDuration: Theme.effectsDuration
@@ -505,7 +506,8 @@ ApplicationWindow {
             const report = copyDialog.report
             if (copyDialog.reportJob.busy) {
                 desktopProgress.invalidateCompletion()
-                window.completedCopyFolder = ""
+                window.pendingMoveNotice = null
+                window.completionTarget = null
                 window.confirmNotificationUndo = false
                 spoken = "start"
                 window.announce(window.progressMessage("start", 0, report.total, 0, ""), false)
@@ -636,14 +638,33 @@ ApplicationWindow {
     property bool pendingCopyReport: false
     property string pendingReportDirectory: ""
     property var pendingReportView: null
-    property string completedCopyFolder: ""
-    property string completionOperation: "copy"
+    // Replace the route and its payload together. A late action must never
+    // operate on the next receipt in the shared undo stack.
+    property var completionTarget: null
+    property var pendingMoveNotice: null
+    function moveCommitted(directory, receipt) {
+        // The journal lookup is asynchronous. Never offer one last-file undo
+        // as if it could reverse a whole multi-file transfer.
+        pendingMoveNotice = { folder: directory, receipt: receipt, moved: true }
+        if (!receipt) publishMoveNotice()
+    }
+    function publishMoveNotice() {
+        const route = pendingMoveNotice
+        if (!route) return
+        pendingMoveNotice = null
+        const reversible = route.receipt.length > 0 && batchRenameModel.moveUndo
+            && batchRenameModel.canUndo && batchRenameModel.undoReceipt() === route.receipt
+        window.completionTarget = route
+        desktopProgress.complete(window.title, qsTr("File operations"), qsTr("Open folder"),
+                                 qsTranslate("ExtractionPanel", "Undo"), reversible)
+    }
     property bool confirmNotificationUndo: false
     Connections {
         target: batchUndoBar
         function onCompletionNotice() {
-            window.completedCopyFolder = window.activeFileView.activeLocation
-            window.completionOperation = "rename"
+            const folder = batchRenameDialog.sourceFolder
+            window.pendingMoveNotice = null
+            window.completionTarget = { folder: folder, receipt: batchRenameModel.undoReceipt() }
             desktopProgress.complete(window.title, qsTr("File operations"), qsTr("Open folder"),
                                      qsTranslate("ExtractionPanel", "Undo"), batchRenameModel.canUndo)
         }
@@ -652,16 +673,32 @@ ApplicationWindow {
         target: desktopProgress
         function onCompletionAction(undo) {
             const job = copyDialog.reportJob
-            const target = window.completedCopyFolder
-            const operation = window.completionOperation
-            window.completedCopyFolder = ""
-            window.completionOperation = "copy"
-            if (!target || job.busy || (window.anyModalOpen && !copyDialog.visible && !copyReport.visible && !batchRenameDialog.visible)) return
+            const route = window.completionTarget
+            window.completionTarget = null
+            if (!route || !route.folder || job.busy || batchRenameModel.busy
+                    || window.unrelatedModalOpen || placesDrawer.visible || window.activeFileView.contextMenuShowing) return
+            const target = route.folder
+            const rename = route.receipt !== undefined
+            if (route.moved) {
+                if (copyDialog.visible || copyReport.visible || batchRenameDialog.visible || pasteJob.busy) return
+                if (undo) {
+                    if (route.receipt && batchRenameModel.moveUndo && batchRenameModel.undoReceipt() === route.receipt)
+                        batchUndoBar.undo()
+                } else window.activeFileView.navigateTo(target)
+                return
+            }
+            if (rename) {
+                if (copyDialog.visible || copyReport.visible || !route.receipt
+                        || batchRenameModel.undoReceipt() !== route.receipt
+                        || (batchRenameDialog.visible && batchRenameDialog.report.outcome !== "applied")) return
+            } else if (batchRenameDialog.visible) return
             activation.presentDesktopRequest(window, "")
-            if (operation === "rename") {
+            if (rename) {
                 if (batchRenameDialog.visible) batchRenameDialog.close()
-                if (undo) { if (batchRenameModel.canUndo) batchRenameModel.undo() }
-                else window.activeFileView.navigateTo(target)
+                if (undo) {
+                    if (batchRenameModel.canUndo && batchRenameModel.undoReceipt() === route.receipt)
+                        batchRenameModel.undo()
+                } else window.activeFileView.navigateTo(target)
                 return
             }
             if (undo) {
@@ -852,7 +889,8 @@ ApplicationWindow {
         onEntriesPublished: (directory, sources) => {
             window.activeFileView.stagePublished(directory, sources)
             if (report.phase === 3 && !report.failed) {
-                window.completedCopyFolder = directory
+                window.pendingMoveNotice = null
+                window.completionTarget = { folder: directory }
                 desktopProgress.complete(window.title, qsTr("Copy complete"), qsTr("Open folder"),
                                          qsTranslate("ExtractionPanel", "Undo"), reportJob.canUndo)
             }
@@ -1016,6 +1054,7 @@ ApplicationWindow {
                 window.pasteView = null
             }
         }
+        onMoveCommitted: (directory, receipt) => window.moveCommitted(directory, receipt)
         onCutCompleted: {
             fileClipboardReader.consumeCutReceipt(window.pasteCutReceipt)
             window.pasteCutReceipt = ""
@@ -1152,11 +1191,13 @@ ApplicationWindow {
     }
     Connections {
         target: primaryFolder
+        function onMoveCommitted(directory, receipt) { window.moveCommitted(directory, receipt) }
         function onTrashingChanged() { window.showMutationResult(target) }
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
     }
     Connections {
         target: view.activeDirectoryModel !== primaryFolder ? view.activeDirectoryModel : null
+        function onMoveCommitted(directory, receipt) { window.moveCommitted(directory, receipt) }
         function onTrashingChanged() { window.showMutationResult(target) }
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
     }
@@ -2648,11 +2689,13 @@ ApplicationWindow {
                 }
                 Connections {
                     target: secondaryFolder
+                    function onMoveCommitted(directory, receipt) { window.moveCommitted(directory, receipt) }
                     function onTrashingChanged() { window.showMutationResult(target) }
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
                 }
                 Connections {
                     target: secondaryView.activeDirectoryModel !== secondaryFolder ? secondaryView.activeDirectoryModel : null
+                    function onMoveCommitted(directory, receipt) { window.moveCommitted(directory, receipt) }
                     function onTrashingChanged() { window.showMutationResult(target) }
         function onTrashErrorChanged() { if (target.trashError.length) trashErrorBanner.show(target.trashError, target.reviewOp) }
                 }
@@ -3083,6 +3126,7 @@ ApplicationWindow {
         id: batchRenameModel
         objectName: "batchRenameModel"
         Component.onCompleted: restoreUndo()
+        onCanUndoChanged: if (!busy) window.publishMoveNotice()
         onMoveConflict: path => {
             undoConflict.path = path
             undoConflict.open()
@@ -3314,7 +3358,7 @@ ApplicationWindow {
         target: window.activeFileView
         function onSearchEverywhere(query) { searchDialog.everywhere = true; searchDialog.showFor(window.activeFileView, query) }
         function onBatchUndoRequested() { batchUndoBar.undo() }
-        function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, owner) }
+        function onBatchRenameRequested(sources, owner) { batchRenameDialog.showFor(sources, window.activeFileView, owner.location) }
         function onNewTabRequested(row) {
             const model = window.activeFileView.activeDirectoryModel
             if (model) window.middleTab(model.rowUri(row), model.isDirectoryRow(row))

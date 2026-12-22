@@ -508,6 +508,8 @@ impl qobject::FolderModel {
             let mut failures: Vec<String> = Vec::new();
             let mut source_may_have_changed = false;
             let mut review_op = None;
+            let count = targets.len();
+            let mut receipt = String::new();
             for (source, target, expected) in targets {
                 if cancellation.is_cancelled() {
                     failures.push(message(codes::OPERATION_CANCELLED, &[]).to_string());
@@ -546,7 +548,10 @@ impl qobject::FolderModel {
                         // No later selection is moved while the retained result needs review.
                         break;
                     },
-                    Ok(crate::operations::MoveResult::Renamed) => done += 1,
+                    Ok(crate::operations::MoveResult::Renamed(op)) => {
+                        if count == 1 { receipt = op.to_string(); }
+                        done += 1;
+                    },
                     Ok(crate::operations::MoveResult::Busy) => {
                         failures.push(format!("{source}: {}",crate::operations::busy_move_detail(expected).await));
                         break;
@@ -578,6 +583,9 @@ impl qobject::FolderModel {
                 model.as_mut().set_trash_done(done);
                 model.as_mut().set_trash_processed(processed);
                 model.as_mut().set_trashing(false);
+                if summary.is_empty() && done > 0 && usize::try_from(done) == Ok(count) {
+                    model.as_mut().move_committed(&QString::from(destination_uri.as_str()), &QString::from(&receipt));
+                }
                 if !summary.is_empty() {
                     // QML captures the operation ID synchronously with this specific error.
                     if let Some(op) = review_op {
