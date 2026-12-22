@@ -32,6 +32,8 @@ pub use name_policy::NamePolicy;
 mod namespace;
 mod permission_edit;
 pub use permission_edit::set_selected_mode;
+#[cfg(test)]
+mod cancellation_matrix;
 mod poll;
 mod prepare;
 mod rename;
@@ -527,7 +529,7 @@ fn start_listing(
             &send,
             maintenance.as_ref(),
             anchor.as_ref(),
-            sys::read_directory,
+            (sys::read_directory, |_| {}),
         ) {
             let _ = send(Err(error));
         }
@@ -668,6 +670,22 @@ fn unknown_dirent_uses_nofollow_stat_even_without_eager_metadata()
     Ok(())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ListStep {
+    Admission,
+    Pinned,
+    Opened,
+    Volume,
+    Identity,
+    Read,
+    Decoded,
+    Names,
+    Attributes,
+    Link,
+    Batch,
+    End,
+}
+
 fn list_directory(
     uri: &Uri,
     options: &ListOptions,
@@ -675,8 +693,12 @@ fn list_directory(
     send: &impl Fn(Result<DirectoryBatch, VfsError>) -> Result<(), VfsError>,
     maintenance: Option<&hics_fm_vfs::mounts::Maintenance>,
     anchor: Option<&(std::sync::Arc<std::fs::File>, usize)>,
-    mut read: impl FnMut(std::os::fd::RawFd, &mut [u8]) -> std::io::Result<usize>,
+    (mut read, mut observe): (
+        impl FnMut(std::os::fd::RawFd, &mut [u8]) -> std::io::Result<usize>,
+        impl FnMut(ListStep),
+    ),
 ) -> Result<(), VfsError> {
+    observe(ListStep::Admission);
     context.blocking_copy_step()?;
     if let Some(scan) = maintenance {
         scan.checkpoint(context)?;
@@ -726,6 +748,8 @@ fn list_directory(
             .open(OsStr::from_bytes(path))
             .map_err(|error| VfsError::from_io(error, uri))?
     };
+    observe(ListStep::Pinned);
+    context.check()?;
     let directory = std::fs::File::from(
         sys::open_at(
             Some(&pin),
@@ -737,11 +761,17 @@ fn list_directory(
     );
     drop(pin);
     let fd = directory.as_raw_fd();
+    observe(ListStep::Opened);
+    context.check()?;
     let remote = listing_volume::remote(&directory);
+    observe(ListStep::Volume);
+    context.check()?;
     if let Some(expected) = options.expected_directory {
         let _slot = remote.then(|| listing_volume::Permit::acquire(context)).transpose()?;
         let actual = sys::stat_at(fd, b".", hics_fm_vfs::Follow::NoFollow, options.stat_sync)
             .map_err(|error| VfsError::from_io(error, uri))?;
+        observe(ListStep::Identity);
+        context.check()?;
         if actual.kind != EntryKind::Directory
             || !actual.local_identity.is_some_and(|id| expected.matches_observation(id))
         {
@@ -758,6 +788,8 @@ fn list_directory(
             scan.checkpoint(context)?;
         }
         let count = read(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
+        observe(ListStep::Read);
+        context.check()?;
         if count == 0 {
             break;
         }
@@ -765,6 +797,8 @@ fn list_directory(
             sys::decode_records(buffer.get(..count).ok_or_else(|| {
                 VfsError::InvalidInput("invalid directory buffer length".into())
             })?)?;
+        observe(ListStep::Decoded);
+        context.check()?;
         let mut pending = Vec::with_capacity(records.len());
         for (bytes, raw_type) in records {
             context.blocking_copy_step()?;
@@ -781,6 +815,8 @@ fn list_directory(
                 .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
             pending.push(DirEntry::new(EntryId(next_id), name, sys::kind(raw_type)));
         }
+        observe(ListStep::Names);
+        context.check()?;
         let mut pending = pending.into_iter();
         while !pending.as_slice().is_empty() {
             let width = if remote { 1 } else { pending.len().min(sys::stat_batch::WIDTH) };
@@ -796,8 +832,11 @@ fn list_directory(
                     maintenance,
                     context,
                 )?;
+                observe(ListStep::Attributes);
+                context.check()?;
                 for entry in &mut chunk {
                     if entry.kind == EntryKind::Symlink {
+                        observe(ListStep::Link);
                         context.check()?;
                         // A separate O_PATH probe never supplies row metadata. Do not follow
                         // magic links or trigger mounts across a filesystem boundary.
@@ -857,6 +896,8 @@ fn list_directory(
                 }
                 entries.push(entry);
                 if entries.len() == options.batch_max {
+                    observe(ListStep::Batch);
+                    context.check()?;
                     send(Ok(DirectoryBatch::new(
                         context.generation,
                         std::mem::replace(&mut entries, Vec::with_capacity(options.batch_max)),
@@ -867,6 +908,8 @@ fn list_directory(
         }
     }
     context.blocking_copy_step()?;
+    observe(ListStep::End);
+    context.check()?;
     send(Ok(DirectoryBatch::new(context.generation, entries, true)))
 }
 
@@ -1149,22 +1192,25 @@ fn streaming_dirents_retain_only_bounded_batches() -> Result<(), Box<dyn std::er
         },
         None,
         None,
-        |_, buf| {
-            let mut bytes = 0;
-            for record in buf.chunks_exact_mut(32) {
-                if produced == limit {
-                    break;
+        (
+            |_, buf: &mut [u8]| {
+                let mut bytes = 0;
+                for record in buf.chunks_exact_mut(32) {
+                    if produced == limit {
+                        break;
+                    }
+                    produced += 1;
+                    record[..8].copy_from_slice(&produced.to_ne_bytes());
+                    record[16..18].copy_from_slice(&32u16.to_ne_bytes());
+                    record[18] = libc::DT_REG;
+                    record[19..27].copy_from_slice(format!("{produced:08}").as_bytes());
+                    record[27] = 0;
+                    bytes += 32;
                 }
-                produced += 1;
-                record[..8].copy_from_slice(&produced.to_ne_bytes());
-                record[16..18].copy_from_slice(&32u16.to_ne_bytes());
-                record[18] = libc::DT_REG;
-                record[19..27].copy_from_slice(format!("{produced:08}").as_bytes());
-                record[27] = 0;
-                bytes += 32;
-            }
-            Ok(bytes)
-        },
+                Ok(bytes)
+            },
+            |_| {},
+        ),
     )?;
     assert_eq!(consumed.get(), limit, "synthetic stream must reach EOF without loss");
     if full {

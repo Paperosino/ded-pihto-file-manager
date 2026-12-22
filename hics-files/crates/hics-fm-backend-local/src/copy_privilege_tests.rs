@@ -58,6 +58,9 @@ fn owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order() -> Tes
         stages,
         [
             Checkpoint::SourcePinned,
+            Checkpoint::SourceOpened,
+            Checkpoint::StageOpened,
+            Checkpoint::Chunk(CopyMethod::Buffered),
             Checkpoint::DataComplete,
             Checkpoint::OwnerResolved,
             Checkpoint::MetadataApplied,
@@ -65,6 +68,7 @@ fn owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order() -> Tes
             Checkpoint::PrivilegeBitsApplied,
             Checkpoint::TimesApplied,
             Checkpoint::BeforePublish,
+            Checkpoint::SourceRevalidated,
             Checkpoint::Published,
         ],
         "metadata stage order for owner+SGID+sticky copy"

@@ -20,6 +20,12 @@ const BUFFER: usize = 256 * 1024;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Checkpoint {
     SourcePinned,
+    SourceOpened,
+    StageOpened,
+    CloneAttempted,
+    Chunk(CopyMethod),
+    Synced,
+    SourceRevalidated,
     DataComplete,
     OwnerResolved,
     MetadataApplied,
@@ -202,6 +208,8 @@ fn copy_inner(
         .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
         .open(format!("/proc/self/fd/{}", pinned.as_raw_fd()))
         .map_err(|e| VfsError::from_io(e, from))?;
+    checkpoint(Checkpoint::SourceOpened);
+    context.check()?;
     let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
     if !unchanged(&initial, &before) {
         return Err(VfsError::SourceChanged { uri: from.clone() });
@@ -309,6 +317,8 @@ fn copy_inner(
                 progress.direct_publication(to);
             }
         }
+        checkpoint(Checkpoint::StageOpened);
+        context.check()?;
         let mut method = CopyMethod::NoData;
         let mut cloned = false;
         if options.reflink && initial.dev() == output.metadata().map_err(map_target)?.dev() {
@@ -324,6 +334,8 @@ fn copy_inner(
                 }
                 output.set_len(0).map_err(map_target)?;
             }
+            checkpoint(Checkpoint::CloneAttempted);
+            context.check()?;
         }
         if !cloned {
             let mut position = 0;
@@ -389,22 +401,22 @@ fn copy_inner(
                         );
                     }
                 }
-                method =
-                    paths.transfer(&source, &output, start, end, context).map_err(|error| {
-                        match error {
-                            VfsError::Io { source, .. }
-                                if source.kind() == io::ErrorKind::UnexpectedEof =>
-                            {
-                                VfsError::SourceChanged { uri: from.clone() }
-                            },
-                            other => other,
-                        }
+                method = paths
+                    .transfer(&source, &output, start, end, context, &mut checkpoint)
+                    .map_err(|error| match error {
+                        VfsError::Io { source, .. }
+                            if source.kind() == io::ErrorKind::UnexpectedEof =>
+                        {
+                            VfsError::SourceChanged { uri: from.clone() }
+                        },
+                        other => other,
                     })?;
                 // Each verified extent is disjoint and bounded by the signed file size.
                 data_bytes += end.abs_diff(start);
                 position = end;
             }
         }
+        context.check()?;
         output.set_len(initial.size()).map_err(map_target)?;
         if let Some(progress) = &context.copy_progress {
             if !cloned {
@@ -466,6 +478,7 @@ fn copy_inner(
         };
         let mut warnings = extra.apply(&output, to, context)?;
         checkpoint(Checkpoint::MetadataApplied);
+        context.check()?;
         warnings.owner_denied |= owner_denied;
         warnings.special_bits_cleared |= special_bits_cleared;
         if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
@@ -476,9 +489,11 @@ fn copy_inner(
         // mode would lose the provenance of the privilege grant and is not accepted.
         output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
         checkpoint(Checkpoint::ModeApplied);
+        context.check()?;
         if special != 0 {
             output.set_permissions(Permissions::from_mode(mode | special)).map_err(map_target)?;
             checkpoint(Checkpoint::PrivilegeBitsApplied);
+            context.check()?;
         }
         let actual_mode = output.metadata().map_err(map_target)?.mode() & 0o7777;
         let expected_mode = mode | special;
@@ -497,9 +512,12 @@ fn copy_inner(
                 return Err(map_target(io::Error::last_os_error()));
             }
             checkpoint(Checkpoint::TimesApplied);
+            context.check()?;
         }
         if direct || options.strict_durability {
             output.sync_all().map_err(map_target)?;
+            checkpoint(Checkpoint::Synced);
+            context.check()?;
         }
         let published_identity = crate::sys::stat_at(
             output.as_raw_fd(),
@@ -518,6 +536,8 @@ fn copy_inner(
         if !unchanged_strictly(pinned.as_raw_fd(), &source, from, &before)? {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
+        checkpoint(Checkpoint::SourceRevalidated);
+        context.check()?;
         if direct {
             let current = crate::sys::stat_at(
                 target.as_raw_fd(),
@@ -686,6 +706,7 @@ impl TransferPaths {
         mut position: i64,
         end: i64,
         context: &OpContext,
+        checkpoint: &mut impl FnMut(Checkpoint),
     ) -> Result<CopyMethod, VfsError> {
         let fail = |source| VfsError::Io { source, uri: None };
         let mut method = CopyMethod::NoData;
@@ -753,6 +774,7 @@ impl TransferPaths {
                 return Err(fail(io::Error::from(io::ErrorKind::UnexpectedEof)));
             }
             position += i64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            checkpoint(Checkpoint::Chunk(method));
             if let Some(progress) = &context.copy_progress {
                 progress.advance_extent(
                     u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
@@ -776,6 +798,12 @@ mod tests {
         hics_fm_core::choose_mode(0, Some(u128::MAX / 2), 1 << 40)
     }
 
+    mod cancel_tests;
+    mod transfer_tests;
+    #[test]
+    fn fallback_transfers_exact_multichunk_data_and_reports_short_read() -> TestResult {
+        transfer_tests::check_fallbacks()
+    }
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::{
@@ -1328,34 +1356,6 @@ mod tests {
             Err(error) => return Err(error.into()),
         }
         assert_eq!(std::fs::read(source)?, b"replacement");
-        Ok(())
-    }
-    #[test]
-    fn fallback_transfers_exact_multichunk_data_and_reports_short_read() -> TestResult {
-        let root = tempfile::tempdir()?;
-        let source = tempfile::tempfile_in(root.path())?;
-        let bytes: Vec<_> =
-            (0..CHUNK * 3 + 17).map(|n| u8::try_from(n % 251)).collect::<Result<_, _>>()?;
-        source.write_all_at(&bytes, 0)?;
-        for (cfr, sendfile, expected) in
-            [(false, true, CopyMethod::Sendfile), (false, false, CopyMethod::Buffered)]
-        {
-            let target = tempfile::tempfile_in(root.path())?;
-            let mut paths = TransferPaths { cfr, sendfile, buffer: Vec::new() };
-            let size = i64::try_from(bytes.len())?;
-            let method = paths.transfer(&source, &target, 0, size, &context())?;
-            assert!(
-                method == expected || (!sendfile && method == CopyMethod::Buffered),
-                "expected {expected:?} (sendfile={sendfile}), got {method:?}"
-            );
-            let mut actual = vec![0; bytes.len()];
-            target.read_exact_at(&mut actual, 0)?;
-            assert_eq!(actual, bytes);
-            assert!(
-                matches!(paths.transfer(&source, &target, size, size + 1, &context()), Err(VfsError::Io { ref source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof),
-                "copy beyond source size {size} did not return UnexpectedEof"
-            );
-        }
         Ok(())
     }
     #[test]

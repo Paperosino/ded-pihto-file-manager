@@ -627,8 +627,14 @@ async fn open_engine(
 // Mid-stream gating wrapper around the real archive stream reader
 // ---------------------------------------------------------------------------
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum GateAt {
+    Opening,
+    Opened,
+    BeforeFirst,
+    BeforeSecond,
+    BeforeLast,
+    Verified,
     First,
     Last,
     AtOrAfter(u64),
@@ -668,7 +674,13 @@ impl ReadGate {
             GateAt::First => start == 0 && end > start,
             GateAt::Last => end >= self.total && start < self.total,
             GateAt::AtOrAfter(at) => start < self.total && end > at,
-            GateAt::Finish => false,
+            GateAt::Opening
+            | GateAt::Opened
+            | GateAt::BeforeFirst
+            | GateAt::BeforeSecond
+            | GateAt::BeforeLast
+            | GateAt::Finish
+            | GateAt::Verified => false,
         }
     }
     async fn wait_release(&self, cx: &OpContext) -> Result<(), VfsError> {
@@ -688,17 +700,8 @@ impl ReadGate {
             }
         }
     }
-    async fn wait_read(&self, start: u64, end: u64, cx: &OpContext) -> Result<(), VfsError> {
-        if !self.matches(start, end) || self.triggered.swap(true, Ordering::SeqCst) {
-            return Ok(());
-        }
-        self.reached
-            .send(true)
-            .map_err(|_| VfsError::Worker("test gate reached receiver closed".into()))?;
-        self.wait_release(cx).await
-    }
-    async fn wait_finish(&self, cx: &OpContext) -> Result<(), VfsError> {
-        if !matches!(self.at, GateAt::Finish) || self.triggered.swap(true, Ordering::SeqCst) {
+    async fn stop_at(&self, at: GateAt, cx: &OpContext) -> Result<(), VfsError> {
+        if at != self.at || self.triggered.swap(true, Ordering::SeqCst) {
             return Ok(());
         }
         self.reached
@@ -742,6 +745,17 @@ impl StreamRead for GatedReader {
             cx.check()?;
             let start = self.delivered;
             let gate = self.read_gate.clone();
+            if let Some(gate) = &gate {
+                if start == 0 {
+                    gate.stop_at(GateAt::BeforeFirst, &cx).await?;
+                }
+                if start == u64::from(READ_LIMIT) {
+                    gate.stop_at(GateAt::BeforeSecond, &cx).await?;
+                }
+                if start < gate.total && gate.total - start <= u64::from(max_length) {
+                    gate.stop_at(GateAt::BeforeLast, &cx).await?;
+                }
+            }
             let data = self.inner.read_next(max_length, cx.child()).await?;
             let returned = data.len();
             let end = start
@@ -759,7 +773,9 @@ impl StreamRead for GatedReader {
                 log.push((start, max_length, returned));
             }
             if let Some(gate) = gate {
-                gate.wait_read(start, end, &cx).await?;
+                if gate.matches(start, end) {
+                    gate.stop_at(gate.at, &cx).await?;
+                }
             }
             Ok(data)
         })
@@ -778,9 +794,13 @@ impl StreamRead for GatedReader {
         Box::pin(async move {
             cx.check()?;
             if let Some(gate) = self.finish_gate.clone() {
-                gate.wait_finish(&cx).await?;
+                gate.stop_at(GateAt::Finish, &cx).await?;
             }
-            self.inner.finish(cx.child()).await
+            let verified = self.inner.finish(cx.child()).await?;
+            if let Some(gate) = &self.finish_gate {
+                gate.stop_at(GateAt::Verified, &cx).await?;
+            }
+            Ok(verified)
         })
     }
 }
@@ -823,7 +843,13 @@ impl VfsBackend for InterceptArchive {
         let reads = Arc::clone(&self.reads);
         let probe = Arc::clone(&self.evidence_probe);
         Box::pin(async move {
+            if let Some(gate) = &read_gate {
+                gate.stop_at(GateAt::Opening, &cx).await?;
+            }
             let source = inner.open_stream_source(&uri, cx.child()).await?;
+            if let Some(gate) = &read_gate {
+                gate.stop_at(GateAt::Opened, &cx).await?;
+            }
             let StreamSource { reader, identity, logical_bytes, evidence } = source;
             {
                 let mut slot = probe
@@ -1185,81 +1211,119 @@ async fn container_stamp_change_and_path_replacement_leave_no_target_or_commit()
 #[tokio::test]
 async fn cancellation_at_first_last_compressible_and_finish_never_publishes() -> Test {
     let _serial = SERIAL.lock().await;
-    for (label, zip, read_gate_at, finish_only) in [
-        ("first stored chunk", false, Some(GateAt::First), false),
-        ("last stored chunk", false, Some(GateAt::Last), false),
-        ("compressible deflate chunk", true, Some(GateAt::AtOrAfter(CANCEL_LEN / 2)), false),
-        ("deflate finish gate", true, None, true),
-    ] {
-        let root = tempfile::tempdir()?;
-        let archive_name = if zip { "source.zip" } else { "source.tar" };
-        let archive = root.path().join(archive_name);
-        if zip {
-            let ZipOracle { bytes, .. } =
-                build_deflated_zip(Pattern::Periodic, MEMBER, CANCEL_LEN, ZipFault::None)?;
-            fs::write(&archive, bytes)?;
-        } else {
-            write_tar_fixture(&archive, MEMBER, CANCEL_LEN, Pattern::Periodic)?;
-        }
-        let uri = member_uri(&archive, MEMBER)?;
-        let canaries = write_local_canaries(root.path(), archive_name, MEMBER)?;
-        let (read_gate, finish_gate, mut control) = if finish_only {
-            let (gate, control) = ReadGate::new(GateAt::Finish, CANCEL_LEN);
-            (None, Some(gate), control)
-        } else {
-            let gate_at = read_gate_at.ok_or("cancellation case needs a read gate")?;
-            let (gate, control) = ReadGate::new(gate_at, CANCEL_LEN);
-            (Some(gate), None, control)
-        };
-        let reads = Arc::new(Mutex::new(Vec::new()));
-        let probe = Arc::new(Mutex::new(None));
-        let backend = InterceptArchive {
-            inner: ArchiveBackend::default(),
-            read_gate,
-            finish_gate,
-            reads,
-            evidence_probe: Arc::clone(&probe),
-        };
-        let (engine, journal_path) = open_engine(root.path(), Arc::new(backend)).await?;
-        let target_path = root.path().join("target.bin");
-        let target = file_uri(&target_path)?;
-        let copy_engine = engine.clone();
-        let source_uri = uri.clone();
-        let context = cx();
-        let cancellation = context.cancellation.clone();
-        let copy = tokio::spawn(async move {
-            copy_engine
-                .copy_archive_to_local(source_uri, target, CopyFileOptions::private_data(), context)
+    for zip in [false, true] {
+        for point in [
+            GateAt::Opening,
+            GateAt::Opened,
+            GateAt::BeforeFirst,
+            GateAt::First,
+            GateAt::BeforeSecond,
+            GateAt::AtOrAfter(MIB),
+            GateAt::AtOrAfter(CANCEL_LEN / 2),
+            GateAt::AtOrAfter(3 * MIB),
+            GateAt::BeforeLast,
+            GateAt::Last,
+            GateAt::Finish,
+            GateAt::Verified,
+        ] {
+            let label = &format!("zip={zip} {point:?}");
+            let root = tempfile::tempdir()?;
+            let archive_name = if zip { "source.zip" } else { "source.tar" };
+            let archive = root.path().join(archive_name);
+            if zip {
+                let ZipOracle { bytes, .. } =
+                    build_deflated_zip(Pattern::Periodic, MEMBER, CANCEL_LEN, ZipFault::None)?;
+                fs::write(&archive, bytes)?;
+            } else {
+                write_tar_fixture(&archive, MEMBER, CANCEL_LEN, Pattern::Periodic)?;
+            }
+            let uri = member_uri(&archive, MEMBER)?;
+            let canaries = write_local_canaries(root.path(), archive_name, MEMBER)?;
+            let original = fs::read(&archive)?;
+            let (gate, mut control) = ReadGate::new(point, CANCEL_LEN);
+            let (read_gate, finish_gate) = if matches!(point, GateAt::Finish | GateAt::Verified) {
+                (None, Some(gate))
+            } else {
+                (Some(gate), None)
+            };
+            let reads = Arc::new(Mutex::new(Vec::new()));
+            let probe = Arc::new(Mutex::new(None));
+            let backend = InterceptArchive {
+                inner: ArchiveBackend::default(),
+                read_gate,
+                finish_gate,
+                reads,
+                evidence_probe: Arc::clone(&probe),
+            };
+            let (engine, journal_path) = open_engine(root.path(), Arc::new(backend)).await?;
+            let target_path = root.path().join("target.bin");
+            let target = file_uri(&target_path)?;
+            let copy_engine = engine.clone();
+            let source_uri = uri.clone();
+            let context = cx();
+            let cancellation = context.cancellation.clone();
+            let copy = tokio::spawn(async move {
+                copy_engine
+                    .copy_archive_to_local(
+                        source_uri,
+                        target,
+                        CopyFileOptions::private_data(),
+                        context,
+                    )
+                    .await
+            });
+            control.reached().await?;
+            assert_absent(&target_path, label)?;
+            cancellation.cancel();
+            let joined = tokio::time::timeout(Duration::from_secs(60), copy)
                 .await
-        });
-        control.reached().await?;
-        assert_absent(&target_path, label)?;
-        cancellation.cancel();
-        let joined = tokio::time::timeout(Duration::from_secs(60), copy)
-            .await
-            .map_err(|_| "cancelled copy did not stop")?;
-        let result = joined?;
-        match result {
-            Err(OperationError::Backend(VfsError::Cancelled)) => {},
-            other => {
-                return Err(format!(
-                    "{label}: cancellation did not end as vfs.cancelled: {other:?}"
-                )
-                .into());
-            },
+                .map_err(|_| "cancelled copy did not stop")?;
+            let result = joined?;
+            match result {
+                Err(OperationError::Backend(VfsError::Cancelled)) => {},
+                other => {
+                    return Err(format!(
+                        "{label}: cancellation did not end as vfs.cancelled: {other:?}"
+                    )
+                    .into());
+                },
+            }
+            assert_absent(&target_path, label)?;
+            assert_canaries(&canaries, label)?;
+            assert!(fs::read(&archive)? == original, "{label}: source archive changed");
+            match point {
+                GateAt::Opening | GateAt::Opened => assert!(
+                    probe.lock().map_err(|_| "probe lock")?.is_none(),
+                    "{label}: premature stream"
+                ),
+                GateAt::Verified => assert!(
+                    probe_evidence(&probe, label)?.verified().is_some(),
+                    "{label}: verification did not finish"
+                ),
+                _ => assert_evidence_empty(&probe, label)?,
+            }
+            let literal = format!("{archive_name}!");
+            assert_no_unexpected_entries(
+                root.path(),
+                &[archive_name, literal.as_str(), MEMBER, "state"],
+                label,
+            )?;
+            drop(engine);
+            let journal = Journal::open_existing(&journal_path, Limits::default())?;
+            assert_no_commit(&journal, label);
+            let events = journal.events();
+            if matches!(point, GateAt::Opening | GateAt::Opened) {
+                assert!(events.is_empty(), "{label}: journal started before opening");
+            } else {
+                assert_eq!(events.len(), 2, "{label}: expected begin and abort, got {events:?}");
+                assert!(
+                    matches!(events[0].kind, EventKind::Begin { .. })
+                        && matches!(events[1].kind, EventKind::Abort { .. }),
+                    "{label}: bad journal state {events:?}"
+                );
+                assert_eq!(events[0].op, events[1].op, "{label}: wrong abort identity");
+            }
         }
-        assert_absent(&target_path, label)?;
-        assert_canaries(&canaries, label)?;
-        assert_evidence_empty(&probe, label)?;
-        let literal = format!("{archive_name}!");
-        assert_no_unexpected_entries(
-            root.path(),
-            &[archive_name, literal.as_str(), MEMBER, "state"],
-            label,
-        )?;
-        drop(engine);
-        let journal = Journal::open_existing(&journal_path, Limits::default())?;
-        assert_no_commit(&journal, label);
     }
     Ok(())
 }

@@ -746,3 +746,42 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn explicit_cancel_after_publication_keeps_one_durable_commit() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("undo.jsonl");
+    let source = root.path().join("source");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original")?;
+    let backend = backend(path.clone(), source.clone(), target.clone(), Fault::Gate);
+    let entered = backend.entered.clone();
+    let release = backend.release.clone();
+    let published = backend.published.clone();
+    let engine = OperationEngine::open(path.clone(), Arc::new(backend), Limits::default()).await?;
+    let owned = engine.clone();
+    let mutation = copy(&source, &target)?;
+    let ctx = context();
+    let token = ctx.cancellation.clone();
+    let caller = tokio::spawn(async move { owned.execute(mutation, ctx).await });
+    let _ready = tokio::time::timeout(Duration::from_secs(5), entered.acquire()).await??;
+    assert!(published.load(Ordering::Acquire), "fixture did not reach publication");
+    token.cancel();
+    release.add_permits(1);
+    tokio::time::timeout(Duration::from_secs(5), caller).await???;
+    assert_drain(&engine).await?;
+    drop(engine);
+    let journal = Journal::open_existing(&path, Limits::default())?;
+    let rows = journal.events();
+    assert_eq!(rows.len(), 3, "unexpected journal after late cancellation: {rows:?}");
+    assert!(
+        matches!(rows[0].kind, EventKind::Begin { .. })
+            && matches!(rows[1].kind, EventKind::StepDone { .. })
+            && matches!(rows[2].kind, EventKind::Commit { items: 1, bytes: 8, .. }),
+        "late cancellation lost publication: {rows:?}"
+    );
+    assert!(rows.iter().all(|row| row.op == rows[0].op), "terminal belongs to another operation");
+    assert_eq!(std::fs::read(&source)?, b"original");
+    assert_eq!(std::fs::read(&target)?, b"original");
+    Ok(())
+}

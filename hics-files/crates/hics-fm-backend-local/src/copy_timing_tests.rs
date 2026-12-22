@@ -21,13 +21,19 @@ fn options() -> CopyFileOptions {
 fn cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint() -> TestResult {
     let stages = [
         Checkpoint::SourcePinned,
+        Checkpoint::SourceOpened,
+        Checkpoint::StageOpened,
+        Checkpoint::CloneAttempted,
+        Checkpoint::Chunk(CopyMethod::Buffered),
         Checkpoint::DataComplete,
         Checkpoint::OwnerResolved,
         Checkpoint::MetadataApplied,
         Checkpoint::ModeApplied,
         Checkpoint::PrivilegeBitsApplied,
         Checkpoint::TimesApplied,
+        Checkpoint::Synced,
         Checkpoint::BeforePublish,
+        Checkpoint::SourceRevalidated,
         Checkpoint::Published,
     ];
     for stage in stages {
@@ -46,6 +52,8 @@ fn cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint() -> 
         let mut test_options = options();
         test_options.preserve_mode = true;
         test_options.preserve_times = true;
+        test_options.reflink = stage == Checkpoint::CloneAttempted;
+        test_options.strict_durability = true;
         let started = Instant::now();
         let result =
             copy_inner(&uri(&source)?, &uri(&target)?, test_options, roomy(), &context, |point| {

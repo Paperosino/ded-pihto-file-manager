@@ -116,6 +116,23 @@ def probes(key, matrix, strict=True):
     return result
 
 
+# Shared floor for the chapter 22 §7.3 cancellation matrix. A changed
+# criterion must not silently drop a family, transfer mode or late commit.
+CANCELLATION = (
+    "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
+    "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary",
+    "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk",
+    "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+    "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+    "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion",
+    "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier",
+    "rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity",
+    "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
+    "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
+    "script:long-cancel",
+    "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
+)
+
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
     names.update({
@@ -155,6 +172,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
         ),
         "REQ-ASY-042": (
+            *CANCELLATION,
             "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout",
             "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
             "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows",
@@ -166,6 +184,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
         ),
         "REQ-TEST-061": (
+            *CANCELLATION,
             "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
             "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
             "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
@@ -174,6 +193,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
         ),
         "REQ-TEST-062": (
+            *CANCELLATION,
             "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
             "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
             "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",

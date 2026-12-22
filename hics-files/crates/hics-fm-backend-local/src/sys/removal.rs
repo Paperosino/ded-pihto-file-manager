@@ -37,7 +37,7 @@ pub fn remove_checked(
     expected: LocalIdentity,
     context: &hics_fm_vfs::OpContext,
 ) -> Result<(), VfsError> {
-    remove_one(uri, expected, context, false)
+    remove_one(uri, expected, context, false, |_| {})
 }
 
 pub(crate) fn remove_empty(
@@ -45,20 +45,42 @@ pub(crate) fn remove_empty(
     expected: LocalIdentity,
     context: &hics_fm_vfs::OpContext,
 ) -> Result<(), VfsError> {
-    remove_one(uri, expected, context, true)
+    remove_one(uri, expected, context, true, |_| {})
 }
 
-fn remove_one(
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Step {
+    Admission,
+    Parent,
+    Pinned,
+    Descriptor,
+    DescriptorIdentity,
+    DescriptorFlags,
+    DescriptorType,
+    Name,
+    NameIdentity,
+    NameFlags,
+    NameType,
+    Committed,
+}
+
+pub(crate) fn remove_one(
     uri: &Uri,
     expected: LocalIdentity,
     context: &hics_fm_vfs::OpContext,
     directory: bool,
+    mut observe: impl FnMut(Step),
 ) -> Result<(), VfsError> {
+    observe(Step::Admission);
     context.check()?;
     let (parent, name) = namespace::split(uri)?;
     let dir = namespace::open(parent, uri)?;
+    observe(Step::Parent);
+    context.check()?;
     let pin = namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
         .map_err(|e| VfsError::from_io(e, uri))?;
+    observe(Step::Pinned);
+    context.check()?;
     // Listings may omit birth time and mount ID. Once pinned, require all fields
     // returned by the descriptor observation on the final name lookup as well.
     let mut required = expected;
@@ -66,13 +88,18 @@ fn remove_one(
         let current =
             super::stat_at(file.as_raw_fd(), component, Follow::NoFollow, StatSync::Refresh)
                 .map_err(|e| VfsError::from_io(e, uri))?;
+        let pinned = component.is_empty();
+        observe(if pinned { Step::Descriptor } else { Step::Name });
+        context.check()?;
         let Some(actual) = current.local_identity else {
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         };
         if !required.matches_observation(actual) || current.kind == EntryKind::Unknown {
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         }
+        observe(if pinned { Step::DescriptorIdentity } else { Step::NameIdentity });
         preflight(current.attributes, current.attributes_mask, uri)?;
+        observe(if pinned { Step::DescriptorFlags } else { Step::NameFlags });
         required = actual;
         if (current.kind == EntryKind::Directory) != directory {
             return Err(VfsError::from_io(
@@ -80,14 +107,16 @@ fn remove_one(
                 uri,
             ));
         }
+        observe(if pinned { Step::DescriptorType } else { Step::NameType });
+        context.check()?;
     }
-    context.check()?;
     let flags = if directory { libc::AT_REMOVEDIR } else { 0 };
     // SAFETY: live parent descriptor and a validated single component. The
     // kernel rejects nonempty directories including late arrivals.
     if unsafe { libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), flags) } != 0 {
         return Err(denied(io::Error::last_os_error(), &pin, uri));
     }
+    observe(Step::Committed);
     Ok(())
 }
 

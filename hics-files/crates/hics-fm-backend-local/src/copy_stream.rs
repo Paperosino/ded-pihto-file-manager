@@ -226,8 +226,10 @@ fn copy_stream_inner(
                 "stream copy mode verification failed: expected 600, got {actual_mode:o}"
             )));
         }
+        context.check()?;
         if options.strict_durability {
             output.sync_all().map_err(map_target)?;
+            context.check()?;
         }
         let published_identity = crate::sys::stat_at(
             output.as_raw_fd(),
@@ -334,6 +336,7 @@ mod stream_tests {
     struct TestStream {
         bytes: Arc<[u8]>,
         position: usize,
+        stop: Option<OpContext>,
         verified: VerifiedSourceIdentity,
         finish_called: Arc<AtomicBool>,
         target_path: PathBuf,
@@ -367,8 +370,12 @@ mod stream_tests {
             let visible = std::fs::symlink_metadata(&self.target_path).is_ok();
             self.target_visible_at_finish.store(visible, Ordering::SeqCst);
             let verified = self.verified.clone();
+            let stop = self.stop.clone();
             Box::pin(async move {
                 cx.check()?;
+                if let Some(parent) = stop {
+                    parent.cancellation.cancel();
+                }
                 Ok(verified)
             })
         }
@@ -394,6 +401,7 @@ mod stream_tests {
             reader: StreamCursor::new(TestStream {
                 bytes: Arc::<[u8]>::from(bytes),
                 position: 0,
+                stop: None,
                 verified,
                 finish_called: Arc::clone(&finish_called),
                 target_path: target_path.to_path_buf(),
@@ -410,6 +418,60 @@ mod stream_tests {
         Ok(Uri::parse("archive:///tmp/does-not-exist.zip!/member")?)
     }
 
+    #[tokio::test]
+    async fn cancelled_finish_never_starts_the_verifier() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let root = tempfile::tempdir()?;
+        let source = archive_source()?;
+        let mut fixture = stream_source(
+            &source,
+            &root.path().join("output"),
+            Vec::new(),
+            0,
+            verified(&source, 0),
+        );
+        let ctx = OpContext::new(DirGeneration(1));
+        ctx.cancellation.cancel();
+        let result = fixture.source.reader.finish(ctx).await;
+        assert!(matches!(result, Err(VfsError::Cancelled)), "wrong result: {result:?}");
+        assert!(
+            !fixture.finish_called.load(Ordering::SeqCst),
+            "cancelled request entered verification"
+        );
+        assert_eq!(
+            std::fs::read_dir(root.path())?.count(),
+            0,
+            "unexpected output during stream verification"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn cancellation_inside_finish_rejects_late_verified_identity()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = archive_source()?;
+        let ctx = OpContext::new(DirGeneration(1));
+        let called = Arc::new(AtomicBool::new(false));
+        let mut cursor = StreamCursor::new(TestStream {
+            bytes: Arc::from([]),
+            position: 0,
+            stop: Some(ctx.clone()),
+            verified: verified(&source, 0),
+            finish_called: called.clone(),
+            target_path: root.path().join("output"),
+            target_visible_at_finish: Arc::new(AtomicBool::new(false)),
+        });
+        let result = cursor.finish(ctx).await;
+        assert!(called.load(Ordering::SeqCst), "fixture missed finish");
+        assert!(matches!(result, Err(VfsError::Cancelled)), "late identity escaped: {result:?}");
+        assert_eq!(
+            std::fs::read_dir(root.path())?.count(),
+            0,
+            "unexpected output during stream verification"
+        );
+        Ok(())
+    }
     #[tokio::test]
     async fn archive_stream_copies_to_local_only_after_finish_verification()
     -> Result<(), Box<dyn std::error::Error>> {

@@ -286,7 +286,10 @@ impl StreamCursor {
     /// and publish evidence only after its own last cancellation check. A cursor-level check
     /// could otherwise return `Cancelled` without poisoning a stream that would later finish.
     pub async fn finish(&mut self, cx: OpContext) -> Result<VerifiedSourceIdentity, VfsError> {
-        self.0.finish(cx.child()).await
+        cx.check()?;
+        let verified = self.0.finish(cx.child()).await?;
+        cx.check()?;
+        Ok(verified)
     }
 }
 /// Read-only VFS source ready for a cross-backend stream copy.
