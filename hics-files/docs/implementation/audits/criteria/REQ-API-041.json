@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "0799fb66",
-  "review": "Самопроверка §32 + audit planned: network_with admits dav/device URIs; auto-connect waits for busy idle; remote failure advances queue; dispatcher and storage accept device/cloud/dav.",
+  "build": "c0a555be",
+  "review": "Самопроверка §32 + audit planned: broad other-scheme criterion restored; dispatcher/storage accept; bracketed device hosts admitted via native::admission_host; auto-connect retries on busy/waiting; remoteOpened/remoteFailed advance queue.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -17,17 +17,18 @@
       "check": "gui:FILE_MANAGER"
     },
     {
-      "condition": "Адреса других схем (archive://) передаются в соответствующий бэкенд, а не отклоняются как file-only",
+      "condition": "Адреса других схем передаются в соответствующий бэкенд, а не отклоняются как file-only",
       "verdict": "PASS",
-      "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
+      "expected": "archive, dav/device/cloud URI получают backend-маршрут, а не file-only ошибку",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
-      "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: archive combined frame; mixed local+remote; dispatcher and storage accept sftp/dav/device/cloud; userinfo split with hyphen schemes; auto-connect; listing triggers markRemoteOpened; queue advances via Qt.callLater",
+      "check": "cargo test -p hics-fm-storage --lib remote_admission_host_accepts_bracketed_device_uris; cargo test -p hics-fm-qt --lib file_manager::tests::bounded_dispatch; gui:FILE_MANAGER",
+      "observed": "dispatcher/router/storage списки согласованы; native::admission_host принимает mtp://[usb:...] и dav-хосты; bracket-устройства доходят до network_with/mount_gvfs; очередь продвигается по remoteOpened/remoteFailed",
       "probes": [
+        "rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris",
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER"
       ]
     }
   ],
-  "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
+  "criteria_change": "Критерий 2 восстановлен в широкой формулировке «Адреса других схем передаются в соответствующий бэкенд, а не отклоняются как file-only» после audit-thumb-31: archive-only сужение исключено; проверяются archive, dav, device и cloud схемы."
 }

@@ -1,14 +1,14 @@
 {
   "id": "REQ-API-041",
   "schema": 2,
-  "sources": "500d89bd8f4f900c3198ca252f9ba57f1a2670818c28efc1f4b4d50985640672",
+  "sources": "d78f6e811dcec585173236c42e73c0f88751551b57632d66a036585478af3a32",
   "requirement": "98eb639328cdd56c8db45cf142b57a34e07843c27793d0a4be78d273771c4179",
-  "matrix": "31895cf76932e4627dd3a392263aba8d74c1ed4ca5960e9bdb9ca54667b48458",
+  "matrix": "09fe4cbb85fcf794fb9393a761dbdfee4a7108226f6e2c9e84cc4a21ce3c6509",
   "spec": "8e7348dc469970bee171309ad65d2e901a416f6b692f8cfa4d11d19b48fe7367",
   "status": "PASS",
   "mode": "development",
   "base": "d80f0293557756020669659b1e813c7259182d01",
-  "binary": "29fdf0be32bb58bed8eab23ec6ed9a9d8b74659a965cb88efc1bbefd0d0baead",
+  "binary": "cba00ba9658b7c74eb7e6dec12dfa491db47278a4373f733f3efea4620dce7d5",
   "cli": "717af20ff5fd35ea2034491a9b83c8109c04f9605d9c53ae0f9de3723deab738",
   "environment": "0a122cb86d7ee03a817ddeee7213bede55a85f632428fa59c21a9afb7ba9e44c",
   "steps": {
@@ -21,70 +21,77 @@
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "78a6c5d3cdf90f19efd09c5a99e4264242ef0cfee49a05c3a28522d069346bb6",
+      "cacheKey": "36276e07f2ac113f1ed703ee1ab01853c977d2033a5bb4061bebcf7ba26d55de",
       "reused": false
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "5baf54e048b2761a8ce5433053f701fd6ea42337e9a3fbaee3901e3fd6402eaf",
-      "cacheKey": "dad7878c693dca4eedbff5256251ae0718ed0d083b48840e9e3142ed6d425c03",
+      "log": "97b97805938515a36c7a601fa415c4bfa92b53bcd88efd5098e3a62bec1c9146",
+      "cacheKey": "fd7485b15217e8b519687899ab9c24da249cecf44991204b80a0d81fadb8020d",
       "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "64b98943fa179a12666fb238fe1a0ea22b1f2ba2d737cbf3641d5ceedb686ae1",
-      "cacheKey": "f2609b5e888caca185fc670bff8ba90f7ccb8067d46eafb788c26a8f855dacf9",
+      "log": "da09d04df8cba117f7f19124f6e73437479a752e06f1ae9f6975af5edf32dfaf",
+      "cacheKey": "23a9d254b921744da3aa3148c11d6cc378a449ffeab08f0edbf4925aac31d3a1",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "a044bfb3fc251a81bb3e86ebd67c52cf18a81dc912d4154daf7c17a160a12685",
-      "cacheKey": "e1cd7a1157bf3b13549ca532b43093accc4424afb29dde39e478074e9383109b",
+      "log": "2964b636a30876cd21f9581f755ab841b38763303ada2f68c980208f7d229c84",
+      "cacheKey": "a1c1b85d197d959164148e92a77f4a02fe10db11393165e4b4ecfe1043de047b",
       "reused": false
     },
     "rust:hics-fm-qt:file_manager::tests::bounded_dispatch": {
       "exit": 0,
       "status": "PASS",
-      "log": "489d7c4c012acee185df6feb2bb24d6a50a89be46944597a1d5e5e11ac3682ff",
-      "cacheKey": "152514de325b1eccc6b131022c0de2cbc41b4ff330d3a1a213c6b89878fc5376",
+      "log": "488835a21a97ca38ea308bad62b4a9786946ccbc6f9980730b78e097c86618e0",
+      "cacheKey": "7894c07af4d06b683e89883cf74a2e6a9342e8923e86860e3178f8ab88dfebaa",
+      "reused": false
+    },
+    "rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d89126d03b3a74b3cfd7fb44ea4e618c23f2d7c08e1084945fe06ba2867f404",
+      "cacheKey": "67e943909f7e62d29bc3a46fbcac54c2789c046058b10621bd2444fa528723b9",
       "reused": false
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
       "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
-      "cacheKey": "877bb26fdbbdc8a39911b2dc1317a436f5169e94ae092095cd1e69aa9b3e3806",
+      "cacheKey": "2ea42b2bc26f348947bee8795480c2c45ce9b3b11ce1cf8026b3bf18b74109dd",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "4cf1e8869ffd5c980abd0b1bdd5ca075d02cc4bb91e0cff4b302df1f21c6609e",
+      "cacheKey": "5bbd0ae99f6e4dde00dad1f577456cc95a31f33374f98f165fa2ec8e985349ea",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "5058c00903a8c4b8f52e36527c8b591ddcca28ce2d47c4423f1ef01b345b65ac",
-      "cacheKey": "24b6f8e2607315d5ca8181ffc4b3990b48d21aa187c1d8319614bfc3658a3f2b",
+      "log": "692efcc66c9f5fea087a8c89fa766a17f131fd7333f60781dc2481d21a586e45",
+      "cacheKey": "af28a0851f85407e1d34c987967014688993cc83c24d82ad0ad71421ba8befcb",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
       "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
-      "cacheKey": "39199a51c490c74735c85aa3b2d0a953802c3944a4d46acf07b0193e532a2bae",
+      "cacheKey": "4587cf83b6d2a39ac62b1c6d2d2a0140d35e93c9031e027c14eed651f31e0149",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
       "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
-      "cacheKey": "d8ed1eac8b231485879817bd5e7d5a516219ac218498486d0db7c93e77db7e97",
+      "cacheKey": "0734e5d43bf8253ba3a21790f4c71ea7075a9254f846751621cab4acb9491928",
       "reused": false
     },
     "capture": {
@@ -95,7 +102,7 @@
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "35bc279ba6b6b45e8735763490717a53d90247c465223dd5f5d84ee7dc9d4c75"
+      "log": "261381f53b42e30fd46b935947f8b9dd381c6619b80aa3f9f83a00b2e3ca5168"
     },
     "product": {
       "exit": 0,
@@ -105,18 +112,18 @@
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "516b6e1c065f7f3b513d3b15e6e0d570472e788797803af571d6ae5c736a3301"
+      "log": "7b7950ef55e5d9d7b03b3d8ecaf52ff4605588980d4170b8fff963c8cb14c5b2"
     }
   },
   "frames": {
     "FILE_MANAGER": {
-      "path": "FILE_MANAGER/frames/3209750-44.png",
-      "png": "4691add7add858e3be45e12f15ff1c6a473d326edb84e7d646d7d991a441215c",
+      "path": "FILE_MANAGER/frames/3255109-41.png",
+      "png": "e334ccd80b126ba42f14581b261af8355827272d1bd237826b54a96c1b9f40ea",
       "observation": "Archive tab bundle.zip! active, read-only banner; member.txt selected (1 of 2); DesktopRouter chooser lists member.txt and other.txt archive URIs; Close inside; no clipping."
     },
     "VIEWS": {
-      "path": "VIEWS/frames/3210103-6.png",
-      "png": "4356768f8a560524a1c783a560be9b91c05cc994215ff33e7648400f2d39f5ad",
+      "path": "VIEWS/frames/3255475-6.png",
+      "png": "b660150abe84836af982b221881cfeb6a29666ed4e7de02a19c9a220b154a43d",
       "observation": "Icons view with folder, file2.txt, file10.txt; 32 px toast; no clipping."
     }
   }
