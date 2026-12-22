@@ -386,17 +386,20 @@ async fn queued_edits_observe_dispatch_time_and_skip_cancelled_children() -> Tes
         let uri = path.clone();
         tasks.enqueue(async move {
             if job.check().is_ok() {
-                assert!(target.lock().await.put(&uri, bytes, false).is_ok());
+                assert!(
+                    target.lock().await.put(&uri, bytes, false).is_ok(),
+                    "queued write failed for {uri}"
+                );
             }
         });
     }
     cancelled.cancellation.cancel();
     clock.advance(3).await;
-    assert!(tasks.run_next().await);
+    assert!(tasks.run_next().await, "cancelled job was missing from the queue");
     assert_eq!(fs.lock().await.read_at(&path, 0, 100)?, b"before");
     clock.advance(4).await;
-    assert!(tasks.run_next().await);
-    assert!(!tasks.run_next().await);
+    assert!(tasks.run_next().await, "live sibling was removed by cancellation");
+    assert!(!tasks.run_next().await, "unexpected third job");
     let state = fs.lock().await;
     assert_eq!(state.read_at(&path, 0, 100)?, b"after");
     assert_eq!(state.events.len(), 2);

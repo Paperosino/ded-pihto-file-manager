@@ -24,9 +24,15 @@ async fn failed_producer_after_partial_batch_never_looks_like_clean_eof() -> Tes
         std::panic::resume_unwind(Box::new("fixture"));
     });
     let mut stream = DirStream::new(rx, context(), worker);
-    assert!(matches!(stream.next().await, Some(Ok(_))));
-    assert!(matches!(stream.next().await, Some(Err(VfsError::Worker(_)))));
-    assert!(stream.next().await.is_none());
+    assert!(
+        matches!(stream.next().await, Some(Ok(_))),
+        "partial result missing before worker panic"
+    );
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::Worker(_)))),
+        "panic was silently interpreted as EOF"
+    );
+    assert!(stream.next().await.is_none(), "worker failure was delivered twice");
     stream.close().await?;
     Ok(())
 }
@@ -41,7 +47,10 @@ async fn early_channel_close_cannot_bypass_first_batch_timeout() -> Test {
         token.cancelled().await;
     });
     let mut stream = DirStream::new(rx, ctx, worker);
-    assert!(matches!(stream.next().await, Some(Err(VfsError::Timeout))));
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::Timeout))),
+        "channel close bypassed first batch deadline"
+    );
     stream.close().await?;
     Ok(())
 }
@@ -51,12 +60,18 @@ async fn delayed_stream_gets_its_full_first_batch_budget() -> Test {
     advance(Duration::from_secs(8)).await;
     let (tx, rx) = mpsc::channel(1);
     let worker = tokio::spawn(async move {
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        assert!(tx.send(Ok(batch())).await.is_ok());
+        advance(Duration::from_millis(300)).await;
+        assert!(
+            tx.send(Ok(batch())).await.is_ok(),
+            "receiver closed before the first budget expired"
+        );
     });
     let mut stream = DirStream::new(rx, context(), worker);
-    assert!(matches!(stream.next().await, Some(Ok(_))));
-    assert!(stream.next().await.is_none());
+    assert!(
+        matches!(stream.next().await, Some(Ok(_))),
+        "prior clock advance consumed the new budget"
+    );
+    assert!(stream.next().await.is_none(), "normal producer did not finish cleanly");
     stream.close().await?;
     Ok(())
 }
@@ -71,8 +86,11 @@ async fn terminal_backend_error_stops_producer_even_when_stream_is_retained() ->
         tx.closed().await;
     });
     let mut stream = DirStream::new(rx, ctx, worker);
-    assert!(matches!(stream.next().await, Some(Err(VfsError::InvalidInput(_)))));
-    assert!(token.is_cancelled());
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::InvalidInput(_)))),
+        "backend error was lost"
+    );
+    assert!(token.is_cancelled(), "failed producer still has a live token");
     stream.close().await?;
     Ok(())
 }
@@ -88,10 +106,16 @@ async fn queued_batch_cannot_escape_an_expired_total_deadline() -> Test {
         tx.closed().await;
     });
     let mut stream = DirStream::new(rx, ctx, worker);
-    assert!(matches!(stream.next().await, Some(Ok(_))));
+    assert!(
+        matches!(stream.next().await, Some(Ok(_))),
+        "first batch missing before absolute deadline"
+    );
     advance(Duration::from_secs(3)).await;
-    assert!(matches!(stream.next().await, Some(Err(VfsError::Timeout))));
-    assert!(stream.next().await.is_none());
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::Timeout))),
+        "buffered data won over total timeout"
+    );
+    assert!(stream.next().await.is_none(), "late rows after timeout");
     stream.close().await?;
     Ok(())
 }
@@ -108,7 +132,10 @@ fn parked() -> (OpContext, Arc<CopyPause>) {
 #[tokio::test(start_paused = true)]
 async fn paused_copy_times_out_and_releases_acknowledgement() {
     let (ctx, pause) = parked();
-    assert!(matches!(ctx.copy_step().await, Err(VfsError::Timeout)));
+    assert!(
+        matches!(ctx.copy_step().await, Err(VfsError::Timeout)),
+        "paused copy did not time out"
+    );
     assert_eq!(pause.status(), PauseStatus::Requested);
 }
 
@@ -118,7 +145,7 @@ async fn cancellation_wins_over_simultaneous_resume_and_timeout() -> Test {
     let child = ctx.child();
     let mut task = Box::pin(child.copy_step());
     std::future::poll_fn(|cx| {
-        assert!(task.as_mut().poll(cx).is_pending());
+        assert!(task.as_mut().poll(cx).is_pending(), "copy did not park at a safe boundary");
         std::task::Poll::Ready(())
     })
     .await;
@@ -126,7 +153,10 @@ async fn cancellation_wins_over_simultaneous_resume_and_timeout() -> Test {
     tokio::time::advance(Duration::from_secs(5)).await;
     ctx.cancellation.cancel();
     pause.request(false);
-    assert!(matches!(task.await, Err(VfsError::Cancelled)));
+    assert!(
+        matches!(task.await, Err(VfsError::Cancelled)),
+        "resume or timeout won over user cancellation"
+    );
     Ok(())
 }
 
@@ -146,7 +176,10 @@ async fn dropping_a_receive_during_worker_join_preserves_ownership() -> Test {
         ()=tokio::task::yield_now()=>{}
     }
     ctx.cancellation.cancel();
-    assert!(matches!(stream.next().await, Some(Err(VfsError::Cancelled))));
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::Cancelled))),
+        "abandoned receive lost the cancellation token"
+    );
     stream.close().await?;
     Ok(())
 }
@@ -161,10 +194,13 @@ async fn cancelled_listing_never_publishes_buffered_rows() -> Test {
         tx.closed().await;
     });
     let mut stream = DirStream::new(rx, ctx.child(), worker);
-    assert!(matches!(stream.next().await, Some(Ok(_))));
+    assert!(matches!(stream.next().await, Some(Ok(_))), "first batch missing before cancellation");
     ctx.cancellation.cancel();
-    assert!(matches!(stream.next().await, Some(Err(VfsError::Cancelled))));
-    assert!(stream.next().await.is_none());
+    assert!(
+        matches!(stream.next().await, Some(Err(VfsError::Cancelled))),
+        "cached row delivered after cancellation"
+    );
+    assert!(stream.next().await.is_none(), "cancelled stream failed to terminate");
     stream.close().await?;
     Ok(())
 }
@@ -175,7 +211,10 @@ async fn queued_blocking_request_cannot_mutate_after_parent_cancellation() -> Te
     let (tx, rx) = tokio::sync::oneshot::channel();
     let request = hics_fm_vfs::blocking::run(ctx.clone(), move |_| Ok(tx.send(42)));
     ctx.cancellation.cancel();
-    assert!(matches!(request.await, Err(VfsError::Cancelled)));
-    assert!(rx.await.is_err());
+    assert!(
+        matches!(request.await, Err(VfsError::Cancelled)),
+        "cancelled blocking request returned a result"
+    );
+    assert!(rx.await.is_err(), "blocking closure ran after cancellation");
     Ok(())
 }

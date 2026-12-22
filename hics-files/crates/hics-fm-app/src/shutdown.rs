@@ -29,7 +29,10 @@ mod tests {
             let worker = rt.spawn_blocking(move || {
                 if entered.send(()).is_ok() {
                     let result = gate.recv_timeout(Duration::from_secs(6));
-                    assert!(finished.send(result).is_ok());
+                    assert!(
+                        finished.send(result).is_ok(),
+                        "shutdown lost the blocking completion receiver"
+                    );
                 }
             });
             ready.recv_timeout(BUDGET)?;
