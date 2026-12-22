@@ -11457,15 +11457,15 @@
       "source": "docs/spec/08-metadata.md",
       "line": 956,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-META-073.json",
         "crates/hics-fm-meta/src/opened.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-META-073.json"
-      ],
-      "remaining": "user.hics.opened пока write-only: не читается как переносимый источник и перезаписывается из SQLite при пустом кэше; ctime-fallback на ФС без birth time может дать два инкремента за 60с после записи xattr; read errors не обрабатываются как unsupported. Нужны xattr-authority/merge, устойчивая identity и тесты миграции/ФС без birth time."
+        "docs/implementation/audits/criteria/REQ-META-073.json",
+        "docs/implementation/acceptance/REQ-META-073.json"
+      ]
     },
     {
       "id": "REQ-META-074",
