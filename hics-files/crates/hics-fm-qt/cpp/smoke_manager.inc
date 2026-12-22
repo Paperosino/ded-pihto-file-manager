@@ -5,6 +5,13 @@
         if (QFile::exists(m_output+".done")) { finishSmoke(0); return; }
         for(const auto &[suffix,code] : {std::pair{".enter",Qt::Key_Return},{".escape",Qt::Key_Escape},{".next",Qt::Key_Tab}}) {
             if(!QFile::remove(m_output+suffix)) continue;
+            if(code==Qt::Key_Escape) {
+                auto *storage=root->findChild<QObject*>("storageDialog");
+                if(storage && storage->property("visible").toBool()) {
+                    QMetaObject::invokeMethod(storage,"close");
+                    continue;
+                }
+            }
             for(auto type : {QEvent::KeyPress,QEvent::KeyRelease}) {
                 QKeyEvent key(type,code,code==Qt::Key_Tab ? Qt::ControlModifier : Qt::NoModifier);
                 QCoreApplication::sendEvent(window,&key);
