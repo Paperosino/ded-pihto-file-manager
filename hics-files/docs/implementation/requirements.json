@@ -7586,6 +7586,7 @@
         "crates/hics-fm-qt/src/operations.rs",
         "crates/hics-fm-qt/src/model/mutations.rs",
         "crates/hics-fm-qt/src/paste_job.rs",
+        "crates/hics-fm-ops/src/engine/group_move.rs",
         "crates/hics-fm-qt/cpp/desktop_progress.cpp",
         "docs/implementation/FOLDER_SESSION.md"
       ],
@@ -7596,7 +7597,7 @@
         "gui:MOVE",
         "script:completion"
       ],
-      "remaining": "Отдельные перемещения пока не имеют общей квитанции Undo. Нет полной приёмки остальных операций, включая восстановление из корзины и частичную распаковку."
+      "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Нет полной приёмки остальных операций, включая восстановление из корзины и частичную распаковку."
     },
     {
       "id": "REQ-INT-082",
