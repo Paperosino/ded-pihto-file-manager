@@ -185,6 +185,47 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn initials_and_decimal_size_ranges() -> Result<(), Box<dyn std::error::Error>> {
+        let mut entries = Vec::new();
+        for (i, (name, bytes)) in [
+            ("я", 0),
+            ("Ёж", 1),
+            ("ёжик", 999),
+            ("А", 1000),
+            ("а", 999_999),
+            ("б", 1_000_000),
+            ("д", 999_999_999),
+            ("е", 1_000_000_000),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut item = super::super::DirEntry::new(
+                hics_fm_core::EntryId(u64::try_from(i)?),
+                super::super::EntryName::new(name.as_bytes().to_vec())?,
+                super::super::EntryKind::File,
+            );
+            item.size = Some(bytes);
+            entries.push(item);
+        }
+        let mut order: Vec<_> = (0..entries.len()).collect();
+        for (group, wanted) in [(3, "Ё"), (4, "1")] {
+            let sort = EntrySort { group, ..EntrySort::default() };
+            super::super::sort_indices(&entries, &mut order, sort);
+            let row = order.iter().position(|i| *i == 1).ok_or("lost row")?;
+            let info: serde_json::Value =
+                serde_json::from_str(&sort.summary(&entries, &order, row).ok_or("summary")?)?;
+            assert_eq!(info["label"], wanted);
+            assert_eq!(info["count"], 2);
+        }
+        assert_eq!(
+            order.iter().map(|&i| bucket(entries[i].size.unwrap_or_default())).collect::<Vec<_>>(),
+            [0, 1, 1, 2, 2, 3, 3, 4]
+        );
+        Ok(())
+    }
+
+    #[test]
     fn size_order_inside_types() {
         let mut rows =
             [("а.TXT", 3), ("я.png", 90), ("б.txt", 2), ("x.PNG", 8)].map(|(name, n)| SortEntry {
