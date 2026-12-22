@@ -9,6 +9,34 @@ use std::{
 
 const COUNT: &str = "local.opened";
 const LAST: &str = "local.opened-at-ns";
+const XATTR_OPENED: &str = "user.hics.opened";
+
+fn write_portable(file: &File, count: u64) -> Result<()> {
+    let value = count.to_string();
+    for _ in 0..2 {
+        let old = crate::file::read(file, XATTR_OPENED)?;
+        if old.as_deref() == Some(value.as_str()) {
+            return Ok(());
+        }
+        match crate::file::write(file, XATTR_OPENED, old.as_deref(), &value) {
+            Ok(()) => {
+                crate::file::verify(file, XATTR_OPENED, &value)?;
+                return Ok(());
+            },
+            Err(Error::Conflict) => continue,
+            Err(Error::Io(error))
+                if matches!(
+                    error.raw_os_error(),
+                    Some(libc::EOPNOTSUPP | libc::EPERM | libc::EACCES)
+                ) =>
+            {
+                return Ok(());
+            },
+            Err(error) => return Err(error),
+        }
+    }
+    Err(Error::Conflict)
+}
 
 /// Called after desktop dispatch with the actual opened handle, on a worker.
 pub fn record(dir: &Path, file: &File) -> Result<bool> {
@@ -37,9 +65,11 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
         .map(|(raw, _)| raw.parse::<u64>().map_err(|_| Error::Invalid("invalid open count")))
         .transpose()?
         .unwrap_or_default();
-    cache::put(&tx, &meta, COUNT, &previous.saturating_add(1).to_string(), false)?;
+    let count = previous.saturating_add(1);
+    cache::put(&tx, &meta, COUNT, &count.to_string(), false)?;
     cache::put(&tx, &meta, LAST, &now.to_string(), false)?;
     tx.commit()?;
+    write_portable(file, count)?;
     Ok(true)
 }
 
@@ -76,6 +106,11 @@ mod tests {
             read(&db, &file.metadata()?)?.as_deref(),
             Some("1"),
             "one increment across hardlinks"
+        );
+        assert_eq!(
+            crate::file::read(&file, XATTR_OPENED)?.as_deref(),
+            Some("1"),
+            "portable opened xattr follows the SQLite count"
         );
         assert!(!record_at(&dir, &file, || Ok(99))?, "clock rollback must not add an open");
         assert!(!record_at(&dir, &file, || Ok(60_000_000_099))?, "early increment");
