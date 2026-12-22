@@ -7,6 +7,7 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
+    onAfterAnimating: primaryFolder.flushThumbnailBatch()
     property real inputIntentRevision: 0
     function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).

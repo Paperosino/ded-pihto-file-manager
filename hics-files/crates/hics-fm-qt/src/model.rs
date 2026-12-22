@@ -659,6 +659,12 @@ pub(crate) mod qobject {
     // SAFETY: inherited methods are called only on the Qt thread, with owned batch data.
     unsafe extern "RustQt" {
         #[qsignal]
+        #[cxx_name = "thumbnailsBatchChanged"]
+        fn thumbnails_batch_changed(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "flushThumbnailBatch"]
+        fn flush_thumbnail_batch(self: Pin<&mut FolderModel>);
+        #[qsignal]
         #[cxx_name = "leavingDirectory"]
         fn leaving_directory(self: Pin<&mut FolderModel>);
         /// Ask the current editor to commit its draft before another model copies it.
@@ -1021,26 +1027,6 @@ pub struct FolderModelRust {
     mime_rows: Arc<crate::row::MimeRows>,
     uri: Option<Uri>,
 }
-impl Drop for FolderModelRust {
-    fn drop(&mut self) {
-        self.tree_cancellation
-            .get_mut()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .cancel();
-        self.pattern_cancel.cancel();
-        self.watch_cancellation.cancel();
-        self.refresh_cancellation.cancel();
-        self.cancellation.cancel();
-        self.creation_cancellation.cancel();
-        if let Some(job) = self.archive_job.take() {
-            job.cancel();
-        }
-        self.filter_cancel.cancel();
-        self.sort_cancellation.cancel();
-        self.type_ahead_cancellation.cancel();
-        self.trash_cancellation.cancel();
-    }
-}
 
 #[path = "model/listing.rs"]
 mod listing;
@@ -1056,6 +1042,9 @@ mod ordering;
 mod selection;
 #[path = "model/tabs.rs"]
 mod tabs;
+#[path = "model/thumbnail_batch.rs"]
+mod thumbnail_batch;
+pub(crate) use thumbnail_batch::note_thumbnail_ready;
 #[path = "model/tree.rs"]
 mod tree;
 #[path = "model/type_ahead.rs"]

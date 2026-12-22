@@ -291,10 +291,12 @@ impl qobject::PreviewModel {
                         model.as_mut().set_truncated(true);
                         model.as_mut().set_image_source(QString::from(&data));
                         model.as_mut().set_kind(QString::from("image"));
+                        crate::model::note_thumbnail_ready();
                     },
                     Ok(Prepared::Image(data)) => {
                         model.as_mut().set_image_source(QString::from(&data));
                         model.as_mut().set_kind(QString::from("image"));
+                        crate::model::note_thumbnail_ready();
                     },
                     Ok(Prepared::Text { text, truncated }) => {
                         model.as_mut().set_text(QString::from(&text));

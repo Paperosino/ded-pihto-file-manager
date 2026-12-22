@@ -1527,7 +1527,12 @@ def screenshot_pixel_counts(path: Path) -> tuple[int, int] | None:
         return lime, red
 
 
-def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
+def check_grid(report: Report, data: dict, args, artifacts: Path,
+               notifications_only: bool = False) -> None:
+    def check_093(name: str, ok: bool, detail: str) -> None:
+        if not notifications_only:
+            report.check("REQ-THM-093", name, ok, detail)
+
     intervals = data.get("intervals_us", [])
     qualified = data.get("qualified", [])
     moved = data.get("moved", [])
@@ -1539,8 +1544,7 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
              "model_candidate_counts", "model_all_counts")
     lengths = {name: len(data.get(name, [])) for name in names}
     aligned = len(set(lengths.values())) == 1 and len(intervals) > 0
-    report.check(
-        "REQ-THM-093", "grid-trace-aligned", aligned,
+    check_093("grid-trace-aligned", aligned,
         f"intervals={len(intervals)}, frames_seen={data.get('frames_seen')}, "
         f"qualified={data.get('qualified_frames')}, target={data.get('target_frames')}, "
         f"scroll_range={data.get('scroll_range')}"
@@ -1559,8 +1563,7 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
         if is_qualified and (not moved[index] or int(visible[index]) < 100
                              or int(ready[index]) < int(visible[index]))
     ]
-    report.check(
-        "REQ-THM-093", "100-visible-ready-in-qualified-frames", not inconsistent,
+    check_093("100-visible-ready-in-qualified-frames", not inconsistent,
         (f"every qualified frame is a moving frame with >=100 visible and all visible "
          f"ready; visible_min={data.get('visible_min')}, "
          f"ready_min={data.get('ready_min')}, "
@@ -1574,8 +1577,7 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
     enough = (len(qualified_indices) >= args.grid_target_frames
               and bool(data.get("color_check", {}).get("verified"))
               and not data.get("timed_out"))
-    report.check(
-        "REQ-THM-093", "grid-measurement-complete", enough,
+    check_093("grid-measurement-complete", enough,
         (f"{len(qualified_indices)} moving qualified frames >= {args.grid_target_frames}; "
          f"color_verified={data.get('color_check', {}).get('verified')}")
         if enough else
@@ -1588,8 +1590,8 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
     if qualified_indices:
         values = [int(intervals[index]) for index in qualified_indices]
         p99 = nearest_rank_p99_ms(values)
-        report.check(
-            "REQ-THM-093", "grid-scroll-frame-p99-16.7ms", p99 <= 16.7,
+        check_093(
+            "grid-scroll-frame-p99-16.7ms", p99 <= 16.7,
             (f"p99={p99:.3f} ms <= 16.700 ms over {len(values)} moving qualified "
              f"frames; visible_min={data.get('visible_min')}, "
              f"ready_min={data.get('ready_min')}, width={data.get('width')}x{data.get('height')}")
@@ -1599,8 +1601,8 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
              f"ready_min={data.get('ready_min')}, width={data.get('width')}x{data.get('height')}"),
         )
     else:
-        report.check(
-            "REQ-THM-093", "grid-scroll-frame-p99-16.7ms", False,
+        check_093(
+            "grid-scroll-frame-p99-16.7ms", False,
             "no moving frame had >=100 visible ready thumbnails; p99 not measurable",
         )
 
@@ -1615,8 +1617,7 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
     shot_ok = counts is not None and counts[0] > counts[1] and counts[0] > 0
     colour_ok = (samples >= 100 and lime == samples and red == 0
                  and other == 0 and invalid == 0 and shot_ok)
-    report.check(
-        "REQ-THM-093", "100-cached-colors-on-rendered-grid", colour_ok,
+    check_093("100-cached-colors-on-rendered-grid", colour_ok,
         (f"{samples} visible centres all cached lime; independent screenshot "
          f"lime_pixels={counts[0]}, red_pixels={counts[1]}, shot={shot_path}")
         if colour_ok else
@@ -1875,7 +1876,7 @@ def self_tests(base: Path, report: Report) -> None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path)
-    parser.add_argument("--mode", choices=["all", "space", "grid"], default="all")
+    parser.add_argument("--mode", choices=["all", "space", "grid", "notifications"], default="all")
     parser.add_argument("--self-test", "--negative-controls", dest="self_test",
                         action="store_true",
                         help="run only the cached-preview oracle negative controls")
@@ -1911,8 +1912,10 @@ def main(argv: list[str]) -> int:
         ensure_disk_dir(artifacts)
         if args.mode in {"all", "space"}:
             covered_ids.add("REQ-THM-071")
+        if args.mode in {"all", "grid", "notifications"}:
+            covered_ids.add("REQ-THM-029")
         if args.mode in {"all", "grid"}:
-            covered_ids.update({"REQ-THM-029", "REQ-THM-093"})
+            covered_ids.add("REQ-THM-093")
     if args.self_test:
         covered_ids.add("REQ-THM-071")
     report = Report(covered_ids)
@@ -1962,21 +1965,23 @@ def main(argv: list[str]) -> int:
                     report.check("REQ-THM-071", "space-probe", False, str(exc))
                     summary["modes"]["space"] = {"error": str(exc)}
 
-            if args.mode in {"all", "grid"}:
+            if args.mode in {"all", "grid", "notifications"}:
                 base = work / "grid"
                 prepare_fixture(base, args.files, args.source_size)
                 grid_dir = artifacts / "grid"
                 grid_dir.mkdir(parents=True, exist_ok=True)
                 try:
+                    probe_mode = "grid" if args.mode == "notifications" else args.mode
                     data = run_probe(
-                        args.binary, probe, base, grid_dir, "grid", args,
+                        args.binary, probe, base, grid_dir, probe_mode, args,
                         timeout=(args.grid_timeout_ms / 1000.0) + 90,
                     )
                     (grid_dir / "report.json").write_text(
                         json.dumps(data, indent=2), encoding="utf-8")
                     summary["modes"]["grid"] = {
                         "report": str(grid_dir / "report.json"), "data": data}
-                    check_grid(report, data, args, grid_dir)
+                    check_grid(report, data, args, grid_dir,
+                               notifications_only=args.mode == "notifications")
                 except Exception as exc:
                     report.check("REQ-THM-029", "grid-probe", False, str(exc))
                     report.check("REQ-THM-093", "grid-probe", False, str(exc))
