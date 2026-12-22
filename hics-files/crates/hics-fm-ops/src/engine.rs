@@ -196,6 +196,8 @@ pub struct Receipt {
     pub created_directory: Option<hics_fm_vfs::LocalIdentity>,
     /// Created empty file observation, never deletion or undo authority.
     pub created_file: Option<hics_fm_vfs::LocalIdentity>,
+    /// Verified alias created by linkat. Only the new name belongs to this batch.
+    pub linked_file: Option<hics_fm_vfs::LocalIdentity>,
     /// Existing-directory metadata application result, absent for namespace/data operations.
     pub directory_metadata: Option<hics_fm_vfs::DirectoryMetadataReceipt>,
     /// Literal symlink copy observation, absent for all other operations.
@@ -1350,6 +1352,7 @@ impl OperationEngine {
                 copied,
                 created_directory,
                 created_file,
+                linked_file,
                 directory_metadata: applied_metadata,
                 symlink: copied_symlink,
             }),

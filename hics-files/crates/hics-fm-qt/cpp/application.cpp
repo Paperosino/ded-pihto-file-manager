@@ -949,7 +949,7 @@ void SmokeProbe::check() {
     }
     if (!model->property("watching").toBool() && model->property("watchError").toString().isEmpty()
         && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_RENAME_GUARD")==1 && m_renameGuardStage>0)
-        && !(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 && m_copyGuardStage>0)) return;
+        && !((qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 || qEnvironmentVariableIntValue("HICS_FM_SMOKE_HARDLINK")==1) && m_copyGuardStage>0)) return;
     if (model->property("refreshing").toBool() && qEnvironmentVariableIntValue("HICS_FM_SMOKE_REFRESH")!=1) return;
     if (model->property("busy").toBool()) { if (m_sortStage == 3) m_sortSawBusy = true; if (m_activationStage == 5) m_activationSawBusy = true; return; }
     // With the split open the second panel lists independently; the frame is only ready
@@ -1256,17 +1256,38 @@ void SmokeProbe::check() {
         if(m_transferFigureStage==5) {if(dialog->property("visible").toBool())return;m_transferFigureStage=6;}
         else return;
     }
-    if(qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 && m_copyGuardStage!=7) {
+    if((qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_GUARD")==1 || qEnvironmentVariableIntValue("HICS_FM_SMOKE_HARDLINK")==1) && m_copyGuardStage!=7) {
         auto* view=root->findChild<QQuickItem*>("folderView");auto* dialog=root->findChild<QObject*>("copyDialog");
         auto* job=root->findChild<QObject*>("copyJob");auto* destination=root->findChild<QObject*>("copyDestinationModel");
         if(!view || !dialog || !job || !destination){finishSmoke(348);return;}
-        const auto source=QDir::homePath()+"/file2.txt",saved=QDir::homePath()+"/copy-guard-original.saved",target=QDir::homePath()+"/folder";
+        const bool directoryProbe=qEnvironmentVariableIntValue("HICS_FM_SMOKE_LINK_DIRECTORY")==1;
+        const QString second=qEnvironmentVariable("HICS_FM_LINK_TEST_TARGET");
+        const auto source=QDir::homePath()+"/file2.txt",saved=QDir::homePath()+"/copy-guard-original.saved",target=second.isEmpty()?QDir::homePath()+"/folder":second;
         auto contents=[](const QString& path){QFile file(path);if(!file.open(QIODevice::ReadOnly))return QByteArray();return file.readAll();};
         auto click=[&](const char* name){auto* item=root->findChild<QQuickItem*>(name);if(!item || !item->isEnabled())return false;const auto point=item->mapToScene(QPointF(item->width()/2,item->height()/2));QMouseEvent press(QEvent::MouseButtonPress,point,point,Qt::LeftButton,Qt::LeftButton,Qt::NoModifier);QMouseEvent release(QEvent::MouseButtonRelease,point,point,Qt::LeftButton,Qt::NoButton,Qt::NoModifier);QCoreApplication::sendEvent(window,&press);QCoreApplication::sendEvent(window,&release);return true;};
         auto frame=[&](int next){m_copyGuardStage=99;m_copyJobGrab=window->contentItem()->grabToImage();if(!m_copyJobGrab){finishSmoke(349);return;}connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this,next]{if(!m_copyJobGrab->saveToFile(m_output+".copy-guard-"+QString::number(next)+".png")){finishSmoke(350);return;}m_copyJobGrab.clear();m_copyGuardStage=next;check();});};
+        const bool hardlinkProbe=qEnvironmentVariableIntValue("HICS_FM_SMOKE_HARDLINK")==1;
+        if(m_copyGuardStage==8) {
+            m_copyGuardStage=9;
+            if(!click("copyHardlinks")) finishSmoke(356);
+            return;
+        }
+        if(m_copyGuardStage==9) {
+            if(job->property("busy").toBool()) return;
+            const auto report=QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            if(report["copied"].toInt()!=1 || report["failed"].toInt()!=0) {finishSmoke(357);return;}
+            frame(10);return;
+        }
+        if(m_copyGuardStage==10) {
+            m_copyGuardStage=6;
+            QKeyEvent escape(QEvent::KeyPress,Qt::Key_Escape,Qt::NoModifier);
+            QCoreApplication::sendEvent(window,&escape);
+            QMetaObject::invokeMethod(this,&SmokeProbe::check,Qt::QueuedConnection);return;
+        }
         if(m_copyGuardStage==0) {
+            if(hardlinkProbe) connect(job,SIGNAL(hardlinkScannedChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(destination,SIGNAL(refreshingChanged()),this,SLOT(check()),Qt::QueuedConnection);connect(dialog,SIGNAL(closed()),this,SLOT(check()),Qt::QueuedConnection);
-            view->setProperty("currentIndex",1);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));view->forceActiveFocus();m_copyGuardStage=1;
+            const int selected=directoryProbe?0:1;view->setProperty("currentIndex",selected);QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,selected),Q_ARG(int,0));view->forceActiveFocus();m_copyGuardStage=1;
             if(!click("copyToButton")){finishSmoke(351);return;}return;
         }
         if(m_copyGuardStage==1) {
@@ -1278,6 +1299,16 @@ void SmokeProbe::check() {
         if(m_copyGuardStage==2) {
             if(destination->property("busy").toBool() || destination->property("refreshing").toBool())return;
             if(destination->property("location").toString()!=target){finishSmoke(353);return;}
+            if(hardlinkProbe) {
+                auto* action=root->findChild<QQuickItem*>("copyHardlinks");
+                if(!action || !action->isVisible() || job->property("hardlinkScanned").toString()!=target) return;
+                if(directoryProbe || !second.isEmpty()) {
+                    if(action->isEnabled() || job->property("hardlinkReady").toBool()){finishSmoke(356);return;}
+                    frame(10);return;
+                }
+                if(!action->isEnabled()){finishSmoke(356);return;}
+                frame(8);return;
+            }
             QMetaObject::invokeMethod(model,"stopWatching");QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,0),Q_ARG(int,0));
             if(!QFile::rename(source,saved)){finishSmoke(354);return;}
             QFile replacement(source);if(!replacement.open(QIODevice::WriteOnly|QIODevice::NewOnly) || replacement.write("replacement")!=11){finishSmoke(355);return;}replacement.close();

@@ -10,6 +10,8 @@ mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(QString, conflict_detail, cxx_name = "conflictDetail")]
+        #[qproperty(QString, hardlink_scanned, cxx_name = "hardlinkScanned")]
+        #[qproperty(bool, hardlink_ready, cxx_name = "hardlinkReady")]
         #[qproperty(QString, conflict_rows, cxx_name = "conflictRows")]
         #[qproperty(bool, busy)]
         #[qproperty(QString, snapshot)]
@@ -37,7 +39,20 @@ mod qobject {
         );
         #[qinvokable]
         #[cxx_name = "inspectConflicts"]
-        fn inspect_conflicts(self: Pin<&mut CopyJob>, sources: &QString, target: &QString);
+        fn inspect_conflicts(
+            self: Pin<&mut CopyJob>,
+            sources: &QString,
+            target: &QString,
+            check_links: bool,
+        );
+        #[qinvokable]
+        #[cxx_name = "startHardlinks"]
+        fn start_hardlinks(
+            self: Pin<&mut CopyJob>,
+            sources: &QString,
+            target: &QString,
+            keep_both: bool,
+        );
         #[qinvokable]
         fn start(
             self: Pin<&mut CopyJob>,
@@ -120,6 +135,9 @@ use tokio_util::sync::CancellationToken;
 pub struct CopyJobRust {
     // Exact request that produced a warning, consumed by the next start only.
     space_prompt: Option<(String, String, bool, bool)>,
+    hardlink_ready: bool,
+    hardlink_scanned: QString,
+    link_request: Option<(String, String, Uri, hics_fm_vfs::LocalIdentity)>,
     conflict_rows: QString,
     conflict_detail: QString,
     detail_probe: CancellationToken,
@@ -445,12 +463,39 @@ impl qobject::CopyJob {
                 allow_low_space,
                 keep_both,
                 Some(guard),
-                links,
+                if links { LinkMode::Symbolic } else { LinkMode::None },
             ),
             Err(error) => {
                 self.as_mut().set_snapshot(QString::from(&Report::failure(error).encode(true)))
             },
         }
+    }
+    pub fn start_hardlinks(
+        mut self: Pin<&mut Self>,
+        sources: &QString,
+        target: &QString,
+        keep_both: bool,
+    ) {
+        if *self.busy() {
+            return;
+        }
+        let request = self.as_mut().rust_mut().link_request.take();
+        self.as_mut().set_hardlink_ready(false);
+        if let Some((old_sources, old_target, dir, identity)) = request {
+            if old_sources == sources.to_string() && old_target == target.to_string() {
+                self.start_inner(
+                    sources,
+                    target,
+                    false,
+                    keep_both,
+                    Some((dir, identity)),
+                    LinkMode::Hard,
+                );
+                return;
+            }
+        }
+        let failure = Report::failure(crate::model::message("job_changed", &[]).to_string());
+        self.as_mut().set_snapshot(QString::from(&failure.encode(true)));
     }
     pub fn start(
         self: Pin<&mut Self>,
@@ -459,7 +504,7 @@ impl qobject::CopyJob {
         allow_low_space: bool,
         keep_both: bool,
     ) {
-        self.start_inner(sources, target, allow_low_space, keep_both, None, false);
+        self.start_inner(sources, target, allow_low_space, keep_both, None, LinkMode::None);
     }
     fn start_inner(
         mut self: Pin<&mut Self>,
@@ -468,7 +513,7 @@ impl qobject::CopyJob {
         allow_low_space: bool,
         keep_both: bool,
         guard: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
-        links: bool,
+        links: LinkMode,
     ) {
         if *self.busy() {
             return;
@@ -580,13 +625,17 @@ impl qobject::CopyJob {
                     match crate::operations::engine().await {
                         Ok(engine) => {
                             let undo_context = OpContext::new(context.generation);
-                            let mut report = if links {
+                            let mut report = if links == LinkMode::Symbolic {
                                 link_batch::run(
                                     engine,
                                     sources,
                                     target,
                                     context,
-                                    BatchOptions { allow_low_space, keep_both },
+                                    BatchOptions {
+                                        allow_low_space,
+                                        keep_both,
+                                        hardlinks: links == LinkMode::Hard,
+                                    },
                                     &mut progress,
                                 )
                                 .await
@@ -597,7 +646,11 @@ impl qobject::CopyJob {
                                     sources,
                                     target,
                                     context,
-                                    BatchOptions { allow_low_space, keep_both },
+                                    BatchOptions {
+                                        allow_low_space,
+                                        keep_both,
+                                        hardlinks: links == LinkMode::Hard,
+                                    },
                                     &mut progress,
                                 )
                                 .await
@@ -781,6 +834,7 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
 }
 #[derive(Clone)]
 struct Report {
+    hardlinks: bool,
     windows: usize,
     window_items: usize,
     phase: u8,
@@ -824,6 +878,7 @@ struct Report {
 impl Default for Report {
     fn default() -> Self {
         Self {
+            hardlinks: false,
             windows: 0,
             window_items: 0,
             phase: 0,
@@ -868,6 +923,7 @@ impl Report {
     // independent of sparse data throughput and of the previous file's size.
     fn presentation(&self) -> Self {
         Self {
+            hardlinks: self.hardlinks,
             windows: self.windows,
             window_items: self.window_items,
             phase: self.phase,
@@ -927,7 +983,7 @@ impl Report {
         snapshot
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"copyWindows":self.windows,"windowItems":self.window_items,"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"hardlinks":self.hardlinks,"copyWindows":self.windows,"windowItems":self.window_items,"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -996,8 +1052,15 @@ impl Report {
         self.rows.push(json!({"uri":source.as_str(),"name":EntryName::new(name.to_vec()).map(|name|name.display_one_line().into_owned()).unwrap_or_else(|_|source.to_string()),"status":status,"detail":detail}));
     }
 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LinkMode {
+    None,
+    Symbolic,
+    Hard,
+}
 #[derive(Clone, Copy, Default)]
 struct BatchOptions {
+    hardlinks: bool,
     allow_low_space: bool,
     keep_both: bool,
 }

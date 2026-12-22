@@ -44,7 +44,8 @@ pub(super) async fn run_batch(
     batch: BatchOptions,
     progress: &mut impl FnMut(&Report),
 ) -> Report {
-    let mut report = Report { phase: 1, total: sources.len(), ..Report::default() };
+    let mut report =
+        Report { hardlinks: batch.hardlinks, phase: 1, total: sources.len(), ..Report::default() };
     progress(&report);
     let mut last = Instant::now();
     if context.check().is_err() {
@@ -197,6 +198,14 @@ pub(super) async fn run_batch(
             if !metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
                 return Err(VfsError::SourceChanged { uri: source.clone() });
             }
+            if batch.hardlinks
+                && (metadata.kind != EntryKind::File
+                    || !metadata.local_identity.is_some_and(|id| {
+                        hics_fm_backend_local::same_link_volume(id, target_identity)
+                    }))
+            {
+                return Err(VfsError::Unsupported { op: "hard link", scheme: "file" });
+            }
             Ok(metadata)
         });
         if let Ok(m) = &metadata {
@@ -263,7 +272,9 @@ pub(super) async fn run_batch(
         report.phase = 4;
         return report;
     }
-    if preflight.iter().all(Result::is_err) {
+    if preflight.iter().all(Result::is_err)
+        || (batch.hardlinks && preflight.iter().any(Result::is_err))
+    {
         for (source, error) in sources.iter().zip(&preflight) {
             if let Err(error) = error {
                 report.failed += 1;
@@ -294,6 +305,9 @@ pub(super) async fn run_batch(
                 .filter(|(i, n)| n.entry.kind == EntryKind::File && !aliases.contains(i))
                 .map(|(_, n)| n.entry.size),
         );
+    }
+    if batch.hardlinks {
+        sizes.clear();
     }
     report.bytes_total = estimate_bytes(sizes.iter().copied(), 1);
     // A full-data estimate is deliberately conservative for sparse files/reflinks.
@@ -339,7 +353,9 @@ pub(super) async fn run_batch(
             );
             report.copy_safety = mode.report_name().to_string();
             match report.required_bytes {
-                Some(required) if mode.mode == hics_fm_core::CopyMode::Direct => {
+                Some(required)
+                    if !batch.hardlinks && mode.mode == hics_fm_core::CopyMode::Direct =>
+                {
                     // Show the same safe-copy threshold that selected direct mode.
                     report.required_bytes =
                         Some(required.saturating_add(hics_fm_core::headroom(space.total_bytes)));
@@ -417,7 +433,7 @@ pub(super) async fn run_batch(
             .and_then(|m| m.local_identity)
             .map(link_key);
         let sibling = group.and_then(|key| published.get(&key)).cloned();
-        let next_needed = if sibling.is_some() {
+        let next_needed = if batch.hardlinks || sibling.is_some() {
             0
         } else {
             metadata.as_ref().ok().and_then(|value| value.size).map_or(0, u128::from)
@@ -448,7 +464,8 @@ pub(super) async fn run_batch(
                 },
                 Ok(space) => space,
             };
-            if !batch.allow_low_space
+            if !batch.hardlinks
+                && !batch.allow_low_space
                 && hics_fm_core::batch_space(index, 1, next_needed, Some(measured.available_bytes))
                     == hics_fm_core::BatchSpace::Stop
             {
@@ -541,6 +558,24 @@ pub(super) async fn run_batch(
             let copying = async {
                 if let Some(result) = completed {
                     return result;
+                }
+                if batch.hardlinks {
+                    let id = metadata
+                        .local_identity
+                        .ok_or_else(|| VfsError::SourceChanged { uri: source.clone() })?;
+                    return single_receipt(
+                        copy_named(
+                            engine,
+                            backend,
+                            source.clone(),
+                            destination.clone(),
+                            NamedCopy::Hardlink(id, target_identity),
+                            ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                            copy_context,
+                        )
+                        .await
+                        .map_err(|f| f.error)?,
+                    );
                 }
                 if !batch.keep_both
                     && !batch.allow_low_space
@@ -791,7 +826,12 @@ pub(super) async fn run_batch(
                         continue;
                     }
                 }
-                report.committed(&source, "ok", detail("copy_done", "copy_renamed"), &receipt);
+                let outcome = if batch.hardlinks {
+                    detail("hardlink_done", "hardlink_renamed")
+                } else {
+                    detail("copy_done", "copy_renamed")
+                };
+                report.committed(&source, "ok", outcome, &receipt);
             },
             Err(error) => {
                 let fatal = matches!(
@@ -869,6 +909,7 @@ pub(super) async fn run_batch(
 fn created_identity(r: &hics_fm_ops::Receipt) -> Option<hics_fm_vfs::LocalIdentity> {
     r.created_directory
         .or(r.created_file)
+        .or(r.linked_file)
         .or_else(|| r.copied.and_then(|c| c.published_identity))
         .or_else(|| r.symlink.map(|s| s.identity))
 }

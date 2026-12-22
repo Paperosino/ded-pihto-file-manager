@@ -3,8 +3,16 @@ use super::*;
 use std::collections::HashSet;
 
 impl qobject::CopyJob {
-    pub fn inspect_conflicts(mut self: Pin<&mut Self>, sources: &QString, target: &QString) {
+    pub fn inspect_conflicts(
+        mut self: Pin<&mut Self>,
+        sources: &QString,
+        target: &QString,
+        check_links: bool,
+    ) {
         self.rust().probe.cancel();
+        self.as_mut().rust_mut().link_request = None;
+        self.as_mut().set_hardlink_ready(false);
+        self.as_mut().set_hardlink_scanned(QString::default());
         let token = CancellationToken::new();
         self.as_mut().rust_mut().probe = token.clone();
         self.as_mut().set_conflict_rows(QString::default());
@@ -14,18 +22,35 @@ impl qobject::CopyJob {
         if sources.is_empty() || target.is_empty() {
             return;
         }
+        let qt_rows = self.qt_thread();
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let mut ctx = OpContext::new(DirGeneration(0));
             ctx.cancellation = token.clone();
             ctx.deadline = Some(Instant::now() + std::time::Duration::from_secs(10));
             let rows = conflicts(&sources, &target, &ctx).await;
-            let _ = qt.queue(move |mut model| {
+            let rows_token = token.clone();
+            let _ = qt_rows.queue(move |mut model| {
                 crate::require_gui_thread();
-                if !token.is_cancelled() {
+                if !rows_token.is_cancelled() {
                     model.as_mut().set_conflict_rows(QString::from(
                         &rows.map_or_else(|| "null".into(), |v| json!(v).to_string()),
                     ));
+                }
+            });
+            if !check_links {
+                return;
+            }
+            let eligible = hardlink_destination(&sources, &target, &ctx).await;
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if !token.is_cancelled() && !*model.busy() {
+                    let scanned = QString::from(&target);
+                    if let Some((dir, id)) = eligible {
+                        model.as_mut().rust_mut().link_request = Some((sources, target, dir, id));
+                        model.as_mut().set_hardlink_ready(true);
+                    }
+                    model.as_mut().set_hardlink_scanned(scanned);
                 }
             });
         });
@@ -112,6 +137,11 @@ async fn facts(uri: &Uri, ctx: &OpContext) -> Option<Value> {
 async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) -> Option<Value> {
     ctx.check().ok()?;
     let (items, dir) = parse_request(sources, target).ok()?;
+    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
+    if mounts.lookup(&dir).is_some() || items.iter().any(|item| mounts.lookup(&item.uri).is_some())
+    {
+        return None;
+    }
     let source = &items.get(index)?.uri;
     let leaf = source.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = EntryName::new(leaf.to_vec()).ok()?;
@@ -152,6 +182,45 @@ async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) 
         }
     }
     Some(json!({"left":left,"right":right,"candidate":candidate}))
+}
+
+pub(super) async fn hardlink_destination(
+    sources: &str,
+    target: &str,
+    context: &OpContext,
+) -> Option<(Uri, hics_fm_vfs::LocalIdentity)> {
+    let (items, dir) = parse_request(sources, target).ok()?;
+    let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
+    if mounts.lookup(&dir).is_some() || items.iter().any(|item| mounts.lookup(&item.uri).is_some())
+    {
+        return None;
+    }
+    if items.is_empty() {
+        return None;
+    }
+    let observed =
+        LocalBackend.stat(&dir, Follow::NoFollow, StatSync::Refresh, context.child()).await.ok()?;
+    let parent = observed.local_identity?;
+    if observed.kind != EntryKind::Directory
+        || LocalBackend.filesystem_space(&dir, context.child()).await.ok()?.read_only
+    {
+        return None;
+    }
+    for item in items {
+        context.check().ok()?;
+        let meta = LocalBackend
+            .stat(&item.uri, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await
+            .ok()?;
+        let id = meta.local_identity?;
+        if meta.kind != EntryKind::File
+            || !item.expected?.matches_observation(id)
+            || !hics_fm_backend_local::same_link_volume(id, parent)
+        {
+            return None;
+        }
+    }
+    Some((dir, parent))
 }
 
 #[cfg(test)]

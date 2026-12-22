@@ -154,6 +154,9 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("copy_special")) return tr("Copying special files is not supported yet.");
     if (key == QLatin1String("copy_invalid_name")) return tr("The source name is invalid.");
     if (key == QLatin1String("copy_empty_result")) return tr("The folder copy returned no results.");
+    if (key == QLatin1String("hardlink_done")) return tr("Hard link created");
+    //: %1 is the new file name selected to avoid a conflict.
+    if (key == QLatin1String("hardlink_renamed")) return tr("Hard link created as ⁨%1⁩").arg(arguments);
     if (key == QLatin1String("copy_done")) return tr("Copied");
     //: %1 is the final filename. Preserve surrounding bidi isolates.
     if (key == QLatin1String("copy_renamed")) return tr("Copied as ⁨%1⁩").arg(arguments);

@@ -71,7 +71,8 @@ def write_png(path, fields=()):
         + b"".join(chunk(b"tEXt", field) for field in fields)
         + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
 
-with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
+from contextlib import ExitStack
+with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
     private = Path(directory)
     home = private / "home"
     home.mkdir()
@@ -457,6 +458,16 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as directory:
         (trash / "info/file2.txt.trashinfo").write_text(
             f"[Trash Info]\nPath={home}/file2.txt\nDeletionDate=2026-01-01T10:00:00\n")
     environment = dict(os.environ)
+    environment.pop("HICS_FM_LINK_TEST_TARGET", None)
+    link_other = os.environ.get("HICS_FM_SMOKE_LINK_VOLUME") == "1"
+    link_directory = os.environ.get("HICS_FM_SMOKE_LINK_DIRECTORY") == "1"
+    if link_other:
+        volume = Path(os.environ["HICS_FM_TEST_SECOND_FS"])
+        fixture_check(volume.stat().st_dev != home.stat().st_dev, invariant="second volume required")
+        fs_type = subprocess.check_output(["findmnt", "-n", "-T", volume, "-o", "FSTYPE"], text=True).strip()
+        fixture_check(fs_type not in ("tmpfs", "ramfs", ""), invariant="second disk required")
+        other = link_stack.enter_context(tempfile.TemporaryDirectory(dir=volume))
+        environment["HICS_FM_LINK_TEST_TARGET"] = other
     if args.shared_delete == "hardlink":
         environment["HICS_FM_TEST_HARDLINK_DELETE"] = "1"
     if os.environ.get("HICS_FM_TEST_OWN_META") == "1":
@@ -1789,6 +1800,17 @@ argv=[{literal="60"}]
             raise SystemExit("ACL editor did not record an acl mutation in the operation journal")
         print("PASS: ACL editor opened, keyboard-toggled, cancel left disk unchanged, apply produced user:nobody:rw- and mask::rw- (journal has acl)")
     print(f"PASS: actual QML root, {int(environment['HICS_FM_EXPECTED_ROWS']) + int(refresh_probe) - removed} directory rows, frame saved to {output}")
+    if link_other or link_directory:
+        fixture_check(os.environ.get("HICS_FM_SMOKE_HARDLINK") == "1")
+        expect_equal(list((Path(other) if link_other else home / "folder").iterdir()), [], case=args.output.name)
+        print("PASS: explicit hard link disabled after scan, no publication")
+    elif os.environ.get("HICS_FM_SMOKE_HARDLINK") == "1":
+        original = home / "file2.txt"
+        alias = home / "folder/file2.txt"
+        fixture_check(not alias.is_symlink() and alias.samefile(original), invariant="explicit hard link must share the source inode")
+        expect_equal(alias.read_bytes(), b"second file", case=args.output.name)
+        expect_equal(original.stat().st_nlink, 2, case=args.output.name)
+        print("PASS: explicit hard link created via Copy dialog and verified on disk")
     if copy_guard_probe:
         expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
         fixture_check(not (home / "copy-guard-original.saved").exists())

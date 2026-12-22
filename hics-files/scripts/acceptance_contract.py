@@ -285,7 +285,31 @@ def plan(key, matrix, paths, strict=True):
         "REQ-META-081": (
             "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
         ),
+        "REQ-META-097": (
+            "rust:hics-fm-qt:copy_job::tests::recursive_batch_links_keep_both_and_saved_report",
+        ),
+        "REQ-META-098": (
+            "rust:hics-fm-qt:copy_job::tests::hardlink_groups_and_cancellation_do_not_publish_unintended_copies",
+        ),
+        "REQ-OPS-025": (
+            "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+        ),
+        "REQ-OPS-027": (
+            "rust:hics-fm-qt:copy_job::tests::space_confirmation_precedes_mutations_and_read_only_cannot_be_overridden",
+        ),
+        "REQ-OPS-135": (
+            "rust:hics-fm-qt:copy_job::tests::keep_both_preserves_raw_names_and_occupied_symlink_and_directory",
+            "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+        ),
+        "REQ-SEL-907": (
+            "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
+        ),
         "REQ-META-099": (
+            "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+            "rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
+            "gui:HARDLINK",
+            "gui:LINK_DIRECTORY",
+            "gui:LINK_VOLUME",
             "rust:hics-fm-backend-local:hardlink::protected_link",
             "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
             "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link",
@@ -403,7 +427,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-SRC-067": ("script:tag-rename","script:cli-history"),
         "REQ-SRC-101": ("gui:PLACES", "gui:FOCUS", "script:places-xdg", "script:places-pointer", "script:places-narrow"),
         "REQ-INT-081": ("script:completion", "gui:BATCH", "gui:MOVE", "gui:COPY"),
-        "REQ-OPS-082": ("script:copy-barriers", "script:completion", "script:long-pause", "script:slow-copy"),
+        "REQ-OPS-082": ("rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names", "script:copy-barriers", "script:completion", "script:long-pause", "script:slow-copy"),
         "REQ-OPS-134": ("script:long-pause","script:long-cancel"),
         "REQ-OPS-147": ("script:interprogram",),
         "REQ-META-101": ("script:interprogram",),

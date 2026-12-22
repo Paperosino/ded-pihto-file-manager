@@ -18,6 +18,7 @@ mod create_file;
 mod directory_metadata;
 mod hardlink;
 pub use checksum::checksum_crc32c;
+pub use hardlink::same_link_volume;
 mod inspection;
 mod metadata;
 pub use acl_edit::PosixAcl;

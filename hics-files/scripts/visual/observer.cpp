@@ -60,6 +60,8 @@ static void walk(QQuickItem *i, QRectF viewport, QRectF surface,
                     {"width", i->width()},
                     {"height", i->height()},
                     {"focus", i->hasActiveFocus()}};
+    if (i->objectName() == "copyHardlinks")
+      row.insert("hardlinkAction", true);
     if ((input || control) && i->isEnabled() && !visible.isEmpty()) {
       // Read-only geometry probes for arbitrary product controls. Actual input
       // is restricted to existing isolated workflows with known outcomes.

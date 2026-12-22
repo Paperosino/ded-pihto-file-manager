@@ -116,6 +116,35 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Processed %1 · Links created %2 · Errors %3 · Warnings %4</source>
+            <extracomment>%1 processed, %2 linked, %3 errors, %4 warnings.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 · Ĺíńķš ĉŕéáţéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4···················</translation>
+        </message>
+        <message>
+            <source>Cancelled. Created links are kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺéđ. Ĉŕéáţéđ ĺíńķš áŕé ķéṕţ.···········</translation>
+        </message>
+        <message>
+            <source>Finished</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíńíšĥéđ··</translation>
+        </message>
+        <message>
+            <source>Creating hard links…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ ĥáŕđ ĺíńķš…·······</translation>
+        </message>
+        <message>
+            <source>Hard links</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķš···</translation>
+        </message>
+        <message>
+            <source>Only regular files on the same volume. Changes to file contents are shared by all names.</source>
+            <translation>Ĥíĉš Fíĺéš: Óńĺý ŕéĝúĺáŕ ƒíĺéš óń ţĥé šámé ṽóĺúmé. Ĉĥáńĝéš ţó ƒíĺé ĉóńţéńţš áŕé šĥáŕéđ ƀý áĺĺ ńáméš.······························</translation>
+        </message>
+        <message>
+            <source>Create hard links</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ĥáŕđ ĺíńķš·····</translation>
+        </message>
+        <message>
             <source>Total data size unknown</source>
             <translation>Ĥíĉš Fíĺéš: Ţóţáĺ đáţá šížé úńķńóŵń········</translation>
         </message>
@@ -4235,6 +4264,15 @@ Last observed location: %2
         <message>
             <source>Copied</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕíéđ··</translation>
+        </message>
+        <message>
+            <source>Hard link created</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķ ĉŕéáţéđ·····</translation>
+        </message>
+        <message>
+            <source>Hard link created as ⁨%1⁩</source>
+            <extracomment>%1 is the new file name selected to avoid a conflict.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķ ĉŕéáţéđ áš ⁨%1⁩········</translation>
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>

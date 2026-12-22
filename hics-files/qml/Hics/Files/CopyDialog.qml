@@ -8,7 +8,7 @@ Dialog {
     id: dialog
     objectName: "copyDialog"
     readonly property string accessibleName: title
-    title: movePending ? qsTr("Move") : linkMode ? qsTr("Link") : qsTr("Copy to folder")
+    title: report.hardlinks ? qsTr("Hard links") : movePending ? qsTr("Move") : linkMode ? qsTr("Link") : qsTr("Copy to folder")
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(720, parent ? parent.width - 32 : 720)
@@ -40,7 +40,7 @@ Dialog {
     readonly property bool pasteBusy: (copyPathPaste ? copyPathPaste.busy : false) || (copyTargetNamePaste ? copyTargetNamePaste.busy : false)
     readonly property bool pasteFailed: (copyPathPaste ? copyPathPaste.readError.length > 0 || copyPathPaste.pasteRejected : false)
         || (copyTargetNamePaste ? copyTargetNamePaste.readError.length > 0 || copyTargetNamePaste.pasteRejected : false)
-    readonly property bool canBrowse: choosingTarget && report.phase !== 6 && !frozenTarget
+    readonly property bool canBrowse: !report.hardlinks && choosingTarget && report.phase !== 6 && !frozenTarget
     readonly property bool choosingTarget: !job.busy && !destination.creatingDirectory && !creatingTarget
     readonly property var report: job.snapshot.length ? JSON.parse(job.snapshot) : ({checkedSources: 0, pauseStatus: "running", currentSpeedBps: null, currentEtaSeconds: null, currentStalled: false, currentBytes: "0", currentTotalBytes: null, currentStage: "preparing", requiredBytes: null, availableBytes: null, spaceWarning: "", phase: 0, total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, bytes: "0", current: "", error: "", rows: [], truncated: false})
     function sizeText(decimal) { return Format.dataSizeText(typeof decimal === "string" ? decimal : "") || qsTr("unknown") }
@@ -94,7 +94,7 @@ Dialog {
         refreshConflicts()
         return true
     }
-    readonly property var conflicts: job.conflictRows.length ? JSON.parse(job.conflictRows) : null
+    readonly property var conflicts: !report.hardlinks && job.conflictRows.length ? JSON.parse(job.conflictRows) : null
     readonly property int conflictsLeft: conflicts === null ? -1 : conflicts.filter(i => !job.busy || i >= report.processed).length
     readonly property string comparisonState: {
         if (!comparing || !pair) return "inactive"
@@ -105,7 +105,7 @@ Dialog {
     function refreshObservedFolder() {
         if (comparing && conflicts && pairIndex < conflicts.length)
             resumeSourceIndex = conflicts[pairIndex]
-        if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text)
+        if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text, canBrowse && report.phase === 0)
     }
     onConflictsChanged: {
         if (movePending && visible && conflicts) startButton.forceActiveFocus()
@@ -129,7 +129,7 @@ Dialog {
     function refreshConflicts() {
         resumeSourceIndex = -1
         if (pairIndex >= 0) showComparison(-1)
-        if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text)
+        if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text, canBrowse && report.phase === 0)
     }
     onVisibleChanged: Qt.callLater(refreshConflicts)
     onSourcesJsonChanged: Qt.callLater(refreshConflicts)
@@ -187,7 +187,7 @@ Dialog {
             Label { Layout.fillWidth: true; visible: dialog.report.phase === 0 && dialog.conflictsLeft <= 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             RowLayout {
                 Layout.fillWidth: true
-                visible: dialog.report.phase !== 6 && dialog.sourcesJson.length > 2
+                visible: !dialog.report.hardlinks && dialog.report.phase !== 6 && dialog.sourcesJson.length > 2
                 Label {
                     objectName: "copyConflictCount"
                     Layout.fillWidth: true
@@ -361,8 +361,27 @@ Dialog {
                     symbol: checked ? "check" : ""
                     checkable: true
                     enabled: dialog.choosingTarget && dialog.report.phase !== 6
-                    visible: !dialog.movePending && dialog.report.phase !== 6
+                    visible: !dialog.report.hardlinks && !dialog.movePending && dialog.report.phase !== 6
                     Accessible.description: qsTr("When names collide, add a number before the extension for every file in this job. Existing files are not modified.")
+                }
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: dialog.canBrowse && dialog.report.phase === 0
+                ToolbarButton {
+                    objectName: "copyHardlinks"
+                    text: qsTr("Create hard links")
+                    symbol: "link"
+                    enabled: job.hardlinkScanned === path.text && job.hardlinkReady && !destination.busy && !dialog.pasteBusy
+                    Accessible.description: hardlinkHint.text
+                    onClicked: job.startHardlinks(dialog.sourcesJson, path.text, keepBoth.checked)
+                }
+                Label {
+                    id: hardlinkHint
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    color: Theme.mOnSurfaceVariant
+                    text: qsTr("Only regular files on the same volume. Changes to file contents are shared by all names.")
                 }
             }
             ColumnLayout {
@@ -452,7 +471,7 @@ Dialog {
                 visible: dialog.report.phase > 0
                 id: phaseLabel
                 objectName: "copyPhaseLabel"
-                text: dialog.cancelling && job.busy ? qsTr("Cancelling…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Paused") : qsTr("Pausing… The current step is finishing.")) : ["", qsTr("Checking sources and destination…"), qsTr("Copying…"), (dialog.report.errors ?? dialog.report.failed) > 0 ? qsTr("Finished with errors") : qsTr("Copy finished"), qsTr("Cancelled. Completed copies are kept."), qsTr("Operations stopped"), qsTr("Waiting for confirmation")][dialog.report.phase]
+                text: dialog.cancelling && job.busy ? qsTr("Cancelling…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Paused") : qsTr("Pausing… The current step is finishing.")) : ["", qsTr("Checking sources and destination…"), dialog.report.hardlinks ? qsTr("Creating hard links…") : qsTr("Copying…"), (dialog.report.errors ?? dialog.report.failed) > 0 ? qsTr("Finished with errors") : dialog.report.hardlinks ? qsTr("Finished") : qsTr("Copy finished"), dialog.report.hardlinks ? qsTr("Cancelled. Created links are kept.") : qsTr("Cancelled. Completed copies are kept."), qsTr("Operations stopped"), qsTr("Waiting for confirmation")][dialog.report.phase]
                 color: (dialog.report.errors ?? dialog.report.failed) > 0 || dialog.report.phase === 5 ? Theme.error : Theme.mOnSurface
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
@@ -533,6 +552,9 @@ Dialog {
                 Layout.fillWidth: true
             }
             Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text:
+                dialog.report.hardlinks ?
+                //: %1 processed, %2 linked, %3 errors, %4 warnings.
+                qsTr("Processed %1 · Links created %2 · Errors %3 · Warnings %4").arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.errors ?? dialog.report.failed)).arg(Format.number(dialog.report.warnings)) :
                 //: %1 of %Ln processed, %2 copied, %3 errors, %4 warnings, %5 additional progress detail.
                 qsTr("Processed %1 of %Ln · Copied %2 · Errors %3 · Warnings %4 · %5", "", Number(dialog.report.total) || 0).arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.errors ?? dialog.report.failed)).arg(Format.number(dialog.report.warnings)).arg(dialog.sizeText(dialog.report.bytes)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             Label { objectName: "copySkipped"; Layout.fillWidth: true; visible: dialog.report.phase >= 2 && dialog.report.phase <= 5
@@ -673,7 +695,7 @@ Dialog {
             ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
             ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
             ToolbarButton { id: minimizeAction; objectName: "copyMinimize"; visible: job.busy; Layout.fillWidth: true; text: qsTr("Minimize"); symbol: "expand_more"; onClicked: dialog.close() }
-            ToolbarButton { id: startButton; Keys.onReturnPressed: if (dialog.defaultSkip && enabled) dialog.submit(); Keys.onEnterPressed: if (dialog.defaultSkip && enabled) dialog.submit(); objectName: "copyStart"; visible: !job.busy; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip || dialog.movePending ? qsTr("Skip") : dialog.linkMode ? qsTr("Link") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: dialog.submit() }
+            ToolbarButton { id: startButton; Keys.onReturnPressed: if (dialog.defaultSkip && enabled) dialog.submit(); Keys.onEnterPressed: if (dialog.defaultSkip && enabled) dialog.submit(); objectName: "copyStart"; visible: !job.busy && !dialog.report.hardlinks; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip || dialog.movePending ? qsTr("Skip") : dialog.linkMode ? qsTr("Link") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: dialog.submit() }
             ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Cancel") : qsTr("Close"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
         }
     }

@@ -678,6 +678,11 @@ def reviewed_frames(folder,cases):
                 and r["opacity"]>=.98 and min(r["visible"][2:])>0
                 and r.get("surface") and r["surface"][2:]==[320,320] for r in read(p))]
             require(files, "HOVER_PREVIEW: no visible cache-miss card")
+        if case in ("HARDLINK", "LINK_DIRECTORY", "LINK_VOLUME"):
+            expected = case == "HARDLINK"
+            files = [p for p in files if any(r.get("hardlinkAction") and r["enabled"] == expected
+                     and r["opacity"] >= .98 and min(r["visible"][2:]) > 0 for r in read(p))]
+            require(files, f"{case}: no visible hard link action with expected availability")
         if case == "HOVER_ACTIONS":
             files=[min(files,key=lambda p:p.stat().st_mtime_ns)]
         png=owner_frame(scene) if case=="OWNER" else max(files,key=lambda p:p.stat().st_mtime_ns).with_suffix(".png")

@@ -63,13 +63,7 @@ fn create_inner(
     }
     // Compare fresh observations, not the potentially weaker identities from the listing.
     // linkat remains authoritative when unique mount IDs are unavailable.
-    if actual.local_identity.is_some_and(|parent| {
-        (observed.device_major, observed.device_minor) != (parent.device_major, parent.device_minor)
-            || observed
-                .mount_id
-                .zip(parent.mount_id)
-                .is_some_and(|(source, target)| source != target)
-    }) {
+    if actual.local_identity.is_some_and(|parent| !same_link_volume(observed, parent)) {
         return Err(VfsError::from_io(std::io::Error::from_raw_os_error(libc::EXDEV), &to));
     }
     let sync_parent =
@@ -226,4 +220,10 @@ fn rejects_other_volume_before_link() -> crate::protected_tests::Test {
         assert_eq!(std::fs::read_dir(root.path())?.count(), 0);
         Ok(())
     })
+}
+
+/// Reject known cross-device and cross-mount pairs. The kernel still decides at linkat.
+pub fn same_link_volume(source: LocalIdentity, parent: LocalIdentity) -> bool {
+    (source.device_major, source.device_minor) == (parent.device_major, parent.device_minor)
+        && source.mount_id.zip(parent.mount_id).is_none_or(|(a, b)| a == b)
 }

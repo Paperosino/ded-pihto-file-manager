@@ -116,6 +116,35 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Processed %1 · Links created %2 · Errors %3 · Warnings %4</source>
+            <extracomment>%1 processed, %2 linked, %3 errors, %4 warnings.</extracomment>
+            <translation>Processed %1 · Links created %2 · Errors %3 · Warnings %4</translation>
+        </message>
+        <message>
+            <source>Cancelled. Created links are kept.</source>
+            <translation>Cancelled. Created links are kept.</translation>
+        </message>
+        <message>
+            <source>Finished</source>
+            <translation>Finished</translation>
+        </message>
+        <message>
+            <source>Creating hard links…</source>
+            <translation>Creating hard links…</translation>
+        </message>
+        <message>
+            <source>Hard links</source>
+            <translation>Hard links</translation>
+        </message>
+        <message>
+            <source>Only regular files on the same volume. Changes to file contents are shared by all names.</source>
+            <translation>Only regular files on the same volume. Changes to file contents are shared by all names.</translation>
+        </message>
+        <message>
+            <source>Create hard links</source>
+            <translation>Create hard links</translation>
+        </message>
+        <message>
             <source>Total data size unknown</source>
             <translation>Total data size unknown</translation>
         </message>
@@ -4203,6 +4232,15 @@ Last observed location: %2
         <message>
             <source>Copied</source>
             <translation>Copied</translation>
+        </message>
+        <message>
+            <source>Hard link created</source>
+            <translation>Hard link created</translation>
+        </message>
+        <message>
+            <source>Hard link created as ⁨%1⁩</source>
+            <extracomment>%1 is the new file name selected to avoid a conflict.</extracomment>
+            <translation>Hard link created as ⁨%1⁩</translation>
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>

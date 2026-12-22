@@ -116,6 +116,35 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Processed %1 · Links created %2 · Errors %3 · Warnings %4</source>
+            <extracomment>%1 processed, %2 linked, %3 errors, %4 warnings.</extracomment>
+            <translation>Обработано %1 · Создано ссылок %2 · Ошибок %3 · Предупреждений %4</translation>
+        </message>
+        <message>
+            <source>Cancelled. Created links are kept.</source>
+            <translation>Отменено. Созданные ссылки сохранены.</translation>
+        </message>
+        <message>
+            <source>Finished</source>
+            <translation>Завершено</translation>
+        </message>
+        <message>
+            <source>Creating hard links…</source>
+            <translation>Создание жёстких ссылок…</translation>
+        </message>
+        <message>
+            <source>Hard links</source>
+            <translation>Жёсткие ссылки</translation>
+        </message>
+        <message>
+            <source>Only regular files on the same volume. Changes to file contents are shared by all names.</source>
+            <translation>Только для обычных файлов на одном томе. Изменения содержимого будут видны под всеми именами.</translation>
+        </message>
+        <message>
+            <source>Create hard links</source>
+            <translation>Создать жёсткие ссылки</translation>
+        </message>
+        <message>
             <source>Total data size unknown</source>
             <translation>Общий объём данных неизвестен</translation>
         </message>
@@ -4235,6 +4264,15 @@ Last observed location: %2
         <message>
             <source>Copied</source>
             <translation>Скопировано</translation>
+        </message>
+        <message>
+            <source>Hard link created</source>
+            <translation>Жёсткая ссылка создана</translation>
+        </message>
+        <message>
+            <source>Hard link created as ⁨%1⁩</source>
+            <extracomment>%1 is the new file name selected to avoid a conflict.</extracomment>
+            <translation>Жёсткая ссылка создана под именем ⁨%1⁩</translation>
         </message>
         <message>
             <source>Copied as ⁨%1⁩</source>
