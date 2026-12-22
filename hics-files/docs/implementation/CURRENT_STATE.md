@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## 22 декабря 2026 · Продолжение после DSH
+
+[ShowItems](sessions/20261221T225711Z.md) — 1549 met, 31 partial, 298 unassessed. Удалённые объекты выделяются в каталоге родителя. Вручную просмотрены состояния FTP в обычном и узком окне. Повторно проверены пять ранее выпущенных DSH протоколов. Исторические записи ниже отражают промежуточные проверки и не заменяют реестр.
+
 ## Текущее состояние, 22 декабря 2026 (INT-100 audit correction)
 
 [INT-100](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. `script:suspend` now passes with a longer deterministic fixture, but audit-thumb-19 requires pause of all background work and a real checkpoint barrier before physical sleep; protocol removed and status returned to partial.

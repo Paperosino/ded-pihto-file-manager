@@ -1140,15 +1140,26 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 240,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "docs/implementation/audits/criteria/REQ-API-041.json",
-        "crates/hics-fm-qt/src/file_manager.rs; qml/Hics/Files/DesktopRouter.qml"
+        "crates/hics-fm-qt/src/file_manager.rs",
+        "qml/Hics/Files/DesktopRouter.qml",
+        "qml/Hics/Files/StorageDialog.qml",
+        "crates/hics-fm-storage/src/lib.rs",
+        "scripts/manager_fixture.py",
+        "scripts/manager_remote_fixture.py",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc",
+        "docs/implementation/FILE_MANAGER.md"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-API-041.json"
-      ],
-      "remaining": "audit-thumb-34 fail: remote file item URI is sent to StorageDialog as directory-only (native endpoint appends slash; GVfs rejects non-directory), so backend item is never opened/selected; remote selection and stale remote listing across queued addresses not proven."
+        "docs/implementation/audits/criteria/REQ-API-041.json",
+        "gui:FILE_MANAGER",
+        "gui:FILE_MANAGER_NARROW",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
+        "rust:hics-fm-storage:tests::show_items_dispatches_parent_to_gvfs_mount_boundary",
+        "rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris",
+        "rust:hics-fm-storage:tests::cloud_routes_only_to_gvfs"
+      ]
     },
     {
       "id": "REQ-API-042",

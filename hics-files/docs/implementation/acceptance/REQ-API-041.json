@@ -1,0 +1,149 @@
+{
+  "id": "REQ-API-041",
+  "schema": 2,
+  "sources": "5a68a606169db57dada169ea3c2314664cdf4fde3237333e94b014c130bdc1c3",
+  "requirement": "df842d85d7898091b5b4529c5e767ff4841d34c852ddee3bbae824fe4fa8b830",
+  "matrix": "561e44056ef16cbd302e26b81c759d28b3f11ac12a2776e638aff3c3a4a32817",
+  "spec": "8e7348dc469970bee171309ad65d2e901a416f6b692f8cfa4d11d19b48fe7367",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d80f0293557756020669659b1e813c7259182d01",
+  "binary": "1b893b4cc6b35609499fb2fc5d637cb00ace000596355f12d8cfecbcc3ebb662",
+  "cli": "717af20ff5fd35ea2034491a9b83c8109c04f9605d9c53ae0f9de3723deab738",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7a6c5e683812c6c5f3d2d7d6340dcda08dfbcd34361b31ae44b98b43c3fb02c1"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "068de8a488a4b90852addab8a1f019b860b0a6be65c96906da7b56ca41148548",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6d4e9cb1b4536d84ff5aeb73807a20092c19fcc946bd5c029d457438ce9d7d58",
+      "cacheKey": "2dda2fac833a42905642fd0d877e6a99d67470aaa468db660892681aa8b82566",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b550f72e95b0a314b938b9bf4a16ab0144ffea7253c8b79ca3465aa9e971300e",
+      "cacheKey": "7e8f486ce7c9e4802df682c78ce9c463222b585f87fa88bb29804439597fb505",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0092d2c199033cae36c38adec7130d8be22021122e8f67d5fec9aef8862b1161",
+      "cacheKey": "fd3a1d749a9930d40130e4a51b107408591708f8547f9ba16cd12da44b13e54b",
+      "reused": true
+    },
+    "rust:hics-fm-qt:file_manager::tests::bounded_dispatch": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ce24538c4f94cffed006bcac6a8d68b4fc34fe94d9c671e2ec59c9d2cb61835f",
+      "cacheKey": "931a285b5712688a8d2063b6c497a515907e7225377e57997e239f53597a130e",
+      "reused": true
+    },
+    "rust:hics-fm-storage:tests::cloud_routes_only_to_gvfs": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7241340972c31988c897aa052abc9426d57a66f87fb66a06aed468f01199e063",
+      "cacheKey": "d3d4f20c92f0cdf064a2f0930802ecaa24ac561f762bc76b1ef030493de03999",
+      "reused": true
+    },
+    "rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f09428360692d4a4eb5e503a8d587237b1144583efd9ddf510f8129657847e92",
+      "cacheKey": "f683612f66c09577e406ee7884d5f3e457690e0a1847e1dbb55dcf5de9fb4618",
+      "reused": true
+    },
+    "rust:hics-fm-storage:tests::show_items_dispatches_parent_to_gvfs_mount_boundary": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "36a9578d3569128dc17f809e8f57b4694eda5e7c5fc560471bc93118cf746d7b",
+      "cacheKey": "b16caf2f4cda7adb10344d74e81434cd1443d3cad5d3e93d5f29ac7ffc997dea",
+      "reused": true
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "f5901e9ec6ae8eb26a7dfa5a51f23e058afa882423e5f91a27d0ca0b7e899c82",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "d177fc44151548be0795fab31cf93707402ff4b32e1fa00283dd6679b0513f84",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d547a7ee4a90ed8320650994eb3756e5bb27106bbb3f91afee0d62d78d8e5d03",
+      "cacheKey": "a2d7889406ea55e8ff5b5868ffa6f1077e5c0e04b0bca0b0c5fc634ae414eb20",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "dad212d978600c7b53197f0c33b418666021782a2a6fcf5e4a5c378212d9b3e3",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "9f286c3cb956c8b05db0dc60dc4e8a568a98565db821d050b9223d67df2fd85b",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cb4fcfb463d00ca2f42ace3ef5901954a2ab4ca9c497b54ec4d4b5f0146660fd"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0b37e3cc6ce263a129971253db6c3a2610f78ab3d9594726c35001ffc76f085a"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6c9086c2dcc41b00e3eb384e5a2f56dae97ae408f5a32e9b5c6b92a8f0aa8c27"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "99d3e7f90f5ec9a9e83d55c1c60310ea36ab1d0c742d2c21fb79889730b18e5f"
+    }
+  },
+  "frames": {
+    "FILE_MANAGER": {
+      "path": "FILE_MANAGER/frames/3599572-44.png",
+      "png": "c52bd4f8f7f43051e3d1df19a6f7009b1f780a0e336b650e987e9538c96c297d",
+      "observation": "Поверх bundle.zip выделены a b.txt и z+2.txt, между ними нейтральная строка a.txt. Рамка только у первого имени."
+    },
+    "FILE_MANAGER_NARROW": {
+      "path": "FILE_MANAGER_NARROW/frames/3599921-43.png",
+      "png": "b9f7075e56906a4800407ba07ab9b13627c52b654a146115c815f7e8baee206a",
+      "observation": "При 640×480 видны подсказка выбора локальной папки и три строки со стрелками. Первое и третье имена выделены, кнопок скачивания в архив нет."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3600413-6.png",
+      "png": "2d6d84db507ed8904e9745b91b8f8b0d05910ac272480d8e98658b0ffc05f13d",
+      "observation": "В сетке рамка file2.txt охватывает подписи и значок, карточки соседей не затронуты. Видна подсказка размера 32 px."
+    }
+  }
+}

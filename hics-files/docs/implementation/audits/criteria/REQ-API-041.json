@@ -2,34 +2,59 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "5a4dd645 (audited; audit-thumb-34 fail)",
-  "review": "audit-thumb-34 fail: remote ShowItems file items cannot open/select in directory-only backend; broad runtime evidence missing.",
+  "build": "8b06b1ed5d66c573c2eab51972012c874e2c3632",
+  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
-      "expected": "Выделить запрошенные строки в окне",
-      "observed": "Проверены два имени в одном каталоге и второе расположение на отдельной вкладке",
+      "expected": "Выделить имена в текущей и другой папке",
+      "observed": "Два локальных файла проверяются по URI и при переходе на другую вкладку на изолированной шине.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "gui:FILE_MANAGER_NARROW"
+      ],
+      "route": "FileManager1.ShowItems → DesktopRouter → каталог, архив или StorageDialog",
+      "check": "gui:FILE_MANAGER + gui:FILE_MANAGER_NARROW"
+    },
+    {
+      "condition": "Адреса других схем передаются в соответствующий бэкенд, а не отклоняются как file-only",
+      "expected": "Передать поддерживаемые схемы диспетчеру и проверить выбор backend",
+      "observed": "Проверены 16 схем в очереди Endpoint, адреса DAV, NFS, устройств и облаков до границы монтирования GVfs, включая bracket URI и ошибочные адреса. Реальные облачные аккаунты не использовались.",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
+        "rust:hics-fm-storage:tests::show_items_dispatches_parent_to_gvfs_mount_boundary",
+        "rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris",
+        "rust:hics-fm-storage:tests::cloud_routes_only_to_gvfs"
+      ],
+      "route": "FileManager1.ShowItems → DesktopRouter → каталог, архив или StorageDialog",
+      "check": "gui:FILE_MANAGER + rust:hics-fm-qt:file_manager::tests::bounded_dispatch + rust:hics-fm-storage:tests::show_items_dispatches_parent_to_gvfs_mount_boundary + rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris + rust:hics-fm-storage:tests::cloud_routes_only_to_gvfs"
+    },
+    {
+      "condition": "Член архива и смешанный запрос",
+      "expected": "Сопоставить archive URI и сохранить локальное выделение при открытии сетевого окна",
+      "observed": "Проверены member.txt в архиве и одновременная передача file и sftp.",
       "verdict": "PASS",
       "probes": [
         "gui:FILE_MANAGER"
       ],
-      "route": "FileManager1.ShowItems → DesktopRouter",
+      "route": "FileManager1.ShowItems → DesktopRouter → каталог, архив или StorageDialog",
       "check": "gui:FILE_MANAGER"
     },
     {
-      "condition": "Адреса других схем передаются в соответствующий бэкенд, а не отклоняются как file-only",
-      "verdict": "FAIL",
-      "expected": "archive, dav/device/cloud URI получают backend-маршрут, а не file-only ошибку",
-      "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
-      "check": "cargo test -p hics-fm-storage --lib remote_admission_host_accepts_bracketed_device_uris; cargo test -p hics-fm-qt --lib file_manager::tests::bounded_dispatch; gui:FILE_MANAGER",
-      "observed": "final-listing-only remoteOpened; queued auth cleared; remoteFailed scoped; cloud case-insensitive; bracket devices accepted by address and admission; probes bounded_dispatch + storage admission + GUI.",
+      "condition": "Удалённый файл через каталог родителя",
+      "expected": "Открыть родителя и выделить запрошенные строки, уметь перейти между группами",
+      "observed": "Локальный FTP принял CWD только каталогов. Проверены видимые подписи a b.txt и z+2.txt, Accessible.selected, три группы без старых выделений, пропущенное имя, отказ первой папки и ShowFolders без выделения.",
+      "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-storage:tests::remote_admission_host_accepts_bracketed_device_uris",
-        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
-        "gui:FILE_MANAGER"
+        "gui:FILE_MANAGER",
+        "gui:FILE_MANAGER_NARROW"
       ],
-      "reason": "audit-thumb-34: remote file item opens directory-only backend and never selects item; stale remote listing risk; broad evidence missing."
+      "route": "FileManager1.ShowItems → DesktopRouter → каталог, архив или StorageDialog",
+      "check": "gui:FILE_MANAGER + gui:FILE_MANAGER_NARROW"
     }
   ],
-  "criteria_change": "Критерий 2 восстановлен в широкой формулировке «Адреса других схем передаются в соответствующий бэкенд, а не отклоняются как file-only» после audit-thumb-31: archive-only сужение исключено; проверяются archive, dav, device и cloud схемы."
+  "criteria_change": "По docs/spec/24-api-for-hics.md:240 сохранены оба исходных критерия audit-thumb-34. Выделены самостоятельные пробы для архивов, смешанного запроса и удалённых файлов через реальную очередь."
 }
