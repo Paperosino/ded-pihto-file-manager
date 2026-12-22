@@ -154,3 +154,23 @@ fn non_utf8_selection_round_trips() -> Result<()> {
     assert_eq!(durable::previous_root(cache.path(), false)?, raw);
     Ok(())
 }
+
+#[test]
+fn stamps_use_pinned_parent_and_reject_redirects() -> Result<()> {
+    let (_dir, root) = tree()?;
+    let scope = Scope::exact(&root)?;
+    let folder = root.join("folder");
+    fs::create_dir(&folder)?;
+    let p = folder.join("leaf");
+    fs::write(&p, b"first")?;
+    let mut reader = StampReader::new(&scope);
+    let original = stamp(&fs::symlink_metadata(&p)?);
+    assert_eq!(reader.read(&p)?, (original, false));
+    fs::rename(&folder, root.join("moved"))?;
+    symlink("moved", &folder)?;
+    assert_eq!(reader.read(&p)?, (original, false));
+    assert!(StampReader::new(&scope).read(&p).is_err(), "followed redirected parent");
+    assert!(reader.read(&root.join("../sibling")).is_err(), "escaped via parent");
+    assert_eq!(reader.read(&folder)?, (stamp(&fs::symlink_metadata(&folder)?), false));
+    Ok(())
+}

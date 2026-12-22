@@ -550,19 +550,20 @@ fn refresh(
         }
         scope.metadata(Path::new(std::ffi::OsStr::from_bytes(raw)))?;
     }
+    let mut reader = scope::StampReader::new(&scope);
     let mut dirty = std::collections::BTreeSet::new();
     for (raw, old) in &record.stamps {
         if cancel() {
             return Err("cancelled".into());
         }
         let path = Path::new(std::ffi::OsStr::from_bytes(raw));
-        let current = scope.metadata(path);
+        let current = reader.read(path);
         if let Err(e) = &current {
             recovery::check(e)?;
         }
         // Old ext4 inodes only have whole-second ctime. An unlink and
         // immediate reuse can leave the entire parent stamp unchanged.
-        if current.as_ref().is_ok_and(|m| stamp(m) == *old && m.ctime_nsec() != 0) {
+        if current.as_ref().is_ok_and(|(now, _)| now == old && now.4 != 0) {
             continue;
         }
         if record.cursor.is_some()
@@ -572,8 +573,8 @@ fn refresh(
             return Err("policy or checkpoint changed".into());
         }
         if record.dirs.contains(raw) {
-            let meta = current?;
-            if !meta.is_dir() || (meta.dev(), meta.ino()) != (old.0, old.1) {
+            let (meta, is_dir) = current?;
+            if !is_dir || (meta.0, meta.1) != (old.0, old.1) {
                 return Err("directory removed".into());
             }
             dirty.insert(path.to_owned());
@@ -793,12 +794,13 @@ impl Changes {
         }
         scope.verify()?;
         // Close the gap between snapshot publication and watcher installation.
+        let mut reader = scope::StampReader::new(&scope);
         for (raw, expected) in record.stamps {
             if cancel() {
                 return Err("cancelled".into());
             }
             let path = Path::new(std::ffi::OsStr::from_bytes(&raw));
-            if !scope.metadata(path).is_ok_and(|m| stamp(&m) == expected) {
+            if !reader.read(path).is_ok_and(|(now, _)| now == expected) {
                 recovery::pending(&gap_slot)?;
                 if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = tx.try_send(()) {
                     return Err("subscription closed".into());

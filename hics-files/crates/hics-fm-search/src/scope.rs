@@ -101,3 +101,64 @@ impl Scope {
 
 #[cfg(test)]
 mod tests;
+
+/// Resolve a parent once for adjacent entries. statx sees only a single leaf,
+/// never an unchecked path containing intermediate links.
+pub(super) struct StampReader<'a> {
+    scope: &'a Scope,
+    parent: Option<(PathBuf, fs::File)>,
+}
+
+impl<'a> StampReader<'a> {
+    pub fn new(scope: &'a Scope) -> Self {
+        Self { scope, parent: None }
+    }
+    pub fn read(&mut self, path: &Path) -> std::io::Result<(Stamp, bool)> {
+        use std::io::ErrorKind::InvalidInput;
+        if path == self.scope.path {
+            return Ok((stamp(&self.scope.file.metadata()?), true));
+        }
+        let relative = path.strip_prefix(&self.scope.path).map_err(|_| InvalidInput)?;
+        let name = relative.file_name().ok_or(InvalidInput)?;
+        let parent = relative.parent().ok_or(InvalidInput)?;
+        let dir = if parent.as_os_str().is_empty() {
+            &self.scope.file
+        } else {
+            if self.parent.as_ref().is_none_or(|(p, _)| p != parent) {
+                let fd = resolve(|| {
+                    openat2(
+                        &self.scope.file,
+                        parent,
+                        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+                        Mode::empty(),
+                        ResolveFlags::BENEATH
+                            | ResolveFlags::NO_MAGICLINKS
+                            | ResolveFlags::NO_SYMLINKS
+                            | ResolveFlags::NO_XDEV,
+                    )
+                })?;
+                self.parent = Some((parent.to_owned(), fd.into()));
+            }
+            &self.parent.as_ref().ok_or(InvalidInput)?.1
+        };
+        let mask =
+            MOUNT_MASK | libc::STATX_TYPE | libc::STATX_INO | libc::STATX_SIZE | libc::STATX_CTIME;
+        let info = statx(
+            dir,
+            name,
+            AtFlags::SYMLINK_NOFOLLOW | AtFlags::NO_AUTOMOUNT,
+            StatxFlags::from_bits_retain(mask),
+        )?;
+        if info.stx_mask & mask != mask || info.stx_mnt_id != self.scope.mount {
+            return Err(std::io::Error::from_raw_os_error(libc::EXDEV));
+        }
+        let current = (
+            rustix::fs::makedev(info.stx_dev_major, info.stx_dev_minor),
+            info.stx_ino,
+            info.stx_size,
+            info.stx_ctime.tv_sec,
+            i64::from(info.stx_ctime.tv_nsec),
+        );
+        Ok((current, u32::from(info.stx_mode) & libc::S_IFMT == libc::S_IFDIR))
+    }
+}
