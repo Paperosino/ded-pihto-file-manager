@@ -1140,15 +1140,15 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 240,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json",
         "crates/hics-fm-qt/src/file_manager.rs; qml/Hics/Files/DesktopRouter.qml"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-API-041.json"
-      ],
-      "remaining": "Combined archive frame before mixed probe + mixed local/remote + auto-connect/MTP code implemented; acceptance completed but independent audit on exact combined SHA still required; no audit pass yet."
+        "docs/implementation/audits/criteria/REQ-API-041.json",
+        "docs/implementation/acceptance/REQ-API-041.json"
+      ]
     },
     {
       "id": "REQ-API-042",

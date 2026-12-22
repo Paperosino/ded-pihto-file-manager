@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "3b8834c8 (acceptance passed; audit pending)",
+  "build": "4ca71892 (combined archive frame before mixed, mixed local+remote, remote auto-connect/MTP, storage close)",
   "review": "API-041 partial pending independent audit on exact combined SHA.",
   "criteria": [
     {
@@ -22,7 +22,7 @@
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: combined archive frame before mixed; mixed local+remote selects local and opens StorageDialog; remote MTP/auto-connect",
+      "observed": "PASS: archive combined frame before mixed; mixed local+remote selects local and opens StorageDialog; remote MTP/auto-connect; desktopRows",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER",
