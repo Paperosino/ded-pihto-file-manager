@@ -200,9 +200,11 @@ Dialog {
     function showAddress(view, uri) {
         showFor(view)
         address.text = uri
-        Qt.callLater(function() {
-            if (dialog.visible && address.text.trim() === uri && !service.busy) dialog.connectServer()
-        })
+        if (/^[a-z0-9]+:\/\/[^/]*@/.test(uri.trim())) {
+            Qt.callLater(function() {
+                if (dialog.visible && address.text.trim() === uri && !service.busy) dialog.connectServer()
+            })
+        }
     }
     function visitRemote(index) {
         if (!offline) { service.visit(index); return }
