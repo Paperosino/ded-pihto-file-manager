@@ -664,6 +664,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "flushThumbnailBatch"]
         fn flush_thumbnail_batch(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "setThumbnailPaused"]
+        fn set_thumbnail_paused(self: Pin<&mut FolderModel>, paused: bool);
         #[qsignal]
         #[cxx_name = "leavingDirectory"]
         fn leaving_directory(self: Pin<&mut FolderModel>);

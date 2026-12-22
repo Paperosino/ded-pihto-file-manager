@@ -228,6 +228,7 @@ ApplicationWindow {
         function onSuspending() {
             if (searchDialog.systemSleeping) return
             searchDialog.suspendIdle()
+            primaryFolder.setThumbnailPaused(true)
             const job = copyDialog.reportJob
             window.sleepPausedCopy = job.busy && !job.pauseRequested && [1,2].includes(copyDialog.report.phase)
             if (window.sleepPausedCopy) job.requestPause(true)
@@ -235,6 +236,7 @@ ApplicationWindow {
         }
         function onResumed() {
             searchDialog.resumeIdle()
+            primaryFolder.setThumbnailPaused(false)
             const job = copyDialog.reportJob
             if (window.sleepPausedCopy && job.busy && job.pauseRequested) job.requestPause(false)
             window.sleepPausedCopy = false

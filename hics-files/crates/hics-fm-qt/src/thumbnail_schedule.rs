@@ -4,7 +4,7 @@ use super::{CancellationToken, Duration, Instant};
 use std::collections::VecDeque;
 use std::sync::{
     LazyLock, Mutex,
-    atomic::{AtomicUsize, Ordering},
+    atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 use tokio::sync::Notify;
 
@@ -64,6 +64,11 @@ impl Queue {
     }
 }
 
+static PAUSED: AtomicBool = AtomicBool::new(false);
+pub(super) fn set_paused(paused: bool) {
+    PAUSED.store(paused, Ordering::Release);
+    WAKE.notify_waiters();
+}
 static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Mutex::default);
 static WAKE: Notify = Notify::const_new();
 static CPUS: LazyLock<usize> =
@@ -113,6 +118,14 @@ pub(super) async fn acquire(
         }
         if Instant::now() >= deadline {
             return Err("timeout");
+        }
+        if PAUSED.load(Ordering::Acquire) {
+            tokio::select! {
+                _=cancel.cancelled()=>return Err("cancelled"),
+                _=tokio::time::sleep_until(deadline.into())=>return Err("timeout"),
+                ()=wake=>{}
+            }
+            continue;
         }
         if QUEUE.lock().map_err(|_| "worker_failed")?.take(id, *CPUS) {
             ticket.active = true;

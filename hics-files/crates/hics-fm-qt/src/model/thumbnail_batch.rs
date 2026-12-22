@@ -10,6 +10,10 @@ pub(crate) fn note_thumbnail_ready() {
 }
 
 impl qobject::FolderModel {
+    pub fn set_thumbnail_paused(self: Pin<&mut Self>, paused: bool) {
+        crate::preview::set_thumbnail_paused(paused);
+    }
+
     /// One coalesced model notification per rendered frame (REQ-THM-029).
     pub fn flush_thumbnail_batch(self: Pin<&mut Self>) {
         if THUMBNAIL_BATCH_PENDING.swap(false, std::sync::atomic::Ordering::AcqRel) {

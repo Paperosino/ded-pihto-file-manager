@@ -58,6 +58,9 @@ mod schedule;
 mod thumbnail_jobs;
 #[path = "thumbnail_runtime.rs"]
 mod thumbnail_runtime;
+pub(crate) fn set_thumbnail_paused(paused: bool) {
+    schedule::set_paused(paused);
+}
 use std::{
     fs::{File, OpenOptions},
     io::{self, Read},
