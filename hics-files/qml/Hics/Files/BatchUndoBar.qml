@@ -12,6 +12,9 @@ Rectangle {
     required property bool blocked
     required property Item returnFocusItem
     property bool offered: false
+    // Closing the dialog clears its report. Keep the confirmed outcome until
+    // the next operation, independently of whether Redo is supported.
+    property bool undone: false
     property bool awaitingUndo: false
     property bool stopping: false
     property bool redoing: false
@@ -64,12 +67,14 @@ Rectangle {
     // The dialog clears its preview on close but leaves the undo receipt intact.
     onOutcomeChanged: {
         if (outcome === "applied") {
+            undone = false
             failure = ""
             offered = true
             lifetime.restart()
             if (paused) lifetime.pause()
             if (renameModel.canUndo) completionNotice()
         } else if (outcome === "undone") {
+            undone = true
             offered = true
             lifetime.restart()
             if (paused) lifetime.pause()
@@ -79,6 +84,7 @@ Rectangle {
         target: bar.renameModel
         function onMoveUndoChanged() {
             if (bar.renameModel.moveUndo && !bar.awaitingUndo) {
+                bar.undone = false
                 bar.failure = ""
                 bar.offered = true
                 lifetime.restart()
@@ -128,7 +134,7 @@ Rectangle {
                 id: message
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
-                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.renameModel.canRedo && !bar.renameModel.canUndo ? qsTr("Changes undone.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
+                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (bar.renameModel.canRedo && !bar.renameModel.canUndo) ? qsTr("Changes undone.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: bar.failure.length ? Theme.onErrorContainer : Theme.inverseOnSurface

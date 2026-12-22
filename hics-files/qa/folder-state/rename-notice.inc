@@ -64,6 +64,11 @@ if (mode.startsWith("rename-")) {
         check(dialog->property("visible").toBool()==(blocked || retired));
         check(foreign->property("visible").toBool()==blocked);
         check(path==home+(away && undo ? "/B" : "/A"));
+        if (undo) {
+            auto *message = visibleItem(w->contentItem(), "batchUndoMessage");
+            if (!message) return;
+            check(message->property("text").toString() == QStringLiteral("Изменения отменены."));
+        }
         frame("result");
         qApp->quit();
         return;

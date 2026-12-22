@@ -152,6 +152,8 @@ try:
     env = base | {'HICS_FM_TEST_FLOW': a.flow, 'HICS_FM_TEST_BATCH_KEY_UNDO': str(int(a.key_undo)), 'HOME': str(home), 'XDG_CONFIG_HOME': str(private['config']),
         'XDG_DATA_HOME': str(private['data']), 'XDG_STATE_HOME': str(private['state']),
         'XDG_CACHE_HOME': str(private['cache']), 'XDG_RUNTIME_DIR': str(private['run']), 'TMPDIR': str(scratch),
+        # Keep the driver cache outside the tree compared by the raw-byte oracle.
+        'CUDA_CACHE_PATH': str(private['cache']),
         'DBUS_SESSION_BUS_ADDRESS': 'unix:path=' + str(case / 'absent-session-bus'),
         'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=' + str(case / 'absent-system-bus'),
         'QT_QPA_PLATFORM': 'offscreen', 'QT_QUICK_BACKEND': 'software', 'QT_FORCE_STDERR_LOGGING': '1',

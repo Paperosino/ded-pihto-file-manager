@@ -51,6 +51,11 @@ if (mode.startsWith("move-") || mode.startsWith("cut-")) {
         if (!QFile::exists(dir+"/consumed") || batch->property("busy").toBool()) return;
         if (undo && !QFile::exists(home+"/A/first")) return;
         if (path != home+(undo ? "/B" : "/C")) return;
+        if (undo) {
+            auto *message = visibleItem(w->contentItem(), "batchUndoMessage");
+            if (!message) return;
+            check(message->property("text").toString() == QStringLiteral("Изменения отменены."));
+        }
         frame("result");
         qApp->quit();
         return;
