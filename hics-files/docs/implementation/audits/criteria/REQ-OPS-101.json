@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-101",
+  "spec": "| REQ-OPS-101 | Диалог MUST предлагать «применить ко всем» и MUST показывать, сколько конфликтов осталось. | MUST |",
+  "criteria": [
+    {
+      "condition": "Счётчик оставшихся конфликтов",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Показать количество после пересчёта",
+      "observed": "В диалоге перед второй операцией два конфликта",
+      "check": "gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "gui:CONFLICT_DECISIONS"
+      ]
+    },
+    {
+      "condition": "Общее решение для всей пачки",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Применить нумерацию ко всем конфликтам с возможностью исключений",
+      "observed": "Проверены повторная копия и 100 коллизий с 50 исключениями",
+      "check": "gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
+      ]
+    }
+  ],
+  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-103",
+  "spec": "| REQ-OPS-103 | Конфликт типа «файл против каталога» MUST NOT разрешаться перезаписью по умолчанию. | MUST |",
+  "criteria": [
+    {
+      "condition": "Разные типы объектов",
+      "route": "run_batch → copy_named",
+      "expected": "При конфликте файла с каталогом сохранить каталог",
+      "observed": "Проверено содержимое дочерней записи после пропуска конфликта",
+      "check": "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory"
+      ]
+    }
+  ],
+  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
+}

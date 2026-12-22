@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-104",
+  "spec": "| REQ-OPS-104 | Разрешение конфликта MUST быть отменяемым до применения (превью результата). | SHOULD |",
+  "criteria": [
+    {
+      "condition": "Отмена выбора до публикации",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Изменить решение, увидеть предложенное имя и вернуться к пропуску",
+      "observed": "Клик меняет решение пары, пробел возвращает пустой набор исключений",
+      "check": "gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both"
+      ]
+    }
+  ],
+  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
+}

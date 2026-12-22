@@ -15391,10 +15391,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "CopyDialog.qml and copy_conflicts.rs compare both URIs, kinds, times, sizes and sandboxed previews. Keep-both candidate is advisory until submission."
+        "CopyDialog.qml and copy_conflicts.rs compare both URIs, kinds, times, sizes and sandboxed previews. Keep-both candidate is advisory until submission.",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
-        "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision."
+        "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision.",
+        "docs/implementation/audits/criteria/REQ-OPS-100.json",
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links"
       ]
     },
     {
@@ -15405,11 +15411,17 @@
       "status": "met",
       "implementation_evidence": [
         "CopyDialog offers keep-both for all clashes. copy_conflicts probes without following links, counts duplicate basenames and excludes processed indices. Publication still guards collisions.",
-        "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
+        "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md.",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
         "COPY_JOB with COPY_RENAME and TEST_CONFLICTS checks two repeated conflicts and the resulting renamed outputs. Raw-byte/dangling-link unit test. See docs/implementation/COPY_DETAILS_ACCEPTANCE.md.",
-        "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
+        "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance.",
+        "docs/implementation/audits/criteria/REQ-OPS-101.json",
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
       ]
     },
     {
@@ -15420,11 +15432,17 @@
       "status": "met",
       "implementation_evidence": [
         "Keep both inserts a numeric suffix before the extension and retries occupied candidates.",
-        "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
+        "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md.",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
         "COPY_RENAME checks file10 (2).txt and file2 (3).txt with an existing directory occupying candidate two. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
-        "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
+        "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance.",
+        "docs/implementation/audits/criteria/REQ-OPS-102.json",
+        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        "gui:CONFLICT_DECISIONS"
       ]
     },
     {
@@ -15436,12 +15454,17 @@
       "implementation_evidence": [
         "The default conflict path does not replace directories with files. Keep both skips occupied names regardless of type.",
         "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-        "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md."
+        "[Historical] CopyJob RenameAll/keep-both policy + EntryName::numbered: raw stem (n).last-extension, leading-dot handling, reported f_namemax/fallback budget, UTF-8 boundary shortening, explicit impossible-budget failure. Async no-follow candidate probes followed by authoritative shared-engine no-clobber; only AlreadyExists retries, 10k bound, cancellation between probes. CopyDialog existing HICS Styled checkable button fixes policy per run and reports actual chosen display name. See COPY_UI.md.",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
         "keep_both_preserves_raw_names_and_occupied_symlink_and_directory and COPY_RENAME verify the existing directory survives. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
         "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-        "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance."
+        "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance.",
+        "docs/implementation/audits/criteria/REQ-OPS-103.json",
+        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory"
       ]
     },
     {
@@ -15451,10 +15474,16 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "CopyDialog.qml and copy_conflicts.rs compare both URIs, kinds, times, sizes and sandboxed previews. Keep-both candidate is advisory until submission."
+        "CopyDialog.qml and copy_conflicts.rs compare both URIs, kinds, times, sizes and sandboxed previews. Keep-both candidate is advisory until submission.",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
-        "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision."
+        "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision.",
+        "docs/implementation/audits/criteria/REQ-OPS-104.json",
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both"
       ]
     },
     {
@@ -15660,13 +15689,17 @@
         "crates/hics-fm-backend-local/src/copy.rs",
         "docs/implementation/COPY.md",
         "qml/Hics/Files/CopyDialog.qml",
-        "docs/implementation/JOURNAL.md"
+        "docs/implementation/JOURNAL.md",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-135.json",
-        "gui:COPY"
+        "gui:COPY",
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        "gui:CONFLICT_DECISIONS"
       ],
-      "remaining": "Для копирования недостаёт общей политики замены и слияния с восстановлением. Нужна проверка применения на 100 конфликтах."
+      "remaining": "Для копирования недостаёт общей политики замены и слияния с восстановлением."
     },
     {
       "id": "REQ-OPS-136",
@@ -22151,10 +22184,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "CopyDialog.qml conflictsLeft filters conflict positions by processed count and refreshes the count before copying."
+        "CopyDialog.qml conflictsLeft filters conflict positions by processed count and refreshes the count before copying.",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
-        "application.cpp COPY_JOB verifies the count before a second copy, with and without COPY_RENAME. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
+        "application.cpp COPY_JOB verifies the count before a second copy, with and without COPY_RENAME. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md.",
+        "docs/implementation/audits/criteria/REQ-SEL-972.json",
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
       ]
     },
     {

@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Решения по конфликтам](COPY_DECISIONS.md), 6fe3e924. 1558 met, 39 partial, 281 unassessed.
+
 [Явные жёсткие ссылки](EXPLICIT_HARDLINKS.md), d99a0118. 1558 met, 39 partial, 281 unassessed.
 
 [Защита объектов](PROTECTED_MUTATIONS.md), 0bc307e1. 1557 met, 40 partial, 281 unassessed.

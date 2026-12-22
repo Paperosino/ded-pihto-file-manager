@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-972",
+  "spec": "| REQ-SEL-972 | Диалог конфликта MUST показывать счётчик оставшихся конфликтов. | MUST |",
+  "criteria": [
+    {
+      "condition": "Число оставшихся конфликтов",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Для двух занятых имён показать два конфликта",
+      "observed": "Пересчёт выполнен после первой операции, до запуска второй. Проверены исходные индексы 100 конфликтов.",
+      "check": "gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
+      ]
+    }
+  ],
+  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
+}

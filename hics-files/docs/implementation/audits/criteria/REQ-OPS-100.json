@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-100",
+  "spec": "| REQ-OPS-100 | Диалог конфликта MUST показывать размер, дату и тип обоих файлов; при изображениях — миниатюры. | MUST |",
+  "criteria": [
+    {
+      "condition": "Два предпросмотра изображений",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Дождаться загрузки обеих миниатюр",
+      "observed": "Два изображения загружены и видны одновременно",
+      "check": "gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "gui:CONFLICT_DECISIONS"
+      ]
+    },
+    {
+      "condition": "Данные обеих сторон",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Размер, время изменения и тип каждого файла",
+      "observed": "Проверены обе записи сравнения, на карточках видны тип, размер и дата",
+      "check": "gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links"
+      ]
+    }
+  ],
+  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
+}
