@@ -31,6 +31,7 @@ Dialog {
     readonly property bool mountChallenge: service.mountPrompt !== 0
     readonly property bool mountUser: (service.mountPrompt & 5) !== 0
     readonly property bool mountSecret: (service.mountPrompt & 2) !== 0
+    onListingChanged: if (visible && listing && !listing.offline) markRemoteOpened()
     onMountChallengeChanged: {
         password.clear()
         if (mountChallenge) Qt.callLater(function() {
@@ -273,7 +274,6 @@ Dialog {
         implicitTls: implicitMode.visible && implicitMode.checked
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
-        onListingChanged: if (dialog.visible && listing && !listing.offline) dialog.markRemoteOpened()
         onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
         onBusyChanged: {
             if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {
