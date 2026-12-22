@@ -198,10 +198,17 @@ Dialog {
         service.transfer(editing, editIndex, editing === "upload" ? draftSources : "", targetName.text)
     }
     signal remoteOpened(string uri)
+    property bool remoteSignaled: false
+    function markRemoteOpened() {
+        if (remoteSignaled || !address.text.trim().length) return
+        remoteSignaled = true
+        remoteOpened(address.text.trim())
+    }
     function showAddress(view, uri) {
+        remoteSignaled = false
         showFor(view)
         const trimmed = uri.trim()
-        const userinfo = /^([a-z0-9]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
+        const userinfo = /^([a-z0-9-]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
         if (userinfo) {
             address.text = userinfo[1] + "://" + userinfo[3]
             const credentials = userinfo[2].split(":")
@@ -221,7 +228,7 @@ Dialog {
         if (index < 0 && listing.back) service.request("snapshot", listing.id + "/" + listing.parent)
         else if (item?.cached) service.request("snapshot", listing.id + "/" + (listing.path ? listing.path + "/" : "") + item.label)
     }
-    function openUri(uri) { remoteOpened(uri); close(); navigate(uri) }
+    function openUri(uri) { markRemoteOpened(); close(); navigate(uri) }
     property string attemptedAddress: ""
     readonly property string offeredHash: service.failure.startsWith("certificate:") && attemptedAddress === address.text.trim() ? service.failure.slice(12) : ""
     readonly property bool sshOffer: offeredHash.startsWith("SHA256:") && attemptedAddress.startsWith("sftp://")
@@ -266,6 +273,7 @@ Dialog {
         implicitTls: implicitMode.visible && implicitMode.checked
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
+        onListingChanged: if (dialog.visible && listing && !listing.offline) dialog.markRemoteOpened()
         onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
         onBusyChanged: {
             if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {

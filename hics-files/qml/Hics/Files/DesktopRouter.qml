@@ -85,7 +85,7 @@ Dialog {
                 finishRequest()
                 return
             }
-            const remote = paths.filter(uri => /^(sftp|ftp|ftps|smb|davs|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri))
+            const remote = paths.filter(uri => /^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri))
             const local = paths.filter(uri => !remote.includes(uri))
             if (remote.length) {
                 if (!local.length) {
