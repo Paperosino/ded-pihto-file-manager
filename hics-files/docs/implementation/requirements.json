@@ -1148,7 +1148,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json"
       ],
-      "remaining": "archive ShowItems и remote routing реализованы, manager_fixture проверяет selected; визуальный кадр archive-выделения не получен (финальный кадр показывает properties chooser), сквозной remote GUI-протокол и точный SHA отсутствуют."
+      "remaining": "archive ShowItems/remote routing/manager fixture selected evidence есть, но финальный визуальный кадр всё ещё показывает properties chooser; visual archive highlight и remote GUI proof отсутствуют, protocol снят."
     },
     {
       "id": "REQ-API-042",
