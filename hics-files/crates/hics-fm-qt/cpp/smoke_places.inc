@@ -120,7 +120,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             if (narrow) togglePlacesKey();
             ++p.stage; return;
         }
-        if (narrow && !drawer->property("opened").toBool()) return;
+        const bool revealed=phase=="sections-tag-read" && p.stage==3;
+        if (narrow && !revealed && !drawer->property("opened").toBool()) return;
+        if (narrow && revealed && drawer->property("visible").toBool()) return;
         auto *field=sidebar->findChild<QQuickItem*>("placesSearch");
         if (!field) {fail("missing place filter");return;}
         const int mask=places->property("collapsed").toInt();
@@ -129,10 +131,35 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             p.stage=30;return;
         }
         if (places->property("sectionError").toBool()) {fail("unexpected section error");return;}
+        if (phase.startsWith("sections-tag")) {
+            if(p.stage==1 && phase=="sections-tags") {
+                if(mask!=7 || !pointer(visualChild(list,"place-section/tags"))) {fail("open folder tags");return;}
+                ++p.stage;return;
+            }
+            if(mask!=15) {fail("tag persistence");return;}
+            if(!revealed && places->property("tagSnapshot").toString().isEmpty()) return;
+            if(!revealed && (rowIndex("tag/project")<0 || rowIndex("tag/work")<0)) {fail("missing tags");return;}
+            if(phase=="sections-tags") {p.stage=30;return;}
+            if(p.stage==1) {
+                auto* group=visualChild(list,"place-tag/project");
+                auto *work=visualChild(list,"place-tag/work");
+                if(!work || work->property("text").toString()!="Work (1)" || !group || group->property("text").toString()!="Project (2)" || !focusEntry("tag/work")) {fail("tag count");return;}
+                key(Qt::Key_Return);++p.stage;return;
+            }
+            if(p.stage==2) {
+                key(Qt::Key_Down);key(Qt::Key_Return);++p.stage;return;
+            }
+            QVariant selected;
+            QMetaObject::invokeMethod(view,"selectionSourcesJson",Q_RETURN_ARG(QVariant,selected));
+            const auto items=QJsonDocument::fromJson(selected.toString().toUtf8()).array();
+            if(items.isEmpty()) return;
+            if(items.size()!=1 || items.first().toObject()["uri"].toString()!=QUrl::fromLocalFile(QDir::homePath()+"/untouched.txt").toString()) {fail("wrong tag hit");return;}
+            p.stage=30;return;
+        }
         switch(p.stage) {
         case 1:
             if (phase=="sections-read") {
-                if (mask!=7 || list->property("count").toInt()!=3 || rowIndex("root")>=0) {fail("collapsed restart");return;}
+                if (mask!=7 || list->property("count").toInt()!=4 || rowIndex("root")>=0) {fail("collapsed restart");return;}
                 if(!focusEntry("section/places")) {fail("no locations");return;}
                 key(Qt::Key_Right); p.stage=8;return;
             }
@@ -148,7 +175,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             if(mask!=5 || rowIndex("root")>=0 || rowIndex("home")<0 || !focusEntry("section/bookmarks")) {fail("locations");return;}
             key(Qt::Key_Space);break;
         case 5:
-            if(mask!=7 || list->property("count").toInt()!=3) {fail("collapse all");return;}
+            if(mask!=7 || list->property("count").toInt()!=4) {fail("collapse all");return;}
             field->forceActiveFocus(); key(Qt::Key_M,Qt::NoModifier,"missing");break;
         case 6:
             if(rowIndex("fixture-missing")!=0 || list->property("count").toInt()!=1) {fail("search collapsed bookmark");return;}
@@ -162,10 +189,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             key(Qt::Key_Escape);break;
         }
         case 11:
-            if(mask!=7 || rowIndex("fixture-missing")>=0 || list->property("count").toInt()!=3) {fail("filter altered sections");return;}
+            if(mask!=7 || rowIndex("fixture-missing")>=0 || list->property("count").toInt()!=4) {fail("filter altered sections");return;}
             list->forceActiveFocus(); key(Qt::Key_End);break;
         case 12:
-            if(list->property("currentIndex").toInt()!=2) {fail("last section");return;}
+            if(list->property("currentIndex").toInt()!=3) {fail("last section");return;}
             key(Qt::Key_Home);break;
         case 13:
             if(list->property("currentIndex").toInt()!=0) {fail("first section");return;}
@@ -518,7 +545,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         p.stage = 30; return;
     }
     if (p.stage == 30) {
-        if ((narrow && !drawer->property("opened").toBool()) || !frameReady()) return;
+        if ((narrow && phase!="sections-tag-read" && !drawer->property("opened").toBool()) || !frameReady()) return;
         if (phase != "import-bad" && !places->property("error").toString().isEmpty()) { fail("unexpected final places error"); return; }
         const auto rows = entries();
         QFile report(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + ".json");

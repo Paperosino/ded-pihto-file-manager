@@ -16,7 +16,7 @@ pub(crate) const FIELDS: [(&str, &str); 7] = [
 pub(crate) fn key(s: &str) -> String {
     s.nfc().collect::<String>().to_lowercase()
 }
-fn tags(raw: &str) -> Vec<String> {
+pub(crate) fn tags(raw: &str) -> Vec<String> {
     // KFileMetaData 6.32 writes QStringList::join(',') and reads split(',') with
     // no backslash escaping. A backslash is an ordinary tag character, and a
     // comma cannot be part of a tag; this is the real Dolphin on-disk format.

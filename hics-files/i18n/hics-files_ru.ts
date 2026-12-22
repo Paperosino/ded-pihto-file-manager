@@ -4768,6 +4768,34 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Folder tags</source>
+            <translation>Теги папки</translation>
+        </message>
+        <message>
+            <source>Local folders only</source>
+            <translation>Только локальные папки</translation>
+        </message>
+        <message>
+            <source>Cannot read tags. Retry</source>
+            <translation>Ошибка чтения тегов. Повторить</translation>
+        </message>
+        <message>
+            <source>Reading tags…</source>
+            <translation>Чтение тегов…</translation>
+        </message>
+        <message>
+            <source>Some entries were skipped. Refresh</source>
+            <translation>Есть пропуски. Обновить</translation>
+        </message>
+        <message>
+            <source>No tags in this folder</source>
+            <translation>В папке нет тегов</translation>
+        </message>
+        <message>
+            <source>%1 (%2)</source>
+            <translation>%1 (%2)</translation>
+        </message>
+        <message>
             <source>No matching places</source>
             <translation>Нет подходящих мест</translation>
         </message>

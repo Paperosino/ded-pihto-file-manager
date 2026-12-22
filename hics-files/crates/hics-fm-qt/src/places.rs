@@ -1,4 +1,5 @@
 //! Application-owned places projection: bounded worker reads, event-driven refresh.
+mod tags;
 #[cxx_qt::bridge(namespace = "hics")]
 mod qobject {
     #[namespace = ""]
@@ -13,11 +14,15 @@ mod qobject {
         #[qproperty(QString, entries, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
         #[qproperty(QString, watch_error, cxx_name = "watchError", READ, NOTIFY)]
+        #[qproperty(QString, tag_snapshot, cxx_name = "tagSnapshot", READ, NOTIFY)]
         #[qproperty(i32, collapsed, READ, NOTIFY)]
         #[qproperty(bool, section_error, cxx_name = "sectionError", READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         type PlacesModel = super::PlacesModelRust;
+        #[qinvokable]
+        #[cxx_name = "scanTags"]
+        fn scan_tags(self: Pin<&mut PlacesModel>, root: QString, hidden: bool);
         #[qinvokable]
         #[cxx_name = "toggleSection"]
         fn toggle_section(self: Pin<&mut PlacesModel>, bit: i32);
@@ -61,6 +66,8 @@ pub struct PlacesModelRust {
     entries: QString,
     error: QString,
     watch_error: QString,
+    tag_snapshot: QString,
+    tag_token: CancellationToken,
     collapsed: i32,
     section_error: bool,
     busy: bool,
@@ -71,6 +78,7 @@ pub struct PlacesModelRust {
 }
 impl Drop for PlacesModelRust {
     fn drop(&mut self) {
+        self.tag_token.cancel();
         if let Some(token) = &self.cancellation {
             token.cancel();
         }
@@ -94,7 +102,7 @@ fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i3
             }
             file.take(3).read_to_end(&mut buf)?;
             match buf.as_slice() {
-                [1, v @ 0..=7] => i32::from(*v),
+                [1, v @ 0..=15] => i32::from(*v),
                 _ => return Err(io::ErrorKind::InvalidData.into()),
             }
         },
@@ -102,7 +110,7 @@ fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i3
         Err(e) => return Err(e),
     };
     if let Some(bit) = toggle {
-        if !matches!(bit, 1 | 2 | 4) {
+        if !matches!(bit, 1 | 2 | 4 | 8) {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         bits ^= bit;
@@ -327,8 +335,35 @@ impl qobject::PlacesModel {
     fn move_bookmark(mut self: Pin<&mut Self>, id: &QString, delta: i32) {
         self.as_mut().start(Some(Change::Move { id: id.to_string(), delta }));
     }
+    fn scan_tags(mut self: Pin<&mut Self>, root: QString, hidden: bool) {
+        self.rust().tag_token.cancel();
+        let token = CancellationToken::new();
+        self.as_mut().rust_mut().tag_token = token.clone();
+        let root = root.to_string();
+        self.as_mut().rust_mut().tag_snapshot = QString::default();
+        self.as_mut().tag_snapshot_changed();
+        if root.is_empty() {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else { return };
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let report = tags::scan(root, hidden, token.clone()).await;
+            if token.is_cancelled() {
+                return;
+            }
+            let _ = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().rust_mut().tag_snapshot = QString::from(&report);
+                model.as_mut().tag_snapshot_changed();
+            });
+        });
+    }
     fn toggle_section(self: Pin<&mut Self>, bit: i32) {
-        if self.rust().ready && matches!(bit, 1 | 2 | 4) {
+        if self.rust().ready && matches!(bit, 1 | 2 | 4 | 8) {
             self.request(None, Some(bit));
         }
     }

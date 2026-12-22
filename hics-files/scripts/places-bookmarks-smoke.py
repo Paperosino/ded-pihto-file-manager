@@ -160,9 +160,13 @@ try:
         original_gtk = gtk.read_bytes()
         original_kde = kde.read_bytes()
     if not (a.xdg or a.pointer or a.import_places):
-        phases += ('sections-write', 'sections-read', 'sections-invalid')
+        phases += ('sections-write', 'sections-read', 'sections-tags', 'sections-tag-read', 'sections-invalid')
     for phase in phases:
         section_path = store / 'places-sections'
+        if phase == 'sections-tags':
+            os.setxattr(home / "Documents", "user.xdg.tags", b"Project")
+            os.setxattr(home / "untouched.txt", "user.xdg.tags", b"Project,Work,work")
+            (store / 'tags.toml').write_text('[tags.Work]\ncolor = "blue"\n')
         if phase == 'sections-invalid':
             section_path.write_bytes(b'future')
         if phase.startswith('sections-'):
@@ -184,7 +188,7 @@ try:
         fixture_check((output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
         result["phases"].append(phase)
         if phase.startswith('sections-'):
-            fixture_check(section_path.read_bytes(), '==', b'future' if phase == 'sections-invalid' else bytes([1, 7]))
+            fixture_check(section_path.read_bytes(), '==', b'future' if phase == 'sections-invalid' else bytes([1, 15 if phase.startswith("sections-tag") else 7]))
             fixture_check(bookmark_path.read_bytes(), '==', saved_bookmarks)
             if phase == 'sections-read':
                 result['unproved'].remove('sidebar config persistence')

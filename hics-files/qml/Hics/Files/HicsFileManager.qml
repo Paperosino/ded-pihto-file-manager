@@ -268,7 +268,17 @@ ApplicationWindow {
             storageDialog.revalidateMounts()
         }
     }
-    PlacesModel { id: placesModel; objectName: "placesModel"; Component.onCompleted: initialize() }
+    PlacesModel {
+        id: placesModel
+        objectName: "placesModel"
+        readonly property string tagFolder: ready && (collapsed & 8) && (widePlaces.visible || placesDrawer.visible)
+            && widePlaces.currentUri.startsWith("file:///") ? widePlaces.currentUri : ""
+        readonly property bool tagHidden: !!window.activeFolder?.showHidden
+        function refreshTags() { scanTags(tagFolder, tagHidden) }
+        onTagFolderChanged: Qt.callLater(refreshTags)
+        onTagHiddenChanged: if (tagFolder.length) Qt.callLater(refreshTags)
+        Component.onCompleted: initialize()
+    }
     Drawer {
         id: placesDrawer
         objectName: "placesDrawer"
@@ -287,6 +297,11 @@ ApplicationWindow {
         exit: Transition { NumberAnimation { property: "position"; to: 0; duration: Motion.inspectorDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.inspectorCurve } }
         PlacesSidebar {
             id: narrowPlacesSidebar
+            onTagHit: hit => {
+                if (hit.parentUri !== currentUri) return
+                placesDrawer.close()
+                searchDialog.reveal(window.activeFileView, hit)
+            }
             onStorageRequested: { placesDrawer.close(); storageDialog.showFor(window.activeFileView) }
             onRecentRequested: { placesDrawer.close(); searchDialog.showRecent(window.activeFileView) }
             objectName: "narrowPlacesSidebar"
@@ -2578,6 +2593,10 @@ ApplicationWindow {
             spacing: 0
         PlacesSidebar {
             id: widePlaces
+            onTagHit: hit => {
+                if (hit.parentUri !== currentUri) return
+                searchDialog.reveal(window.activeFileView, hit)
+            }
             onStorageRequested: storageDialog.showFor(window.activeFileView)
             onRecentRequested: searchDialog.showRecent(window.activeFileView)
             objectName: "widePlacesSidebar"

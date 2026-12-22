@@ -4734,6 +4734,34 @@ Details: %2</translation>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Folder tags</source>
+            <translation>Folder tags</translation>
+        </message>
+        <message>
+            <source>Local folders only</source>
+            <translation>Local folders only</translation>
+        </message>
+        <message>
+            <source>Cannot read tags. Retry</source>
+            <translation>Cannot read tags. Retry</translation>
+        </message>
+        <message>
+            <source>Reading tags…</source>
+            <translation>Reading tags…</translation>
+        </message>
+        <message>
+            <source>Some entries were skipped. Refresh</source>
+            <translation>Some entries were skipped. Refresh</translation>
+        </message>
+        <message>
+            <source>No tags in this folder</source>
+            <translation>No tags in this folder</translation>
+        </message>
+        <message>
+            <source>%1 (%2)</source>
+            <translation>%1 (%2)</translation>
+        </message>
+        <message>
             <source>No matching places</source>
             <translation>No matching places</translation>
         </message>

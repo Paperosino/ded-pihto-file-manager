@@ -4768,6 +4768,34 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>Folder tags</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ţáĝš···</translation>
+        </message>
+        <message>
+            <source>Local folders only</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉáĺ ƒóĺđéŕš óńĺý······</translation>
+        </message>
+        <message>
+            <source>Cannot read tags. Retry</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ţáĝš. Ŕéţŕý········</translation>
+        </message>
+        <message>
+            <source>Reading tags…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ ţáĝš…····</translation>
+        </message>
+        <message>
+            <source>Some entries were skipped. Refresh</source>
+            <translation>Ĥíĉš Fíĺéš: Šómé éńţŕíéš ŵéŕé šķíṕṕéđ. Ŕéƒŕéšĥ···········</translation>
+        </message>
+        <message>
+            <source>No tags in this folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ţáĝš íń ţĥíš ƒóĺđéŕ·······</translation>
+        </message>
+        <message>
+            <source>%1 (%2)</source>
+            <translation>Ĥíĉš Fíĺéš: %1 (%2)··</translation>
+        </message>
+        <message>
             <source>No matching places</source>
             <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ṕĺáĉéš······</translation>
         </message>

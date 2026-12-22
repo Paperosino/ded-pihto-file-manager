@@ -56,6 +56,43 @@ Rectangle {
     }
     signal storageRequested()
     signal recentRequested()
+    signal tagHit(var hit)
+    property string expandedTag: ""
+    property var tagData: ({})
+    onCurrentUriChanged: expandedTag = ""
+    function readTags() {
+        tagData = places.tagSnapshot.length ? JSON.parse(places.tagSnapshot) : ({})
+        reconcile()
+    }
+    function appendTags(desired, query) {
+        function add(id, kind, label, icon, key, tone) {
+            desired.push({id:id, label:label, group:"tags", kind:kind, uri:"", icon:icon,
+                          available:true, badge:tone || "", bookmarkId:"", bookmarkIndex:-1, tagKey:key})
+        }
+        if (!query.length) add("section/tags","section",qsTr("Folder tags"),"","")
+        if (collapsed("tags")) return
+        const local = currentUri.startsWith("file:///")
+        const data = tagData
+        const current = data.root === currentUri
+        if (!local || data.failed || !current || !data.tags?.length || data.partial) {
+            const status = !local ? qsTr("Local folders only") : data.failed ? qsTr("Cannot read tags. Retry")
+                : !current ? qsTr("Reading tags…") : data.partial ? qsTr("Some entries were skipped. Refresh")
+                : qsTr("No tags in this folder")
+            if (!query.length) add("tags/status","tagStatus",status,"info","")
+        }
+        if (!current) return
+        for (const tag of data.tags) {
+            if (query && !tag.name.toLocaleLowerCase().includes(query)) continue
+            //: %1 is the tag name, %2 is the number of matching entries.
+            add("tag/" + tag.key, "tag", qsTr("%1 (%2)").arg(tag.name).arg(tag.members.length),
+                expandedTag === tag.key ? "expand_more" : (sidebar.LayoutMirroring.enabled ? "chevron_left" : "chevron_right"), tag.key, tag.color)
+            if (expandedTag !== tag.key) continue
+            for (const id of tag.members) {
+                const file = data.files[id]
+                add("tagHit/" + id, "tagHit", file.label, file.directory ? "folder" : "description", String(id))
+            }
+        }
+    }
     signal navigateRequested(string uri)
     signal newTabRequested(string uri)
     readonly property alias navigationItem: destinations
@@ -78,9 +115,10 @@ Rectangle {
         return row.icon
     }
     function sectionBit(group) {
-        return group === "places" ? 1 : group === "bookmarks" ? 2 : 4
+        return group === "tags" ? 8 : group === "places" ? 1 : group === "bookmarks" ? 2 : 4
     }
     function collapsed(group) {
+        if (group === "tags") return !(places.collapsed & 8)
         return !filterText.trim().length && (places.collapsed & sectionBit(group)) !== 0
     }
     function toggle(group) {
@@ -108,6 +146,7 @@ Rectangle {
                     label: qsTr("Recent files"), icon: "history", uri: "", available: true, badge: "", bookmarkId: "", bookmarkIndex: -1 }])
         appendGroup("places", qsTr("Locations"), sourceRows.filter(row => !row.bookmarkId.length))
         appendGroup("bookmarks", qsTr("Bookmarks"), sourceRows.filter(row => row.bookmarkId.length).sort((a, b) => a.bookmarkIndex - b.bookmarkIndex))
+        appendTags(desired, query)
         for (let i = 0; i < desired.length; ++i) {
             let at = i
             while (at < rows.count && rows.get(at).id !== desired[i].id) ++at
@@ -152,6 +191,18 @@ Rectangle {
     }
     function choose(row) {
         if (!row) return
+        if (row.kind === "tagStatus") { places.refreshTags(); return }
+        if (row.kind === "tag") {
+            expandedTag = expandedTag === row.tagKey ? "" : row.tagKey
+            reconcile()
+            return
+        }
+        if (row.kind === "tagHit") {
+            const file = tagData.files?.[Number(row.tagKey)]
+            if (file && tagData.root === currentUri)
+                tagHit({parentUri:currentUri, uri:file.uri, identity:file.identity})
+            return
+        }
         if (row.kind === "section") { toggle(row.group); return }
         if (row.kind === "recent") { recentRequested(); return }
         if (row.available) navigateRequested(row.uri)
@@ -159,9 +210,10 @@ Rectangle {
     }
     function currentRow() { return destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(destinations.currentIndex) : null }
     onFilterTextChanged: { cancelReorder(); reconcile() }
-    Component.onCompleted: updateRows()
+    Component.onCompleted: { updateRows(); readTags() }
     Connections {
         target: sidebar.places
+        function onTagSnapshotChanged() { sidebar.readTags() }
         function onCollapsedChanged() { sidebar.cancelReorder(); sidebar.reconcile() }
         function onEntriesChanged() { sidebar.cancelReorder(); sidebar.updateRows() }
         function onBusyChanged() { if (sidebar.places.busy) sidebar.cancelReorder() }
@@ -205,7 +257,7 @@ Rectangle {
                 enabled: sidebar.places.ready && !sidebar.places.busy
                 onClicked: sidebar.places.importBookmarks()
             }
-            ToolbarButton { objectName: "refreshPlacesButton"; text: qsTr("Refresh places"); symbol: "refresh"; compact: true; enabled: !sidebar.places.busy; onClicked: sidebar.places.refresh() }
+            ToolbarButton { objectName: "refreshPlacesButton"; text: qsTr("Refresh places"); symbol: "refresh"; compact: true; enabled: !sidebar.places.busy; onClicked: { sidebar.places.refresh(); sidebar.places.refreshTags() } }
         }
         TextField {
             id: search
@@ -292,6 +344,11 @@ Rectangle {
         ListView {
             id: destinations
             objectName: "placesList"
+            function keepHitVisible() {
+                if (sidebar.currentRow()?.kind === "tagHit" && !moving)
+                    positionViewAtIndex(currentIndex, ListView.Contain)
+            }
+            onHeightChanged: if (visible && currentIndex >= 0) Qt.callLater(keepHitVisible)
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -344,7 +401,7 @@ Rectangle {
                 width: ListView.view.width
                 height: button.implicitHeight
                 z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
-                readonly property var record: ({id:model.id, uri:model.uri, label:model.label, icon:model.icon, group:model.group, kind:model.kind, badge:model.badge, available:model.available, bookmarkId:model.bookmarkId, bookmarkIndex:model.bookmarkIndex})
+                readonly property var record: ({id:model.id, uri:model.uri, label:model.label, icon:model.icon, group:model.group, kind:model.kind, badge:model.badge, available:model.available, bookmarkId:model.bookmarkId, bookmarkIndex:model.bookmarkIndex, tagKey:model.tagKey || ""})
                 FileDrop {
                     objectName: "placeDrop-" + (destination.model.bookmarkId || destination.model.id)
                     anchors.fill: parent
@@ -459,20 +516,30 @@ Rectangle {
                     objectName: destination.model.kind === "recent" ? "recentButton" : "place-" + destination.model.id
                     anchors.fill: parent
                     text: sidebar.labelFor(destination.record)
+                    wrapText: destination.model.kind === "tagStatus"
                     //: %1 identifies the unavailable item for assistive technology.
-                    toolTipText: destination.model.available ? destination.model.uri : qsTr("%1 — unavailable").arg(Format.displayPath(destination.model.uri))
+                    toolTipText: !destination.model.uri.length ? text : destination.model.available ? destination.model.uri : qsTr("%1 — unavailable").arg(Format.displayPath(destination.model.uri))
                     symbol: heading ? (sidebar.collapsed(destination.model.group) ? (mirrored ? "chevron_left" : "chevron_right") : "expand_more") : sidebar.iconFor(destination.record)
                     trailingSymbol: destination.model.available ? "" : "warning"
                     checked: destination.model.uri.length > 0 && sidebar.currentUri === destination.model.uri
                     contentItem: RowLayout {
                         spacing: Theme.spaceS
                         MaterialIcon { symbol: button.symbol; color: button.contentColor }
-                        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: button.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: button.heading ? Theme.mOnSurfaceVariant : button.contentColor; font.pointSize: button.heading ? Theme.bodySmallPointSize : button.font.pointSize; font.weight: button.heading ? Font.DemiBold : button.font.weight; verticalAlignment: Text.AlignVCenter }
+                        Rectangle {
+                            visible: destination.model.kind === "tag" && destination.model.badge.length > 0
+                            color: visible ? destination.model.badge : "transparent"
+                            implicitWidth: Theme.spaceM
+                            implicitHeight: width
+                            radius: width / 2
+                            border.width: 1
+                            border.color: Theme.outline
+                        }
+                        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: button.text; wrapMode: button.wrapText ? Text.Wrap : Text.NoWrap; textFormat: Text.PlainText; elide: Text.ElideRight; color: button.heading ? Theme.mOnSurfaceVariant : button.contentColor; font.pointSize: button.heading ? Theme.bodySmallPointSize : button.font.pointSize; font.weight: button.heading ? Font.DemiBold : button.font.weight; verticalAlignment: Text.AlignVCenter }
                         MaterialIcon { visible: !destination.model.available; symbol: "warning"; color: Theme.mOnSurfaceVariant }
                     }
                     Accessible.role: heading ? Accessible.Button : Accessible.ListItem
-                    Accessible.checkable: heading
-                    Accessible.checked: heading && !sidebar.collapsed(destination.model.group)
+                    Accessible.checkable: heading || destination.model.kind === "tag"
+                    Accessible.checked: heading ? !sidebar.collapsed(destination.model.group) : destination.model.kind === "tag" && sidebar.expandedTag === destination.record.tagKey
                     Accessible.description: heading ? (sidebar.collapsed(destination.model.group) ? qsTr("Collapsed") : qsTr("Expanded")) : ""
                     //: %1 identifies the unavailable item for assistive technology.
                     Accessible.name: destination.model.available ? text : qsTr("%1, unavailable").arg(Format.displayName(text))

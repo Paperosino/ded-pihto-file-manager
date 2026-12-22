@@ -232,8 +232,48 @@ pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
         .collect())
 }
 
+/// Read only the portable tags. Keep the descriptor so callers can bind a hit
+/// to the same object without reopening its pathname or populating the cache.
+pub fn portable_tags(path: &Path) -> Result<(File, Vec<String>)> {
+    let file = file::pin(path)?;
+    let tags = file::read(&file, "user.xdg.tags")?;
+    confirm(path, &file)?;
+    Ok((file, tags.as_deref().map(codec::tags).unwrap_or_default()))
+}
+
+/// Canonical key shared by the tag palette and the folder projection.
+pub fn tag_key(tag: &str) -> String {
+    codec::key(tag)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn portable_tags_are_read_only_and_never_follow_links()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        use std::{fs, os::unix::fs::symlink};
+        let tmp = tempfile::tempdir()?;
+        let file = tmp.path().join("item");
+        let alias = tmp.path().join("alias");
+        fs::write(&file, b"one")?;
+        assert!(super::portable_tags(&file)?.1.is_empty(), "untagged file acquired a tag");
+        let raw = "Work,work,Café,Cafe\u{301},A\\B".as_bytes();
+        rustix::fs::setxattr(&file, "user.xdg.tags", raw, rustix::fs::XattrFlags::CREATE)?;
+        symlink(&file, &alias)?;
+        assert!(super::portable_tags(&alias).is_err(), "followed tag symlink");
+        let (held, tags) = super::portable_tags(&file)?;
+        assert_eq!(tags, ["Work", "Café", "A\\B"]);
+        assert_eq!(super::tag_key("CAFE\u{301}"), super::tag_key("café"));
+        fs::rename(&file, tmp.path().join("saved"))?;
+        fs::write(&file, b"replacement")?;
+        assert_eq!(
+            super::file::read(&held, "user.xdg.tags")?.as_deref(),
+            Some(std::str::from_utf8(raw)?)
+        );
+        assert!(super::portable_tags(&file)?.1.is_empty(), "tags leaked into a replacement");
+        Ok(())
+    }
+
     use super::*;
     #[test]
     fn replacement_during_admission_does_not_receive_a_tag() -> Result<()> {

@@ -87,7 +87,7 @@ def audit_script(stage,text):
     elif stage in ("script:places-xdg","script:places-pointer","script:places-narrow"):
         report=json.loads(text)
         expected={"script:places-xdg":["xdg"],"script:places-pointer":["pointer-write","pointer-read"],
-                  "script:places-narrow":["write","read","sections-write","sections-read","sections-invalid"]}
+                  "script:places-narrow":["write","read","sections-write","sections-read","sections-tags","sections-tag-read","sections-invalid"]}
         require(report.get("status")=="pass" and report.get("phases")==expected[stage],"incomplete places flow")
         if stage=="script:places-xdg":
             require(report.get("headless")=="matched","missing live model and CLI comparison")
