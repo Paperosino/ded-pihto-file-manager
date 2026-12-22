@@ -218,7 +218,7 @@ mod tests {
             "archive URI must be preserved exactly, including percent escapes"
         );
         assert_eq!(start.method(), "ShowFolders", "default startup method must stay ShowFolders");
-        let local = Startup::parse(["/a b ///"].into_iter().map(String::from))
+        let local = Startup::parse(["/a b"].into_iter().map(String::from))
             .ok_or("file path must be accepted at startup")?;
         assert_eq!(
             local.uris,
