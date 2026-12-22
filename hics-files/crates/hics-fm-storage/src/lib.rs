@@ -680,8 +680,8 @@ mod tests {
             ("afc://device.invalid/", "device.invalid"),
         ] {
             assert_eq!(
-                native::admission_host(uri).expect("supported remote host"),
-                host,
+                native::admission_host(uri).ok().as_deref(),
+                Some(host),
                 "admission host for {uri}"
             );
         }
