@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Отмена пяти операций](sessions/20261222T202235Z.md) — 1556 met, 36 partial, 286 unassessed. [114 сочетаний режима и границы](CANCELLATION_MATRIX.md).
+
 [Фоновая работа и отмена](sessions/20261222T200717Z.md) — 1553 met, 39 partial, 286 unassessed. Ошибки производителей каталогов передаются потребителю. [Условия и сценарии](RUNTIME_CANCELLATION.md).
 
 [Пакетные теги](sessions/20261222T195615Z.md) — 1550 met, 32 partial, 296 unassessed. SRC-067 частично реализован в CLI для выбранного дерева. [Команды и границы](TAG_RENAME.md).

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-062",
   "spec": "| REQ-TEST-062 | Тест на отмену MUST проверять **состояние ФС** после отмены, а не только код возврата. | MUST |",
-  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
-  "review": "Самопроверка §32. Повторно проверены все 5000 имён, тип и размер, байты источников и отсутствие публикации в проверенных сценариях.",
+  "build": "ee414702a7b647ee3bdcaef34c6f53b0a834e0c2",
+  "review": "Самопроверка §32 по §7.3 документа 22. Приёмка относится к пяти указанным конвейерам. До исправления подтверждены лишние стадии после отмены и принятие позднего результата finish. Внешней ревизии нет.",
   "criteria": [
     {
       "condition": "Итог на диске после отмены",
@@ -22,9 +22,133 @@
       ]
     },
     {
-      "condition": "Не проверен каждый тест отмены во всех крейтах.",
-      "verdict": "NOT RUN",
-      "reason": "Не проверен каждый тест отмены во всех крейтах."
+      "condition": "Допуск до первой операции",
+      "route": "Остановка до проверки назначения",
+      "expected": "Нет обращения к целевому поставщику",
+      "observed": "Пауза и отмена до первого запроса",
+      "check": "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request"
+      ]
+    },
+    {
+      "condition": "Локальные данные, метаданные и публикация",
+      "route": "15 границ в каждом режиме от закрепления источника до публикации",
+      "expected": "Временный объект исчезает. При подтверждённой прямой записи сообщается фактически видимая часть",
+      "observed": "Сверяются байты, оставшиеся имена, открытые дескрипторы, события inotify и момент остановки. Отдельно проверен предел 1 с на локальной фикстуре",
+      "check": "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks, rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary, rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
+        "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary",
+        "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint"
+      ]
+    },
+    {
+      "condition": "Прерывание внутри экстента",
+      "route": "copy_file_range, sendfile и буферизованный путь",
+      "expected": "Не начинается следующий фрагмент",
+      "observed": "Проверены выбранный метод, ненулевой префикс и его байты",
+      "check": "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk"
+      ]
+    },
+    {
+      "condition": "Поздняя отмена после публикации",
+      "route": "Блокировка между реальным копированием и возвращением результата движку",
+      "expected": "Опубликованная цель остаётся учтённой",
+      "observed": "После повторного открытия журнала Begin, StepDone и один Commit на те же 8 байт и ID",
+      "check": "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit"
+      ]
+    },
+    {
+      "condition": "Прогресс длительной операции",
+      "route": "Остановить пакет из 512 файлов после паузы и продолжения",
+      "expected": "Терминальный частичный результат при повторной отмене",
+      "observed": "Проба проверяет состояние задания, подмножество опубликованных имён и отсутствие временной папки",
+      "check": "script:long-cancel",
+      "verdict": "PASS",
+      "probes": [
+        "script:long-cancel"
+      ]
+    },
+    {
+      "condition": "Перемещение каталога",
+      "route": "12 границ между допуском и успешным renameat2",
+      "expected": "Сохраняется одно имя и идентичность",
+      "observed": "Проверяются inode и вложенное содержимое, обе родительские директории и освобождение дескрипторов",
+      "check": "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards"
+      ]
+    },
+    {
+      "condition": "Удаление объекта",
+      "route": "12 границ для файла, ссылки и пустого каталога",
+      "expected": "До unlinkat объект остаётся, после него операция завершена",
+      "observed": "Проверяются идентичность, содержимое, ссылка, её цель и дескрипторы",
+      "check": "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents"
+      ]
+    },
+    {
+      "condition": "Чтение каталога",
+      "route": "12 границ, включая разбор имён, атрибуты, ссылки и последний пакет",
+      "expected": "Отмена без поздней выдачи и ложного завершения",
+      "observed": "Проверяются результаты отправителя, состав каталога и закрытие дескрипторов",
+      "check": "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion"
+      ]
+    },
+    {
+      "condition": "Потоковое извлечение из архивов",
+      "route": "12 границ на каждом из TAR и ZIP Deflate от открытия до проверенного finish",
+      "expected": "Нет публикации. До открытия журнал пуст, после допуска операция прервана",
+      "observed": "Сверяются исходный архив, контрольные файлы, отсутствие цели, доказательство проверки и точно два события Begin и Abort с общим ID после допуска",
+      "check": "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier, rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity, rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier",
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity",
+        "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes"
+      ]
+    },
+    {
+      "condition": "Отмена проверки, потеря ожидающего и повторный запрос",
+      "route": "Прервать finish у барьера или перед его вызовом, затем взять свежий токен",
+      "expected": "Прерванный поток закрыт, успешное подтверждение допускает повторную проверку",
+      "observed": "Реальный TAR остался неизменным, повторное чтение и finish после неудачи отклонены. После успешного finish подтверждение идентично.",
+      "check": "streaming and abandoned verification",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_tar_and_zip_publish_evidence_only_at_finish",
+        "rust:hics-fm-backend-archive:abandoned_verification_cannot_be_retried_with_a_fresh_token"
+      ]
+    },
+    {
+      "condition": "Пауза обхода до выдачи данных",
+      "route": "Отмена планирования дерева и остановленного чтения",
+      "expected": "Нет частичного плана, повторный обход находит всё дерево",
+      "observed": "201 каталог, идентичность корня и содержимое отдельной фикстуры сохранены.",
+      "check": "tree_plan",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel",
+        "rust:hics-fm-ops:iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Общее открытое условие разложено по стадиям пяти семейств из §7.3. Сохранены предыдущие успешные пробы. Для TEST-062 проверяется состояние ФС в этой матрице, включая прямую запись."
 }
