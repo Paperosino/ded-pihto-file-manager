@@ -170,6 +170,8 @@ def run(command, environment, home, output, cli):
         require(files[0] in state["selected"] and state["storage"], ("mixed remote/local ShowItems", state))
         marker("escape").touch()
         wait(lambda s: not s["storage"])
+        state = submit("ShowItems", [member])
+        require(member in state["selected"], ("archive restore", member, state))
         other = member.replace("member.txt", "other.txt")
         call("ShowItemProperties", [member, other])
         state = wait(lambda s: s["list"])
