@@ -57,6 +57,9 @@ if (mode.startsWith("move-") || mode.startsWith("cut-")) {
             if (!message) return;
             check(message->property("text").toString() == QStringLiteral("Изменения отменены."));
             if (redo) {
+                auto *repeat = visibleItem(w->contentItem(), "batchRedoAction");
+                if (!repeat) return;
+                check(repeat->property("text").toString() == QStringLiteral("Повторить перемещение"));
                 if (!click("batchRedoAction")) return;
                 break;
             }
@@ -68,6 +71,8 @@ if (mode.startsWith("move-") || mode.startsWith("cut-")) {
             auto *label = visibleItem(w->contentItem(), "batchUndoMessage");
             if (!label) return;
             check(label->property("text").toString() == QStringLiteral("Объекты перемещены."));
+            auto *reverse = visibleItem(w->contentItem(), "batchUndoAction");
+            check(reverse && reverse->property("text").toString() == QStringLiteral("Отменить перемещение"));
         }
         frame("result");
         qApp->quit();

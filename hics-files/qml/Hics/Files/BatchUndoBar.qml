@@ -168,7 +168,7 @@ Rectangle {
             id: action
             visible: !bar.awaitingUndo && bar.renameModel.canUndo
             objectName: "batchUndoAction"
-            text: bar.renameModel.groupedMove ? qsTr("Items moved.") : bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
+            text: bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
             symbol: "undo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45
