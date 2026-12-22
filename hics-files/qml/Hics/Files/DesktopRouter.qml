@@ -35,8 +35,11 @@ Dialog {
         target: router.host.storageDialogRef
         function onRemoteOpened(uri) {
             if (!router.pendingRemote.length) return
-            const next = router.pendingRemote.shift()
-            if (router.host.storageDialogRef) router.host.storageDialogRef.showAddress(router.pane, next)
+            Qt.callLater(function() {
+                if (!router.pendingRemote.length) return
+                const next = router.pendingRemote.shift()
+                if (router.host.storageDialogRef) router.host.storageDialogRef.showAddress(router.pane, next)
+            })
         }
     }
     function acceptRequest(message) {
