@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
-  "build": "016f9410 (portable count+timestamp protected by per-file flock; malformed timestamp ignored; portable count preferred)",
-  "review": "Portable count plus open timestamp now shared via user.hics.opened-at-ns; cache fallback and unsupported handling retained; independent audit pending protocol.",
+  "build": "da8bb9e1 (audited; audit-thumb-23 fail)",
+  "review": "audit-thumb-23 VERDICT fail: portable/SQLite merge contradiction, unsupported xattr cross-cache gap, UI count evidence, own xattr not in spec table.",
   "criteria": [
     {
       "condition": "Частота обновления на один объект",
@@ -30,7 +30,7 @@
     },
     {
       "condition": "Переносимый user.hics.opened записывается автоматически из того же счётчика",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "expected": "xattr read as authority when higher; sqlite mirrors max; ctime-changing write updates identity row; unsupported read/write does not break count",
       "route": "opened::record_at → SQLite count → write_portable → user.hics.opened + verify",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
@@ -39,19 +39,21 @@
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
         "rust:hics-fm-meta:opened::tests::portable_xattr_higher_count_is_preserved_and_incremented",
         "gui:HANDLERS"
-      ]
+      ],
+      "reason": "audit-thumb-23: portable vs SQLite authority/merge, unsupported xattr cross-cache 60s gap, UI count not asserted, new xattr outside spec decision."
     },
     {
       "condition": "Ограничение 60 с сохраняется между кэшами/профилями",
       "expected": "Второй кэш читает переносимую метку времени и не инкрементирует счётчик в пределах 60 с; после окна инкрементирует",
       "observed": "PASS: second cache within 60s suppressed; after window increments; per-file flock serializes cross-cache update; malformed timestamp ignored; portable count authority",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "probes": [
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
         "rust:hics-fm-meta:opened::tests::malformed_portable_timestamp_is_ignored"
       ],
       "route": "opened::record_at → user.hics.opened-at-ns → second cache",
-      "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds"
+      "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
+      "reason": "audit-thumb-23: portable vs SQLite authority/merge, unsupported xattr cross-cache 60s gap, UI count not asserted, new xattr outside spec decision."
     }
   ],
   "criteria_change": "Критерий 3 дополнен фактом portable timestamp; добавлен критерий 4 о cross-cache 60s. Смысл прежних критериев сохранён; основание: REQ-META-073 и §7.1, архитектурное решение — отдельный user.hics.opened-at-ns, не меняющий формат user.hics.opened."

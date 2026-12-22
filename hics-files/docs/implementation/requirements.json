@@ -11446,7 +11446,7 @@
       "source": "docs/spec/08-metadata.md",
       "line": 956,
       "level": "SHOULD",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-meta/src/opened.rs",
         "crates/hics-fm-meta/src/cache.rs",
@@ -11454,9 +11454,9 @@
         "crates/hics-fm-qt/src/activation.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-META-073.json",
-        "docs/implementation/acceptance/REQ-META-073.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-META-073.json"
+      ],
+      "remaining": "Portable user.hics.opened-at-ns + flock implemented and sequential cross-cache unit test passes; audit requires unambiguous xattr-vs-SQLite authority, cross-cache 60s fallback when xattrs unsupported, UI count evidence, and spec decision for new xattr."
     },
     {
       "id": "REQ-META-074",
