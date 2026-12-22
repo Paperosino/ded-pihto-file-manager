@@ -248,6 +248,9 @@ def audit_script(stage,text):
         exact_lines(text,["PASS ENOSPC ext4 prefix and journal rollback after freeing reserve"])
     elif stage=="script:archive-recovery":
         exact_lines(text,["PASS archive recovered warning and healthy reset"])
+    elif stage=="script:fixed-paste":
+        exact_lines(text,["PASS fixed paste "+case for case in
+                          ("file","directory","keyboard","copy","link","move","cut")])
     elif stage=="script:paste-focus":
         exact_lines(text,["PASS paste focus copy","PASS paste focus move","PASS portable query drag to local folder"])
     elif stage=="script:drop-routing":
@@ -780,6 +783,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-interrupt":PY+["qa/archive-undo/interrupt.py",binary.with_name("hics-fm-cli")],
         "script:archive-full":["bash","qa/archive-undo/full.sh",binary.with_name("hics-fm-cli"),out/"archive-full"],
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
+        "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
         "script:paste-focus":["bash","qa/paste-focus/run.sh",str(binary),str(out/"paste-focus")],
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],

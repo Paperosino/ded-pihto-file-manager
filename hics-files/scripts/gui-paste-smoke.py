@@ -22,7 +22,10 @@ parser.add_argument("--cut", action="store_true")
 parser.add_argument("--trigger", choices=["context", "keyboard", "folder"], required=True)
 parser.add_argument("--qt-wayland-runtime", type=Path, help="Private exact-version runtime prefix with lib/ and manifest.json; never installs system Qt")
 parser.add_argument("--protocol-log", action="store_true", help="Record only this private session's protocol")
+parser.add_argument("--collision", choices=["file", "directory"])
 args = parser.parse_args()
+if args.collision and (args.cut or args.as_mode == "Move"):
+    parser.error("Conflict exception applies to copy and link only")
 if args.as_mode and (args.cut or args.trigger!="context"):
     parser.error("Paste As requires Copy and the context trigger")
 prefix = args.weston_prefix.resolve(strict=True)
@@ -52,6 +55,15 @@ expected = b"actual GUI paste fixture\x00\xff\n"
 source.write_bytes(expected)
 source_identity = (source.stat().st_dev, source.stat().st_ino)
 target = destination / source.name
+occupied = target
+if args.collision:
+    if args.collision == "directory":
+        occupied.mkdir()
+        (occupied / "child").write_bytes(b"untouched")
+    else:
+        occupied.write_bytes(b"untouched")
+    original_inode = occupied.lstat().st_ino
+    target = destination / (source.stem + " (2)" + source.suffix)
 runtime = output / "run"
 runtime.mkdir(mode=0o700)
 environment = dict(
@@ -63,7 +75,7 @@ environment = dict(
     DBUS_SYSTEM_BUS_ADDRESS="unix:path=" + str(output / "absent-system-bus"),
     QT_QPA_PLATFORM="wayland", QT_QPA_PLATFORMTHEME="", QT_QUICK_BACKEND="software",
     QT_WAYLAND_DISABLE_WINDOWDECORATION="1", QT_FORCE_STDERR_LOGGING="1",
-    HICS_FM_SMOKE_PASTE="1", HICS_FM_TEST_AS=args.as_mode or "",
+    HICS_FM_SMOKE_PASTE="1", HICS_FM_TEST_COLLISION=args.collision or "", HICS_FM_TEST_AS=args.as_mode or "",
     HICS_FM_TEST_PASTE_SOURCE=source.as_uri(), HICS_FM_TEST_PASTE_TARGET=destination.as_uri(),
     HICS_FM_TEST_PASTE_DECOY=decoy.as_uri(), HICS_FM_TEST_PASTE_RESULT=target.as_uri(),
     HICS_FM_TEST_PASTE_CUT="1" if args.cut else "0", HICS_FM_TEST_PASTE_TRIGGER=args.trigger, HICS_FM_SMOKE_OUTPUT=str(output / "frame.png"),
@@ -109,6 +121,12 @@ try:
     assert "PASS actual GUI Paste" in log, log[-5000:]
     assert "hics-fm-qml:" not in log and "hics-fm-app: GUI exited" not in log, log[-5000:]
     fixture_check((output / "frame.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+    if args.collision:
+        fixture_check(occupied.lstat().st_ino, "==", original_inode)
+        old = occupied / "child" if args.collision == "directory" else occupied
+        fixture_check(old.read_bytes(), "==", b"untouched")
+        fixture_check(set(destination.iterdir()), "==", {decoy, occupied, target})
+        fixture_check((output / "frame.png.compare.png").is_file())
     fixture_check(target.read_bytes(), '==', expected)
     fixture_check(decoy.read_bytes(), '==', b"must stay")
     events = [json.loads(line) for line in (output / "state/hics-fm/undo.jsonl").read_text().splitlines()]

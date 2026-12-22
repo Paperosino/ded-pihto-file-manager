@@ -40,7 +40,9 @@ Dialog {
     readonly property bool pasteBusy: (copyPathPaste ? copyPathPaste.busy : false) || (copyTargetNamePaste ? copyTargetNamePaste.busy : false)
     readonly property bool pasteFailed: (copyPathPaste ? copyPathPaste.readError.length > 0 || copyPathPaste.pasteRejected : false)
         || (copyTargetNamePaste ? copyTargetNamePaste.readError.length > 0 || copyTargetNamePaste.pasteRejected : false)
-    readonly property bool canBrowse: !report.hardlinks && choosingTarget && report.phase !== 6 && !frozenTarget
+    // Paste locks navigation, not the conflict policy. Cut uses the move job.
+    readonly property bool canCompare: !report.hardlinks && choosingTarget && report.phase !== 6 && !movePending
+    readonly property bool canBrowse: canCompare && !frozenTarget
     readonly property bool choosingTarget: !job.busy && !destination.creatingDirectory && !creatingTarget
     readonly property var report: job.snapshot.length ? JSON.parse(job.snapshot) : ({checkedSources: 0, pauseStatus: "running", currentSpeedBps: null, currentEtaSeconds: null, currentStalled: false, currentBytes: "0", currentTotalBytes: null, currentStage: "preparing", requiredBytes: null, availableBytes: null, spaceWarning: "", phase: 0, total: 0, processed: 0, copied: 0, failed: 0, warnings: 0, bytes: "0", current: "", error: "", rows: [], truncated: false})
     function sizeText(decimal) { return Format.dataSizeText(typeof decimal === "string" ? decimal : "") || qsTr("unknown") }
@@ -85,6 +87,8 @@ Dialog {
     }
     function showFor(sources, initialTarget, locked) {
         if (!job.busy && !destination.creatingDirectory) {
+            resumeSourceIndex = -1
+            showComparison(-1)
             frozenUri = locked ? initialTarget : ""
             frozenTarget = ""; linkMode = false; waitingForScan = false
             exceptions = []; creatingTarget = false; keepBoth.checked = false; destination.clearCreationError()
@@ -129,7 +133,7 @@ Dialog {
         showComparison(next)
     }
     property int pairIndex: -1
-    readonly property bool comparing: pairIndex >= 0 && canBrowse && conflictsLeft > 0
+    readonly property bool comparing: pairIndex >= 0 && canCompare && conflictsLeft > 0
     readonly property var pair: comparing && job.conflictDetail.length ? JSON.parse(job.conflictDetail) : null
     function showComparison(index) {
         pairIndex = index
@@ -213,7 +217,7 @@ Dialog {
                 ToolbarButton {
                     id: compareAction
                     compact: dialog.width < 560
-                    visible: dialog.canBrowse && dialog.conflictsLeft > 0
+                    visible: dialog.canCompare && dialog.conflictsLeft > 0
                     objectName: "copyCompare"
                     text: dialog.comparing ? qsTr("Hide comparison") : qsTr("Compare")
                     symbol: "compare_arrows"
@@ -239,7 +243,7 @@ Dialog {
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.small
-                visible: dialog.canBrowse && (dialog.comparing || dialog.exceptions.length > 0)
+                visible: dialog.canCompare && (dialog.comparing || dialog.exceptions.length > 0)
                 ToolbarButton {
                     objectName: "copyPairDecision"
                     visible: dialog.comparing && dialog.currentSource >= 0 && !!dialog.pair
@@ -249,7 +253,7 @@ Dialog {
                 }
                 ToolbarButton {
                     objectName: "copyClearDecisions"
-                    visible: dialog.exceptions.length > 0 && dialog.canBrowse
+                    visible: dialog.exceptions.length > 0 && dialog.canCompare
                     symbol: "undo"
                     //: %1 is the count of selected exceptions to the batch conflict policy.
                     text: qsTr("Reset individual decisions (%1)").arg(Format.number(dialog.exceptions.length))

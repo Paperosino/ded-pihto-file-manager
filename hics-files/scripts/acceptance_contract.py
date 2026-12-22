@@ -328,7 +328,12 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-qt:copy_job::tests::keep_both_preserves_raw_names_and_occupied_symlink_and_directory",
             "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
         ),
+        "REQ-SEL-904": ("rust:hics-fm-core:clipboard::tests::priorities_dedup_comments_localhost_and_effects_are_coherent",),
+        "REQ-SEL-908": ("script:fixed-paste",),
+        "REQ-SEL-909": ("script:fixed-paste","gui:PASTE_CONFLICT"),
+        "REQ-SEL-973": ("script:fixed-paste","gui:PASTE_CONFLICT"),
         "REQ-SEL-907": (
+            "script:fixed-paste",
             "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
         ),
         "REQ-META-099": (

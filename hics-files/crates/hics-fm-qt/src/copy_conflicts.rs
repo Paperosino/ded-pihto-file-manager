@@ -174,7 +174,7 @@ async fn comparison(sources: &str, target: &str, index: usize, ctx: &OpContext) 
             match LocalBackend.stat(&path, Follow::NoFollow, StatSync::Refresh, ctx.child()).await {
                 Ok(_) => continue,
                 Err(VfsError::NotFound { .. }) => {
-                    candidate = Some(numbered.display().into_owned());
+                    candidate = Some(numbered.edit_text().into_owned());
                     break;
                 },
                 Err(_) => break,

@@ -1,6 +1,6 @@
 // Included inside SmokeProbe::check. Only private driver-created fixtures are used.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
-    struct PasteSmoke { bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
+    struct PasteSmoke { int decision = 0; bool clearSynced = false; bool retainedOfferRead = false; QPointer<hics::WaylandClipboardReader> retainedReader; QPointer<hics::ClipboardBarrier> clearBarrier; int stage = 0; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
     static PasteSmoke paste;
     if (!paste.elapsed.isValid()) paste.elapsed.start();
     if (qEnvironmentVariableIsSet("HICS_FM_TEST_AS") && !qEnvironmentVariable("HICS_FM_TEST_AS").isEmpty() && paste.elapsed.elapsed()>8000) {
@@ -134,6 +134,36 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PASTE") == 1) {
         auto* copy = root->findChild<QObject*>("copyJob");
         auto* job = root->findChild<QObject*>("pasteJob");
         if ((copy && copy->property("busy").toBool()) || (job && job->property("busy").toBool())) { tick(); return; }
+        if (!qEnvironmentVariable("HICS_FM_TEST_COLLISION").isEmpty() && paste.decision < 5) {
+            auto* dialog = root->findChild<QObject*>("copyDialog");
+            if (!dialog || !dialog->property("opened").toBool()
+                || dialog->property("conflictsLeft").toInt() != 1) { tick(); return; }
+            auto* path = findVisual(window->contentItem(), "copyDestinationPath");
+            if (!copy || !path || path->isEnabled() || dialog->property("canBrowse").toBool()
+                || dialog->property("frozenTarget").toString().isEmpty()) {
+                fail("paste lost its fixed target"); return;
+            }
+            const auto decisions = copy->property("conflictExceptions").toString();
+            const bool keep = paste.decision == 2 || paste.decision == 4;
+            if (decisions != (keep ? "[0]" : "[]") || dialog->property("defaultSkip").toBool() == keep) {
+                fail("wrong decision or unsafe default"); return;
+            }
+            if (paste.decision == 1 && dialog->property("currentSource").toInt() != 0) { tick(); return; }
+            if (keep) {
+                auto* outcome = findVisual(window->contentItem(), "copyComparisonOutcome");
+                if (!outcome || !outcome->property("text").toString().contains(QStringLiteral("raw-\\xFF%# (2).bin"))) {
+                    fail("lossy or incorrect numbered preview"); return;
+                }
+            }
+            if (paste.decision == 4 && !window->grabWindow().save(m_output+".compare.png")) {
+                fail("comparison capture"); return;
+            }
+            const char* actions[] = {"copyCompare", "copyPairDecision", "copyClearDecisions",
+                                     "copyPairDecision", "copyStart"};
+            if (!click(actions[paste.decision])) { tick(); return; }
+            ++paste.decision;
+            tick(); return;
+        }
         if (into) {
             const auto resultUri = QUrl(qEnvironmentVariable("HICS_FM_TEST_PASTE_RESULT"));
             const auto path = QByteArray::fromPercentEncoding(resultUri.path(QUrl::FullyEncoded).toLatin1());
