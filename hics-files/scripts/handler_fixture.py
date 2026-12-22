@@ -1,5 +1,6 @@
 """Private desktop registry and executable peers for the offscreen chooser."""
 import json
+import os
 from pathlib import Path
 import subprocess
 from fixture_checks import expect_equal, fixture_check
@@ -73,6 +74,8 @@ def verify(private,home,stderr,route):
     with sqlite3.connect(database.as_uri()+"?mode=ro", uri=True) as db:
         counters=db.execute("SELECT dev,ino,value FROM own_attr WHERE field='local.opened'").fetchall()
     expect_equal(counters, [(file_info.st_dev,file_info.st_ino,"1")],case="private successful launch count")
+    expect_equal(os.getxattr(home/"file2.txt","user.hics.opened"),b"1",case="portable opened count after launch")
+    fixture_check("timestamp", "in", os.getxattr(home/"file2.txt","user.hics.opened-at-ns").decode())
     recent=private/"data/recently-used.xbel"
     from gi.repository import GLib
     reader=GLib.BookmarkFile.new()
