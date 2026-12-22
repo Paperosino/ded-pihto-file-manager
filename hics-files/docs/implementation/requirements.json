@@ -1140,15 +1140,15 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 240,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json",
         "crates/hics-fm-qt/src/file_manager.rs; qml/Hics/Files/DesktopRouter.qml"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-API-041.json",
-        "docs/implementation/acceptance/REQ-API-041.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-API-041.json"
+      ],
+      "remaining": "Mixed/multi-remote ShowItems теряет local/последующие remote (DesktopRouter remote-first); StorageDialog.showAddress только открывает диалог, сквозной backend/GUI remote не доказан; matrix/session/CURRENT_STATE/FILE_MANAGER содержат устаревшие противоречия."
     },
     {
       "id": "REQ-API-042",
