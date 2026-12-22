@@ -21,6 +21,14 @@ The probe is built from the embedded source into the disk-backed work directory.
 No application build is performed here; the lead supplies the built binary.
 Exit 0 only when every runtime condition measured by this script passes.
 Exit 1 on a failed or incomplete measurement.  Exit 2 on invalid arguments.
+
+REQ-THM-071 is accepted only from the configured number of measured opens
+including the first opening after launch, whose latencies begin at the captured
+Space key press and end on an Image.Ready frame whose source equals
+cachedPreview.imageSource.  Missing, non-finite or negative latencies,
+incomplete attempt traces and a cached lime claim not confirmed by the saved
+frame screenshot at the sampled coordinates make the measurement invalid
+instead of passing by default.
 """
 from __future__ import annotations
 
@@ -112,6 +120,10 @@ QString colorName(const QColor &color) {
     return QStringLiteral("other");
 }
 
+bool isCachedImage(const QColor &color) {
+    return color.isValid() && color.green() >= 60
+        && color.green() > color.red() + 30 && color.green() > color.blue() + 30;
+}
 bool isLime(const QColor &color) {
     return color.isValid() && color.red() <= 60 && color.green() >= 200
         && color.blue() <= 60;
@@ -140,17 +152,31 @@ QQuickItem *visibleItem(QQuickWindow *window, const QString &name) {
     return nullptr;
 }
 
-QColor sampleItem(QImage &shot, QQuickItem *item) {
+struct SamplePoint {
+    QColor color;
+    int x = -1;
+    int y = -1;
+};
+
+SamplePoint sampleItemPoint(QImage &shot, QQuickItem *item) {
+    SamplePoint sample;
     if (shot.isNull() || !item || item->width() <= 0 || item->height() <= 0)
-        return QColor();
+        return sample;
     const QPointF scene = item->mapToScene(
         QPointF(item->width() / 2.0, item->height() / 2.0));
     const qreal dpr = shot.devicePixelRatio() > 0 ? shot.devicePixelRatio() : 1.0;
     const int x = qRound(scene.x() * dpr);
     const int y = qRound(scene.y() * dpr);
     if (x < 0 || y < 0 || x >= shot.width() || y >= shot.height())
-        return QColor();
-    return shot.pixelColor(x, y);
+        return sample;
+    sample.x = x;
+    sample.y = y;
+    sample.color = shot.pixelColor(x, y);
+    return sample;
+}
+
+QColor sampleItem(QImage &shot, QQuickItem *item) {
+    return sampleItemPoint(shot, item).color;
 }
 
 struct GridStats {
@@ -186,7 +212,6 @@ class Observer final : public QObject {
     bool keyCaptured = false;
     qint64 firstAttemptFrameAt = 0;
     qint64 colorWaitAt = 0;
-    bool warmupDone = false;
     int measuredAttempts = 0;
     int targetAttempts = 5;
     QJsonArray attempts;
@@ -380,9 +405,12 @@ private:
             spaceState = SArm;
             keyCaptured = false;
             spaceKeyAt = 0;
+            // Fallback only: measure from before the synthetic click, never from
+            // after it, so an uncaptured key cannot shorten the latency.
+            const qint64 beforeClick = monoNs();
             QTest::keyClick(window.data(), Qt::Key_Space);
             if (spaceState == SArm) {
-                spaceKeyAt = monoNs();
+                spaceKeyAt = beforeClick;
                 spaceState = SWaitOpen;
             }
             window->update();
@@ -392,31 +420,52 @@ private:
         if (spaceState == SWaitOpen || spaceState == SColor) {
             QObject *quick = window->findChild<QObject *>("quickView");
             QQuickItem *image = window->findChild<QQuickItem *>("quickViewImage");
+            QObject *cachedPreview =
+                window->findChild<QObject *>("quickViewCachedPreview");
             const bool visible = quick && quick->property("visible").toBool();
+            const QString imageSource = image
+                ? image->property("source").toString() : QString();
+            const QString cachedSource = cachedPreview
+                ? cachedPreview->property("imageSource").toString() : QString();
+            const QString cachedKind = cachedPreview
+                ? cachedPreview->property("kind").toString() : QString();
+            const bool cachedSourcePresent = cachedPreview
+                && cachedKind == QStringLiteral("image")
+                && !cachedSource.isEmpty() && imageSource == cachedSource;
             if (spaceState == SWaitOpen) {
                 if (visible && image && image->isVisible()
-                    && image->property("status").toInt() == 1) {
+                    && image->property("status").toInt() == 1
+                    && cachedSourcePresent) {
                     QImage shot = window->grabWindow();
-                    const QColor first = sampleItem(shot, image);
+                    const SamplePoint firstSample = sampleItemPoint(shot, image);
+                    const QColor first = firstSample.color;
                     pendingAttempt = QJsonObject();
-                    const bool warmup = !warmupDone;
-                    pendingAttempt.insert("warmup", warmup);
-                    pendingAttempt.insert("measured_index", warmup ? -1 : measuredAttempts);
+                    pendingAttempt.insert("warmup", false);
+                    pendingAttempt.insert("measured_index", measuredAttempts);
+                    // Timestamp after grabWindow(): the sampled frame is the
+                    // one which actually contains the cached image pixels.
                     pendingAttempt.insert("key_to_image_ms",
-                                          (t - spaceKeyAt) / 1000000.0);
+                                          (monoNs() - spaceKeyAt) / 1000000.0);
                     pendingAttempt.insert("key_timestamp",
                         keyCaptured ? QStringLiteral("keypress-event-filter")
                                     : QStringLiteral("before-keyclick"));
                     pendingAttempt.insert("first_pixel", rgbJson(first));
                     pendingAttempt.insert("first_color", colorName(first));
+                    pendingAttempt.insert("first_sample_x", firstSample.x);
+                    pendingAttempt.insert("first_sample_y", firstSample.y);
+                    pendingAttempt.insert("first_cached", isCachedImage(first));
+                    QJsonArray firstShotSize;
+                    firstShotSize.append(shot.width());
+                    firstShotSize.append(shot.height());
+                    pendingAttempt.insert("first_shot_size", firstShotSize);
                     pendingAttempt.insert("selection_method", selectionMethod);
                     pendingAttempt.insert("focus_forced", focusForced);
                     const QString shotDir = qEnvironmentVariable("THM_SPACE_SHOT_DIR");
                     if (!shotDir.isEmpty() && !shot.isNull()) {
                         const QString path = shotDir + QStringLiteral("/space-attempt-")
                             + QString::number(attempts.size()) + QStringLiteral("-first.png");
-                        shot.save(path);
-                        pendingAttempt.insert("first_frame_shot", path);
+                        if (shot.save(path))
+                            pendingAttempt.insert("first_frame_shot", path);
                     }
                     if (auto *preview = window->findChild<QObject *>("previewModel")) {
                         pendingAttempt.insert("preview_kind",
@@ -426,29 +475,31 @@ private:
                         pendingAttempt.insert("preview_busy",
                                               preview->property("busy").toBool());
                     }
-                    pendingAttempt.insert("image_status", image->property("status").toInt());
-                    pendingAttempt.insert("image_source",
-                                          image->property("source").toString());
+                    pendingAttempt.insert("image_status",
+                                          image->property("status").toInt());
+                    pendingAttempt.insert("image_source", imageSource);
+                    pendingAttempt.insert("cached_source", cachedSource);
+                    pendingAttempt.insert("cached_kind", cachedKind);
+                    pendingAttempt.insert("cached_source_match", cachedSourcePresent);
                     firstAttemptFrameAt = t;
-                    if (isLime(first) || isRed(first)) {
+                    colorWaitAt = t;
+                    spaceState = SColor;
+                    if (isLime(first)) {
                         pendingAttempt.insert("settled_pixel", rgbJson(first));
                         pendingAttempt.insert("settled_color", colorName(first));
-                        pendingAttempt.insert("cached_color", isLime(first));
+                        pendingAttempt.insert("settled_sample_x", firstSample.x);
+                        pendingAttempt.insert("settled_sample_y", firstSample.y);
+                        pendingAttempt.insert("cached_color", true);
                         pendingAttempt.insert("settle_ms", 0.0);
                         settleAttempt(t, false, QImage());
-                    } else {
-                        colorWaitAt = t;
-                        spaceState = SColor;
                     }
                     window->update();
                     return;
                 }
                 if (spaceKeyAt && t - spaceKeyAt > qint64(openTimeoutMs) * 1000000LL) {
                     QJsonObject timeoutAttempt;
-                    const bool warmup = !warmupDone;
-                    timeoutAttempt.insert("warmup", warmup);
-                    timeoutAttempt.insert("measured_index",
-                                          warmup ? -1 : measuredAttempts);
+                    timeoutAttempt.insert("warmup", false);
+                    timeoutAttempt.insert("measured_index", measuredAttempts);
                     timeoutAttempt.insert("key_to_image_ms",
                                           (t - spaceKeyAt) / 1000000.0);
                     timeoutAttempt.insert("key_timestamp",
@@ -464,6 +515,12 @@ private:
                     timeoutAttempt.insert("error",
                                           QStringLiteral("timeout_waiting_for_image"));
                     timeoutAttempt.insert("quick_visible", visible);
+                    timeoutAttempt.insert("image_status",
+                        image ? image->property("status").toInt() : -1);
+                    timeoutAttempt.insert("image_source", imageSource);
+                    timeoutAttempt.insert("cached_source", cachedSource);
+                    timeoutAttempt.insert("cached_kind", cachedKind);
+                    timeoutAttempt.insert("cached_source_match", cachedSourcePresent);
                     if (auto *preview = window->findChild<QObject *>("previewModel")) {
                         timeoutAttempt.insert("preview_kind",
                                               preview->property("kind").toString());
@@ -479,14 +536,18 @@ private:
                 return;
             }
 
-            // The popup may fade in; keep measuring latency from the first image
-            // frame, but read the settled colour before closing and closing frames.
+            // The popup may fade in; keep measuring latency from the first
+            // cached-source image frame, but read the settled colour before
+            // closing and closing frames.
             QImage settledShot = window->grabWindow();
-            const QColor settled = sampleItem(settledShot, image);
+            const SamplePoint settledSample = sampleItemPoint(settledShot, image);
+            const QColor settled = settledSample.color;
             const qint64 waited = t - colorWaitAt;
             if (isLime(settled) || isRed(settled) || waited >= 1000000000LL) {
                 pendingAttempt.insert("settled_pixel", rgbJson(settled));
                 pendingAttempt.insert("settled_color", colorName(settled));
+                pendingAttempt.insert("settled_sample_x", settledSample.x);
+                pendingAttempt.insert("settled_sample_y", settledSample.y);
                 pendingAttempt.insert("cached_color", isLime(settled));
                 pendingAttempt.insert("settle_ms", waited / 1000000.0);
                 settleAttempt(t, true, settledShot);
@@ -518,14 +579,13 @@ private:
             pendingAttempt.insert("close_method", closeMethod);
             attempts.append(pendingAttempt);
             pendingAttempt = QJsonObject();
-            if (!warmupDone) warmupDone = true;
-            else ++measuredAttempts;
+            ++measuredAttempts;
             closeFrames = 0;
             closedFrames = 0;
             closeMethod = QStringLiteral("space");
             spaceKeyAt = 0;
             keyCaptured = false;
-            if (warmupDone && measuredAttempts >= targetAttempts) {
+            if (measuredAttempts >= targetAttempts) {
                 finish();
                 return;
             }
@@ -542,8 +602,8 @@ private:
             if (!shotDir.isEmpty() && !settledShot.isNull()) {
                 const QString path = shotDir + QStringLiteral("/space-attempt-")
                     + QString::number(attempts.size()) + QStringLiteral("-settled.png");
-                settledShot.save(path);
-                pendingAttempt.insert("settled_frame_shot", path);
+                if (settledShot.save(path))
+                    pendingAttempt.insert("settled_frame_shot", path);
             }
         }
         pendingAttempt.insert("settle_after_first_ms",
@@ -867,7 +927,6 @@ private:
             report.insert("attempts", attempts);
             report.insert("measured_attempts", measuredAttempts);
             report.insert("target_attempts", targetAttempts);
-            report.insert("warmup_done", warmupDone);
             report.insert("selection_method", selectionMethod);
             report.insert("focus_forced", focusForced);
             if (ownerView) report.insert("selected_index",
@@ -938,10 +997,11 @@ Q_COREAPP_STARTUP_FUNCTION(install)
 
 
 class Report:
-    def __init__(self) -> None:
+    def __init__(self, covered_ids: set[str] | None = None) -> None:
         self.passes = 0
         self.failures = 0
         self.rows: list[dict] = []
+        self.covered_ids = set(covered_ids) if covered_ids is not None else None
 
     def check(self, rid: str, name: str, ok: bool, detail: str) -> bool:
         if ok:
@@ -956,24 +1016,31 @@ class Report:
         return ok
 
     def emit(self) -> int:
+        covered = (len(self.covered_ids) if self.covered_ids is not None
+                   else len({row["id"] for row in self.rows}))
         print(
             f"SUMMARY thumbnail-render: {self.passes} PASS, "
-            f"{self.failures} FAIL/GAP; 3 ids covered",
+            f"{self.failures} FAIL/GAP; {covered} ids covered",
             flush=True,
         )
         return 1 if self.failures else 0
 
 
 def rgb(value) -> tuple[int, int, int] | None:
-    if not isinstance(value, list) or len(value) != 3:
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
         return None
-    try:
-        r, g, b = (int(part) for part in value)
-    except (TypeError, ValueError):
-        return None
-    if not all(0 <= part <= 255 for part in (r, g, b)):
-        return None
-    return r, g, b
+    channels: list[int] = []
+    for part in value:
+        if isinstance(part, bool) or not isinstance(part, (int, float)):
+            return None
+        if isinstance(part, float):
+            if not math.isfinite(part) or not part.is_integer():
+                return None
+            part = int(part)
+        if not 0 <= part <= 255:
+            return None
+        channels.append(part)
+    return channels[0], channels[1], channels[2]
 
 
 def is_lime(value) -> bool:
@@ -984,6 +1051,10 @@ def is_lime(value) -> bool:
 def is_red(value) -> bool:
     colour = rgb(value)
     return colour is not None and colour[0] >= 200 and colour[1] <= 60 and colour[2] <= 60
+
+
+SPACE_LIMIT_MS = 60.0
+SPACE_KEY_TIMESTAMP = "keypress-event-filter"
 
 
 def nearest_rank_p99_ms(values_us: list[int]) -> float:
@@ -1111,53 +1182,269 @@ def run_probe(binary: Path, probe: Path, base: Path, artifacts: Path,
     return report
 
 
+def finite_number(value) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if not math.isfinite(number):
+        return None
+    return number
+
+
+def brief_list(items: list, limit: int = 12) -> str:
+    shown = items[:limit]
+    suffix = f" (+{len(items) - limit} more)" if len(items) > limit else ""
+    return f"{shown}{suffix}"
+
+
+def short_value(value, limit: int = 120) -> str:
+    text = repr(value)
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]}... ({len(text)} chars)"
+
+
+def validate_space_measurement(data, target: int) -> tuple[list[dict], list[str]]:
+    issues: list[str] = []
+    if not isinstance(data, dict):
+        return [], ["probe report is not a JSON object"]
+    attempts = data.get("attempts")
+    if not isinstance(attempts, list):
+        return [], ["report.attempts is missing or not a list"]
+    if data.get("mode") != "space":
+        issues.append(f"mode={data.get('mode')!r}, expected 'space'")
+    if data.get("rows") != 1:
+        issues.append(f"rows={data.get('rows')!r}, expected 1")
+    if data.get("target_attempts") != target:
+        issues.append(
+            f"target_attempts={data.get('target_attempts')!r}, expected {target}")
+    if data.get("measured_attempts") != target:
+        issues.append(
+            f"measured_attempts={data.get('measured_attempts')!r}, expected {target}")
+    if data.get("timed_out") is not False:
+        issues.append(f"timed_out={data.get('timed_out')!r}, expected false")
+    if data.get("error"):
+        issues.append(f"probe error={data.get('error')!r}")
+    if data.get("selection_method") not in {"mouse", "model-fallback"}:
+        issues.append(
+            f"selection_method={data.get('selection_method')!r}, "
+            "expected 'mouse' or 'model-fallback'")
+    if data.get("selected_index") != 0:
+        issues.append(f"selected_index={data.get('selected_index')!r}, expected 0")
+
+    measured: list[dict] = []
+    for index, item in enumerate(attempts):
+        if not isinstance(item, dict):
+            issues.append(f"attempts[{index}] is not an object")
+            continue
+        measured.append(item)
+
+    if len(measured) != target:
+        issues.append(
+            f"expected {target} measured opens including the first opening after "
+            f"launch, got {len(measured)}")
+
+    for ordinal, item in enumerate(measured):
+        label = f"measured[{ordinal}]"
+        warmup = item.get("warmup")
+        if warmup is not False and warmup is not None:
+            issues.append(
+                f"{label} warmup={warmup!r}; every opening, including the first "
+                "after launch, must be measured")
+        if item.get("measured_index") != ordinal:
+            issues.append(
+                f"{label} measured_index={item.get('measured_index')!r}, "
+                f"expected {ordinal}")
+        if item.get("error"):
+            issues.append(f"{label} error={item.get('error')!r}")
+        latency = finite_number(item.get("key_to_image_ms"))
+        if latency is None or latency < 0:
+            issues.append(
+                f"{label} key_to_image_ms={item.get('key_to_image_ms')!r} "
+                "is not finite and non-negative")
+        if item.get("key_timestamp") != SPACE_KEY_TIMESTAMP:
+            issues.append(
+                f"{label} key_timestamp={item.get('key_timestamp')!r}, "
+                f"expected {SPACE_KEY_TIMESTAMP!r}")
+        status = item.get("image_status")
+        if isinstance(status, bool) or status != 1:
+            issues.append(
+                f"{label} image_status={status!r}, expected Image.Ready (1)")
+        image_source = item.get("image_source")
+        cached_source = item.get("cached_source")
+        if not isinstance(image_source, str) or not image_source:
+            issues.append(
+                f"{label} image_source={short_value(image_source)} is missing")
+        if not isinstance(cached_source, str) or not cached_source:
+            issues.append(
+                f"{label} cached_source={short_value(cached_source)} is missing")
+        if item.get("first_cached") is not True:
+            issues.append(f"{label} first_cached={item.get('first_cached')!r}; the sampled "
+                          "first frame did not contain cached-image pixels")
+        if (isinstance(image_source, str) and isinstance(cached_source, str)
+                and image_source != cached_source):
+            issues.append(
+                f"{label} image_source={short_value(image_source)} differs from "
+                f"cached_source={short_value(cached_source)}; latency was not "
+                "captured on the cached preview frame")
+        if item.get("cached_kind") != "image":
+            issues.append(
+                f"{label} cached_kind={item.get('cached_kind')!r}, expected 'image'")
+        if item.get("cached_source_match") is not True:
+            issues.append(
+                f"{label} cached_source_match={item.get('cached_source_match')!r}, "
+                "expected true")
+        if item.get("selection_method") not in {"mouse", "model-fallback"}:
+            issues.append(
+                f"{label} selection_method={item.get('selection_method')!r} is invalid")
+    return measured, issues
+
+
+def space_frame_evidence(item: dict) -> tuple[dict | None, str | None]:
+    if item.get("settled_frame_shot"):
+        path_value = item.get("settled_frame_shot")
+        x = item.get("settled_sample_x")
+        y = item.get("settled_sample_y")
+        kind = "settled"
+        reported = item.get("settled_pixel")
+    elif item.get("first_frame_shot"):
+        path_value = item.get("first_frame_shot")
+        x = item.get("first_sample_x")
+        y = item.get("first_sample_y")
+        kind = "first"
+        reported = item.get("first_pixel")
+    else:
+        return None, "no saved first/settled frame screenshot"
+    if not isinstance(path_value, str) or not path_value:
+        return None, f"{kind} frame screenshot path={path_value!r} is invalid"
+    path = Path(path_value)
+    if not path.is_file():
+        return None, f"{kind} frame screenshot does not exist: {path}"
+    if (isinstance(x, bool) or not isinstance(x, int)
+            or isinstance(y, bool) or not isinstance(y, int)):
+        return None, (
+            f"{kind} frame sample coordinates x={x!r}, y={y!r} are invalid")
+    try:
+        with Image.open(path) as frame:
+            image = frame.convert("RGB")
+            if x < 0 or y < 0 or x >= image.width or y >= image.height:
+                return None, (
+                    f"{kind} frame sample ({x},{y}) lies outside "
+                    f"{image.width}x{image.height} screenshot {path}")
+            pixel = image.getpixel((x, y))
+    except Exception as exc:
+        return None, f"cannot read {kind} frame screenshot {path}: {exc}"
+    return {
+        "kind": kind,
+        "path": path,
+        "pixel": list(pixel),
+        "reported": reported,
+    }, None
+
+
 def check_space(report: Report, data: dict, args) -> None:
-    attempts = data.get("attempts", [])
-    measured = [item for item in attempts if not item.get("warmup")]
-    bad = [item for item in measured if item.get("error")]
-    complete = len(measured) >= args.space_attempts and not bad
+    safe = data if isinstance(data, dict) else {}
+    measured, issues = validate_space_measurement(data, args.space_attempts)
+    complete = not issues
     report.check(
         "REQ-THM-071", "space-measurement-complete", complete,
-        (f"{len(measured)} measured opens, warmup={data.get('warmup_done')}, "
-         f"selection={data.get('selection_method')}, focus_forced={data.get('focus_forced')}")
+        (f"{len(measured)} measured opens including the first opening after launch, "
+         f"target={args.space_attempts}, selection={safe.get('selection_method')}, "
+         f"focus_forced={safe.get('focus_forced')}; every latency starts at a "
+         f"captured Space key press on Image.Ready with image.source equal to "
+         f"cachedPreview.imageSource")
         if complete else
-        (f"expected at least {args.space_attempts} measured opens without errors; "
-         f"got {len(measured)}, warmup={data.get('warmup_done')}, "
-         f"errors={[(a.get('measured_index'), a.get('error')) for a in measured if a.get('error')]}, "
-         f"probe_error={data.get('error')}, timed_out={data.get('timed_out')}"),
+        (f"expected {args.space_attempts} measured opens including the first "
+         f"opening after launch, no probe/attempt errors, captured key timestamps "
+         f"and Image.Ready on the cached preview source; got {len(measured)} "
+         f"measured opens, warmup_flags={[item.get('warmup') for item in measured]}, "
+         f"timed_out={safe.get('timed_out')}, probe_error={safe.get('error')}; "
+         f"issues={brief_list(issues)}"),
     )
-    if not measured:
+
+    if not complete:
+        raw_latencies = [item.get("key_to_image_ms") for item in measured]
+        raw_settled = [item.get("settled_color") for item in measured]
         report.check(
             "REQ-THM-071", "space-to-first-image-frame-60ms", False,
-            f"no measured Space openings; probe_error={data.get('error')}, "
-            f"timed_out={data.get('timed_out')}",
+            "latency not evaluated because the Space measurement is incomplete; "
+            f"issues={brief_list(issues, 8)}; "
+            f"attempt_latencies_ms={raw_latencies}; "
+            f"key_timestamps={[item.get('key_timestamp') for item in measured]}; "
+            f"cached_source_match={[item.get('cached_source_match') for item in measured]}; "
+            f"image_sources={[short_value(item.get('image_source')) for item in measured]}; "
+            f"cached_sources={[short_value(item.get('cached_source')) for item in measured]}",
+        )
+        report.check(
+            "REQ-THM-071", "cached-color-reaches-settled-frame", False,
+            "cached-color evidence not evaluated because the Space measurement is "
+            f"incomplete; issues={brief_list(issues, 8)}; "
+            f"settled_colors={raw_settled}; "
+            f"cached_color_flags={[item.get('cached_color') for item in measured]}",
         )
         return
 
-    latencies = [float(item.get("key_to_image_ms", -1.0)) for item in measured]
+    latencies = [float(item["key_to_image_ms"]) for item in measured]
     maximum = max(latencies)
     median = sorted(latencies)[len(latencies) // 2]
+    indices = [item.get("measured_index") for item in measured]
+    timestamps = [item.get("key_timestamp") for item in measured]
     report.check(
-        "REQ-THM-071", "space-to-first-image-frame-60ms", maximum <= 60.0,
+        "REQ-THM-071", "space-to-first-image-frame-60ms",
+        maximum <= SPACE_LIMIT_MS,
         (f"max={maximum:.3f} ms <= 60.000 ms; median={median:.3f} ms; "
-         f"attempts_ms={[round(value, 3) for value in latencies]}")
-        if maximum <= 60.0 else
+         f"attempts_ms={[round(value, 3) for value in latencies]}; "
+         f"measured_indices={indices}; key_timestamps={timestamps}; "
+         f"image_source_equals_cached_source=true on every measured open")
+        if maximum <= SPACE_LIMIT_MS else
         (f"max={maximum:.3f} ms exceeds 60.000 ms; median={median:.3f} ms; "
-         f"attempts_ms={[round(value, 3) for value in latencies]}"),
+         f"attempts_ms={[round(value, 3) for value in latencies]}; "
+         f"measured_indices={indices}; key_timestamps={timestamps}; "
+         f"first_colors={[item.get('first_color') for item in measured]}; "
+         f"image_sources={[short_value(item.get('image_source')) for item in measured]}; "
+         f"cached_sources={[short_value(item.get('cached_source')) for item in measured]}"),
     )
 
-    settled = [item.get("settled_pixel") for item in measured]
-    colours_ok = all(is_lime(pixel) for pixel in settled)
-    red = sum(1 for pixel in settled if is_red(pixel))
-    unknown = [pixel for pixel in settled if not is_lime(pixel) and not is_red(pixel)]
+    failures: list[str] = []
+    verified_screenshots = 0
+    for ordinal, item in enumerate(measured):
+        label = f"measured[{ordinal}]"
+        pixel = item.get("settled_pixel")
+        if not is_lime(pixel):
+            failures.append(
+                f"{label} settled_pixel={pixel!r} "
+                f"settled_color={item.get('settled_color')!r} is not cached lime")
+        if item.get("cached_color") is not True:
+            failures.append(
+                f"{label} cached_color={item.get('cached_color')!r}, expected true")
+        settle_ms = finite_number(item.get("settle_ms"))
+        if settle_ms is None or settle_ms < 0:
+            failures.append(
+                f"{label} settle_ms={item.get('settle_ms')!r} "
+                "is not finite and non-negative")
+        evidence, problem = space_frame_evidence(item)
+        if problem is not None:
+            failures.append(f"{label} {problem}")
+            continue
+        actual = evidence["pixel"]
+        if not is_lime(actual):
+            failures.append(
+                f"{label} {evidence['kind']} screenshot pixel {actual!r} at the "
+                f"reported sample coordinates is not cached lime in {evidence['path']}")
+        else:
+            verified_screenshots += 1
+    colours_ok = not failures
     report.check(
         "REQ-THM-071", "cached-color-reaches-settled-frame", colours_ok,
-        (f"all {len(settled)} settled frames show cached lime; "
+        (f"all {len(measured)} settled frames show cached lime; "
+         f"cached_color=true on every measured open; "
+         f"{verified_screenshots}/{len(measured)} saved frame screenshots "
+         f"independently show cached lime at the sampled coordinates; "
          f"first_pixels={[item.get('first_pixel') for item in measured]}; "
          f"settle_ms={[round(float(item.get('settle_ms', 0)), 3) for item in measured]}")
         if colours_ok else
-        (f"cached lime missing in {len(settled) - sum(1 for p in settled if is_lime(p))} "
-         f"of {len(settled)} settled frames; red={red}, other={unknown}; "
+        (f"{len(failures)} cached-color evidence failure(s) across "
+         f"{len(measured)} measured opens: {brief_list(failures)}; "
          f"first_colors={[item.get('first_color') for item in measured]}; "
          f"settled_colors={[item.get('settled_color') for item in measured]}; "
          f"a red settled frame means the original was decoded instead of cached data"),
@@ -1330,7 +1617,12 @@ def main(argv: list[str]) -> int:
     ensure_disk_dir(scratch_root)
     artifacts = args.artifacts.resolve()
     ensure_disk_dir(artifacts)
-    report = Report()
+    covered_ids: set[str] = set()
+    if args.mode in {"all", "space"}:
+        covered_ids.add("REQ-THM-071")
+    if args.mode in {"all", "grid"}:
+        covered_ids.update({"REQ-THM-029", "REQ-THM-093"})
+    report = Report(covered_ids)
     summary = {"binary": str(args.binary.resolve()), "modes": {}}
 
     with tempfile.TemporaryDirectory(prefix="run-", dir=scratch_root) as temp:

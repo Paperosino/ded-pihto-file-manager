@@ -115,7 +115,7 @@ def audit_script(stage,text):
         require(len(rows)==4 and rows[0].startswith("PASS REQ-THM-071 space-measurement-complete:")
                 and rows[1].startswith("PASS REQ-THM-071 space-to-first-image-frame-60ms:")
                 and rows[2].startswith("PASS REQ-THM-071 cached-color-reaches-settled-frame:")
-                and rows[-1]=="SUMMARY thumbnail-render: 3 PASS, 0 FAIL/GAP; 3 ids covered",
+                and rows[-1]=="SUMMARY thumbnail-render: 3 PASS, 0 FAIL/GAP; 1 ids covered",
                 "incomplete cached preview measurement")
         sample=re.search(r"max=([0-9.]+) ms <= 60\.000 ms",rows[1])
         require(sample and float(sample.group(1))<=60.0,"cached preview exceeded 60 ms")

@@ -410,7 +410,7 @@ class Oracles(unittest.TestCase):
         trs=["PASS REQ-THM-071 space-measurement-complete: 5 measured opens",
              "PASS REQ-THM-071 space-to-first-image-frame-60ms: max=30.000 ms <= 60.000 ms",
              "PASS REQ-THM-071 cached-color-reaches-settled-frame: all 5 settled frames show cached lime",
-             "SUMMARY thumbnail-render: 3 PASS, 0 FAIL/GAP; 3 ids covered"]
+             "SUMMARY thumbnail-render: 3 PASS, 0 FAIL/GAP; 1 ids covered"]
         cli.audit_script("script:thumbnail-render-space","\n".join(trs))
         with self.assertRaises(ValueError):
             cli.audit_script("script:thumbnail-render-space","\n".join(trs[:-1]))
