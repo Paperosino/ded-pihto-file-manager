@@ -83,9 +83,10 @@ fn access(
     let mut written = false;
     let result = (|| -> Result<Value> {
         let mut values = json!({});
-        if let Some(count) = crate::opened::read(&tx, &before)? {
-            values["opened"] = json!(count);
-        } else if let Some(count) = crate::opened::read_portable(&file)? {
+        let sqlite_count =
+            crate::opened::read(&tx, &before)?.and_then(|raw| raw.parse::<u64>().ok());
+        let portable_count = crate::opened::read_portable(&file)?;
+        if let Some(count) = sqlite_count.into_iter().chain(portable_count).max() {
             values["opened"] = json!(count.to_string());
         }
         let mut detached = Vec::new();
