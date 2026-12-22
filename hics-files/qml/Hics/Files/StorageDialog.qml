@@ -290,7 +290,10 @@ Dialog {
                 safeCancel.forceActiveFocus()
             }
         }
-        onWaitingChanged: if (waiting) { dialog.editing = ""; Qt.callLater(function() { if (service.waiting) retryTransfer.forceActiveFocus() }) }
+        onWaitingChanged: {
+            if (waiting) { dialog.editing = ""; Qt.callLater(function() { if (service.waiting) retryTransfer.forceActiveFocus() }) }
+            else dialog.tryAutoConnect()
+        }
         onFailureChanged: {
             if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
             if (failure && dialog.visible && address.text.trim().length && !dialog.remoteFailureSignaled) {

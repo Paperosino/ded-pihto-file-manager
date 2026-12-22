@@ -69,11 +69,11 @@ pub(crate) struct HostLease(
 );
 impl HostLease {
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
-        let host = url
-            .host_str()
-            .ok_or(crate::StorageError::Invalid)?
-            .trim_end_matches('.')
-            .to_ascii_lowercase();
+        let host = url.host_str().ok_or(crate::StorageError::Invalid)?;
+        Self::reserve_host(host)
+    }
+    pub(crate) fn reserve_host(host: &str) -> Result<std::sync::Arc<Self>> {
+        let host = host.trim_end_matches('.').to_ascii_lowercase();
         if host.is_empty() {
             return Err(crate::StorageError::Invalid);
         }

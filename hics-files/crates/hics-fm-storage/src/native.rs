@@ -117,13 +117,24 @@ pub struct Browser {
     host_lease: Arc<crate::admission::HostLease>,
     _connection: crate::connection::ConnectionId,
 }
-pub(crate) fn admission_url(text: &str) -> Result<Url> {
-    let url =
-        Url::parse(&super::canonical_server(text)?).map_err(|_| crate::StorageError::Invalid)?;
-    if url.host_str().is_none_or(|host| host.is_empty()) {
+pub(crate) fn admission_host(text: &str) -> Result<String> {
+    let canonical = super::canonical_server(text)?;
+    let (_, rest) = canonical.split_once("://").ok_or(crate::StorageError::Invalid)?;
+    let authority = rest.split('/').next().unwrap_or(rest);
+    let host = if let Some(inner) = authority.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
+        inner.to_owned()
+    } else {
+        Url::parse(&canonical)
+            .map_err(|_| crate::StorageError::Invalid)?
+            .host_str()
+            .ok_or(crate::StorageError::Invalid)?
+            .to_owned()
+    };
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty() {
         return Err(crate::StorageError::Invalid);
     }
-    Ok(url)
+    Ok(host)
 }
 pub(crate) fn endpoint(text: &str) -> Result<Url> {
     super::address(text)?;
