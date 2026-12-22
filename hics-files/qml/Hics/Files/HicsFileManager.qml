@@ -7,6 +7,7 @@ import Hics.Native
 
 ApplicationWindow {
     id: window
+    property var storageDialogRef: storageDialog
     onAfterAnimating: primaryFolder.flushThumbnailBatch()
     property int thumbnailBatchRevision: 0
     property real inputIntentRevision: 0

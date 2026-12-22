@@ -15,6 +15,24 @@ const NAME: &str = "org.freedesktop.FileManager1";
 const PATH: &str = "/org/freedesktop/FileManager1";
 const OWN: &str = "org.hics.Files";
 const OWN_PATH: &str = "/org/hics/Files";
+
+fn remote_scheme(text: &str) -> bool {
+    let Some((scheme, _)) = text.split_once("://") else { return false };
+    matches!(
+        scheme.to_ascii_lowercase().as_str(),
+        "sftp"
+            | "ftp"
+            | "ftps"
+            | "smb"
+            | "davs"
+            | "nfs"
+            | "s3"
+            | "google-drive"
+            | "onedrive"
+            | "owncloud"
+            | "nextcloud"
+    )
+}
 static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();
 
 pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
@@ -48,23 +66,31 @@ impl Endpoint {
             if text.len() > 16384 {
                 return Err(Error::LimitsExceeded("URI too long".into()));
             }
-            let uri = if text.starts_with("archive://") {
+            let normalized = if text.starts_with("archive://") {
                 hics_fm_core::Uri::parse(&text)
                     .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?
+                    .as_str()
+                    .to_owned()
             } else if text.starts_with("file://") {
                 crate::model::canonical_location_uri(&text)
                     .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?
+                    .as_str()
+                    .to_owned()
+            } else if remote_scheme(&text) {
+                text
             } else {
-                return Err(Error::InvalidArgs("Expected local or archive URI".into()));
+                return Err(Error::InvalidArgs(
+                    "Expected local, archive, or supported remote URI; configure the connection in Connect to Server".into(),
+                ));
             };
-            if !seen.insert(uri.as_str().to_owned()) {
+            if !seen.insert(normalized.clone()) {
                 continue;
             }
             if paths.len() == limit {
                 truncated = true;
                 break;
             }
-            paths.push(uri.as_str().to_owned());
+            paths.push(normalized);
         }
         let body = serde_json::json!({"method":kind,"uris":paths,"startup":startup_id,"limited":truncated});
         self.0
@@ -271,6 +297,13 @@ mod tests {
             String::new(),
         );
         assert!(archive.is_ok(), "archive URI must reach the archive backend");
+        let (tx_remote, _rx_remote) = mpsc::channel(1);
+        assert!(
+            Endpoint(tx_remote)
+                .dispatch("ShowItems", vec!["sftp://host/path".into()], String::new())
+                .is_ok(),
+            "remote URI must reach the connection UI"
+        );
         Ok(())
     }
 }
