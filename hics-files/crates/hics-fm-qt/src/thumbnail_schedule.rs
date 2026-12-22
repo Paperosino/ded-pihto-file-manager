@@ -219,16 +219,16 @@ mod tests {
     fn sleep_blocks_admission_without_losing_waiters() {
         let mut queue = Queue::default();
         let heavy = queue.push(Priority::Visible, true);
-        assert!(queue.take(heavy, 8));
+        assert!(queue.take(heavy, 8), "visible decoder did not get the first slot");
         let waiting = queue.push(Priority::Background, false);
         queue.paused = true;
-        assert!(!queue.take(waiting, 8));
-        assert_eq!(queue.running, 1);
+        assert!(!queue.take(waiting, 8), "background decode admitted during sleep");
+        assert_eq!(queue.running, 1, "sleep lost the active decoder ticket");
         queue.running -= 1;
         queue.heavy = false;
-        assert!(!queue.take(waiting, 8));
+        assert!(!queue.take(waiting, 8), "free slot bypassed sleep admission");
         queue.paused = false;
-        assert!(queue.take(waiting, 8));
+        assert!(queue.take(waiting, 8), "resume lost the queued background ticket");
     }
 
     #[test]
