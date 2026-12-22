@@ -162,9 +162,13 @@ def run(command, environment, home, output, cli):
         bundle = home / "bundle.zip"
         with zipfile.ZipFile(bundle, "w") as archive:
             archive.writestr("member.txt", "archive member")
+            archive.writestr("other.txt", "other archive member")
         member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
         state = submit("ShowItems", [member])
         require(member in state["selected"], ("archive selection", member, state))
+        other = member.replace("member.txt", "other.txt")
+        state = submit("ShowItemProperties", [member, other])
+        require(state["list"], ("archive properties chooser", state))
         time.sleep(0.5)
         marker("done").touch()
         stdout, stderr = app.communicate(timeout=5)
