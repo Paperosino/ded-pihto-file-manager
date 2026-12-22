@@ -22810,12 +22810,15 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1058,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/PlacesSidebar.qml",
         "crates/hics-fm-qt/src/places.rs",
         "crates/hics-fm-qt/src/bookmarks.rs",
-        "crates/hics-fm-app/src/main.rs"
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-meta/src/own.rs",
+        "crates/hics-fm-qt/src/places/tags.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SRC-101.json",
@@ -22823,9 +22826,10 @@
         "gui:FOCUS",
         "script:places-narrow",
         "script:places-pointer",
-        "script:places-xdg"
-      ],
-      "remaining": "Нет секции тегов с фильтрацией файлов по метке. Недавние открываются через команду существующего диалога."
+        "script:places-xdg",
+        "crates/hics-fm-qt/cpp/smoke_places.inc",
+        "scripts/places-bookmarks-smoke.py"
+      ]
     },
     {
       "id": "REQ-SRC-102",

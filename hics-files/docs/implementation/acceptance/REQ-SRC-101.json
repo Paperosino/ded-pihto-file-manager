@@ -1,0 +1,136 @@
+{
+  "id": "REQ-SRC-101",
+  "schema": 2,
+  "sources": "6dde340634766f8231fe8a0e1bc67bf17468403987102e3f4c623687ec3f4f89",
+  "requirement": "d6e930893d526fdd43d9f9874f15611e58dde3dcfd463a1aaacf8d364954c5ee",
+  "matrix": "8947b02902a064372498526e9814eb76efc76db7af8cfee56666e1bcd29cb425",
+  "spec": "62ba3a17566650b557a2a16f42972b598585d73beb5b7cd495ef65b770c58e44",
+  "status": "PASS",
+  "mode": "development",
+  "base": "c951b265e4d80a94832f70f3a410ac27a0b62a18",
+  "binary": "08ed502ad3c0dba3ea81621034ea7f8af43e38c3765d933777ad75f97a28116d",
+  "cli": "0f4fb044fa9366a9bd0d0d78d16ee74d5939507c3e0efb10b757ecdff0b7a6ef",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3646dc7ac10060c943c0843c21dbf956c7f698c6c446d09c8fc09982635039b9"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "8a08803f71aaac6f9942a8e7bd45125cb7b8e67ad49bffc3a97f49f7b790a274",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5b83ecc3a1d59d22543d8d4ca36f57cd60493deb4e20cae7b980bfd4e2a6d2fc",
+      "cacheKey": "055ead9331b79802a8a4ebf47d4edfbc00393adb7a1827b1bc43b9d171a557a6",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "834cf6bdcfa0d84cc9babd1bfbcf0fb31da94c2918ab1df24aa22988eee08178",
+      "cacheKey": "dea9ee66a27e65e988276225165864fd9249920361f31e2e23da5dbe8bbbbb93",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0092d2c199033cae36c38adec7130d8be22021122e8f67d5fec9aef8862b1161",
+      "cacheKey": "4ba71d61f5b75bbf8d0effa047d248ae7c1d0bffbe5cceb36f8de501a42696ff",
+      "reused": false
+    },
+    "script:places-narrow": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8435c861ad0b345f2434aafc47b78a5e1903b913de716ef1457df28377c5a626"
+    },
+    "script:places-pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9c7fe23689c21980b1e0a6cba5a45b92230e6851f3d2297edb087f793fadcb96"
+    },
+    "script:places-xdg": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "42f944fe24c69da675ba39e749943221ea5479d6045083e4bd77f3ddf483784f"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "e02a6a8a52690576897c83b616f57913680a483d16bda038152f444bc3e6c783",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "9d3c48b60d39397fc13ad1b7705c0803795d0cb627ab5f489cba11d2836691ed",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "692efcc66c9f5fea087a8c89fa766a17f131fd7333f60781dc2481d21a586e45",
+      "cacheKey": "6598b7925e654fc57ceafd397661dc87ab34124ab5c3cd81c02c4fd6781930cb",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "e44d62a29664d2122d877934329c49683147ed8add914cfaeaf25ab11e516495",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "757a0764499f2e2c160ac1c73c9b0a2a3735d4d70b697f5d4510b4d62a17c78c",
+      "cacheKey": "f4858ead75a055fc6012d255cfa9b3302daadfb2be969474d9b4efbc76c4c4bf",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8e73a69fa1134b19c0fd53848a8e813026686780ff14b0ecb50d47e28c0040a7"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fe33019dbbae6898a53235d84fc2ced8287e4dace19d8f46d291b209fc001c21"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "267431ad09f559dfb00430516486954f9b0bd0cb993670d678360126b2e1e1b8"
+    }
+  },
+  "frames": {
+    "FOCUS": {
+      "path": "FOCUS/frames/3838487-15.png",
+      "png": "3ea66ae51154f96ca220483629c2ffecd829f2cca3b5d90e8e67e0bb2d1c29af",
+      "observation": "В списке обводка на folder отличается от заливки домашней папки в панели. Поле поиска и заголовки не перекрываются."
+    },
+    "PLACES": {
+      "path": "PLACES/frames/3838573-13.png",
+      "png": "afa8483b6f5186159edc9eda44048405431d03687c9a0ae9920ac560000ade59",
+      "observation": "Редактор Renamed home показывает два поля и обе команды внутри диалога. Дополнительно в sections-tag-read выделенная строка untouched.txt целиком видна под Work. Верхняя неактивная строка частично ушла за край прокручиваемого списка."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3839032-6.png",
+      "png": "a4637630c4ee46d1fafa8f415dae60bede372f803fd70a84e51749742c823a88",
+      "observation": "В режиме значков выделение file2.txt охватывает имя и значок. При появлении команды снятия выделения панель мест остаётся в своей колонке."
+    }
+  }
+}
