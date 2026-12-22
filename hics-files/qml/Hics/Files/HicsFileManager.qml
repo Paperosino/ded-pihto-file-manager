@@ -224,18 +224,39 @@ ApplicationWindow {
     }
     onNarrowPlacesChanged: if (!narrowPlaces) placesDrawer.close()
     property bool sleepPausedCopy: false
+    property int sleepCheckpointPending: 0
+    readonly property bool sleepCopyReady: !copyDialog.reportJob.busy
+        || copyDialog.report.pauseStatus === "paused"
+    function startSleepCheckpoint() {
+        if (!sleepCheckpointPending) return
+        const cycle = sleepCheckpointPending
+        sleepCheckpointPending = 0
+        sleepCopyLimit.stop()
+        primaryFolder.checkpointJournal(cycle)
+    }
+    onSleepCopyReadyChanged: if (sleepCopyReady) startSleepCheckpoint()
+    // Even a non-interruptible backend must get a best-effort checkpoint.
+    Timer {
+        id: sleepCopyLimit
+        interval: 1200
+        onTriggered: window.startSleepCheckpoint()
+    }
     Connections {
         target: sleepMonitor
-        function onSuspending() {
+        function onSuspending(cycle) {
             if (searchDialog.systemSleeping) return
             searchDialog.suspendIdle()
             primaryFolder.setThumbnailPaused(true)
             const job = copyDialog.reportJob
             window.sleepPausedCopy = job.busy && !job.pauseRequested && [1,2].includes(copyDialog.report.phase)
             if (window.sleepPausedCopy) job.requestPause(true)
-            primaryFolder.checkpointJournal()
+            window.sleepCheckpointPending = cycle
+            if (window.sleepCopyReady) window.startSleepCheckpoint()
+            else sleepCopyLimit.restart()
         }
         function onResumed() {
+            window.sleepCheckpointPending = 0
+            sleepCopyLimit.stop()
             searchDialog.resumeIdle()
             primaryFolder.setThumbnailPaused(false)
             const job = copyDialog.reportJob
@@ -1486,7 +1507,10 @@ ApplicationWindow {
         id: primaryFolder
         objectName: "folderModel"
         onThumbnailsBatchChanged: window.thumbnailBatchRevision += 1
-        onJournalCheckpointed: success => {
+        onJournalCheckpointed: (success, cycle, drained) => {
+            if (!drained && searchDialog.systemSleeping)
+                console.warn("Background workers did not drain before sleep")
+            sleepMonitor.checkpointReady(cycle)
             if (!success) trashErrorBanner.show(qsTr("Could not save the operation journal before sleep."))
         }
         onBusyChanged: if (!busy && !error.length) { rememberPrimary(); Qt.callLater(window.persistTabs); if (window.orthodoxLayout && !window.secondaryCreated) Qt.callLater(window.ensureOrthodoxLayout); refreshVolumeSpace() }

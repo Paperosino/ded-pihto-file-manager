@@ -15,7 +15,10 @@ if [[ ${3:-} == profile || ${3:-} == barriers ]];then
 fi
 if [[ ${3:-} == barriers ]];then modes=(1 2 65 408 eio);fi
 verify_barrier=$(realpath qa/folder-state/barriers.py)
-if [[ ${3:-} == sleep ]];then modes=(sleep);fi
+if [[ ${3:-} == sleep ]];then
+    modes=(sleep)
+    bash qa/folder-state/probe-sleep.sh "$d/monitor"
+fi
 if [[ ${3:-} == notifications ]];then modes=(open undo replaced move-{open,undo,multi} cut-{open,undo,multi} rename-{open,undo,away-open,away-undo,blocked-open,blocked-undo,expired,closed,replay-open,replay-undo});fi
 if [[ ${3:-} == slow ]];then
     modes=(undo)

@@ -1,6 +1,8 @@
 #include "desktop_progress.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusServiceWatcher>
+#include <limits>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QGuiApplication>
@@ -215,11 +217,68 @@ SleepMonitor::SleepMonitor(QObject* parent) : QObject(parent)
                      QStringLiteral("PrepareForSleep"), QStringLiteral("b"),
                      this, SLOT(prepareForSleep(bool))))
         qWarning("Could not subscribe to login1 sleep events");
+    if (!bus.isConnected()) return;
+    deadline.setSingleShot(true);
+    connect(&deadline, &QTimer::timeout, this, [this] {
+        qWarning("Sleep preparation exceeded the local delay budget");
+        checkpointReady(cycle);
+    });
+    auto* watcher = new QDBusServiceWatcher(QStringLiteral("org.freedesktop.login1"), bus,
+        QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+        [this](const QString&, const QString&, const QString& owner) {
+            ++request;
+            inhibitor = {};
+            if (asleep) prepareForSleep(false);
+            else if (!owner.isEmpty()) armDelay();
+        });
+    armDelay();
+}
+
+void SleepMonitor::armDelay()
+{
+    // logind must see the delay lock BEFORE PrepareForSleep(true).
+    auto msg = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.login1"),
+        QStringLiteral("/org/freedesktop/login1"), QStringLiteral("org.freedesktop.login1.Manager"),
+        QStringLiteral("Inhibit"));
+    msg.setAutoStartService(false);
+    msg << QStringLiteral("sleep") << QStringLiteral("org.hics.Files")
+        << QStringLiteral("Checkpoint file operations") << QStringLiteral("delay");
+    auto* pending = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg, 1500), this);
+    connect(pending, &QDBusPendingCallWatcher::finished, this,
+        [this, epoch=++request](auto* watcher) {
+            QDBusPendingReply<QDBusUnixFileDescriptor> reply = *watcher;
+            watcher->deleteLater();
+            if (asleep || epoch != request) return;
+            if (reply.isError() || !reply.value().isValid()) {
+                qWarning("Sleep delay unavailable, continuing with best-effort checkpoint");
+                return;
+            }
+            inhibitor = reply.value();
+        });
+}
+
+void SleepMonitor::checkpointReady(int expected)
+{
+    if (!asleep || expected != cycle) return;
+    deadline.stop();
+    inhibitor = {};
 }
 
 void SleepMonitor::prepareForSleep(bool sleeping)
 {
-    if (sleeping) Q_EMIT suspending();
-    else Q_EMIT resumed();
+    if (sleeping == asleep) return;
+    asleep = sleeping;
+    ++request;
+    if (sleeping) {
+        cycle = cycle == std::numeric_limits<int>::max() ? 1 : cycle + 1;
+        deadline.start(3800);
+        Q_EMIT suspending(cycle);
+    } else {
+        deadline.stop();
+        inhibitor = {};
+        armDelay();
+        Q_EMIT resumed();
+    }
 }
 }

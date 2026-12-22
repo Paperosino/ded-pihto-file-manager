@@ -4,7 +4,7 @@ use super::{CancellationToken, Duration, Instant};
 use std::collections::VecDeque;
 use std::sync::{
     LazyLock, Mutex,
-    atomic::{AtomicBool, AtomicUsize, Ordering},
+    atomic::{AtomicUsize, Ordering},
 };
 use tokio::sync::Notify;
 
@@ -24,6 +24,7 @@ struct Queue {
     running: usize,
     heavy: bool,
     battery: bool,
+    paused: bool,
 }
 
 fn capacity(cpus: usize, battery: bool) -> usize {
@@ -41,7 +42,7 @@ impl Queue {
         self.next
     }
     fn candidate(&self, cpus: usize) -> Option<(usize, usize, u64)> {
-        if self.running >= capacity(cpus, self.battery) {
+        if self.paused || self.running >= capacity(cpus, self.battery) {
             return None;
         }
         (0..ROUND.len()).find_map(|i| {
@@ -64,11 +65,29 @@ impl Queue {
     }
 }
 
-static PAUSED: AtomicBool = AtomicBool::new(false);
 pub(super) fn set_paused(paused: bool) {
-    PAUSED.store(paused, Ordering::Release);
+    // Admission and the last active ticket share a lock. No new ticket can
+    // slip between observing an empty queue and acknowledging suspend.
+    if let Ok(mut queue) = QUEUE.lock() {
+        queue.paused = paused;
+    }
     WAKE.notify_waiters();
 }
+pub(super) async fn drained(timeout: Duration) -> bool {
+    let until = tokio::time::Instant::now() + timeout;
+    loop {
+        let wake = WAKE.notified();
+        match QUEUE.lock() {
+            Ok(q) if q.paused && q.running == 0 => return true,
+            Ok(q) if q.paused => {},
+            _ => return false,
+        }
+        if tokio::time::timeout_at(until, wake).await.is_err() {
+            return false;
+        }
+    }
+}
+
 static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Mutex::default);
 static WAKE: Notify = Notify::const_new();
 static CPUS: LazyLock<usize> =
@@ -118,14 +137,6 @@ pub(super) async fn acquire(
         }
         if Instant::now() >= deadline {
             return Err("timeout");
-        }
-        if PAUSED.load(Ordering::Acquire) {
-            tokio::select! {
-                _=cancel.cancelled()=>return Err("cancelled"),
-                _=tokio::time::sleep_until(deadline.into())=>return Err("timeout"),
-                ()=wake=>{}
-            }
-            continue;
         }
         if QUEUE.lock().map_err(|_| "worker_failed")?.take(id, *CPUS) {
             ticket.active = true;
@@ -204,6 +215,22 @@ pub(super) fn expired(start: Duration, now: Duration, budget: Duration) -> bool 
 mod tests {
     use super::super::PreviewMode;
     use super::*;
+    #[test]
+    fn sleep_blocks_admission_without_losing_waiters() {
+        let mut queue = Queue::default();
+        let heavy = queue.push(Priority::Visible, true);
+        assert!(queue.take(heavy, 8));
+        let waiting = queue.push(Priority::Background, false);
+        queue.paused = true;
+        assert!(!queue.take(waiting, 8));
+        assert_eq!(queue.running, 1);
+        queue.running -= 1;
+        queue.heavy = false;
+        assert!(!queue.take(waiting, 8));
+        queue.paused = false;
+        assert!(queue.take(waiting, 8));
+    }
+
     #[test]
     fn weighted_fairness() -> Result<(), &'static str> {
         let mut q = Queue::default();

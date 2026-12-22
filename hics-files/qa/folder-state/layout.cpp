@@ -14,6 +14,7 @@
 #include <QTest>
 #include <QTimer>
 #include <unistd.h>
+#include "inhibitor.inc"
 
 static QQuickItem *visibleItem(QQuickItem *root, const char *name) {
     if (!root->isVisible()) return nullptr;
@@ -119,6 +120,7 @@ static void run() {
                 static std::unique_ptr<QSignalSpy> samples;
                 const bool sleep = qEnvironmentVariableIsSet("SLEEP_TEST");
                 static std::unique_ptr<QSignalSpy> checkpoint;
+                static LoginPeer *login = nullptr;
                 static int held = 0;
                 auto *job = find("copyJob");
                 auto sleeping = [&]() {return find("searchDialog")->property("systemSleeping").toBool();};
@@ -129,13 +131,16 @@ static void run() {
                     auto msg = QDBusMessage::createSignal("/org/freedesktop/login1",
                         "org.freedesktop.login1.Manager", "PrepareForSleep");
                     msg << entering;
-                    check(QDBusConnection::systemBus().send(msg));
+                    if (entering && !sleeping()) check(login->held());
+                    check(login->bus.send(msg));
                 };
                 switch(step) {
                 case 0:
                     if (sleep) {
-                        check(QDBusConnection::systemBus().registerService("org.freedesktop.login1"));
-                        checkpoint = std::make_unique<QSignalSpy>(m,SIGNAL(journalCheckpointed(bool)));
+                        login = new LoginPeer;
+                        login->setParent(qApp);
+                        check(login->start());
+                        checkpoint = std::make_unique<QSignalSpy>(m,SIGNAL(journalCheckpointed(bool,int,bool)));
                         check(checkpoint->isValid());
                     }
                     dispatch("keyboardEdit");
@@ -216,6 +221,7 @@ static void run() {
                     }
                     if (sleep) {
                         if (report()["copied"].toInt() < 1) return;
+                        check(indexChildRunning());
                         check(job->property("busy").toBool());
                         send(true);
                         step = 19;
@@ -229,17 +235,23 @@ static void run() {
                 case 20:
                     if (checkpoint->isEmpty() || report()["pauseStatus"].toString()!="paused") return;
                     check(sleeping() && w->property("sleepPausedCopy").toBool());
-                    check(checkpoint->at(0).at(0).toBool());
+                    if (login->held()) return;
+                    check(checkpoint->at(0).at(0).toBool() && checkpoint->at(0).at(2).toBool());
+                    check(login->count==1 && !indexChildRunning());
+                    // Even a direct idle request must not restart a sleeper.
+                    check(QMetaObject::invokeMethod(find("indexedSearch"),"idle"));
                     held = report()["copied"].toInt();
                     frame("paused");
                     send(true);
                     break;
                 case 21:
+                    check(!indexChildRunning());
                     check(checkpoint->size()==1 && report()["copied"].toInt()==held);
                     send(false);
                     break;
                 case 22:
-                    if (report()["copied"].toInt() <= held) return;
+                    if (report()["copied"].toInt() <= held || !login->held()) return;
+                    check(login->count==2 && indexChildRunning());
                     check(!sleeping() && !job->property("pauseRequested").toBool());
                     check(click("copyPause"));
                     break;
@@ -248,7 +260,8 @@ static void run() {
                     send(true);
                     break;
                 case 24:
-                    if (checkpoint->size()<2) return;
+                    if (checkpoint->size()<2 || login->held()) return;
+                    check(checkpoint->at(1).at(2).toBool() && checkpoint->at(1).at(1)!=checkpoint->at(0).at(1));
                     check(checkpoint->at(1).at(0).toBool() && !w->property("sleepPausedCopy").toBool());
                     send(false);
                     break;
@@ -259,6 +272,9 @@ static void run() {
                 case 26:
                     if (job->property("busy").toBool()) return;
                     check(report()["copied"].toInt()==161);
+                    check(login->count==3 && login->held() && indexChildRunning());
+                    fprintf(stderr,"PASS idle index process drained and resumed twice\n");
+                    fprintf(stderr,"PASS login1 delay descriptor released after drain and rearmed twice\n");
                     checkpoint.reset();
                     fprintf(stderr,"PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause\n");
                     qApp->quit();

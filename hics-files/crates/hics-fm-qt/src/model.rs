@@ -248,10 +248,10 @@ pub(crate) mod qobject {
         /// REQ-VIEW-114: query the current volume's free space off the GUI thread.
         #[qinvokable]
         #[cxx_name = "checkpointJournal"]
-        fn checkpoint_journal(self: Pin<&mut FolderModel>);
+        fn checkpoint_journal(self: Pin<&mut FolderModel>, cycle: i32);
         #[qsignal]
         #[cxx_name = "journalCheckpointed"]
-        fn journal_checkpointed(self: Pin<&mut FolderModel>, success: bool);
+        fn journal_checkpointed(self: Pin<&mut FolderModel>, ok: bool, cycle: i32, drained: bool);
         #[qinvokable]
         #[cxx_name = "refreshVolumeSpace"]
         fn refresh_volume_space(self: Pin<&mut FolderModel>);

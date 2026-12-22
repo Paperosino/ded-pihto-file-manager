@@ -628,9 +628,9 @@ fn valid_drop_effect(raw: &str, gnome: &str, kde: &str, cut: bool) -> bool {
 }
 
 impl qobject::FolderModel {
-    pub fn checkpoint_journal(self: Pin<&mut Self>) {
+    pub fn checkpoint_journal(self: Pin<&mut Self>, cycle: i32) {
         let Some(runtime) = crate::runtime_handle() else {
-            self.journal_checkpointed(false);
+            self.journal_checkpointed(false, cycle, false);
             return;
         };
         let qt = self.qt_thread();
@@ -639,9 +639,14 @@ impl qobject::FolderModel {
                 Some(engine) => engine.checkpoint().await.is_ok(),
                 None => true, // No open journal in this process.
             };
+            let timeout = std::time::Duration::from_millis(1800);
+            let (index, previews) = tokio::join!(
+                crate::index_search::drained(timeout),
+                crate::preview::drained(timeout)
+            );
             let _ = qt.queue(move |model| {
                 crate::require_gui_thread();
-                model.journal_checkpointed(success);
+                model.journal_checkpointed(success, cycle, index && previews);
             });
         });
     }

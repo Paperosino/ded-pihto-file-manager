@@ -36,6 +36,9 @@ mod qobject {
         #[qinvokable]
         fn idle(self: Pin<&mut SearchModel>);
         #[qinvokable]
+        #[cxx_name = "setSystemSleeping"]
+        fn set_system_sleeping(self: Pin<&mut SearchModel>, sleeping: bool, idle: bool);
+        #[qinvokable]
         fn run(self: Pin<&mut SearchModel>, root: QString, text: QString, walk: bool);
         #[qinvokable]
         fn page(self: Pin<&mut SearchModel>, index: i32);
@@ -58,6 +61,7 @@ pub struct SearchModelRust {
     busy: bool,
     revision: u32,
     suspended: bool,
+    sleeping: bool,
     usage: QString,
     snapshot: QString,
     pages: Vec<String>,
@@ -199,8 +203,22 @@ impl qobject::SearchModel {
         self.as_mut().set_snapshot(QString::default());
         self.set_busy(false);
     }
+    fn set_system_sleeping(mut self: Pin<&mut Self>, sleeping: bool, idle: bool) {
+        // Keep sleep independent of the user's clear-catalog suspension.
+        if self.rust().sleeping == sleeping {
+            return;
+        }
+        self.as_mut().rust_mut().sleeping = sleeping;
+        if idle {
+            if sleeping {
+                self.cancel();
+            } else {
+                self.idle();
+            }
+        }
+    }
     fn idle(mut self: Pin<&mut Self>) {
-        if self.rust().suspended {
+        if self.rust().suspended || self.rust().sleeping {
             return;
         }
         self.as_mut().cancel();

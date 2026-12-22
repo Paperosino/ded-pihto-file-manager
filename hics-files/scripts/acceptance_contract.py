@@ -144,6 +144,8 @@ def plan(key, matrix, paths, strict=True):
         "REQ-TEST-184": ("script:copy-perf", "script:grouped-copy"),
         "REQ-PERF-011": ("script:grouped-copy", "script:slow-copy"),
         "REQ-PERF-202": ("script:grouped-copy", "script:slow-copy", "script:long-pause", "script:long-cancel"),
+        "REQ-INT-100": ("script:suspend", "script:resume", "gui:COPY",
+                        "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters"),
         "REQ-INT-081": ("script:completion", "gui:BATCH", "gui:MOVE", "gui:COPY"),
         "REQ-OPS-082": ("script:copy-barriers", "script:completion", "script:long-pause", "script:slow-copy"),
         "REQ-OPS-134": ("script:long-pause","script:long-cancel"),

@@ -105,12 +105,12 @@ Dialog {
     property bool systemSleeping: false
     function suspendIdle() {
         systemSleeping = true
-        if (!visible) search.cancel()
+        search.setSystemSleeping(true, !visible)
     }
     function resumeIdle() {
         if (!systemSleeping) return
         systemSleeping = false
-        if (!visible) search.idle()
+        search.setSystemSleeping(false, !visible)
     }
     Component.onCompleted: if (!systemSleeping) search.idle()
     onClosed: {

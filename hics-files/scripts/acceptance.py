@@ -80,7 +80,10 @@ def audit_script(stage,text):
         require(re.search(r"^PASS: external DnD both directions and independent clipboard peer .+$",text,re.M),
                 "missing interprogram result")
     elif stage=="script:suspend":
-        exact_lines(text,["PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause"])
+        exact_lines(text,["PASS login1 paused transfer, journal checkpoint, resumed and respected manual pause",
+                          "PASS login1 delay descriptor released after drain and rearmed twice",
+                          "PASS login1 stale acknowledgement, duplicate events and bounded release",
+                          "PASS idle index process drained and resumed twice"])
     elif stage=="script:layout":
         exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
     elif stage=="script:file-inspection":
