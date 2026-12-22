@@ -1,0 +1,130 @@
+{
+  "id": "REQ-META-073",
+  "schema": 2,
+  "sources": "f26905e591b6ceb99c162573ebcf7ca0e1e38f3fda0f4a853f9dab66946a0492",
+  "requirement": "6de9c5ddaa7885c02d7c3345996dc27bd603421b2dc0f40b066c62c10729cedc",
+  "matrix": "0693548fe3dd4b1ee89041cfafd98b82b427966a6e080c84ad64bfb41daaf6bb",
+  "spec": "d68c2348cbf9d2e0bcbc09710db00edde1569f85f46694beb62aaad49788f2b5",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d80f0293557756020669659b1e813c7259182d01",
+  "binary": "825cca5d711f084bacd5c7bd23f060f3409c1e43dd9f216f30f34eca8abf3857",
+  "cli": "a545ccc67ee5687077d9e9379d8b0dce8bfaaf1e2514a2be8598bb5baec6dcf7",
+  "environment": "0a122cb86d7ee03a817ddeee7213bede55a85f632428fa59c21a9afb7ba9e44c",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "10e4c0db85ebc6d77176a4542d3bd7c63ae42ffa938ed201406adebd60165bfb"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "4f55c22c33d6a9fec60655ca6ac50d635c89038864684e6c8d5dbf6cc5163f68",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d8780441b2c3f9db6d9a2837a78999a9b4203ca0a88df9346afc9782c911e067",
+      "cacheKey": "54c6f8d8b1b47a85f2968ce7865d38b764a856b5cde82b39733ddbc25f739a59",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "281dae85d1baa3f819d42d94161ba38ac5cb599e63811fc4bbcd9ea690d5163e",
+      "cacheKey": "50a2f2c069bce20a6dfb60bd2c3b97457aa09ce266815688e8b3e4e61ddc7fa2",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0a9739e5806f48daee618825cc1fb97ce670b84de528be86e86ec88d750ae7e1",
+      "cacheKey": "53ef8f6d609b06ad989da45a0ea5e1e71cc84664b273af8b3a4960497e79a6ba",
+      "reused": false
+    },
+    "rust:hics-fm-meta:opened::tests::portable_xattr_higher_count_is_preserved_and_incremented": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93c296e736ef9ded025cad1d94faf087b2772b61c36ce65940d84fe666aa5ee5",
+      "cacheKey": "8f4324f719aa5ad711862eb617fdb652f54c6ff0c28188a598eda95355b4440b",
+      "reused": false
+    },
+    "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "442ea23d6f090dcd5f820040de7c57b21c585b365221764b27d8b28129ca3ae8",
+      "cacheKey": "8b49d123715e54943c6f62edf00181d7b18d677d5c7eed73113ada926ec519fe",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "a40453835aae439ac05479085a5f5bc798137a5273809bcd9ef6d2986d02f99b",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "8bc36756bba894dca1240ef12d467bb8da2ca957a82a36938365403051dd177f",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "ef6e6cdc325237ee1bef53f344f2f3141fa45577d85942a50b6a5502541afe67",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "8c49caeae09aefcabfbff1a952222453d58b1ec10c3e17c8c88d12fcf9ab3ec7",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "d4f50a908591d57f8436945446ed5d46982d45f57c51f21bb99edb14f53d4fb6",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2c42c8c5c3cd95de8e56c11f344ac98d3c75f4039d5a053ae5c35755ddf31771"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3c89508fd20af5af22b541dbcca217801ccd48523fa1649bb51743fc0d25e87d"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "36521cade77c9c15d18de97fabad37dad08c63af373cd3f2b0e6a76e80e41b8b"
+    }
+  },
+  "frames": {
+    "HANDLERS": {
+      "path": "HANDLERS/frames/2757961-7.png",
+      "png": "fd52afc2dce98f25205690a93508afe33482f074c490c6df9015f720386c6b8b",
+      "observation": "Open-with chooser for file2.txt (text/plain) shows Text Viewer (по умолчанию), Terminal Editor, «Всегда открывать файлы этого типа выбранным приложением» checked and «Другое приложение...»; Cancel is inside the dialog and the list/icons remain visible without clipping."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2758016-6.png",
+      "png": "5266739a8e9af423d8d370d0f3a2661233be8f472c9fd85f5e308812a7f2a1e2",
+      "observation": "Icons view shows folder, file2.txt and file10.txt with 32 px icons; file2.txt is selected and the icon-size toast and sidebar/toolbar are inside the window without clipping."
+    }
+  }
+}
