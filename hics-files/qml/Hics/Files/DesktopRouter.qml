@@ -54,6 +54,7 @@ Dialog {
         launcher.presentDesktopRequest(host, message.startup || "")
         delete message.startup
         if (banner.reviewOp === "desktop") banner.visible = false
+        pendingRemote = []
         request = message
         notice = ""
         Qt.callLater(drain)

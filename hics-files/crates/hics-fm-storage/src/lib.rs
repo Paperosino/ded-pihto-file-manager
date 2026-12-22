@@ -62,7 +62,16 @@ fn address(text: &str) -> Result<glib::Uri> {
     if text.len() > 4096 || text.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
         return Err(crate::StorageError::Invalid);
     }
-    let uri = glib::Uri::parse(&canonical_server(text)?, glib::UriFlags::NONE)
+    let canonical = canonical_server(text)?;
+    let (scheme, rest) = canonical.split_once("://").ok_or(crate::StorageError::Invalid)?;
+    let authority = rest.split('/').next().unwrap_or(rest);
+    let parse_text =
+        if matches!(scheme, "mtp" | "gphoto2" | "afc" | "obex") && authority.starts_with('[') {
+            format!("{scheme}://device{}", &rest[authority.len()..])
+        } else {
+            canonical
+        };
+    let uri = glib::Uri::parse(&parse_text, glib::UriFlags::NONE)
         .map_err(|_| crate::StorageError::Invalid)?;
     if !matches!(
         uri.scheme().as_str(),
@@ -684,6 +693,7 @@ mod tests {
                 Some(host),
                 "admission host for {uri}"
             );
+            assert!(address(uri).is_ok(), "storage address must accept {uri}");
         }
     }
     #[test]

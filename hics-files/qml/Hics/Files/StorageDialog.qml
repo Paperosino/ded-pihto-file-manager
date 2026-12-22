@@ -220,7 +220,7 @@ Dialog {
         showFor(view)
         const trimmed = uri.trim()
         const userinfo = /^([a-z0-9-]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
-        if (userinfo) {
+        if (userinfo && /^(sftp|ftp|ftps|smb|davs):\/\//i.test(trimmed)) {
             address.text = userinfo[1] + "://" + userinfo[3]
             const credentials = userinfo[2].split(":")
             loginName.text = credentials[0]
