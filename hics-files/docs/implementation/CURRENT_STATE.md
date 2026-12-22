@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (THM-071)
+
+[Кэшированный первый кадр](sessions/20261221T225711Z.md) — 1544 met, 33 partial, 301 unassessed. REQ-THM-071 принят на 7aaa238d: QuickView публикует cached TMS/L2 до полного превью; измерение первого открытия max 46.659 ms; self-test 11 PASS; acceptance `/var/tmp/dpfm/accept-thm071-d`. Ограничение: offscreen/software, без GPU/Wayland.
+
 ## Текущее состояние, 21 декабря 2026
 
 [Общий провайдер текстур](sessions/20261221T223115Z.md) — 1543 met, 33 partial, 302 unassessed. Для растров приняты REQ-THM-068, REQ-ENG-085 и REQ-UI-053. [Путь данных и срок жизни](PREVIEW_TEXTURES.md).
