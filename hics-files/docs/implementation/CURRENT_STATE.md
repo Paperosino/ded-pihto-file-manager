@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (THM-029/META-073 audit corrections)
+
+[Аудит](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. THM-029 и META-073 возвращены в partial: aux batch signal не является реальным per-item путём; portable opened xattr write-only и ctime-fallback. Приняты THM-016/024/071/073.
+
 ## Текущее состояние, 22 декабря 2026 (THM-029 audit correction)
 
 [THM-029](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. Auxiliary signal batch не является реальным per-item PreviewModel путём; `audit-thumb-13` fail, протокол снят, статус partial. THM-016/024/071/073 остаются приняты.

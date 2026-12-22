@@ -3,7 +3,7 @@
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
   "build": "7b2735a1 (opened xattr write; opened unit test PASS)",
-  "review": "Third criterion implemented and tested; independent audit pending protocol. Existing SQLite rate limit and inode identity preserved.",
+  "review": "audit-thumb-14 VERDICT fail; REQ-META-073 returned to partial with remaining xattr authority/identity/error handling.",
   "criteria": [
     {
       "condition": "Частота обновления на один объект",
@@ -30,7 +30,7 @@
     },
     {
       "condition": "Переносимый user.hics.opened записывается автоматически из того же счётчика",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "expected": "После инкремента xattr user.hics.opened содержит десятичный счётчик; проверка после записи; неподдерживаемая ФС не ломает открытие",
       "route": "opened::record_at → SQLite count → write_portable → user.hics.opened + verify",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
@@ -38,7 +38,8 @@
       "probes": [
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
         "gui:HANDLERS"
-      ]
+      ],
+      "reason": "audit-thumb-14: portable xattr is write-only and overwritten; no xattr-authority/merge; unsupported read errors."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о portable user.hics.opened сохранён по смыслу и дополнен проверкой записи xattr; первые два условия не изменены. Основание: docs/spec/08-metadata.md §7.1 и REQ-META-073."
