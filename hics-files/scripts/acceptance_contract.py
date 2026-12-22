@@ -165,6 +165,13 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-search:scope::tests::late_marker_invalidates_answer",
             "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling",
         ),
+        "REQ-VIEW-110": ("gui:BRANCH","rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"),
+        "REQ-SEARCH-022": ("rust:hics-fm-search:acceptance::gitignore_policy_reopens_in_isolated_home",),
+        "REQ-SEARCH-023": ("gui:LIMIT",),
+        "REQ-SEARCH-024": ("gui:DENIED",),
+        "REQ-SEARCH-067": ("gui:SEARCH",),
+        "REQ-SEARCH-068": ("gui:SEARCH","gui:BRANCH"),
+        "REQ-SEARCH-072": ("gui:SEARCH",),
         "REQ-SEARCH-025": (
             "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
             "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",

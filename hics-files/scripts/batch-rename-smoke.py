@@ -22,7 +22,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'gvfs-ftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'gvfs-ftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'branch', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 parser.add_argument('--search-cold-only', action='store_true', help='Stop after the first search/index session; do not exercise catalogue reopen')
@@ -130,7 +130,7 @@ try:
         private[name].mkdir(mode=0o700)
     home = private['home']
     (case / 'batch-fixture').write_text('owned batch rename acceptance fixture\n')
-    names = () if a.flow == 'folders' else ('a.txt', 'b.txt', 'c.txt')
+    names = () if a.flow in ('folders', 'branch') else ('a.txt', 'b.txt', 'c.txt')
     if a.flow == 'selection':
         names = ('file3.txt', 'file10.txt', 'file2.txt')
     for name in names:
@@ -359,6 +359,18 @@ try:
         assert fallback.returncode == 0 and b"PASS: visible search fallback" in fallback.stderr, fallback.stderr[-1600:]
         fixture_check((broken / "hics-fm").read_bytes() == b"foreign" and inventory(home) == before)
         print("PASS: unreadable index, live walk and warning")
+    elif a.flow == 'branch':
+        folder = home / "Docs" / "Nested"
+        folder.mkdir(parents=True)
+        (folder / "note.txt").write_bytes(b"deep")
+        (home / "note.txt").write_bytes(b"root")
+        before = inventory(home)
+        run = subprocess.run([binary, '--smoke-test'], env=env, capture_output=True, timeout=35, check=False)
+        transcript = run.stdout + run.stderr
+        assert run.returncode == 0 and b'PASS: branch listing' in transcript, transcript[-1800:]
+        assert b'hics-fm-qml:' not in transcript and inventory(home) == before, transcript[-1800:]
+        result['status'] = 'passed'
+        print('PASS: branch listing, depth and reveal')
     elif a.flow == 'search':
         (home / "Docs").mkdir()
         (home / "Docs/Квартальный.txt").write_bytes(b"preserve")

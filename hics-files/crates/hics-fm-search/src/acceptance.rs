@@ -707,3 +707,37 @@ fn usage_and_purge_owned_staging() -> Result<()> {
     assert!(foreign.is_dir(), "unmarked directory was removed");
     Ok(())
 }
+
+#[test]
+fn branch_depth_bytes_exclusions_and_cancellation() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().join("tree");
+    let paths = SearchPaths::new(dir.path().join("config"), dir.path().join("cache"))?;
+    let uri = Uri::from_absolute_bytes(root.as_os_str().as_bytes())?;
+    fs::create_dir_all(root.join("a/b"))?;
+    fs::write(root.join(".gitignore"), "private.txt\n")?;
+    fs::write(root.join("private.txt"), "skip")?;
+    fs::write(root.join("a/b").join(std::ffi::OsString::from_vec(b"raw-\xff\n".to_vec())), b"")?;
+    std::os::unix::fs::symlink(&root, root.join("a/b/loop"))?;
+    let list =
+        || -> Result<Json> { Ok(serde_json::from_str(&branch(&paths, uri.as_str(), || false)?)?) };
+    let report = list()?;
+    let rows = report["rows"].as_array().ok_or("missing rows")?;
+    assert_eq!(rows.len(), 4, "{report}");
+    assert!(
+        rows.iter().any(|r| r["depth"] == 3
+            && r["path"].as_str().is_some_and(|s| s.ends_with(r"/a/b/raw-\xff\n")))
+    );
+    assert!(rows.iter().all(|r| r["name"] != "private.txt"));
+    fs::create_dir_all(paths.config.join("hics-fm"))?;
+    fs::write(
+        paths.config.join("hics-fm/config.toml"),
+        "version=1\nsearch.respect_gitignore=false\n",
+    )?;
+    assert!(
+        list()?["rows"].as_array().ok_or("no rows")?.iter().any(|r| r["name"] == "private.txt")
+    );
+    assert!(branch(&paths, uri.as_str(), || true).is_err());
+    assert!(!paths.cache.exists());
+    Ok(())
+}

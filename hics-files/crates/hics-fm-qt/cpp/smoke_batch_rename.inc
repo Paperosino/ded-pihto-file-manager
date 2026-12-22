@@ -1274,7 +1274,7 @@ Item {
         }
         return;
     }
-    if (scenario == "search" || scenario == "denied" || scenario == "limit") {
+    if (scenario == "branch" || scenario == "search" || scenario == "denied" || scenario == "limit") {
         if (!window->isActive() || !root->property("fontsReady").toBool() || !ready() || model->property("busy").toBool()) return;
         auto* search = root->findChild<QObject*>("indexedSearch");
         auto* query = root->findChild<QQuickItem*>("searchQuery");
@@ -1289,6 +1289,58 @@ Item {
         };
         const auto target = QUrl::fromLocalFile(home + "/Docs/Квартальный.txt").toString(QUrl::FullyEncoded);
         if (result["failed"].toBool()) { fail("search error"); return; }
+        if (scenario == "branch") {
+            if (p.stage == 0) {
+                key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+                ++p.stage; return;
+            }
+            if (p.stage == 1) {
+                if (!popup->property("opened").toBool()) return;
+                if (!pointer(root->findChild<QQuickItem*>("branchView"), Qt::LeftButton)) {
+                    fail("branch action"); return;
+                }
+                ++p.stage; return;
+            }
+            if (p.stage == 2) {
+                if (!result["branch"].toBool() || search->property("busy").toBool()) return;
+                const auto rows = result["rows"].toArray();
+                const QStringList paths = {"/Docs", "/Docs/Nested", "/Docs/Nested/note.txt", "/note.txt"};
+                if (rows.size()!=paths.size() || result["scanIncomplete"].toBool()) {
+                    qWarning()<<result; fail("incomplete branch"); return;
+                }
+                int deep=-1;
+                QSet<QString> seen;
+                auto *list=root->findChild<QQuickItem*>("searchResults");
+                if (!list || !list->hasActiveFocus()) { fail("missing branch focus"); return; }
+                for (int i=0; i<rows.size(); ++i) {
+                    const auto row=rows.at(i).toObject();
+                    const auto path=row["path"].toString();
+                    auto suffix=path.mid(home.size());
+                    if (!path.startsWith(home) || !paths.contains(suffix) || seen.contains(path)
+                        || row["depth"].toInt()!=suffix.count('/')) { fail("wrong branch path/depth"); return; }
+                    seen.insert(path);
+                    QQuickItem *item=nullptr;
+                    QMetaObject::invokeMethod(list,"itemAtIndex",Q_RETURN_ARG(QQuickItem*,item),Q_ARG(int,i));
+                    auto *label=item ? item->findChild<QQuickItem*>("branchPath") : nullptr;
+                    if (!label || !label->isVisible()) { window->update(); return; }
+                    const auto text=label->property("text").toString();
+                    if (!text.endsWith(path) || !text.left(text.size()-path.size()).contains(QString::number(suffix.count('/')))
+                        || label->property("truncated").toBool()) { fail("incorrect branch label"); return; }
+                    if (suffix==paths.at(2)) deep=i;
+                }
+                if (!window->grabWindow().save(m_output+".branch.png")) { fail("branch frame"); return; }
+                key(Qt::Key_Home);
+                for (int i=0;i<deep;++i) key(Qt::Key_Down);
+                if (list->property("currentIndex").toInt()!=deep) { fail("branch keyboard"); return; }
+                ++p.stage; key(Qt::Key_Return); return;
+            }
+            if (popup->property("visible").toBool() || model->property("selectedCount").toInt()!=1) return;
+            const auto leaf=home+"/Docs/Nested/note.txt";
+            if (model->property("selectionLeadUri").toString()!=QUrl::fromLocalFile(leaf).toString(QUrl::FullyEncoded)) {
+                fail("wrong duplicate name"); return;
+            }
+            p.stage=-1; qInfo("PASS: branch listing"); finishSmoke(0); return;
+        }
         if (scenario == "denied" || scenario == "limit") {
             if (p.stage == 0) {
                 key(Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);

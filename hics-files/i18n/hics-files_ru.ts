@@ -5238,6 +5238,11 @@ Details: %2</source>
             <translation>%1 — %2</translation>
         </message>
         <message>
+            <source>Depth %1 · %2</source>
+            <extracomment>%1 is the depth relative to the chosen folder, %2 the full path.</extracomment>
+            <translation>Глубина %1 · %2</translation>
+        </message>
+        <message>
             <source>No recent files.</source>
             <translation>Нет недавних файлов.</translation>
         </message>
@@ -5365,6 +5370,10 @@ Details: %2</source>
             <translation>Внешний поиск неполный. Локальные результаты доступны.</translation>
         </message>
         <message>
+            <source>Branch view</source>
+            <translation>Плоский список</translation>
+        </message>
+        <message>
             <source>Index settings</source>
             <translation>Параметры индекса</translation>
         </message>
@@ -5383,6 +5392,10 @@ Details: %2</source>
         <message>
             <source>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</source>
             <translation>Чтобы исключить папку, создайте в ней файл .hics-noindex. Чтобы отключить индексацию везде, задайте search.index.enabled = false в config.toml.</translation>
+        </message>
+        <message>
+            <source>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</source>
+            <translation>Текущая папка и вложенные · Глубина от 1 · Скрытые и исключённые объекты пропущены</translation>
         </message>
         <message>
             <source>Indexed document text only. Skipped files are not searched.</source>

@@ -26,10 +26,21 @@ Dialog {
     property bool walk: false
     property bool usageVisible: false
     property bool byContent: false
-    readonly property bool fullText: !recentMode && (byContent || input.text.trim().startsWith("content:"))
+    readonly property bool fullText: !recentMode && !branchMode && (byContent || input.text.trim().startsWith("content:"))
     property bool everywhere: false
     readonly property var report: search.snapshot.length ? JSON.parse(search.snapshot) : ({})
     signal reveal(var item, var hit)
+    property bool branchMode: false
+    function openBranch() {
+        debounce.stop()
+        usageVisible = false
+        byContent = false
+        everywhere = false
+        walk = true
+        branchMode = true
+        search.branch(folderUri)
+        results.forceActiveFocus()
+    }
     property bool recentMode: false
     property bool unavailable: false
     property string resolvingUri: ""
@@ -76,14 +87,14 @@ Dialog {
     }
     function submit() {
         debounce.stop()
-        if (loadingDefinition || recentMode || !visible || !input.text.trim().length || input.inputMethodComposing) return
+        if (branchMode || loadingDefinition || recentMode || !visible || !input.text.trim().length || input.inputMethodComposing) return
         const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text : input.text
         if (text.trim() === "content:") return
         search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk && !fullText)
     }
     function restart() {
         unavailable = false
-        if (recentMode) return
+        if (branchMode || recentMode) return
         debounce.stop()
         search.cancel()
         if (visible && input.text.trim().length && !input.inputMethodComposing) debounce.restart()
@@ -114,6 +125,7 @@ Dialog {
     }
     Component.onCompleted: if (!systemSleeping) search.idle()
     onClosed: {
+        branchMode = false
         loadingDefinition = false
         portableUri = ""
         portableTitle = ""
@@ -167,10 +179,10 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             MaterialIcon { symbol: dialog.recentMode ? "history" : "search"; color: Theme.primary }
-            Label { textFormat: Text.PlainText; Layout.minimumWidth: 0; elide: Text.ElideMiddle; text: dialog.portableTitle || (dialog.recentMode ? qsTr("Recent files") : qsTr("Find files")); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
+            Label { textFormat: Text.PlainText; Layout.minimumWidth: 0; elide: Text.ElideMiddle; text: dialog.branchMode ? qsTr("Branch view") : dialog.portableTitle || (dialog.recentMode ? qsTr("Recent files") : qsTr("Find files")); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
             ToolbarButton {
                 objectName: "inspectIndex"
-                visible: !dialog.recentMode
+                visible: !dialog.recentMode && !dialog.branchMode
                 checked: dialog.usageVisible
                 text: qsTr("Index settings")
                 symbol: "info"
@@ -182,7 +194,7 @@ Dialog {
             }
             ToolbarButton {
                 objectName: "clearCatalog"
-                visible: !dialog.recentMode
+                visible: !dialog.recentMode && !dialog.branchMode
                 text: qsTr("Delete index")
                 symbol: "delete"
                 compact: dialog.width < 560
@@ -228,6 +240,7 @@ Dialog {
         }
         TextField {
             id: input
+            visible: !dialog.branchMode
             readOnly: dialog.loadingDefinition
             objectName: "searchQuery"
             maximumLength: 1048576
@@ -259,9 +272,16 @@ Dialog {
             policy: searchPaste
         }
         Flow {
-            visible: !dialog.recentMode
+            visible: !dialog.recentMode && !dialog.branchMode
             Layout.fillWidth: true
             spacing: Theme.spaceXS
+            ToolbarButton {
+                objectName: "branchView"
+                text: qsTr("Branch view")
+                symbol: "folder"
+                visible: !dialog.portableUri && dialog.folderUri.startsWith("file:")
+                onClicked: dialog.openBranch()
+            }
             ToolbarButton { objectName: "searchSubtree"; text: qsTr("This folder and subfolders"); checked: !dialog.everywhere; onClicked: { dialog.everywhere = false; dialog.restart() } }
             ToolbarButton { objectName: "searchHome"; text: qsTr("Home folder"); checked: dialog.everywhere; onClicked: { dialog.everywhere = true; dialog.restart() } }
             ToolbarButton {
@@ -292,6 +312,14 @@ Dialog {
             color: Theme.error
             font.family: Theme.fontFamily
             wrapMode: Text.Wrap
+        }
+        Label {
+            visible: dialog.branchMode
+            Layout.fillWidth: true
+            color: Theme.onSurfaceVariant
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: qsTr("Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted")
         }
         Label {
             objectName: "searchFallback"
@@ -369,7 +397,7 @@ Dialog {
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onReturnPressed: dialog.pick(model[currentIndex])
                 Keys.onEnterPressed: dialog.pick(model[currentIndex])
-                Keys.onUpPressed: event => { if (currentIndex === 0) input.forceActiveFocus(); else event.accepted = false }
+                Keys.onUpPressed: event => { if (currentIndex === 0 && !dialog.branchMode) input.forceActiveFocus(); else event.accepted = false }
                 delegate: ItemDelegate {
                     id: hit
                     required property var modelData
@@ -384,7 +412,7 @@ Dialog {
                     Keys.onEnterPressed: dialog.pick(hit.modelData)
                     Keys.onSpacePressed: dialog.pick(hit.modelData)
                     //: %1 is the matched name, %2 the parent folder.
-                    Accessible.name: Format.pair(qsTr("%1 — %2"), modelData.name, modelData.folder)
+                    Accessible.name: dialog.branchMode ? branchPath.text : Format.pair(qsTr("%1 — %2"), modelData.name, modelData.folder)
                     readonly property string origin: dialog.recentMode ? qsTr("Recent files")
                         : modelData.provider || (dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan"))
                     //: %1 is the result label preceding the reveal action.
@@ -476,11 +504,24 @@ Dialog {
                                 color: Theme.onSurface
                                 font.family: Theme.fontFamily
                             }
-                            Label { objectName: "stackedParent"; visible: !dialog.pathColumn; Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                            Label {
+                                id: branchPath
+                                objectName: "branchPath"
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                visible: dialog.branchMode
+                                //: %1 is the depth relative to the chosen folder, %2 the full path.
+                                text: hit.modelData.depth ? qsTr("Depth %1 · %2").arg(Format.number(hit.modelData.depth)).arg(hit.modelData.path) : ""
+                                textFormat: Text.PlainText
+                                wrapMode: Text.Wrap
+                                color: Theme.onSurfaceVariant
+                                font.family: Theme.fontFamily
+                            }
+                            Label { objectName: "stackedParent"; visible: !dialog.branchMode && !dialog.pathColumn; Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
                         }
                         Label {
                             objectName: "parentColumn"
-                            visible: dialog.pathColumn
+                            visible: !dialog.branchMode && dialog.pathColumn
                             Layout.preferredWidth: hit.width * 0.36
                             Layout.minimumWidth: 0
                             text: hit.modelData.folder
@@ -515,9 +556,10 @@ Dialog {
                 anchors.fill: parent
                 visible: !!dialog.report.rows && !dialog.report.rootUnavailable && !dialog.report.invalidQuery && !dialog.report.scanIncomplete && !results.count && !search.busy
                 reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : (dialog.walk || dialog.report.indexed === false) ? qsTr("No matching files.") : qsTr("No matches in the index.")
-                primaryText: dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
+                primaryText: dialog.branchMode || dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
                 primarySymbol: "search"
                 onPrimaryRequested: {
+                    if (dialog.branchMode) { dialog.openBranch(); return }
                     if (dialog.recentMode) { input.clear(); search.recent(); return }
                     if (dialog.fullText) {
                         dialog.byContent = false

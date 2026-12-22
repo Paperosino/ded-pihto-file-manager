@@ -659,7 +659,7 @@ def owner_frame(folder):
 
 PARTS={"HOVER_ACTIONS":"MetadataTip.qml", "HOVER_PREVIEW":"FileDelegate.qml", "FILE_MANAGER_NARROW":"StorageDialog.qml", "FILE_MANAGER":"StorageDialog.qml", "NO_BUS":"FileView.qml", "HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
        "DEFAULT":"AclEditorDialog.qml","GALLERY":"GalleryView.qml","REPORT":"CopyReportDialog.qml",
-       "SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","PICKER":"FilePicker.qml","TREE_DIALOGS":"FilePicker.qml"}
+       "BRANCH":"SearchDialog.qml","SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","PICKER":"FilePicker.qml","TREE_DIALOGS":"FilePicker.qml"}
 
 
 def reviewed_frames(folder,cases):
@@ -681,6 +681,12 @@ def reviewed_frames(folder,cases):
                 and r["opacity"]>=.98 and min(r["visible"][2:])>0
                 and r.get("surface") and r["surface"][2:]==[320,320] for r in read(p))]
             require(files, "HOVER_PREVIEW: no visible cache-miss card")
+        if case == "BRANCH":
+            require("PASS: branch listing, depth and reveal" in (scene/"probe.log").read_text(),
+                    "branch reveal not verified")
+            files=[p for p in files if sum(bool(r.get("branchPath")) and r["opacity"]>=.98
+                   and min(r["visible"][2:])>0 for r in read(p))>=4]
+            require(files, "branch view needs all four paths in one frame")
         if case == "CONFLICT_DECISIONS":
             require("PASS individual conflict pointer decision and keyboard reset" in (scene/"probe.log").read_text(),
                     "missing individual decision and reset")

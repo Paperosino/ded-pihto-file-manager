@@ -856,6 +856,54 @@ pub fn walk_names(location: &Uri, text: &str, cancel: impl Fn() -> bool) -> Resu
     scope.finish(run(&scope.path, text, None, true, cancel))
 }
 
+/// A query-free, local branch listing. Shares search confinement, exclusions
+/// and access checks but never consults or populates the persistent index.
+pub fn branch(paths: &SearchPaths, uri: &str, cancel: impl Fn() -> bool) -> Result<String> {
+    lower_priority();
+    let location = Uri::parse(uri)?;
+    if cancel() {
+        return Err(SearchError::Cancelled);
+    }
+    if location.scheme() != hics_fm_core::UriScheme::File {
+        return Err("local branch root required".into());
+    }
+    let path = Path::new(std::ffi::OsStr::from_bytes(location.local_bytes()));
+    let Ok(scope) = Scope::select(path) else {
+        return Ok(json!({"rootUnavailable":true,"rows":[]}).to_string());
+    };
+    let root = &scope.path;
+    let (_, respect) = settings(paths)?;
+    let mut rows = Vec::new();
+    let mut hidden = 0;
+    let mut limited_depth = false;
+    let mut scan = walk(None, root, respect, &cancel, None, 32, |p, m, _| {
+        if p == root {
+            return Ok(true);
+        }
+        let relative = p.strip_prefix(root)?;
+        if !visible(&scope.file, relative, &Listing::from(m)) {
+            hidden += 1;
+            return Ok(true);
+        }
+        if rows.len() == MAX_ROWS {
+            return Ok(false);
+        }
+        let depth = relative.components().count();
+        limited_depth |= depth == 32 && m.is_dir();
+        let mut row = hit(p, m)?;
+        row["depth"] = json!(depth);
+        row["path"] = Json::String(hics_fm_core::log_name(p.as_os_str().as_bytes()));
+        rows.push(row);
+        Ok(true)
+    })?;
+    scan.errors += hidden;
+    scan.limited |= limited_depth;
+    let report = json!({"branch":true,"rows":rows,"scanIncomplete":scan.incomplete(),
+        "visited":scan.entries,"limited":scan.limited,"errors":scan.errors,
+        "denied":scan.denied,"excluded":scan.excluded});
+    scope.finish(Ok(report.to_string()))
+}
+
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
 pub fn search(
     paths: &SearchPaths,

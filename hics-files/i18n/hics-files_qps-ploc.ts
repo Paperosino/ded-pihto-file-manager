@@ -5238,6 +5238,11 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: %1 — %2··</translation>
         </message>
         <message>
+            <source>Depth %1 · %2</source>
+            <extracomment>%1 is the depth relative to the chosen folder, %2 the full path.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéṕţĥ %1 · %2····</translation>
+        </message>
+        <message>
             <source>No recent files.</source>
             <translation>Ĥíĉš Fíĺéš: Ńó ŕéĉéńţ ƒíĺéš.·····</translation>
         </message>
@@ -5365,6 +5370,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ šéáŕĉĥ íńĉómṕĺéţé. Ĺóĉáĺ ŕéšúĺţš áŕé áṽáíĺáƀĺé.···················</translation>
         </message>
         <message>
+            <source>Branch view</source>
+            <translation>Ĥíĉš Fíĺéš: Ɓŕáńĉĥ ṽíéŵ···</translation>
+        </message>
+        <message>
             <source>Index settings</source>
             <translation>Ĥíĉš Fíĺéš: Íńđéẋ šéţţíńĝš····</translation>
         </message>
@@ -5383,6 +5392,10 @@ Details: %2</source>
         <message>
             <source>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</source>
             <translation>Ĥíĉš Fíĺéš: Éẋĉĺúđé á ƒóĺđéŕ ŵíţĥ .ĥíĉš-ńóíńđéẋ. Ţó đíšáƀĺé áĺĺ íńđéẋíńĝ, šéţ šéáŕĉĥ.íńđéẋ.éńáƀĺéđ = ƒáĺšé íń ĉóńƒíĝ.ţómĺ.······································</translation>
+        </message>
+        <message>
+            <source>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúŕŕéńţ ƒóĺđéŕ áńđ šúƀƒóĺđéŕš · Đéṕţĥ šţáŕţš áţ 1 · Ĥíđđéń áńđ éẋĉĺúđéđ íţémš áŕé ómíţţéđ·······························</translation>
         </message>
         <message>
             <source>Indexed document text only. Skipped files are not searched.</source>

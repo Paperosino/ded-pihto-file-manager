@@ -5203,6 +5203,11 @@ Details: %2</translation>
             <translation>%1 — %2</translation>
         </message>
         <message>
+            <source>Depth %1 · %2</source>
+            <extracomment>%1 is the depth relative to the chosen folder, %2 the full path.</extracomment>
+            <translation>Depth %1 · %2</translation>
+        </message>
+        <message>
             <source>No recent files.</source>
             <translation>No recent files.</translation>
         </message>
@@ -5328,6 +5333,10 @@ Details: %2</translation>
             <translation>External search incomplete. Local results are available.</translation>
         </message>
         <message>
+            <source>Branch view</source>
+            <translation>Branch view</translation>
+        </message>
+        <message>
             <source>Index settings</source>
             <translation>Index settings</translation>
         </message>
@@ -5346,6 +5355,10 @@ Details: %2</translation>
         <message>
             <source>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</source>
             <translation>Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.</translation>
+        </message>
+        <message>
+            <source>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</source>
+            <translation>Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted</translation>
         </message>
         <message>
             <source>Indexed document text only. Skipped files are not searched.</source>

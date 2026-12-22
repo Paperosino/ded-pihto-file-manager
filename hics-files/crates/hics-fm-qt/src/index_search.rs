@@ -39,6 +39,8 @@ mod qobject {
         #[cxx_name = "setSystemSleeping"]
         fn set_system_sleeping(self: Pin<&mut SearchModel>, sleeping: bool, idle: bool);
         #[qinvokable]
+        fn branch(self: Pin<&mut SearchModel>, root: QString);
+        #[qinvokable]
         fn run(self: Pin<&mut SearchModel>, root: QString, text: QString, walk: bool);
         #[qinvokable]
         fn page(self: Pin<&mut SearchModel>, index: i32);
@@ -276,15 +278,18 @@ impl qobject::SearchModel {
         self.as_mut().rust_mut().suspended = true;
         self.start(None)
     }
+    fn branch(self: Pin<&mut Self>, root: QString) {
+        self.start(Some((root.to_string(), None, true)))
+    }
     fn run(mut self: Pin<&mut Self>, root: QString, text: QString, walk: bool) {
         if !walk {
             self.as_mut().rust_mut().suspended = false;
         }
-        self.start(Some((root.to_string(), text.to_string(), walk)))
+        self.start(Some((root.to_string(), Some(text.to_string()), walk)))
     }
-    fn start(mut self: Pin<&mut Self>, request: Option<(String, String, bool)>) {
+    fn start(mut self: Pin<&mut Self>, request: crate::index_worker::Request) {
         self.as_mut().cancel();
-        if request.as_ref().is_some_and(|(_, q, _)| q.is_empty()) {
+        if request.as_ref().is_some_and(|(_, q, _)| q.as_ref().is_some_and(String::is_empty)) {
             return;
         }
         let Some(paths) = crate::host_runtime::search_paths() else {

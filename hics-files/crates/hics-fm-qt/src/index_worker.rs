@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 const FLAG: &str = "--hics-index-worker";
 const REQUEST: usize = 256 * 1024;
 const RESPONSE: usize = 64 * 1024 * 1024;
-type Request = Option<(String, String, bool)>;
+pub(super) type Request = Option<(String, Option<String>, bool)>;
 
 /// Dispatch internal index jobs before starting Qt or the shared runtime.
 pub fn index_process(paths: Option<&crate::SearchPaths>) -> Option<bool> {
@@ -51,7 +51,8 @@ fn work(paths: &crate::SearchPaths) -> Result<(), Box<dyn std::error::Error + Se
     )?;
     let cancelled = || stop.load(Ordering::Acquire);
     match request {
-        Some((uri, text, walk)) => {
+        Some((uri, None, _)) => send(&hics_fm_search::branch(paths, &uri, cancelled)?)?,
+        Some((uri, Some(text), walk)) => {
             let mut delivery = Ok(());
             hics_fm_search::follow(paths, &uri, &text, walk, cancelled, |s| {
                 delivery = send(&s);
@@ -87,7 +88,7 @@ pub(super) async fn run(
     mut publish: impl FnMut(String) -> bool,
 ) -> bool {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    if request.as_ref().is_some_and(|(_, q, _)| q.len() > 4096) {
+    if request.as_ref().is_some_and(|(_, q, _)| q.as_ref().is_some_and(|text| text.len() > 4096)) {
         return publish(r#"{"invalidQuery":true,"rows":[]}"#.to_owned());
     }
     let Ok(data) = serde_json::to_vec(&request) else { return false };

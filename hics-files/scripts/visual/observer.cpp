@@ -60,6 +60,8 @@ static void walk(QQuickItem *i, QRectF viewport, QRectF surface,
                     {"width", i->width()},
                     {"height", i->height()},
                     {"focus", i->hasActiveFocus()}};
+    if (i->objectName() == "branchPath")
+      row.insert("branchPath", true);
     if (i->objectName() == "copyPairDecision")
       row.insert("pairDecision", true);
     if (i->objectName() == "copyHardlinks")
