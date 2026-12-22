@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "bb286566 (archive combined frame before mixed; mixed probe after; auto-connect; MTP)",
-  "review": "API-041 partial: mixed local selection works, archive restore final frame stays home; remote backend proof absent.",
+  "build": "3b8834c8 (acceptance passed; audit pending)",
+  "review": "API-041 partial pending independent audit on exact combined SHA.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
