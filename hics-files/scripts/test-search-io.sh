@@ -58,12 +58,30 @@ trace tests::resume_after_process_death
 awk '
     /resume-start-marker/ && /O_CREAT/ { start++; active=1 }
     /resume-end-marker/ && /O_CREAT/ && active { stop++; active=0 }
-    active && /openat2\(/ && /O_PATH/ && /level\/[abc]\/resume-/ { pins++; next }
+    active && /openat2\(/ && /O_PATH/ && /RESOLVE_NO_XDEV/ && /level\/[abc]\/resume-/ {
+        split($0, part, "\"")
+        if (/unfinished/) pending[$1]=1
+        else if ($NF !~ /^[0-9]+$/) bad++
+        pinned[part[2]]++
+        next
+    }
+    active && /openat2 resumed/ && pending[$1] { if ($NF !~ /^[0-9]+$/) bad++; delete pending[$1] }
+    active && /faccessat2\(/ && /\/proc\/self\/fd\// { checks++ }
     /level\/[ab]\/resume-/ { if (active) repeated++; else completed++ }
     active && /level\/c\/resume-/ { remaining++ }
     END {
-        if (start != 1 || stop != 1 || completed < 1000 || pins != 1500 || repeated || !remaining) {
-            print "bad checkpoint trace:", start, stop, completed, repeated+0, remaining+0
+        # All rows need one visibility check. Only the unfinished suffix after
+        # the checkpoint cursor also needs a fresh descriptor for metadata.
+        for (i=0; i<500; i++) {
+            if (pinned[sprintf("level/a/resume-%04d",i)] != 1 ||
+                pinned[sprintf("level/b/resume-%04d",i)] != 1) bad++
+            count=pinned[sprintf("level/c/resume-%04d",i)]
+            if (count == 2) suffix++
+            else if (count != 1 || suffix) bad++
+        }
+        if (start != 1 || stop != 1 || completed < 1000 || checks != 1500 ||
+            repeated || !remaining || !suffix || bad || length(pending) || length(pinned) != 1500) {
+            print "bad checkpoint trace:", start, stop, completed, repeated+0, remaining+0, checks+0, suffix+0, bad+0
             exit 1
         }
     }

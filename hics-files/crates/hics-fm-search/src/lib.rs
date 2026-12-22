@@ -474,13 +474,18 @@ fn result_key(path: &Path) -> (&[u8], &[u8]) {
 // descriptor so a FIFO cannot block the worker and device nodes are not opened.
 fn visible(root: &fs::File, relative: &Path, listing: &Listing) -> bool {
     use rustix::fs::{Access, AtFlags, Mode, OFlags, ResolveFlags, accessat, openat2};
-    let Ok(fd) = openat2(
-        root,
-        relative,
-        OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-        ResolveFlags::BENEATH | ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_XDEV,
-    ) else {
+    let Ok(fd) = scope::resolve(|| {
+        openat2(
+            root,
+            relative,
+            OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::BENEATH
+                | ResolveFlags::NO_SYMLINKS
+                | ResolveFlags::NO_XDEV
+                | ResolveFlags::NO_MAGICLINKS,
+        )
+    }) else {
         return false;
     };
     // rustix 1.1 rejects AT_EMPTY_PATH on accessat. procfs resolves the live
@@ -555,21 +560,16 @@ fn run(
     let mut reused = false;
     let mut resumed = 0;
     let mut refreshed = 0;
+    let selection = Scope::exact(root)?;
+    let root_fd = &selection.file;
     if let Some(cache) = base {
         let snap = durable::obtain(root, cache, respect, full, false, &cancel)?;
         reused = snap.reused;
         refreshed = snap.refreshed;
         resumed = snap.resumed;
-        let root_fd = fs::File::open(root)?;
-        if full {
-            // Pin the catalog mount once. Every document open is relative to
-            // this descriptor and enforces RESOLVE_NO_XDEV, including bind mounts.
-            use rustix::fs::{AtFlags, StatxFlags, statx};
-            let info =
-                statx(&root_fd, "", AtFlags::EMPTY_PATH, StatxFlags::from_bits_retain(MOUNT_MASK))?;
-            if info.stx_mask & MOUNT_MASK == 0 || info.stx_mnt_id != snap.mount {
-                return Err("search mount changed".into());
-            }
+        selection.verify()?;
+        if selection.mount != snap.mount {
+            return Err("search mount changed".into());
         }
         let schema = snap.index.schema();
         let name = schema.get_field(if bytes.is_some() { "name_raw" } else { "name_ngram" })?;
@@ -632,7 +632,7 @@ fn run(
                     doc.get_first(identity).and_then(|v| v.as_bytes()).ok_or("missing listing")?;
                 let listing: Listing = serde_json::from_slice(stored)?;
                 if stored_key == durable::file_key(listing.device, listing.inode)
-                    && visible(&root_fd, p.strip_prefix(root)?, &listing)
+                    && visible(root_fd, p.strip_prefix(root)?, &listing)
                 {
                     rows.push((p.to_owned(), listing_hit(p, &listing)?));
                 } else {
@@ -662,7 +662,7 @@ fn run(
                     continue;
                 }
                 let relative = p.strip_prefix(root)?;
-                let Some(file) = content::open(&root_fd, relative, &m) else {
+                let Some(file) = content::open(root_fd, relative, &m) else {
                     scan.errors += 1;
                     continue;
                 };
@@ -680,14 +680,13 @@ fn run(
             }
         }
     } else {
-        let root_fd = fs::File::open(root)?;
         let mut hidden = 0;
         scan = walk(None, root, respect, &cancel, None, 32, |p, m, _| {
             if p != root && matches(p)? {
                 if rows.len() == MAX_ROWS {
                     return Ok(false);
                 }
-                if visible(&root_fd, p.strip_prefix(root)?, &Listing::from(m)) {
+                if visible(root_fd, p.strip_prefix(root)?, &Listing::from(m)) {
                     rows.push((p.to_owned(), hit(p, m)?));
                 } else {
                     hidden += 1;
@@ -697,6 +696,7 @@ fn run(
         })?;
         scan.errors += hidden;
     }
+    selection.verify()?;
     if !full {
         let term = if negative.is_empty() && bytes.is_none() { needle.as_str() } else { "" };
         for (_, row) in &mut rows {
