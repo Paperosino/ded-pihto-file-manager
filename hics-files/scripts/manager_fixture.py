@@ -96,13 +96,6 @@ def run(command, environment, home, output, cli):
         require(set(state["selected"]) == set(files) and len(state["tabs"]) == 2, state)
         state = submit("ShowItems", [(home / "missing").as_uri()])
         require(state["notice"], state)
-        import zipfile
-        bundle = home / "bundle.zip"
-        with zipfile.ZipFile(bundle, "w") as archive:
-            archive.writestr("member.txt", "archive member")
-        member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
-        state = submit("ShowItems", [member])
-        require(member in state["selected"], ("archive selection", member, state))
         paths = [folder.as_uri() for folder in folders]
         state = submit("ShowFolders", paths)
         require(state["notice"] and len(state["tabs"]) == 6 and
@@ -161,6 +154,13 @@ def run(command, environment, home, output, cli):
         wait(lambda s: s["list"] and output.exists())
         marker("enter").touch()
         wait(lambda s: s["details"] and not s["list"])
+        import zipfile
+        bundle = home / "bundle.zip"
+        with zipfile.ZipFile(bundle, "w") as archive:
+            archive.writestr("member.txt", "archive member")
+        member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
+        state = submit("ShowItems", [member])
+        require(member in state["selected"], ("archive selection", member, state))
         marker("done").touch()
         stdout, stderr = app.communicate(timeout=5)
         return subprocess.CompletedProcess(command, app.returncode, stdout, stderr)
