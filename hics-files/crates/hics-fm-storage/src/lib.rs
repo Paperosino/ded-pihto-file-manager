@@ -672,6 +672,21 @@ pub fn cancel(token: &Cancellable) {
 mod tests {
     use super::*;
     #[test]
+    fn remote_admission_host_accepts_bracketed_device_uris() {
+        for (uri, host) in [
+            ("mtp://[usb:001,002]/", "usb:001,002"),
+            ("gphoto2://[usb:003,004]/", "usb:003,004"),
+            ("dav://example.invalid/docs", "example.invalid"),
+            ("afc://device.invalid/", "device.invalid"),
+        ] {
+            assert_eq!(
+                native::admission_host(uri).expect("supported remote host"),
+                host,
+                "admission host for {uri}"
+            );
+        }
+    }
+    #[test]
     fn cloud_mount_components() {
         use std::path::Path;
         let root = Path::new("/run/user/42/gvfs");
