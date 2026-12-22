@@ -110,6 +110,18 @@ def audit_script(stage,text):
                 and 0 < sample["peak_sample_kib"] <= sample["warm_kib"] + 20480
                 and 0 < sample["final_kib"] <= sample["warm_kib"] + 20480,
                 "grid warm RSS or cache coverage")
+    elif stage=="script:thumbnail-media":
+        rows=text.splitlines()
+        require(any(line.startswith("PASS REQ-THM-073 mediaplayer-route-video:") for line in rows)
+                and any(line.startswith("PASS REQ-THM-073 mediaplayer-route-audio:") for line in rows)
+                and any(line.startswith("PASS REQ-THM-073 sparse-4gib-no-full-load:") for line in rows)
+                and any(line.startswith("PASS REQ-THM-073 no-source-helper-sparse:") for line in rows)
+                and any(line.startswith("PASS REQ-THM-073 invalid-media-error-action:") for line in rows)
+                and any(line.startswith("PASS REQ-THM-073 open-external-action:") for line in rows),
+                "incomplete media preview route or bounded-load evidence")
+        require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"media preview reported failure")
+        require(re.search(r"^SUMMARY thumbnail-media: \d+ PASS, 0 FAIL/GAP; 1 id covered \(THM-073\)$",text,re.M),
+                "media preview summary incomplete")
     elif stage=="script:thumbnail-render-space":
         rows=[line for line in text.splitlines() if not line.startswith("EVIDENCE ")]
         require(len(rows)==4 and rows[0].startswith("PASS REQ-THM-071 space-measurement-complete:")
@@ -674,6 +686,8 @@ def commands(out,binary,cases,selected,base):
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
         "script:preview-textures":PY+["qa/preview-textures/acceptance.py"],
         "script:thumbnail-grid":PY+["scripts/test-thumbnail-grid.py",binary],
+        "script:thumbnail-media":PY+["qa/thumbnail-media/acceptance.py","--binary",binary,
+            "--work-dir",str(out/"thumbnail-media")],
         "script:thumbnail-render-space":PY+["qa/thumbnail-render/acceptance.py","--binary",binary,
             "--work",str(out/"thumbnail-render-space/work"),
             "--artifacts",str(out/"thumbnail-render-space/evidence"),"--mode","space"],

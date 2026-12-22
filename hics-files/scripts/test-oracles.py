@@ -30,7 +30,7 @@ class Oracles(unittest.TestCase):
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
 
     def test_zero_exit_cannot_replace_observations(self):
-        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","thumbnail-render-space","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","sec-005","sec-003","sec-004","sec-006","sec-002","sec-007","sec-026","sec-100","sec-141","sec-080","sec-081","sec-143","sec-144","sec-142","undo-confirm","sec-140","api-010","api-060","arc-001","api-015","api-013","api-032","test-names","deprecation","sec-082","sec-084","vfs-004","test-083","eng-043","eng-016","api-014","sec-023","unknown"):
+        for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","thumbnail-media","thumbnail-render-space","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","sec-005","sec-003","sec-004","sec-006","sec-002","sec-007","sec-026","sec-100","sec-141","sec-080","sec-081","sec-143","sec-144","sec-142","undo-confirm","sec-140","api-010","api-060","arc-001","api-015","api-013","api-032","test-names","deprecation","sec-082","sec-084","vfs-004","test-083","eng-043","eng-016","api-014","sec-023","unknown"):
             with self.subTest(stage=stage),self.assertRaises(ValueError):
                 cli.audit_script("script:"+stage,"PASS")
         lines=["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX"]+[
@@ -407,6 +407,15 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:vfs-004","\n".join(v4[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:vfs-004","\n".join(v4+["FAIL REQ-VFS-004 x: bad"]))
+        tm=["PASS REQ-THM-073 mediaplayer-route-video: ok","PASS REQ-THM-073 mediaplayer-route-audio: ok",
+            "PASS REQ-THM-073 sparse-4gib-no-full-load: ok","PASS REQ-THM-073 no-source-helper-sparse: ok",
+            "PASS REQ-THM-073 invalid-media-error-action: ok","PASS REQ-THM-073 open-external-action: ok",
+            "SUMMARY thumbnail-media: 7 PASS, 0 FAIL/GAP; 1 id covered (THM-073)"]
+        cli.audit_script("script:thumbnail-media","\n".join(tm))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:thumbnail-media","\n".join(tm[:-1]))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:thumbnail-media","\n".join(tm+["FAIL REQ-THM-073 x: bad"]))
         trs=["PASS REQ-THM-071 space-measurement-complete: 5 measured opens",
              "PASS REQ-THM-071 space-to-first-image-frame-60ms: max=30.000 ms <= 60.000 ms",
              "PASS REQ-THM-071 cached-color-reaches-settled-frame: all 5 settled frames show cached lime",
