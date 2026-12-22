@@ -117,6 +117,14 @@ pub struct Browser {
     host_lease: Arc<crate::admission::HostLease>,
     _connection: crate::connection::ConnectionId,
 }
+pub(crate) fn admission_url(text: &str) -> Result<Url> {
+    let url =
+        Url::parse(&super::canonical_server(text)?).map_err(|_| crate::StorageError::Invalid)?;
+    if url.host_str().is_none_or(|host| host.is_empty()) {
+        return Err(crate::StorageError::Invalid);
+    }
+    Ok(url)
+}
 pub(crate) fn endpoint(text: &str) -> Result<Url> {
     super::address(text)?;
     let text = super::canonical_server(text)?;

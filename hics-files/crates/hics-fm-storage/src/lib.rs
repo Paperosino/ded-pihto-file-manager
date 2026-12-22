@@ -196,12 +196,7 @@ fn network_with(
     {
         native::endpoint(text)?
     } else {
-        let url = reqwest::Url::parse(&canonical_server(text)?)
-            .map_err(|_| crate::StorageError::Invalid)?;
-        if url.host_str().is_none_or(|host| host.is_empty()) {
-            return Err(crate::StorageError::Invalid);
-        }
-        url
+        native::admission_url(text)?
     };
     let _reservation = admission::HostLease::reserve(&reservation)?;
     let result = mount(&canonical_server(text)?, scheme.as_str(), cancel);
