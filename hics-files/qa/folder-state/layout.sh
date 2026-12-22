@@ -47,7 +47,7 @@ BENCH
         flags+=(LARGE_UNDO=1)
     fi
     if [[ $mode == sleep ]];then
-        for i in {1..160};do printf 'payload %d' "$i" >"A/item-$i";done
+        for i in {1..160};do dd if=/dev/zero of="A/item-$i" bs=1M count=1 status=none;done
         flags+=(SLEEP_TEST=1)
         launch=(bash -c 'export DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"; unset DBUS_SESSION_BUS_ADDRESS; LD_PRELOAD="$1" exec "$2"' _ "$d/probe.so" "$binary")
     fi
