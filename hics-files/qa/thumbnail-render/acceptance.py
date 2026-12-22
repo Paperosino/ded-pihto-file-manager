@@ -19,18 +19,22 @@ Usage:
   python3 -B qa/thumbnail-render/acceptance.py --self-test [--work DIR]
 
 ``--self-test`` (alias ``--negative-controls``) runs only the cached-preview
-oracle negative controls.  A synthetic cached-preview report at exactly 60 ms
-must be accepted, while a 61 ms open, a just-over-60 ms open, a cached-source
-mismatch, blank first/settled frames (including a blank first frame alongside a
-valid settled frame) and a decoded red pixel must each be rejected.  Every saved
-first or settled frame screenshot is checked independently, so a valid settled
-frame cannot mask a contradicted first frame.  The first frame accepts cached
-green (green dominant over red and blue, e.g. popup fade opacity [15, 164, 13]),
-while the settled frame requires strict cached lime.  The controls do not require
-a product binary and do not weaken the measured criteria.  The normal
-``--mode space`` output keeps exactly its three REQ-THM-071 rows; the negative
-controls are opt-in so that acceptance stages which count those rows are
-unaffected.
+and model-notification oracle negative controls.  A synthetic cached-preview
+report at exactly 60 ms must be accepted, while a 61 ms open, a just-over-60 ms
+open, a cached-source mismatch, blank first/settled frames (including a blank
+first frame alongside a valid settled frame) and a decoded red pixel must each
+be rejected.  Every saved first or settled frame screenshot is checked
+independently, so a valid settled frame cannot mask a contradicted first frame.
+The first frame accepts cached green (green dominant over red and blue, e.g.
+popup fade opacity [15, 164, 13]), while the settled frame requires strict
+cached lime.  The REQ-THM-029 controls route a synthetic grid trace through
+``check_grid``: a trace with one candidate thumbnail notification per frame is
+accepted, while a frame with more than one thumbnail notification, ready events
+with no notification, and notification counts backed only by non-candidate model
+signal names are rejected.  The controls do not require a product binary and do
+not weaken the measured criteria.  The normal ``--mode space`` output keeps
+exactly its three REQ-THM-071 rows; the negative controls are opt-in so that
+acceptance stages which count those rows are unaffected.
 
 The probe is built from the embedded source into the disk-backed work directory.
 No application build is performed here; the lead supplies the built binary.
@@ -74,6 +78,11 @@ CANDIDATE_SIGNALS = {
     "modelReset",
     "layoutChanged",
 }
+
+
+def is_candidate_model_signal(name: str) -> bool:
+    """Mirror the probe's isCandidateSignal predicate on reported names."""
+    return "thumb" in name.lower() or name in CANDIDATE_SIGNALS
 
 PROBE_SOURCE = r'''// External observer for cached preview latency, grid frames and model signals.
 #include <QAbstractItemModel>
@@ -1069,6 +1078,13 @@ def space_oracle_rows(data: dict, target: int) -> dict[str, str]:
     return {row["name"]: row["status"] for row in capture.rows}
 
 
+def grid_oracle_rows(data: dict, target_frames: int) -> dict[str, str]:
+    capture = _SilentReport()
+    check_grid(capture, data, argparse.Namespace(grid_target_frames=target_frames),
+               Path("."), notifications_only=True)
+    return {row["name"]: row["status"] for row in capture.rows}
+
+
 def rgb(value) -> tuple[int, int, int] | None:
     if not isinstance(value, (list, tuple)) or len(value) != 3:
         return None
@@ -1631,21 +1647,69 @@ def check_grid(report: Report, data: dict, args, artifacts: Path,
     all_total = sum(int(value) for value in model_all)
     max_per_frame = max((int(value) for value in candidate), default=0)
     max_all_per_frame = max((int(value) for value in model_all), default=0)
-    exercised = ready_events > 0 and candidate_total > 0
-    batched = max_per_frame <= 1 and candidate_total <= len(intervals)
+    raw_signal_names = data.get("model_signal_names")
+    signal_names: dict[str, int] = {}
+    if isinstance(raw_signal_names, dict):
+        for name, value in raw_signal_names.items():
+            if not isinstance(name, str):
+                continue
+            try:
+                count = int(value)
+            except (TypeError, ValueError):
+                continue
+            if count > 0:
+                signal_names[name] = count
+    candidate_signal_names = {
+        name: count for name, count in signal_names.items()
+        if is_candidate_model_signal(name)
+    }
+    candidate_named_total = sum(candidate_signal_names.values())
+    exercised = (ready_events > 0 and candidate_total > 0
+                 and candidate_named_total > 0)
+    named_consistent = candidate_named_total == candidate_total
+    batched = (max_per_frame <= 1 and candidate_total <= len(intervals)
+               and max_all_per_frame <= 1 and all_total <= len(intervals))
+    reasons: list[str] = []
+    if ready_events <= 0:
+        reasons.append("no thumbnail ready events observed")
+    if candidate_total <= 0:
+        reasons.append(
+            "no thumbnail/model notification was emitted while thumbnails became ready")
+    if candidate_total > 0 and candidate_named_total <= 0:
+        reasons.append(
+            "notification counts are not backed by any candidate model signal name")
+    if not named_consistent:
+        reasons.append(
+            f"candidate signal name total {candidate_named_total} != "
+            f"counted notifications {candidate_total}")
+    if max_per_frame > 1:
+        reasons.append(
+            f"one frame had {max_per_frame} thumbnail notifications > 1")
+    if candidate_total > len(intervals):
+        reasons.append(
+            f"{candidate_total} notifications exceed {len(intervals)} frame intervals")
+    if max_all_per_frame > 1:
+        reasons.append(
+            f"one frame had {max_all_per_frame} all model signals > 1")
+    if all_total > len(intervals):
+        reasons.append(
+            f"{all_total} all model signals exceed {len(intervals)} frame intervals")
     report.check(
-        "REQ-THM-029", "thumbnail-model-notification-batches", exercised and batched,
+        "REQ-THM-029", "thumbnail-model-notification-batches",
+        exercised and named_consistent and batched,
         (f"ready_events={ready_events}, candidate_notifications={candidate_total} "
          f"<= frame_intervals={len(intervals)}, max_candidate_per_frame={max_per_frame} "
-         f"<= 1; max_all_model_signals_per_frame={max_all_per_frame}; "
-         f"signals={data.get('model_signal_names')}")
-        if exercised and batched else
+         f"<= 1; candidate_signals={candidate_signal_names}; "
+         f"max_all_model_signals_per_frame={max_all_per_frame}; "
+         f"signals={signal_names}")
+        if exercised and named_consistent and batched else
         (f"ready_events={ready_events}, candidate_notifications={candidate_total}, "
          f"frame_intervals={len(intervals)}, max_candidate_per_frame={max_per_frame}, "
+         f"candidate_signals={candidate_signal_names}, "
+         f"non_candidate_model_signals={all_total - candidate_total}, "
          f"all_model_signals={all_total}, max_all_per_frame={max_all_per_frame}, "
-         f"signals={data.get('model_signal_names')}, model_attached={data.get('model_attached')}"
-         + ("; no thumbnail/model notification was emitted while thumbnails became ready"
-            if not exercised else "; notifications were not batched to <=1 per frame/intervals")),
+         f"signals={signal_names}, model_attached={data.get('model_attached')}; "
+         f"reasons: {'; '.join(reasons)}"),
     )
 
 
@@ -1872,6 +1936,94 @@ def self_tests(base: Path, report: Report) -> None:
              f"mutated_completeness={rows.get(complete_name)}"),
         )
 
+        notification_name = "thumbnail-model-notification-batches"
+        notifications = {
+            "mode": "grid",
+            "intervals_us": [1_000_000, 1_000_000, 1_000_000],
+            "qualified": [True, True, True],
+            "moved": [True, True, True],
+            "visible_items": [100, 100, 100],
+            "ready_items": [100, 100, 100],
+            "new_ready": [1, 1, 1],
+            "model_candidate_counts": [1, 1, 1],
+            "model_all_counts": [1, 1, 1],
+            "model_signal_names": {"thumbnailsBatchChanged": 3},
+            "ready_events": 3,
+            "qualified_frames": 3,
+            "target_frames": 3,
+            "visible_min": 100,
+            "ready_min": 100,
+            "color_check": {},
+            "screenshot": "",
+            "timed_out": False,
+            "model_attached": True,
+            "switched": True,
+            "switch_tries": 1,
+            "switch_focus_forced": False,
+            "scroll_range": 1000.0,
+            "frames_seen": 3,
+            "error": "",
+        }
+        notification_baseline = grid_oracle_rows(notifications, 3)
+        notification_baseline_ok = (
+            notification_baseline.get(notification_name) == "PASS")
+        report.check(
+            "REQ-THM-029", "positive-control-batched-notifications-accepted",
+            notification_baseline_ok,
+            ("synthetic grid trace with 3 ready events and one candidate thumbnail "
+             "notification in each of 3 frame intervals passes check_grid")
+            if notification_baseline_ok else
+            f"baseline statuses={notification_baseline}",
+        )
+
+        bad = copy.deepcopy(notifications)
+        bad["model_candidate_counts"] = [1, 2, 1]
+        bad["model_all_counts"] = [1, 2, 1]
+        bad["model_signal_names"] = {"thumbnailsBatchChanged": 4}
+        rows = grid_oracle_rows(bad, 3)
+        ok = (notification_baseline.get(notification_name) == "PASS"
+              and rows.get(notification_name) == "FAIL")
+        report.check(
+            "REQ-THM-029", "negative-control-double-notification-frame-rejected", ok,
+            ("a frame carrying 2 thumbnail notifications is rejected even though the "
+             "report total matches its candidate signal names")
+            if ok else
+            (f"baseline_status={notification_baseline.get(notification_name)}, "
+             f"mutated_status={rows.get(notification_name)}, rows={rows}"),
+        )
+
+        bad = copy.deepcopy(notifications)
+        bad["model_candidate_counts"] = [0, 0, 0]
+        bad["model_all_counts"] = [0, 0, 0]
+        bad["model_signal_names"] = {}
+        rows = grid_oracle_rows(bad, 3)
+        ok = (notification_baseline.get(notification_name) == "PASS"
+              and rows.get(notification_name) == "FAIL")
+        report.check(
+            "REQ-THM-029", "negative-control-ready-events-without-notification-rejected",
+            ok,
+            ("3 ready thumbnail events with no emitted notification are rejected "
+             "instead of passing vacuously")
+            if ok else
+            (f"baseline_status={notification_baseline.get(notification_name)}, "
+             f"mutated_status={rows.get(notification_name)}, rows={rows}"),
+        )
+
+        bad = copy.deepcopy(notifications)
+        bad["model_signal_names"] = {"selectionChanged": 3}
+        rows = grid_oracle_rows(bad, 3)
+        ok = (notification_baseline.get(notification_name) == "PASS"
+              and rows.get(notification_name) == "FAIL")
+        report.check(
+            "REQ-THM-029", "negative-control-non-candidate-model-signals-rejected",
+            ok,
+            ("reported per-frame notification counts backed only by a non-candidate "
+             "model signal name are rejected as thumbnail evidence")
+            if ok else
+            (f"baseline_status={notification_baseline.get(notification_name)}, "
+             f"mutated_status={rows.get(notification_name)}, rows={rows}"),
+        )
+
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -1879,7 +2031,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--mode", choices=["all", "space", "grid", "notifications"], default="all")
     parser.add_argument("--self-test", "--negative-controls", dest="self_test",
                         action="store_true",
-                        help="run only the cached-preview oracle negative controls")
+                        help="run only the cached-preview and model-notification "
+                             "oracle negative controls")
     parser.add_argument("--work", type=Path)
     parser.add_argument("--artifacts", type=Path,
                         default=Path(__file__).with_name("artifacts"))
@@ -1918,6 +2071,7 @@ def main(argv: list[str]) -> int:
             covered_ids.add("REQ-THM-093")
     if args.self_test:
         covered_ids.add("REQ-THM-071")
+        covered_ids.add("REQ-THM-029")
     report = Report(covered_ids)
     summary = {"binary": str(args.binary.resolve()) if args.binary else None,
                "modes": {}}
@@ -1931,6 +2085,10 @@ def main(argv: list[str]) -> int:
                 detail = str(exc).replace("\r", " ").replace("\n", " ")
                 report.check(
                     "REQ-THM-071", "negative-controls-run", False,
+                    f"{type(exc).__name__}: {detail[:500]}",
+                )
+                report.check(
+                    "REQ-THM-029", "negative-controls-run", False,
                     f"{type(exc).__name__}: {detail[:500]}",
                 )
 

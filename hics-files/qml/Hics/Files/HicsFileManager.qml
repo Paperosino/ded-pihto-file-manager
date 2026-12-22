@@ -8,6 +8,7 @@ import Hics.Native
 ApplicationWindow {
     id: window
     onAfterAnimating: primaryFolder.flushThumbnailBatch()
+    property int thumbnailBatchRevision: 0
     property real inputIntentRevision: 0
     function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).
@@ -1422,6 +1423,7 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
+        onThumbnailsBatchChanged: window.thumbnailBatchRevision += 1
         onJournalCheckpointed: success => {
             if (!success) trashErrorBanner.show(qsTr("Could not save the operation journal before sleep."))
         }
