@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "057d2685 (audited; audit-thumb-33 fail)",
+  "build": "88f6f3ba (cloud casing and strict bracket validation fixed; queue audit outstanding)",
   "review": "audit-thumb-33 fail: early preliminary listing double-advances queue; auth state inherited; cloud scheme case sensitivity; broad evidence gaps.",
   "criteria": [
     {
@@ -28,7 +28,7 @@
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER"
       ],
-      "reason": "audit-thumb-33: early partial listing causes double queue advance; loginName inherited; cloud scheme case-sensitive; broad runtime evidence missing."
+      "reason": "audit-thumb-33: early partial listing causes double queue advance; loginName inherited; broad runtime evidence missing. Cloud scheme casing and malformed bracket admission fixed in 88f6f3ba."
     }
   ],
   "criteria_change": "Критерий 2 восстановлен в широкой формулировке «Адреса других схем передаются в соответствующий бэкенд, а не отклоняются как file-only» после audit-thumb-31: archive-only сужение исключено; проверяются archive, dav, device и cloud схемы."
