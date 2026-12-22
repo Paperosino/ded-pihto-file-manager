@@ -236,6 +236,26 @@ Dialog {
                     onClicked: dialog.showComparison(dialog.pairIndex + 1)
                 }
             }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.small
+                visible: dialog.canBrowse && (dialog.comparing || dialog.exceptions.length > 0)
+                ToolbarButton {
+                    objectName: "copyPairDecision"
+                    visible: dialog.comparing && dialog.currentSource >= 0 && !!dialog.pair
+                    symbol: dialog.pairKeepBoth ? "check" : "content_copy"
+                    text: dialog.pairKeepBoth ? qsTr("Skip this conflict") : qsTr("Keep both for this conflict")
+                    onClicked: dialog.togglePair()
+                }
+                ToolbarButton {
+                    objectName: "copyClearDecisions"
+                    visible: dialog.exceptions.length > 0 && dialog.canBrowse
+                    symbol: "undo"
+                    //: %1 is the count of selected exceptions to the batch conflict policy.
+                    text: qsTr("Reset individual decisions (%1)").arg(Format.number(dialog.exceptions.length))
+                    onClicked: dialog.exceptions = []
+                }
+            }
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: dialog.comparing
@@ -245,13 +265,6 @@ Dialog {
                     text: job.conflictDetail.length ? qsTr("Comparison unavailable. Refresh the folder.") : qsTr("Checking for conflicts…")
                     color: Theme.mOnSurfaceVariant
                     wrapMode: Text.Wrap
-                }
-                ToolbarButton {
-                    objectName: "copyPairDecision"
-                    visible: dialog.currentSource >= 0 && !!dialog.pair
-                    symbol: dialog.pairKeepBoth ? "check" : "content_copy"
-                    text: dialog.pairKeepBoth ? qsTr("Skip this conflict") : qsTr("Keep both for this conflict")
-                    onClicked: dialog.togglePair()
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -268,6 +281,7 @@ Dialog {
                             readonly property string previewState: picture.status === Image.Ready ? "ready" : thumb.busy ? "loading" : thumb.kind + "-" + thumb.errorCode
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
+                            Layout.alignment: Qt.AlignTop
                             implicitHeight: facts.implicitHeight + 2 * Theme.small
                             radius: Theme.radiusMedium
                             color: Theme.surfaceContainerHighest
@@ -382,14 +396,6 @@ Dialog {
                     visible: !dialog.report.hardlinks && !dialog.movePending && dialog.report.phase !== 6
                     Accessible.description: qsTr("When names collide, add a number before the extension for every file in this job. Existing files are not modified.")
                 }
-            }
-            ToolbarButton {
-                objectName: "copyClearDecisions"
-                visible: dialog.exceptions.length > 0 && dialog.canBrowse
-                symbol: "undo"
-                //: %1 is the count of selected exceptions to the batch conflict policy.
-                text: qsTr("Reset individual decisions (%1)").arg(Format.number(dialog.exceptions.length))
-                onClicked: dialog.exceptions = []
             }
             ColumnLayout {
                 Layout.fillWidth: true
