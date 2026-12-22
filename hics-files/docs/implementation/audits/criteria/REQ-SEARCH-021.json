@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-021",
+  "spec": "| REQ-SEARCH-021 | Обход MUST NOT переходить точки монтирования, если область — не `Everywhere`. | MUST | тест с смонтированным образом внутри `~` |",
+  "criteria": [
+    {
+      "condition": "Вложенный том",
+      "route": "hics-fm-search → walk",
+      "expected": "Остановиться на границе монтирования",
+      "observed": "scripts/test-search-io.sh проверил bind mount в приватном пространстве при равных st_dev",
+      "check": "rust:hics-fm-search:acceptance::nested_mount_and_symlink_are_excluded",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:acceptance::nested_mount_and_symlink_are_excluded"
+      ]
+    }
+  ],
+  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+}

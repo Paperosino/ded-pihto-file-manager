@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-020",
+  "spec": "| REQ-SEARCH-020 | Обход без индекса MUST быть отменяемым в течение 100 мс после запроса отмены. | MUST | тест: отмена на дереве 500k, замер задержки |",
+  "criteria": [
+    {
+      "condition": "Отмена обхода",
+      "route": "hics-fm-search → walk",
+      "expected": "Прервать за 100 мс",
+      "observed": "Пять остановок после 5000 записей на стенде 500000 файлов, максимум 84.332 мкс. Регулярная проба использует укороченное дерево",
+      "check": "rust:hics-fm-search:acceptance::cancel_disk_walk",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:acceptance::cancel_disk_walk",
+        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
+      ]
+    }
+  ],
+  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+}

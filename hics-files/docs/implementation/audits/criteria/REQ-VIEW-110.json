@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-110",
+  "spec": "| REQ-VIEW-110 | Branch view (плоский рекурсивный список с полными путями и глубиной) | MUST | Total Commander, ranger `:flat` | включить на дереве 3 уровня, проверить пути |",
+  "criteria": [
+    {
+      "condition": "Полные пути и глубина",
+      "route": "Поиск → плоский список",
+      "expected": "Показать корневые объекты с глубиной 1 и вложенные до 3",
+      "observed": "Текст четырёх подписей сверен с независимыми путями и количеством разделителей, Enter выделил вложенный note.txt",
+      "check": "gui:BRANCH",
+      "verdict": "PASS",
+      "probes": [
+        "gui:BRANCH"
+      ]
+    },
+    {
+      "condition": "Плоский рекурсивный просмотр",
+      "route": "Поиск → плоский список",
+      "expected": "Из поиска без ввода запроса получить файлы и папки разных уровней",
+      "observed": "Одна плоская выдача с четырьмя строками, включая две одноимённые записи",
+      "check": "gui:BRANCH",
+      "verdict": "PASS",
+      "probes": [
+        "gui:BRANCH",
+        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
+      ]
+    }
+  ],
+  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+}

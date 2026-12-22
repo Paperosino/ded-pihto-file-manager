@@ -1,0 +1,121 @@
+{
+  "id": "REQ-SEARCH-068",
+  "schema": 2,
+  "sources": "e6a9b3e9d1917ce6656d4fd3244989231451c443a36d92a664026448a19d7ee1",
+  "requirement": "971be4565b13dc560b7e13bb2da11c0d2aa0e608847c180205bd01fe86cb763c",
+  "matrix": "a3c455fd3c24bdf81826ccaf90ed8b257f34a4ae142fe103297e74764aacc5ed",
+  "spec": "47ae9589910a1ac597ea3a9d146fa7e0e23333d24bc6a77cd1639445f76e7576",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b9051165d7e79a7b515c6bde3cb05d5277a5a783",
+  "binary": "02901fbf7c8627c383df5f5e898c071bb83661d31c4d9bd0ff8c6c65b29eade1",
+  "cli": "3276116f631165cf622ab662a2ce07900fd09b1eb2a9aeab7ca3afe5fc34e35a",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b3f7e154fc941e3d6ffd4d912b98a5cf761a187ddd5d28269d1c3998ce9240ee"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "82f78101c551f1637b9057777e4a2f4fc1c952407b4a84544aac2ae572e6025b",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "83bfe1d7ca25326b61de0d77ff79407eb463977cef3243cd99ad446af9c4c8ac",
+      "cacheKey": "6e820fa9f7b257da1f91cde9d172e62776314c6ff63bcc24d7292591feec19fb",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fed25d57fe366052840a4d6bd617e532f7d4d5714de25760c3d255f40e17569a",
+      "cacheKey": "674ae042546e8ff8feec6e4e4008e2b448546e142b0ca2d5007023c9b2168924",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d157e3db0b5dacb29f5adef97852c9ca5f132230b729aff42a33b9fb7745b988",
+      "cacheKey": "1e0aa28512fa16c87fa12edaed38bdccf725100be73b722de7e10c9fe9f22f29",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "1cbed1ddae581ff1574ac53e7da558b78357d135044725c87233bfe6a0d19478",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3e2e3ce830fa37de1407a0cd6a10e4b3885fdde364a9e37636dab2003610626f",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "6dd4769ec0f7ac852f7cd0e345bd26172f97b5afd0c5f946f9965e4c8ce531cd",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "ebdeb70a53366b7c85cae5dbf6bb1690a8f6b910d1460f6673fcfc23ecc3e62f",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4d54833c3ad47ef1a166a0e8bcdead61015b4e32821d1b85c5228749750ca833",
+      "cacheKey": "5300c2cdaab0a3906c3521d1f992633113f7bf836d7b0be03418bf24945efe76",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "db98d67332b0f6cb0055857dc0ba518a184c31240249e31c0fea9172d5df97c1"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "40335489dab6393a5557675020b166ab895232630cdff507efe638cc47e17072"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "20181469c3254a7b4802e7b54771c2b3192986ba03b27034a3377eb77c4fc156"
+    }
+  },
+  "frames": {
+    "BRANCH": {
+      "path": "BRANCH/frames/396606-8.png",
+      "png": "2bf2448219f3e67b5c0ddda7375ac921e5471cef7be3ce92e958bca22a292f7a",
+      "observation": "Видны четыре полных пути, у note.txt уровни 3 и 1, фокус на Docs. Переносы внутри карточек."
+    },
+    "SEARCH": {
+      "path": "SEARCH/frames/397156-42.png",
+      "png": "10a22bc3488a1765d44441544d0d4d75d384f216b24e5faa7f66817395f57d8b",
+      "observation": "В узком окне путь под именем Квартальный.txt, справа метка Индекс. Виден фокус и предупреждение внешнего поиска."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/397337-6.png",
+      "png": "e56cff85d1d2995583a17c12dc3a904c9da7dcc3b0f737b172a1fd8e780cd6b3",
+      "observation": "Выделен file2.txt с обводкой, соседние значки и подписи не пересекаются."
+    }
+  }
+}

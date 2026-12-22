@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-067",
+  "spec": "| REQ-SEARCH-067 | В результатах поиска MUST быть колонка с путём к родительскому каталогу. | MUST | UI-тест |",
+  "criteria": [
+    {
+      "condition": "Родитель совпадения",
+      "route": "hics-fm-search → walk",
+      "expected": "Показать папку в колонке или под именем",
+      "observed": "Проверены parentColumn и stackedParent в широком и узком окне",
+      "check": "gui:SEARCH",
+      "verdict": "PASS",
+      "probes": [
+        "gui:SEARCH"
+      ]
+    }
+  ],
+  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+}

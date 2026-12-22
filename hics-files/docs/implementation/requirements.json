@@ -17228,10 +17228,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "The bounded directory walker checks cancellation before processing the next entry."
+        "The bounded directory walker checks cancellation before processing the next entry.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "test-search-cancel.py creates 500000 disk files. cancel_disk_walk signals from another thread at 5000 entries, five runs. This measures a responsive local volume. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+        "test-search-cancel.py creates 500000 disk files. cancel_disk_walk signals from another thread at 5000 entries, five runs. This measures a responsive local volume. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-020.json",
+        "rust:hics-fm-search:acceptance::cancel_disk_walk",
+        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
       ]
     },
     {
@@ -17242,11 +17248,16 @@
       "status": "met",
       "implementation_evidence": [
         "Walker checks mount IDs at entry boundaries and avoids symlinks. Full-text opens stay on the pinned mount.",
-        "[Historical] crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Linux statx mount IDs checked during traversal and result verification. Same-device bind fixture outstanding."
+        "[Historical] crates/hics-fm-search/src/lib.rs + qml/Hics/Files/SearchDialog.qml: Linux statx mount IDs checked during traversal and result verification. Same-device bind fixture outstanding.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
         "test-search-io.sh binds another directory in a private mount namespace and verifies equal st_dev, distinct mount IDs and no foreign matches in walk, name and content search. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
-        "[Historical] crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search"
+        "[Historical] crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search",
+        "docs/implementation/audits/criteria/REQ-SEARCH-021.json",
+        "rust:hics-fm-search:acceptance::nested_mount_and_symlink_are_excluded"
       ]
     },
     {
@@ -17256,10 +17267,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "The default WalkBuilder policy reads local and global Git rules. The snapshot records the effective global excludes path and stamp. search.respect_gitignore=false bypasses these rules."
+        "The default WalkBuilder policy reads local and global Git rules. The snapshot records the effective global excludes path and stamp. search.respect_gitignore=false bypasses these rules.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "gitignore_policy_reopens_in_isolated_home verifies local exclusion, global rule creation and disabling rules in both modes. index_and_walk_agree_across_changes edits local rules. See docs/implementation/search-storage-acceptance.md."
+        "gitignore_policy_reopens_in_isolated_home verifies local exclusion, global rule creation and disabling rules in both modes. index_and_walk_agree_across_changes edits local rules. See docs/implementation/search-storage-acceptance.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-022.json",
+        "rust:hics-fm-search:acceptance::gitignore_policy_reopens_in_isolated_home",
+        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
       ]
     },
     {
@@ -17269,10 +17286,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "SearchDialog reports visited, matched and error counts on truncation and suppresses the empty placeholder. Direct traversal now probes for a further match before declaring truncation."
+        "SearchDialog reports visited, matched and error counts on truncation and suppresses the empty placeholder. Direct traversal now probes for a further match before declaring truncation.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "exact_limit_is_not_truncation and --flow limit with 10001 files, 10000 displayed, visible notice and hidden empty state. See docs/implementation/search-storage-acceptance.md."
+        "exact_limit_is_not_truncation and --flow limit with 10001 files, 10000 displayed, visible notice and hidden empty state. See docs/implementation/search-storage-acceptance.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-023.json",
+        "gui:LIMIT",
+        "rust:hics-fm-search:acceptance::exact_limit_is_not_truncation"
       ]
     },
     {
@@ -17282,10 +17305,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "The walker retains accessible matches and records errors, skipped and denied. Incomplete prefixes cannot resume as complete."
+        "The walker retains accessible matches and records errors, skipped and denied. Incomplete prefixes cannot resume as complete.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "unreadable_subtree_preserves_other_hits, incomplete_checkpoint_cannot_hide_denied_subtree and --flow denied with a real unreadable directory. See docs/implementation/search-storage-acceptance.md."
+        "unreadable_subtree_preserves_other_hits, incomplete_checkpoint_cannot_hide_denied_subtree and --flow denied with a real unreadable directory. See docs/implementation/search-storage-acceptance.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-024.json",
+        "gui:DENIED",
+        "rust:hics-fm-search:tests::unreadable_subtree_preserves_other_hits"
       ]
     },
     {
@@ -17295,10 +17324,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "The walker does not follow directory links, excludes nested mounts and checks .hics-noindex at the root and on descent."
+        "The walker does not follow directory links, excludes nested mounts and checks .hics-noindex at the root and on descent.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+        "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-025.json",
+        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation",
+        "rust:hics-fm-search:acceptance::marker_cycles_and_cancelled_traversal"
       ]
     },
     {
@@ -17903,10 +17938,15 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "SearchDialog displays the parent in a separate aligned column, stacking it below the name on narrow screens."
+        "SearchDialog displays the parent in a separate aligned column, stacking it below the name on narrow screens.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "--flow search checks a visible, nonzero-width parent label with the exact Docs path in both layouts. See docs/implementation/search-storage-acceptance.md."
+        "--flow search checks a visible, nonzero-width parent label with the exact Docs path in both layouts. See docs/implementation/search-storage-acceptance.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-067.json",
+        "gui:SEARCH"
       ]
     },
     {
@@ -17916,10 +17956,16 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "SearchDialog delegates reveal to FileView, which navigates to the parent and selects by identity in the real folder model."
+        "SearchDialog delegates reveal to FileView, which navigates to the parent and selects by identity in the real folder model.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "--flow search uses Down and Return and checks the closed dialog, model location, selection count and selected URI in two processes. See docs/implementation/search-storage-acceptance.md."
+        "--flow search uses Down and Return and checks the closed dialog, model location, selection count and selected URI in two processes. See docs/implementation/search-storage-acceptance.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-068.json",
+        "gui:BRANCH",
+        "gui:SEARCH"
       ]
     },
     {
@@ -17986,10 +18032,16 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "Search rows expose their origin in a localized pill and accessible description. Origin reflects actual indexed or walked output, including fallback."
+        "Search rows expose their origin in a localized pill and accessible description. Origin reflects actual indexed or walked output, including fallback.",
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
       ],
       "verification_evidence": [
-        "Search smoke inspects the visible source label at wide and compact widths. Broken-cache smoke verifies walked output and warning. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md."
+        "Search smoke inspects the visible source label at wide and compact widths. Broken-cache smoke verifies walked output and warning. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md.",
+        "docs/implementation/audits/criteria/REQ-SEARCH-072.json",
+        "gui:SEARCH",
+        "gui:BRANCH"
       ]
     },
     {
@@ -30433,9 +30485,17 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1039,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/SearchDialog.qml",
+        "crates/hics-fm-search/src/lib.rs",
+        "crates/hics-fm-qt/src/index_worker.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-110.json",
+        "gui:BRANCH",
+        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
+      ]
     },
     {
       "id": "REQ-VIEW-111",

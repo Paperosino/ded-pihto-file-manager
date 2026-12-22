@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-023",
+  "spec": "| REQ-SEARCH-023 | При достижении лимита записей/времени MUST показываться «остановлено по лимиту» с числами, а не «ничего не найдено». | MUST | UI-тест |",
+  "criteria": [
+    {
+      "condition": "Ограничение выдачи",
+      "route": "hics-fm-search → walk",
+      "expected": "Предупредить о лимите с числами",
+      "observed": "10001 совпадение, показаны 10000 на десяти страницах, проверены переходы и предупреждение",
+      "check": "gui:LIMIT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:LIMIT",
+        "rust:hics-fm-search:acceptance::exact_limit_is_not_truncation"
+      ]
+    }
+  ],
+  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+}

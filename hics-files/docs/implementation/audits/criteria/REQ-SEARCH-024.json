@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-024",
+  "spec": "| REQ-SEARCH-024 | Ошибки доступа MUST NOT прерывать обход и MUST попадать в счётчик. | MUST | тест с закрытым каталогом |",
+  "criteria": [
+    {
+      "condition": "Недоступная запись",
+      "route": "hics-fm-search → walk",
+      "expected": "Продолжить обход и учесть отказ",
+      "observed": "Проверены доступные соседи и отдельное предупреждение об отказе",
+      "check": "gui:DENIED",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DENIED",
+        "rust:hics-fm-search:tests::unreadable_subtree_preserves_other_hits"
+      ]
+    }
+  ],
+  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+}
