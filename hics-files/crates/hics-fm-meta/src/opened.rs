@@ -10,6 +10,7 @@ use std::{
 const COUNT: &str = "local.opened";
 const LAST: &str = "local.opened-at-ns";
 const XATTR_OPENED: &str = "user.hics.opened";
+const XATTR_OPENED_AT: &str = "user.hics.opened-at-ns";
 
 fn unsupported(error: &Error) -> bool {
     matches!(
@@ -27,6 +28,45 @@ pub(crate) fn read_portable(file: &File) -> Result<Option<u64>> {
         Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => Ok(None),
         Err(error) => Err(error),
     }
+}
+
+fn read_portable_at(file: &File) -> Result<Option<u128>> {
+    match crate::file::read(file, XATTR_OPENED_AT) {
+        Ok(Some(raw)) => {
+            raw.parse::<u128>().map(Some).map_err(|_| Error::Invalid("invalid portable open time"))
+        },
+        Ok(None) => Ok(None),
+        Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn write_portable_at(file: &File, now: u128) -> Result<()> {
+    let value = now.to_string();
+    for _ in 0..2 {
+        let old = match crate::file::read(file, XATTR_OPENED_AT) {
+            Ok(value) => value,
+            Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
+                return Ok(());
+            },
+            Err(error) => return Err(error),
+        };
+        if old.as_deref() == Some(value.as_str()) {
+            return Ok(());
+        }
+        match crate::file::write(file, XATTR_OPENED_AT, old.as_deref(), &value) {
+            Ok(()) => {
+                crate::file::verify(file, XATTR_OPENED_AT, &value)?;
+                return Ok(());
+            },
+            Err(Error::Conflict) => continue,
+            Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
+                return Ok(());
+            },
+            Err(error) => return Err(error),
+        }
+    }
+    Err(Error::Conflict)
 }
 
 fn write_portable(file: &File, count: u64) -> Result<()> {
@@ -81,8 +121,11 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
     // The portable xattr is authoritative when it has a higher count (for
     // example after copying a file with its xattrs or deleting the cache).
     let base = previous.max(read_portable(file)?.unwrap_or(0));
-    if let Some((raw, _)) = cache::get(&tx, &meta, LAST)? {
-        let last = raw.parse::<u128>().map_err(|_| Error::Invalid("invalid last opening"))?;
+    let cached_last = cache::get(&tx, &meta, LAST)?
+        .map(|(raw, _)| raw.parse::<u128>().map_err(|_| Error::Invalid("invalid last opening")))
+        .transpose()?;
+    let last = cached_last.into_iter().chain(read_portable_at(file)?).max();
+    if let Some(last) = last {
         if now.saturating_sub(last) < 60_000_000_000 {
             if previous != base {
                 cache::put(&tx, &meta, COUNT, &base.to_string(), false)?;
@@ -96,6 +139,7 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
     // SQLite identity row must use the post-write metadata or the 60 s window
     // would be lost on the next open.
     write_portable(file, count)?;
+    write_portable_at(file, now)?;
     let after = file.metadata()?;
     cache::put(&tx, &after, COUNT, &count.to_string(), false)?;
     cache::put(&tx, &after, LAST, &now.to_string(), false)?;
@@ -145,6 +189,26 @@ mod tests {
         assert!(!record_at(&dir, &file, || Ok(99))?, "clock rollback must not add an open");
         assert!(!record_at(&dir, &file, || Ok(60_000_000_099))?, "early increment");
         assert!(record_at(&dir, &other, || Ok(60_000_000_100))?, "exactly one minute");
+        // A second cache/profile sees the portable timestamp and count.
+        let other_dir = root.path().join("other-cache");
+        assert!(
+            !record_at(&other_dir, &file, || Ok(60_000_000_150))?,
+            "another cache must honor the 60 s window"
+        );
+        assert_eq!(
+            crate::file::read(&file, XATTR_OPENED)?.as_deref(),
+            Some("2"),
+            "another cache did not rewrite the count"
+        );
+        assert!(
+            record_at(&other_dir, &file, || Ok(120_000_000_101))?,
+            "after the portable window a new cache may increment"
+        );
+        assert_eq!(
+            crate::file::read(&file, XATTR_OPENED)?.as_deref(),
+            Some("3"),
+            "portable count after second cache"
+        );
         fs::remove_file(&path)?;
         fs::write(&path, "other")?;
         assert_eq!(read(&db, &fs::metadata(path)?)?, None, "replacement inherits no history");
