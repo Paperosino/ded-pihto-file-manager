@@ -48,11 +48,15 @@ impl Endpoint {
             if text.len() > 16384 {
                 return Err(Error::LimitsExceeded("URI too long".into()));
             }
-            if !text.starts_with("file://") {
-                return Err(Error::InvalidArgs("Expected local file URI".into()));
-            }
-            let uri = crate::model::canonical_location_uri(&text)
-                .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?;
+            let uri = if text.starts_with("archive://") {
+                hics_fm_core::Uri::parse(&text)
+                    .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?
+            } else if text.starts_with("file://") {
+                crate::model::canonical_location_uri(&text)
+                    .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?
+            } else {
+                return Err(Error::InvalidArgs("Expected local or archive URI".into()));
+            };
             if !seen.insert(uri.as_str().to_owned()) {
                 continue;
             }
@@ -104,9 +108,12 @@ impl Startup {
                 "--tab" => {},
                 _ if arg.starts_with('-') => continue,
                 _ => {
-                    start
-                        .uris
-                        .push(crate::model::canonical_location_uri(&arg).ok()?.as_str().to_owned());
+                    let uri = if arg.starts_with("archive://") {
+                        hics_fm_core::Uri::parse(&arg).ok()?
+                    } else {
+                        crate::model::canonical_location_uri(&arg).ok()?
+                    };
+                    start.uris.push(uri.as_str().to_owned());
                     needs_path = false;
                 },
             }
@@ -203,6 +210,7 @@ mod tests {
     #[test]
     fn bounded_dispatch() -> Result<(), Box<dyn std::error::Error>> {
         let (tx, mut rx) = mpsc::channel(1);
+        let (tx_archive, _rx_archive) = mpsc::channel(1);
         let endpoint = Endpoint(tx);
         assert!(
             endpoint.dispatch("ShowItems", vec!["bad".into()], String::new()).is_err(),
@@ -227,6 +235,12 @@ mod tests {
         let body: serde_json::Value = serde_json::from_str(&rx.try_recv()?)?;
         assert_eq!(body["uris"].as_array().ok_or("missing URI list")?.len(), 50);
         assert_eq!(body["limited"], true);
+        let archive = Endpoint(tx_archive).dispatch(
+            "ShowItems",
+            vec!["archive:///tmp/a.zip!/dir/".into()],
+            String::new(),
+        );
+        assert!(archive.is_ok(), "archive URI must reach the archive backend");
         Ok(())
     }
 }
