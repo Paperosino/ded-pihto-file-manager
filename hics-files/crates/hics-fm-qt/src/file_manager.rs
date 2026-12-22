@@ -20,7 +20,22 @@ fn remote_scheme(text: &str) -> bool {
     let Some((scheme, _)) = text.split_once("://") else { return false };
     matches!(
         scheme.to_ascii_lowercase().as_str(),
-        "sftp" | "ftp" | "ftps" | "smb" | "davs" | "nfs" | "s3"
+        "sftp"
+            | "ftp"
+            | "ftps"
+            | "smb"
+            | "davs"
+            | "dav"
+            | "nfs"
+            | "s3"
+            | "mtp"
+            | "gphoto2"
+            | "afc"
+            | "obex"
+            | "google-drive"
+            | "onedrive"
+            | "owncloud"
+            | "nextcloud"
     )
 }
 static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();

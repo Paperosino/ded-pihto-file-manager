@@ -208,7 +208,7 @@ Dialog {
             loginName.text = credentials[0]
             if (credentials.length > 1) password.text = credentials.slice(1).join(":")
         } else address.text = trimmed
-        if (/^(sftp|ftp|ftps|smb|davs|nfs|s3):\/\//i.test(address.text.trim())) {
+        if (/^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(address.text.trim())) {
             const value = address.text.trim()
             Qt.callLater(function() {
                 if (dialog.visible && address.text.trim() === value && !service.busy) dialog.connectServer("", true)
