@@ -712,6 +712,7 @@ mod tests {
             "mtp://[usb:001,002]@evil/",
             "mtp://[unclosed/",
             "mtp://[usb:001,002]:1/",
+            "MTP://[unclosed/",
         ] {
             assert!(address(invalid).is_err(), "malformed bracket address accepted: {invalid}");
             assert!(

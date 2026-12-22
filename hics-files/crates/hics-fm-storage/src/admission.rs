@@ -27,9 +27,10 @@ impl Admission {
             }
             url.as_str().trim_end_matches('/').replacen("davs://", "https://", 1)
         } else {
+            let lower = location.to_ascii_lowercase();
             if ["mtp://[", "gphoto2://[", "afc://[", "obex://["]
                 .iter()
-                .any(|prefix| location.starts_with(prefix))
+                .any(|prefix| lower.starts_with(prefix))
             {
                 super::address(location)?;
             }
