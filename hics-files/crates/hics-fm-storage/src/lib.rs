@@ -67,6 +67,16 @@ fn address(text: &str) -> Result<glib::Uri> {
     let authority = rest.split('/').next().unwrap_or(rest);
     let parse_text =
         if matches!(scheme, "mtp" | "gphoto2" | "afc" | "obex") && authority.starts_with('[') {
+            let Some(inner) = authority.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
+                return Err(crate::StorageError::Invalid);
+            };
+            if inner.is_empty()
+                || !inner
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | ',' | '-' | '_'))
+            {
+                return Err(crate::StorageError::Invalid);
+            }
             format!("{scheme}://device{}", &rest[authority.len()..])
         } else {
             canonical
@@ -159,11 +169,12 @@ fn cloud_under(path: &std::path::Path, root: &std::path::Path) -> bool {
     )
 }
 
-fn cloud(text: &str) -> Result<Option<&str>> {
+fn cloud(text: &str) -> Result<Option<String>> {
     let Some((scheme, rest)) = text.split_once("://") else {
         return Ok(None);
     };
-    if !matches!(scheme, "google-drive" | "onedrive" | "owncloud" | "nextcloud") {
+    let scheme = scheme.to_ascii_lowercase();
+    if !matches!(scheme.as_str(), "google-drive" | "onedrive" | "owncloud" | "nextcloud") {
         return Ok(None);
     }
     let host = rest.split('/').next().unwrap_or_default();
@@ -179,7 +190,7 @@ fn cloud(text: &str) -> Result<Option<&str>> {
         let name = percent_encoding::percent_decode_str(part)
             .decode_utf8()
             .map_err(|_| crate::StorageError::Invalid)?;
-        if !name.is_empty() && !native::component(scheme, &name) {
+        if !name.is_empty() && !native::component(&scheme, &name) {
             return Err(crate::StorageError::Invalid);
         }
     }
@@ -194,7 +205,7 @@ fn network_with(
     mount: impl FnOnce(&str, &str, &Cancellable) -> Result<Value>,
 ) -> Result<Value> {
     if let Some(scheme) = cloud(text)? {
-        return mount(text, scheme, cancel);
+        return mount(text, &scheme, cancel);
     }
     let uri = address(text)?;
     if uri.scheme() == "s3" {
@@ -695,6 +706,24 @@ mod tests {
             );
             assert!(address(uri).is_ok(), "storage address must accept {uri}");
         }
+        for invalid in [
+            "mtp://[usb:001,002]?x",
+            "mtp://[usb:001,002]#x",
+            "mtp://[usb:001,002]@evil/",
+            "mtp://[unclosed/",
+            "mtp://[usb:001,002]:1/",
+        ] {
+            assert!(address(invalid).is_err(), "malformed bracket address accepted: {invalid}");
+            assert!(
+                admission::Admission::acquire(invalid).is_err(),
+                "malformed bracket admission accepted: {invalid}"
+            );
+        }
+        assert_eq!(
+            cloud("GOOGLE-DRIVE://viewer@example.invalid/").ok().flatten().as_deref(),
+            Some("google-drive"),
+            "cloud scheme must be case-insensitive"
+        );
     }
     #[test]
     fn cloud_mount_components() {
@@ -751,7 +780,7 @@ mod tests {
         cancel.cancel();
         for scheme in ["google-drive", "onedrive", "owncloud", "nextcloud"] {
             let url = format!("{scheme}://account@example.invalid/docs");
-            assert_eq!(cloud(&url), Ok(Some(scheme)));
+            assert_eq!(cloud(&url).ok().flatten().as_deref(), Some(scheme));
             assert!(address(&url).is_err(), "invalid connection address accepted");
             assert_eq!(network(&url, &cancel), Err(crate::StorageError::Cancelled));
             for invalid in ["a:b@host", "a?token=x", "a#fragment", "host/%2e%2e", "host/%0a"] {

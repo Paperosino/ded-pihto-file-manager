@@ -27,7 +27,8 @@ impl Admission {
             }
             url.as_str().trim_end_matches('/').replacen("davs://", "https://", 1)
         } else {
-            location.to_owned()
+            super::address(location)?;
+            location.trim_end_matches('/').to_owned()
         };
         let mut c = COUNTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
         if c.total >= PROCESS || c.pending.get(&key).copied().unwrap_or_default() >= URI {
