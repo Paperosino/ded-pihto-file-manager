@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-SEC-020",
   "spec": "| REQ-SEC-020 | Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией. | MUST |",
-  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
+  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов.",
   "criteria": [
+    {
+      "condition": "Сохранение привязки при переименовании родителя",
+      "route": "recorded_source и проверка пары перед изменением",
+      "expected": "Не применять операцию к изменённому описанию",
+      "observed": "Смена пути или даты блокирует восстановление и очистку, сохранены оба объекта при появлении жёсткой ссылки",
+      "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name"
+      ]
+    },
     {
       "condition": "Дочернее имя привязано к дескриптору",
       "expected": "Исключён CWD и выход к родителю",

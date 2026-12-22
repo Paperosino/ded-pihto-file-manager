@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-VFS-032",
   "spec": "| REQ-VFS-032 | Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том. | MUST | `strace`-аудит: нет `open(\"/…\")` после первого |",
-  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
+  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов.",
   "criteria": [
+    {
+      "condition": "Идентичность и содержимое записи из одного fd",
+      "route": "Чтение при смене имени и каталога",
+      "expected": "Читается закреплённая версия, подмена files запрещена",
+      "observed": "Получены исходные inode и путь, перенаправление files не привело к операции",
+      "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation"
+      ]
+    },
     {
       "condition": "Дочернее имя привязано к дескриптору",
       "expected": "Исключён CWD и выход к родителю",

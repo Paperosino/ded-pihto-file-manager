@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Корзина и пробы тома](sessions/20261222T204626Z.md) — 1556 met, 38 partial, 284 unassessed. [Поведение при подменах](TRASH_DESCRIPTOR.md).
+
 [Отмена пяти операций](sessions/20261222T202235Z.md) — 1556 met, 36 partial, 286 unassessed. [114 сочетаний режима и границы](CANCELLATION_MATRIX.md).
 
 [Фоновая работа и отмена](sessions/20261222T200717Z.md) — 1553 met, 39 partial, 286 unassessed. Ошибки производителей каталогов передаются потребителю. [Условия и сценарии](RUNTIME_CANCELLATION.md).

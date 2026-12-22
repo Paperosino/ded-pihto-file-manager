@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-086",
+  "spec": "| REQ-VFS-086 | Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет. | MUST | `#![deny(clippy::unwrap_used)]` в крейтах бэкендов |",
+  "criteria": [
+    {
+      "condition": "Передача errno в локальной корзине",
+      "route": "list и original_path_of через io_error",
+      "expected": "Отличать отсутствие, цикл и некорректный каталог",
+      "observed": "ENOENT даёт NotFound, ELOOP и ENOTDIR сохранены в источнике Io",
+      "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory"
+      ]
+    },
+    {
+      "condition": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O.",
+      "reason": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O.",
+      "verdict": "NOT RUN"
+    }
+  ],
+  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
+  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов."
+}

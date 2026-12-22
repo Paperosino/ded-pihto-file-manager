@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-VFS-033",
   "spec": "| REQ-VFS-033 | Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз). | MUST | тест с гонкой rename каталога |",
-  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
+  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов.",
   "criteria": [
+    {
+      "condition": "Открытия пробы тома и layout корзины",
+      "route": "namespace::beneath для временного объекта и подкаталогов",
+      "expected": "Временный файл без имени, внешняя ссылка отвергается",
+      "observed": "Сохранён файл контрольного каталога, nlink=0 у временного объекта, ссылка files отвергнута",
+      "check": "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
+        "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory"
+      ]
+    },
     {
       "condition": "Ограничение разрешения",
       "expected": "Запрет выхода через ссылку",
