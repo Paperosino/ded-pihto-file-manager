@@ -660,6 +660,10 @@ def reviewed_frames(folder,cases):
                     in (scene/"probe.log").read_text(), "missing remote ShowItems assertions")
             png = scene/"final.png.remote.png"
             require(png.is_file(), "missing remote selection frame")
+            expected = sha(png)
+            paired = [p.with_suffix(".png") for p in files if sha(p.with_suffix(".png")) == expected]
+            require(paired, f"{case}: remote selection has no matching scene data")
+            png = max(paired, key=lambda p: p.stat().st_mtime_ns)
         if case=="PARTIAL_USAGE":
             captured=scene/"final.png.usage.png"
             require(captured.is_file(), "missing partial usage capture")
@@ -993,8 +997,8 @@ def publish(out,record):
             path=Path(note["path"])
             require(not path.is_absolute() and ".." not in path.parts and path.parts[:2]==(case,"frames")
                     and path.suffix==".png","review only PNGs from this scenario")
-            if case in ("OWNER","PARTIAL_USAGE"):
-                require(note["path"]==f["path"],"must review actual warnings")
+            if case in ("OWNER","PARTIAL_USAGE","FILE_MANAGER","FILE_MANAGER_NARROW"):
+                require(note["path"]==f["path"],"must review the required scenario frame")
             png=out/"visual"/path
             require(png.resolve()==png.absolute() and png.with_suffix(".json").is_file()
                     and sha(png)==note["png"],f"missing or changed frame {case}")
