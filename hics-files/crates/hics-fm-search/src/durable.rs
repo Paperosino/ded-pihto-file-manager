@@ -21,6 +21,35 @@ fn global_ignore(respect: bool) -> Option<GlobalIgnore> {
     })
 }
 
+const RULES: [&str; 3] = [".gitignore", ".ignore", ".git/info/exclude"];
+
+// A new rule above the selected root does not touch any indexed directory.
+// Store absence explicitly. A missing field in an old checkpoint forces a rebuild.
+fn inherited(root: &Path, respect: bool) -> Result<Vec<GlobalIgnore>> {
+    let mut rules = Vec::new();
+    if respect {
+        for parent in root.ancestors().skip(1) {
+            for name in RULES {
+                let path = parent.join(name);
+                let saved = match path.metadata() {
+                    Ok(meta) => Some(stamp(&meta)),
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                        ) =>
+                    {
+                        None
+                    },
+                    Err(error) => return Err(error.into()),
+                };
+                rules.push(GlobalIgnore { path: path.into_os_string().into_vec(), stamp: saved });
+            }
+        }
+    }
+    Ok(rules)
+}
+
 #[derive(Serialize, Deserialize)]
 struct Record {
     // Pre-selection versions may contain an automatically chosen HOME.
@@ -33,6 +62,8 @@ struct Record {
     identity: Option<scope::Identity>,
     respect: bool,
     global_ignore: Option<GlobalIgnore>,
+    #[serde(default)]
+    inherited: Option<Vec<GlobalIgnore>>,
     content: bool,
     entries: usize,
     cursor: Option<Vec<u8>>,
@@ -40,6 +71,8 @@ struct Record {
     #[serde(default)]
     clean_prefix: bool,
     dirs: std::collections::BTreeSet<Vec<u8>>,
+    #[serde(default)]
+    markers: std::collections::BTreeSet<Vec<u8>>,
     stamps: Vec<(Vec<u8>, Stamp)>,
 }
 impl Record {
@@ -55,15 +88,17 @@ impl Record {
     fn remember(&mut self, path: &Path, m: &fs::Metadata) {
         self.stamps.push((path.as_os_str().as_bytes().to_vec(), stamp(m)));
     }
-    fn rules(&mut self, dir: &Path) {
+    fn rules(&mut self, scope: &Scope, dir: &Path) -> Result<()> {
         if self.respect {
-            for name in [".gitignore", ".ignore", ".git/info/exclude"] {
+            for name in RULES {
                 let p = dir.join(name);
-                if let Ok(m) = p.symlink_metadata() {
-                    self.remember(&p, &m);
+                match scope.metadata(&p) {
+                    Ok(m) => self.remember(&p, &m),
+                    Err(error) => recovery::check(&error)?,
                 }
             }
         }
+        Ok(())
     }
     fn valid(&self, params: &Self) -> bool {
         self.selected
@@ -74,6 +109,7 @@ impl Record {
             && self.identity == params.identity
             && self.respect == params.respect
             && self.global_ignore == params.global_ignore
+            && self.inherited == params.inherited
             && self.content == params.content
             && !self.stamps.is_empty()
             && self.entries <= MAX_DOCS
@@ -245,6 +281,11 @@ fn commit(writer: &mut tantivy::IndexWriter, record: &Record, dir: &Path) -> Res
     let mut commit = writer.prepare_commit()?;
     commit.set_payload(&payload);
     scope.verify()?;
+    if record.inherited.as_ref() != Some(&inherited(&scope.path, record.respect)?)
+        || record.global_ignore != global_ignore(record.respect)
+    {
+        return Err("search policies changed during scan".into());
+    }
     commit.commit()?;
     protect(dir)
 }
@@ -331,11 +372,13 @@ fn build(
         mount,
         respect,
         global_ignore: global_ignore(respect),
+        inherited: Some(inherited(root, respect)?),
         content: full,
         entries: 0,
         cursor: None,
         clean_prefix: true,
         dirs: Default::default(),
+        markers: Default::default(),
         stamps: Vec::new(),
     };
     let allowed = !exclusions().iter().any(|p| root.starts_with(p)) && indexing_allowed(root)?;
@@ -393,19 +436,16 @@ fn build(
     }
     let resumed = record.entries;
     let cursor = record.cursor.take().map(|v| PathBuf::from(std::ffi::OsString::from_vec(v)));
-    if !reused {
-        for ancestor in root.ancestors().skip(1) {
-            record.rules(ancestor);
-        }
-    }
+
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
     let root_fd = &scope.file;
     let mut last = Instant::now();
+    let cache = WalkCache::new(base);
     let mut scan =
-        walk(Some(base), root, respect, cancel, cursor.as_deref(), 32, |p, m, clean_prefix| {
+        walk(Some(&cache), root, respect, cancel, cursor.as_deref(), 32, |p, m, clean_prefix| {
             if m.is_dir() {
                 record.dirs.insert(p.as_os_str().as_bytes().to_vec());
-                record.rules(p);
+                record.rules(scope, p)?;
             }
             if m.is_dir() || (full && m.is_file()) {
                 record.remember(p, m);
@@ -423,6 +463,7 @@ fn build(
             if last.elapsed() >= CHECKPOINT_INTERVAL
                 || (clean_prefix && (record.entries == 1024 || record.entries % 50000 == 0))
             {
+                cache.drain(&mut record.markers)?;
                 if clean_prefix {
                     commit(&mut writer, &record, &dir)?;
                 } else {
@@ -435,6 +476,7 @@ fn build(
     if cancel() {
         return Err("cancelled".into());
     }
+    cache.drain(&mut record.markers)?;
     scan.entries = record.entries;
     if !scan.limited {
         record.cursor = None;
@@ -500,14 +542,21 @@ fn refresh(
     background: bool,
     cancel: &impl Fn() -> bool,
 ) -> Result<usize> {
-    let root = PathBuf::from(std::ffi::OsString::from_vec(record.root.clone()));
+    let scope = record.binding()?;
+    let root = scope.path.clone();
+    for raw in &record.markers {
+        if cancel() {
+            return Err(SearchError::Cancelled);
+        }
+        scope.metadata(Path::new(std::ffi::OsStr::from_bytes(raw)))?;
+    }
     let mut dirty = std::collections::BTreeSet::new();
     for (raw, old) in &record.stamps {
         if cancel() {
             return Err("cancelled".into());
         }
         let path = Path::new(std::ffi::OsStr::from_bytes(raw));
-        let current = path.symlink_metadata();
+        let current = scope.metadata(path);
         if let Err(e) = &current {
             recovery::check(e)?;
         }
@@ -523,7 +572,8 @@ fn refresh(
             return Err("policy or checkpoint changed".into());
         }
         if record.dirs.contains(raw) {
-            if !current?.is_dir() {
+            let meta = current?;
+            if !meta.is_dir() || (meta.dev(), meta.ino()) != (old.0, old.1) {
                 return Err("directory removed".into());
             }
             dirty.insert(path.to_owned());
@@ -537,27 +587,35 @@ fn refresh(
     if dirty.len() > 64 {
         return Err("rescan".into());
     }
-    let fd = record.binding()?.file;
+    let fd = &scope.file;
     let parent = index.schema().get_field("parent")?;
     let key = index.schema().get_field("file_key")?;
     let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
     let mut last = Instant::now();
     let mut delta = Vec::new();
     for folder in &dirty {
-        if try_mount_id(folder)? != Some(record.mount)
-            || !indexing_allowed(folder)?
-            || (record.respect
-                && [".gitignore", ".ignore", ".git/info/exclude"]
-                    .iter()
-                    .any(|file| folder.join(file).exists()))
-        {
+        if try_mount_id(folder)? != Some(record.mount) || !indexing_allowed(folder)? {
             return Err("boundary changed".into());
         }
-        let before = stamp(&folder.symlink_metadata()?);
+        if record.respect {
+            for file in RULES {
+                match scope.metadata(&folder.join(file)) {
+                    Ok(_) => return Err("ignore rules changed".into()),
+                    Err(error)
+                        if matches!(
+                            error.kind(),
+                            std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                        ) => {},
+                    Err(error) => return Err(error.into()),
+                }
+            }
+        }
+        let before = stamp(&scope.metadata(folder)?);
         writer.delete_term(Term::from_field_bytes(parent, folder.as_os_str().as_bytes()));
         let mut seen = 0;
         let respect = record.respect;
-        let scan = walk(dir.parent(), folder, respect, cancel, None, 1, |p, m, _| {
+        let cache = WalkCache::new(dir.parent().ok_or("missing cache parent")?);
+        let scan = walk(Some(&cache), folder, respect, cancel, None, 1, |p, m, _| {
             if p == folder {
                 return Ok(true);
             }
@@ -581,7 +639,7 @@ fn refresh(
             writer.add_document(document(
                 index,
                 &root,
-                &fd,
+                fd,
                 p,
                 m,
                 record.content.then_some(dir),
@@ -593,12 +651,13 @@ fn refresh(
             }
             Ok(true)
         })?;
+        cache.drain(&mut record.markers)?;
         let expected = record
             .dirs
             .iter()
             .filter(|p| Path::new(std::ffi::OsStr::from_bytes(p)).parent() == Some(folder))
             .count();
-        if scan.incomplete() || seen != expected || before != stamp(&folder.symlink_metadata()?) {
+        if scan.incomplete() || seen != expected || before != stamp(&scope.metadata(folder)?) {
             return Err("rescan".into());
         }
         delta.push((folder.as_os_str().as_bytes().to_vec(), before));
@@ -622,6 +681,12 @@ fn refresh(
 /// A bounded wakeup suffices because refresh reconciles all stamps on every wake.
 pub(super) struct Changes {
     _watcher: notify::RecommendedWatcher,
+    scope: Scope,
+    respect: bool,
+    inherited: Vec<GlobalIgnore>,
+    global: Option<GlobalIgnore>,
+    markers: Vec<Vec<u8>>,
+    cursor: std::cell::Cell<usize>,
     events: std::sync::mpsc::Receiver<()>,
 }
 const RESCAN: &str = ".rescan";
@@ -681,6 +746,11 @@ impl Changes {
         if record.version != VERSION || record.cursor.is_some() {
             return Err("incomplete scan".into());
         }
+        let scope = record.binding()?;
+        let policies = record.inherited.ok_or("missing policy snapshot")?;
+        if policies != inherited(&scope.path, record.respect)? || !indexing_allowed(&scope.path)? {
+            return Err("scope policy changed".into());
+        }
         let (tx, events) = std::sync::mpsc::sync_channel(1);
         let signal = tx.clone();
         let owner = std::thread::current();
@@ -697,23 +767,38 @@ impl Changes {
                     Err(TrySendError::Disconnected(())) => {}, // owner dropped the subscription
                 }
             })?;
-        for raw in &record.dirs {
+        let mut attached = 0;
+        for (raw, expected) in &record.stamps {
             if cancel() {
                 return Err("cancelled".into());
             }
-            let path = Path::new(std::ffi::OsStr::from_bytes(raw));
-            if mount_id(path) != Some(record.mount) || !path.symlink_metadata()?.is_dir() {
-                return Err("changed root".into());
+            if !record.dirs.contains(raw) {
+                continue;
             }
+            let path = Path::new(std::ffi::OsStr::from_bytes(raw));
+            let verify = || -> Result<()> {
+                let meta = scope.metadata(path)?;
+                if !meta.is_dir() || (meta.dev(), meta.ino()) != (expected.0, expected.1) {
+                    return Err("watch directory replaced".into());
+                }
+                Ok(())
+            };
+            verify()?;
             watcher.watch(path, RecursiveMode::NonRecursive)?;
+            verify()?;
+            attached += 1;
         }
+        if attached != record.dirs.len() {
+            return Err("missing watched directory stamp".into());
+        }
+        scope.verify()?;
         // Close the gap between snapshot publication and watcher installation.
         for (raw, expected) in record.stamps {
             if cancel() {
                 return Err("cancelled".into());
             }
             let path = Path::new(std::ffi::OsStr::from_bytes(&raw));
-            if !path.symlink_metadata().is_ok_and(|m| stamp(&m) == expected) {
+            if !scope.metadata(path).is_ok_and(|m| stamp(&m) == expected) {
                 recovery::pending(&gap_slot)?;
                 if let Err(std::sync::mpsc::TrySendError::Disconnected(())) = tx.try_send(()) {
                     return Err("subscription closed".into());
@@ -721,7 +806,35 @@ impl Changes {
                 break;
             }
         }
-        Ok(Self { _watcher: watcher, events })
+        Ok(Self {
+            _watcher: watcher,
+            events,
+            scope,
+            respect: record.respect,
+            inherited: policies,
+            global: record.global_ignore,
+            markers: record.markers.into_iter().collect(),
+            cursor: std::cell::Cell::new(0),
+        })
+    }
+    pub(super) fn policy_changed(&self) -> bool {
+        // Bound work per policy tick even for many excluded directories.
+        for _ in 0..self.markers.len().min(64) {
+            let i = self.cursor.get();
+            self.cursor.set((i + 1) % self.markers.len());
+            if self
+                .scope
+                .metadata(Path::new(std::ffi::OsStr::from_bytes(&self.markers[i])))
+                .is_err()
+            {
+                return true;
+            }
+        }
+        self.scope.verify().is_err()
+            || !indexing_allowed(&self.scope.path).unwrap_or(false)
+            || global_ignore(self.respect) != self.global
+            || !inherited(&self.scope.path, self.respect)
+                .is_ok_and(|current| current == self.inherited)
     }
     pub(super) fn pending(&self) -> bool {
         !matches!(self.events.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))
@@ -820,3 +933,6 @@ fn explicit_scope_survives_disconnect_without_widening() -> Result<()> {
     assert!(previous_root(&cache, true).is_err(), "name search authorized content scan");
     Ok(())
 }
+
+#[cfg(test)]
+mod boundaries;

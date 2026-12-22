@@ -121,6 +121,7 @@ pub fn maintain(
             continue;
         }
         // Watch notifications unpark this worker. Reconcile policy on the slower deadline.
+        let mut policy_check = Instant::now() + Duration::from_secs(2);
 
         loop {
             if cancel() {
@@ -133,7 +134,13 @@ pub fn maintain(
             if interrupt() {
                 break;
             }
-            std::thread::park_timeout(Duration::from_secs(2));
+            if Instant::now() >= policy_check {
+                if watchers.iter().any(durable::Changes::policy_changed) {
+                    break;
+                }
+                policy_check = Instant::now() + Duration::from_secs(2);
+            }
+            std::thread::park_timeout(policy_check.saturating_duration_since(Instant::now()));
         }
     }
     Ok(())

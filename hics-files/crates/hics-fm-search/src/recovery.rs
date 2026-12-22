@@ -220,10 +220,18 @@ mod tests {
         fs::write(root.join("z"), b"last")?;
         FAULT.with(|v| *v.borrow_mut() = Some(bad));
         let mut visited = Vec::new();
-        let scan = walk(Some(cache.path()), &root, false, &|| false, None, 32, |path, _, _| {
-            visited.push(path.to_owned());
-            Ok(true)
-        });
+        let scan = walk(
+            Some(&WalkCache::new(cache.path())),
+            &root,
+            false,
+            &|| false,
+            None,
+            32,
+            |path, _, _| {
+                visited.push(path.to_owned());
+                Ok(true)
+            },
+        );
         assert!(scan.as_ref().is_err_and(is_io_fault), "injected EIO was not fatal");
         assert!(!visited.contains(&root.join("z")), "scan continued after EIO");
         let query = || with_fallback(&root, "z", Ok(cache.path().to_owned()), false, || false);

@@ -136,15 +136,36 @@ CANCELLATION = (
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
     names.update({
+        "REQ-SEARCH-045": (
+            "rust:hics-fm-search:durable::boundaries::newly_inherited_ignore_restricts_both_slots",
+            "rust:hics-fm-search:durable::boundaries::ancestor_policy_wakes_background_without_child_event",
+            "rust:hics-fm-search:durable::boundaries::disabled_patterns_do_not_suppress_marker",
+        ),
+        "REQ-SEARCH-034": (
+            "rust:hics-fm-search:durable::boundaries::missing_policy_history_cannot_resume",
+            "rust:hics-fm-search:tests::resume_after_process_death",
+        ),
+        "REQ-SEARCH-031": (
+            "rust:hics-fm-search:durable::boundaries::renamed_subtree_keeps_only_new_paths",
+        ),
+        "REQ-SEARCH-029": (
+            "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches",
+            "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+            "rust:hics-fm-search:tests::incremental_refresh_tracks_real_events",
+        ),
         "REQ-SEARCH-084": (
             "rust:hics-fm-search:scope::tests::pending_and_error_require_same_directory",
             "rust:hics-fm-search:recovery::tests::disk_fault_stops_root_and_recovers",
         ),
         "REQ-SEARCH-047": (
+            "rust:hics-fm-search:durable::boundaries::initially_hidden_subtree_returns_when_marker_removed",
+            "rust:hics-fm-search:durable::boundaries::removed_marker_wakes_worker_without_watching_private_tree",
+            "rust:hics-fm-search:durable::boundaries::disabled_patterns_do_not_suppress_marker",
             "rust:hics-fm-search:scope::tests::late_marker_invalidates_answer",
             "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling",
         ),
         "REQ-SEARCH-025": (
+            "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
             "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
             "rust:hics-fm-search:acceptance::marker_cycles_and_cancelled_traversal",
         ),
@@ -156,24 +177,30 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-search:acceptance::cancel_disk_walk",
         ),
         "REQ-VFS-032": (
+            "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+            "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
             "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
         ),
         "REQ-VFS-033": (
+            "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
             "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
             "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
             "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
             "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
         ),
         "REQ-SEC-020": (
+            "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches",
+            "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
             "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
         ),
         "REQ-SEC-021": (
+            "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
             "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
             "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",

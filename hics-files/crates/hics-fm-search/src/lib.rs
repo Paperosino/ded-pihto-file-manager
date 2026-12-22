@@ -220,6 +220,7 @@ impl Scan {
 }
 
 const MOUNT_MASK: u32 = hics_fm_backend_local::linux::UNIQUE_MOUNT_MASK;
+#[cfg(test)]
 fn mount_id(path: &Path) -> Option<u64> {
     try_mount_id(path).ok().flatten()
 }
@@ -272,8 +273,25 @@ fn indexing_allowed(root: &Path) -> std::io::Result<bool> {
     Ok(true)
 }
 
+// The ignore walker owns its filter. Transfer only marker names, never descendants,
+// to the checkpoint writer. Non-indexed queries need no marker history.
+struct WalkCache<'a> {
+    path: &'a Path,
+    markers: std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
+}
+impl<'a> WalkCache<'a> {
+    fn new(path: &'a Path) -> Self {
+        Self { path, markers: Default::default() }
+    }
+    fn drain(&self, into: &mut std::collections::BTreeSet<Vec<u8>>) -> Result<()> {
+        let mut batch = self.markers.lock().map_err(|_| "marker history unavailable")?;
+        into.extend(batch.drain(..));
+        Ok(())
+    }
+}
+
 fn walk(
-    scratch: Option<&Path>,
+    scratch: Option<&WalkCache<'_>>,
     root: &Path,
     respect: bool,
     cancel: &impl Fn() -> bool,
@@ -288,7 +306,8 @@ fn walk(
     let mut scan = Scan::default();
     let mount = scope.mount;
     let mut excluded = exclusions();
-    excluded.extend(scratch.map(Path::to_path_buf));
+    excluded.extend(scratch.map(|cache| cache.path.to_path_buf()));
+    let markers = scratch.map(|cache| cache.markers.clone());
     let allowed = match indexing_allowed(root) {
         Ok(value) => value,
         Err(error) => {
@@ -372,7 +391,22 @@ fn walk(
                 )
                 && (!entry.file_type().is_some_and(|t| t.is_dir())
                     || match marker_present(path) {
-                        Ok(present) => !present,
+                        Ok(false) => true,
+                        Ok(true) => {
+                            if let Some(history) = &markers {
+                                match history.lock() {
+                                    Ok(mut pending) if pending.len() < MAX_DOCS => pending.push(
+                                        path.join(".hics-noindex")
+                                            .into_os_string()
+                                            .into_encoded_bytes(),
+                                    ),
+                                    _ => {
+                                        skipped.fetch_add(1, Ordering::Relaxed);
+                                    },
+                                }
+                            }
+                            false
+                        },
                         Err(error) => {
                             if error.raw_os_error() == Some(libc::EIO) {
                                 fatal.store(true, Ordering::Release);
