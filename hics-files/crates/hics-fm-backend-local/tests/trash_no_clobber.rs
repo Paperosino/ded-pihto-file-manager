@@ -215,13 +215,10 @@ fn restore_removes_only_its_own_trashinfo_after_a_swap() -> TestResult {
     let _replaced = fs::symlink_metadata(&entry.info_path)?;
 
     let destination = sandbox.work().join("restored.txt");
-    if let Err(error) = trash::restore(&entry, &destination) {
-        // The object moved, then the stale info was refused: safe, keep its message.
-        assert!(
-            error.to_string().contains("replaced"),
-            "an unexpected failure in the swap window: {error}"
-        );
-    }
+    let error = trash::restore(&entry, &destination).err().ok_or("restore moved a replacement")?;
+    assert!(error.to_string().contains("replaced"), "unexpected restore error: {error}");
+    assert!(!destination.try_exists()?, "replacement moved before validation");
+    assert_eq!(fs::read(&entry.object_path)?, b"second generation");
     assert!(
         entry.info_path.exists(),
         "restore removed a trashinfo it had not read: the second object is now orphaned"

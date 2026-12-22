@@ -136,6 +136,49 @@ CANCELLATION = (
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
     names.update({
+        "REQ-VFS-032": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
+        ),
+        "REQ-VFS-033": (
+            "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
+            "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
+        ),
+        "REQ-SEC-020": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
+        ),
+        "REQ-SEC-021": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
+            "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
+        ),
+        "REQ-SEC-022": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
+        ),
+        "REQ-VFS-086": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory",
+        ),
+        "REQ-OPS-060": (
+            "rust:hics-fm-backend-local:checked_trash_acceptance_in_private_process",
+            "rust:hics-fm-backend-local:end_to_end_trash_is_private_and_inside_files",
+        ),
+        "REQ-OPS-061": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_directory_reports_survivor",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
+        ),
+        "REQ-OPS-065": (
+            "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
+            "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
+        ),
+        "REQ-VFS-039": (
+            "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
+        ),
         "REQ-OBS-292": ("script:vfs-guidance",),
         "REQ-VFS-103": ("script:vfs-guidance",),
         "REQ-ENG-040": ("script:vfs-guidance",),

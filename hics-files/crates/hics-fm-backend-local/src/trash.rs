@@ -346,20 +346,39 @@ fn parse_info_at(body: &str, base: Option<&Path>) -> Result<(PathBuf, String), V
     Ok((recorded_path_with_base(path, base)?, date.unwrap_or_default()))
 }
 
-/// Read one `.trashinfo` file: no symlink leaf, a regular single-link file, bounded size.
-fn read_info(info_path: &Path) -> Result<(PathBuf, String), VfsError> {
-    let root = info_path.parent().and_then(Path::parent);
-    let base = root.and_then(relative_base);
-    let (path, date) = read_info_checked(info_path, base.as_deref())?;
-    Ok((path, date))
+fn trash_directory(path: &Path) -> Result<File, VfsError> {
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
+        .open(path)
+        .map_err(|error| io_error(error, path))
 }
 
+fn open_info(dir: &File, path: &Path) -> Result<File, VfsError> {
+    let name = path.file_name().ok_or_else(|| invalid("missing trashinfo name"))?;
+    crate::namespace::beneath(
+        dir,
+        name,
+        rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK,
+        rustix::fs::Mode::empty(),
+    )
+    .map(File::from)
+    .map_err(|error| io_error(error.into(), path))
+}
+
+#[cfg(test)]
 fn read_info_checked(info_path: &Path, base: Option<&Path>) -> Result<(PathBuf, String), VfsError> {
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
-        .open(info_path)
-        .map_err(|error| io_error(error, info_path))?;
+    let dir = trash_directory(info_path.parent().ok_or_else(|| invalid("missing info parent"))?)?;
+    read_record(&open_info(&dir, info_path)?, info_path, base).map(|r| (r.original, r.date))
+}
+
+struct Record {
+    original: PathBuf,
+    date: String,
+    identity: (u64, u64),
+}
+
+fn read_record(file: &File, info_path: &Path, base: Option<&Path>) -> Result<Record, VfsError> {
     let meta = file.metadata().map_err(|error| io_error(error, info_path))?;
     if !meta.is_file() {
         // Includes a FIFO, whose `open` above must not block waiting for a writer.
@@ -372,8 +391,9 @@ fn read_info_checked(info_path: &Path, base: Option<&Path>) -> Result<(PathBuf, 
     if meta.len() > MAX_INFO_BYTES {
         return Err(invalid("refusing an oversized .trashinfo"));
     }
-    let body = read_info_body(&file, info_path)?;
-    parse_info_at(&body, base)
+    let body = read_info_body(file, info_path)?;
+    let (original, date) = parse_info_at(&body, base)?;
+    Ok(Record { original, date, identity: (meta.dev(), meta.ino()) })
 }
 
 /// Metadata is only a precheck: another writer can grow this same inode afterward.
@@ -392,6 +412,21 @@ fn read_info_body(file: &File, info_path: &Path) -> Result<String, VfsError> {
 /// The `.trashinfo` suffix as bytes, so names never pass through text.
 const INFO_SUFFIX: &[u8] = b".trashinfo";
 
+fn children(dir: &File, path: &Path) -> Result<rustix::fs::Dir, VfsError> {
+    use rustix::fs::{Dir, Mode, OFlags};
+    crate::namespace::beneath(dir, ".", OFlags::DIRECTORY | OFlags::RDONLY, Mode::empty())
+        .and_then(Dir::new)
+        .map_err(|error| io_error(error.into(), path))
+}
+
+fn optional_directory(path: &Path) -> Result<Option<File>, VfsError> {
+    match trash_directory(path) {
+        Ok(dir) => Ok(Some(dir)),
+        Err(VfsError::NotFound { .. }) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// List a trash directory. Unreadable or malformed entries are reported, not skipped:
 /// a silent skip would hide files the user cannot restore.
 ///
@@ -406,15 +441,16 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
     let files_dir = location.root.join("files");
     let mut entries = Vec::new();
     let mut problems = Vec::new();
-    let Ok(read) = fs::read_dir(&info_dir) else {
-        return Ok((entries, problems));
-    };
-    for item in read.flatten() {
-        let info_path = item.path();
-        let Some(info_name) = info_path.file_name() else {
-            problems.push(format!("{info_path:?}: entry without a name"));
-            continue;
-        };
+    let files = optional_directory(&files_dir)?;
+    let info = optional_directory(&info_dir)?;
+    if let Some(dir) = files.as_ref() {
+        report_orphaned_objects(dir, &files_dir, info.as_ref(), &mut problems)?;
+    }
+    let Some(parent) = info else { return Ok((entries, problems)) };
+    for item in children(&parent, &info_dir)? {
+        let item = item.map_err(|error| io_error(error.into(), &info_dir))?;
+        let info_name = OsStr::from_bytes(item.file_name().to_bytes());
+        let info_path = info_dir.join(info_name);
         // Exact bytes, never `to_str`: an invalid UTF-8 name must still be restorable.
         let Some(object_name) = info_name.as_bytes().strip_suffix(INFO_SUFFIX) else { continue };
         if object_name.is_empty() {
@@ -429,23 +465,31 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
             problems.push(format!("{info_path:?}: object name contains '/'"));
             continue;
         }
-        let (original, deletion_date) = match read_info_checked(&info_path, base.as_deref()) {
-            Ok(parsed) => parsed,
-            Err(error) => {
-                problems.push(format!("{info_path:?}: {error}"));
-                continue;
-            },
-        };
+        let Record { original, date: deletion_date, identity: info_identity } =
+            match open_info(&parent, &info_path)
+                .and_then(|file| read_record(&file, &info_path, base.as_deref()))
+            {
+                Ok(parsed) => parsed,
+                Err(error) => {
+                    problems.push(format!("{info_path:?}: {error}"));
+                    continue;
+                },
+            };
         let name = OsString::from_vec(object_name.to_vec());
         let object_path = files_dir.join(&name);
-        let Ok(info_meta) = info_path.symlink_metadata() else { continue };
+
         // Spec: “If an info file corresponding to a file/directory in $trash/files is not
         // available, this is an emergency case, and MUST be clearly presented as such to
         // the user or to the system administrator.” The mirror case — an info file whose
         // object is gone — leaves nothing to restore; it is a crash window of [`trash`]
         // and is reported as well. Neither case is repaired here: an object is never
         // guessed and an info is never deleted.
-        match object_path.symlink_metadata() {
+        match files
+            .as_ref()
+            .ok_or(rustix::io::Errno::NOENT)
+            .and_then(|dir| rustix::fs::statat(dir, &name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW))
+            .map_err(io::Error::from)
+        {
             Ok(_) => {},
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 problems.push(format!(
@@ -465,10 +509,10 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
             deletion_date,
             info_path,
             object_path,
-            info_identity: (info_meta.dev(), info_meta.ino()),
+            info_identity,
         });
     }
-    report_orphaned_objects(&files_dir, &info_dir, &mut problems);
+
     entries.sort_by(|a, b| {
         b.deletion_date.cmp(&a.deletion_date).then_with(|| a.name.as_bytes().cmp(b.name.as_bytes()))
     });
@@ -481,22 +525,37 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
 /// attributed. The spec calls it an emergency case that must be clearly presented; it is
 /// reported and left untouched here, because guessing a `Path=` could restore somebody's
 /// file over an unrelated one and deleting it would destroy the object itself.
-fn report_orphaned_objects(files_dir: &Path, info_dir: &Path, problems: &mut Vec<String>) {
-    let Ok(read) = fs::read_dir(files_dir) else { return };
-    for item in read.flatten() {
-        let object_path = item.path();
-        let Some(object_name) = object_path.file_name() else { continue };
+fn report_orphaned_objects(
+    dir: &File,
+    files_dir: &Path,
+    info: Option<&File>,
+    problems: &mut Vec<String>,
+) -> Result<(), VfsError> {
+    for item in children(dir, files_dir)? {
+        let item = item.map_err(|error| io_error(error.into(), files_dir))?;
+        let object_name = OsStr::from_bytes(item.file_name().to_bytes());
+        if matches!(object_name.as_bytes(), b"." | b"..") {
+            continue;
+        }
+        let object_path = files_dir.join(object_name);
         let mut info_name = object_name.to_owned();
         info_name.push(OsStr::from_bytes(INFO_SUFFIX));
-        if info_dir.join(&info_name).symlink_metadata().is_ok() {
-            // An info exists: the object is either listed or already reported.
-            continue;
+        if let Some(parent) = info {
+            match rustix::fs::statat(parent, &info_name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW) {
+                Ok(_) => continue,
+                Err(rustix::io::Errno::NOENT) => {},
+                Err(error) => {
+                    problems.push(format!("{object_path:?}: cannot inspect trashinfo: {error}"));
+                    continue;
+                },
+            }
         }
         problems.push(format!(
             "{object_path:?}: emergency, an object in files/ has no .trashinfo in info/ \
              (its original path is unknown; it is kept and can only be deleted deliberately)"
         ));
     }
+    Ok(())
 }
 
 /// Position of the entry whose raw name is exactly `name`.
@@ -564,8 +623,8 @@ fn claim_name(
         let mut info_name = name.clone();
         info_name.push(OsStr::from_bytes(INFO_SUFFIX));
         let info_path = info_dir.join(&info_name);
-        use rustix::fs::{Mode, OFlags, openat};
-        let info = match openat(
+        use rustix::fs::{Mode, OFlags};
+        let info = match crate::namespace::beneath(
             directory,
             &info_name,
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -659,28 +718,22 @@ fn trash_impl(
     if !original.is_absolute() {
         return Err(invalid("only absolute paths can be trashed"));
     }
-    // Resolve `..` and symlinked parents BEFORE inspecting the object: a path such as
-    // `/tmp/a/nested/../file.txt` does name a real file, but `lstat` on the raw text fails
-    // with ENOENT, which would report a healthy object as missing. `Path=` is written from
-    // the resolved path for the same reason (the spec forbids `..` there).
     let uri = Uri::from_absolute_bytes(original.as_os_str().as_bytes())
         .map_err(|error| invalid(error.to_string()))?;
-    let original = actual_path(original).map_err(|error| {
-        if expected.is_some() { checked_source_error(error, &uri) } else { error }
-    })?;
-    // Pin and check before selecting/creating any trash root or claiming info.
-    let checked_source = if let Some(expected) = expected {
-        let (parent, name) = crate::namespace::split(&uri)?;
-        let parent = crate::namespace::open(parent, &uri)
-            .map_err(|error| checked_source_error(error, &uri))?;
-        let pin = crate::namespace::opened(&parent, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
-            .map_err(|error| checked_source_error(VfsError::from_io(error, &uri), &uri))?;
-        let identity = observe_source(&pin, b"", &uri)?;
-        if !expected.matches_observation(identity)
-            || observe_source(&parent, name.as_bytes(), &uri)? != identity
-        {
-            return Err(VfsError::SourceChanged { uri });
-        }
+    let (parent_bytes, name) = crate::namespace::split(&uri)?;
+    let source_error =
+        |error| if expected.is_some() { checked_source_error(error, &uri) } else { error };
+    let parent = crate::namespace::open(parent_bytes, &uri).map_err(source_error)?;
+    let original = recorded_source(&parent, &name, &uri)?;
+    let pin = crate::namespace::opened(&parent, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+        .map_err(|error| source_error(VfsError::from_io(error, &uri)))?;
+    let identity = observe_source(&pin, b"", &uri)?;
+    if expected.is_some_and(|id| !id.matches_observation(identity))
+        || observe_source(&parent, name.as_bytes(), &uri)? != identity
+    {
+        return Err(VfsError::SourceChanged { uri });
+    }
+    if expected.is_some() {
         let stat = crate::sys::stat_at(
             pin.as_raw_fd(),
             b"",
@@ -689,13 +742,6 @@ fn trash_impl(
         )
         .map_err(|e| VfsError::from_io(e, &uri))?;
         crate::sys::removal::preflight(stat.attributes, stat.attributes_mask, &uri)?;
-        Some((parent, name, pin, identity))
-    } else {
-        None
-    };
-    // The leaf itself is never resolved: trashing a symlink moves the link, not its target.
-    if checked_source.is_none() {
-        original.symlink_metadata().map_err(|error| io_error(error, &original))?;
     }
     if inside_a_trash(&original) {
         // Refuse to trash an object that already lives inside a trash directory.
@@ -725,6 +771,7 @@ fn trash_impl(
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(&info_dir)
         .map_err(|error| io_error(error, &info_dir))?;
+    let name_raw = name;
     let claim =
         claim_name(&files_dir, &info_dir, &claim_dir, unique_names(&original_name), context)?;
     let Claim { name, info_path, info: mut info_file } = claim;
@@ -741,7 +788,7 @@ fn trash_impl(
         rollback();
         return Err(io_error(error, &info_dir));
     }
-    let source_parent = original.parent().unwrap_or_else(|| Path::new("/"));
+
     let Some(source_name) = original.file_name() else {
         rollback();
         return Err(invalid("cannot trash the filesystem root"));
@@ -749,8 +796,8 @@ fn trash_impl(
     let target = files_dir.join(&name);
     let mut anchors = None;
     let moved = (|| {
-        let target_dir = open_directory(&files_dir)?;
-        let current_info = open_directory(&info_dir)?;
+        let target_dir = trash_directory(&files_dir)?;
+        let current_info = trash_directory(&info_dir)?;
         if observe_source(&current_info, b"", &uri)? != observe_source(&claim_dir, b"", &uri)?
             || observe_source(
                 &claim_dir,
@@ -760,15 +807,19 @@ fn trash_impl(
         {
             return Err(VfsError::SourceChanged { uri: uri.clone() });
         }
-        if let Some((parent, source_name, pin, identity)) = &checked_source {
+        if recorded_source(&parent, &name_raw, &uri)? != original
+            || observe_source(&parent, source_name.as_bytes(), &uri)? != identity
+        {
+            return Err(VfsError::SourceChanged { uri: uri.clone() });
+        }
+        if expected.is_some() {
+            let parent = &parent;
+            let pin = &pin;
             anchors = Some([
                 observe_source(parent, b"", &uri)?,
                 observe_source(&target_dir, b"", &uri)?,
                 claim_identity,
             ]);
-            if observe_source(parent, source_name.as_bytes(), &uri)? != *identity {
-                return Err(VfsError::SourceChanged { uri: uri.clone() });
-            }
             if let Some(cx) = context {
                 cx.check()?;
             }
@@ -779,7 +830,7 @@ fn trash_impl(
             // Publication has happened: an uncertain post-observation must retain info
             // and report Published, never pretend that the source stayed untouched.
             match observe_source(&target_dir, name.as_bytes(), &uri) {
-                Ok(actual) if actual == *identity => Ok(()),
+                Ok(actual) if actual == identity => Ok(()),
                 observation => Err(VfsError::Published {
                     uri: Uri::from_absolute_bytes(target.as_os_str().as_bytes())
                         .map_err(|error| invalid(error.to_string()))?,
@@ -789,8 +840,7 @@ fn trash_impl(
                 }),
             }
         } else {
-            let source_dir = open_directory(source_parent)?;
-            rename_noreplace(&source_dir, source_name, &target_dir, &name)
+            rename_noreplace(&parent, source_name, &target_dir, &name)
                 .map_err(|error| io_error(error, &original))
         }
     })();
@@ -799,7 +849,7 @@ fn trash_impl(
     // provides an explicit retirement/review protocol.
     let moved = match moved {
         Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EXDEV) => {
-            if checked_source.is_some() {
+            if expected.is_some() {
                 Err(VfsError::Unsupported {
                     op: "identity-checked cross-filesystem trash",
                     scheme: "file",
@@ -872,22 +922,32 @@ fn copy_into_trash(
     })
 }
 
-/// The path an operation really touches once `..` and symlinked parents are resolved, so
-/// the trash chosen for an object lives on the same filesystem the object is on.
-fn actual_path(path: &Path) -> Result<PathBuf, VfsError> {
-    let parent = path.parent().unwrap_or_else(|| Path::new("/"));
-    let leaf = path.file_name();
-    let parent = fs::canonicalize(parent).map_err(|error| io_error(error, parent))?;
-    Ok(match leaf {
-        Some(leaf) => parent.join(leaf),
-        None => parent,
-    })
+/// Derive Path= from the pinned parent. Never resolve the final symlink.
+/// A detached or renamed directory must not produce an unusable restore path.
+fn recorded_source(parent: &File, leaf: &std::ffi::CStr, uri: &Uri) -> Result<PathBuf, VfsError> {
+    let path = fs::read_link(format!("/proc/self/fd/{}", parent.as_raw_fd()))
+        .map_err(|e| VfsError::from_io(e, uri))?;
+    let reopened = crate::namespace::open(path.as_os_str().as_bytes(), uri)
+        .map_err(|e| checked_source_error(e, uri))?;
+    if observe_source(&reopened, b"", uri)? != observe_source(parent, b"", uri)? {
+        return Err(VfsError::SourceChanged { uri: uri.clone() });
+    }
+    Ok(path.join(OsStr::from_bytes(leaf.to_bytes())))
 }
 
 /// Read the original path recorded for a trashed object.
 pub fn original_path_of(entry: &TrashEntry) -> Result<PathBuf, VfsError> {
-    let (original, _) = read_info(&entry.info_path)?;
-    Ok(original)
+    let parent = entry.info_path.parent().ok_or_else(|| invalid("missing info parent"))?;
+    let base = parent.parent().and_then(relative_base);
+    let file = open_info(&trash_directory(parent)?, &entry.info_path)?;
+    let record = read_record(&file, &entry.info_path, base.as_deref())?;
+    if record.identity != entry.info_identity
+        || record.original != entry.original
+        || record.date != entry.deletion_date
+    {
+        return Err(invalid("trashinfo replaced or changed since listing"));
+    }
+    Ok(record.original)
 }
 
 /// Remove a `.trashinfo` after its object left the trash (restore or permanent delete).
@@ -899,15 +959,11 @@ pub fn remove_info(entry: &TrashEntry) -> Result<(), VfsError> {
     let Some(info_name) = entry.info_path.file_name() else {
         return Err(invalid("a trashinfo must have a name"));
     };
-    let info_dir = open_directory(info_dir)?;
+    let info_dir = trash_directory(info_dir)?;
     let error = |error: io::Error| io_error(error, &entry.info_path);
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
-        .open(&entry.info_path)
-        .map_err(error)?;
+    let file = open_info(&info_dir, &entry.info_path)?;
     let meta = file.metadata().map_err(error)?;
-    if (meta.dev(), meta.ino()) != (device, inode) {
+    if !meta.is_file() || meta.nlink() != 1 || (meta.dev(), meta.ino()) != (device, inode) {
         // The name now describes a different entry (another instance re-trashed under it):
         // removing it would orphan that entry's object, so it is kept and reported.
         return Err(invalid(format!(
@@ -986,9 +1042,9 @@ pub(crate) fn restore_observed(
                 }
             }
         }
-        verify_pair(entry, files_dir, true)?;
     }
-    let files_dir = open_directory(files_dir)?;
+    verify_pair(entry, files_dir, check.is_some())?;
+    let files_dir = trash_directory(files_dir)?;
     if let Some((expected, cx)) = check {
         let actual = crate::sys::stat_at(
             files_dir.as_raw_fd(),
@@ -1047,10 +1103,7 @@ fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Res
     {
         return Err(invalid("inconsistent trash pair"));
     }
-    let record = entry.info_path.symlink_metadata().map_err(|e| io_error(e, &entry.info_path))?;
-    if !record.is_file() || (record.dev(), record.ino()) != entry.info_identity {
-        return Err(invalid("trashinfo replaced before purge"));
-    }
+    original_path_of(entry)?;
     Ok(())
 }
 
@@ -1080,7 +1133,7 @@ pub(crate) fn purge_checked(
     verify_pair(entry, files_dir, expected.is_some())?;
     // Hold `files/` open for the whole operation: classification and removal then use the
     // same directory, so re-pointing a parent path cannot redirect either step.
-    let files_dir = open_directory(files_dir)?;
+    let files_dir = trash_directory(files_dir)?;
     // Classify through the pinned directory with `statx(AT_SYMLINK_NOFOLLOW)`: the same
     // descriptor performs the removal, so a replaced name cannot change the decision.
     let observed = crate::sys::stat_at(

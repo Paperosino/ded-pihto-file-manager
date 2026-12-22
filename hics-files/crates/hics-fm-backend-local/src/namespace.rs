@@ -38,18 +38,32 @@ pub(crate) fn opened(
     flags: i32,
     mode: libc::mode_t,
 ) -> io::Result<File> {
-    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    beneath(
+        parent,
+        name,
+        rustix::fs::OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())),
+        rustix::fs::Mode::from_raw_mode(mode),
+    )
+    .map(File::from)
+    .map_err(io::Error::from)
+}
+
+pub(crate) fn beneath(
+    parent: &File,
+    name: impl rustix::path::Arg + Copy,
+    flags: rustix::fs::OFlags,
+    mode: rustix::fs::Mode,
+) -> rustix::io::Result<std::os::fd::OwnedFd> {
+    use rustix::fs::{OFlags, ResolveFlags, openat2};
     retry_resolution(|| {
         openat2(
             parent,
             name,
-            OFlags::from_bits_retain(u32::from_ne_bytes((flags | libc::O_CLOEXEC).to_ne_bytes())),
-            Mode::from_raw_mode(mode),
+            flags | OFlags::CLOEXEC,
+            mode,
             ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
         )
     })
-    .map(File::from)
-    .map_err(io::Error::from)
 }
 
 pub(crate) fn retry_resolution<T>(

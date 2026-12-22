@@ -233,7 +233,7 @@ fn open_child_dir(parent: &File, name: impl AsRef<OsStr>, path: &Path) -> Result
         | rustix::fs::OFlags::DIRECTORY
         | rustix::fs::OFlags::NOFOLLOW
         | rustix::fs::OFlags::CLOEXEC;
-    match rustix::fs::openat(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty()) {
+    match crate::namespace::beneath(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty()) {
         Ok(file) => Ok(file.into()),
         Err(rustix::io::Errno::NOENT) => {
             match rustix::fs::mkdirat(
@@ -244,7 +244,7 @@ fn open_child_dir(parent: &File, name: impl AsRef<OsStr>, path: &Path) -> Result
                 Ok(()) | Err(rustix::io::Errno::EXIST) => {},
                 Err(error) => return Err(io_error(std::io::Error::from(error), path)),
             }
-            rustix::fs::openat(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty())
+            crate::namespace::beneath(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty())
                 .map(Into::into)
                 .map_err(|error| io_error(std::io::Error::from(error), path))
         },
@@ -301,7 +301,7 @@ pub fn create_private_directory(path: &Path) -> Result<(), VfsError> {
         | rustix::fs::OFlags::NOFOLLOW
         | rustix::fs::OFlags::CLOEXEC;
     let dir: File =
-        rustix::fs::openat(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())
+        crate::namespace::beneath(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())
             .map(Into::into)
             .map_err(|error| io_error(std::io::Error::from(error), path))?;
     private_dir_meta(&dir, path)?;

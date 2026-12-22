@@ -236,7 +236,11 @@ fn purge_of_a_forged_dot_entry_cannot_escape_files() -> TestResult {
     );
     let matching = layout.info().join("payload.trashinfo");
     fs::rename(&info_path, &matching)?;
-    let real = synthetic_entry(OsStr::new("payload"), &matching, &layout.files().join("payload"));
+    let real = trash::list(&layout.location())?
+        .0
+        .into_iter()
+        .find(|e| e.info_path == matching)
+        .ok_or("missing valid payload")?;
     trash::purge(&real)?;
     hics_fm_test_fs::assert_absent!(
         layout.files().join("payload"),

@@ -57,13 +57,18 @@ fn check(ctx: &OpContext) -> io::Result<()> {
 }
 fn scratch(dir: &File, name: &str) -> io::Result<File> {
     let mode = Mode::RUSR | Mode::WUSR;
-    match fs::openat(dir, ".", OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC, mode) {
+    match crate::namespace::beneath(
+        dir,
+        ".",
+        OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
+        mode,
+    ) {
         Ok(fd) => return Ok(fd.into()),
         Err(rustix::io::Errno::OPNOTSUPP | rustix::io::Errno::INVAL | rustix::io::Errno::ISDIR) => {
         },
         Err(error) => return Err(error.into()),
     }
-    let fd = fs::openat(
+    let fd = crate::namespace::beneath(
         dir,
         name,
         OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::RDWR,
@@ -159,8 +164,13 @@ impl crate::LocalBackend {
         File::open("/dev/urandom")?.read_exact(&mut random)?;
         let name = format!(".hics-probe-{:032x}", u128::from_le_bytes(random));
         fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
-        let child = fs::openat(&parent, name.as_str(), flags | OFlags::RDONLY, Mode::empty())
-            .map(File::from);
+        let child = crate::namespace::beneath(
+            &parent,
+            name.as_str(),
+            flags | OFlags::RDONLY,
+            Mode::empty(),
+        )
+        .map(File::from);
         let result = match &child {
             Ok(dir) => measure(dir, ctx),
             Err(e) => Err((*e).into()),
@@ -216,4 +226,23 @@ fn remount_and_expiry_prevent_stale_probe_hits() {
         cache.lookup(key.clone(), start + Duration::from_secs(300)).is_none(),
         "300-second TTL must expire inclusively"
     );
+}
+
+#[test]
+fn scratch_stays_in_pinned_directory() -> io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("probe");
+    std::fs::create_dir(&path)?;
+    let dir = File::open(&path)?;
+    let moved = root.path().join("moved");
+    std::fs::rename(&path, &moved)?;
+    std::fs::create_dir(&path)?;
+    std::fs::write(path.join("candidate"), b"keep")?;
+    let mut file = scratch(&dir, "candidate")?;
+    file.write_all(b"probe")?;
+    assert_eq!(file.metadata()?.nlink(), 0);
+    assert_eq!(file.metadata()?.dev(), dir.metadata()?.dev());
+    assert_eq!(std::fs::read(path.join("candidate"))?, b"keep");
+    assert_eq!(std::fs::read_dir(moved)?.count(), 0);
+    Ok(())
 }
