@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
-  "build": "20013f0f7bd8a9175d64fbefa6ba464e8099dbe1 (opened xattr authority + post-write identity + unsupported read handling; unit tests 2 PASS)",
+  "build": "4d925a62b9729fc2e61290aaf5a72f81bf487623 (portable xattr authority, post-write identity, malformed/unsupported handling; unit tests 2 PASS)",
   "review": "audit-thumb-14 findings addressed: xattr now authority/merged with SQLite, post-write metadata identity, unsupported read/write handling; unit tests PASS; independent audit pending final protocol.",
   "criteria": [
     {
