@@ -4,6 +4,21 @@
   "spec": "| REQ-VFS-086 | Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет. | MUST | `#![deny(clippy::unwrap_used)]` в крейтах бэкендов |",
   "criteria": [
     {
+      "condition": "Различать нехватку места, квоту и лимит наблюдений",
+      "route": "from_write, write_chunk, watch fallback",
+      "expected": "Сохранить errno и выбрать механизм восстановления по операции",
+      "observed": "Разные коды для квоты и места, исчерпание бюджета наблюдения приводит к опросу",
+      "check": "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
+        "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit",
+        "script:vfs-guidance"
+      ]
+    },
+    {
       "condition": "Передача errno в локальной корзине",
       "route": "list и original_path_of через io_error",
       "expected": "Отличать отсутствие, цикл и некорректный каталог",
@@ -21,6 +36,6 @@
       "verdict": "NOT RUN"
     }
   ],
-  "build": "8dbdcff340ae99f44d174c56d303e5d882271dbd",
-  "review": "Самопроверка §32. Реальные файлы и перестановки имён на диске. Проверки отдельных путей не доказывают охват всех бэкендов."
+  "build": "4224dc53d3fe3cde41ba26532effd44220ff0ab9",
+  "review": "Самопроверка §32. Проверены короткая запись, исходный errno, контекст назначения и приоритет Published. Остальные пути остаются открыты."
 }

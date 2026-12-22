@@ -4132,9 +4132,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 480,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/diagnostics.rs",
+        "crates/hics-fm-backend-local/src/copy.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-037.json",
+        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved"
+      ],
+      "remaining": "Проверить остальные обёртки чужих ошибок за пределами отказов записи VFS."
     },
     {
       "id": "REQ-ENG-038",
@@ -4156,9 +4164,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 482,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/diagnostics.rs",
+        "crates/hics-fm-backend-local/src/copy.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-039.json",
+        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset"
+      ],
+      "remaining": "Проверить типизированный контекст остальных операций, включая границы anyhow."
     },
     {
       "id": "REQ-ENG-040",
@@ -28924,12 +28940,19 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/trash.rs",
-        "crates/hics-fm-backend-local/src/namespace.rs"
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-vfs/src/diagnostics.rs",
+        "crates/hics-fm-backend-local/src/copy.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-086.json",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory"
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory",
+        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
+        "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit",
+        "script:vfs-guidance"
       ],
       "remaining": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O."
     },

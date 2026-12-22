@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-039",
+  "spec": "| REQ-ENG-039 | Контекст MUST добавляться типизированно: поля варианта (`uri`, `op`, `path`) плюс `#[source]`; `.context()` из `anyhow` допустим только в бинарях. | MUST | контекст должен быть доступен программно | ревью |",
+  "criteria": [
+    {
+      "condition": "Типизированный контекст отказа записи",
+      "route": "write_chunk → at_write_target",
+      "expected": "Сохранить URI, квоту и ошибку без придуманного размера",
+      "observed": "Оба errno сохраняют адрес назначения, ранее опубликованный результат не меняется",
+      "check": "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset"
+      ]
+    },
+    {
+      "condition": "Проверить типизированный контекст остальных операций, включая границы anyhow.",
+      "reason": "Проверить типизированный контекст остальных операций, включая границы anyhow.",
+      "verdict": "NOT RUN"
+    }
+  ],
+  "build": "4224dc53d3fe3cde41ba26532effd44220ff0ab9",
+  "review": "Самопроверка §32. Проверены короткая запись, исходный errno, контекст назначения и приоритет Published. Остальные пути остаются открыты."
+}

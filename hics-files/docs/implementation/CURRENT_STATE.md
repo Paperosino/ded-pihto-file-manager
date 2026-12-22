@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Отказы записи](WRITE_FAILURES.md), fe7edce1. Два новых partial по источнику ошибок и контексту. 1557 met, 39 partial, 282 unassessed.
+
 [Инкрементальный поиск](sessions/20261222T211234Z.md) — 1557 met, 37 partial, 284 unassessed. [Маркеры и смена каталогов](INCREMENTAL_SCOPE.md).
 
 [Область поиска](sessions/20261222T205737Z.md) — 1557 met, 37 partial, 284 unassessed. [Автоматическое возобновление](SEARCH_SCOPE.md).

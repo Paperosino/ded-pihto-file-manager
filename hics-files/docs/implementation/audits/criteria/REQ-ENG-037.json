@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-037",
+  "spec": "| REQ-ENG-037 | Обёртка чужой ошибки MUST сохранять источник через `#[source]` или `#[from]`, а не превращать его в строку. | MUST | без цепочки `source()` диагностика бесполезна | ревью + тест `error_source_chain_preserved` |",
+  "criteria": [
+    {
+      "condition": "Сохранить io::Error при отказе записи",
+      "route": "VfsError::from_write → Error::source",
+      "expected": "Извлечь исходный errno через downcast",
+      "observed": "ENOSPC и EDQUOT восстановлены",
+      "check": "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved"
+      ]
+    },
+    {
+      "condition": "Проверить остальные обёртки чужих ошибок за пределами отказов записи VFS.",
+      "reason": "Проверить остальные обёртки чужих ошибок за пределами отказов записи VFS.",
+      "verdict": "NOT RUN"
+    }
+  ],
+  "build": "4224dc53d3fe3cde41ba26532effd44220ff0ab9",
+  "review": "Самопроверка §32. Проверены короткая запись, исходный errno, контекст назначения и приоритет Published. Остальные пути остаются открыты."
+}
