@@ -545,7 +545,7 @@ impl DirStream {
         worker: JoinHandle<()>,
     ) -> Self {
         Self {
-            first_until: Instant::now().checked_add(context.first_byte),
+            first_until: tokio::time::Instant::now().into_std().checked_add(context.first_byte),
             receiver,
             context,
             terminal: false,
@@ -579,10 +579,24 @@ impl DirStream {
             biased;
             _ = self.context.cancellation.cancelled() => Some(Err(VfsError::Cancelled)),
             _ = deadline => Some(Err(VfsError::Timeout)),
-            value = self.receiver.recv() => value,
+            value = async {
+                if let Some(batch) = self.receiver.recv().await {
+                    return Some(batch);
+                }
+                // A disconnected sender can also mean a panicked producer.
+                // Keep ownership across cancellation of next() until the join is ready.
+                if let Some(worker) = self.worker.as_mut() {
+                    let result = worker.await;
+                    self.worker.take();
+                    if let Err(error) = result {
+                        return Some(Err(VfsError::Worker(error.to_string())));
+                    }
+                }
+                None
+            } => value,
         };
         self.first_until = None;
-        if matches!(value, Some(Err(VfsError::Timeout))) {
+        if matches!(value, Some(Err(_))) {
             self.context.cancellation.cancel();
             self.admission.take();
         }
@@ -1186,7 +1200,7 @@ mod listing_contract {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn stalled_first_batch_cancels_worker_and_closes_channel() -> Result<(), VfsError> {
         let parent = OpContext::new(DirGeneration(1));
         let mut cx = parent.child();
@@ -1211,7 +1225,7 @@ mod listing_contract {
         parent.check()
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn first_budget_disarms_after_batch_and_cancel_has_priority() -> Result<(), VfsError> {
         let mut cx = OpContext::new(DirGeneration(1));
         cx.first_byte = Duration::from_secs(5);

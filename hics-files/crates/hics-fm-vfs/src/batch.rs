@@ -331,7 +331,7 @@ mod tests {
         }
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn parent_cancel_and_deadline_bound_an_uncooperative_backend() -> TestResult {
         for timeout in [false, true] {
             let (fake, mut events, uris) = fixture(None)?;

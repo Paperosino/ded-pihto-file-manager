@@ -1,4 +1,5 @@
 //! Standalone Rust/Qt Quick file manager application.
+mod shutdown;
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString};
 use std::{
     error::Error,
@@ -141,13 +142,13 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         None
     };
-    let mut remaining = std::time::Duration::from_secs(2);
+    let mut remaining = shutdown::BUDGET;
     let result =
         hics_fm_qt::with_profile(&runtime, &hics_fm_qt::QtProfile::from_environment()?, |host| {
             run_session(host, &mut remaining)
         });
     // The Qt binding is already gone, including on an early GUI error.
-    runtime.shutdown_timeout(remaining);
+    shutdown::finish(runtime, remaining);
     result.ok_or("Qt session active, different profile or wrong thread")?
 }
 

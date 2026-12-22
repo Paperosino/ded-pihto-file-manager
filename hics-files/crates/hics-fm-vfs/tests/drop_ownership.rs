@@ -16,7 +16,7 @@ fn poll_once<F: Future>(future: std::pin::Pin<&mut F>) {
     );
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn dropping_listing_or_interrupted_close_releases_worker()
 -> Result<(), Box<dyn std::error::Error>> {
     for close in [false, true] {

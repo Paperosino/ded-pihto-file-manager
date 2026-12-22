@@ -185,7 +185,7 @@ mod tests {
         assert!(changes.has_changed()?, "pause transition lost notification"); // A coalesced short pause remains observable.
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn deadline_and_dropped_waiter_release_acknowledgement() {
         let pause = CopyPause::default();
         let mut context = OpContext::new(DirGeneration(1));

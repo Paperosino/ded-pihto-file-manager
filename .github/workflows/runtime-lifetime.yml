@@ -1,0 +1,23 @@
+name: Runtime lifetime
+on:
+  schedule:
+    - cron: '37 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cancellation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: hics-files
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo fetch --locked
+      - name: Verify virtual time, listing lifecycle and cancellation
+        run: cargo test --locked --offline -p hics-fm-vfs --test contracts --test stream_deadlines --test drop_ownership
+      - name: Seven waves of 10000 simultaneous tasks with five percent RSS bound
+        run: cargo test --locked --offline -p hics-fm-vfs --test task_lifetime -- --nocapture

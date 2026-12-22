@@ -97,6 +97,11 @@ async fn cancellation_releases_a_backpressured_producer() -> Result<(), Box<dyn 
         "backpressured stream must report cancellation rather than EOF"
     );
     tokio::time::timeout(Duration::from_secs(3), stream.close()).await??;
+    assert_eq!(fs::read_dir(dir.path())?.count(), 5000);
+    for n in 0..5000 {
+        let metadata = fs::symlink_metadata(dir.path().join(format!("file{n}")))?;
+        assert!(metadata.is_file() && metadata.len() == 0, "entry {n} changed");
+    }
     Ok(())
 }
 

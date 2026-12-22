@@ -146,6 +146,57 @@ def plan(key, matrix, paths, strict=True):
         "REQ-PERF-202": ("script:grouped-copy", "script:slow-copy", "script:long-pause", "script:long-cancel"),
         "REQ-INT-100": ("script:suspend", "script:resume", "gui:COPY",
                         "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters"),
+        "REQ-ASY-040": (
+            "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
+            "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
+            "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+        ),
+        "REQ-ASY-041": (
+            "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
+        ),
+        "REQ-ASY-042": (
+            "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout",
+            "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
+            "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows",
+            "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+        ),
+        "REQ-TEST-060": (
+            "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+            "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
+            "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+        ),
+        "REQ-TEST-061": (
+            "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+            "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+            "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
+            "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
+            "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
+            "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
+        ),
+        "REQ-TEST-062": (
+            "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+            "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+            "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
+            "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
+            "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
+            "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
+        ),
+        "REQ-TEST-064": (
+            "rust:hics-fm-vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory",
+        ),
+        "REQ-TEST-066": (
+            "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget",
+        ),
+        "REQ-ENG-109": (
+            "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
+        ),
+        "REQ-ARC-006": (
+            "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof",
+            "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+            "rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained",
+            "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
+            "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget",
+        ),
         "REQ-SRC-067": ("script:tag-rename","script:cli-history"),
         "REQ-SRC-101": ("gui:PLACES", "gui:FOCUS", "script:places-xdg", "script:places-pointer", "script:places-narrow"),
         "REQ-INT-081": ("script:completion", "gui:BATCH", "gui:MOVE", "gui:COPY"),

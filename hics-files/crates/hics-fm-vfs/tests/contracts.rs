@@ -365,3 +365,41 @@ async fn c51_default_capabilities_do_not_promise_rename() -> Test {
     );
     Ok(())
 }
+
+#[path = "support/scheduler.rs"]
+mod scheduler;
+
+#[tokio::test(start_paused = true)]
+async fn queued_edits_observe_dispatch_time_and_skip_cancelled_children() -> Test {
+    use scheduler::{FakeSpawner, ManualClock};
+    let clock = Arc::new(ManualClock::new());
+    let source = clock.clone();
+    let mut fs = FakeVfs::new(9, move || source.now(), 128);
+    let path = Uri::from_absolute_bytes(b"/queued")?;
+    fs.put(&path, b"before", true)?;
+    let fs = Arc::new(tokio::sync::Mutex::new(fs));
+    let parent = cx();
+    let cancelled = parent.child();
+    let mut tasks = FakeSpawner::default();
+    for (job, bytes) in [(cancelled.clone(), b"cancelled".as_slice()), (parent.child(), b"after")] {
+        let target = fs.clone();
+        let uri = path.clone();
+        tasks.enqueue(async move {
+            if job.check().is_ok() {
+                assert!(target.lock().await.put(&uri, bytes, false).is_ok());
+            }
+        });
+    }
+    cancelled.cancellation.cancel();
+    clock.advance(3).await;
+    assert!(tasks.run_next().await);
+    assert_eq!(fs.lock().await.read_at(&path, 0, 100)?, b"before");
+    clock.advance(4).await;
+    assert!(tasks.run_next().await);
+    assert!(!tasks.run_next().await);
+    let state = fs.lock().await;
+    assert_eq!(state.read_at(&path, 0, 100)?, b"after");
+    assert_eq!(state.events.len(), 2);
+    assert_eq!(state.events[1].0, 7);
+    Ok(())
+}
