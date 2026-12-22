@@ -202,6 +202,7 @@ fn set_checked(
     if kind == AclKind::Default && observed.kind != hics_fm_vfs::EntryKind::Directory {
         return Err(VfsError::InvalidInput("a default ACL requires a directory".into()));
     }
+    crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, uri)?;
     let file = path.open_held().map_err(|e| VfsError::from_io(e, uri))?;
     if !same_identity(&file, expected) {
         return Err(VfsError::SourceChanged { uri: uri.clone() });
@@ -252,4 +253,16 @@ pub(crate) fn set_acl_checked(
     crate::blocking::run_mutation(context, move |ctx| {
         set_checked(&uri, expected, kind, previous, entries, ctx)
     })
+}
+
+#[test]
+fn protected_acl() -> crate::protected_tests::Test {
+    for kind in [AclKind::Access, AclKind::Default] {
+        crate::protected_tests::fixture(kind == AclKind::Default, |path, uri, id, cx| {
+            crate::protected_tests::refused(path, || {
+                set_checked(uri, id, kind, Vec::new(), base_entries(0o700), cx)
+            })
+        })?;
+    }
+    Ok(())
 }

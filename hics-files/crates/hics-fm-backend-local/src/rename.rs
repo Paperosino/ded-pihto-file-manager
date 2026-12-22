@@ -97,6 +97,7 @@ pub(super) fn rename_inner(
     .map_err(|error| VfsError::from_io(error, &from))?;
     observe(Step::SourceStat);
     context.check()?;
+    crate::sys::removal::preflight(source_stat.attributes, source_stat.attributes_mask, &from)?;
     if source_stat.kind == hics_fm_vfs::EntryKind::Directory {
         let id = source_stat
             .local_identity

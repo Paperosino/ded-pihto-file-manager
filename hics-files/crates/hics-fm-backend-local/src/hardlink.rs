@@ -44,6 +44,7 @@ fn create_inner(
         .local_identity
         .filter(|id| expected_source.matches_observation(*id))
         .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?;
+    crate::sys::removal::preflight(metadata.attributes, metadata.attributes_mask, &from)?;
     let descriptor_path = format!("/proc/self/fd/{}", pinned.as_raw_fd());
     let descriptor = CString::new(descriptor_path.as_bytes())
         .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
@@ -59,6 +60,17 @@ fn create_inner(
         || !actual.local_identity.is_some_and(|id| expected_parent.matches_observation(id))
     {
         return Err(VfsError::DestinationChanged { uri: to });
+    }
+    // Compare fresh observations, not the potentially weaker identities from the listing.
+    // linkat remains authoritative when unique mount IDs are unavailable.
+    if actual.local_identity.is_some_and(|parent| {
+        (observed.device_major, observed.device_minor) != (parent.device_major, parent.device_minor)
+            || observed
+                .mount_id
+                .zip(parent.mount_id)
+                .is_some_and(|(source, target)| source != target)
+    }) {
+        return Err(VfsError::from_io(std::io::Error::from_raw_os_error(libc::EXDEV), &to));
     }
     let sync_parent =
         crate::namespace::opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0)
@@ -151,4 +163,67 @@ mod tests {
         assert_ne!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&source)?.ino());
         Ok(())
     }
+}
+
+#[test]
+fn protected_link() -> crate::protected_tests::Test {
+    use crate::protected_tests::{fixture, id, refused, uri};
+    fixture(false, |path, from, identity, cx| {
+        let dest = path.with_file_name("new");
+        let to = uri(&dest)?;
+        let parent = id(path.parent().ok_or("missing parent")?)?;
+        refused(path, || create_inner(from.clone(), to.clone(), identity, parent, cx, || Ok(())))?;
+        assert_eq!(
+            std::fs::symlink_metadata(dest).err().map(|e| e.kind()),
+            Some(std::io::ErrorKind::NotFound)
+        );
+        Ok(())
+    })
+}
+
+#[test]
+fn rejects_directory_before_link() -> crate::protected_tests::Test {
+    use crate::protected_tests::{fixture, id, uri};
+    fixture(true, |path, from, identity, cx| {
+        let dest = path.with_file_name("new");
+        let parent = id(path.parent().ok_or("missing parent")?)?;
+        let result = create_inner(from.clone(), uri(&dest)?, identity, parent, cx, || {
+            Err(VfsError::Cancelled)
+        });
+        assert!(
+            matches!(result, Err(VfsError::Unsupported { .. })),
+            "directories cannot be hardlinked"
+        );
+        assert_eq!(
+            std::fs::symlink_metadata(dest).err().map(|e| e.kind()),
+            Some(std::io::ErrorKind::NotFound)
+        );
+        Ok(())
+    })
+}
+
+#[test]
+fn rejects_other_volume_before_link() -> crate::protected_tests::Test {
+    use crate::protected_tests::{fixture, id, uri};
+    fixture(false, |path, from, identity, cx| {
+        let Some(volume) = hics_fm_core::test_support::verified_second_filesystem(
+            path,
+            "rejects_other_volume_before_link",
+        )?
+        else {
+            return Ok(());
+        };
+        let root = tempfile::tempdir_in(volume)?;
+        let dest = root.path().join("new");
+        let result =
+            create_inner(from.clone(), uri(&dest)?, identity, id(root.path())?, cx, || {
+                Err(VfsError::Cancelled)
+            });
+        assert!(
+            matches!(result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::EXDEV)),
+            "cross-volume link must report EXDEV"
+        );
+        assert_eq!(std::fs::read_dir(root.path())?.count(), 0);
+        Ok(())
+    })
 }

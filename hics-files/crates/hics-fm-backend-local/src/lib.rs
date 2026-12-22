@@ -36,6 +36,8 @@ pub use permission_edit::set_selected_mode;
 mod cancellation_matrix;
 mod poll;
 mod prepare;
+#[cfg(test)]
+mod protected_tests;
 mod rename;
 mod retirement;
 mod sync_directory;

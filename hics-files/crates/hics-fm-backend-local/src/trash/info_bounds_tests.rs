@@ -215,3 +215,22 @@ fn listing_refuses_regular_info_directory() -> Result<(), Box<dyn std::error::Er
     );
     Ok(())
 }
+
+#[test]
+fn protected_trash_pair() -> crate::protected_tests::Test {
+    use crate::protected_tests::refused;
+    let (root, entry) = listed()?;
+    let destination = root.path().join("restored");
+    let original = fs::read(&entry.info_path)?;
+    for path in [&entry.info_path, &entry.object_path] {
+        refused(path, || restore(&entry, &destination))?;
+        refused(path, || purge(&entry))?;
+        assert_eq!(fs::read(&entry.info_path)?, original);
+        assert_eq!(fs::read(&entry.object_path)?, b"object");
+        assert_eq!(
+            fs::symlink_metadata(&destination).err().map(|e| e.kind()),
+            Some(io::ErrorKind::NotFound)
+        );
+    }
+    refused(&entry.info_path, || remove_info(&entry))
+}

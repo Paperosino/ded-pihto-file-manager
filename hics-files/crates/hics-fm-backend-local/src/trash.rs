@@ -733,7 +733,7 @@ fn trash_impl(
     {
         return Err(VfsError::SourceChanged { uri });
     }
-    if expected.is_some() {
+    {
         let stat = crate::sys::stat_at(
             pin.as_raw_fd(),
             b"",
@@ -952,26 +952,8 @@ pub fn original_path_of(entry: &TrashEntry) -> Result<PathBuf, VfsError> {
 
 /// Remove a `.trashinfo` after its object left the trash (restore or permanent delete).
 pub fn remove_info(entry: &TrashEntry) -> Result<(), VfsError> {
-    let (device, inode) = entry.info_identity;
-    let Some(info_dir) = entry.info_path.parent() else {
-        return Err(invalid("a trashinfo must live inside an info/ directory"));
-    };
-    let Some(info_name) = entry.info_path.file_name() else {
-        return Err(invalid("a trashinfo must have a name"));
-    };
-    let info_dir = trash_directory(info_dir)?;
+    let (info_dir, name) = removable_info(entry)?;
     let error = |error: io::Error| io_error(error, &entry.info_path);
-    let file = open_info(&info_dir, &entry.info_path)?;
-    let meta = file.metadata().map_err(error)?;
-    if !meta.is_file() || meta.nlink() != 1 || (meta.dev(), meta.ino()) != (device, inode) {
-        // The name now describes a different entry (another instance re-trashed under it):
-        // removing it would orphan that entry's object, so it is kept and reported.
-        return Err(invalid(format!(
-            "the trashinfo {} was replaced since it was listed; it was left untouched",
-            entry.info_path.display()
-        )));
-    }
-    let name = CString::new(info_name.as_bytes()).map_err(|_| invalid("invalid trashinfo name"))?;
     // SAFETY: live directory FD and a NUL-terminated single-component name.
     let status = crate::linux::unlink(info_dir.as_raw_fd(), &name);
     if status != 0 {
@@ -1045,14 +1027,16 @@ pub(crate) fn restore_observed(
     }
     verify_pair(entry, files_dir, check.is_some())?;
     let files_dir = trash_directory(files_dir)?;
+    let actual = crate::sys::stat_at(
+        files_dir.as_raw_fd(),
+        entry_name.as_bytes(),
+        Follow::NoFollow,
+        StatSync::Refresh,
+    )
+    .map_err(|e| io_error(e, &entry.object_path))?;
+    let object_uri = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
+        .map_err(|e| invalid(e.to_string()))?;
     if let Some((expected, cx)) = check {
-        let actual = crate::sys::stat_at(
-            files_dir.as_raw_fd(),
-            entry_name.as_bytes(),
-            Follow::NoFollow,
-            StatSync::Refresh,
-        )
-        .map_err(|e| io_error(e, &entry.object_path))?;
         if !actual.local_identity.is_some_and(|id| expected.matches_observation(id)) {
             return Err(VfsError::SourceChanged {
                 uri: Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
@@ -1061,6 +1045,7 @@ pub(crate) fn restore_observed(
         }
         cx.check()?;
     }
+    crate::sys::removal::preflight(actual.attributes, actual.attributes_mask, &object_uri)?;
     // The occupied case is the kernel's decision, not a pre-check: a newcomer that appears
     // between a check and the move must never be replaced (REQ-OPS-065).
     match rename_noreplace(&files_dir, entry_name, &destination_dir, destination_name) {
@@ -1104,6 +1089,7 @@ fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Res
         return Err(invalid("inconsistent trash pair"));
     }
     original_path_of(entry)?;
+    removable_info(entry)?;
     Ok(())
 }
 
@@ -1150,6 +1136,7 @@ pub(crate) fn purge_checked(
     }) {
         return Err(VfsError::SourceChanged { uri });
     }
+    crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, &uri)?;
     if observed.kind == EntryKind::Directory {
         // Only a real directory (never a symlink) is removed with its contents. The name is
         // one validated component inside the pinned files/ directory, so the recursive
@@ -1223,3 +1210,33 @@ mod info_bounds_tests;
 #[cfg(test)]
 #[path = "trash/checked_source_tests.rs"]
 mod checked_source_tests;
+
+// Check both before mutating files/ and again immediately before unlinking the record.
+fn removable_info(entry: &TrashEntry) -> Result<(File, CString), VfsError> {
+    let (device, inode) = entry.info_identity;
+    let Some(info_dir) = entry.info_path.parent() else {
+        return Err(invalid("a trashinfo must live inside an info/ directory"));
+    };
+    let Some(info_name) = entry.info_path.file_name() else {
+        return Err(invalid("a trashinfo must have a name"));
+    };
+    let info_dir = trash_directory(info_dir)?;
+    let error = |error: io::Error| io_error(error, &entry.info_path);
+    let file = open_info(&info_dir, &entry.info_path)?;
+    let meta = file.metadata().map_err(error)?;
+    if !meta.is_file() || meta.nlink() != 1 || (meta.dev(), meta.ino()) != (device, inode) {
+        // The name now describes a different entry (another instance re-trashed under it):
+        // removing it would orphan that entry's object, so it is kept and reported.
+        return Err(invalid(format!(
+            "the trashinfo {} was replaced since it was listed; it was left untouched",
+            entry.info_path.display()
+        )));
+    }
+    let observed = crate::sys::stat_at(file.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(error)?;
+    let uri = Uri::from_absolute_bytes(entry.info_path.as_os_str().as_bytes())
+        .map_err(|e| invalid(e.to_string()))?;
+    crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, &uri)?;
+    let name = CString::new(info_name.as_bytes()).map_err(|_| invalid("invalid trashinfo name"))?;
+    Ok((info_dir, name))
+}

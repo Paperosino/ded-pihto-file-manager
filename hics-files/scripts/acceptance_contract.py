@@ -269,7 +269,42 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory",
         ),
+        "REQ-META-046": (
+            "rust:hics-fm-backend-local:permission_edit::protected_mode",
+        ),
+        "REQ-META-048": (
+            "rust:hics-fm-backend-local:permission_edit::protected_mode",
+            "script:vfs-guidance",
+        ),
+        "REQ-META-055": (
+            "rust:hics-fm-backend-local:acl_edit::protected_acl",
+        ),
+        "REQ-META-056": (
+            "rust:hics-fm-backend-local:acl_edit::protected_acl",
+        ),
+        "REQ-META-081": (
+            "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
+        ),
+        "REQ-META-099": (
+            "rust:hics-fm-backend-local:hardlink::protected_link",
+            "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
+            "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link",
+        ),
+        "REQ-OPS-064": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        ),
+        "REQ-META-128": (
+            "rust:hics-fm-backend-local:permission_edit::protected_mode",
+            "rust:hics-fm-backend-local:acl_edit::protected_acl",
+            "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
+            "rust:hics-fm-backend-local:hardlink::protected_link",
+            "rust:hics-fm-backend-local:protected_tests::trash_protected_source",
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+            "rust:hics-fm-backend-local:directory_metadata::protected_directory_target",
+            "script:vfs-guidance",
+        ),
         "REQ-OPS-060": (
+            "rust:hics-fm-backend-local:protected_tests::trash_protected_source",
             "rust:hics-fm-backend-local:checked_trash_acceptance_in_private_process",
             "rust:hics-fm-backend-local:end_to_end_trash_is_private_and_inside_files",
         ),
@@ -279,6 +314,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
         ),
         "REQ-OPS-065": (
+            "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
             "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
             "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",

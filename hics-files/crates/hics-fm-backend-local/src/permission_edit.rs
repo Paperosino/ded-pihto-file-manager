@@ -171,6 +171,7 @@ fn change_checked(
             return Err(failure(PermissionFailure::Changed));
         }
     }
+    crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, uri)?;
     let current = observed.mode.ok_or_else(|| failure(PermissionFailure::Changed))?;
     // `fchown`-like privilege rules are the kernel's; this is only used to pick the right
     // `EPERM` sentence after the call fails.
@@ -479,4 +480,11 @@ mod tests {
         assert_eq!(applied, 0o400);
         Ok(())
     }
+}
+
+#[test]
+fn protected_mode() -> crate::protected_tests::Test {
+    crate::protected_tests::fixture(false, |path, uri, _, cx| {
+        crate::protected_tests::refused(path, || change(uri, 0o400, false, cx))
+    })
 }
