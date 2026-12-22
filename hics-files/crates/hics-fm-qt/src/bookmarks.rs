@@ -135,9 +135,8 @@ pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
     entries(&load_document(path)?)
 }
 
-/// Read the latest document under the application lock, mutate only owned fields,
-/// then atomically publish. Invalid/unknown versions are never repaired implicitly.
-pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
+/// Serialize read-modify-write for bookmarks and their sidebar preferences.
+pub(crate) fn lock_store(path: &Path) -> io::Result<fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
     let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
     fs::create_dir_all(parent)?;
@@ -153,6 +152,14 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
         return Err(invalid("invalid bookmark lock"));
     }
     hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
+    Ok(lock)
+}
+
+/// Read the latest document under the application lock, mutate only owned fields,
+/// then atomically publish. Invalid/unknown versions are never repaired implicitly.
+pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
+    let _guard = lock_store(path)?;
+    let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
     let mut document = load_document(path)?;
     let rows = entries(&document)?;
     let mut tables =

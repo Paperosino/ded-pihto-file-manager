@@ -51,12 +51,15 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         for (const auto& value : entries()) if (value.toObject().value("id").toString() == id) return value.toObject();
         return QJsonObject();
     };
+    auto rowIndex = [&](const QString& id) {
+        QVariant result;
+        if (!QMetaObject::invokeMethod(sidebar,"positionOf",Q_RETURN_ARG(QVariant,result),Q_ARG(QVariant,QVariant(id)))) return -1;
+        return result.toInt();
+    };
     auto focusEntry = [&](const QString& id) {
-        const auto rows = entries();
-        for (int i = 0; i < rows.size(); ++i) if (rows.at(i).toObject().value("id").toString() == id) {
-            list->setProperty("currentIndex", i); list->forceActiveFocus(); return true;
-        }
-        return false;
+        const auto i = rowIndex(id);
+        if (i < 0) return false;
+        list->setProperty("currentIndex", i); list->forceActiveFocus(); return true;
     };
     auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, QString text = {}) {
         QKeyEvent press(QEvent::KeyPress, code, modifiers, text), release(QEvent::KeyRelease, code, modifiers, text);
@@ -111,6 +114,71 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
         if (p.frames <= p.barrier) { window->update(); return false; }
         return true;
     };
+    if (phase.startsWith("sections-") && p.stage != 30) {
+        if (!ready() || !frameReady()) return;
+        if (p.stage==0) {
+            if (narrow) togglePlacesKey();
+            ++p.stage; return;
+        }
+        if (narrow && !drawer->property("opened").toBool()) return;
+        auto *field=sidebar->findChild<QQuickItem*>("placesSearch");
+        if (!field) {fail("missing place filter");return;}
+        const int mask=places->property("collapsed").toInt();
+        if (phase=="sections-invalid") {
+            if (!places->property("sectionError").toBool() || rowIndex("root")<0) {fail("invalid settings lost destinations");return;}
+            p.stage=30;return;
+        }
+        if (places->property("sectionError").toBool()) {fail("unexpected section error");return;}
+        switch(p.stage) {
+        case 1:
+            if (phase=="sections-read") {
+                if (mask!=7 || list->property("count").toInt()!=3 || rowIndex("root")>=0) {fail("collapsed restart");return;}
+                if(!focusEntry("section/places")) {fail("no locations");return;}
+                key(Qt::Key_Right); p.stage=8;return;
+            }
+            if (mask || !pointer(visualChild(list,"place-section/recent"))) {fail("recent toggle");return;}
+            break;
+        case 2:
+            if(mask!=4 || rowIndex("recent/action")>=0 || !focusEntry("root")) {fail("recent or home");return;}
+            key(Qt::Key_Left);break;
+        case 3:
+            if(list->property("currentIndex").toInt()!=rowIndex("section/places")) {fail("left to heading");return;}
+            key(Qt::Key_Left);break;
+        case 4:
+            if(mask!=5 || rowIndex("root")>=0 || rowIndex("home")<0 || !focusEntry("section/bookmarks")) {fail("locations");return;}
+            key(Qt::Key_Space);break;
+        case 5:
+            if(mask!=7 || list->property("count").toInt()!=3) {fail("collapse all");return;}
+            field->forceActiveFocus(); key(Qt::Key_M,Qt::NoModifier,"missing");break;
+        case 6:
+            if(rowIndex("fixture-missing")!=0 || list->property("count").toInt()!=1) {fail("search collapsed bookmark");return;}
+            key(Qt::Key_Down);break;
+        case 7:
+            if (!list->hasActiveFocus() || list->property("currentIndex").toInt()!=0) {fail("filter to results");return;}
+            field->forceActiveFocus(); key(Qt::Key_Z,Qt::NoModifier,"zzzz");p.stage=10;return;
+        case 10: {
+            auto* empty=sidebar->findChild<QQuickItem*>("placesNoMatches");
+            if (list->property("count").toInt() || !empty || !empty->isVisible()) {fail("no results");return;}
+            key(Qt::Key_Escape);break;
+        }
+        case 11:
+            if(mask!=7 || rowIndex("fixture-missing")>=0 || list->property("count").toInt()!=3) {fail("filter altered sections");return;}
+            list->forceActiveFocus(); key(Qt::Key_End);break;
+        case 12:
+            if(list->property("currentIndex").toInt()!=2) {fail("last section");return;}
+            key(Qt::Key_Home);break;
+        case 13:
+            if(list->property("currentIndex").toInt()!=0) {fail("first section");return;}
+            p.stage=30;return;
+        case 8:
+            if(mask!=6 || rowIndex("root")<0 || rowIndex("fixture-missing")>=0) {fail("right to expand");return;}
+            key(Qt::Key_Down); key(Qt::Key_Left); key(Qt::Key_Return);break;
+        case 9:
+            if(mask!=7 || rowIndex("root")>=0) {fail("return to collapse");return;}
+            p.stage=30;return;
+        }
+        ++p.stage;return;
+    }
     if (phase == "xdg" && p.stage != 30) {
         const auto base = QDir::homePath() + "/..";
         const auto config = base + "/config/";

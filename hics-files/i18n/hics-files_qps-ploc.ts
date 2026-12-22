@@ -4768,6 +4768,30 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>No matching places</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó máţĉĥíńĝ ṕĺáĉéš······</translation>
+        </message>
+        <message>
+            <source>Recent</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéĉéńţ··</translation>
+        </message>
+        <message>
+            <source>Locations</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉáţíóńš···</translation>
+        </message>
+        <message>
+            <source>Collapsed</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺĺáṕšéđ···</translation>
+        </message>
+        <message>
+            <source>Expanded</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕáńđéđ··</translation>
+        </message>
+        <message>
+            <source>Cannot read or save section settings.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ óŕ šáṽé šéĉţíóń šéţţíńĝš.············</translation>
+        </message>
+        <message>
             <source>Recent files</source>
             <translation>Ĥíĉš Fíĺéš: Ŕéĉéńţ ƒíĺéš····</translation>
         </message>

@@ -13,9 +13,14 @@ mod qobject {
         #[qproperty(QString, entries, READ, NOTIFY)]
         #[qproperty(QString, error, READ, NOTIFY)]
         #[qproperty(QString, watch_error, cxx_name = "watchError", READ, NOTIFY)]
+        #[qproperty(i32, collapsed, READ, NOTIFY)]
+        #[qproperty(bool, section_error, cxx_name = "sectionError", READ, NOTIFY)]
         #[qproperty(bool, busy, READ, NOTIFY)]
         #[qproperty(bool, ready, READ, NOTIFY)]
         type PlacesModel = super::PlacesModelRust;
+        #[qinvokable]
+        #[cxx_name = "toggleSection"]
+        fn toggle_section(self: Pin<&mut PlacesModel>, bit: i32);
         #[qinvokable]
         fn initialize(self: Pin<&mut PlacesModel>);
         #[qinvokable]
@@ -56,6 +61,8 @@ pub struct PlacesModelRust {
     entries: QString,
     error: QString,
     watch_error: QString,
+    collapsed: i32,
+    section_error: bool,
     busy: bool,
     ready: bool,
     dirty: bool,
@@ -69,15 +76,67 @@ impl Drop for PlacesModelRust {
         }
     }
 }
+// One version byte and a bit per section. Reject unknown versions rather
+// than overwriting newer preferences when downgrading.
+fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i32> {
+    use std::{fs, io::Read, os::unix::fs::OpenOptionsExt};
+    let path = parent.with_file_name("places-sections");
+    let _guard = toggle.map(|_| bookmarks::lock_store(&path)).transpose()?;
+    let mut bits = match fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(&path)
+    {
+        Ok(file) => {
+            let mut buf = Vec::new();
+            if !file.metadata()?.is_file() {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            file.take(3).read_to_end(&mut buf)?;
+            match buf.as_slice() {
+                [1, v @ 0..=7] => i32::from(*v),
+                _ => return Err(io::ErrorKind::InvalidData.into()),
+            }
+        },
+        Err(e) if e.kind() == io::ErrorKind::NotFound => 0,
+        Err(e) => return Err(e),
+    };
+    if let Some(bit) = toggle {
+        if !matches!(bit, 1 | 2 | 4) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        bits ^= bit;
+
+        crate::preferences::write_atomic(
+            &path,
+            &[1, u8::try_from(bits).map_err(io::Error::other)?],
+        )?;
+    }
+    Ok(bits)
+}
+
+fn paths_for(profile: &crate::QtProfile) -> [PathBuf; 3] {
+    let base = profile.search.config_root();
+    [
+        base.join("user-dirs.dirs"),
+        base.join("user-dirs.locale"),
+        base.join("hics-fm/bookmarks.toml"),
+    ]
+}
 fn config_paths() -> io::Result<[PathBuf; 3]> {
-    let bookmarks = view_store::views_path()
-        .ok_or_else(|| io::Error::other("missing XDG configuration directory"))?
-        .with_file_name("bookmarks.toml");
-    let base = bookmarks
-        .parent()
-        .and_then(|p| p.parent())
-        .ok_or_else(|| io::Error::other("missing configuration parent"))?;
-    Ok([base.join("user-dirs.dirs"), base.join("user-dirs.locale"), bookmarks])
+    crate::qt_profile::current()
+        .map(paths_for)
+        .ok_or_else(|| io::Error::other("missing XDG configuration directory"))
+}
+
+impl crate::QtProfile {
+    /// Read the places projection without installing a process-wide Qt session.
+    ///
+    /// # Errors
+    /// Returns snapshot read and bookmark format errors.
+    pub fn places_json(&self) -> io::Result<String> {
+        snapshot(&paths_for(self))
+    }
 }
 fn local_path(uri: &str) -> Option<PathBuf> {
     let uri = Uri::parse(uri).ok()?;
@@ -268,7 +327,15 @@ impl qobject::PlacesModel {
     fn move_bookmark(mut self: Pin<&mut Self>, id: &QString, delta: i32) {
         self.as_mut().start(Some(Change::Move { id: id.to_string(), delta }));
     }
-    fn start(mut self: Pin<&mut Self>, change: Option<Change>) {
+    fn toggle_section(self: Pin<&mut Self>, bit: i32) {
+        if self.rust().ready && matches!(bit, 1 | 2 | 4) {
+            self.request(None, Some(bit));
+        }
+    }
+    fn start(self: Pin<&mut Self>, change: Option<Change>) {
+        self.request(change, None);
+    }
+    fn request(mut self: Pin<&mut Self>, change: Option<Change>, toggle: Option<i32>) {
         if *self.busy() {
             return;
         }
@@ -291,11 +358,15 @@ impl qobject::PlacesModel {
                     return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
                 }
                 let paths = config_paths()?;
+                let mask = section_state(&paths[2], toggle);
+                if toggle.is_some() {
+                    return Ok((None, None, mask));
+                }
                 let notice = match change {
                     Some(change) => bookmarks::change(&paths[2], change)?,
                     None => None,
                 };
-                Ok((snapshot(&paths)?, notice))
+                Ok((Some(snapshot(&paths)?), notice, mask))
             })
             .await
             .map_err(io::Error::other)
@@ -303,7 +374,25 @@ impl qobject::PlacesModel {
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 match result {
-                    Ok((entries, notice)) => {
+                    Ok((entries, notice, mask)) => {
+                        if model.rust().section_error != mask.is_err() {
+                            model.as_mut().rust_mut().section_error = mask.is_err();
+                            model.as_mut().section_error_changed();
+                        }
+                        if let Ok(bits) = mask {
+                            if bits != model.rust().collapsed {
+                                model.as_mut().rust_mut().collapsed = bits;
+                                model.as_mut().collapsed_changed();
+                            }
+                        }
+                        let Some(entries) = entries else {
+                            model.as_mut().set_busy(false);
+                            if model.rust().dirty {
+                                model.as_mut().rust_mut().dirty = false;
+                                model.as_mut().refresh();
+                            }
+                            return;
+                        };
                         if let Some(text) = notice {
                             model.as_mut().rust_mut().import_result = QString::from(&text);
                             model.as_mut().import_result_changed();

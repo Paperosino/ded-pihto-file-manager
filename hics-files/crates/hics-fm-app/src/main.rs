@@ -47,7 +47,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         if args.next().as_deref() != Some(std::ffi::OsStr::new("--json")) || args.next().is_some() {
             return Err("usage: hics-fm-app --places --json".into());
         }
-        writeln!(io::stdout().lock(), "{}", hics_fm_qt::places_json()?)?;
+        writeln!(
+            io::stdout().lock(),
+            "{}",
+            hics_fm_qt::QtProfile::from_environment()?.places_json()?
+        )?;
         return Ok(());
     }
     if argument.as_deref() == Some(std::ffi::OsStr::new("--diagnose")) {

@@ -74,6 +74,9 @@ if a.xdg:
     # Slight, distinct perturbations keep the theme readable and expose swapped aliases.
     colours = {key: f"{(int(value,16) & 0xf8f8f8) | (idx >> 6) << 16 | ((idx >> 3) & 7) << 8 | (idx & 7):06x}"
                for idx, (key, value) in enumerate(roles)}
+    # Alias equality needs an already readable palette. A dim outlineVariant
+    # would intentionally replace both outline roles with onSurface.
+    colours["outlineVariant"] = "ae99a2"
     fixture_check(len(set(colours.values())), '==', 74)
     colours["futureRole"] = "not a known role"
     expected = json.dumps(dict(paletteVersion=999, colours=colours, extra={"keep": [1,2,3]})).encode()
@@ -102,7 +105,7 @@ if a.pointer:
                    f'label = "{label}"\nicon = "folder"\norder = {order}\n\n')
     bookmark_path.write_text(original.replace('[[bookmark]]', custom + '[[bookmark]]', 1))
 base = {key: value for key, value in os.environ.items() if not key.startswith('HICS_FM_')}
-env = base | dict(HOME=str(home), XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(config),
+env = base | dict(HOME=str(home), CUDA_CACHE_PATH=str(output / "cuda-cache"), XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(config),
     XDG_DATA_HOME=str(output / 'data'), XDG_STATE_HOME=str(output / 'state'), XDG_CACHE_HOME=str(output / 'cache'),
     TMPDIR='/var/tmp/dpfm/tmp', DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(output / 'absent-bus'),
     QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
@@ -115,7 +118,7 @@ if a.narrow:
     env['HICS_FM_SMOKE_NARROW'] = '1'
 if a.reduced:
     env['HICS_FM_REDUCED_MOTION'] = '1'
-result = dict(status='running', appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
+result = dict(status='running', phases=[], appSha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
     language=a.language, narrow=a.narrow, reduced=a.reduced, pointer=a.pointer,
     unproved=['physical compositor input', 'multiple windows', 'sidebar config persistence', 'VFS symlink canonicalization'])
 try:
@@ -156,7 +159,14 @@ try:
                        '<bookmark href="sftp://user:secret@example.invalid"><title>Secret</title></bookmark></xbel>')
         original_gtk = gtk.read_bytes()
         original_kde = kde.read_bytes()
+    if not (a.xdg or a.pointer or a.import_places):
+        phases += ('sections-write', 'sections-read', 'sections-invalid')
     for phase in phases:
+        section_path = store / 'places-sections'
+        if phase == 'sections-invalid':
+            section_path.write_bytes(b'future')
+        if phase.startswith('sections-'):
+            saved_bookmarks = bookmark_path.read_bytes()
         if phase == 'import-bad':
             # A new valid GTK entry must not leak through a failed KDE parse.
             original_gtk += b'file:///must-not-appear New\n'
@@ -172,6 +182,13 @@ try:
         assert f'PASS: places {phase} real-root input and committed state' in log, log
         assert not any(error in log for error in ('hics-fm-qml:', 'ReferenceError:', 'TypeError:')), log
         fixture_check((output / (phase + '.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n'))
+        result["phases"].append(phase)
+        if phase.startswith('sections-'):
+            fixture_check(section_path.read_bytes(), '==', b'future' if phase == 'sections-invalid' else bytes([1, 7]))
+            fixture_check(bookmark_path.read_bytes(), '==', saved_bookmarks)
+            if phase == 'sections-read':
+                result['unproved'].remove('sidebar config persistence')
+            continue
         if a.xdg:
             fixture_check('PASS XDG defaults', 'in', log)
             fixture_check(inventory(home) == before_inventory, invariant='XDG settings created or changed a directory')
@@ -181,14 +198,15 @@ try:
             headless = env | dict(QT_QPA_PLATFORM='nonexistent', DISPLAY='', WAYLAND_DISPLAY='')
             cli = subprocess.run([str(binary), '--places', '--json'], env=headless,
                                  capture_output=True, timeout=5)
-            assert cli.returncode == 0, cli.stderr
+            fixture_check(cli.returncode, '==', 0, invariant='headless places exit')
             fixture_check(json.loads(cli.stdout), '==', snapshot)
             roles = {'uri', 'label', 'icon', 'group', 'kind', 'badge', 'available'}
             for place in snapshot:
                 assert roles <= place.keys(), (place, roles - place.keys())
             invalid = subprocess.run([str(binary), '--places'], env=headless,
                                      capture_output=True, timeout=5)
-            assert invalid.returncode and not invalid.stdout, invalid
+            fixture_check(invalid.returncode != 0 and not invalid.stdout, invariant="missing --json rejected")
+            result["headless"] = "matched"
             fixture_check(inventory(home), "==", before_inventory)
             fixture_check(bookmark_path.read_bytes(), "==", initial_bookmarks)
             downloads = next(row for row in snapshot if row['id'] == 'XDG_DOWNLOAD_DIR')

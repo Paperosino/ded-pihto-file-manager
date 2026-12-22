@@ -4768,6 +4768,30 @@ Details: %2</source>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>No matching places</source>
+            <translation>Нет подходящих мест</translation>
+        </message>
+        <message>
+            <source>Recent</source>
+            <translation>Недавние</translation>
+        </message>
+        <message>
+            <source>Locations</source>
+            <translation>Расположения</translation>
+        </message>
+        <message>
+            <source>Collapsed</source>
+            <translation>Свёрнуто</translation>
+        </message>
+        <message>
+            <source>Expanded</source>
+            <translation>Развёрнуто</translation>
+        </message>
+        <message>
+            <source>Cannot read or save section settings.</source>
+            <translation>Не удалось прочитать или сохранить настройки разделов.</translation>
+        </message>
+        <message>
             <source>Recent files</source>
             <translation>Недавние файлы</translation>
         </message>

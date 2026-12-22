@@ -4734,6 +4734,30 @@ Details: %2</translation>
     <context>
         <name>PlacesSidebar</name>
         <message>
+            <source>No matching places</source>
+            <translation>No matching places</translation>
+        </message>
+        <message>
+            <source>Recent</source>
+            <translation>Recent</translation>
+        </message>
+        <message>
+            <source>Locations</source>
+            <translation>Locations</translation>
+        </message>
+        <message>
+            <source>Collapsed</source>
+            <translation>Collapsed</translation>
+        </message>
+        <message>
+            <source>Expanded</source>
+            <translation>Expanded</translation>
+        </message>
+        <message>
+            <source>Cannot read or save section settings.</source>
+            <translation>Cannot read or save section settings.</translation>
+        </message>
+        <message>
             <source>Recent files</source>
             <translation>Recent files</translation>
         </message>

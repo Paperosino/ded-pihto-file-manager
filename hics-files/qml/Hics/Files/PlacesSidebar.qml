@@ -74,14 +74,40 @@ Rectangle {
     }
     function iconFor(row) {
         // Stored freedesktop icon names are data, never passed as font ligatures.
-        if (row.kind === "bookmark") return "folder"
+        if (row.bookmarkId.length) return "folder"
         return row.icon
+    }
+    function sectionBit(group) {
+        return group === "places" ? 1 : group === "bookmarks" ? 2 : 4
+    }
+    function collapsed(group) {
+        return !filterText.trim().length && (places.collapsed & sectionBit(group)) !== 0
+    }
+    function toggle(group) {
+        if (filterText.trim().length || reorderActive || places.busy) return
+        places.toggleSection(sectionBit(group))
+    }
+    function positionOf(id) {
+        for (let i = 0; i < rows.count; ++i) if (rows.get(i).id === id) return i
+        return -1
     }
     function reconcile() {
         const focusedId = destinations.currentIndex >= 0 && destinations.currentIndex < rows.count ? rows.get(destinations.currentIndex).id : ""
         const y = destinations.contentY
         const query = filterText.trim().toLocaleLowerCase()
-        const desired = sourceRows.filter(row => !query.length || labelFor(row).toLocaleLowerCase().indexOf(query) >= 0 || row.uri.toLocaleLowerCase().indexOf(query) >= 0)
+        const desired = []
+        function appendGroup(group, title, items) {
+            const hits = items.filter(row => !query.length || labelFor(row).toLocaleLowerCase().includes(query) || row.uri.toLocaleLowerCase().includes(query))
+            if (!hits.length) return
+            if (!query.length)
+                desired.push({ id: "section/" + group, group: group, kind: "section", label: title,
+                               uri: "", icon: "", available: true, badge: "", bookmarkId: "", bookmarkIndex: -1 })
+            if (!collapsed(group)) desired.push(...hits)
+        }
+        appendGroup("recent", qsTr("Recent"), [{ id: "recent/action", group: "recent", kind: "recent",
+                    label: qsTr("Recent files"), icon: "history", uri: "", available: true, badge: "", bookmarkId: "", bookmarkIndex: -1 }])
+        appendGroup("places", qsTr("Locations"), sourceRows.filter(row => !row.bookmarkId.length))
+        appendGroup("bookmarks", qsTr("Bookmarks"), sourceRows.filter(row => row.bookmarkId.length).sort((a, b) => a.bookmarkIndex - b.bookmarkIndex))
         for (let i = 0; i < desired.length; ++i) {
             let at = i
             while (at < rows.count && rows.get(at).id !== desired[i].id) ++at
@@ -126,6 +152,8 @@ Rectangle {
     }
     function choose(row) {
         if (!row) return
+        if (row.kind === "section") { toggle(row.group); return }
+        if (row.kind === "recent") { recentRequested(); return }
         if (row.available) navigateRequested(row.uri)
         else unavailable.text = row.badge === "backend" ? qsTr("The backend for this location is unavailable.") : qsTr("This folder is unavailable. The bookmark has been kept.")
     }
@@ -134,6 +162,7 @@ Rectangle {
     Component.onCompleted: updateRows()
     Connections {
         target: sidebar.places
+        function onCollapsedChanged() { sidebar.cancelReorder(); sidebar.reconcile() }
         function onEntriesChanged() { sidebar.cancelReorder(); sidebar.updateRows() }
         function onBusyChanged() { if (sidebar.places.busy) sidebar.cancelReorder() }
     }
@@ -198,6 +227,13 @@ Rectangle {
             selectedTextColor: Theme.mOnPrimaryContainer
             background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusFull; border.width: search.activeFocus ? Theme.focusStrokeWidth : 1; border.color: search.activeFocus ? Theme.focusRingColor : Theme.outline }
             onAccepted: if (!inputMethodComposing && text.trim() && rows.count) sidebar.choose(rows.get(0))
+            Keys.onDownPressed: event => {
+                event.accepted = !inputMethodComposing && rows.count > 0
+                if (event.accepted) {
+                    destinations.currentIndex = 0
+                    destinations.forceActiveFocus(Qt.TabFocusReason)
+                }
+            }
             Keys.onEscapePressed: event => {
                 event.accepted = !inputMethodComposing && text.length > 0
                 if (event.accepted) clear()
@@ -234,13 +270,24 @@ Rectangle {
             wrapText: true
             onClicked: sidebar.storageRequested()
         }
-        ToolbarButton {
-            objectName: "recentButton"
+        Label {
             Layout.fillWidth: true
-            text: qsTr("Recent files")
-            symbol: "history"
-            wrapText: true
-            onClicked: sidebar.recentRequested()
+            visible: sidebar.places.sectionError
+            color: Theme.error
+            text: qsTr("Cannot read or save section settings.")
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+        }
+        Label {
+            objectName: "placesNoMatches"
+            Layout.fillWidth: true
+            visible: sidebar.places.ready && !rows.count && sidebar.filterText.trim().length > 0
+            text: qsTr("No matching places")
+            color: Theme.mOnSurfaceVariant
+            font.pointSize: Theme.bodySmallPointSize
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.StaticText
         }
         ListView {
             id: destinations
@@ -252,36 +299,43 @@ Rectangle {
             property real dragExtent: 0
             cacheBuffer: Math.max(0, sidebar.reorderActive ? dragExtent : height)
             model: rows
-            section.property: "group"
-            section.delegate: Label {
-                id: groupHeading
-                required property string section
-                width: ListView.view.width
-                // The pane header already names the primary Places group.
-                height: section === "bookmarks" ? Math.ceil(sectionMetrics.height) + 2 * Theme.spaceS : 0
-                FontMetrics { id: sectionMetrics; font: groupHeading.font }
-                text: section === "bookmarks" ? qsTr("Bookmarks") : ""
-                clip: true
-                color: Theme.mOnSurfaceVariant
-                font.pointSize: Theme.bodySmallPointSize
-                padding: section === "bookmarks" ? Theme.spaceS : 0
-            }
             spacing: Theme.spaceXS
             keyNavigationEnabled: true
             activeFocusOnTab: true
             Accessible.role: Accessible.List
             Accessible.name: qsTr("Places")
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: sidebar.choose(sidebar.currentRow())
-            Keys.onEnterPressed: sidebar.choose(sidebar.currentRow())
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat) sidebar.choose(sidebar.currentRow()) }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat) sidebar.choose(sidebar.currentRow()) }
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape && sidebar.draggedId.length) { sidebar.cancelReorder(); event.accepted = true; return }
+                if (!event.modifiers && rows.count && (event.key === Qt.Key_Home || event.key === Qt.Key_End)) {
+                    destinations.currentIndex = event.key === Qt.Key_Home ? 0 : rows.count - 1
+                    event.accepted = true
+                    return
+                }
                 const row = sidebar.currentRow()
+                if (row && !event.modifiers && !sidebar.filterText.trim().length) {
+                    const back = sidebar.LayoutMirroring.enabled ? Qt.Key_Right : Qt.Key_Left
+                    const forward = sidebar.LayoutMirroring.enabled ? Qt.Key_Left : Qt.Key_Right
+                    if (event.key === back && row.kind !== "section") {
+                        destinations.currentIndex = sidebar.positionOf("section/" + row.group)
+                        event.accepted = true
+                        return
+                    }
+                    if (row.kind === "section" && [back, forward, Qt.Key_Space].includes(event.key)) {
+                        if (event.isAutoRepeat) { event.accepted = true; return }
+                        if (event.key === Qt.Key_Space || sidebar.collapsed(row.group) === (event.key === forward))
+                            sidebar.toggle(row.group)
+                        event.accepted = true
+                        return
+                    }
+                }
                 if ((event.key === Qt.Key_F2 || (event.key === Qt.Key_R && event.modifiers === (Qt.ControlModifier | Qt.AltModifier)))
                         && row && row.bookmarkId.length) { sidebar.rename(row); event.accepted = true }
                 else if (event.key === Qt.Key_Delete && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.removeBookmark(row.bookmarkId); event.accepted = true }
                 else if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && (event.modifiers & Qt.AltModifier) && row && row.bookmarkId.length && !sidebar.places.busy) { sidebar.places.moveBookmark(row.bookmarkId, event.key === Qt.Key_Up ? -1 : 1); event.accepted = true }
-                else if (event.key === Qt.Key_Menu && row) { sidebar.contextRow = row; placeMenu.popup(); event.accepted = true }
+                else if (event.key === Qt.Key_Menu && row && row.uri.length) { sidebar.contextRow = row; placeMenu.popup(); event.accepted = true }
             }
             delegate: Item {
                 id: destination
@@ -297,7 +351,7 @@ Rectangle {
                     z: 4
                     host: sidebar.Window.window
                     ownerView: host?.activeFileView || null
-                    folderUri: folder ? folder.canonicalLocation(destination.model.uri) : ""
+                    folderUri: folder && destination.model.uri.length ? folder.canonicalLocation(destination.model.uri) : ""
                     enabled: destination.model.available && folderUri.length > 0 && !sidebar.draggedId.length
                 }
                 Item {
@@ -333,7 +387,7 @@ Rectangle {
                         if (centroid.pressedButtons & Qt.LeftButton) dragScenePosition = centroid.scenePosition
                     }
                     target: null
-                    enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
+                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
                     onActiveChanged: {
                         if (active) {
                             releaseObserved = false
@@ -374,7 +428,7 @@ Rectangle {
                 DropArea {
                     anchors.fill: parent
                     keys: ["hics-bookmark"]
-                    enabled: destination.model.kind === "bookmark" && !sidebar.places.busy
+                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
                     onEntered: drag => {
                         if (!sidebar.draggedId.length || sidebar.draggedId === destination.model.bookmarkId) drag.accepted = false
                         else { sidebar.dropId = destination.model.bookmarkId; sidebar.dropLabel = sidebar.labelFor(destination.record) }
@@ -392,7 +446,7 @@ Rectangle {
                 }
                 ToolbarButton {
                     id: button
-                    readonly property bool bookmarkPress: pressed && destination.model.kind === "bookmark"
+                    readonly property bool bookmarkPress: pressed && destination.model.bookmarkId.length > 0
                         && sidebar.visible && sidebar.enabled && !sidebar.places.busy
                     onBookmarkPressChanged: {
                         if (bookmarkPress) sidebar.pressedBookmark = button
@@ -401,30 +455,34 @@ Rectangle {
                     Component.onDestruction: {
                         if (sidebar.pressedBookmark === button) sidebar.pressedBookmark = null
                     }
-                    objectName: "place-" + destination.model.id
+                    readonly property bool heading: destination.model.kind === "section"
+                    objectName: destination.model.kind === "recent" ? "recentButton" : "place-" + destination.model.id
                     anchors.fill: parent
                     text: sidebar.labelFor(destination.record)
                     //: %1 identifies the unavailable item for assistive technology.
                     toolTipText: destination.model.available ? destination.model.uri : qsTr("%1 — unavailable").arg(Format.displayPath(destination.model.uri))
-                    symbol: sidebar.iconFor(destination.record)
+                    symbol: heading ? (sidebar.collapsed(destination.model.group) ? (mirrored ? "chevron_left" : "chevron_right") : "expand_more") : sidebar.iconFor(destination.record)
                     trailingSymbol: destination.model.available ? "" : "warning"
-                    checked: sidebar.currentUri === destination.model.uri
+                    checked: destination.model.uri.length > 0 && sidebar.currentUri === destination.model.uri
                     contentItem: RowLayout {
                         spacing: Theme.spaceS
                         MaterialIcon { symbol: button.symbol; color: button.contentColor }
-                        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: button.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: button.contentColor; font: button.font; verticalAlignment: Text.AlignVCenter }
+                        Text { Layout.fillWidth: true; Layout.minimumWidth: 0; text: button.text; textFormat: Text.PlainText; elide: Text.ElideRight; color: button.heading ? Theme.mOnSurfaceVariant : button.contentColor; font.pointSize: button.heading ? Theme.bodySmallPointSize : button.font.pointSize; font.weight: button.heading ? Font.DemiBold : button.font.weight; verticalAlignment: Text.AlignVCenter }
                         MaterialIcon { visible: !destination.model.available; symbol: "warning"; color: Theme.mOnSurfaceVariant }
                     }
-                    Accessible.role: Accessible.ListItem
+                    Accessible.role: heading ? Accessible.Button : Accessible.ListItem
+                    Accessible.checkable: heading
+                    Accessible.checked: heading && !sidebar.collapsed(destination.model.group)
+                    Accessible.description: heading ? (sidebar.collapsed(destination.model.group) ? qsTr("Collapsed") : qsTr("Expanded")) : ""
                     //: %1 identifies the unavailable item for assistive technology.
                     Accessible.name: destination.model.available ? text : qsTr("%1, unavailable").arg(Format.displayName(text))
                     onClicked: { destinations.currentIndex = destination.index; destinations.forceActiveFocus(); sidebar.choose(destination.record) }
                     TapHandler {
                         acceptedButtons: Qt.MiddleButton
-                        enabled: destination.model.available && !sidebar.places.busy && !sidebar.reorderActive
+                        enabled: destination.model.uri.length > 0 && destination.model.available && !sidebar.places.busy && !sidebar.reorderActive
                         onTapped: sidebar.newTabRequested(destination.model.uri)
                     }
-                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
+                    TapHandler { enabled: destination.model.uri.length > 0; acceptedButtons: Qt.RightButton; onTapped: { destinations.currentIndex = destination.index; sidebar.contextRow = destination.record; placeMenu.popup(button) } }
                     Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.radiusLarge; border.width: (destinations.activeFocus && destinations.currentIndex === destination.index) || (sidebar.dropId.length && sidebar.dropId === destination.model.bookmarkId) ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor }
                 }
             }

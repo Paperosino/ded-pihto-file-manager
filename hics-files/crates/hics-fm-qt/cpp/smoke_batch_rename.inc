@@ -1241,7 +1241,15 @@ Item {
         switch (p.stage) {
         case 0: {
             auto* sidebar = root->findChild<QQuickItem*>("widePlacesSidebar");
-            if (!sidebar || !pointer(sidebar->findChild<QQuickItem*>("recentButton"), Qt::LeftButton)) {
+            QQuickItem *recent=nullptr;
+            QList<QQuickItem*> pending;
+            if (sidebar) pending.append(sidebar);
+            while (!pending.isEmpty()) {
+                auto *item=pending.takeLast();
+                if (item->objectName()=="recentButton") { recent=item; break; }
+                pending.append(item->childItems());
+            }
+            if (!recent || !pointer(recent, Qt::LeftButton)) {
                 fail("recent button"); return;
             }
             ++p.stage; return;

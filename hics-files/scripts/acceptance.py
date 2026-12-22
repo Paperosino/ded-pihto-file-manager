@@ -84,6 +84,15 @@ def audit_script(stage,text):
                           "PASS login1 delay descriptor released after drain and rearmed twice",
                           "PASS login1 stale acknowledgement, duplicate events and bounded release",
                           "PASS idle index process drained and resumed twice"])
+    elif stage in ("script:places-xdg","script:places-pointer","script:places-narrow"):
+        report=json.loads(text)
+        expected={"script:places-xdg":["xdg"],"script:places-pointer":["pointer-write","pointer-read"],
+                  "script:places-narrow":["write","read","sections-write","sections-read","sections-invalid"]}
+        require(report.get("status")=="pass" and report.get("phases")==expected[stage],"incomplete places flow")
+        if stage=="script:places-xdg":
+            require(report.get("headless")=="matched","missing live model and CLI comparison")
+        else:
+            require(report.get("narrow") is True,"missing narrow drawer")
     elif stage=="script:layout":
         exact_lines(text,["PASS Orthodox F5 copied to opposite pane","PASS spatial three sibling windows and unchanged parent"])
     elif stage=="script:file-inspection":
@@ -707,6 +716,9 @@ def commands(out,binary,cases,selected,base):
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],
         "script:suspend":["bash","qa/folder-state/layout.sh",binary,out/"suspend","sleep"],
+        "script:places-xdg":PY+["scripts/places-bookmarks-smoke.py","--binary",binary,"--output",out/"places-xdg","--xdg"],
+        "script:places-pointer":PY+["scripts/places-bookmarks-smoke.py","--binary",binary,"--output",out/"places-pointer","--narrow","--pointer","--language","ru"],
+        "script:places-narrow":PY+["scripts/places-bookmarks-smoke.py","--binary",binary,"--output",out/"places-narrow","--narrow","--alternate-keys","--reduced"],
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
         "script:file-inspection":["bash","qa/file-inspection/run.sh",binary,out/"file-inspection"],
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
