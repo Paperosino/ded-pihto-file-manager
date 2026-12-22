@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (THM-024)
+
+[L2-кодеки](sessions/20261221T225711Z.md) — 1545 met, 34 partial, 299 unassessed. REQ-THM-024 принят на 1bb4fd9f: `thumbs.l2_codec` webp/avif, default webp; `audit-thumb-07` per-ID pass; acceptance `/var/tmp/dpfm/accept-thm016-024`. REQ-THM-016 возвращён в partial: percent-encoded screenshot names и недостижимые text/SVG ветки выявлены аудитом; протокол снят.
+
 ## Текущее состояние, 22 декабря 2026 (THM-071)
 
 [Кэшированный первый кадр](sessions/20261221T225711Z.md) — 1544 met, 33 partial, 301 unassessed. REQ-THM-071 принят на 7aaa238d: QuickView публикует cached TMS/L2 до полного превью; измерение первого открытия max 46.659 ms; self-test 11 PASS; acceptance `/var/tmp/dpfm/accept-thm071-d`. Ограничение: offscreen/software, без GPU/Wayland.
