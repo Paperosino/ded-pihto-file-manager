@@ -40,6 +40,37 @@ pub(crate) fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::Ur
     Uri::from_absolute_bytes(bytes)
 }
 
+/// Match requested parent-relative URIs to visible rows. Archive members have no
+/// local path projection, so compare the resolved entry URI instead.
+pub(crate) fn desktop_row_indices(
+    parent: &Uri,
+    entries: &[DirEntry],
+    visible: &[usize],
+    paths: &[String],
+) -> Vec<i32> {
+    let mut wanted: std::collections::HashMap<String, usize> = paths
+        .iter()
+        .enumerate()
+        .filter_map(|(index, path)| {
+            Uri::parse(path).ok().map(|uri| (uri.as_str().to_owned(), index))
+        })
+        .collect();
+    let mut rows = vec![-1; paths.len()];
+    for (row, index) in visible.iter().enumerate() {
+        if wanted.is_empty() {
+            break;
+        }
+        if let Some(entry) = entries.get(*index) {
+            if let Ok(uri) = entry.resolve_uri(parent) {
+                if let Some(request) = wanted.remove(uri.as_str()) {
+                    rows[request] = i32::try_from(row).unwrap_or(-1);
+                }
+            }
+        }
+    }
+    rows
+}
+
 /// Visible row ids whose restored source identity still matches the entry on disk.
 pub(crate) fn matching_visible_source_ids(
     parent: &Uri,
@@ -198,6 +229,22 @@ mod tests {
             matching_visible_source_ids(&another, &entries, &[0], &sources).is_empty(),
             "the same name under another parent is a different URI"
         );
+        Ok(())
+    }
+    #[test]
+    fn archive_members_match_by_resolved_uri() -> Result<(), Box<dyn std::error::Error>> {
+        let parent = Uri::parse("archive:///tmp/a.zip!/dir")?;
+        let mut entry = DirEntry::new(
+            hics_fm_core::EntryId(7),
+            hics_fm_core::EntryName::new(b"file.txt".to_vec())?,
+            hics_fm_vfs::EntryKind::File,
+        );
+        let target = Uri::parse("archive:///tmp/a.zip!/dir/file.txt")?;
+        entry.uri_override = Some(target.clone());
+        assert_eq!(entry.resolve_uri(&parent)?.as_str(), "archive:///tmp/a.zip!/dir/file.txt");
+        let rows =
+            desktop_row_indices(&parent, &[entry], &[0], std::slice::from_ref(&target.to_string()));
+        assert_eq!(rows, vec![0], "archive member must match its row");
         Ok(())
     }
 }

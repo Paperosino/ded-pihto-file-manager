@@ -496,27 +496,12 @@ impl qobject::FolderModel {
             return QString::from("[]");
         };
         let Some(parent) = self.rust().uri.as_ref() else { return QString::from("[]") };
-        let mut wanted = std::collections::HashMap::new();
-        let mut rows = vec![-1; paths.len()];
-        for (index, path) in paths.iter().enumerate() {
-            if let Ok(uri) = Uri::parse(path) {
-                // Match the resolved entry URI, not local_bytes(): archive
-                // members have no local path projection.
-                wanted.insert(uri.as_str().to_owned(), index);
-            }
-        }
-        for row in 0..i32::try_from(self.rust().visible.len()).unwrap_or(i32::MAX) {
-            if wanted.is_empty() {
-                break;
-            }
-            if let Some(index) = self
-                .entry_at_row(row)
-                .and_then(|entry| entry.resolve_uri(parent).ok())
-                .and_then(|uri| wanted.remove(uri.as_str()))
-            {
-                rows[index] = row;
-            }
-        }
+        let rows = super::support::desktop_row_indices(
+            parent,
+            &self.rust().entries,
+            &self.rust().visible,
+            &paths,
+        );
         QString::from(&serde_json::json!(rows).to_string())
     }
     pub fn row_uri(&self, row: i32) -> QString {
