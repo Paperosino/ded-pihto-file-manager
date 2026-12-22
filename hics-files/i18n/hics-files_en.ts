@@ -3555,6 +3555,46 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Invalid input. Check the name and path.</translation>
         </message>
         <message>
+            <source>Folder information is stale. Refresh the folder before retrying.</source>
+            <translation>Folder information is stale. Refresh the folder before retrying.</translation>
+        </message>
+        <message>
+            <source>Device unavailable. Reconnect it and reopen the folder.</source>
+            <translation>Device unavailable. Reconnect it and reopen the folder.</translation>
+        </message>
+        <message>
+            <source>Storage disconnected. Reconnect and check the operation status.</source>
+            <translation>Storage disconnected. Reconnect and check the operation status.</translation>
+        </message>
+        <message>
+            <source>Connection timed out. Check the server and verify the result before retrying.</source>
+            <translation>Connection timed out. Check the server and verify the result before retrying.</translation>
+        </message>
+        <message>
+            <source>Cannot perform this operation across volumes. Choose a destination on the same volume.</source>
+            <translation>Cannot perform this operation across volumes. Choose a destination on the same volume.</translation>
+        </message>
+        <message>
+            <source>Folder is not empty. Check its contents, including hidden files.</source>
+            <translation>Folder is not empty. Check its contents, including hidden files.</translation>
+        </message>
+        <message>
+            <source>Application file limit reached. Close unused tabs and retry.</source>
+            <translation>Application file limit reached. Close unused tabs and retry.</translation>
+        </message>
+        <message>
+            <source>System file limit reached. Close unused applications and retry.</source>
+            <translation>System file limit reached. Close unused applications and retry.</translation>
+        </message>
+        <message>
+            <source>Insufficient memory. Close unused applications and retry.</source>
+            <translation>Insufficient memory. Close unused applications and retry.</translation>
+        </message>
+        <message>
+            <source>Operation not supported here. Choose a compatible location or another operation.</source>
+            <translation>Operation not supported here. Choose a compatible location or another operation.</translation>
+        </message>
+        <message>
             <source>No space left. Free space or choose another volume.</source>
             <translation>No space left. Free space or choose another volume.</translation>
         </message>
@@ -4759,6 +4799,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>%1 (%2)</source>
+            <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>%1 (%2)</translation>
         </message>
         <message>

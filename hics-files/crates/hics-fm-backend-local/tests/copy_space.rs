@@ -86,7 +86,7 @@ async fn a_copy_into_a_nearly_full_filesystem_still_finishes() -> Result<(), Tes
                 );
                 eprintln!("observed ENOSPC after publishing {} payload bytes", written.len());
             },
-            Err(VfsError::Io { source, .. }) => {
+            Err(VfsError::NoSpace { source, quota: false, .. }) => {
                 assert_eq!(source.raw_os_error(), Some(libc::ENOSPC), "preserve refusal errno");
                 hics_fm_test_fs::assert_absent!(target, "unpublished refusal");
             },

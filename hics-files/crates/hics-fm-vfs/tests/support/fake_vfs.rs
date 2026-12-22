@@ -16,7 +16,7 @@ pub struct FakeVfs<C> {
 }
 
 fn error(kind: i32, path: &Uri) -> VfsError {
-    VfsError::from_io(io::Error::from_raw_os_error(kind), path)
+    VfsError::from_write(io::Error::from_raw_os_error(kind), path)
 }
 fn leaf(path: &Uri) -> Result<&[u8], VfsError> {
     path.local_bytes()

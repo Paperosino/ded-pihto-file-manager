@@ -3587,6 +3587,46 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Некорректные данные. Проверьте имя и путь.</translation>
         </message>
         <message>
+            <source>Folder information is stale. Refresh the folder before retrying.</source>
+            <translation>Сведения о папке устарели. Обновите папку перед повтором.</translation>
+        </message>
+        <message>
+            <source>Device unavailable. Reconnect it and reopen the folder.</source>
+            <translation>Устройство недоступно. Подключите его и снова откройте папку.</translation>
+        </message>
+        <message>
+            <source>Storage disconnected. Reconnect and check the operation status.</source>
+            <translation>Хранилище отключено. Подключитесь снова и проверьте состояние операции.</translation>
+        </message>
+        <message>
+            <source>Connection timed out. Check the server and verify the result before retrying.</source>
+            <translation>Время ожидания истекло. Проверьте сервер и результат операции перед повтором.</translation>
+        </message>
+        <message>
+            <source>Cannot perform this operation across volumes. Choose a destination on the same volume.</source>
+            <translation>Операция между томами недоступна. Выберите назначение на том же разделе.</translation>
+        </message>
+        <message>
+            <source>Folder is not empty. Check its contents, including hidden files.</source>
+            <translation>Папка не пуста. Проверьте содержимое, включая скрытые файлы.</translation>
+        </message>
+        <message>
+            <source>Application file limit reached. Close unused tabs and retry.</source>
+            <translation>Достигнут лимит открытых файлов приложения. Закройте лишние вкладки и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>System file limit reached. Close unused applications and retry.</source>
+            <translation>Достигнут системный лимит открытых файлов. Закройте ненужные приложения и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Insufficient memory. Close unused applications and retry.</source>
+            <translation>Недостаточно памяти. Закройте ненужные приложения и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>Operation not supported here. Choose a compatible location or another operation.</source>
+            <translation>Операция здесь не поддерживается. Выберите другое расположение или другую операцию.</translation>
+        </message>
+        <message>
             <source>No space left. Free space or choose another volume.</source>
             <translation>Недостаточно места. Освободите место или выберите другой том.</translation>
         </message>
@@ -4793,6 +4833,7 @@ Details: %2</source>
         </message>
         <message>
             <source>%1 (%2)</source>
+            <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>%1 (%2)</translation>
         </message>
         <message>

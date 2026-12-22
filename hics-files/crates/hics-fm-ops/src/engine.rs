@@ -1400,6 +1400,7 @@ fn ambiguous_backend_error(error: &VfsError) -> bool {
         | VfsError::InvalidInput(_)
         | VfsError::Unsupported { .. }
         | VfsError::SourceChanged { .. }
+        | VfsError::NoSpace { .. }
         | VfsError::DestinationChanged { .. } => false,
         VfsError::Io { source, .. } => !matches!(
             source.raw_os_error(),

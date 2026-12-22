@@ -260,7 +260,7 @@ fn copy_inner(
             return Err(VfsError::DestinationChanged { uri: to.clone() });
         }
     }
-    let map_target = |e| VfsError::from_io(e, to);
+    let map_target = |e| VfsError::from_write(e, to);
     let sync_directory = if options.strict_durability && shared.is_some() {
         Some(target.clone())
     } else if options.strict_durability {
@@ -279,7 +279,7 @@ fn copy_inner(
         // Capacity can drop after the UI preflight, including between tree entries.
         // Never downgrade to a visible partial file without explicit consent.
         if !context.direct_copy_confirmed {
-            return Err(map_target(io::Error::from_raw_os_error(libc::ENOSPC)));
+            return Err(VfsError::insufficient_space(to, decision.needed_bytes));
         }
         opened(
             &target,
@@ -563,12 +563,14 @@ fn copy_inner(
             return Err(VfsError::Published {
                 uri: to.clone(),
                 source: match error {
-                    VfsError::Io { source, .. } | VfsError::Published { source, .. } => source,
+                    VfsError::NoSpace { source, .. }
+                    | VfsError::Io { source, .. }
+                    | VfsError::Published { source, .. } => source,
                     other => io::Error::other(other),
                 },
             });
         },
-        Err(error) => return Err(error),
+        Err(error) => return Err(error.at_write_target(to)),
     };
     if !direct {
         let descriptor = CString::new(format!("/proc/self/fd/{}", output.as_raw_fd()))
@@ -810,6 +812,30 @@ mod tests {
         os::unix::{ffi::OsStrExt, fs::symlink},
         path::Path,
     };
+    #[test]
+    fn capacity_failure_stops_at_first_rejected_offset() -> TestResult {
+        let target = hics_fm_core::Uri::parse("file:///dest")?;
+        for errno in [libc::ENOSPC, libc::EDQUOT] {
+            let mut offsets = Vec::new();
+            let result = write_chunk(b"abcdef", 17, &context(), |_, at| {
+                offsets.push(at);
+                if offsets.len() == 1 {
+                    Ok(2)
+                } else if offsets.len() == 2 {
+                    Err(io::Error::from_raw_os_error(errno))
+                } else {
+                    Ok(0)
+                }
+            })
+            .map_err(|error| error.at_write_target(&target));
+            assert_eq!(offsets, [17, 19]);
+            assert!(
+                matches!(result,Err(VfsError::NoSpace{uri,source,..}) if uri==target && source.raw_os_error()==Some(errno)),
+                "report the failed write without retrying"
+            );
+        }
+        Ok(())
+    }
     type TestResult = Result<(), Box<dyn std::error::Error>>;
     #[test]
     fn short_writes_retry_at_exact_offset_and_stop_on_zero() -> TestResult {

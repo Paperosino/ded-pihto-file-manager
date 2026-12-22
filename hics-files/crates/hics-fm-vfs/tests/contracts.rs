@@ -11,7 +11,14 @@ fn cx() -> OpContext {
 }
 fn errno(result: Result<(), VfsError>, path: &Uri, expected: i32) {
     let observed = match &result {
-        Err(VfsError::Io { source, uri: Some(at) }) if at == path => source.raw_os_error(),
+        Err(VfsError::NoSpace { source, uri: at, needed: None, quota: false })
+            if at == path && expected == libc::ENOSPC =>
+        {
+            source.raw_os_error()
+        },
+        Err(VfsError::Io { source, uri: Some(at) }) if at == path && expected != libc::ENOSPC => {
+            source.raw_os_error()
+        },
         _ => None,
     };
     assert_eq!(observed, Some(expected), "mutation at {path}, result={result:?}");

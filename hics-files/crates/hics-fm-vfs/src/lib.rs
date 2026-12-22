@@ -134,6 +134,18 @@ pub enum VfsError {
         /// Backend scheme.
         scheme: &'static str,
     },
+    /// Storage exhaustion before publication. Watch limits are not disk capacity.
+    #[error("vfs.no_space quota={quota} needed={needed:?}: {source}")]
+    NoSpace {
+        /// Destination whose storage refused the write.
+        uri: Uri,
+        /// True for a quota refusal, even if the device has free blocks.
+        quota: bool,
+        /// Estimated required bytes at preflight, unknown after a native refusal.
+        needed: Option<u128>,
+        /// Native cause or the explicit preflight refusal.
+        source: io::Error,
+    },
     /// Native filesystem failure, preserving its original errno.
     #[error("vfs.io {source}")]
     Io {
@@ -196,6 +208,8 @@ impl VfsError {
             Self::AppendOnly { .. } => "vfs.append_only",
             Self::PermissionDenied { .. } => "vfs.permission_denied",
             Self::Unsupported { .. } => "vfs.unsupported",
+            Self::NoSpace { quota: true, .. } => "vfs.quota",
+            Self::NoSpace { quota: false, .. } => "vfs.no_space",
             Self::Io { .. } => "vfs.io",
             Self::Published { .. } => "vfs.published",
             Self::SourceChanged { .. } => "vfs.source_changed",

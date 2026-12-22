@@ -67,7 +67,7 @@ def audit_script(stage,text):
     elif stage=="script:root-policy":
         exact_lines(text,["PASS descriptor root policy"])
     elif stage=="script:vfs-guidance":
-        exact_lines(text,[f"PASS {lang} 17 VFS variants and 10 errno messages" for lang in ("ru","en")])
+        exact_lines(text,[f"PASS {lang} 19 VFS codes and 20 errno messages" for lang in ("ru","en")])
     elif stage=="script:tag-rename":
         exact_lines(text,["PASS read-only plan, input validation, aliases and exclusions",
                           "PASS recursive rename, normalized merge, progress, journal and SQLite",

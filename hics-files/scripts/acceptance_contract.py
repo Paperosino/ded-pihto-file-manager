@@ -223,7 +223,49 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-vfs:mounts::volume::device_alias_uses_path_handle",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
         ),
+        "REQ-OBS-292": (
+            "script:vfs-guidance",
+            "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+            "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        ),
+        "REQ-VFS-103": (
+            "script:vfs-guidance",
+            "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+            "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        ),
+        "REQ-ENG-040": (
+            "script:vfs-guidance",
+            "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+            "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        ),
+        "REQ-TEST-056": (
+            "rust:hics-fm-vfs:c17_c19_c42_quota_and_readonly_preserve_content",
+        ),
+        "REQ-OPS-954": (
+            "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
+            "rust:hics-fm-backend-local:copy::tests::direct_name_replacement_reports_publication_and_keeps_replacement",
+        ),
+        "REQ-OPS-944": (
+            "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_direct_mode_without_creating_a_target",
+        ),
+        "REQ-META-045": (
+            "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+            "script:vfs-guidance",
+        ),
+        "REQ-ENG-039": (
+            "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+            "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
+        ),
+        "REQ-ENG-037": (
+            "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+            "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        ),
         "REQ-VFS-086": (
+            "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
+            "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+            "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
+            "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit",
+            "script:vfs-guidance",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory",
         ),
@@ -244,9 +286,6 @@ def plan(key, matrix, paths, strict=True):
         "REQ-VFS-039": (
             "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
         ),
-        "REQ-OBS-292": ("script:vfs-guidance",),
-        "REQ-VFS-103": ("script:vfs-guidance",),
-        "REQ-ENG-040": ("script:vfs-guidance",),
         "REQ-OBS-291": ("script:cli-history",),
         "REQ-API-041": ("gui:FILE_MANAGER","gui:FILE_MANAGER_NARROW",
                         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",

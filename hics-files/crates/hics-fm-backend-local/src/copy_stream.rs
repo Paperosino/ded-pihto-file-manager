@@ -70,10 +70,7 @@ fn copy_stream(
         if decision.mode == hics_fm_core::CopyMode::Direct {
             // Archive streams are never published directly: no final name may exist before
             // the stream reaches verified EOF. Refuse instead of downgrading to direct mode.
-            return Err(VfsError::Io {
-                source: io::Error::from_raw_os_error(libc::ENOSPC),
-                uri: Some(to.clone()),
-            });
+            return Err(VfsError::insufficient_space(&to, decision.needed_bytes));
         }
         let runtime = tokio::runtime::Handle::try_current().map_err(|_| {
             VfsError::InvalidInput("stream copy requires a running Tokio runtime".into())
@@ -149,7 +146,7 @@ fn copy_stream_inner(
             return Err(VfsError::DestinationChanged { uri: to.clone() });
         }
     }
-    let map_target = |e| VfsError::from_io(e, to);
+    let map_target = |e| VfsError::from_write(e, to);
     let sync_directory = if options.strict_durability && shared.is_some() {
         Some(target.clone())
     } else if options.strict_durability {
@@ -197,7 +194,8 @@ fn copy_stream_inner(
             if written > remaining {
                 return Err(VfsError::SourceChanged { uri: from.clone() });
             }
-            write_chunk(&data, offset, context, |data, at| output.write_at(data, at))?;
+            write_chunk(&data, offset, context, |data, at| output.write_at(data, at))
+                .map_err(|e| e.at_write_target(to))?;
             offset = offset
                 .checked_add(written)
                 .ok_or_else(|| VfsError::InvalidInput("stream offset overflow".into()))?;
@@ -620,7 +618,7 @@ mod stream_tests {
         assert!(
             matches!(
                 &error,
-                Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::ENOSPC)
+                Err(VfsError::NoSpace { source, quota:false,needed:Some(bytes),uri }) if *bytes>=u128::from(huge) && uri==&target && source.raw_os_error() == Some(libc::ENOSPC)
             ),
             "direct-mode archive stream must be refused with ENOSPC, got {error:?}"
         );

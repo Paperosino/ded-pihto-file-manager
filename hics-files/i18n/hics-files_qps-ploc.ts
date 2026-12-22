@@ -3587,6 +3587,46 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ íńṕúţ. Ĉĥéĉķ ţĥé ńámé áńđ ṕáţĥ.·············</translation>
         </message>
         <message>
+            <source>Folder information is stale. Refresh the folder before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ íńƒóŕmáţíóń íš šţáĺé. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ ƀéƒóŕé ŕéţŕýíńĝ.······················</translation>
+        </message>
+        <message>
+            <source>Device unavailable. Reconnect it and reopen the folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Đéṽíĉé úńáṽáíĺáƀĺé. Ŕéĉóńńéĉţ íţ áńđ ŕéóṕéń ţĥé ƒóĺđéŕ.···················</translation>
+        </message>
+        <message>
+            <source>Storage disconnected. Reconnect and check the operation status.</source>
+            <translation>Ĥíĉš Fíĺéš: Šţóŕáĝé đíšĉóńńéĉţéđ. Ŕéĉóńńéĉţ áńđ ĉĥéĉķ ţĥé óṕéŕáţíóń šţáţúš.······················</translation>
+        </message>
+        <message>
+            <source>Connection timed out. Check the server and verify the result before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńńéĉţíóń ţíméđ óúţ. Ĉĥéĉķ ţĥé šéŕṽéŕ áńđ ṽéŕíƒý ţĥé ŕéšúĺţ ƀéƒóŕé ŕéţŕýíńĝ.··························</translation>
+        </message>
+        <message>
+            <source>Cannot perform this operation across volumes. Choose a destination on the same volume.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ṕéŕƒóŕm ţĥíš óṕéŕáţíóń áĉŕóšš ṽóĺúméš. Ĉĥóóšé á đéšţíńáţíóń óń ţĥé šámé ṽóĺúmé.······························</translation>
+        </message>
+        <message>
+            <source>Folder is not empty. Check its contents, including hidden files.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ íš ńóţ émṕţý. Ĉĥéĉķ íţš ĉóńţéńţš, íńĉĺúđíńĝ ĥíđđéń ƒíĺéš.······················</translation>
+        </message>
+        <message>
+            <source>Application file limit reached. Close unused tabs and retry.</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺíĉáţíóń ƒíĺé ĺímíţ ŕéáĉĥéđ. Ĉĺóšé úńúšéđ ţáƀš áńđ ŕéţŕý.·····················</translation>
+        </message>
+        <message>
+            <source>System file limit reached. Close unused applications and retry.</source>
+            <translation>Ĥíĉš Fíĺéš: Šýšţém ƒíĺé ĺímíţ ŕéáĉĥéđ. Ĉĺóšé úńúšéđ áṕṕĺíĉáţíóńš áńđ ŕéţŕý.······················</translation>
+        </message>
+        <message>
+            <source>Insufficient memory. Close unused applications and retry.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńšúƒƒíĉíéńţ mémóŕý. Ĉĺóšé úńúšéđ áṕṕĺíĉáţíóńš áńđ ŕéţŕý.···················</translation>
+        </message>
+        <message>
+            <source>Operation not supported here. Choose a compatible location or another operation.</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéŕáţíóń ńóţ šúṕṕóŕţéđ ĥéŕé. Ĉĥóóšé á ĉómṕáţíƀĺé ĺóĉáţíóń óŕ áńóţĥéŕ óṕéŕáţíóń.····························</translation>
+        </message>
+        <message>
             <source>No space left. Free space or choose another volume.</source>
             <translation>Ĥíĉš Fíĺéš: Ńó šṕáĉé ĺéƒţ. Ƒŕéé šṕáĉé óŕ ĉĥóóšé áńóţĥéŕ ṽóĺúmé.·················</translation>
         </message>
@@ -4793,6 +4833,7 @@ Details: %2</source>
         </message>
         <message>
             <source>%1 (%2)</source>
+            <extracomment>%1 is the tag name, %2 is the number of matching entries.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1 (%2)··</translation>
         </message>
         <message>

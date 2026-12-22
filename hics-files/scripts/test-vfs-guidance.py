@@ -6,7 +6,7 @@ from pathlib import Path
 KEYS = """backend_unavailable protocol not_found immutable append_only permission_denied
 unsupported io published source_changed destination_changed destination_inside_source
 cancelled timeout worker unsupported_release invalid_input ENOSPC EDQUOT EROFS EBUSY
-ELOOP ENAMETOOLONG ENOTDIR EISDIR EFBIG EEXIST""".split()
+ELOOP ENAMETOOLONG ENOTDIR EISDIR EFBIG EEXIST no_space quota ESTALE ENODEV ENOTCONN ETIMEDOUT EXDEV ENOTEMPTY EMFILE ENFILE ENOMEM EOPNOTSUPP""".split()
 
 CPP = r"""
 #include "messages.h"
@@ -37,8 +37,8 @@ with tempfile.TemporaryDirectory() as work:
     subprocess.run(["c++", "-std=c++20", "-fPIC", "-Icrates/hics-fm-qt/cpp", cpp,
                     "crates/hics-fm-qt/cpp/messages.cpp", "-o", exe, *flags.split()], check=True)
     for lang, words in [
-        ("ru", "Хранилище протокола найден запрещены дописывание прав недоступна ввода опубликован Источник Назначение внутри Отменено Время Фоновая Версия имя места Квота чтения занят ссылок длинное папкой файл размера занято"),
-        ("en", "Storage Protocol found blocked appending permissions unavailable Input published Source Destination inside Cancelled Time Background version input space quota Read-only busy links long folder file size taken"),
+        ("ru", "Хранилище протокола найден запрещены дописывание прав недоступна ввода опубликован Источник Назначение внутри Отменено Время Фоновая Версия имя места Квота чтения занят ссылок длинное папкой файл размера занято места Квота устарели Устройство отключено ожидания томами пуста приложения системный памяти поддерживается"),
+        ("en", "Storage Protocol found blocked appending permissions unavailable Input published Source Destination inside Cancelled Time Background version input space quota Read-only busy links long folder file size taken space quota stale Device disconnected server volumes empty Application System memory compatible"),
     ]:
         lines = subprocess.check_output([exe, f"i18n/hics-files_{lang}.qm",
                                          *["vfs." + k for k in KEYS]], text=True).splitlines()
@@ -46,4 +46,4 @@ with tempfile.TemporaryDirectory() as work:
             code = "io" if key.isupper() else key
             if word not in line or ". " not in line or not line.endswith(f". [vfs.{code}]"):
                 raise SystemExit(f"bad {lang} {key}: {line}")
-        print(f"PASS {lang} 17 VFS variants and 10 errno messages")
+        print(f"PASS {lang} 19 VFS codes and 20 errno messages")
