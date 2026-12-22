@@ -78,7 +78,23 @@ BENCH
         continue
     fi
     if (( rc ));then exit "$rc";fi
-    if [[ ${3:-} == notifications && $mode == undo ]];then continue; fi
+    if [[ ${3:-} == notifications && $mode == undo ]];then
+        CHECK_HOME="$base/home" python3 - <<'CHECK1024'
+from pathlib import Path
+import json, os
+home=Path(os.environ["CHECK_HOME"])
+a,b=home/"A",home/"B"
+original={"first":b"first data",**{f"item-{i}":f"payload {i}".encode() for i in range(1,1024)}}
+if {p.name:p.read_bytes() for p in a.iterdir()}!=original or {p.name:p.read_bytes() for p in b.iterdir()}!={"second":b""}:
+    raise SystemExit("1024-file Undo did not preserve originals and destination")
+events=[json.loads(line) for line in (home.parent/"state/hics-fm/undo.jsonl").read_bytes().splitlines()]
+parts=[e for e in events if e["k"]=="copy.part"]
+if len(parts)<2 or sum(len(e["entries"]) for e in parts)!=1024:
+    raise SystemExit("missing durable 1024-file multipart Undo")
+print("PASS confirmed Undo removed 1024 targets and preserved all originals")
+CHECK1024
+        continue
+    fi
     if [[ $mode == undo ]];then
         python3 - <<'CHECK'
 from pathlib import Path
