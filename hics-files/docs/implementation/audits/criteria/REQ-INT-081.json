@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-081",
   "spec": "| REQ-INT-081 | Завершение операции MUST показывать уведомление с действиями «Открыть папку» и «Отменить» (undo). | SHOULD |",
-  "build": "77b57f09 (completion notification 1024 files, batch-rename notification)",
-  "review": "Самопроверка §32: completion notification for copy and batch rename; 1024-file completion fixture verifies all copied bytes and undo preservation; independent audit pending.",
+  "build": "36f2e0c8 + batch rename fix (audit-thumb-27 fail; audit on a630022a)",
+  "review": "audit-thumb-27 fail: batch rename Open folder/Undo blocked by anyModalOpen while dialog open; fixed by closing dialog before action; other reversible operations and runtime rename notification test not yet proven.",
   "criteria": [
     {
       "condition": "Уведомление о завершении копирования",
@@ -19,7 +19,7 @@
     },
     {
       "condition": "Распространить действия на другие обратимые операции. Подтвердить длинный сценарий прогресса на 1024 файлах.",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "expected": "Уведомление о завершении copy и batch rename с Open folder/Undo; длинный 1024-файловый сценарий",
       "observed": "script:completion notifications: 1024 files copied + bytes verified + Undo invoked; batch rename uses desktopProgress.complete with Open folder/Undo; gui:COPY available",
       "probes": [
@@ -27,7 +27,8 @@
         "gui:COPY"
       ],
       "route": "Копирование/пакетное переименование → desktopProgress.complete → служба уведомлений → Open folder/Undo",
-      "check": "script:completion notifications (1024) + gui:COPY"
+      "check": "script:completion notifications (1024) + gui:COPY",
+      "reason": "audit-thumb-27: batch rename action path blocked by modal; other reversible operations not covered; SHA binding incomplete."
     }
   ]
 }

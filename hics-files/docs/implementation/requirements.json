@@ -7566,16 +7566,16 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 123,
       "level": "SHOULD",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
         "qml/Hics/Files/BatchUndoBar.qml",
         "crates/hics-fm-qt/cpp/smoke_manager.inc"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-INT-081.json",
-        "docs/implementation/acceptance/REQ-INT-081.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-INT-081.json"
+      ],
+      "remaining": "1024-file copy completion + batch rename notification implemented; audit-thumb-27: batch rename Open folder/Undo was blocked while dialog open; fixed to close dialog first and allow action; other reversible operations and runtime rename notification test remain unproven."
     },
     {
       "id": "REQ-INT-082",

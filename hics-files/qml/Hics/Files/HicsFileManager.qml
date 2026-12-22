@@ -656,9 +656,10 @@ ApplicationWindow {
             const operation = window.completionOperation
             window.completedCopyFolder = ""
             window.completionOperation = "copy"
-            if (!target || job.busy || (window.anyModalOpen && !copyDialog.visible && !copyReport.visible)) return
+            if (!target || job.busy || (window.anyModalOpen && !copyDialog.visible && !copyReport.visible && !batchRenameDialog.visible)) return
             activation.presentDesktopRequest(window, "")
             if (operation === "rename") {
+                if (batchRenameDialog.visible) batchRenameDialog.close()
                 if (undo) { if (batchRenameModel.canUndo) batchRenameModel.undo() }
                 else window.activeFileView.navigateTo(target)
                 return
