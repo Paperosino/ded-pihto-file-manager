@@ -3,7 +3,7 @@
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
   "build": "4d925a62b9729fc2e61290aaf5a72f81bf487623 (portable xattr authority, post-write identity, malformed/unsupported handling; unit tests 2 PASS)",
-  "review": "audit-thumb-14 findings addressed: xattr now authority/merged with SQLite, post-write metadata identity, unsupported read/write handling; unit tests PASS; independent audit pending final protocol.",
+  "review": "audit-thumb-15 VERDICT fail; META-073 partial pending identity fallback and error handling.",
   "criteria": [
     {
       "condition": "Частота обновления на один объект",
@@ -30,7 +30,7 @@
     },
     {
       "condition": "Переносимый user.hics.opened записывается автоматически из того же счётчика",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "expected": "xattr read as authority when higher; sqlite mirrors max; ctime-changing write updates identity row; unsupported read/write does not break count",
       "route": "opened::record_at → SQLite count → write_portable → user.hics.opened + verify",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
@@ -39,7 +39,8 @@
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
         "rust:hics-fm-meta:opened::tests::portable_xattr_higher_count_is_preserved_and_incremented",
         "gui:HANDLERS"
-      ]
+      ],
+      "reason": "audit-thumb-15: no-birth/ctime_nsec=0, unsupported errno, invalid UTF-8 malformed handling and evidence binding gaps."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о portable user.hics.opened сохранён по смыслу и дополнен проверкой записи xattr; первые два условия не изменены. Основание: docs/spec/08-metadata.md §7.1 и REQ-META-073."
