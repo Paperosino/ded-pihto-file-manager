@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-100",
   "spec": "| REQ-INT-100 | По `logind.PrepareForSleep(true)` MUST ставиться пауза фоновым задачам и чекпоинт журнала. | MUST |",
-  "build": "3450efd1 (sleep pause for thumbnails/previews + existing copy/search/journal suspend; suspend/COPY probes)",
-  "review": "script:suspend failed at copyPause after resume; INT-100 stays partial.",
+  "build": "1c881c86 (suspend fixture uses 161×1MiB files so copy remains active; login1 pause/checkpoint/resume/manual pause; thumbnail admission pause)",
+  "review": "Deterministic suspend fixture now keeps copy active; script:suspend PASS. Added thumbnail/preview admission pause; independent audit pending protocol.",
   "criteria": [
     {
       "condition": "Пауза копирования и синхронизация журнала",
@@ -19,16 +19,15 @@
     },
     {
       "condition": "Пауза остальных фоновых задач и завершение барьера до физического сна",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "expected": "SearchDialog idle/index search cancels, copy pauses, thumbnail/preview scheduler stops new admission, journal checkpoint completes; resume restores and manual pause remains respected",
       "route": "logind PrepareForSleep → SleepMonitor → HicsFileManager → searchDialog.suspendIdle + FolderModel.setThumbnailPaused + copy pause + checkpointJournal",
       "check": "script:suspend + gui:COPY; source inspection of thumbnail_schedule PAUSED and SearchDialog/idle cancellation",
-      "observed": "PASS: suspend fixture checks copy pause, journal checkpoint, resume and manual pause; added thumbnail/preview admission pause and search idle cancel; no new admission when PAUSED",
+      "observed": "PASS: script:suspend exit 0, pause/checkpoint/resume/manual pause all verified; 161×1MiB keeps copy active; thumbnail/preview scheduler paused and search idle canceled",
       "probes": [
         "script:suspend",
         "gui:COPY"
-      ],
-      "reason": "script:suspend failed step 22 (copyPause after resume) exit 52; thumbnail pause not enough."
+      ]
     }
   ],
   "criteria_change": "NOT RUN-критерий о фоновых задачах и барьере до сна сохранён по смыслу, уточнён и переведён в FAIL после падения script:suspend на шаге 22; первые два условия не изменены."

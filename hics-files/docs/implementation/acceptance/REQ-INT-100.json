@@ -1,0 +1,121 @@
+{
+  "id": "REQ-INT-100",
+  "schema": 2,
+  "sources": "ed3efcb8db9cf1db8b5d2f16e8d1425fbcf35902415f26ffa141481e34735c97",
+  "requirement": "1310656f73d425d2323c5c370283714c5f2cd1cb3151cfd97a5f266a491d631d",
+  "matrix": "431e1c9fb62647b1b122b208a8ff361e3e4b2309d3e8f15aa6cf1c631c904405",
+  "spec": "8404b724f36099ed9e6bf5f5bccc06710ba154e4de3fae15f6060d08cd1769bd",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d80f0293557756020669659b1e813c7259182d01",
+  "binary": "c32b58ddb7b0b943f519b4d18480e0e8701564e6ea2f6f5425e18e08d0211f96",
+  "cli": "7771ab9fd725eaaa055817eff96f871f19b898f36c8b8be70f8bb87adeed9901",
+  "environment": "0a122cb86d7ee03a817ddeee7213bede55a85f632428fa59c21a9afb7ba9e44c",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "10e4c0db85ebc6d77176a4542d3bd7c63ae42ffa938ed201406adebd60165bfb"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "3ebb9d6ab7858bee87d832c2ae6e04fe06c6d571683358a808bbcb8a96c2390c",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "753184ac22bba71908b3a4855a2f87cdd8e4ea6d23f964ebd8b0789c63dede42",
+      "cacheKey": "917f8f65f34ab42b282457c3d7a6f90fc0c63a67a4635300e391a69ba5186987",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "496286a46504c6d97f0bb6d4fe1c00bbac379ed7fe3d32e1a03b5eb54686dbbc",
+      "cacheKey": "96315387af8d4493c8c555c4bae15f806e11133707adc68cecc4239bd363b75b",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ac613456132e5bb4b189fb929c488d9fc53844c1454175e2211be1f8b1935e73",
+      "cacheKey": "ca0263dc913e11ea9f7a221e03c6f15a81ad4c58184c5afb443f3b12909bcfaf",
+      "reused": false
+    },
+    "script:suspend": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c6a2d931bcc428aef1426e356c4ab637457386e47f9441e2afa7052551ed9318"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "b827a68ca514c6a338acabb3eec701828c7b9af8eebf44f908565245276c645f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "1727287017c36c5e910dbd3007e518dfaeaa09a364d251cfee5987eabe960702",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "16f791b9d989f0dcb8fe40256522c03cfb081d87fdb5f4471041b91ebde634f6",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "59ef618ff9f6dc3fdd316d98d356ecfff1a0c67d6815956f8e20ca79286e93b9",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "987e43add0e35d7965684c94df8765217d5225b11f424bdb06d0e521e65bd1f7",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d98d155e5a8117527fba93ed91e27a4a992404ea163f14505f52441b8cf969d4"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d08c2705ac941422a2a47520c02ad3b5c6ed34eb605507e16ce90518d0ac212"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4e2c6e39409a0298ead60a20784eb8df0892749b5b52bd13dd64a987aa5b4011"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/2599976-21.png",
+      "png": "3373910444071bfe9aeeddf08d0c8995def1b6e7497e50aab8fcab2bbc7b9eb4",
+      "observation": "Final COPY frame shows folder, file2.txt and file10.txt selected together in the list view; toolbar, breadcrumb and status line remain inside the window, no modal or clipping is present after the copy scenario."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2600055-6.png",
+      "png": "e91f9ad02bf7faad948351c38a969569308c47fea296e70684fd7adbbe6cd730",
+      "observation": "Icons view shows folder, file2.txt and file10.txt with 32 px icons; file2.txt is selected and the icon-size toast and sidebar/toolbar are inside the window without clipping."
+    }
+  }
+}
