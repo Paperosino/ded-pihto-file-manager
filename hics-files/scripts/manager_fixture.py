@@ -145,6 +145,13 @@ def run(command, environment, home, output, cli):
                 require(actual["selected"]==[target],actual)
             else:
                 require(Path(actual["location"]).as_uri()==target,actual)
+        import zipfile
+        bundle = home / "bundle.zip"
+        with zipfile.ZipFile(bundle, "w") as archive:
+            archive.writestr("member.txt", "archive member")
+        member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
+        state = submit("ShowItems", [member])
+        require(member in state["selected"], ("archive selection", member, state))
         submit("ShowItemProperties", [files[0]])
         wait(lambda s: s["details"])
         submit("ShowItemProperties", [files[0]])
@@ -154,13 +161,6 @@ def run(command, environment, home, output, cli):
         wait(lambda s: s["list"] and output.exists())
         marker("enter").touch()
         wait(lambda s: s["details"] and not s["list"])
-        import zipfile
-        bundle = home / "bundle.zip"
-        with zipfile.ZipFile(bundle, "w") as archive:
-            archive.writestr("member.txt", "archive member")
-        member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
-        state = submit("ShowItems", [member])
-        require(member in state["selected"], ("archive selection", member, state))
         marker("done").touch()
         stdout, stderr = app.communicate(timeout=5)
         return subprocess.CompletedProcess(command, app.returncode, stdout, stderr)
