@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "794b3a37 (archive ShowItems selected through real Manager fixture; desktopRows resolved URI; startup archive test)",
-  "review": "audit-thumb-18 VERDICT fail; API-041 partial pending remote-scheme path and visual archive highlight evidence.",
+  "build": "8e68103d (remote ShowItems routed to StorageDialog; archive member final manager frame; desktopRows resolved URI)",
+  "review": "API-041 remains partial: archive selection model/fixture passes but visual archive frame/remote GUI proof missing.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -22,14 +22,14 @@
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: manager_fixture submits archive://...!/member and asserts member in selected; startup archive test; desktopRows archive regression; real service GUI capture PASS",
+      "observed": "PASS: remote sftp accepted and routed; archive member selected via manager fixture; final archive frame; desktopRows regression",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER",
         "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
         "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
       ],
-      "reason": "audit-thumb-18: remote sftp scheme rejected instead of backend/error guidance; archive member visible highlight not proven; SHA binding gap."
+      "reason": "audit-thumb-18 visual archive highlight unproven; final frame remains properties chooser; remote GUI proof absent."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."

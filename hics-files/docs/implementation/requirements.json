@@ -1148,7 +1148,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json"
       ],
-      "remaining": "archive:// ShowItems и resolved desktopRows работают (manager_fixture проверяет selected), но spec требует также поддерживаемые remote schemes (sftp) через backend или ошибку с предложением настройки; визуальное выделение archive-члена в кадре не доказано; matrix/protocol не привязаны к полному SHA."
+      "remaining": "archive ShowItems и remote routing реализованы, manager_fixture проверяет selected; визуальный кадр archive-выделения не получен (финальный кадр показывает properties chooser), сквозной remote GUI-протокол и точный SHA отсутствуют."
     },
     {
       "id": "REQ-API-042",
