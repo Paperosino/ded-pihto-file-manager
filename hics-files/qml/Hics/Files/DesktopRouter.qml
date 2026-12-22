@@ -74,13 +74,13 @@ Dialog {
                 return
             }
             const remote = paths.filter(uri => /^(sftp|ftp|ftps|smb|davs|nfs|s3|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri))
+            const local = paths.filter(uri => !remote.includes(uri))
             if (remote.length) {
                 if (host.storageDialogRef) host.storageDialogRef.showAddress(pane, remote[0])
-                finishRequest()
-                return
+                if (!local.length) { finishRequest(); return }
             }
             const batch = new Map()
-            for (const uri of paths) {
+            for (const uri of local.length ? local : paths) {
                 const parentUri = request.method === "ShowItems" ? folder.parentLocation(uri) : ""
                 const key = parentUri || uri
                 if (!batch.has(key)) batch.set(key, [])
