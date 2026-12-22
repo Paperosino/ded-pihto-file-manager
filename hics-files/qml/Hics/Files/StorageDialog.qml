@@ -31,7 +31,7 @@ Dialog {
     readonly property bool mountChallenge: service.mountPrompt !== 0
     readonly property bool mountUser: (service.mountPrompt & 5) !== 0
     readonly property bool mountSecret: (service.mountPrompt & 2) !== 0
-    onListingChanged: if (visible && listing && !listing.offline) markRemoteOpened()
+    onListingChanged: if (visible && listing && !listing.offline && service.remote.length && !service.preliminary.length) markRemoteOpened()
     onMountChallengeChanged: {
         password.clear()
         if (mountChallenge) Qt.callLater(function() {
@@ -203,6 +203,7 @@ Dialog {
     property bool remoteSignaled: false
     property bool remoteFailureSignaled: false
     property bool autoConnectPending: false
+    property bool remoteAttempted: false
     function markRemoteOpened() {
         if (remoteSignaled || !address.text.trim().length) return
         remoteSignaled = true
@@ -217,6 +218,9 @@ Dialog {
         remoteSignaled = false
         remoteFailureSignaled = false
         autoConnectPending = false
+        remoteAttempted = false
+        loginName.text = ""
+        password.text = ""
         showFor(view)
         const trimmed = uri.trim()
         const userinfo = /^([a-z0-9-]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
@@ -243,6 +247,7 @@ Dialog {
     readonly property bool sshOffer: offeredHash.startsWith("SHA256:") && attemptedAddress.startsWith("sftp://")
     function connectServer(fingerprint = "", automatic = false) {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
+        remoteAttempted = true
         if (useNative) {
             needsLogin = !automatic && !anonymous && !loginName.text
             if (needsLogin) { service.cancel(); return }
@@ -296,7 +301,9 @@ Dialog {
         }
         onFailureChanged: {
             if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
-            if (failure && dialog.visible && address.text.trim().length && !dialog.remoteFailureSignaled) {
+            if (failure && dialog.remoteAttempted && !failure.startsWith("certificate:")
+                && failure !== "vault" && failure !== "profile"
+                && dialog.visible && address.text.trim().length && !dialog.remoteFailureSignaled) {
                 dialog.remoteFailureSignaled = true
                 dialog.remoteFailed(address.text.trim())
             }
