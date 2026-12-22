@@ -25676,9 +25676,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1452,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-071.json",
+        "qml/Hics/Files/QuickView.qml; crates/hics-fm-qt/src/preview.rs; qa/thumbnail-render/acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-071.json",
+        "docs/implementation/acceptance/REQ-THM-071.json"
+      ]
     },
     {
       "id": "REQ-THM-072",

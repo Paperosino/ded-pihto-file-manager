@@ -522,7 +522,6 @@ pub fn parse_metadata(bytes: &[u8]) -> Option<ThumbnailMeta> {
 }
 
 #[cfg(test)]
-#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod software_tests {

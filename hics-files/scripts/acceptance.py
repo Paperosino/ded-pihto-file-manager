@@ -111,7 +111,7 @@ def audit_script(stage,text):
                 and 0 < sample["final_kib"] <= sample["warm_kib"] + 20480,
                 "grid warm RSS or cache coverage")
     elif stage=="script:thumbnail-render-space":
-        rows=text.splitlines()
+        rows=[line for line in text.splitlines() if not line.startswith("EVIDENCE ")]
         require(len(rows)==4 and rows[0].startswith("PASS REQ-THM-071 space-measurement-complete:")
                 and rows[1].startswith("PASS REQ-THM-071 space-to-first-image-frame-60ms:")
                 and rows[2].startswith("PASS REQ-THM-071 cached-color-reaches-settled-frame:")

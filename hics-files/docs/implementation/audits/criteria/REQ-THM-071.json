@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "REQ-THM-071",
+  "spec": "| REQ-THM-071 | Открытие превью для файла, чья миниатюра в кэше, MUST занимать ≤ 60 мс от нажатия `Space` до первого кадра. | SHOULD | Замер `[ТРЕБУЕТ ЗАМЕРА]`; бюджет в §13. |",
+  "build": "f839667e (code/QA candidate; measured evidence /var/tmp/dpfm/thumb-render-evidence-space9 and /var/tmp/dpfm/thumb-selftest3.log; independent audit pending final protocol)",
+  "review": "Baseline audit identified timestamp/warm-up/evidence gaps; QA now measures first opening, cached source at frame, independently validates both first and settled screenshots, includes 11 negative/positive controls; lead run max 46.659 ms. Residual: offscreen software, shared TMS fixture, synthetic key event, helper/bwrap startup, no GPU/Wayland/loaded-load coverage.",
+  "criteria": [
+    {
+      "condition": "Файл имеет миниатюру в кэше; измеритель стартует от нажатия Space и охватывает первое открытие после запуска",
+      "expected": "Пять измеренных открытий, включая первое; keypress-event-filter; image.source равен cachedPreview.imageSource; первый кадр содержит cached-green пиксели, settled — lime",
+      "route": "QuickView → cachedPreview.inspectCached → image://hics; независимый LD_PRELOAD observer и пиксельная проверка красный источник/зелёный TMS",
+      "check": "python3 -B qa/thumbnail-render/acceptance.py --binary ... --mode space; self-test 11 PASS",
+      "observed": "PASS: max=46.659 ms, median=36.693 ms, attempts [46.659,33.459,32.588,42.666,36.693]; 5/5 cached-source, 9 screenshots",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-render-space"
+      ]
+    },
+    {
+      "condition": "Время от нажатия Space до первого кадра с кэшированной миниатюрой не превышает 60 мс",
+      "expected": "max <= 60.000 ms на всех измеренных открытиях",
+      "route": "qa/thumbnail-render/acceptance.py --mode space → scripts/acceptance.py script:thumbnail-render-space",
+      "check": "TEAM acceptance --requirements REQ-THM-071; self-test negative controls 61 ms/60.000001 ms rejected",
+      "observed": "PASS: max=46.659 ms <= 60.000 ms; self-test 11 PASS, 0 FAIL/GAP; 1 ids covered",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-render-space"
+      ]
+    },
+    {
+      "condition": "Первый кэшированный кадр действительно показан, а не только выставлен статус Image.Ready; red source/decoded full frame не маскирует доказательство",
+      "expected": "first/settled screenshots independently validate cached-green/lime pixels; first opening included; cached source match",
+      "route": "probe grabs rendered frame, sample coordinates; Python PIL independently validates both first and settled screenshots",
+      "check": "qa/thumbnail-render/acceptance.py --mode space and --self-test; negative controls for blank/red/mismatch/missing screenshots",
+      "observed": "PASS: all 5 measured opens have cached source and first_cached=true; 9 saved screenshots validated; self-test 11 PASS",
+      "verdict": "PASS",
+      "probes": [
+        "script:thumbnail-render-space"
+      ]
+    }
+  ]
+}
