@@ -4923,6 +4923,14 @@ Details: %2</source>
     <context>
         <name>BatchUndoBar</name>
         <message>
+            <source>Items moved.</source>
+            <translation>Ĥíĉš Fíĺéš: Íţémš móṽéđ.····</translation>
+        </message>
+        <message>
+            <source>Redo move</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéđó móṽé···</translation>
+        </message>
+        <message>
             <source>Undo move</source>
             <translation>Ĥíĉš Fíĺéš: Úńđó móṽé···</translation>
         </message>

@@ -648,16 +648,27 @@ impl Journal {
                 && candidate.is_none_or(|id| id == event.op)
                 && matches!(event.kind, EventKind::Commit { warnings: None, .. })
                 && journal.batch_available(event.op)?
-                && journal.is_original_batch(event.op))
+                && journal.is_forward_batch(event.op))
             .then_some(event.op));
         }
         Ok(None)
     }
 
-    pub(crate) fn is_original_batch(&self, id: OpId) -> bool {
-        self.events
-            .iter()
-            .any(|e| e.op == id && matches!(e.kind, EventKind::BatchBegin { undo_of: None, .. }))
+    fn is_forward_batch(&self, mut id: OpId) -> bool {
+        let mut forward = true;
+        for event in
+            self.events.iter().rev().filter(|e| matches!(e.kind, EventKind::BatchBegin { .. }))
+        {
+            if event.op != id {
+                continue;
+            }
+            let EventKind::BatchBegin { undo_of: Some(parent), .. } = event.kind else {
+                return forward;
+            };
+            forward = !forward;
+            id = parent;
+        }
+        false
     }
 
     pub(crate) fn last_redo(&self) -> Result<Option<OpId>, JournalError> {
@@ -678,7 +689,7 @@ impl Journal {
         }) else {
             return Ok(None);
         };
-        if !journal.is_original_batch(parent)
+        if !journal.is_forward_batch(parent)
             || journal.state(parent) != Some(State::Committed)
             || !journal.batch_available(op)?
         {

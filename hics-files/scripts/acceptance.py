@@ -161,8 +161,8 @@ def audit_script(stage,text):
         for route, cases in {
             "rename": ("open", "undo", "away-open", "away-undo", "blocked-open", "blocked-undo",
                        "expired", "closed", "replay-open", "replay-undo"),
-            "move": ("open", "undo", "multi"),
-            "cut": ("open", "undo", "multi"),
+            "move": ("open", "undo", "multi", "multi-undo", "multi-redo"),
+            "cut": ("open", "undo", "multi", "multi-undo", "multi-redo"),
         }.items():
             exact_lines(text, [f"PASS notification action {route}-{case}" for case in cases])
     elif stage=="script:termination":

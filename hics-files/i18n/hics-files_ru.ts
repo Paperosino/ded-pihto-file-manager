@@ -4923,6 +4923,14 @@ Details: %2</source>
     <context>
         <name>BatchUndoBar</name>
         <message>
+            <source>Items moved.</source>
+            <translation>Объекты перемещены.</translation>
+        </message>
+        <message>
+            <source>Redo move</source>
+            <translation>Повторить перемещение</translation>
+        </message>
+        <message>
             <source>Undo move</source>
             <translation>Отменить перемещение</translation>
         </message>

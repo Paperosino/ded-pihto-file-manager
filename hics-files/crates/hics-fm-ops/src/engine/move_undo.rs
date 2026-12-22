@@ -87,7 +87,7 @@ impl OperationEngine {
             if let Some(plan) = j.last_move()? {
                 return Ok(Some((plan.op, true)));
             }
-            Ok(j.last_batch()?.map(|id| (id, false)))
+            Ok(j.last_batch()?.map(|id| (id, j.is_move_group(id))))
         })
         .await
     }
@@ -195,6 +195,7 @@ impl OperationEngine {
                 return Err(VfsError::DestinationChanged { uri: to });
             }
         }
+        cx.rename_source_guard = Some((from.clone(), a));
         cx.destination_guard = Some((to.clone(), b));
         if let MoveMode::Inverse { parents, .. } = mode {
             if parents[0] != current[0] {

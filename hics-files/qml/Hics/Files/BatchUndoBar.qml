@@ -15,6 +15,7 @@ Rectangle {
     // Closing the dialog clears its report. Keep the confirmed outcome until
     // the next operation, independently of whether Redo is supported.
     property bool undone: false
+    property bool redoDismissed: false
     property bool awaitingUndo: false
     property bool stopping: false
     property bool redoing: false
@@ -40,6 +41,7 @@ Rectangle {
     readonly property bool paused: hovered || actionFocused || !visible || !Window.window || !Window.window.active
 
     function dismissNotice() {
+        redoDismissed = true
         if (actionFocused) returnFocusItem.forceActiveFocus()
         lifetime.stop()
         offered = false
@@ -68,13 +70,15 @@ Rectangle {
     onOutcomeChanged: {
         if (outcome === "applied") {
             undone = false
+            redoDismissed = false
             failure = ""
             offered = true
             lifetime.restart()
             if (paused) lifetime.pause()
-            if (renameModel.canUndo) completionNotice()
+            if (renameModel.canUndo && !renameModel.groupedMove) completionNotice()
         } else if (outcome === "undone") {
             undone = true
+            redoDismissed = false
             offered = true
             lifetime.restart()
             if (paused) lifetime.pause()
@@ -111,7 +115,7 @@ Rectangle {
         else lifetime.resume()
     }
 
-    visible: !blocked && (awaitingUndo || offered || failure.length > 0 || renameModel.canRedo)
+    visible: !blocked && (awaitingUndo || offered || failure.length > 0 || (renameModel.canRedo && !redoDismissed))
     onVisibleChanged: if (visible) message.Accessible.announce(message.text)
     implicitHeight: row.implicitHeight + 2 * Theme.padM
     radius: Theme.radiusLarge
@@ -134,7 +138,7 @@ Rectangle {
                 id: message
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
-                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (bar.renameModel.canRedo && !bar.renameModel.canUndo) ? qsTr("Changes undone.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
+                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (bar.renameModel.canRedo && !bar.renameModel.canUndo) ? qsTr("Changes undone.") : bar.renameModel.groupedMove ? qsTr("Items moved.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: bar.failure.length ? Theme.onErrorContainer : Theme.inverseOnSurface
@@ -164,7 +168,7 @@ Rectangle {
             id: action
             visible: !bar.awaitingUndo && bar.renameModel.canUndo
             objectName: "batchUndoAction"
-            text: bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
+            text: bar.renameModel.groupedMove ? qsTr("Items moved.") : bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
             symbol: "undo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45
@@ -177,7 +181,7 @@ Rectangle {
             id: redoButton
             visible: !bar.awaitingUndo && bar.renameModel.canRedo
             objectName: "batchRedoAction"
-            text: qsTr("Redo all renames")
+            text: bar.renameModel.groupedMove ? qsTr("Redo move") : qsTr("Redo all renames")
             symbol: "redo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45

@@ -17,6 +17,7 @@ mod qobject {
         #[qproperty(bool, can_undo, cxx_name = "canUndo", READ, NOTIFY)]
         #[qproperty(bool, can_redo, cxx_name = "canRedo", READ, NOTIFY)]
         #[qproperty(i32, undo_percent, cxx_name = "undoPercent", READ, NOTIFY)]
+        #[qproperty(bool, grouped_move, cxx_name = "groupedMove", READ, NOTIFY)]
         #[qproperty(bool, move_undo, cxx_name = "moveUndo", READ, NOTIFY)]
         type BatchRenameModel = super::BatchRenameModelRust;
         #[qinvokable]
@@ -83,6 +84,7 @@ pub struct BatchRenameModelRust {
     // -1 idle, -2 compensating. 100 waits for durable sync.
     undo_percent: i32,
     move_undo: bool,
+    grouped_move: bool,
     lookup: u64,
     undo_id: Option<OpId>,
     redo_id: Option<OpId>,
@@ -105,6 +107,7 @@ impl Default for BatchRenameModelRust {
             entries: Vec::new(),
             undo_percent: -1,
             move_undo: false,
+            grouped_move: false,
             lookup: 0,
             undo_id: None,
             redo_id: None,
@@ -122,6 +125,7 @@ impl Drop for BatchRenameModelRust {
 }
 impl qobject::BatchRenameModel {
     fn publish(mut self: Pin<&mut Self>) {
+        self.as_mut().grouped_move_changed();
         self.as_mut().move_undo_changed();
         self.as_mut().undo_percent_changed();
         self.as_mut().busy_changed();
@@ -297,22 +301,22 @@ impl qobject::BatchRenameModel {
         let qt = self.qt_thread();
         let revision = self.rust().revision;
         runtime.spawn(async move {
-            let (current, redo) = if let Some(engine) = crate::operations::active_engine() {
+            let (current, redo, grouped) = if let Some(engine) = crate::operations::active_engine()
+            {
                 let Ok(value) = engine.latest_undo().await else { return };
                 let Ok(redo) = engine.latest_redo().await else { return };
-                (value, redo)
+                let grouped = match value.map(|v| v.0).or(redo) {
+                    Some(id) => match engine.is_grouped_move(id).await {
+                        Ok(v) => v,
+                        Err(_) => return,
+                    },
+                    None => false,
+                };
+                (value, redo, grouped)
             } else {
                 let Ok(Ok(value)) = tokio::task::spawn_blocking(|| {
                     let path = crate::operations::journal_path()?;
-                    let undo = if let Some(id) = hics_fm_ops::Journal::latest_move(&path)? {
-                        Some((id, true))
-                    } else {
-                        hics_fm_ops::Journal::latest_batch(&path)?.map(|id| (id, false))
-                    };
-                    Ok::<_, hics_fm_ops::JournalError>((
-                        undo,
-                        hics_fm_ops::Journal::latest_redo(&path)?,
-                    ))
+                    hics_fm_ops::Journal::undo_offers(&path)
                 })
                 .await
                 else {
@@ -332,10 +336,12 @@ impl qobject::BatchRenameModel {
                     let mut rust = model.as_mut().rust_mut();
                     rust.undo_id = current.map(|(id, _)| id);
                     rust.redo_id = redo;
+                    rust.grouped_move = grouped;
                     rust.move_undo = current.is_some_and(|(_, moved)| moved);
                     rust.can_undo = current.is_some();
                     rust.can_redo = redo.is_some();
                 }
+                model.as_mut().grouped_move_changed();
                 model.as_mut().move_undo_changed();
                 model.as_mut().can_undo_changed();
                 model.as_mut().can_redo_changed();
@@ -364,6 +370,7 @@ impl qobject::BatchRenameModel {
         let entries = self.rust().entries.clone();
         let op = if redo { self.rust().redo_id } else { self.rust().undo_id };
         let moving = undo && self.rust().move_undo;
+        let group = (undo || redo) && self.rust().grouped_move;
         let context = OpContext::new(DirGeneration(0));
         {
             let mut rust = self.as_mut().rust_mut();
@@ -381,8 +388,10 @@ impl qobject::BatchRenameModel {
                 let engine = crate::operations::engine().await?;
                 if moving {
                     let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_receipt", &[]).to_string()))?;
-                    let (receipt,source)=engine.undo_move(id,context).await?;
-                    return Ok((receipt.op,vec![source,receipt.target]));
+                    if !engine.is_grouped_move(id).await? {
+                        let (receipt,source)=engine.undo_move(id,context).await?;
+                        return Ok((receipt.op,vec![source,receipt.target]));
+                    }
                 }
                 let receipt=if undo || redo {
                     let id=op.ok_or_else(||hics_fm_ops::OperationError::Worker(crate::model::message("batch_no_undo", &[]).to_string()))?;
@@ -420,7 +429,7 @@ impl qobject::BatchRenameModel {
                 } else {
                     engine.rename_batch(entries, context).await
                 }?;
-                Ok((receipt.op,receipt.entries.into_iter().map(|e|e.source).collect::<Vec<_>>()))
+                Ok((receipt.op,receipt.entries.into_iter().flat_map(|e|[e.source,e.target]).collect::<Vec<_>>()))
             }
             .await;
             let _ = qt.queue(move |mut model| {
@@ -441,11 +450,12 @@ impl qobject::BatchRenameModel {
                         }
                         {
                             let mut rust = model.as_mut().rust_mut();
-                            rust.move_undo=false;
-                            rust.undo_id = if undo || redo { None } else { Some(receipt_id) };
-                            rust.redo_id = None;
-                            rust.can_undo = !undo && !redo;
-                            rust.can_redo = false;
+                            rust.grouped_move=group;
+                            rust.move_undo=group && redo;
+                            rust.undo_id = (!undo).then_some(receipt_id);
+                            rust.redo_id = (undo && (!moving || group)).then_some(receipt_id);
+                            rust.can_undo = !undo;
+                            rust.can_redo = rust.redo_id.is_some();
                             rust.entries.clear();
                             rust.preview_json = QString::from(if undo {
                                 "{\"outcome\":\"undone\"}"

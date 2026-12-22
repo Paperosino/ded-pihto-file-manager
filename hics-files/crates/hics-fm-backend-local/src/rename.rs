@@ -27,22 +27,30 @@ pub(crate) fn rename(
         let destination = target.as_ref().unwrap_or(&source);
         crate::name_policy::check(destination, target_name.as_bytes(), &to)?;
         let target_fd = destination.as_raw_fd();
-        if let Some((guarded_parent, expected)) = &context.destination_guard {
-            let actual_parent = Uri::from_absolute_bytes(target_parent)
+        for (guard, parent, fd, uri, input) in [
+            (&context.rename_source_guard, source_parent, source.as_raw_fd(), &from, true),
+            (&context.destination_guard, target_parent, target_fd, &to, false),
+        ] {
+            let Some((guarded_parent, expected)) = guard else { continue };
+            let actual_parent = Uri::from_absolute_bytes(parent)
                 .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
             let observed = crate::sys::stat_at(
-                target_fd,
+                fd,
                 b"",
                 hics_fm_vfs::Follow::NoFollow,
                 hics_fm_vfs::StatSync::Refresh,
             )
-            .map_err(|error| VfsError::from_io(error, &to))?;
+            .map_err(|error| VfsError::from_io(error, uri))?;
             if &actual_parent != guarded_parent
                 || !observed
                     .local_identity
                     .is_some_and(|actual| expected.matches_observation(actual))
             {
-                return Err(VfsError::DestinationChanged { uri: to.clone() });
+                return Err(if input {
+                    VfsError::SourceChanged { uri: from.clone() }
+                } else {
+                    VfsError::DestinationChanged { uri: to.clone() }
+                });
             }
         }
         // Never follow a source link. A second check in renameat2 remains authoritative.

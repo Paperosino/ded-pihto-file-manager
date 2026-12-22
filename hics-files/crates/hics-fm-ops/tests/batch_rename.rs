@@ -167,6 +167,7 @@ impl VfsBackend for Fault {
             "batch bypassed checked no-replace rename"
         );
         assert!(c.destination_guard.is_some(), "batch omitted destination guard");
+        assert!(c.rename_source_guard.is_some(), "batch omitted source parent guard");
         let index = self.calls.fetch_add(1, Ordering::SeqCst);
         if index == self.fail_at {
             if let Some(path) = &self.foreign {
@@ -620,3 +621,6 @@ async fn move_inverse_is_guarded_across_restart_conflict_and_parent_swap() -> Te
     assert_eq!(Journal::latest_move(&log)?, None, "inverse must not present itself as a new move");
     Ok(())
 }
+
+#[path = "batch_rename/group_move.rs"]
+mod group_move;

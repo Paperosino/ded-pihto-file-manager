@@ -25,8 +25,7 @@ class Service(dbus.service.Object):
         if not actions:
             return 25
         expected = ["open", "Открыть папку"]
-        if not action.endswith("multi"):
-            expected = ["undo", "Отменить", *expected]
+        expected = ["undo", "Отменить", *expected]
         if list(actions) != expected:
             raise ValueError(f"unexpected actions {actions!r}")
         if title != ("Файловые операции" if mutation else "Копирование завершено") or body or previous or expiry != 10000:
@@ -54,7 +53,7 @@ class Service(dbus.service.Object):
         if mutation:
             if not (base/"ready").exists():
                 return True
-            command = "undo" if action.endswith("undo") else "open"
+            command = "undo" if action.endswith(("undo","redo")) else "open"
             other = "open" if command == "undo" else "undo"
             self.ActionInvoked(74, other)
             self.ActionInvoked(73, "unknown")
@@ -86,7 +85,7 @@ with subprocess.Popen([sys.argv[2]], env=env) as child:
 if moving:
     src, dst = base/"home/A", base/"home/C"
     moved = {} if action.endswith("undo") else {"first": b"first data"}
-    if action.endswith("multi"):
+    if action.endswith(("multi","redo")):
         moved["second"] = b"other data"
     before = {"first": b"first data", "second": b"other data"}
     for folder, wanted in [(dst, {"third": b"", **moved}),

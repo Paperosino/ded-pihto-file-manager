@@ -4889,6 +4889,14 @@ Details: %2</translation>
     <context>
         <name>BatchUndoBar</name>
         <message>
+            <source>Items moved.</source>
+            <translation>Items moved.</translation>
+        </message>
+        <message>
+            <source>Redo move</source>
+            <translation>Redo move</translation>
+        </message>
+        <message>
             <source>Undo move</source>
             <translation>Undo move</translation>
         </message>

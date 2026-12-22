@@ -477,6 +477,24 @@ impl qobject::PasteJob {
                     });
                 };
                 progress(0, 0, 0, 0);
+                if total>1 && collisions.as_ref().is_some_and(Vec::is_empty) {
+                    let inputs=sources.iter().map(|s|s.expected.map(|id|(s.uri.clone(),id))).collect::<Option<Vec<_>>>();
+                    if let Some(inputs)=inputs {
+                        let engine=crate::operations::engine().await.map_err(|e|e.to_string())?;
+                        if let Some(batch)=engine.try_move_group(&inputs,&target.uri,context.child()).await.map_err(|e|e.to_string())? {
+                            receipt_id=batch.op.to_string();
+                            for entry in batch.entries {
+                                let name=entry.source.local_bytes().rsplit(|b|*b==b'/').next().unwrap_or_default();
+                                let display=hics_fm_core::EntryName::new(name.to_vec()).map(|v|v.display_one_line().into_owned()).unwrap_or_else(|_|entry.source.to_string());
+                                rows.push(json!({"name":display,"uri":entry.source.to_string(),"status":"ok","detail":crate::model::message("paste_moved",&[]).to_string()}));
+                                published.push(Source{uri:entry.target,expected:Some(entry.expected_source)});
+                                changed.push(entry.source);
+                            }
+                            copied=changed.len();
+                            sources.clear();
+                        }
+                    }
+                }
                 for (index,source) in sources.into_iter().enumerate() {
                     if last_update.elapsed() >= std::time::Duration::from_millis(100) {
                         progress(rows.len(), copied, failed, warnings);

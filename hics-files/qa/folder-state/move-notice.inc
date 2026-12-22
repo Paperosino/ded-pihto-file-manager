@@ -1,10 +1,11 @@
 // Exercise both native entry points. Check independently in Python that the
-// bytes moved exactly once and multi-file undo was never advertised.
+// bytes moved exactly once and multi-file undo restores every entry.
 if (mode.startsWith("move-") || mode.startsWith("cut-")) {
     if (step==0 && !m->property("totalCount").toInt()) return;
     const bool cut = mode.startsWith("cut-");
-    const bool multi = mode.endsWith("multi");
-    const bool undo = mode.endsWith("undo");
+    const bool multi = mode.contains("multi");
+    const bool redo = mode.endsWith("redo");
+    const bool undo = mode.endsWith("undo") || redo;
     auto *paste = find("pasteJob");
     auto *batch = find("batchRenameModel");
     check(paste && batch);
@@ -55,6 +56,18 @@ if (mode.startsWith("move-") || mode.startsWith("cut-")) {
             auto *message = visibleItem(w->contentItem(), "batchUndoMessage");
             if (!message) return;
             check(message->property("text").toString() == QStringLiteral("Изменения отменены."));
+            if (redo) {
+                if (!click("batchRedoAction")) return;
+                break;
+            }
+        }
+        [[fallthrough]];
+    case 6:
+        if (redo) {
+            if (batch->property("busy").toBool() || !batch->property("canUndo").toBool()) return;
+            auto *label = visibleItem(w->contentItem(), "batchUndoMessage");
+            if (!label) return;
+            check(label->property("text").toString() == QStringLiteral("Объекты перемещены."));
         }
         frame("result");
         qApp->quit();

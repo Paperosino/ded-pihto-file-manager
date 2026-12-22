@@ -67,8 +67,11 @@ pub struct PersistedEntry {
     pub staging: String,
     /// Expected source object.
     pub identity: BatchIdentity,
-    /// Expected common directory.
+    /// Expected source directory.
     pub parent: BatchIdentity,
+    /// Only cross-directory moves carry this field. Legacy rows stay local to one parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_parent: Option<Box<BatchIdentity>>,
 }
 impl PersistedEntry {
     pub(crate) fn valid(&self, op: OpId, index: u64) -> bool {
@@ -76,22 +79,35 @@ impl PersistedEntry {
             return false;
         };
         entry.source != entry.target
-            && parent_key(&entry.source).ok() == parent_key(&entry.target).ok()
+            && match &self.target_parent {
+                None => parent_key(&entry.source).ok() == parent_key(&entry.target).ok(),
+                Some(parent) => {
+                    entry.valid_move()
+                        && parent.object.birth.is_some_and(|(_, n)| n < 1_000_000_000)
+                },
+            }
             && stage(&entry.source, op, index).is_ok_and(|uri| uri.to_string() == self.staging)
             && [self.identity.object, self.parent.object]
                 .iter()
                 .all(|id| id.birth.is_none_or(|(_, n)| n < 1_000_000_000))
     }
-    fn entry(&self) -> Result<BatchRenameEntry, VfsError> {
+    fn entry(&self) -> Result<Pair, VfsError> {
         let parse = |s: &str| Uri::parse(s).map_err(|e| VfsError::InvalidInput(e.to_string()));
-        Ok(BatchRenameEntry {
-            source: parse(&self.source)?,
-            target: parse(&self.target)?,
-            expected_source: self.identity.local(),
-            expected_parent: self.parent.local(),
+        Ok(Pair {
+            other: self.target_parent.as_ref().map(|p| p.local()),
+            row: BatchRenameEntry {
+                source: parse(&self.source)?,
+                target: parse(&self.target)?,
+                expected_source: self.identity.local(),
+                expected_parent: self.parent.local(),
+            },
         })
     }
 }
+#[path = "group_move.rs"]
+mod group_move;
+use group_move::Pair;
+
 fn stage(source: &Uri, op: OpId, index: u64) -> Result<Uri, VfsError> {
     let parent =
         Uri::parse(&parent_key(source)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
@@ -109,7 +125,13 @@ impl OperationEngine {
         entries: Vec<BatchRenameEntry>,
         context: OpContext,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(Some(entries), None, context, None).await
+        self.admit_batch(
+            Some(entries.into_iter().map(|row| Pair { row, other: None }).collect()),
+            None,
+            context,
+            None,
+        )
+        .await
     }
     /// Undo a committed group, refusing replaced objects and repeated Undo.
     pub async fn undo_batch(
@@ -117,7 +139,7 @@ impl OperationEngine {
         op: OpId,
         context: OpContext,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(None, Some(op), context, None).await
+        self.admit_batch(None, Some((op, false)), context, None).await
     }
     /// Redo a committed inverse group, refusing a replaced identity or repeated redo.
     pub async fn redo_batch(
@@ -125,7 +147,7 @@ impl OperationEngine {
         op: OpId,
         context: OpContext,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(None, Some(op), context, None).await
+        self.admit_batch(None, Some((op, true)), context, None).await
     }
     /// Same as redo_batch with progress observation.
     pub async fn redo_batch_observed(
@@ -134,7 +156,7 @@ impl OperationEngine {
         context: OpContext,
         progress: tokio::sync::watch::Sender<BatchProgress>,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(None, Some(op), context, Some(progress)).await
+        self.admit_batch(None, Some((op, true)), context, Some(progress)).await
     }
     /// Report finished namespace steps and total steps. A rollback starts
     /// a separate count. Only the returned receipt means a durable commit.
@@ -144,12 +166,12 @@ impl OperationEngine {
         context: OpContext,
         progress: tokio::sync::watch::Sender<BatchProgress>,
     ) -> Result<BatchRenameReceipt, OperationError> {
-        self.admit_batch(None, Some(op), context, Some(progress)).await
+        self.admit_batch(None, Some((op, false)), context, Some(progress)).await
     }
     async fn admit_batch(
         &self,
-        entries: Option<Vec<BatchRenameEntry>>,
-        undo: Option<OpId>,
+        entries: Option<Vec<Pair>>,
+        undo: Option<(OpId, bool)>,
         context: OpContext,
         progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
     ) -> Result<BatchRenameReceipt, OperationError> {
@@ -190,17 +212,25 @@ impl OperationEngine {
     }
     async fn run_batch(
         &self,
-        supplied: Option<Vec<BatchRenameEntry>>,
-        undo: Option<OpId>,
+        supplied: Option<Vec<Pair>>,
+        undo: Option<(OpId, bool)>,
         context: OpContext,
         progress: Option<tokio::sync::watch::Sender<BatchProgress>>,
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.ready()?;
+        let direction = undo;
+        let undo = direction.map(|pair| pair.0);
         let entries = if let Some(entries) = supplied {
             entries
         } else {
-            let original = undo.ok_or_else(|| invalid("missing undo operation"))?;
+            let (original, redo) = direction.ok_or_else(|| invalid("missing undo operation"))?;
             self.journal(move |journal| {
+                if journal.is_move_group(original)
+                    && (if redo { journal.last_redo()? } else { journal.last_batch()? })
+                        != Some(original)
+                {
+                    return Err(invalid("move group is no longer at the journal head"));
+                }
                 if !journal.batch_available(original)? {
                     return Err(invalid("batch undo already used or unavailable"));
                 }
@@ -208,7 +238,7 @@ impl OperationEngine {
                 for event in journal.events().iter().filter(|e| e.op == original) {
                     if let EventKind::BatchPlan { entry, .. } = &event.kind {
                         let mut inverse = entry.entry()?;
-                        std::mem::swap(&mut inverse.source, &mut inverse.target);
+                        inverse.reverse();
                         entries.push(inverse);
                     }
                 }
@@ -240,11 +270,18 @@ impl OperationEngine {
         let mut targets = BTreeSet::new();
         for entry in &entries {
             if entry.source == entry.target
-                || parent_key(&entry.source)? != parent_key(&entry.target)?
+                || (if entry.other.is_some() {
+                    !entry.valid_move()
+                } else {
+                    parent_key(&entry.source)? != parent_key(&entry.target)?
+                })
                 || !sources.insert(entry.source.to_string())
                 || !targets.insert(entry.target.to_string())
             {
                 return Err(invalid("unchanged, duplicate, or cross-parent batch pair"));
+            }
+            if let Some(expected) = entry.other {
+                self.preflight_move(entry, expected, &raw_sources, &context).await?;
             }
             self.batch_observe(&entry.source, entry.expected_source, &context).await?;
             let parent =
@@ -265,6 +302,7 @@ impl OperationEngine {
                     staging: stage(&entry.source, op, i as u64)?.to_string(),
                     identity: entry.expected_source.into(),
                     parent: entry.expected_parent.into(),
+                    target_parent: entry.other.map(|id| Box::new(id.into())),
                 })
             })
             .collect::<Result<_, VfsError>>()?;
@@ -421,28 +459,30 @@ impl OperationEngine {
         {
             return Err(self.uncertain(op, e.to_string()));
         }
-        Ok(BatchRenameReceipt { op, entries })
+        Ok(BatchRenameReceipt { op, entries: entries.into_iter().map(|pair| pair.row).collect() })
     }
     async fn batch_sync_parents(
         &self,
-        entries: &[BatchRenameEntry],
+        entries: &[Pair],
         context: &OpContext,
     ) -> Result<(), VfsError> {
         let mut synced = BTreeSet::new();
         for entry in entries {
-            let parent = parent_key(&entry.source)?;
-            if !synced.insert(parent.clone()) {
-                continue;
+            for (child, expected) in entry.parents() {
+                let parent = parent_key(child)?;
+                if !synced.insert(parent.clone()) {
+                    continue;
+                }
+                let uri = Uri::parse(&parent).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                self.0.backend.sync_directory(&uri, expected, context.child()).await?;
             }
-            let uri = Uri::parse(&parent).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-            self.0.backend.sync_directory(&uri, entry.expected_parent, context.child()).await?;
         }
         Ok(())
     }
     async fn batch_verify_namespace(
         &self,
         op: OpId,
-        entries: &[BatchRenameEntry],
+        entries: &[Pair],
         committed: bool,
         context: &OpContext,
     ) -> Result<(), VfsError> {
@@ -453,9 +493,11 @@ impl OperationEngine {
                 context,
             )
             .await?;
-            let parent = Uri::parse(&parent_key(&entry.source)?)
-                .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-            self.batch_observe(&parent, entry.expected_parent, context).await?;
+            for (child, expected) in entry.parents() {
+                let parent = Uri::parse(&parent_key(child)?)
+                    .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                self.batch_observe(&parent, expected, context).await?;
+            }
             let staging = stage(&entry.source, op, index as u64)?;
             match self
                 .0
@@ -493,14 +535,12 @@ impl OperationEngine {
         &self,
         from: &Uri,
         to: &Uri,
-        entry: &BatchRenameEntry,
+        entry: &Pair,
         context: &OpContext,
     ) -> Result<(), VfsError> {
         let mut checked = context.child();
-        checked.destination_guard = Some((
-            Uri::parse(&parent_key(to)?).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
-            entry.expected_parent,
-        ));
+        checked.rename_source_guard = Some(entry.guard(from)?);
+        checked.destination_guard = Some(entry.guard(to)?);
         self.0
             .backend
             .rename(

@@ -510,6 +510,29 @@ impl qobject::FolderModel {
             let mut review_op = None;
             let count = targets.len();
             let mut receipt = String::new();
+            if count > 1 {
+                let mut cx=OpContext::new(DirGeneration(generation));
+                cx.cancellation=cancellation.child_token();
+                let inputs=targets.iter().map(|(uri,_,id)|(uri.clone(),*id)).collect::<Vec<_>>();
+                let group=async {
+                    crate::operations::engine().await?.try_move_group(&inputs,&destination_uri,cx).await
+                }.await;
+                match group {
+                    Ok(Some(batch)) => {
+                        done=i32::try_from(batch.entries.len()).unwrap_or(i32::MAX);
+                        processed=done;
+                        receipt=batch.op.to_string();
+                        targets.clear();
+                    }
+                    Ok(None) => {}
+                    Err(error) => {
+                        source_may_have_changed=true;
+                        processed=i32::try_from(count).unwrap_or(i32::MAX);
+                        failures.push(message(codes::BATCH_RENAME_FAILED,&[&error.to_string()]).to_string());
+                        targets.clear();
+                    }
+                }
+            }
             for (source, target, expected) in targets {
                 if cancellation.is_cancelled() {
                     failures.push(message(codes::OPERATION_CANCELLED, &[]).to_string());
