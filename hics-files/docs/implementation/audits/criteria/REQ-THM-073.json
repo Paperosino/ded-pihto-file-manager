@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-073",
   "spec": "| REQ-THM-073 | Превью MUST NOT загружать файл целиком: видео/аудио — через `MediaPlayer`, текст — через `mmap`. | MUST | Тест с файлом 4 ГиБ: RSS не растёт на 4 ГиБ. |",
-  "build": "2b8396d77838997ae7aaa83c0681bde96fa2f9a0",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "b7aec289 (media QA + QuickView cache-miss fallback; lead QA 32 PASS, 0 FAIL/GAP; gui QUICKVIEW in acceptance)",
+  "review": "Audit-thumb-08 baseline required MediaPlayer runtime evidence and 4 GiB RSS; added qa/thumbnail-media 32 PASS and QuickView cache-miss fallback. Residual: offscreen/software, synthetic input, external mimeapps fixture; text 4GiB separately covered by preview-raster.",
   "criteria": [
     {
       "condition": "Разреженный текстовый файл 4 ГиБ",
@@ -18,9 +18,18 @@
       "check": "script:preview-raster + gui:QUICKVIEW"
     },
     {
-      "condition": "Остаются mmap для текста и MediaPlayer для видео и аудио с измерением памяти приложения.",
-      "verdict": "NOT RUN",
-      "reason": "Остаются mmap для текста и MediaPlayer для видео и аудио с измерением памяти приложения."
+      "condition": "MediaPlayer для аудио/видео и mmap для текста; 4 ГиБ медиа не загружается целиком, RSS приложения ограничен",
+      "verdict": "PASS",
+      "route": "QuickView → cachedPreview (cache miss/inspectPlayback) → MediaPlayer/VideoOutput; helper text mmap",
+      "check": "qa/thumbnail-media --binary <app>; script:preview-raster; acceptance --requirements REQ-THM-073",
+      "expected": "video/audio route through MediaPlayer, VideoOutput only for video, no preview helper exec, InvalidMedia/open-external, cleanup; 4 GiB sparse RSS peak <=1.5 GiB; text mmap 4 GiB helper RSS <=32 MiB",
+      "observed": "PASS: thumbnail-media 32 PASS, 0 FAIL/GAP (1 id); preview-raster 4GiB text PASS; QuickView cache-miss fix verified in runtime QA",
+      "probes": [
+        "script:thumbnail-media",
+        "script:preview-raster",
+        "gui:QUICKVIEW"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Прежнее условие “Остаются mmap для текста и MediaPlayer…” сохранено; его NOT RUN заменено на PASS после реального MediaPlayer/4 GiB runtime QA. Первое условие о 4 GiB тексте и mmap сохранено без изменения смысла. Новое условие проверяет MediaPlayer для видео/аудио, отсутствие helper-exec, InvalidMedia/Open externally, очистку и RSS. Основание: docs/spec/10-thumbnails-and-preview.md:1454 и 1442-1445."
 }

@@ -25720,19 +25720,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1454,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/preview.rs",
-        "crates/hics-fm-qt/cpp/preview_decode.cpp",
-        "scripts/test-preview-raster.py",
-        "docs/implementation/PREVIEW_LIMITS.md"
+        "docs/implementation/audits/criteria/REQ-THM-073.json",
+        "qml/Hics/Files/QuickView.qml; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/cpp/preview_decode.cpp; qa/thumbnail-media/acceptance.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-073.json",
-        "script:preview-raster",
-        "gui:QUICKVIEW"
-      ],
-      "remaining": "Остаются mmap для текста и MediaPlayer для видео и аудио с измерением памяти приложения."
+        "docs/implementation/acceptance/REQ-THM-073.json"
+      ]
     },
     {
       "id": "REQ-THM-074",
