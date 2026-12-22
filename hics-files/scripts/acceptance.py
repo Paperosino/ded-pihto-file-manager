@@ -678,6 +678,12 @@ def reviewed_frames(folder,cases):
                 and r["opacity"]>=.98 and min(r["visible"][2:])>0
                 and r.get("surface") and r["surface"][2:]==[320,320] for r in read(p))]
             require(files, "HOVER_PREVIEW: no visible cache-miss card")
+        if case == "CONFLICT_DECISIONS":
+            require("PASS individual conflict pointer decision and keyboard reset" in (scene/"probe.log").read_text(),
+                    "missing individual decision and reset")
+            files = [p for p in files if any(r.get("pairDecision") and r["enabled"]
+                     and r["opacity"] >= .98 and min(r["visible"][2:]) > 0 for r in read(p))]
+            require(files, "conflict decision unavailable in rendered comparison")
         if case in ("HARDLINK", "LINK_DIRECTORY", "LINK_VOLUME"):
             expected = case == "HARDLINK"
             files = [p for p in files if any(r.get("hardlinkAction") and r["enabled"] == expected

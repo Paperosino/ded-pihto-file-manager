@@ -116,6 +116,19 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>Reset individual decisions (%1)</source>
+            <extracomment>%1 is the count of selected exceptions to the batch conflict policy.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšéţ íńđíṽíđúáĺ đéĉíšíóńš (%1)··········</translation>
+        </message>
+        <message>
+            <source>Keep both for this conflict</source>
+            <translation>Ĥíĉš Fíĺéš: Ķééṕ ƀóţĥ ƒóŕ ţĥíš ĉóńƒĺíĉţ·········</translation>
+        </message>
+        <message>
+            <source>Skip this conflict</source>
+            <translation>Ĥíĉš Fíĺéš: Šķíṕ ţĥíš ĉóńƒĺíĉţ······</translation>
+        </message>
+        <message>
             <source>Processed %1 · Links created %2 · Errors %3 · Warnings %4</source>
             <extracomment>%1 processed, %2 linked, %3 errors, %4 warnings.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ṕŕóĉéššéđ %1 · Ĺíńķš ĉŕéáţéđ %2 · Éŕŕóŕš %3 · Ŵáŕńíńĝš %4···················</translation>

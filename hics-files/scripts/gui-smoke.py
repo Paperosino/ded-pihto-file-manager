@@ -1615,7 +1615,7 @@ argv=[{literal="60"}]
             for event in begins:
                 expect_equal(event["copy"]["reflink"], args.copy_reflink == "true", case=event["op"])
             (copy_target / "file2.txt").write_bytes(b"edited")
-            expect_equal((home / "file2.txt").read_bytes(), b"second file", case=args.output.name)
+            expect_equal((home / "file2.txt").read_bytes(), image_fixture if conflict_images else b"second file", case=args.output.name)
             print("PASS copy policy", args.copy_reflink, "records", len(begins))
         print("PASS: actual copy files, source/conflict preservation and durable copy terminals")
     if refresh_probe and os.environ.get("HICS_FM_SMOKE_SORT_ANCHOR") == "1":

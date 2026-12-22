@@ -59,7 +59,16 @@ Dialog {
     }
     property bool linkMode: false
     property bool waitingForScan: false
-    readonly property bool defaultSkip: conflictsLeft > 0 && !keepBoth.checked && report.phase === 0
+    property var exceptions: []
+    readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length ? conflicts[pairIndex] : -1
+    readonly property bool pairKeepBoth: keepBoth.checked !== exceptions.includes(currentSource)
+    readonly property bool defaultSkip: conflictsLeft > 0 && report.phase === 0
+        && conflicts.every(index => keepBoth.checked === exceptions.includes(index))
+    function togglePair() {
+        const index = currentSource
+        if (index < 0 || !choosingTarget) return
+        exceptions = exceptions.includes(index) ? exceptions.filter(i => i !== index) : exceptions.concat([index])
+    }
     function submit() {
         waitingForScan = false
         cancelling = false
@@ -78,7 +87,7 @@ Dialog {
         if (!job.busy && !destination.creatingDirectory) {
             frozenUri = locked ? initialTarget : ""
             frozenTarget = ""; linkMode = false; waitingForScan = false
-            creatingTarget = false; keepBoth.checked = false; destination.clearCreationError()
+            exceptions = []; creatingTarget = false; keepBoth.checked = false; destination.clearCreationError()
             job.reset(); cancelling = false; sourcesJson = sources
             pathEdited = false; path.text = initialTarget
             if (!locked) destination.openDirectory(initialTarget)
@@ -132,7 +141,7 @@ Dialog {
         if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text, canBrowse && report.phase === 0)
     }
     onVisibleChanged: Qt.callLater(refreshConflicts)
-    onSourcesJsonChanged: Qt.callLater(refreshConflicts)
+    onSourcesJsonChanged: { exceptions = []; Qt.callLater(refreshConflicts) }
     property bool minimized: false
     onAboutToHide: { if (movePending) { movePending = false; moveDecision(false) } waitingForScan = false; copyPathPaste.invalidateScope(); copyTargetNamePaste.invalidateScope(); minimized = job.busy }
     onAboutToShow: minimized = false
@@ -145,6 +154,7 @@ Dialog {
     CopyJob {
         id: job
         objectName: "copyJob"
+        conflictExceptions: JSON.stringify(dialog.exceptions)
         onDirectoryChanged: directory => dialog.directoryChanged(directory)
         onEntriesPublished: (directory, sources) => dialog.entriesPublished(directory, sources)
         onBusyChanged: if (!busy && dialog.visible) Qt.callLater(dialog.refreshConflicts)
@@ -236,6 +246,13 @@ Dialog {
                     color: Theme.mOnSurfaceVariant
                     wrapMode: Text.Wrap
                 }
+                ToolbarButton {
+                    objectName: "copyPairDecision"
+                    visible: dialog.currentSource >= 0 && !!dialog.pair
+                    symbol: dialog.pairKeepBoth ? "check" : "content_copy"
+                    text: dialog.pairKeepBoth ? qsTr("Skip this conflict") : qsTr("Keep both for this conflict")
+                    onClicked: dialog.togglePair()
+                }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: width < 500 ? 1 : 2
@@ -309,7 +326,7 @@ Dialog {
                     objectName: "copyComparisonOutcome"
                     Layout.fillWidth: true
                     visible: !!dialog.pair
-                    text: !keepBoth.checked ? qsTr("The existing item will stay unchanged. This copy will be skipped.")
+                    text: !dialog.pairKeepBoth ? qsTr("The existing item will stay unchanged. This copy will be skipped.")
                         //: %1 is the proposed filename, including its extension.
                         : dialog.pair && dialog.pair.candidate ? qsTr("Suggested name: %1").arg(Format.displayName(dialog.pair.candidate))
                         : qsTr("A free name will be checked when copying.")
@@ -334,7 +351,7 @@ Dialog {
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
                     Accessible.name: qsTr("Destination folder")
-                    onTextChanged: Qt.callLater(dialog.refreshConflicts)
+                    onTextChanged: { dialog.exceptions = []; Qt.callLater(dialog.refreshConflicts) }
                     onTextEdited: dialog.pathEdited = true
                     background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: path.activeFocus ? Theme.focusStrokeWidth : 1; border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline }
                     onAccepted: if (!inputMethodComposing) { dialog.pathEdited = false; destination.openDirectory(text) }
@@ -356,6 +373,7 @@ Dialog {
                 }
                 ToolbarButton {
                     id: keepBoth
+                    onCheckedChanged: dialog.exceptions = []
                     objectName: "copyKeepBoth"
                     text: qsTr("Keep both for all conflicts")
                     symbol: checked ? "check" : ""
@@ -364,6 +382,14 @@ Dialog {
                     visible: !dialog.report.hardlinks && !dialog.movePending && dialog.report.phase !== 6
                     Accessible.description: qsTr("When names collide, add a number before the extension for every file in this job. Existing files are not modified.")
                 }
+            }
+            ToolbarButton {
+                objectName: "copyClearDecisions"
+                visible: dialog.exceptions.length > 0 && dialog.canBrowse
+                symbol: "undo"
+                //: %1 is the count of selected exceptions to the batch conflict policy.
+                text: qsTr("Reset individual decisions (%1)").arg(Format.number(dialog.exceptions.length))
+                onClicked: dialog.exceptions = []
             }
             ColumnLayout {
                 Layout.fillWidth: true

@@ -21,6 +21,7 @@ CASES.update({name: [] for name in DROP_CASES})
 NAV_CASES = {key: str(i) for i, key in enumerate(
     ("SPRING_DROP", "SPRING_ESCAPE", "TAB_COMMANDS", "TAB_DRAG", "TAB_JUMPS", "SPRING_DEFAULT"), 1)}
 CASES.update({name: ["NAVIGATION"] for name in NAV_CASES})
+CASES.update(CONFLICT_DECISIONS=["COPY_JOB","COPY_RENAME"])
 CASES.update(HARDLINK=["HARDLINK"], LINK_DIRECTORY=["HARDLINK","LINK_DIRECTORY"], LINK_VOLUME=["HARDLINK","LINK_VOLUME"])
 CASES.update(RECENT=[], PARTIAL_USAGE=["PROPERTIES","PARTIAL_USAGE"],QUICKVIEW_NARROW=["QUICKVIEW","NARROW"], KEYBOARD=["KEYBOARD"], KEYBOARD_NARROW=["KEYBOARD","NARROW"], DISPLAY_LIGHT=["SORT"], DISPLAY_DARK=["SORT"], PASTE_CONFLICT=[], MENU_CONTEXT=[], HOVER_ACTIONS=[], HOVER_PREVIEW=[], FILE_MANAGER=[], FILE_MANAGER_NARROW=["NARROW"], NO_BUS=["VIEWS"], HANDLER_FALLBACK=["ACTIVATE","NARROW"], HANDLER_ACTION=["ACTIVATE"], HANDLER_NATIVE=["ACTIVATE"], HANDLER_PREVIEW=["ACTIVATE"], HANDLERS=["ACTIVATE"], EXTENSIONS=["PROPERTIES"], OWNER=["COPY_JOB","COPY_REPORT","COPY_OWNER"], NARROW=["NAV", "NARROW"], COPY=["COPY_JOB"], REPORT=["COPY_JOB", "COPY_RENAME",
              "COPY_REPORT", "REPORT_PAGES"], RECOVERY=["RECOVERY_NAV"], ACL=["PROPERTIES", "ACL", "ACL_EDIT"],
@@ -85,6 +86,8 @@ def main():
         env.update({"HICS_FM_SMOKE_"+flag: "1" for flag in CASES[name]})
         if name in ("HARDLINK","LINK_DIRECTORY","LINK_VOLUME"):
             env["HICS_FM_REDUCED_MOTION"] = "1"
+        if name == "CONFLICT_DECISIONS":
+            env.update(HICS_FM_TEST_CONFLICTS="1", HICS_FM_CONFLICT_IMAGES="1", HICS_FM_REDUCED_MOTION="1")
         if name == "LINK_VOLUME":
             env["HICS_FM_TEST_SECOND_FS"] = os.environ["HICS_FM_TEST_SECOND_FS"]
         if name == "ARCHIVE_FOLDER":
@@ -113,7 +116,7 @@ def main():
             env.update(HICS_FM_TEST_ACTIONS="1", HICS_FM_REDUCED_MOTION="1")
         probe = "gui-smoke.py"
         extra = ["--output", case / "final.png", "--cli-binary", cli]
-        if name in ("COPY", "REPORT"):
+        if name in ("COPY", "REPORT", "CONFLICT_DECISIONS"):
             extra.extend(["--copy-reflink", "false"])
         if name == "RECOVERY":
             extra.extend(["--journal-fixture", "pending"])

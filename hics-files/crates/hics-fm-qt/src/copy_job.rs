@@ -12,6 +12,7 @@ mod qobject {
         #[qproperty(QString, conflict_detail, cxx_name = "conflictDetail")]
         #[qproperty(QString, hardlink_scanned, cxx_name = "hardlinkScanned")]
         #[qproperty(bool, hardlink_ready, cxx_name = "hardlinkReady")]
+        #[qproperty(QString, conflict_exceptions, cxx_name = "conflictExceptions")]
         #[qproperty(QString, conflict_rows, cxx_name = "conflictRows")]
         #[qproperty(bool, busy)]
         #[qproperty(QString, snapshot)]
@@ -134,7 +135,8 @@ use tokio_util::sync::CancellationToken;
 #[derive(Default)]
 pub struct CopyJobRust {
     // Exact request that produced a warning, consumed by the next start only.
-    space_prompt: Option<(String, String, bool, bool)>,
+    space_prompt: Option<SpacePrompt>,
+    conflict_exceptions: QString,
     hardlink_ready: bool,
     hardlink_scanned: QString,
     link_request: Option<(String, String, Uri, hics_fm_vfs::LocalIdentity)>,
@@ -539,16 +541,21 @@ impl qobject::CopyJob {
         let sources = sources.to_string();
         let target = target.to_string();
         let mut context = OpContext::new(DirGeneration(serial));
-        let confirmed = self.as_mut().rust_mut().space_prompt.take().filter(
-            |(old_sources, old_target, old_keep, _)| {
-                allow_low_space
-                    && old_sources == &sources
-                    && old_target == &target
-                    && *old_keep == keep_both
-            },
-        );
+        let exceptions = self.conflict_exceptions().to_string();
+        let Some(policy) = ConflictPolicy::decode(keep_both, &exceptions) else {
+            let error = Report::failure(crate::model::message("job_changed", &[]).to_string());
+            self.as_mut().set_snapshot(QString::from(&error.encode(true)));
+            return;
+        };
+        let confirmed = self.as_mut().rust_mut().space_prompt.take().filter(|prompt| {
+            allow_low_space
+                && prompt.sources == sources
+                && prompt.target == target
+                && prompt.policy == policy
+                && prompt.mode == links
+        });
         let allow_low_space = confirmed.is_some();
-        context.direct_copy_confirmed = confirmed.is_some_and(|(_, _, _, short)| short);
+        context.direct_copy_confirmed = confirmed.is_some_and(|p| p.short);
         context.destination_guard = guard;
         let pause = Arc::new(CopyPause::default());
         context.copy_pause = Some(pause.clone());
@@ -634,6 +641,7 @@ impl qobject::CopyJob {
                                     BatchOptions {
                                         allow_low_space,
                                         keep_both,
+                                        exceptions: policy.exceptions.clone(),
                                         hardlinks: links == LinkMode::Hard,
                                     },
                                     &mut progress,
@@ -649,6 +657,7 @@ impl qobject::CopyJob {
                                     BatchOptions {
                                         allow_low_space,
                                         keep_both,
+                                        exceptions: policy.exceptions.clone(),
                                         hardlinks: links == LinkMode::Hard,
                                     },
                                     &mut progress,
@@ -715,8 +724,12 @@ impl qobject::CopyJob {
             let undo_op = report.undo_op;
             let snapshot = report.encode(true);
             let summary = report.encode(false);
-            let prompt = (report.phase == 6).then(|| {
-                (sources, target.clone(), keep_both, report.space_warning_kind == "short")
+            let prompt = (report.phase == 6).then(|| SpacePrompt {
+                sources,
+                target: target.clone(),
+                policy,
+                mode: links,
+                short: report.space_warning_kind == "short",
             });
             let archive = if report.phase == 6 {
                 None
@@ -1058,8 +1071,38 @@ enum LinkMode {
     Symbolic,
     Hard,
 }
-#[derive(Clone, Copy, Default)]
+struct SpacePrompt {
+    sources: String,
+    target: String,
+    policy: ConflictPolicy,
+    mode: LinkMode,
+    short: bool,
+}
+
+#[derive(PartialEq, Eq)]
+struct ConflictPolicy {
+    keep_both: bool,
+    exceptions: std::collections::BTreeSet<usize>,
+}
+impl ConflictPolicy {
+    fn decode(keep_both: bool, encoded: &str) -> Option<Self> {
+        if encoded.len() > 65536 {
+            return None;
+        }
+        let exceptions: std::collections::BTreeSet<usize> = if encoded.is_empty() {
+            Default::default()
+        } else {
+            serde_json::from_str(encoded).ok()?
+        };
+        if exceptions.last().is_some_and(|index| *index >= 10000) {
+            return None;
+        }
+        Some(Self { keep_both, exceptions })
+    }
+}
+#[derive(Clone, Default)]
 struct BatchOptions {
+    exceptions: std::collections::BTreeSet<usize>,
     hardlinks: bool,
     allow_low_space: bool,
     keep_both: bool,

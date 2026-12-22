@@ -1,7 +1,5 @@
 //! Tests for the copy job.
-//!
-//! Kept beside rather than inside `copy_job.rs` so the production file stays within the
-//! size the engineering guidelines set (REQ-ENG-008).
+//! Additional scenarios live in copy_link_tests.rs and copy_decision_tests.rs.
 use super::*;
 use std::{
     error::Error,
@@ -1497,3 +1495,6 @@ fn aggregate_eta_counts_partial_sparse_files_without_claiming_commit() {
 
 #[path = "copy_link_tests.rs"]
 mod links;
+
+#[path = "copy_decision_tests.rs"]
+mod decisions;

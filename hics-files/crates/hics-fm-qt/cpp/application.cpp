@@ -7443,6 +7443,12 @@ void SmokeProbe::check() {
                         return;
                     }
                 }
+                auto* decision=root->findChild<QQuickItem*>("copyPairDecision");
+                if(!decision || !decision->isVisible() || !click(decision)
+                   || !dialog->property("pairKeepBoth").toBool()
+                   || job->property("conflictExceptions").toString()=="[]") {
+                    qWarning()<<"individual conflict decision was not applied";finishSmoke(255);return;
+                }
                 comparisonStage = 2;
                 m_copyJobGrab = window->contentItem()->grabToImage();
                 if (!m_copyJobGrab) { finishSmoke(255); return; }
@@ -7457,6 +7463,18 @@ void SmokeProbe::check() {
             if (comparisonStage == 2) return;
             if (comparisonStage == 3) {
                 if (!action) { finishSmoke(255); return; }
+                auto* decision=root->findChild<QQuickItem*>("copyPairDecision");
+                if(!decision){finishSmoke(255);return;}
+                decision->forceActiveFocus();
+                QKeyEvent undoPress(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);
+                QKeyEvent undoRelease(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);
+                QCoreApplication::sendEvent(window,&undoPress);
+                QCoreApplication::sendEvent(window,&undoRelease);
+                if(dialog->property("pairKeepBoth").toBool()
+                    || job->property("conflictExceptions").toString()!="[]") {
+                    qWarning()<<"individual conflict decision not reverted";finishSmoke(255);return;
+                }
+                qInfo()<<"PASS individual conflict pointer decision and keyboard reset";
                 action->forceActiveFocus();
                 QKeyEvent press(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);
                 QKeyEvent release(QEvent::KeyRelease,Qt::Key_Space,Qt::NoModifier);

@@ -297,7 +297,34 @@ def plan(key, matrix, paths, strict=True):
         "REQ-OPS-027": (
             "rust:hics-fm-qt:copy_job::tests::space_confirmation_precedes_mutations_and_read_only_cannot_be_overridden",
         ),
+        "REQ-OPS-100": (
+            "gui:CONFLICT_DECISIONS",
+            "rust:hics-fm-qt:copy_job::conflicts::tests::comparison_previews_without_mutations_and_preserves_links",
+        ),
+        "REQ-OPS-101": (
+            "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+            "gui:CONFLICT_DECISIONS",
+        ),
+        "REQ-OPS-102": (
+            "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+            "gui:CONFLICT_DECISIONS",
+        ),
+        "REQ-OPS-103": (
+            "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        ),
+        "REQ-OPS-104": (
+            "gui:CONFLICT_DECISIONS",
+            "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both",
+        ),
+        "REQ-SEL-972": (
+            "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+            "gui:CONFLICT_DECISIONS",
+        ),
         "REQ-OPS-135": (
+            "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+            "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+            "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both",
+            "gui:CONFLICT_DECISIONS",
             "rust:hics-fm-qt:copy_job::tests::keep_both_preserves_raw_names_and_occupied_symlink_and_directory",
             "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
         ),

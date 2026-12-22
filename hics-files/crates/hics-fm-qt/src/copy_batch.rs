@@ -410,6 +410,8 @@ pub(super) async fn run_batch(
     let mut recent = std::collections::VecDeque::new();
     let mut rest = preflight.into_iter();
     for (index, captured) in sources.iter().enumerate() {
+        // Decisions are keyed by original source index, never by position in a filtered list.
+        let keep_both = batch.keep_both ^ batch.exceptions.contains(&index);
         let Some(metadata) = rest.next() else {
             report.phase = 5;
             report.error = copy_text("copy_source_identity", &[]);
@@ -570,14 +572,15 @@ pub(super) async fn run_batch(
                             source.clone(),
                             destination.clone(),
                             NamedCopy::Hardlink(id, target_identity),
-                            ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                            ConflictNaming { keep_both, max_name_bytes },
                             copy_context,
                         )
                         .await
                         .map_err(|f| f.error)?,
                     );
                 }
-                if !batch.keep_both
+                if !keep_both
+                    && batch.exceptions.is_empty()
                     && !batch.allow_low_space
                     && sibling.is_none()
                     && index >= next_dispatch
@@ -616,7 +619,7 @@ pub(super) async fn run_batch(
                         plan,
                         destination.clone(),
                         options,
-                        ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                        ConflictNaming { keep_both, max_name_bytes },
                         copy_context,
                     )
                     .await
@@ -659,7 +662,7 @@ pub(super) async fn run_batch(
                             first,
                             destination.clone(),
                             NamedCopy::Hardlink(id, target_identity),
-                            ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                            ConflictNaming { keep_both, max_name_bytes },
                             copy_context,
                         )
                         .await
@@ -674,7 +677,7 @@ pub(super) async fn run_batch(
                         source.clone(),
                         destination.clone(),
                         symlink_options,
-                        ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                        ConflictNaming { keep_both, max_name_bytes },
                         copy_context,
                     )
                     .await
@@ -685,7 +688,7 @@ pub(super) async fn run_batch(
                         source.clone(),
                         destination.clone(),
                         options,
-                        ConflictNaming { keep_both: batch.keep_both, max_name_bytes },
+                        ConflictNaming { keep_both, max_name_bytes },
                         copy_context,
                     )
                     .await
@@ -854,7 +857,7 @@ pub(super) async fn run_batch(
                 }
                 report.failed += 1;
                 // Keep v1 failed (all unsuccessful items) for existing report readers.
-                let skipped = !batch.keep_both
+                let skipped = !keep_both
                     && tree_receipts.is_empty()
                     && matches!(&error, OperationError::Backend(VfsError::Io { source, .. })
                         if source.kind() == std::io::ErrorKind::AlreadyExists);
