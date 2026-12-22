@@ -7566,18 +7566,16 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 123,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
-        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
-        "docs/implementation/FOLDER_SESSION.md"
+        "qml/Hics/Files/BatchUndoBar.qml",
+        "crates/hics-fm-qt/cpp/smoke_manager.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-081.json",
-        "script:completion",
-        "gui:COPY"
-      ],
-      "remaining": "Распространить действия на другие обратимые операции. Подтвердить длинный сценарий прогресса на 1024 файлах."
+        "docs/implementation/acceptance/REQ-INT-081.json"
+      ]
     },
     {
       "id": "REQ-INT-082",
