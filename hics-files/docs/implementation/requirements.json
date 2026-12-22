@@ -1148,7 +1148,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json"
       ],
-      "remaining": "audit-thumb-33 fail: early preliminary SFTP listing double-advances remote queue; queued address inherits previous loginName; broad criterion protocol lacks runtime device/cloud/queue tests. Cloud scheme casing and bracket host validation were fixed after that audit."
+      "remaining": "Исправлены preliminary-listing queue, auth carryover, failure scoping, cloud casing и bracket/admission validation. Нужны новый независимый аудит на точном SHA и runtime-доказательства broad-критерия (device/cloud/queue); протокол снят после audit-thumb-33."
     },
     {
       "id": "REQ-API-042",
