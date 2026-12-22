@@ -110,6 +110,15 @@ def audit_script(stage,text):
                 and 0 < sample["peak_sample_kib"] <= sample["warm_kib"] + 20480
                 and 0 < sample["final_kib"] <= sample["warm_kib"] + 20480,
                 "grid warm RSS or cache coverage")
+    elif stage=="script:thumbnail-render-space":
+        rows=text.splitlines()
+        require(len(rows)==4 and rows[0].startswith("PASS REQ-THM-071 space-measurement-complete:")
+                and rows[1].startswith("PASS REQ-THM-071 space-to-first-image-frame-60ms:")
+                and rows[2].startswith("PASS REQ-THM-071 cached-color-reaches-settled-frame:")
+                and rows[-1]=="SUMMARY thumbnail-render: 3 PASS, 0 FAIL/GAP; 3 ids covered",
+                "incomplete cached preview measurement")
+        sample=re.search(r"max=([0-9.]+) ms <= 60\.000 ms",rows[1])
+        require(sample and float(sample.group(1))<=60.0,"cached preview exceeded 60 ms")
     elif stage=="script:view-budgets":
         exact_lines(text,["PASS 11 release CPU and thumbnail JSON series"])
     elif stage=="script:view-perf":
@@ -665,6 +674,9 @@ def commands(out,binary,cases,selected,base):
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
         "script:preview-textures":PY+["qa/preview-textures/acceptance.py"],
         "script:thumbnail-grid":PY+["scripts/test-thumbnail-grid.py",binary],
+        "script:thumbnail-render-space":PY+["qa/thumbnail-render/acceptance.py","--binary",binary,
+            "--work",str(out/"thumbnail-render-space/work"),
+            "--artifacts",str(out/"thumbnail-render-space/evidence"),"--mode","space"],
         "script:view-budgets":PY+["scripts/test-view-budgets.py"],
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
