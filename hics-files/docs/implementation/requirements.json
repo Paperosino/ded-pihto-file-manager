@@ -7610,15 +7610,15 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 131,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-100.json",
         "qml/Hics/Files/HicsFileManager.qml; crates/hics-fm-qt/src/thumbnail_schedule.rs; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/thumbnail_batch.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-INT-100.json",
-        "docs/implementation/acceptance/REQ-INT-100.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-INT-100.json"
+      ],
+      "remaining": "Copy pause + manual pause preservation + thumbnail/preview admission pause + search-dialog idle cancel реализованы, но: активные декодеры/фоновые задачи не останавливаются, background index не имеет собственного sleep state, journal checkpoint отправляется fire-and-forget без sleep-inhibitor/barrier до физического сна; script:suspend проверяет только QML bool + copy/checkpoint; SHA binding."
     },
     {
       "id": "REQ-INT-101",

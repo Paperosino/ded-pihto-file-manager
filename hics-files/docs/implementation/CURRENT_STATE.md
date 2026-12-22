@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (INT-100 audit correction)
+
+[INT-100](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. `script:suspend` now passes with a longer deterministic fixture, but audit-thumb-19 requires pause of all background work and a real checkpoint barrier before physical sleep; protocol removed and status returned to partial.
+
 ## Текущее состояние, 22 декабря 2026 (API-041 audit correction)
 
 [API-041](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. archive:// ShowItems и resolved desktopRows реализованы, manager_fixture проверяет selected; audit-thumb-18 fail из-за неподдержанных remote schemes (sftp) и отсутствия visual highlight frame. Протокол снят, статус partial.
