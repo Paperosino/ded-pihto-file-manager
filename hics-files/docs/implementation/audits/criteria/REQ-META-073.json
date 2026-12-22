@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
-  "build": "aedda4b2e21d76d3e5e0d7c669929fb654928d1e",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "7b2735a1 (opened xattr write; opened unit test PASS)",
+  "review": "Third criterion implemented and tested; independent audit pending protocol. Existing SQLite rate limit and inode identity preserved.",
   "criteria": [
     {
       "condition": "Частота обновления на один объект",
@@ -29,9 +29,17 @@
       "check": "gui:HANDLERS"
     },
     {
-      "condition": "Счётчик хранится в SQLite. Переносимый user.hics.opened из раздела 7 не записывается автоматически.",
-      "verdict": "NOT RUN",
-      "reason": "Счётчик хранится в SQLite. Переносимый user.hics.opened из раздела 7 не записывается автоматически."
+      "condition": "Переносимый user.hics.opened записывается автоматически из того же счётчика",
+      "verdict": "PASS",
+      "expected": "После инкремента xattr user.hics.opened содержит десятичный счётчик; проверка после записи; неподдерживаемая ФС не ломает открытие",
+      "route": "opened::record_at → SQLite count → write_portable → user.hics.opened + verify",
+      "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
+      "observed": "PASS: temp file xattr == \"1\" after first increment and follows SQLite count; hardlinks still one inode counter",
+      "probes": [
+        "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
+        "gui:HANDLERS"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Прежний NOT RUN-критерий о portable user.hics.opened сохранён по смыслу и дополнен проверкой записи xattr; первые два условия не изменены. Основание: docs/spec/08-metadata.md §7.1 и REQ-META-073."
 }
