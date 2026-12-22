@@ -124,6 +124,9 @@ Dialog {
             preview.mediaFailed(preview.mediaSource)
         }
     }
+    function isMediaUri(uri) {
+        return /[.](mp4|m4v|mov|mkv|avi|webm|mp3|ogg|oga|flac|wav|m4a|m4b|m4p|aac|f4a|f4b|3gp|3g2)$/i.test(uri)
+    }
     function showFor(name, uri, isDirectory) {
         // Stop rendering the old source before either of the new identifying fields changes.
         stopMedia()
@@ -135,10 +138,16 @@ Dialog {
         entryUri = uri
         directory = isDirectory
         if (!directory) {
-            // Publish a cached TMS/L2 thumbnail first; the full decoder starts
-            // only after the cached frame can be presented (THM-071). A cache
-            // miss starts the full preview immediately from the handler below.
-            cachedPreview.inspectCached(uri)
+            if (isMediaUri(uri)) {
+                // Audio/video must reach QtMultimedia immediately; there is no
+                // thumbnail-first path for the MediaPlayer route (THM-073).
+                preview.inspectPlayback(uri)
+            } else {
+                // Publish a cached TMS/L2 thumbnail first; the full decoder starts
+                // only after the cached frame can be presented (THM-071). A cache
+                // miss starts the full preview immediately from the handler below.
+                cachedPreview.inspectCached(uri)
+            }
         }
         if (!visible) open()
     }

@@ -3537,6 +3537,9 @@ void SmokeProbe::check() {
         }
         if(m_quickViewStage==3){
             auto* image=root->findChild<QQuickItem*>("quickViewImage");
+            if(preview->property("busy").toBool()
+               || preview->property("kind").toString().isEmpty()
+               || preview->property("requestedUri").toString().isEmpty()){tick();return;}
             if(preview->property("kind").toString()!="image"){qWarning()<<"preview image failure"<<preview->property("errorCode");finishSmoke(558);return;}
             if(!image || image->property("status").toInt()!=1){tick();return;}
             if(preview->property("requestedUri").toString()!=qEnvironmentVariable("HICS_FM_TEST_PREVIEW_IMAGE_URI")){finishSmoke(559);return;}
