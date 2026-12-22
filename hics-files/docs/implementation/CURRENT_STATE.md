@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Пакетные теги](sessions/20261222T195615Z.md) — 1550 met, 32 partial, 296 unassessed. SRC-067 частично реализован в CLI для выбранного дерева. [Команды и границы](TAG_RENAME.md).
+
 [Теги папки](sessions/20261222T193123Z.md) — SRC-101 met. 1550 met, 31 partial, 297 unassessed. Локальная панель по переносимым меткам текущей папки.
 
 [Боковая панель](sessions/20261222T190958Z.md) — SRC-101 частично. 1549 met, 32 partial, 297 unassessed. Повторно проверен вывод --places --json.

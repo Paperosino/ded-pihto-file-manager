@@ -22685,9 +22685,20 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 145,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-meta/src/rename.rs",
+        "crates/hics-fm-cli/src/meta/batch.rs",
+        "crates/hics-fm-ops/src/metadata_edit.rs",
+        "docs/implementation/TAG_RENAME.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-067.json",
+        "script:tag-rename",
+        "script:cli-history",
+        "crates/hics-fm-meta/tests/tag_rename.rs"
+      ],
+      "remaining": "Обработаны переносимые теги в выбранном дереве. Нет глобального перечня путей, переименования меток только в кэше и маршрута из панели мест."
     },
     {
       "id": "REQ-SRC-068",
