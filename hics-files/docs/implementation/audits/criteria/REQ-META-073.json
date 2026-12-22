@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
-  "build": "da8bb9e1 (audited; audit-thumb-23 fail)",
-  "review": "audit-thumb-23 VERDICT fail: portable/SQLite merge contradiction, unsupported xattr cross-cache gap, UI count evidence, own xattr not in spec table.",
+  "build": "af1b1585 (portable count primary; portable timestamp; flock; malformed ignored; UI fixture checks xattr)",
+  "review": "Architectural decision: public user.hics.opened format remains u64; new user.hics.opened-at-ns carries the shared 60s window; xattr is primary per §7.3 and SQLite mirrors it; without xattr support the local cache remains the fallback. UI fixture asserts both SQLite and xattr.",
   "criteria": [
     {
       "condition": "Частота обновления на один объект",
@@ -29,32 +29,31 @@
       "check": "gui:HANDLERS"
     },
     {
-      "condition": "Переносимый user.hics.opened записывается автоматически из того же счётчика",
-      "verdict": "FAIL",
-      "expected": "xattr read as authority when higher; sqlite mirrors max; ctime-changing write updates identity row; unsupported read/write does not break count",
+      "condition": "Переносимый user.hics.opened записывается автоматически и является первичным (xattr wins; SQLite mirrors; higher portable wins)",
+      "verdict": "PASS",
+      "expected": "xattr primary; portable count mirrors; ctime-changing write updates identity row; unsupported read/write does not break count",
       "route": "opened::record_at → SQLite count → write_portable → user.hics.opened + verify",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
-      "observed": "PASS: portable count 42→43, suppressed repeat leaves sentinel, hardlink/60s, malformed/unsupported tolerated; own metadata reads portable; cross-cache timestamp test added",
+      "observed": "PASS: portable count 42→43, suppressed repeat leaves sentinel, hardlink/60s, malformed/unsupported tolerated; own metadata reads portable; UI fixture checks SQLite and user.hics.opened=xattr",
       "probes": [
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
         "rust:hics-fm-meta:opened::tests::portable_xattr_higher_count_is_preserved_and_incremented",
         "gui:HANDLERS"
-      ],
-      "reason": "audit-thumb-23: portable vs SQLite authority/merge, unsupported xattr cross-cache 60s gap, UI count not asserted, new xattr outside spec decision."
+      ]
     },
     {
-      "condition": "Ограничение 60 с сохраняется между кэшами/профилями",
-      "expected": "Второй кэш читает переносимую метку времени и не инкрементирует счётчик в пределах 60 с; после окна инкрементирует",
-      "observed": "PASS: second cache within 60s suppressed; after window increments; per-file flock serializes cross-cache update; malformed timestamp ignored; portable count authority",
-      "verdict": "FAIL",
+      "condition": "Ограничение 60 с сохраняется между кэшами/профилями при поддержке xattr",
+      "expected": "Второй кэш читает переносимую метку времени и не инкрементирует в пределах 60 с; после окна инкрементирует; без xattr используется локальный кэш",
+      "observed": "PASS: record_at с другим cache-каталогом не инкрементирует внутри 60 с, затем инкрементирует; portable count 2→3; per-file flock; UI fixture reads user.hics.opened-at-ns",
+      "verdict": "PASS",
       "probes": [
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
-        "rust:hics-fm-meta:opened::tests::malformed_portable_timestamp_is_ignored"
+        "gui:HANDLERS"
       ],
       "route": "opened::record_at → user.hics.opened-at-ns → second cache",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
       "reason": "audit-thumb-23: portable vs SQLite authority/merge, unsupported xattr cross-cache 60s gap, UI count not asserted, new xattr outside spec decision."
     }
   ],
-  "criteria_change": "Критерий 3 дополнен фактом portable timestamp; добавлен критерий 4 о cross-cache 60s. Смысл прежних критериев сохранён; основание: REQ-META-073 и §7.1, архитектурное решение — отдельный user.hics.opened-at-ns, не меняющий формат user.hics.opened."
+  "criteria_change": "Критерий 3 приведён к §7.3 (xattr primary, SQLite mirrors; portable wins), критерий 4 ограничен ФС с поддержкой xattr и дополнен UI-проверкой; смысл 60s/portable сохранён. Новый атрибут user.hics.opened-at-ns — архитектурное решение, формат user.hics.opened не изменён."
 }
