@@ -138,9 +138,6 @@ impl qobject::FileActivation {
             (self.as_mut().rust_mut().recent.take(), crate::runtime_handle())
         {
             runtime.spawn_blocking(move || {
-                if !hics_fm_search::history_enabled(&uri) {
-                    return;
-                }
                 if let (Some(file), Some(profile)) = (file, crate::qt_profile::current()) {
                     if hics_fm_meta::opened::record(
                         &profile.search.cache_root().join("hics-fm"),
@@ -151,7 +148,9 @@ impl qobject::FileActivation {
                         eprintln!("hics-fm: cannot record local open count");
                     }
                 }
-                if hics_fm_search::record_recent(&uri).is_err() {
+                if hics_fm_search::history_enabled(&uri)
+                    && hics_fm_search::record_recent(&uri).is_err()
+                {
                     eprintln!("hics-fm: cannot update desktop history");
                 }
             });

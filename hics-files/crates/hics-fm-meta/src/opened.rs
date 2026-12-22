@@ -11,18 +11,20 @@ const COUNT: &str = "local.opened";
 const LAST: &str = "local.opened-at-ns";
 const XATTR_OPENED: &str = "user.hics.opened";
 
-fn read_portable(file: &File) -> Result<Option<u64>> {
+fn unsupported(error: &Error) -> bool {
+    matches!(
+        error,
+        Error::Io(error)
+            if matches!(error.raw_os_error(), Some(libc::EOPNOTSUPP | libc::EPERM | libc::EACCES | libc::EROFS | libc::ENOSYS | libc::EINVAL))
+    )
+}
+
+/// Portable count for the UI/read-through path.
+pub(crate) fn read_portable(file: &File) -> Result<Option<u64>> {
     match crate::file::read(file, XATTR_OPENED) {
         Ok(Some(raw)) => Ok(raw.parse::<u64>().ok()),
         Ok(None) => Ok(None),
-        Err(Error::Io(error))
-            if matches!(
-                error.raw_os_error(),
-                Some(libc::EOPNOTSUPP | libc::EPERM | libc::EACCES)
-            ) =>
-        {
-            Ok(None)
-        },
+        Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -32,12 +34,7 @@ fn write_portable(file: &File, count: u64) -> Result<()> {
     for _ in 0..2 {
         let old = match crate::file::read(file, XATTR_OPENED) {
             Ok(value) => value,
-            Err(Error::Io(error))
-                if matches!(
-                    error.raw_os_error(),
-                    Some(libc::EOPNOTSUPP | libc::EPERM | libc::EACCES)
-                ) =>
-            {
+            Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
                 return Ok(());
             },
             Err(error) => return Err(error),
@@ -51,12 +48,7 @@ fn write_portable(file: &File, count: u64) -> Result<()> {
                 return Ok(());
             },
             Err(Error::Conflict) => continue,
-            Err(Error::Io(error))
-                if matches!(
-                    error.raw_os_error(),
-                    Some(libc::EOPNOTSUPP | libc::EPERM | libc::EACCES)
-                ) =>
-            {
+            Err(error) if unsupported(&error) || matches!(error, Error::Invalid(_)) => {
                 return Ok(());
             },
             Err(error) => return Err(error),

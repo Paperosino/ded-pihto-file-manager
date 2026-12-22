@@ -85,6 +85,8 @@ fn access(
         let mut values = json!({});
         if let Some(count) = crate::opened::read(&tx, &before)? {
             values["opened"] = json!(count);
+        } else if let Some(count) = crate::opened::read_portable(&file)? {
+            values["opened"] = json!(count.to_string());
         }
         let mut detached = Vec::new();
         let mut warnings = Vec::new();

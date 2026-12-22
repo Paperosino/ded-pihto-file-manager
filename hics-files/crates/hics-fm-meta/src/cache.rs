@@ -51,7 +51,7 @@ fn birth(m: &Metadata) -> Option<String> {
 }
 pub(crate) fn get(db: &Connection, m: &Metadata, key: &str) -> Result<Option<(String, bool)>> {
     let value=db.query_row("SELECT value,portable FROM own_attr WHERE dev=? AND ino=? AND field=?
-        AND (birth=? OR (birth IS NULL AND sec=? AND ns=? AND size=? AND ns!=0)) AND length(CAST(value AS BLOB))<=65536",
+        AND (birth=? OR (birth IS NULL AND sec=? AND ns=? AND size=?)) AND length(CAST(value AS BLOB))<=65536",
         params![i64::from_ne_bytes(m.dev().to_ne_bytes()),i64::from_ne_bytes(m.ino().to_ne_bytes()),key,birth(m),m.ctime(),m.ctime_nsec(),i64::from_ne_bytes(m.size().to_ne_bytes())],
         |r|Ok((r.get(0)?,r.get(1)?))).optional()?;
     Ok(value)
