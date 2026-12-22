@@ -24788,9 +24788,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 433,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-016.json",
+        "crates/hics-fm-core/src/thumbnails.rs; crates/hics-fm-core/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/preferences.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-016.json",
+        "docs/implementation/acceptance/REQ-THM-016.json"
+      ]
     },
     {
       "id": "REQ-THM-017",
@@ -24888,9 +24894,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 441,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-024.json",
+        "crates/hics-fm-core/src/thumbnails.rs; crates/hics-fm-core/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/thumbnail_runtime.rs; crates/hics-fm-qt/src/preferences.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-024.json",
+        "docs/implementation/acceptance/REQ-THM-024.json"
+      ]
     },
     {
       "id": "REQ-THM-025",

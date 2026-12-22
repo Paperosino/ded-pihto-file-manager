@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "REQ-THM-024",
+  "spec": "| REQ-THM-024 | Кодек L2 MUST переключаться `thumbs.l2_codec` (`webp`/`avif`), по умолчанию `webp`. | MAY | Тест конфигурации. |",
+  "build": "cc6573cbd34455428e30a9469aa7e427fae68bf4 (code/QA; targeted core 8 + qt 3 + preferences 2 PASS)",
+  "review": "Independent audit pending final protocol; engine L2 code reviewed by lead; residual: ffmpeg external encoder, AVIF encode path tested structurally/config, not runtime full render, TMS remains PNG.",
+  "criteria": [
+    {
+      "condition": "thumbs.l2_codec принимает webp/avif, по умолчанию webp; дубликаты и неверные значения отклоняются",
+      "expected": "оба написания ключа; default webp; invalid/duplicate rejected; live чтение настройки",
+      "route": "hics-fm-qt preferences::thumbnail_l2_codec + config parser",
+      "check": "cargo test -p hics-fm-qt --lib preferences::l2_codec_tests",
+      "observed": "PASS: 2 tests passed (defaults/selection and invalid/duplicate rejection)",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:preferences::l2_codec_tests::l2_codec_defaults_to_webp_and_selects_both_spellings",
+        "rust:hics-fm-qt:preferences::l2_codec_tests::l2_codec_rejects_invalid_values_and_duplicate_spellings"
+      ]
+    },
+    {
+      "condition": "Выбранный кодек реально управляет L2-хранилищем: AVIF/WebP контейнеры и метаданные",
+      "expected": "AVIF хранится с codec/metadata; WebP реально кодируется; несовпадение codec отклоняется",
+      "route": "ThumbnailCache::l2_* + PrivateThumbnailSession::replace_l2/read_l2 + qt encode_l2",
+      "check": "cargo test -p hics-fm-core --lib l2_ && cargo test -p hics-fm-qt --lib l2_codec",
+      "observed": "PASS: core l2_avif_is_stored... and l2_round_trip...; qt l2_codec_selection produces real WebP; 8+3 tests",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:thumbnails::runtime::tests::l2_avif_is_stored_with_its_codec_and_metadata",
+        "rust:hics-fm-core:thumbnails::tests::l2_container_check_distinguishes_webp_and_avif",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::l2_codec_selection_produces_real_webp_lossless_and_lossy"
+      ]
+    }
+  ]
+}

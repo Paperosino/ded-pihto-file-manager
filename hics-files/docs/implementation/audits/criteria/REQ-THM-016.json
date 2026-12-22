@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "REQ-THM-016",
+  "spec": "| REQ-THM-016 | Миниатюры L2 MUST храниться в WebP (lossless для `text/*`, `image/svg+xml`, скриншотов; lossy q=82 иначе). | MUST | Тест на выбор кодека по MIME. |",
+  "build": "cc6573cbd34455428e30a9469aa7e427fae68bf4 (code/QA; targeted core 8 + qt 3 + preferences 2 PASS)",
+  "review": "Independent audit pending final protocol; engine L2 code reviewed by lead; residual: ffmpeg external encoder, AVIF encode path tested structurally/config, not runtime full render, TMS remains PNG.",
+  "criteria": [
+    {
+      "condition": "L2 хранит WebP, общий TMS остаётся PNG; lossless для text/*, image/svg+xml и скриншотов, lossy q=82 иначе",
+      "expected": "codec choice по MIME/URI; реальный WebP lossless (VP8L) и lossy (VP8/VP8X); TMS PNG",
+      "route": "hics-fm-core thumbnails + thumbnail_runtime L2 encode/read; qa probes",
+      "check": "cargo test -p hics-fm-core --lib l2_ && cargo test -p hics-fm-qt --lib l2_codec",
+      "observed": "PASS: core 8 passed; qt l2_codec 3 passed; l2_codec_choice и l2_codec_selection/l2_round_trip проверяют MIME/контейнеры/политику",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:thumbnails::tests::l2_codec_choice_by_mime_and_screenshot_name",
+        "rust:hics-fm-core:thumbnails::tests::l2_container_check_distinguishes_webp_and_avif",
+        "rust:hics-fm-core:thumbnails::runtime::tests::l2_round_trip_validates_metadata_identity_codec_and_container",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::l2_codec_selection_produces_real_webp_lossless_and_lossy",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss"
+      ]
+    },
+    {
+      "condition": "L2-запись и миграция старого PNG сохраняют метаданные/идентичность источника и не подменяют TMS",
+      "expected": "private WebP с metadata; legacy PNG мигрирует только при точной identity; TMS PNG остаётся",
+      "route": "PrivateThumbnailSession::replace_l2/read_l2/read_legacy_png + qt thumbnail_runtime",
+      "check": "cargo test -p hics-fm-core --lib l2_ && cargo test -p hics-fm-qt --lib preview::thumbnail_runtime -- --nocapture",
+      "observed": "PASS: l2_avif_is_stored..., l2_migrates_legacy..., disk_hit...; 8 core + 3 qt L2 tests",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:thumbnails::runtime::tests::l2_avif_is_stored_with_its_codec_and_metadata",
+        "rust:hics-fm-core:thumbnails::runtime::tests::l2_migrates_legacy_private_png_after_encoded_publish",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::legacy_private_png_migrates_to_webp_on_cache_hit",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::hover_reads_cache_without_generating"
+      ]
+    }
+  ]
+}
