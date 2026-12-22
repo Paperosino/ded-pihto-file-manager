@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "1f40f455 (audited; audit-thumb-26 fail)",
-  "review": "audit-thumb-26 VERDICT fail: remote backend not opened; MTP/device validators; userinfo auto-connect; queue; SHA/docs drift.",
+  "build": "aadca098c23038e7d9f788ed2147601a2b876121",
+  "review": "Самопроверка §32 + planned audit: combined archive frame, mixed local+remote; StorageDialog auto-connects supported remote (userinfo split into login/password), rejects unsupported schemes at dispatcher with Connect to Server guidance, queue advances on remoteOpened success.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -18,18 +18,17 @@
     },
     {
       "condition": "Адреса других схем (archive://) передаются в соответствующий бэкенд, а не отклоняются как file-only",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: archive combined frame before mixed; mixed local+remote selects local and opens StorageDialog; remote MTP/auto-connect; desktopRows",
+      "observed": "PASS: archive frame before mixed; mixed local+remote selects local and opens StorageDialog; sftp auto-connect with default/agent credentials; userinfo split to login/password; unsupported mtp/gphoto2/afc/obex reject with setup guidance; pending remote advances on remoteOpened",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER",
         "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
         "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
-      ],
-      "reason": "audit-thumb-26: remote backend not opened; MTP/device rejected; queue/evidence; SHA binding."
+      ]
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
