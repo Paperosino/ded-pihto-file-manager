@@ -156,6 +156,8 @@ def run(command, environment, home, output, cli):
         wait(lambda s: s["details"] and not s["list"])
         marker("escape").touch()
         wait(lambda s: not s["details"])
+        marker("escape").touch()
+        wait(lambda s: not s["details"] and not s["list"])
         import zipfile
         bundle = home / "bundle.zip"
         with zipfile.ZipFile(bundle, "w") as archive:
