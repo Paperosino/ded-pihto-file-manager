@@ -15,6 +15,7 @@ Dialog {
     property var request: null
     property var groups: new Map()
     property var choices: []
+    property var pendingRemote: []
     property string inspected: ""
     property string notice
     property int completed: 0
@@ -29,6 +30,14 @@ Dialog {
     Connections {
         target: router.details
         function onClosed() { router.inspected = "" }
+    }
+    Connections {
+        target: router.host.storageDialogRef
+        function onClosed() {
+            if (!router.pendingRemote.length) return
+            const next = router.pendingRemote.shift()
+            if (router.host.storageDialogRef) router.host.storageDialogRef.showAddress(router.pane, next)
+        }
     }
     function acceptRequest(message) {
         launcher.presentDesktopRequest(host, message.startup || "")
@@ -76,7 +85,10 @@ Dialog {
             const remote = paths.filter(uri => /^(sftp|ftp|ftps|smb|davs|nfs|s3|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri))
             const local = paths.filter(uri => !remote.includes(uri))
             if (remote.length) {
-                if (host.storageDialogRef) host.storageDialogRef.showAddress(pane, remote[0])
+                if (host.storageDialogRef) {
+                    host.storageDialogRef.showAddress(pane, remote[0])
+                    pendingRemote = remote.slice(1)
+                }
                 if (!local.length) { finishRequest(); return }
             }
             const batch = new Map()

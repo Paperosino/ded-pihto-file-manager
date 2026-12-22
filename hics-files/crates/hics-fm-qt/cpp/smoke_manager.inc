@@ -19,7 +19,8 @@
             {"location",model->property("location").toString()},{"busy",model->property("busy").toBool()},
             {"serial",router->property("completed").toInt()},{"notice",router->property("notice").toString()},
             {"list",router->property("opened").toBool()},{"details",details->property("opened").toBool()},
-            {"activeTab",root->property("activeTab").toInt()},{"windows",QGuiApplication::topLevelWindows().size()==1}
+            {"activeTab",root->property("activeTab").toInt()},{"windows",QGuiApplication::topLevelWindows().size()==1},
+            {"storage",root->findChild<QObject*>("storageDialog") && root->findChild<QObject*>("storageDialog")->property("visible").toBool()}
         };
         if (state["list"].toBool() && !QFile::exists(m_output) && !window->grabWindow().save(m_output)) { finishSmoke(602); return; }
         QSaveFile snapshot(m_output+".state");
