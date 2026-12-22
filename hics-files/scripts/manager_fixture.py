@@ -96,6 +96,13 @@ def run(command, environment, home, output, cli):
         require(set(state["selected"]) == set(files) and len(state["tabs"]) == 2, state)
         state = submit("ShowItems", [(home / "missing").as_uri()])
         require(state["notice"], state)
+        import zipfile
+        bundle = home / "bundle.zip"
+        with zipfile.ZipFile(bundle, "w") as archive:
+            archive.writestr("member.txt", "archive member")
+        member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
+        state = submit("ShowItems", [member])
+        require(member in state["selected"], ("archive selection", member, state))
         paths = [folder.as_uri() for folder in folders]
         state = submit("ShowFolders", paths)
         require(state["notice"] and len(state["tabs"]) == 6 and
