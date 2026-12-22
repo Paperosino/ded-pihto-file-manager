@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (THM-073)
+
+[Медиа-превью](sessions/20261221T225711Z.md) — 1546 met, 33 partial, 299 unassessed. REQ-THM-073 принят на 47175303: MediaPlayer для видео/аудио, VideoOutput только для видео, helper/4GiB RSS; `qa/thumbnail-media` 32 PASS и visual QUICKVIEW/VIEWS PASS; `audit-thumb-09` pass; acceptance `/var/tmp/dpfm/accept-thm073-d`.
+
 ## Текущее состояние, 22 декабря 2026 (THM-024)
 
 [L2-кодеки](sessions/20261221T225711Z.md) — 1545 met, 34 partial, 299 unassessed. REQ-THM-024 принят на 1bb4fd9f: `thumbs.l2_codec` webp/avif, default webp; `audit-thumb-07` per-ID pass; acceptance `/var/tmp/dpfm/accept-thm016-024`. REQ-THM-016 возвращён в partial: percent-encoded screenshot names и недостижимые text/SVG ветки выявлены аудитом; протокол снят.
