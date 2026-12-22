@@ -272,7 +272,7 @@ ApplicationWindow {
         id: placesModel
         objectName: "placesModel"
         readonly property string tagFolder: ready && (collapsed & 8) && (widePlaces.visible || placesDrawer.visible)
-            && widePlaces.currentUri.startsWith("file:///") ? widePlaces.currentUri : ""
+            ? widePlaces.currentUri : ""
         readonly property bool tagHidden: !!window.activeFolder?.showHidden
         function refreshTags() { scanTags(tagFolder, tagHidden) }
         onTagFolderChanged: Qt.callLater(refreshTags)

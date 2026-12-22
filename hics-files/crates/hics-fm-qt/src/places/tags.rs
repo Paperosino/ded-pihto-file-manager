@@ -24,7 +24,7 @@ pub(super) async fn scan(uri: String, hidden: bool, token: CancellationToken) ->
 
 fn collect(root: &str, hidden: bool, token: &CancellationToken) -> io::Result<String> {
     use hics_fm_backend_local::linux::observed_identity;
-    let path = local_path(root).ok_or(io::ErrorKind::InvalidInput)?;
+    let Some(path) = local_path(root) else { return Ok(json!({"unsupported":true}).to_string()) };
     let parent = hics_fm_core::Uri::parse(root).map_err(io::Error::other)?;
     let mut groups = BTreeMap::<String, (String, Vec<usize>)>::new();
     let mut files = Vec::new();
@@ -128,6 +128,9 @@ mod tests {
             )?;
         }
         symlink("raw", dir.path().join("link"))?;
+        let other: Value =
+            serde_json::from_str(&collect("sftp://example.invalid/path", false, &token)?)?;
+        assert_eq!(other["unsupported"], true);
         let visible = read(false)?;
         assert_eq!(visible["tags"][0]["members"], json!([0]));
         assert_eq!(visible["files"][0]["label"], "raw");

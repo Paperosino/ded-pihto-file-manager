@@ -71,7 +71,7 @@ Rectangle {
         }
         if (!query.length) add("section/tags","section",qsTr("Folder tags"),"","")
         if (collapsed("tags")) return
-        const local = currentUri.startsWith("file:///")
+        const local = !tagData.unsupported
         const data = tagData
         const current = data.root === currentUri
         if (!local || data.failed || !current || !data.tags?.length || data.partial) {
