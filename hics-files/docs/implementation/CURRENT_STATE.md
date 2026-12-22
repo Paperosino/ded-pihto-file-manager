@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (THM-029 audit correction)
+
+[THM-029](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. Auxiliary signal batch не является реальным per-item PreviewModel путём; `audit-thumb-13` fail, протокол снят, статус partial. THM-016/024/071/073 остаются приняты.
+
 ## Текущее состояние, 22 декабря 2026 (THM-016)
 
 [L2 text/SVG](sessions/20261221T225711Z.md) — 1547 met, 32 partial, 299 unassessed. REQ-THM-016 принят на 32d3ac96: percent-decoded canonical скриншоты, safe text/SVG helper thumbnails, реальный WebP VP8L в L2 и TMS PNG; `audit-thumb-11` PASS; acceptance `/var/tmp/dpfm/accept-thm016-024d`; REQ-THM-024 re-confirmed.

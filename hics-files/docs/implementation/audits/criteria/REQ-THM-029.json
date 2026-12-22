@@ -3,7 +3,7 @@
   "id": "REQ-THM-029",
   "spec": "| REQ-THM-029 | Уведомления модели MUST приходить батчами не чаще одного раза за кадр. | MUST | Счётчик сигналов при прокрутке; ожидается ≤ числа кадров. |",
   "build": "15f5bb6e (per-frame batch signal + QML consumer + 4 oracle negative controls; QA 15 PASS self-test, 105 notifications/310 ready/487 frames, max 1)",
-  "review": "Audit-thumb-12 failed: no oracle negative controls, signal had no consumer, max_all not enforced. Fixed with 4 self-test controls, window.thumbnailBatchRevision consumer, and all-signal condition; final independent audit pending.",
+  "review": "audit-thumb-13 VERDICT fail; THM-029 returned to partial with remaining work.",
   "criteria": [
     {
       "condition": "Уведомления модели при готовности миниатюр приходят батчами не чаще одного раза за кадр",
@@ -11,10 +11,11 @@
       "route": "PreviewModel imageSource → note_thumbnail_ready; Window.afterAnimating → FolderModel.flushThumbnailBatch → thumbnailsBatchChanged",
       "check": "qa/thumbnail-render/acceptance.py --mode notifications --grid-timeout-ms 12000 --binary <app>",
       "observed": "PASS: ready_events=310, candidate_notifications=105 <= frame_intervals=487, max_candidate_per_frame=1, candidate_signals={thumbnailsBatchChanged:105}; --self-test 15 PASS including positive/negative controls.",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "probes": [
         "script:thumbnail-notifications"
-      ]
+      ],
+      "reason": "audit-thumb-13: auxiliary model signal is not the actual per-delegate PreviewModel notification path; no consumer effect, global not per-model, afterAnimating liveness gap."
     },
     {
       "condition": "Сигнал не эмитится, если готовых миниатюр не было; одно уведомление на кадр даже при массовой готовности",
@@ -22,11 +23,12 @@
       "route": "thumbnail_batch.rs AtomicBool + flushThumbnailBatch; afterAnimating QML hook",
       "check": "QA notifications grid run and stage parser; workspace/build",
       "observed": "PASS: max_all_model_signals_per_frame=1 <=1; non-candidate signals rejected by negative control; QML consumer window.thumbnailBatchRevision updates on model signal; flush guarded by afterAnimating.",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "probes": [
         "script:thumbnail-notifications",
         "gui:VIEWS"
-      ]
+      ],
+      "reason": "audit-thumb-13: auxiliary model signal is not the actual per-delegate PreviewModel notification path; no consumer effect, global not per-model, afterAnimating liveness gap."
     }
   ]
 }

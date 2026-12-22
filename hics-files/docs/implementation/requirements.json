@@ -24967,15 +24967,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 574,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-029.json",
         "crates/hics-fm-qt/src/model/thumbnail_batch.rs; crates/hics-fm-qt/src/preview.rs; qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-THM-029.json",
-        "docs/implementation/acceptance/REQ-THM-029.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-THM-029.json"
+      ],
+      "remaining": "Реальный путь уведомлений PreviewModel.imageSource остаётся per-item и не батчируется; aux signal FolderModel.thumbnailsBatchChanged не используется для обновления миниатюр, глобальный флаг не per-model и flush только primaryFolder/afterAnimating. Нужен центральный/модельный batch-путь с данными (entry_id, class, texture_key) и его измерение вместе с per-item signal."
     },
     {
       "id": "REQ-THM-030",
