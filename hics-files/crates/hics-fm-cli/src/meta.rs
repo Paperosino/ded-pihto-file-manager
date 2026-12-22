@@ -2,9 +2,26 @@
 use hics_fm_meta::{Error, own};
 use serde_json::json;
 use std::{env, ffi::OsString, io::Write, path::PathBuf, process::ExitCode};
+mod batch;
+fn cache_dir() -> Result<PathBuf, Error> {
+    let base = env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| {
+            env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .map(|p| p.join(".cache"))
+        })
+        .ok_or(Error::Invalid("missing cache directory"))?;
+    Ok(base.join("hics-fm"))
+}
 pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
     if args.last().is_some_and(|s| s == "--json") {
         args.pop();
+    }
+    if args.get(1).is_some_and(|s| s == "tag-rename") {
+        return batch::run(args);
     }
     let mut status = 2;
     let mut operation = None;
@@ -27,17 +44,7 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
             _ => return Err(Error::Invalid("expected PATH [names | FIELD VALUE]")),
         };
         status = 3;
-        let base = env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| {
-                env::var_os("HOME")
-                    .map(PathBuf::from)
-                    .filter(|p| p.is_absolute())
-                    .map(|p| p.join(".cache"))
-            })
-            .ok_or(Error::Invalid("missing cache directory"))?;
-        let dir = base.join("hics-fm");
+        let dir = cache_dir()?;
         let Some(change) = change else { return own::metadata(&dir, &path) };
         let journal =
             super::extract::journal().map_err(|_| Error::Invalid("missing state directory"))?;

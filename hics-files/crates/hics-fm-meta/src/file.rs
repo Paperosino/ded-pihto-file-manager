@@ -15,6 +15,10 @@ pub(crate) fn pin(path: &Path) -> Result<File> {
         OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::empty(),
     )?);
+    reopen(held)
+}
+
+pub(crate) fn reopen(held: File) -> Result<File> {
     let meta = held.metadata()?;
     if !meta.is_file() && !meta.is_dir() {
         return Err(Error::Invalid("regular file or directory required"));

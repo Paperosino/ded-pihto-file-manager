@@ -5,6 +5,7 @@ mod codec;
 mod file;
 pub mod opened;
 pub mod own;
+pub mod rename;
 pub mod thumbs;
 
 /// Failure of a metadata request.

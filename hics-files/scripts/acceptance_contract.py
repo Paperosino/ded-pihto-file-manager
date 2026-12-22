@@ -146,6 +146,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-PERF-202": ("script:grouped-copy", "script:slow-copy", "script:long-pause", "script:long-cancel"),
         "REQ-INT-100": ("script:suspend", "script:resume", "gui:COPY",
                         "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters"),
+        "REQ-SRC-067": ("script:tag-rename","script:cli-history"),
         "REQ-SRC-101": ("gui:PLACES", "gui:FOCUS", "script:places-xdg", "script:places-pointer", "script:places-narrow"),
         "REQ-INT-081": ("script:completion", "gui:BATCH", "gui:MOVE", "gui:COPY"),
         "REQ-OPS-082": ("script:copy-barriers", "script:completion", "script:long-pause", "script:slow-copy"),

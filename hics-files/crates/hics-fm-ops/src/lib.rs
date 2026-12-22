@@ -21,7 +21,7 @@ pub use journal::{
 };
 
 mod metadata_edit;
-pub use metadata_edit::{MetadataEdit, MetadataRefusal};
+pub use metadata_edit::{MetadataBatch, MetadataEdit, MetadataRefusal};
 
 mod engine;
 pub use engine::{

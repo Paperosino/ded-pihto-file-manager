@@ -66,6 +66,11 @@ def audit_script(stage,text):
         ])
     elif stage=="script:vfs-guidance":
         exact_lines(text,[f"PASS {lang} 17 VFS variants and 10 errno messages" for lang in ("ru","en")])
+    elif stage=="script:tag-rename":
+        exact_lines(text,["PASS read-only plan, input validation, aliases and exclusions",
+                          "PASS recursive rename, normalized merge, progress, journal and SQLite",
+                          "PASS no-op replay, byte paths, case-only and malformed input",
+                          "PASS SIGINT and concurrent edit preserve committed prefix and retry"])
     elif stage=="script:cli-history":
         exact_lines(text,["PASS journal export matches independent disk records",
                           "PASS dry-run, all four exit codes, partial batch, symlink, raw bytes and shared journal"])
@@ -711,6 +716,7 @@ def commands(out,binary,cases,selected,base):
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
         "script:release-policy":PY+["qa/release/acceptance.py"],
         "script:vfs-guidance":PY+["scripts/test-vfs-guidance.py"],
+        "script:tag-rename":PY+["scripts/test-tag-rename.py",binary.with_name("hics-fm-cli")],
         "script:cli-history":PY+["scripts/test-headless-cli.py",binary.with_name("hics-fm-cli")],
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],

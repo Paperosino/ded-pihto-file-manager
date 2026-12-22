@@ -55,6 +55,9 @@ pub struct MetadataEdit {
     observed: ObjectIdentity,
 }
 
+/// Exclusive clean journal retained between verified metadata changes.
+pub struct MetadataBatch(Journal);
+
 impl MetadataEdit {
     /// Reserve the whole transaction before the worker touches an attribute.
     pub fn begin(path: &Path, uri: &Uri, meta: &Metadata) -> Result<Self, JournalError> {
@@ -63,10 +66,19 @@ impl MetadataEdit {
         }
         let parent = path.parent().ok_or(JournalError::Invalid("missing journal parent"))?;
         std::fs::DirBuilder::new().recursive(true).mode(0o700).create(parent)?;
-        let mut journal = Journal::open(path, Limits::default())?;
+        let journal = Journal::open(path, Limits::default())?;
         if journal.tail_offset().is_some() || journal.unresolved().next().is_some() {
             return Err(JournalError::Invalid("operation history needs review"));
         }
+        Self::resume(MetadataBatch(journal), uri, meta)
+    }
+
+    /// Take ownership of the clean writer, avoiding a full replay per inode.
+    pub fn resume(batch: MetadataBatch, uri: &Uri, meta: &Metadata) -> Result<Self, JournalError> {
+        if !(meta.is_file() || meta.is_dir()) || !uri.is_local() {
+            return Err(JournalError::Invalid("invalid annotation request"));
+        }
+        let mut journal = batch.0;
         let observed = ObjectIdentity {
             device_major: libc::major(meta.dev()),
             device_minor: libc::minor(meta.dev()),
@@ -108,7 +120,12 @@ impl MetadataEdit {
     }
 
     /// The caller verified the pinned file and committed the local index.
-    pub fn commit(mut self) -> Result<(), JournalError> {
+    pub fn commit(self) -> Result<(), JournalError> {
+        self.commit_next().map(drop)
+    }
+
+    /// Only a durable commit may hand the writer to the next step.
+    pub fn commit_next(mut self) -> Result<MetadataBatch, JournalError> {
         self.journal.append(Event::new(
             self.op,
             EventKind::StepDone {
@@ -119,8 +136,11 @@ impl MetadataEdit {
                 unsafe_direct: false,
             },
         )?)?;
-        self.journal
-            .append(Event::new(self.op, EventKind::Commit { items: 1, bytes: 0, warnings: None })?)
+        self.journal.append(Event::new(
+            self.op,
+            EventKind::Commit { items: 1, bytes: 0, warnings: None },
+        )?)?;
+        Ok(MetadataBatch(self.journal))
     }
 
     /// Only for a known refusal before publication. Unknown outcomes require review.
