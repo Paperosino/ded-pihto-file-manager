@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-THM-016",
   "spec": "| REQ-THM-016 | Миниатюры L2 MUST храниться в WebP (lossless для `text/*`, `image/svg+xml`, скриншотов; lossy q=82 иначе). | MUST | Тест на выбор кодека по MIME. |",
-  "build": "9e3c35e0 (text/SVG helper + canonical screenshot decode; core 362 tests, qt preview 46 tests PASS)",
+  "build": "bc4ff865 (real text/SVG L2 storage test + helper; core 362, qt preview 47 PASS)",
   "review": "Audit-thumb-07 fail (percent-encoded screenshots, text/SVG unreachable) addressed; helper now renders bounded safe text/SVG thumbnails and source_mime detects them; canonical percent decode tested; residual: safe SVG subset, heuristic screenshot names, external ffmpeg.",
   "criteria_change": "Прежний FAIL-критерий заменён уточнёнными атомарными условиями: canonical screenshot URI, реальная text/SVG генерация, metadata/TMS; смысл исходного MUST сохранён. Основание: docs/spec/10-thumbnails-and-preview.md:433 и 296-313.",
   "criteria": [
@@ -30,7 +30,8 @@
       "probes": [
         "rust:hics-fm-qt:preview::tests::text_and_svg_thumbnails_are_bounded_and_never_render_active_content",
         "rust:hics-fm-qt:preview::tests::real_thumbnail_scales_raster_and_does_not_read_text_payload",
-        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss"
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::disk_hit_redecodes_cached_raster_and_edits_replacements_and_hostile_idat_miss",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::text_and_svg_sources_publish_lossless_webp_and_png_tms"
       ]
     },
     {
