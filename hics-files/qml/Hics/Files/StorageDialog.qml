@@ -199,14 +199,24 @@ Dialog {
         service.transfer(editing, editIndex, editing === "upload" ? draftSources : "", targetName.text)
     }
     signal remoteOpened(string uri)
+    signal remoteFailed(string uri)
     property bool remoteSignaled: false
+    property bool remoteFailureSignaled: false
+    property bool autoConnectPending: false
     function markRemoteOpened() {
         if (remoteSignaled || !address.text.trim().length) return
         remoteSignaled = true
         remoteOpened(address.text.trim())
     }
+    function tryAutoConnect() {
+        if (!autoConnectPending || !visible || service.busy || service.waiting) return
+        autoConnectPending = false
+        connectServer("", true)
+    }
     function showAddress(view, uri) {
         remoteSignaled = false
+        remoteFailureSignaled = false
+        autoConnectPending = false
         showFor(view)
         const trimmed = uri.trim()
         const userinfo = /^([a-z0-9-]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
@@ -217,10 +227,8 @@ Dialog {
             if (credentials.length > 1) password.text = credentials.slice(1).join(":")
         } else address.text = trimmed
         if (/^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(address.text.trim())) {
-            const value = address.text.trim()
-            Qt.callLater(function() {
-                if (dialog.visible && address.text.trim() === value && !service.busy) dialog.connectServer("", true)
-            })
+            autoConnectPending = true
+            Qt.callLater(dialog.tryAutoConnect)
         }
     }
     function visitRemote(index) {
@@ -276,13 +284,20 @@ Dialog {
         onMounted: uri => dialog.openUri(uri)
         onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
         onBusyChanged: {
+            if (!busy) dialog.tryAutoConnect()
             if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {
                 dialog.editing = notice.slice(8)
                 safeCancel.forceActiveFocus()
             }
         }
         onWaitingChanged: if (waiting) { dialog.editing = ""; Qt.callLater(function() { if (service.waiting) retryTransfer.forceActiveFocus() }) }
-        onFailureChanged: if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
+        onFailureChanged: {
+            if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
+            if (failure && dialog.visible && address.text.trim().length && !dialog.remoteFailureSignaled) {
+                dialog.remoteFailureSignaled = true
+                dialog.remoteFailed(address.text.trim())
+            }
+        }
     }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outline }
     contentItem: ColumnLayout {

@@ -192,7 +192,18 @@ fn network_with(
         return Err(crate::StorageError::Unsupported);
     }
     let scheme = uri.scheme();
-    let _reservation = admission::HostLease::reserve(&native::endpoint(text)?)?;
+    let reservation = if matches!(scheme.as_str(), "sftp" | "ftp" | "ftps" | "smb" | "s3" | "davs")
+    {
+        native::endpoint(text)?
+    } else {
+        let url = reqwest::Url::parse(&canonical_server(text)?)
+            .map_err(|_| crate::StorageError::Invalid)?;
+        if url.host_str().is_none_or(|host| host.is_empty()) {
+            return Err(crate::StorageError::Invalid);
+        }
+        url
+    };
+    let _reservation = admission::HostLease::reserve(&reservation)?;
     let result = mount(&canonical_server(text)?, scheme.as_str(), cancel);
     if scheme == "smb" {
         return smb_referral_result(result);

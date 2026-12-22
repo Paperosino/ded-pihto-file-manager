@@ -1519,7 +1519,7 @@ ApplicationWindow {
                         selectByMouse: true
                         onAccepted: {
                             const uri = text.trim()
-                            if (/^(sftp|smb|davs|ftps?|nfs|s3|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri)) {
+                            if (/^(sftp|smb|davs|dav|ftps?|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri)) {
                                 window.cancelAddressEdit()
                                 storageDialog.showAddress(activeFileView, uri)
                             } else if (activeFileView.navigateTo(text)) {
