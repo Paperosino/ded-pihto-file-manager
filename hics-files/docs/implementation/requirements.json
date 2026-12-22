@@ -1148,7 +1148,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json"
       ],
-      "remaining": "Archive combined frame has evidence; remote queue/auto-connect and MTP schemes added, but mixed/multi-remote GUI probe not stable; demo final frame falls back to home; remote backend not end-to-end proven."
+      "remaining": "Mixed remote/local request now finishes local selection and opens StorageDialog; archive restore after mixed does not render as active archive tab (final frame home chooser). Remote MTP/device and explicit-user auto-connect added; remote backend end-to-end still not proven."
     },
     {
       "id": "REQ-API-042",
