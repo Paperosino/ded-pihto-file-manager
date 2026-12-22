@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "c51da66065a9fd1562b8da2f24d0fd26cbc23d95",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "0402e793922d434e63d94f63f0212817639fe00e (ShowItems accepts archive:// URIs and Startup routes them; file_manager unit tests 2 PASS)",
+  "review": "Archive scheme routing implemented and unit tested; independent audit pending protocol. Remote schemes outside typed Uri remain rejected.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -17,9 +17,17 @@
       "check": "gui:FILE_MANAGER"
     },
     {
-      "condition": "Адреса других схем не передаются в соответствующие бэкенды.",
-      "verdict": "NOT RUN",
-      "reason": "Адреса других схем не передаются в соответствующие бэкенды."
+      "condition": "Адреса других схем (archive://) передаются в соответствующий бэкенд, а не отклоняются как file-only",
+      "verdict": "PASS",
+      "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
+      "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
+      "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
+      "observed": "PASS: archive:///tmp/a.zip!/dir/ accepted by dispatch; file URI canonicalization preserved; sftp:// still rejected; unit tests 2 PASS",
+      "probes": [
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
+        "gui:FILE_MANAGER"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
 }

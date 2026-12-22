@@ -1,0 +1,123 @@
+{
+  "id": "REQ-API-041",
+  "schema": 2,
+  "sources": "aee9cc1c6bf75d020e70de13fc5cf547e051ebf0b0e901fc84c23d6b6544ca74",
+  "requirement": "98eb639328cdd56c8db45cf142b57a34e07843c27793d0a4be78d273771c4179",
+  "matrix": "30e974fcd07eb44bc1e49019ccb0890cc46bea81a600bb5ab43dd055fc465c44",
+  "spec": "8e7348dc469970bee171309ad65d2e901a416f6b692f8cfa4d11d19b48fe7367",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d80f0293557756020669659b1e813c7259182d01",
+  "binary": "a63e46a42bc0f3f4179cc8fdd4838bf451ca052de8b749d62e0716cf32cdca2f",
+  "cli": "7771ab9fd725eaaa055817eff96f871f19b898f36c8b8be70f8bb87adeed9901",
+  "environment": "0a122cb86d7ee03a817ddeee7213bede55a85f632428fa59c21a9afb7ba9e44c",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "10e4c0db85ebc6d77176a4542d3bd7c63ae42ffa938ed201406adebd60165bfb"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "d871397ec69fedc67b215e10c2af1c523212686b954e024e72c3e34e2474b36c",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f9abbc57b0dd0ecc50449df33514a322fd123c124732f823be541edf13cca540",
+      "cacheKey": "7cee17a28f47dff3e4c004cd9dc886ccf79e63d9163e13e95fb6acff49195fea",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f120781e3c2ef3fad34538b3cd9f768ccd257e20943293bbfe3dfa6ba840eba2",
+      "cacheKey": "fd506260eb7cc0b9574dad605b97e4c8ed38e3f02b02ef5c34ff5b460229ed02",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6d4e9cb1b4536d84ff5aeb73807a20092c19fcc946bd5c029d457438ce9d7d58",
+      "cacheKey": "ec006330f55c33f0df0bcf3b8159fee871b53c6b10ee608992316912ec4c3628",
+      "reused": false
+    },
+    "rust:hics-fm-qt:file_manager::tests::bounded_dispatch": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c259c7df30a549ead96fcb86993a09048b5cf5990b599c7f799a7176871a3f4b",
+      "cacheKey": "85f09f99d4fb6b18d6a8cac58d7ced44ce1af478c2a215b4fb47d6277eabb151",
+      "reused": true
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "418a059d04bb0bb073544610965b271c7f1a2fd56e4a00811ce603ff5aeb4aea",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "c817a8e13f99fe8d3fb2c78c0e4773c2a31fb9148465549ba06fb85be17acb12",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "4ea8ba725d85f0a8fa1cfdc46a8fef8e568fbc034f11b5034c3074742a629316",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "9b6f012b3adde7c291b854266435e2d3ab4d039d4ae55500b8d357943151daa2",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "012ddc7bf6a9d8a11e0eca856afbb1e1391d16bef478c25200fb94fa028ccb74",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "96beaa4cedb043891bdb8092fef02921ff92cab51f0cd39c6f059786baf862df"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f12f7f9d5963d94916b2555c0a3734aaae9be6b871d6a6a1f0fb8373660d403"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a19d3147e40ee38d177e638a7e1f0964169000ffce6dfaca29d3eae8760c0972"
+    }
+  },
+  "frames": {
+    "FILE_MANAGER": {
+      "path": "FILE_MANAGER/frames/2468624-39.png",
+      "png": "fa60989fbd6802b0c9ba96e0f89f16110d9dbb3b323d87850a631d62088a0a6b",
+      "observation": "FileManager1 ShowItems dialog shows the requested file10.txt and file2.txt entries with their URIs and a Close action fully inside the rounded dialog; no label is clipped and the background selection remains visible."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2468906-6.png",
+      "png": "3e9255e46e3d7fbb3cbece2db4c0c0e4927b077ba3b163f0a863216d54c911b0",
+      "observation": "Icons view shows folder, file2.txt and file10.txt with 32 px icons; file2.txt is selected and the icon-size toast and sidebar/toolbar are inside the window without clipping."
+    }
+  }
+}
