@@ -22810,9 +22810,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1058,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/PlacesSidebar.qml",
+        "crates/hics-fm-qt/src/places.rs",
+        "crates/hics-fm-qt/src/bookmarks.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-101.json",
+        "gui:PLACES",
+        "gui:FOCUS",
+        "script:places-narrow",
+        "script:places-pointer",
+        "script:places-xdg"
+      ],
+      "remaining": "Нет секции тегов с фильтрацией файлов по метке. Недавние открываются через команду существующего диалога."
     },
     {
       "id": "REQ-SRC-102",
