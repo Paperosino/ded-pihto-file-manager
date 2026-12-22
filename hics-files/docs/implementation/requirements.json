@@ -24967,9 +24967,15 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 574,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-029.json",
+        "crates/hics-fm-qt/src/model/thumbnail_batch.rs; crates/hics-fm-qt/src/preview.rs; qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-029.json",
+        "docs/implementation/acceptance/REQ-THM-029.json"
+      ]
     },
     {
       "id": "REQ-THM-030",

@@ -1,0 +1,116 @@
+{
+  "id": "REQ-THM-029",
+  "schema": 2,
+  "sources": "e4b00348c2773d372dc4984b857570f72bdd8382d3fb050272aae7ca3d5f9f01",
+  "requirement": "e2086e1bf51a0d4d7fd01a198c4c22be4d94b284ebb72ed2984e2defe99abb22",
+  "matrix": "5676a3467c8f7ffce6ffa76bd9a362334f406a2a2d84e51fac82c1e353501766",
+  "spec": "64d32af176d0f2300ae0bf041c230e60d964aff42babdf539cfc8b1bc260adf0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d80f0293557756020669659b1e813c7259182d01",
+  "binary": "232d76531e6528942b53c921ba8e952cd676c4c8682573446aa3cd40e8acb6b1",
+  "cli": "6e2b97162cde16564db3179a5ed746cb15dac2967a5b5dce3c0b122cd8be825c",
+  "environment": "0a122cb86d7ee03a817ddeee7213bede55a85f632428fa59c21a9afb7ba9e44c",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "10e4c0db85ebc6d77176a4542d3bd7c63ae42ffa938ed201406adebd60165bfb"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "008a1b1425f725263f703ad8bf221b80fbf758951617b568d99473b380d05495",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "02324c3abbb47700b48e65499e4c694846be4f44eaa0b4aef70521b0bdccef37",
+      "cacheKey": "9df7444cd21f05ada9663e43dc5b4f5fc80200ffb834d883fb06061fbbf27a44",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8f6b11018b3522ce9055f51dde018c07782dce66cbe8f9a7533b5ffc2586fd03",
+      "cacheKey": "6ea3fc61dc31a37afde972b9b86ab22cd58afe72c757e894487ed724ccb2adda",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ab0221c9f51231ab33d5ea3da3bc17907d05eb28cab441c44f4004713e76fc2b",
+      "cacheKey": "b6d17c75e94b3d0eede2ebe5d285932ad798c925ba9ceb1f36ccbae454973d99",
+      "reused": false
+    },
+    "script:thumbnail-notifications": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5c4e9ae139ccab1cb3a5823dc5c5263c32c94e2365e8914029ff87e32cb59df2"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "80ec78745b658b00ad22c53423b85b54d8227fb3d2f017db99f5ab5e77eb054f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "988cee622bd950568b764731bc93e690eae219f793b23981c9b619bc34d07382",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b85d3c9aa335bf19b4d4b452f89033ce6bdfb0afc02db45514c2ec60bda7470d",
+      "cacheKey": "d7bcffb25a3b2a961030698651c7ca9c091ffbe58464e2b3c5ea60918730588d",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "251e2d80dab87ff3334036cf8fe728e0fecdcaac008c9d052ac00f5b98e7b2e7",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4695ff132209d8a669f16f68546a89bc01d55ba7cc6747f7abd2d22504b71d4e",
+      "cacheKey": "ca23cf16af1130872baea09373a2b117a34f708fc6f93da03a3337b2f3691639",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dcc31ed155225f1ce6afd599ae018c645ff47b0f85372a51d0fc33bdf1c5cb31"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "13a1f18bce1b598eb53611440d132956df31b10a5d0de395db79e3a134d0f4b4"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/2285937-6.png",
+      "png": "7276446f5c4d569a464d5aa9efc861b3a2f8ec39a809fef8ded6ad79962a4e57",
+      "observation": "Icons view shows folder, file2.txt and file10.txt with 32 px icons; file2.txt selection and labels are legible, the icon-size toast is inside the window, and sidebar/toolbar are not clipped."
+    }
+  }
+}
