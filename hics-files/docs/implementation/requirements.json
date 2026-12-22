@@ -7612,18 +7612,13 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/HicsFileManager.qml",
-        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
-        "crates/hics-fm-ops/src/engine.rs",
-        "qml/Hics/Files/SearchDialog.qml",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/audits/criteria/REQ-INT-100.json",
+        "qml/Hics/Files/HicsFileManager.qml; crates/hics-fm-qt/src/thumbnail_schedule.rs; crates/hics-fm-qt/src/preview.rs; crates/hics-fm-qt/src/model/thumbnail_batch.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-INT-100.json",
-        "script:suspend",
-        "gui:COPY"
+        "docs/implementation/audits/criteria/REQ-INT-100.json"
       ],
-      "remaining": "Проверить остальные фоновые задачи и завершение барьера до физического сна."
+      "remaining": "Пауза thumbnails/preview добавлена, но script:suspend падает на шаге 22 (copyPause после resume) exit 52; полный барьер и остальные фоновые задачи не подтверждены."
     },
     {
       "id": "REQ-INT-101",
