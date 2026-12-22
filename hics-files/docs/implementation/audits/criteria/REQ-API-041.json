@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "faad5a61 (archive final frame after closing both properties chooser and details; remote ShowItems)",
-  "review": "API-041 still partial; visual archive frame did not update.",
+  "build": "7b563b66 (archive final frame 2647749-44 shows member.txt highlighted; remote ShowItems routed to StorageDialog; archive desktopRows fixtures)",
+  "review": "Archive visual frame exists but acceptance requires DesktopRouter visible; no combined frame yet.",
   "criteria": [
     {
       "condition": "Выделение локальных файлов",
@@ -22,14 +22,14 @@
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: manager fixture closes both details/list, then selects archive member and waits for render; remote accepted/routed; desktopRows regressions",
+      "observed": "PASS: frame 2647749-44 shows bundle.zip! active and member.txt visibly selected (1 of 1, 14 B); manager fixture selected evidence; remote sftp accepted/routed; desktopRows regressions",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER",
         "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
         "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
       ],
-      "reason": "final visual frame still properties chooser despite closing both details/list; visual archive highlight not proven."
+      "reason": "Archive frame 2647749-44 shows selected member but lacks visible DesktopRouter.qml required by FILE_MANAGER acceptance; chosen chooser frame lacks archive selection."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."

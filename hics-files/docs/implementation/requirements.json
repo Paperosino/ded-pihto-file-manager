@@ -1148,7 +1148,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json"
       ],
-      "remaining": "archive ShowItems/remote routing/manager fixture selected evidence есть; финальный визуальный кадр снова показывает properties chooser, а не выделенный archive-член; visual archive proof и remote GUI proof отсутствуют."
+      "remaining": "Archive-кадр 2647749-44 есть (bundle.zip!/member.txt выделен), но визуальная приёмка FILE_MANAGER требует кадр с видимым DesktopRouter.qml; этот кадр показывает chooser, а archive-кадр без DesktopRouter. Нужен кадр/сценарий с обоими; remote GUI proof также отсутствует."
     },
     {
       "id": "REQ-API-042",
