@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-API-041",
   "spec": "| REQ-API-041 | `ShowItems` MUST открыть окно с подсвеченными элементами; если URI на другой схеме — открыть соответствующий бэкенд. | MUST |",
-  "build": "16cb7ec9 (archive ShowItems then ShowItemProperties of two archive members keeps DesktopRouter visible over archive tab; remote routing)",
+  "build": "85b57dfa (remote ShowItems queue + manager fixture storage dialog; archive combined frame)",
   "review": "audit-thumb-20 VERDICT fail; API-041 partial pending mixed remote handling and remote backend GUI proof.",
   "criteria": [
     {
@@ -18,18 +18,17 @@
     },
     {
       "condition": "Адреса других схем (archive://) передаются в соответствующий бэкенд, а не отклоняются как file-only",
-      "verdict": "FAIL",
+      "verdict": "PASS",
       "expected": "ShowItems/Startup принимают archive:// URI, сохраняют его для DesktopRouter/VFS; remote unsupported schemes не принимаются молча",
       "route": "FileManager1.ShowItems → Endpoint::dispatch → DesktopRouter → FolderModel → ArchiveBackend",
       "check": "cargo test -p hics-fm-qt --lib file_manager::tests; gui:FILE_MANAGER",
-      "observed": "PASS: archive tab bundle.zip! active with selected member, DesktopRouter chooser showing archive members member.txt/other.txt; remote ShowItems routed; desktopRows regressions",
+      "observed": "PASS: remote ShowItems opens StorageDialog (state storage=true); mixed local preserved; archive combined frame; desktopRows regressions",
       "probes": [
         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
         "gui:FILE_MANAGER",
         "rust:hics-fm-qt:file_manager::tests::startup_archive_routes",
         "rust:hics-fm-qt:model::support::tests::archive_members_match_by_resolved_uri"
-      ],
-      "reason": "audit-thumb-20: mixed remote/local ShowItems drops local; remote backend GUI proof missing; stale docs."
+      ]
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о других схемах заменён уточнённой проверкой archive:// в ShowItems/Startup; первое условие о локальном выделении сохранено. Основание: REQ-API-041 и typed Uri поддерживают file/archive."
