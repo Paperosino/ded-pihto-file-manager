@@ -738,6 +738,10 @@ fn branch_depth_bytes_exclusions_and_cancellation() -> Result<()> {
         list()?["rows"].as_array().ok_or("no rows")?.iter().any(|r| r["name"] == "private.txt")
     );
     assert!(branch(&paths, uri.as_str(), || true).is_err());
-    assert!(!paths.cache.exists());
+    assert_eq!(
+        paths.cache.symlink_metadata().map_err(|e| e.kind()).err(),
+        Some(std::io::ErrorKind::NotFound),
+        "branch must leave the index cache absent"
+    );
     Ok(())
 }
