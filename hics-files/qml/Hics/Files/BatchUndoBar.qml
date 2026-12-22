@@ -15,6 +15,7 @@ Rectangle {
     property bool awaitingUndo: false
     property bool stopping: false
     property bool redoing: false
+    signal completionNotice()
     readonly property string progressText: renameModel.undoPercent === -2
         ? qsTr("Restoring names after interruption…")
         : renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
@@ -67,6 +68,7 @@ Rectangle {
             offered = true
             lifetime.restart()
             if (paused) lifetime.pause()
+            if (renameModel.canUndo) completionNotice()
         } else if (outcome === "undone") {
             offered = true
             lifetime.restart()

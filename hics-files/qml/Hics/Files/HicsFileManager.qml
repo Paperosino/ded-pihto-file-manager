@@ -637,15 +637,32 @@ ApplicationWindow {
     property string pendingReportDirectory: ""
     property var pendingReportView: null
     property string completedCopyFolder: ""
+    property string completionOperation: "copy"
     property bool confirmNotificationUndo: false
+    Connections {
+        target: batchUndoBar
+        function onCompletionNotice() {
+            window.completedCopyFolder = window.activeFileView.activeLocation
+            window.completionOperation = "rename"
+            desktopProgress.complete(window.title, qsTr("File operations"), qsTr("Open folder"),
+                                     qsTranslate("ExtractionPanel", "Undo"), batchRenameModel.canUndo)
+        }
+    }
     Connections {
         target: desktopProgress
         function onCompletionAction(undo) {
             const job = copyDialog.reportJob
             const target = window.completedCopyFolder
+            const operation = window.completionOperation
             window.completedCopyFolder = ""
+            window.completionOperation = "copy"
             if (!target || job.busy || (window.anyModalOpen && !copyDialog.visible && !copyReport.visible)) return
             activation.presentDesktopRequest(window, "")
+            if (operation === "rename") {
+                if (undo) { if (batchRenameModel.canUndo) batchRenameModel.undo() }
+                else window.activeFileView.navigateTo(target)
+                return
+            }
             if (undo) {
                 if (!job.canUndo) return
                 if (copyReport.visible) {
