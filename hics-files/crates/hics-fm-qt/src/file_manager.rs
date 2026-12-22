@@ -208,6 +208,36 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn startup_archive_routes() -> Result<(), Box<dyn std::error::Error>> {
+        let archive = "archive:///tmp/a%41.zip!/dir/";
+        let start = Startup::parse(["--uri", archive].into_iter().map(String::from))
+            .ok_or("archive URI must be accepted at startup")?;
+        assert_eq!(
+            start.uris,
+            [archive],
+            "archive URI must be preserved exactly, including percent escapes"
+        );
+        assert_eq!(start.method(), "ShowFolders", "default startup method must stay ShowFolders");
+        let local = Startup::parse(["/a b ///"].into_iter().map(String::from))
+            .ok_or("file path must be accepted at startup")?;
+        assert_eq!(
+            local.uris,
+            ["file:///a%20b"],
+            "file paths must still canonicalize as local URIs"
+        );
+        for args in [
+            vec!["sftp://example.invalid/path"],
+            vec!["--uri", "sftp://example.invalid/path"],
+            vec!["--select", "sftp://example.invalid/path"],
+        ] {
+            assert!(
+                Startup::parse(args.iter().copied().map(String::from)).is_none(),
+                "sftp URI must remain rejected at startup: {args:?}"
+            );
+        }
+        Ok(())
+    }
+    #[test]
     fn bounded_dispatch() -> Result<(), Box<dyn std::error::Error>> {
         let (tx, mut rx) = mpsc::channel(1);
         let (tx_archive, _rx_archive) = mpsc::channel(1);

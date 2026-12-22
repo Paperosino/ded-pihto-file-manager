@@ -500,22 +500,19 @@ impl qobject::FolderModel {
         let mut rows = vec![-1; paths.len()];
         for (index, path) in paths.iter().enumerate() {
             if let Ok(uri) = Uri::parse(path) {
-                if let Some(name) = uri
-                    .local_bytes()
-                    .rsplit(|b| *b == b'/')
-                    .next()
-                    .filter(|name| parent.join(name).is_ok_and(|joined| joined == uri))
-                {
-                    wanted.insert(name.to_vec(), index);
-                }
+                // Match the resolved entry URI, not local_bytes(): archive
+                // members have no local path projection.
+                wanted.insert(uri.as_str().to_owned(), index);
             }
         }
         for row in 0..i32::try_from(self.rust().visible.len()).unwrap_or(i32::MAX) {
             if wanted.is_empty() {
                 break;
             }
-            if let Some(index) =
-                self.entry_at_row(row).and_then(|entry| wanted.remove(entry.name.as_bytes()))
+            if let Some(index) = self
+                .entry_at_row(row)
+                .and_then(|entry| entry.resolve_uri(parent).ok())
+                .and_then(|uri| wanted.remove(uri.as_str()))
             {
                 rows[index] = row;
             }
