@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Вставка](COPY_DECISIONS.md) — сравнение доступно для фиксированного назначения копии и ссылки. 9531a8bf. 1558 met, 39 partial, 281 unassessed.
+
 [Решения по конфликтам](COPY_DECISIONS.md), 6fe3e924. 1558 met, 39 partial, 281 unassessed.
 
 [Явные жёсткие ссылки](EXPLICIT_HARDLINKS.md), d99a0118. 1558 met, 39 partial, 281 unassessed.

@@ -4,6 +4,19 @@
   "spec": "| REQ-OPS-103 | Конфликт типа «файл против каталога» MUST NOT разрешаться перезаписью по умолчанию. | MUST |",
   "criteria": [
     {
+      "condition": "Каталог вместо файла при вставке",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Оставить каталог и его содержимое на месте",
+      "observed": "Проверены inode каталога, дочерний файл и содержимое копии под новым именем",
+      "check": "script:fixed-paste + gui:PASTE_CONFLICT + gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "script:fixed-paste",
+        "gui:PASTE_CONFLICT",
+        "gui:CONFLICT_DECISIONS"
+      ]
+    },
+    {
       "condition": "Разные типы объектов",
       "route": "run_batch → copy_named",
       "expected": "При конфликте файла с каталогом сохранить каталог",
@@ -15,6 +28,6 @@
       ]
     }
   ],
-  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "build": "9531a8bf87c4d2ceaec38e1a3f1e24a020c2a9ca",
   "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
 }

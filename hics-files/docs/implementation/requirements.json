@@ -15442,7 +15442,8 @@
         "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance.",
         "docs/implementation/audits/criteria/REQ-OPS-102.json",
         "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
-        "gui:CONFLICT_DECISIONS"
+        "gui:CONFLICT_DECISIONS",
+        "script:fixed-paste"
       ]
     },
     {
@@ -15464,7 +15465,8 @@
         "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
         "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance.",
         "docs/implementation/audits/criteria/REQ-OPS-103.json",
-        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory"
+        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        "script:fixed-paste"
       ]
     },
     {
@@ -15483,7 +15485,8 @@
         "scripts/gui-smoke.py HICS_FM_SMOKE_COPY_JOB + HICS_FM_SMOKE_COPY_RENAME + HICS_FM_TEST_CONFLICTS with HICS_FM_CONFLICT_IMAGES in Russian and narrow English without images. comparison_previews_without_mutations_and_preserves_links checks cancellation and dangling-name collision.",
         "docs/implementation/audits/criteria/REQ-OPS-104.json",
         "gui:CONFLICT_DECISIONS",
-        "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both"
+        "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both",
+        "script:fixed-paste"
       ]
     },
     {
@@ -21023,12 +21026,15 @@
       "status": "met",
       "implementation_evidence": [
         "An unmarked URI list defaults to Copy. PasteJob captures sources individually and CopyJob reports a missing observation without suppressing later successes.",
-        "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted."
+        "[Historical] docs/implementation/FILE_CLIPBOARD.md: bounded local export, pure codec and Wayland FD reader API; Cut/Move, Paste wiring, native acceptance and delayed rendering remain open. REQ-SEL-905: native text Copy verified, paste not yet accepted.",
+        "crates/hics-fm-core/src/clipboard.rs"
       ],
       "verification_evidence": [
         "Private Weston empty flow offers missing.txt followed by a.txt via setUrls, checks one error with detail and one success, then compares source and destination bytes and inode identities. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
         "[Historical] crates/hics-fm-core/src/clipboard.rs: four codec tests; scripts/gui-smoke.py file clipboard/reader: offscreen MIME, nine publication lifecycle scenarios, real bounded Unix pipes, eight private libwayland sync wire scenarios; no native cross-app/Paste acceptance.",
-        "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved."
+        "[Historical] docs/implementation/NATIVE_CLIPBOARD.md: native gate remains FAIL on stock Weston 15.0.1; own-MIME ownership notification regression fixed, second offer EOF unresolved.",
+        "docs/implementation/audits/criteria/REQ-SEL-904.json",
+        "rust:hics-fm-core:clipboard::tests::priorities_dedup_comments_localhost_and_effects_are_coherent"
       ]
     },
     {
@@ -21086,7 +21092,8 @@
         "scripts/gui-smoke.py",
         "gui:MENU_CONTEXT",
         "gui:PASTE_CONFLICT",
-        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
+        "script:fixed-paste"
       ]
     },
     {
@@ -21096,10 +21103,15 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "FileView.qml pasteIntoFolderAction, HicsFileManager.qml beginTransfer"
+        "FileView.qml pasteIntoFolderAction, HicsFileManager.qml beginTransfer",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/TRANSFER_VIM_AND_LISTING.md — scripts/gui-paste-smoke.py --trigger folder с Copy и Cut, проверены имя, байты, исходный объект и запись журнала"
+        "docs/implementation/TRANSFER_VIM_AND_LISTING.md — scripts/gui-paste-smoke.py --trigger folder с Copy и Cut, проверены имя, байты, исходный объект и запись журнала",
+        "docs/implementation/audits/criteria/REQ-SEL-908.json",
+        "script:fixed-paste"
       ]
     },
     {
@@ -21126,7 +21138,8 @@
         "scripts/gui-smoke.py",
         "gui:PASTE_CONFLICT",
         "rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries",
-        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
+        "script:fixed-paste"
       ]
     },
     {
@@ -22193,7 +22206,8 @@
         "application.cpp COPY_JOB verifies the count before a second copy, with and without COPY_RENAME. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md.",
         "docs/implementation/audits/criteria/REQ-SEL-972.json",
         "gui:CONFLICT_DECISIONS",
-        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+        "script:fixed-paste"
       ]
     },
     {
@@ -22218,7 +22232,8 @@
         "docs/implementation/audits/criteria/REQ-SEL-973.json",
         "crates/hics-fm-qt/cpp/smoke_context.inc",
         "scripts/gui-smoke.py",
-        "gui:PASTE_CONFLICT"
+        "gui:PASTE_CONFLICT",
+        "script:fixed-paste"
       ]
     },
     {

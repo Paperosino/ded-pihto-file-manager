@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-SEL-973",
   "spec": "| REQ-SEL-973 | Кнопка по умолчанию MUST быть «Пропустить», а не «Заменить» (защита от случайного `Enter`). | MUST |",
-  "build": "bc7286b29bf31ad3610274cfc4070db4f7aa91b5",
-  "review": "Самопроверка §32. Проверены кадры Qt с сокращённым движением. Замеры относятся к локальному стенду, без физического дисплея.",
+  "build": "9531a8bf87c4d2ceaec38e1a3f1e24a020c2a9ca",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись.",
   "criteria": [
+    {
+      "condition": "Сброс решения",
+      "route": "Диалог копирования и сравнение",
+      "expected": "После сброса вернуть безопасное действие",
+      "observed": "Проверены defaultSkip и отсутствие исключений после сброса",
+      "check": "script:fixed-paste + gui:PASTE_CONFLICT + gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "script:fixed-paste",
+        "gui:PASTE_CONFLICT",
+        "gui:CONFLICT_DECISIONS"
+      ]
+    },
     {
       "condition": "Действие по Enter при совпадении имён",
       "expected": "Фокус на кнопке пропуска, без замены",

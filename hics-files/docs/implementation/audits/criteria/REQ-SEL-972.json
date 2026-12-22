@@ -4,6 +4,19 @@
   "spec": "| REQ-SEL-972 | Диалог конфликта MUST показывать счётчик оставшихся конфликтов. | MUST |",
   "criteria": [
     {
+      "condition": "Число конфликтов при вставке",
+      "route": "Диалог копирования и сравнение",
+      "expected": "Показать одно совпадение до решения",
+      "observed": "Проверено значение conflictsLeft при каждом переключении до запуска",
+      "check": "script:fixed-paste + gui:PASTE_CONFLICT + gui:CONFLICT_DECISIONS",
+      "verdict": "PASS",
+      "probes": [
+        "script:fixed-paste",
+        "gui:PASTE_CONFLICT",
+        "gui:CONFLICT_DECISIONS"
+      ]
+    },
+    {
       "condition": "Число оставшихся конфликтов",
       "route": "Диалог копирования и сравнение",
       "expected": "Для двух занятых имён показать два конфликта",
@@ -16,6 +29,6 @@
       ]
     }
   ],
-  "build": "d2cff7c5d3d4209e1666b6f6557b14d5b66c5fd4",
+  "build": "9531a8bf87c4d2ceaec38e1a3f1e24a020c2a9ca",
   "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
 }

@@ -1,0 +1,126 @@
+{
+  "id": "REQ-SEL-908",
+  "schema": 2,
+  "sources": "bef4dac66cda78f2b47e66ee6ba8769ab5f5f9afa943b4fc19c708f36e8f5bd7",
+  "requirement": "a02440ce37d175649d1048c810b9507aba6f2c6bf9df0e427f1ce0dc5796d0cc",
+  "matrix": "23d05df322a531a18fd64c4f128b24995db447c97d7fd4f07db7b90210259b4b",
+  "spec": "177727f8210caffaa9d28eace00a698479ebe874fcc33519c21f70a82e454ac9",
+  "status": "PASS",
+  "mode": "development",
+  "base": "749cdbb183a9e42073c6e2bcdbe27a6a774bbc50",
+  "binary": "01ef17534b76fd888aa84906acaa03cf03d1b90e64c816f0e24b67dc1f75e7c8",
+  "cli": "55ca7b61de3229fbc6782f40793a7c2794ac2352d138a96bcbe47a572167e33d",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb12d2c806138e6b3b9499b5261388d161349ac376779c34193929ea5c009562"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "503078c3f1306a87be0c078d423cfd1de11cbf6342d9d38930c229c8792316e9",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f6e02d64c65859ab9e689a67a469b974a1988a1405b00298b25f9731d4ca861b",
+      "cacheKey": "810eaa7427e496088c5ba59cc0b73ce5ad421c08bf3cb89b8b28651ec540e482",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b3d0c7439ce0bb47e7264c5eb063a9463bdc8c923e2247fb4f1d6e8be412076",
+      "cacheKey": "146fa93cf48159e883897a5a2c2570f232f407097d888cecaa298191016fc50a",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8a531ba1b155a72a1a26ff54a770504cbd1ac184d1beba4612b3bdc001c0a446",
+      "cacheKey": "c50c40bf74ec6ef283cb5f742bb3d6b16c99c18b3083f55a39a1977b624b3923",
+      "reused": false
+    },
+    "script:fixed-paste": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ce68554450fdbf19196feba64414c52a5321a8a2e844a61b55cca826c4dccc71"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "50266942f1cbb9902526ca196ff95ed2706b1fa05745ab51803604658a272cf6",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "8785016ffe2f1c711a50bb8746470746365e7fa324ab5d41cb3d4c73bd311cce",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "413aafe52c4da4dd103680ab6b14e5a7f2c2340f3ddb3e304e8994fa26ac2c47",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "402e88eb5c17e92ef947451267359605a5db43e58147922dc0de82e3662e252e",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "95e12f6de08ca1e953a92fa91a96f89c894bf057fb7993cae1d79f433253f909",
+      "cacheKey": "ff7b7bcd78961e139339d30a65fa90219685a91a1c488394ab793277cf51b463",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "66e6236ad79859cff1a317e7063a246a41c794f329e54afa45578eae6fd2e851"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a6a48a4b5ab0ff630005148ed49c3a4b945409d10bacde42979b8b0bedcbd97f"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7685c220b42bec28eadc5a6a36ffeff448b76041adc86625f743a76abc94392c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c67d759bc09184b4b843ea93780a5c19a8bf8c935c08f7b3ba551d496b9692ab"
+    }
+  },
+  "frames": {
+    "MENU_CONTEXT": {
+      "path": "MENU_CONTEXT/frames/347710-4.png",
+      "png": "00264e8feb544ad36a828b1bdb98551ff193f607f06f9669cbc87447742f03ca",
+      "observation": "Вставить с Ctrl+V и Вставить как со стрелкой читаются, скруглённая поверхность целиком в окне."
+    },
+    "PASTE_CONFLICT": {
+      "path": "PASTE_CONFLICT/frames/347856-9.png",
+      "png": "43d590cddece63e236bbfa61220e4f61920736fbe340f1f77ec67b492fbeedd8",
+      "observation": "После Enter в отчёте один пропуск, ноль ошибок, нет перезаписи file2.txt. Видна кнопка сравнения и фокус повторного копирования."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/347924-6.png",
+      "png": "9a5bbb7cd738bf7023eab634c923bd5a7f7b40b20b7423eb93c591ea4ec31cb7",
+      "observation": "Рамка вокруг file2.txt в сетке, выбран один из трёх, индикатор 32 px справа."
+    }
+  }
+}

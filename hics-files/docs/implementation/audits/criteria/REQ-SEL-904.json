@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-904",
+  "spec": "| REQ-SEL-904 | Если источник выставил только `text/uri-list` без флага, MUST применяться `Copy`. | MUST |",
+  "criteria": [
+    {
+      "condition": "Список URI без метки",
+      "route": "parse_file_clipboard",
+      "expected": "Выбрать копирование при единственном text/uri-list",
+      "observed": "Независимо проверено значение ClipboardEffect::Copy без GNOME и KDE маркеров",
+      "check": "rust:hics-fm-core:clipboard::tests::priorities_dedup_comments_localhost_and_effects_are_coherent",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:clipboard::tests::priorities_dedup_comments_localhost_and_effects_are_coherent"
+      ]
+    }
+  ],
+  "build": "9531a8bf87c4d2ceaec38e1a3f1e24a020c2a9ca",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись."
+}
