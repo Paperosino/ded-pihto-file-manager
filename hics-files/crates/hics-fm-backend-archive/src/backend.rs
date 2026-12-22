@@ -772,6 +772,11 @@ mod tests {
         );
         let finished = stream.reader.finish(context()).await?;
         assert!(finished.confirms(&declared), "TAR finish evidence must confirm declaration");
+        assert_eq!(
+            stream.reader.finish(context()).await?,
+            finished,
+            "successful verification must remain repeatable"
+        );
         assert_eq!(finished.crc_policy, StreamCrcPolicy::NotDeclared, "TAR CRC policy");
         assert_eq!(finished.verified_crc32, None, "TAR must not claim a verified content CRC");
         assert!(finished.container_revalidated, "TAR finish must revalidate container");
@@ -885,12 +890,17 @@ mod tests {
             "cancelled finish must be typed Cancelled, got {error:?}"
         );
         assert!(stream.evidence.verified().is_none(), "cancelled finish must not publish evidence");
+        assert!(
+            stream.reader.read_next(1, context()).await.is_err(),
+            "cancelled finish must reject subsequent reads"
+        );
         let retry = stream.reader.finish(context()).await;
         assert!(retry.is_err(), "cancelled finish must poison later finish, got {retry:?}");
         assert!(
             stream.evidence.verified().is_none(),
             "poisoned finish must never publish evidence"
         );
+        assert_eq!(fs::read(&path)?, tar(&[("member.bin", payload.as_slice())]));
         Ok(())
     }
 
@@ -964,6 +974,7 @@ mod tests {
             "cancelled open must be typed Cancelled, got {:?}",
             error.err()
         );
+        assert_eq!(fs::read(&path)?, tar(&[("member.bin", b"x")]));
         Ok(())
     }
 }

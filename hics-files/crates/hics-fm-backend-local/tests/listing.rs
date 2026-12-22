@@ -446,6 +446,7 @@ async fn sibling_preflight_keeps_raw_names_order_and_full_identity()
         backend.stat_siblings(&files, StatSync::Refresh, 64, ctx()).is_none(),
         "different parents must not share a directory fd"
     );
+    assert_eq!(fs::read(root.join(OsStr::from_bytes(b"raw-\xff")))?, b"raw bytes");
     Ok(())
 }
 

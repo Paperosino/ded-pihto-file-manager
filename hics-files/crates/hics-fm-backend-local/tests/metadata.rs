@@ -326,6 +326,7 @@ async fn shared_backend_crosses_threads_with_independent_contexts()
     );
     assert_eq!(file.size, Some(7));
     assert_eq!(Arc::strong_count(&backend), 1);
+    assert_eq!(fs::read(path)?, b"payload");
     Ok(())
 }
 

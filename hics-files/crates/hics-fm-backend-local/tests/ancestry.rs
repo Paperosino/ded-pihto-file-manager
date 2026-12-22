@@ -119,6 +119,8 @@ async fn rejects_replaced_parent_invalid_budget_and_cancel()
         ),
         "cancelled ancestry check did not stop for {target:?}"
     );
+    assert_eq!(id(&source).await?, source_id);
+    assert_eq!(std::fs::read_dir(root.path())?.count(), 3);
     Ok(())
 }
 

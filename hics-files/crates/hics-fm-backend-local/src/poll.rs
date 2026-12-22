@@ -187,6 +187,7 @@ mod tests {
             matches!(outcome, Err(VfsError::Cancelled)),
             "cancelled poll must report Cancelled, got {outcome:?}"
         );
+        assert_eq!(std::fs::read(path.join("created"))?, b"data");
         Ok(())
     }
 }

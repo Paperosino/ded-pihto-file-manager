@@ -1381,3 +1381,29 @@ async fn archive_sources_copy_only_to_local_targets_with_typed_unsupported() -> 
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn abandoned_verification_cannot_be_retried_with_a_fresh_token() -> Test {
+    let _serial = SERIAL.lock().await;
+    let root = tempfile::tempdir()?;
+    let path = root.path().join("abandoned.tar");
+    write_tar_fixture(&path, MEMBER, 64, Pattern::Periodic)?;
+    let bytes = fs::read(&path)?;
+    let (mut backend, _, probe) = InterceptArchive::plain();
+    let (gate, mut control) = ReadGate::new(GateAt::Finish, 64);
+    backend.finish_gate = Some(gate);
+    let mut stream = backend.open_stream_source(&member_uri(&path, MEMBER)?, cx()).await?;
+    assert_eq!(stream.reader.read_next(64, cx()).await?.len(), 64);
+    tokio::select! {
+        result=stream.reader.finish(cx())=>return Err(format!("finish bypassed barrier: {result:?}").into()),
+        reached=control.reached()=>reached?,
+    }
+    assert!(stream.reader.finish(cx()).await.is_err(), "dropped finish was retried");
+    assert!(
+        stream.reader.read_next(1, cx()).await.is_err(),
+        "dropped finish permitted another read"
+    );
+    assert_evidence_empty(&probe, "abandoned verification")?;
+    assert_eq!(fs::read(&path)?, bytes);
+    Ok(())
+}

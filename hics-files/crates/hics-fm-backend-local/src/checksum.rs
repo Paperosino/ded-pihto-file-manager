@@ -91,6 +91,7 @@ mod tests {
                 matches!(compute(&uri, id, &stop, || {}), Err(VfsError::Cancelled)),
                 "cancelled before reading"
             );
+            assert_eq!(fs::read(&path)?, data.as_bytes());
         }
         Ok(())
     }

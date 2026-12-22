@@ -208,6 +208,7 @@ fn copy_stream_inner(
         // Finish the same pinned stream and its container before any target name can appear.
         // Evidence is published only by this verified finish, never by reaching the last byte.
         let verified = runtime.block_on(stream.reader.finish(context.child()))?;
+        context.check()?;
         if !verified.confirms(&identity) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
@@ -453,7 +454,7 @@ mod stream_tests {
         let source = archive_source()?;
         let ctx = OpContext::new(DirGeneration(1));
         let called = Arc::new(AtomicBool::new(false));
-        let mut cursor = StreamCursor::new(TestStream {
+        let cursor = StreamCursor::new(TestStream {
             bytes: Arc::from([]),
             position: 0,
             stop: Some(ctx.clone()),
@@ -462,7 +463,17 @@ mod stream_tests {
             target_path: root.path().join("output"),
             target_visible_at_finish: Arc::new(AtomicBool::new(false)),
         });
-        let result = cursor.finish(ctx).await;
+        let stream = StreamSource {
+            reader: cursor,
+            identity: SourceIdentity::Archive(declared(&source, 0)),
+            logical_bytes: 0,
+            evidence: StreamEvidence::new(),
+        };
+        let path = root.path().join("output");
+        let target = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+        let result = crate::LocalBackend
+            .copy_file_from_stream(&source, stream, &target, CopyFileOptions::private_data(), ctx)
+            .await;
         assert!(called.load(Ordering::SeqCst), "fixture missed finish");
         assert!(matches!(result, Err(VfsError::Cancelled)), "late identity escaped: {result:?}");
         assert_eq!(

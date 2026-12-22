@@ -259,12 +259,12 @@ pub trait StreamRead: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Result<VerifiedSourceIdentity, VfsError>> + Send + Sync + 'a>>;
 }
 /// Non-clone owner of one forward-only decoded stream cursor.
-pub struct StreamCursor(Box<dyn StreamRead>);
+pub struct StreamCursor(Option<Box<dyn StreamRead>>);
 impl StreamCursor {
     /// Take ownership of a backend stream reader.
     #[must_use]
     pub fn new(reader: impl StreamRead + 'static) -> Self {
-        Self(Box::new(reader))
+        Self(Some(Box::new(reader)))
     }
     /// Consume the next bounded chunk. Empty means EOF; only `finish` publishes evidence.
     pub async fn read_next(&mut self, max_length: u32, cx: OpContext) -> Result<Vec<u8>, VfsError> {
@@ -272,7 +272,11 @@ impl StreamCursor {
         if max_length == 0 || max_length > 1024 * 1024 {
             return Err(VfsError::InvalidInput("invalid stream read length".into()));
         }
-        let data = self.0.read_next(max_length, cx.child()).await?;
+        let reader = self
+            .0
+            .as_mut()
+            .ok_or_else(|| VfsError::InvalidInput("archive stream failed".into()))?;
+        let data = reader.read_next(max_length, cx.child()).await?;
         cx.check()?;
         if data.len() > usize::try_from(max_length).unwrap_or(usize::MAX) {
             return Err(VfsError::InvalidInput("oversized stream chunk".into()));
@@ -281,14 +285,16 @@ impl StreamCursor {
     }
     /// Revalidate the container and return verified EOF evidence.
     ///
-    /// Cancellation is deliberately not checked before or after calling the delegate: the
-    /// delegate must observe cancellation itself, poison its one-shot state on any failure,
-    /// and publish evidence only after its own last cancellation check. A cursor-level check
-    /// could otherwise return `Cancelled` without poisoning a stream that would later finish.
+    /// Take the reader before checking cancellation. A failed or abandoned finish
+    /// permanently closes this cursor, including when the delegate never started.
+    /// Successful publication of evidence belongs to the backend. A later cancellation
+    /// can still stop the destination, but cannot undo successful verification.
     pub async fn finish(&mut self, cx: OpContext) -> Result<VerifiedSourceIdentity, VfsError> {
+        let mut reader =
+            self.0.take().ok_or_else(|| VfsError::InvalidInput("archive stream failed".into()))?;
         cx.check()?;
-        let verified = self.0.finish(cx.child()).await?;
-        cx.check()?;
+        let verified = reader.finish(cx.child()).await?;
+        self.0 = Some(reader);
         Ok(verified)
     }
 }

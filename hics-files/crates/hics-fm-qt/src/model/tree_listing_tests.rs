@@ -32,6 +32,7 @@ async fn tree_sources_distinguish_replacement_and_cancelled_listing()
         list_tree_children(&uri, context, true).await.is_err(),
         "cancelled listing returned a usable snapshot for {uri:?}"
     );
+    assert_eq!(std::fs::read(root.path().join("source"))?, b"after");
     Ok(())
 }
 #[tokio::test]

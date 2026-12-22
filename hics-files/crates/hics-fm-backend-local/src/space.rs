@@ -108,6 +108,8 @@ mod tests {
             matches!(query(uri, context).await, Err(VfsError::Cancelled)),
             "pre-cancelled space query must return Cancelled"
         );
+        assert_eq!(std::fs::read(temp.path().join("file"))?, b"data");
+        assert_eq!(std::fs::read_link(link)?, path);
         Ok(())
     }
 }

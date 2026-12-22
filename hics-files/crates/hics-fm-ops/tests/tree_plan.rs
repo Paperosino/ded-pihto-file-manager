@@ -238,6 +238,8 @@ async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
     .await;
     control.request(false);
     assert_eq!(pending.await?.entries.len(), 201);
+    assert_eq!(std::fs::read_dir(&path)?.count(), 0);
+    assert_eq!(metadata(&uri(&source)?).await?.local_identity, Some(expected));
     Ok(())
 }
 #[derive(Clone, Copy)]
@@ -374,6 +376,8 @@ async fn local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_
         }
         tokio::time::timeout(std::time::Duration::from_secs(5), stream.close()).await??;
     }
+    assert_eq!(std::fs::read(root.path().join("file"))?, b"data");
+    assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
     Ok(())
 }
 
