@@ -11457,15 +11457,15 @@
       "source": "docs/spec/08-metadata.md",
       "line": 956,
       "level": "SHOULD",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-META-073.json",
         "crates/hics-fm-meta/src/opened.rs; crates/hics-fm-meta/src/cache.rs; crates/hics-fm-meta/src/own.rs; crates/hics-fm-qt/src/activation.rs"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-META-073.json",
-        "docs/implementation/acceptance/REQ-META-073.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-META-073.json"
+      ],
+      "remaining": "60s ограничение хранится только в локальном SQLite cache, поэтому при удалённом кэше/другом профиле portable xattr сразу инкрементируется повторно; own::metadata читает SQLite раньше xattr и игнорирует внешний более высокий portable count; нет теста no-birth/unsupported и protocol не включает integration test. Требуется общий per-file timestamp/identity без нарушения формата user.hics.opened."
     },
     {
       "id": "REQ-META-074",

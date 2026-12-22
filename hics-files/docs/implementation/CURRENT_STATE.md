@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (META-073 third audit correction)
+
+[META-073](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. Реализованы portable xattr merge, post-write identity, cache fallback и unsupported/malformed handling, но audit-thumb-16 указывает: 60s timestamp только локальный SQLite и теряется при смене кэша/профиля; own::metadata не считает xattr authority. Протокол снят, статус partial.
+
 ## Текущее состояние, 22 декабря 2026 (META-073 second audit correction)
 
 [META-073](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. xattr authority и post-write identity добавлены, но audit-thumb-15 снова fail из-за no-birth/ctime_nsec=0, unsupported errno, malformed UTF-8 и SHA binding; протокол снят, статус partial.

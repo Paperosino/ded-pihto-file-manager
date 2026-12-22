@@ -3,7 +3,7 @@
   "id": "REQ-META-073",
   "spec": "| REQ-META-073 | Счётчик открытий MUST инкрементироваться не чаще одного раза в 60 с на файл (защита SSD от лишних записей). | SHOULD | тест: 10 открытий подряд → +1 |",
   "build": "343e2bb6082ff0143b5093a6c98688c108645bad (opened counter identity fallback incl. ctime_nsec=0; EROFS/ENOSYS/EINVAL + malformed UTF-8 tolerated; own::metadata reads portable; integration tests 2 PASS)",
-  "review": "audit-thumb-15 findings addressed: cache fallback no longer requires ns!=0, unsupported errno extended and invalid UTF-8 treated absent, own::metadata falls back to portable xattr, activation records counter independent of history privacy, integration test added; independent audit pending final protocol.",
+  "review": "audit-thumb-16 VERDICT fail; META-073 partial pending shared per-file timestamp/identity and portable authority.",
   "criteria": [
     {
       "condition": "Частота обновления на один объект",
@@ -30,7 +30,7 @@
     },
     {
       "condition": "Переносимый user.hics.opened записывается автоматически из того же счётчика",
-      "verdict": "PASS",
+      "verdict": "FAIL",
       "expected": "xattr read as authority when higher; sqlite mirrors max; ctime-changing write updates identity row; unsupported read/write does not break count",
       "route": "opened::record_at → SQLite count → write_portable → user.hics.opened + verify",
       "check": "cargo test -p hics-fm-meta --lib opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
@@ -39,7 +39,8 @@
         "rust:hics-fm-meta:opened::tests::ten_opens_and_aliases_count_once_until_sixty_seconds",
         "rust:hics-fm-meta:opened::tests::portable_xattr_higher_count_is_preserved_and_incremented",
         "gui:HANDLERS"
-      ]
+      ],
+      "reason": "audit-thumb-16: rate-limit timestamp only local SQLite (cache loss/profile causes immediate increment); own::metadata prefers SQLite over portable authority; evidence gaps."
     }
   ],
   "criteria_change": "Прежний NOT RUN-критерий о portable user.hics.opened сохранён по смыслу и дополнен проверкой записи xattr; первые два условия не изменены. Основание: docs/spec/08-metadata.md §7.1 и REQ-META-073."
