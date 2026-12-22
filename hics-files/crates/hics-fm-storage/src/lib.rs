@@ -64,8 +64,25 @@ fn address(text: &str) -> Result<glib::Uri> {
     }
     let uri = glib::Uri::parse(&canonical_server(text)?, glib::UriFlags::NONE)
         .map_err(|_| crate::StorageError::Invalid)?;
-    if !matches!(uri.scheme().as_str(), "sftp" | "smb" | "davs" | "ftp" | "ftps" | "s3")
-        || uri.host().is_none_or(|s| s.is_empty())
+    if !matches!(
+        uri.scheme().as_str(),
+        "sftp"
+            | "smb"
+            | "davs"
+            | "dav"
+            | "ftp"
+            | "ftps"
+            | "s3"
+            | "nfs"
+            | "mtp"
+            | "gphoto2"
+            | "afc"
+            | "obex"
+            | "google-drive"
+            | "onedrive"
+            | "owncloud"
+            | "nextcloud"
+    ) || uri.host().is_none_or(|s| s.is_empty())
         || uri.userinfo().is_some()
         || uri.query().is_some()
         || uri.fragment().is_some()
