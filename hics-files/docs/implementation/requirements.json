@@ -1140,15 +1140,15 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 240,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-API-041.json",
         "crates/hics-fm-qt/src/file_manager.rs; qml/Hics/Files/DesktopRouter.qml"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-API-041.json",
-        "docs/implementation/acceptance/REQ-API-041.json"
-      ]
+        "docs/implementation/audits/criteria/REQ-API-041.json"
+      ],
+      "remaining": "audit-thumb-29 fail: DesktopRouter omits dav so dav classified local; native endpoint rejects dav/mtp/device before backend open; remoteOpened emitted only on mounted open not native login so queue stalls; auto-connect/userinfo untested incl hyphenated google-drive; SHA binding incomplete."
     },
     {
       "id": "REQ-API-042",
