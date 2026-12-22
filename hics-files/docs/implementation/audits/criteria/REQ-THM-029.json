@@ -2,15 +2,15 @@
   "version": 1,
   "id": "REQ-THM-029",
   "spec": "| REQ-THM-029 | Уведомления модели MUST приходить батчами не чаще одного раза за кадр. | MUST | Счётчик сигналов при прокрутке; ожидается ≤ числа кадров. |",
-  "build": "d1a81fd4 (per-frame thumbnail batch signal; notifications QA 98 signals/300 ready/486 frames, max 1)",
-  "review": "Lead implemented and QA verified; independent audit pending protocol. Signal is a real coalesced thumbnail-availability notification; delegates still consume PreviewModel images.",
+  "build": "15f5bb6e (per-frame batch signal + QML consumer + 4 oracle negative controls; QA 15 PASS self-test, 105 notifications/310 ready/487 frames, max 1)",
+  "review": "Audit-thumb-12 failed: no oracle negative controls, signal had no consumer, max_all not enforced. Fixed with 4 self-test controls, window.thumbnailBatchRevision consumer, and all-signal condition; final independent audit pending.",
   "criteria": [
     {
       "condition": "Уведомления модели при готовности миниатюр приходят батчами не чаще одного раза за кадр",
       "expected": "Сигнал модели о готовности миниатюр ограничен ≤1 на кадр; после прокрутки с готовыми миниатюрами счётчик сигналов существует и <= числа кадров",
       "route": "PreviewModel imageSource → note_thumbnail_ready; Window.afterAnimating → FolderModel.flushThumbnailBatch → thumbnailsBatchChanged",
       "check": "qa/thumbnail-render/acceptance.py --mode notifications --grid-timeout-ms 12000 --binary <app>",
-      "observed": "PASS: ready_events=300, candidate_notifications=98 <= frame_intervals=486, max_candidate_per_frame=1, signals={'thumbnailsBatchChanged':98}; script:thumbnail-notifications",
+      "observed": "PASS: ready_events=310, candidate_notifications=105 <= frame_intervals=487, max_candidate_per_frame=1, candidate_signals={thumbnailsBatchChanged:105}; --self-test 15 PASS including positive/negative controls.",
       "verdict": "PASS",
       "probes": [
         "script:thumbnail-notifications"
@@ -21,7 +21,7 @@
       "expected": "pending flag coalesces multiple ready events; one flush per animation frame; no signal without pending",
       "route": "thumbnail_batch.rs AtomicBool + flushThumbnailBatch; afterAnimating QML hook",
       "check": "QA notifications grid run and stage parser; workspace/build",
-      "observed": "PASS: 98 signals for 300 ready events, max 1 per frame; no all_model_signals>1",
+      "observed": "PASS: max_all_model_signals_per_frame=1 <=1; non-candidate signals rejected by negative control; QML consumer window.thumbnailBatchRevision updates on model signal; flush guarded by afterAnimating.",
       "verdict": "PASS",
       "probes": [
         "script:thumbnail-notifications",
