@@ -78,6 +78,10 @@ Dialog {
     property bool imageFailed: false
     property bool mediaFailed: false
     property Item returnFocusItem
+    readonly property bool cachedAvailable: cachedPreview.kind === "image"
+        && cachedPreview.imageSource.length > 0
+    readonly property bool cachedImageReady: cachedAvailable && image.source === cachedPreview.imageSource
+        && image.status === Image.Ready
     readonly property bool mediaPreview: !directory && !preview.busy
         && (preview.kind === "video" || preview.kind === "audio")
     readonly property bool mediaLoading: mediaPreview && !mediaFailed
@@ -123,13 +127,19 @@ Dialog {
     function showFor(name, uri, isDirectory) {
         // Stop rendering the old source before either of the new identifying fields changes.
         stopMedia()
+        fullPreviewDelay.stop()
         preview.cancel()
+        cachedPreview.cancel()
         imageFailed = false
-        image.source = ""
         entryName = name
         entryUri = uri
         directory = isDirectory
-        if (!directory) preview.inspectPlayback(uri)
+        if (!directory) {
+            // Publish a cached TMS/L2 thumbnail first; the full decoder starts
+            // only after the cached frame can be presented (THM-071). A cache
+            // miss starts the full preview immediately from the handler below.
+            cachedPreview.inspectCached(uri)
+        }
         if (!visible) open()
     }
     /// Reported once the dialog is open: whether the keyboard focus really moved inside
@@ -147,6 +157,29 @@ Dialog {
         Qt.callLater(() => quickView.a11yOpened(quickView.activeFocus || (quickView.contentItem && quickView.contentItem.activeFocus)))
     }
     PreviewModel { id: preview; objectName: "previewModel" }
+    PreviewModel { id: cachedPreview; objectName: "quickViewCachedPreview" }
+    Timer {
+        id: fullPreviewDelay
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (quickView.opened && !quickView.directory && quickView.entryUri.length > 0)
+                preview.inspectPlayback(quickView.entryUri)
+        }
+    }
+    Connections {
+        target: cachedPreview
+        function onImageSourceChanged() {
+            if (cachedPreview.imageSource.length > 0) fullPreviewDelay.restart()
+        }
+        function onErrorCodeChanged() {
+            if (cachedPreview.errorCode.length > 0) {
+                fullPreviewDelay.stop()
+                if (quickView.opened && !quickView.directory && quickView.entryUri.length > 0)
+                    preview.inspectPlayback(quickView.entryUri)
+            }
+        }
+    }
     AudioOutput { id: audioOutput; objectName: "quickViewAudioOutput" }
     MediaPlayer {
         id: mediaPlayer
@@ -181,9 +214,10 @@ Dialog {
         stopMedia()
     }
     onClosed: {
+        fullPreviewDelay.stop()
         stopMedia()
         preview.cancel()
-        image.source = ""
+        cachedPreview.cancel()
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
     }
     background: Rectangle {
@@ -218,7 +252,11 @@ Dialog {
                 id: image
                 objectName: "quickViewImage"
                 anchors.fill: parent
-                visible: !quickView.directory && !preview.busy && preview.kind === "image" && !quickView.imageFailed
+                visible: !quickView.directory && !quickView.imageFailed
+                    && ((preview.kind === "image" && preview.imageSource.length > 0)
+                        || quickView.cachedAvailable)
+                source: (preview.kind === "image" && preview.imageSource.length > 0)
+                    ? preview.imageSource : cachedPreview.imageSource
                 asynchronous: true
                 cache: false
                 onStatusChanged: {
@@ -232,10 +270,6 @@ Dialog {
                 sourceSize.height: 1200
                 Accessible.role: Accessible.Graphic
                 Accessible.name: quickView.entryName
-                Connections {
-                    target: preview
-                    function onImageSourceChanged() { quickView.imageFailed = false; image.source = preview.imageSource }
-                }
             }
             ScrollView {
                 anchors.fill: parent

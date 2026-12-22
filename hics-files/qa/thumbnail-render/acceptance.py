@@ -831,9 +831,15 @@ private:
         if (finished) return;
         timedOut = true;
         if (mode == QStringLiteral("grid")) {
-            if (!measuring) error = QStringLiteral("grid_initial_ready_timeout");
-            else if (qualifiedFrames < targetFrames)
+            if (!measuring) {
+                error = QStringLiteral("grid_initial_ready_timeout");
+                const GridStats stats = scanGrid();
+                visibleMin = stats.visible;
+                readyMin = stats.ready;
+                if (window && !gridShotPath.isEmpty()) window->grabWindow().save(gridShotPath);
+            } else if (qualifiedFrames < targetFrames) {
                 error = QStringLiteral("grid_measurement_timeout");
+            }
         } else if (measuredAttempts < targetAttempts) {
             error = QStringLiteral("space_attempts_timeout");
         }
@@ -1006,7 +1012,7 @@ def prepare_fixture(base: Path, count: int, source_size: int) -> None:
     home.mkdir(parents=True, exist_ok=True)
     cache = base / "cache" / "thumbnails" / "large"
     cache.mkdir(parents=True, exist_ok=True)
-    (base / "cache" / "hics-fm" / "thumbs").mkdir(parents=True, exist_ok=True)
+
     for name in ("config", "data", "state"):
         (base / name).mkdir(parents=True, exist_ok=True)
     source = io.BytesIO()
@@ -1298,8 +1304,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--work", type=Path)
     parser.add_argument("--artifacts", type=Path,
                         default=Path(__file__).with_name("artifacts"))
-    parser.add_argument("--width", type=int, default=1600)
-    parser.add_argument("--height", type=int, default=1200)
+    parser.add_argument("--width", type=int, default=1440)
+    parser.add_argument("--height", type=int, default=1120)
     parser.add_argument("--files", type=int, default=600)
     parser.add_argument("--source-size", type=int, default=1024)
     parser.add_argument("--space-attempts", type=int, default=5)

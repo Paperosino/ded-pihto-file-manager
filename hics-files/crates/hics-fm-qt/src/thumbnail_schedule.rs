@@ -126,9 +126,11 @@ pub(super) async fn acquire(
     }
 }
 
-// One charge per GUI consumer covers 512 KiB compressed, base64, UTF-16
-// strings, the 256² raster and texture. Held until cancellation/destruction.
-const COST: usize = 4;
+// One charge per GUI consumer is one MiB, covering the 512 KiB compressed,
+// base64, UTF-16 strings, the 256² raster and texture conservatively. The
+// configured budget is in MiB, so the unit must match the limit. Held until
+// cancellation/destruction.
+const COST: usize = 1;
 static USED: AtomicUsize = AtomicUsize::new(0);
 pub(super) struct Lease;
 impl Drop for Lease {
@@ -248,7 +250,7 @@ mod tests {
             assert_eq!(limit, 12);
             let used = AtomicUsize::new(0);
             for i in 0..5000 {
-                assert_eq!(reserve(&used, limit), i < 3, "consumer {i}");
+                assert_eq!(reserve(&used, limit), i < 12, "consumer {i}");
             }
             assert_eq!(used.load(Ordering::Relaxed), 12);
         }
@@ -261,7 +263,7 @@ mod tests {
             (PreviewMode::Full, 2),
             (PreviewMode::Thumbnail, 5),
             (PreviewMode::Prefetch, 5),
-            (PreviewMode::CacheOnly, 2),
+            (PreviewMode::CacheOnly, 10),
         ] {
             let limit = Duration::from_secs(secs);
             assert_eq!(mode.budget(), limit);

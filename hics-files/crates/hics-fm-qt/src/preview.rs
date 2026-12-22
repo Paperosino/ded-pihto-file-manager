@@ -85,7 +85,8 @@ const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 impl PreviewMode {
     fn budget(self) -> Duration {
         match self {
-            Self::Facts | Self::Full | Self::Playback | Self::CacheOnly => Duration::from_secs(2),
+            Self::Facts | Self::Full | Self::Playback => Duration::from_secs(2),
+            Self::CacheOnly => Duration::from_secs(10),
             Self::Thumbnail | Self::Prefetch => Duration::from_secs(5),
         }
     }
