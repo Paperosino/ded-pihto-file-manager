@@ -11921,17 +11921,26 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1434,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-backend-local/src/hardlink.rs"
+        "crates/hics-fm-backend-local/src/hardlink.rs",
+        "qml/Hics/Files/CopyDialog.qml",
+        "crates/hics-fm-qt/src/copy_conflicts.rs",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-ops/src/engine.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-099.json",
         "rust:hics-fm-backend-local:hardlink::protected_link",
         "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
-        "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link"
-      ],
-      "remaining": "Добавить и проверить доступность пользовательской команды «Копировать как ссылки» для каталогов и разных томов в UI."
+        "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link",
+        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
+        "gui:HARDLINK",
+        "gui:LINK_VOLUME",
+        "gui:LINK_DIRECTORY"
+      ]
     },
     {
       "id": "REQ-META-100",

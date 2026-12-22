@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Явные жёсткие ссылки](EXPLICIT_HARDLINKS.md), d99a0118. 1558 met, 39 partial, 281 unassessed.
+
 [Защита объектов](PROTECTED_MUTATIONS.md), 0bc307e1. 1557 met, 40 partial, 281 unassessed.
 
 [Отказы записи](WRITE_FAILURES.md), fe7edce1. Два новых partial по источнику ошибок и контексту. 1557 met, 39 partial, 282 unassessed.

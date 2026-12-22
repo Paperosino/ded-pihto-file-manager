@@ -18,10 +18,30 @@
     },
     {
       "condition": "Добавить и проверить доступность пользовательской команды «Копировать как ссылки» для каталогов и разных томов в UI.",
-      "reason": "Добавить и проверить доступность пользовательской команды «Копировать как ссылки» для каталогов и разных томов в UI.",
-      "verdict": "NOT RUN"
+      "route": "Выбор каталога и выбор назначения на другой ФС в диалоге копирования",
+      "expected": "Команда недоступна после окончания сканирования",
+      "observed": "Кнопка отключена в обоих случаях, новых записей нет",
+      "check": "gui:LINK_DIRECTORY, gui:LINK_VOLUME, rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
+      "probes": [
+        "gui:LINK_DIRECTORY",
+        "gui:LINK_VOLUME",
+        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Создать ссылку на доступный обычный файл того же тома",
+      "route": "Выбор файла → Копировать в папку → Создать жёсткие ссылки",
+      "expected": "Новое имя разделяет inode с исходным, Undo оставляет исходные имена",
+      "observed": "Проверены samefile, nlink, запись общих байтов, конфликт и отмена",
+      "check": "gui:HARDLINK, rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+      "probes": [
+        "gui:HARDLINK",
+        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names"
+      ],
+      "verdict": "PASS"
     }
   ],
-  "build": "0bc307e1acf667d47590f7cd7432e3d602e2b930",
-  "review": "Самопроверка §32. Синтетические флаги statx для одного inode и реальный второй том. Без проверки GUI."
+  "build": "d99a0118112cd4ca389fc0352fb63040cfc43854",
+  "review": "Самопроверка §32. Проверены команда в диалоге, общий inode, блокировка после завершённого сканирования, другой дисковый том и пакетная отмена."
 }
