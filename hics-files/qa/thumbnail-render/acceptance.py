@@ -21,11 +21,16 @@ Usage:
 ``--self-test`` (alias ``--negative-controls``) runs only the cached-preview
 oracle negative controls.  A synthetic cached-preview report at exactly 60 ms
 must be accepted, while a 61 ms open, a just-over-60 ms open, a cached-source
-mismatch, blank first/settled frames and a decoded red pixel must each be
-rejected.  The controls do not require a product binary and do not weaken the
-measured criteria.  The normal ``--mode space`` output keeps exactly its three
-REQ-THM-071 rows; the negative controls are opt-in so that acceptance stages
-which count those rows are unaffected.
+mismatch, blank first/settled frames (including a blank first frame alongside a
+valid settled frame) and a decoded red pixel must each be rejected.  Every saved
+first or settled frame screenshot is checked independently, so a valid settled
+frame cannot mask a contradicted first frame.  The first frame accepts cached
+green (green dominant over red and blue, e.g. popup fade opacity [15, 164, 13]),
+while the settled frame requires strict cached lime.  The controls do not require
+a product binary and do not weaken the measured criteria.  The normal
+``--mode space`` output keeps exactly its three REQ-THM-071 rows; the negative
+controls are opt-in so that acceptance stages which count those rows are
+unaffected.
 
 The probe is built from the embedded source into the disk-backed work directory.
 No application build is performed here; the lead supplies the built binary.
@@ -36,9 +41,10 @@ REQ-THM-071 is accepted only from the configured number of measured opens
 including the first opening after launch, whose latencies begin at the captured
 Space key press and end on an Image.Ready frame whose source equals
 cachedPreview.imageSource.  Missing, non-finite or negative latencies,
-incomplete attempt traces and a cached lime claim not confirmed by the saved
-frame screenshot at the sampled coordinates make the measurement invalid
-instead of passing by default.
+incomplete attempt traces and a cached-color claim not confirmed by every saved
+first/settled frame screenshot at the sampled coordinates (first as cached
+green, settled as strict cached lime) make the measurement invalid instead of
+passing by default.
 """
 from __future__ import annotations
 
@@ -1090,6 +1096,12 @@ def is_red(value) -> bool:
     return colour is not None and colour[0] >= 200 and colour[1] <= 60 and colour[2] <= 60
 
 
+def is_cached_green(value) -> bool:
+    colour = rgb(value)
+    return (colour is not None and colour[1] >= 60
+            and colour[1] > colour[0] + 30 and colour[1] > colour[2] + 30)
+
+
 SPACE_LIMIT_MS = 60.0
 SPACE_KEY_TIMESTAMP = "keypress-event-filter"
 
@@ -1337,46 +1349,49 @@ def validate_space_measurement(data, target: int) -> tuple[list[dict], list[str]
     return measured, issues
 
 
-def space_frame_evidence(item: dict) -> tuple[dict | None, str | None]:
-    if item.get("settled_frame_shot"):
-        path_value = item.get("settled_frame_shot")
-        x = item.get("settled_sample_x")
-        y = item.get("settled_sample_y")
-        kind = "settled"
-        reported = item.get("settled_pixel")
-    elif item.get("first_frame_shot"):
-        path_value = item.get("first_frame_shot")
-        x = item.get("first_sample_x")
-        y = item.get("first_sample_y")
-        kind = "first"
-        reported = item.get("first_pixel")
-    else:
-        return None, "no saved first/settled frame screenshot"
-    if not isinstance(path_value, str) or not path_value:
-        return None, f"{kind} frame screenshot path={path_value!r} is invalid"
-    path = Path(path_value)
-    if not path.is_file():
-        return None, f"{kind} frame screenshot does not exist: {path}"
-    if (isinstance(x, bool) or not isinstance(x, int)
-            or isinstance(y, bool) or not isinstance(y, int)):
-        return None, (
-            f"{kind} frame sample coordinates x={x!r}, y={y!r} are invalid")
-    try:
-        with Image.open(path) as frame:
-            image = frame.convert("RGB")
-            if x < 0 or y < 0 or x >= image.width or y >= image.height:
-                return None, (
-                    f"{kind} frame sample ({x},{y}) lies outside "
-                    f"{image.width}x{image.height} screenshot {path}")
-            pixel = image.getpixel((x, y))
-    except Exception as exc:
-        return None, f"cannot read {kind} frame screenshot {path}: {exc}"
-    return {
-        "kind": kind,
-        "path": path,
-        "pixel": list(pixel),
-        "reported": reported,
-    }, None
+def space_frame_evidences(item: dict) -> tuple[list[dict], list[str]]:
+    evidences: list[dict] = []
+    problems: list[str] = []
+    for kind in ("first", "settled"):
+        path_value = item.get(f"{kind}_frame_shot")
+        if not path_value:
+            continue
+        x = item.get(f"{kind}_sample_x")
+        y = item.get(f"{kind}_sample_y")
+        reported = item.get(f"{kind}_pixel")
+        if not isinstance(path_value, str) or not path_value:
+            problems.append(f"{kind} frame screenshot path={path_value!r} is invalid")
+            continue
+        path = Path(path_value)
+        if not path.is_file():
+            problems.append(f"{kind} frame screenshot does not exist: {path}")
+            continue
+        if (isinstance(x, bool) or not isinstance(x, int)
+                or isinstance(y, bool) or not isinstance(y, int)):
+            problems.append(
+                f"{kind} frame sample coordinates x={x!r}, y={y!r} are invalid")
+            continue
+        try:
+            with Image.open(path) as frame:
+                image = frame.convert("RGB")
+                if x < 0 or y < 0 or x >= image.width or y >= image.height:
+                    problems.append(
+                        f"{kind} frame sample ({x},{y}) lies outside "
+                        f"{image.width}x{image.height} screenshot {path}")
+                    continue
+                pixel = image.getpixel((x, y))
+        except Exception as exc:
+            problems.append(f"cannot read {kind} frame screenshot {path}: {exc}")
+            continue
+        evidences.append({
+            "kind": kind,
+            "path": path,
+            "pixel": list(pixel),
+            "reported": reported,
+        })
+    if not evidences and not problems:
+        problems.append("no saved first/settled frame screenshot")
+    return evidences, problems
 
 
 def check_space(report: Report, data: dict, args) -> None:
@@ -1459,24 +1474,32 @@ def check_space(report: Report, data: dict, args) -> None:
             failures.append(
                 f"{label} settle_ms={item.get('settle_ms')!r} "
                 "is not finite and non-negative")
-        evidence, problem = space_frame_evidence(item)
-        if problem is not None:
+        evidences, problems = space_frame_evidences(item)
+        for problem in problems:
             failures.append(f"{label} {problem}")
-            continue
-        actual = evidence["pixel"]
-        if not is_lime(actual):
-            failures.append(
-                f"{label} {evidence['kind']} screenshot pixel {actual!r} at the "
-                f"reported sample coordinates is not cached lime in {evidence['path']}")
-        else:
-            verified_screenshots += 1
+        for evidence in evidences:
+            actual = evidence["pixel"]
+            if evidence["kind"] == "settled":
+                shown = is_lime(actual)
+                expected = "cached lime"
+            else:
+                shown = is_cached_green(actual)
+                expected = "cached green"
+            if not shown:
+                failures.append(
+                    f"{label} {evidence['kind']} screenshot pixel {actual!r} at the "
+                    f"reported sample coordinates is not {expected} in "
+                    f"{evidence['path']}")
+            else:
+                verified_screenshots += 1
     colours_ok = not failures
     report.check(
         "REQ-THM-071", "cached-color-reaches-settled-frame", colours_ok,
         (f"all {len(measured)} settled frames show cached lime; "
          f"cached_color=true on every measured open; "
-         f"{verified_screenshots}/{len(measured)} saved frame screenshots "
-         f"independently show cached lime at the sampled coordinates; "
+         f"{verified_screenshots} saved first/settled frame screenshots "
+         f"independently show cached green (first, fade-tolerant) and cached "
+         f"lime (settled) at the sampled coordinates; "
          f"first_pixels={[item.get('first_pixel') for item in measured]}; "
          f"settle_ms={[round(float(item.get('settle_ms', 0)), 3) for item in measured]}")
         if colours_ok else
@@ -1634,10 +1657,12 @@ def self_tests(base: Path, report: Report) -> None:
     with tempfile.TemporaryDirectory(prefix="oracle-self-test-", dir=base) as temp:
         frames = Path(temp)
         lime_first = frames / "first-lime.png"
+        faded_first = frames / "first-faded.png"
         lime_settled = frames / "settled-lime.png"
         blank = frames / "blank-white.png"
         red = frames / "source-red.png"
         Image.new("RGB", (64, 64), (0, 255, 0)).save(lime_first)
+        Image.new("RGB", (64, 64), (15, 164, 13)).save(faded_first)
         Image.new("RGB", (64, 64), (0, 255, 0)).save(lime_settled)
         Image.new("RGB", (64, 64), (255, 255, 255)).save(blank)
         Image.new("RGB", (64, 64), (255, 0, 0)).save(red)
@@ -1685,6 +1710,18 @@ def self_tests(base: Path, report: Report) -> None:
             ("synthetic report at exactly 60.000 ms with cached-source match and "
              "independently saved lime first/settled frames passes all three checks")
             if baseline_ok else f"baseline statuses={baseline}",
+        )
+
+        faded = copy.deepcopy(data)
+        faded["attempts"][0]["first_pixel"] = [15, 164, 13]
+        faded["attempts"][0]["first_frame_shot"] = str(faded_first)
+        rows = space_oracle_rows(faded, 1)
+        faded_ok = all(rows.get(name) == "PASS" for name in expected_names)
+        report.check(
+            "REQ-THM-071", "positive-control-faded-first-frame-accepted", faded_ok,
+            ("a saved first frame showing cached green at popup fade opacity "
+             "[15, 164, 13] is accepted while the settled frame remains strict lime")
+            if faded_ok else f"faded statuses={rows}",
         )
 
         bad = copy.deepcopy(data)
@@ -1776,6 +1813,22 @@ def self_tests(base: Path, report: Report) -> None:
             "REQ-THM-071", "negative-control-blank-first-screenshot-rejected", ok,
             ("with only first-frame evidence, a blank saved screenshot fails the "
              "cached-pixel check even though first_pixel still claims lime")
+            if ok else
+            (f"baseline_colour={baseline.get(colour_name)}, "
+             f"mutated_colour={rows.get(colour_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["first_frame_shot"] = str(blank)
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(colour_name) == "PASS"
+              and rows.get(colour_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-contradicted-first-frame-not-hidden-by-settled", ok,
+            ("a blank saved first frame still fails the independent screenshot check "
+             "when a valid lime settled frame is also saved")
             if ok else
             (f"baseline_colour={baseline.get(colour_name)}, "
              f"mutated_colour={rows.get(colour_name)}, "
