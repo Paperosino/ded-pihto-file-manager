@@ -726,18 +726,20 @@ fn branch_depth_bytes_exclusions_and_cancellation() -> Result<()> {
     assert_eq!(rows.len(), 4, "{report}");
     assert!(
         rows.iter().any(|r| r["depth"] == 3
-            && r["path"].as_str().is_some_and(|s| s.ends_with(r"/a/b/raw-\xff\n")))
+            && r["path"].as_str().is_some_and(|s| s.ends_with(r"/a/b/raw-\xff\n"))),
+        "missing escaped branch path at depth three: {report}"
     );
-    assert!(rows.iter().all(|r| r["name"] != "private.txt"));
+    assert!(rows.iter().all(|r| r["name"] != "private.txt"), "ignored file was visible: {report}");
     fs::create_dir_all(paths.config.join("hics-fm"))?;
     fs::write(
         paths.config.join("hics-fm/config.toml"),
         "version=1\nsearch.respect_gitignore=false\n",
     )?;
     assert!(
-        list()?["rows"].as_array().ok_or("no rows")?.iter().any(|r| r["name"] == "private.txt")
+        list()?["rows"].as_array().ok_or("no rows")?.iter().any(|r| r["name"] == "private.txt"),
+        "disabled ignore still filtered private.txt"
     );
-    assert!(branch(&paths, uri.as_str(), || true).is_err());
+    assert!(branch(&paths, uri.as_str(), || true).is_err(), "cancelled branch must not publish");
     assert_eq!(
         paths.cache.symlink_metadata().map_err(|e| e.kind()).err(),
         Some(std::io::ErrorKind::NotFound),
