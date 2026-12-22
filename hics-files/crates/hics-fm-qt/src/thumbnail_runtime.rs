@@ -717,10 +717,10 @@ fn unix_seconds() -> i64 {
 mod tests {
     use super::*;
     fn bmp(color: [u8; 3]) -> Vec<u8> {
-        let size = 54 + 48 * 48 * 3;
+        let size = 54usize + 48 * 48 * 3;
         let mut bytes = vec![0; size];
         bytes[..2].copy_from_slice(b"BM");
-        bytes[2..6].copy_from_slice(&(size as u32).to_le_bytes());
+        bytes[2..6].copy_from_slice(&u32::try_from(size).unwrap_or(0).to_le_bytes());
         bytes[10..14].copy_from_slice(&54_u32.to_le_bytes());
         bytes[14..18].copy_from_slice(&40_u32.to_le_bytes());
         bytes[18..22].copy_from_slice(&48_u32.to_le_bytes());

@@ -16,6 +16,16 @@ Usage:
   python3 -B qa/thumbnail-render/acceptance.py --binary PATH [--mode all]
       [--work DIR] [--artifacts DIR] [--width 1600] [--height 1200]
       [--files 600] [--space-attempts 5] [--grid-target-frames 600]
+  python3 -B qa/thumbnail-render/acceptance.py --self-test [--work DIR]
+
+``--self-test`` (alias ``--negative-controls``) runs only the cached-preview
+oracle negative controls.  A synthetic cached-preview report at exactly 60 ms
+must be accepted, while a 61 ms open, a just-over-60 ms open, a cached-source
+mismatch, blank first/settled frames and a decoded red pixel must each be
+rejected.  The controls do not require a product binary and do not weaken the
+measured criteria.  The normal ``--mode space`` output keeps exactly its three
+REQ-THM-071 rows; the negative controls are opt-in so that acceptance stages
+which count those rows are unaffected.
 
 The probe is built from the embedded source into the disk-backed work directory.
 No application build is performed here; the lead supplies the built binary.
@@ -33,6 +43,7 @@ instead of passing by default.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import io
 import json
@@ -1026,6 +1037,32 @@ class Report:
         return 1 if self.failures else 0
 
 
+class _SilentReport(Report):
+    """Collect oracle rows without printing them as separate suite results."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+    def check(self, rid: str, name: str, ok: bool, detail: str) -> bool:
+        self.rows.append({
+            "status": "PASS" if ok else "FAIL",
+            "id": rid,
+            "name": name,
+            "detail": detail,
+        })
+        if ok:
+            self.passes += 1
+        else:
+            self.failures += 1
+        return ok
+
+
+def space_oracle_rows(data: dict, target: int) -> dict[str, str]:
+    capture = _SilentReport()
+    check_space(capture, data, argparse.Namespace(space_attempts=target))
+    return {row["name"]: row["status"] for row in capture.rows}
+
+
 def rgb(value) -> tuple[int, int, int] | None:
     if not isinstance(value, (list, tuple)) or len(value) != 3:
         return None
@@ -1588,10 +1625,207 @@ def check_grid(report: Report, data: dict, args, artifacts: Path) -> None:
     )
 
 
+def self_tests(base: Path, report: Report) -> None:
+    complete_name = "space-measurement-complete"
+    latency_name = "space-to-first-image-frame-60ms"
+    colour_name = "cached-color-reaches-settled-frame"
+    expected_names = (complete_name, latency_name, colour_name)
+
+    with tempfile.TemporaryDirectory(prefix="oracle-self-test-", dir=base) as temp:
+        frames = Path(temp)
+        lime_first = frames / "first-lime.png"
+        lime_settled = frames / "settled-lime.png"
+        blank = frames / "blank-white.png"
+        red = frames / "source-red.png"
+        Image.new("RGB", (64, 64), (0, 255, 0)).save(lime_first)
+        Image.new("RGB", (64, 64), (0, 255, 0)).save(lime_settled)
+        Image.new("RGB", (64, 64), (255, 255, 255)).save(blank)
+        Image.new("RGB", (64, 64), (255, 0, 0)).save(red)
+
+        attempt = {
+            "warmup": False,
+            "measured_index": 0,
+            "key_to_image_ms": 60.0,
+            "key_timestamp": SPACE_KEY_TIMESTAMP,
+            "image_status": 1,
+            "image_source": "file:///fixture/cached.png",
+            "cached_source": "file:///fixture/cached.png",
+            "first_cached": True,
+            "cached_kind": "image",
+            "cached_source_match": True,
+            "selection_method": "mouse",
+            "first_pixel": [0, 255, 0],
+            "first_sample_x": 10,
+            "first_sample_y": 10,
+            "first_frame_shot": str(lime_first),
+            "settled_pixel": [0, 255, 0],
+            "settled_color": "cached-lime",
+            "settled_sample_x": 10,
+            "settled_sample_y": 10,
+            "settled_frame_shot": str(lime_settled),
+            "cached_color": True,
+            "settle_ms": 1.0,
+        }
+        data = {
+            "mode": "space",
+            "rows": 1,
+            "target_attempts": 1,
+            "measured_attempts": 1,
+            "timed_out": False,
+            "selection_method": "mouse",
+            "selected_index": 0,
+            "attempts": [attempt],
+        }
+
+        baseline = space_oracle_rows(data, 1)
+        baseline_ok = all(baseline.get(name) == "PASS" for name in expected_names)
+        report.check(
+            "REQ-THM-071", "negative-control-cached-preview-baseline",
+            baseline_ok,
+            ("synthetic report at exactly 60.000 ms with cached-source match and "
+             "independently saved lime first/settled frames passes all three checks")
+            if baseline_ok else f"baseline statuses={baseline}",
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["key_to_image_ms"] = 61.0
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(latency_name) == "PASS"
+              and rows.get(latency_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-61ms-rejected", ok,
+            ("the strict <=60 ms oracle accepts 60.000 ms and rejects a 61.000 ms "
+             "open on the cached preview frame")
+            if ok else
+            (f"baseline_latency={baseline.get(latency_name)}, "
+             f"mutated_latency={rows.get(latency_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["key_to_image_ms"] = 60.000001
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(latency_name) == "PASS"
+              and rows.get(latency_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-just-over-60ms-rejected", ok,
+            ("the threshold is still strictly <=60 ms: 60.000 ms passes and "
+             "60.000001 ms is rejected")
+            if ok else
+            (f"baseline_latency={baseline.get(latency_name)}, "
+             f"mutated_latency={rows.get(latency_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["image_source"] = "file:///fixture/decoded-source.png"
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(complete_name) == "PASS"
+              and rows.get(complete_name) == "FAIL")
+        report.check(
+            "REQ-THM-071", "negative-control-cached-source-mismatch-rejected", ok,
+            ("image.source differing from cachedPreview.imageSource is rejected "
+             "instead of being measured as a cached preview")
+            if ok else
+            (f"baseline_completeness={baseline.get(complete_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["first_cached"] = False
+        bad["attempts"][0]["first_pixel"] = [255, 255, 255]
+        bad["attempts"][0]["first_frame_shot"] = str(blank)
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(complete_name) == "PASS"
+              and rows.get(complete_name) == "FAIL")
+        report.check(
+            "REQ-THM-071", "negative-control-blank-first-frame-rejected", ok,
+            ("a blank first frame with no cached-image pixels is rejected as an "
+             "incomplete measurement")
+            if ok else
+            (f"baseline_completeness={baseline.get(complete_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["settled_frame_shot"] = str(blank)
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(colour_name) == "PASS"
+              and rows.get(colour_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-blank-settled-frame-rejected", ok,
+            ("a blank saved settled frame fails the independent pixel check even "
+             "though the probe still reports cached lime and cached_color=true")
+            if ok else
+            (f"baseline_colour={baseline.get(colour_name)}, "
+             f"mutated_colour={rows.get(colour_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0].pop("settled_frame_shot", None)
+        bad["attempts"][0]["first_frame_shot"] = str(blank)
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(colour_name) == "PASS"
+              and rows.get(colour_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-blank-first-screenshot-rejected", ok,
+            ("with only first-frame evidence, a blank saved screenshot fails the "
+             "cached-pixel check even though first_pixel still claims lime")
+            if ok else
+            (f"baseline_colour={baseline.get(colour_name)}, "
+             f"mutated_colour={rows.get(colour_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0]["settled_pixel"] = [255, 0, 0]
+        bad["attempts"][0]["settled_color"] = "source-red"
+        bad["attempts"][0]["cached_color"] = False
+        bad["attempts"][0]["settled_frame_shot"] = str(red)
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(colour_name) == "PASS"
+              and rows.get(colour_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-red-settled-frame-rejected", ok,
+            ("a decoded source-red settled frame is rejected instead of counting "
+             "as cached preview pixels")
+            if ok else
+            (f"baseline_colour={baseline.get(colour_name)}, "
+             f"mutated_colour={rows.get(colour_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+        bad = copy.deepcopy(data)
+        bad["attempts"][0].pop("settled_frame_shot", None)
+        bad["attempts"][0].pop("first_frame_shot", None)
+        rows = space_oracle_rows(bad, 1)
+        ok = (baseline.get(colour_name) == "PASS"
+              and rows.get(colour_name) == "FAIL"
+              and rows.get(complete_name) == "PASS")
+        report.check(
+            "REQ-THM-071", "negative-control-missing-frame-screenshot-rejected", ok,
+            ("a cached-color claim without any saved first/settled frame "
+             "screenshot is rejected")
+            if ok else
+            (f"baseline_colour={baseline.get(colour_name)}, "
+             f"mutated_colour={rows.get(colour_name)}, "
+             f"mutated_completeness={rows.get(complete_name)}"),
+        )
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--binary", type=Path)
     parser.add_argument("--mode", choices=["all", "space", "grid"], default="all")
+    parser.add_argument("--self-test", "--negative-controls", dest="self_test",
+                        action="store_true",
+                        help="run only the cached-preview oracle negative controls")
     parser.add_argument("--work", type=Path)
     parser.add_argument("--artifacts", type=Path,
                         default=Path(__file__).with_name("artifacts"))
@@ -1610,73 +1844,96 @@ def main(argv: list[str]) -> int:
         parser.error("width/height/files are below the measurement precondition")
     if args.space_attempts < 1 or args.grid_target_frames < 1:
         parser.error("attempt/frame targets must be positive")
-    if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
-        parser.error(f"binary is not an executable file: {args.binary}")
+    if args.binary is not None:
+        if not args.binary.is_file() or not os.access(args.binary, os.X_OK):
+            parser.error(f"binary is not an executable file: {args.binary}")
+    elif not args.self_test:
+        parser.error("--binary is required unless --self-test is given")
 
     scratch_root = args.work.resolve() if args.work else Path(__file__).with_name(".work")
     ensure_disk_dir(scratch_root)
     artifacts = args.artifacts.resolve()
-    ensure_disk_dir(artifacts)
     covered_ids: set[str] = set()
-    if args.mode in {"all", "space"}:
+    if args.binary is not None:
+        ensure_disk_dir(artifacts)
+        if args.mode in {"all", "space"}:
+            covered_ids.add("REQ-THM-071")
+        if args.mode in {"all", "grid"}:
+            covered_ids.update({"REQ-THM-029", "REQ-THM-093"})
+    if args.self_test:
         covered_ids.add("REQ-THM-071")
-    if args.mode in {"all", "grid"}:
-        covered_ids.update({"REQ-THM-029", "REQ-THM-093"})
     report = Report(covered_ids)
-    summary = {"binary": str(args.binary.resolve()), "modes": {}}
+    summary = {"binary": str(args.binary.resolve()) if args.binary else None,
+               "modes": {}}
 
     with tempfile.TemporaryDirectory(prefix="run-", dir=scratch_root) as temp:
         work = Path(temp)
-        try:
-            probe = build_probe(work)
-        except Exception as exc:
-            report.check("REQ-THM-029", "probe-build", False, f"probe build failed: {exc}")
-            report.check("REQ-THM-071", "probe-build", False, f"probe build failed: {exc}")
-            report.check("REQ-THM-093", "probe-build", False, f"probe build failed: {exc}")
-            return report.emit()
-
-        if args.mode in {"all", "space"}:
-            base = work / "space"
-            prepare_fixture(base, 1, args.source_size)
-            space_dir = artifacts / "space"
-            space_dir.mkdir(parents=True, exist_ok=True)
+        if args.self_test:
             try:
-                data = run_probe(
-                    args.binary, probe, base, space_dir, "space", args,
-                    timeout=(args.probe_timeout_ms / 1000.0) + 60,
-                )
-                (space_dir / "report.json").write_text(
-                    json.dumps(data, indent=2), encoding="utf-8")
-                summary["modes"]["space"] = {"report": str(space_dir / "report.json"),
-                                             "data": data}
-                check_space(report, data, args)
+                self_tests(work, report)
             except Exception as exc:
-                report.check("REQ-THM-071", "space-probe", False, str(exc))
-                summary["modes"]["space"] = {"error": str(exc)}
+                detail = str(exc).replace("\r", " ").replace("\n", " ")
+                report.check(
+                    "REQ-THM-071", "negative-controls-run", False,
+                    f"{type(exc).__name__}: {detail[:500]}",
+                )
 
-        if args.mode in {"all", "grid"}:
-            base = work / "grid"
-            prepare_fixture(base, args.files, args.source_size)
-            grid_dir = artifacts / "grid"
-            grid_dir.mkdir(parents=True, exist_ok=True)
+        if args.binary is not None:
             try:
-                data = run_probe(
-                    args.binary, probe, base, grid_dir, "grid", args,
-                    timeout=(args.grid_timeout_ms / 1000.0) + 90,
-                )
-                (grid_dir / "report.json").write_text(
-                    json.dumps(data, indent=2), encoding="utf-8")
-                summary["modes"]["grid"] = {"report": str(grid_dir / "report.json"),
-                                            "data": data}
-                check_grid(report, data, args, grid_dir)
+                probe = build_probe(work)
             except Exception as exc:
-                report.check("REQ-THM-029", "grid-probe", False, str(exc))
-                report.check("REQ-THM-093", "grid-probe", False, str(exc))
-                summary["modes"]["grid"] = {"error": str(exc)}
+                report.check("REQ-THM-029", "probe-build", False,
+                             f"probe build failed: {exc}")
+                report.check("REQ-THM-071", "probe-build", False,
+                             f"probe build failed: {exc}")
+                report.check("REQ-THM-093", "probe-build", False,
+                             f"probe build failed: {exc}")
+                return report.emit()
 
-    summary["checks"] = report.rows
-    (artifacts / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"EVIDENCE {artifacts / 'summary.json'}", flush=True)
+            if args.mode in {"all", "space"}:
+                base = work / "space"
+                prepare_fixture(base, 1, args.source_size)
+                space_dir = artifacts / "space"
+                space_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    data = run_probe(
+                        args.binary, probe, base, space_dir, "space", args,
+                        timeout=(args.probe_timeout_ms / 1000.0) + 60,
+                    )
+                    (space_dir / "report.json").write_text(
+                        json.dumps(data, indent=2), encoding="utf-8")
+                    summary["modes"]["space"] = {
+                        "report": str(space_dir / "report.json"), "data": data}
+                    check_space(report, data, args)
+                except Exception as exc:
+                    report.check("REQ-THM-071", "space-probe", False, str(exc))
+                    summary["modes"]["space"] = {"error": str(exc)}
+
+            if args.mode in {"all", "grid"}:
+                base = work / "grid"
+                prepare_fixture(base, args.files, args.source_size)
+                grid_dir = artifacts / "grid"
+                grid_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    data = run_probe(
+                        args.binary, probe, base, grid_dir, "grid", args,
+                        timeout=(args.grid_timeout_ms / 1000.0) + 90,
+                    )
+                    (grid_dir / "report.json").write_text(
+                        json.dumps(data, indent=2), encoding="utf-8")
+                    summary["modes"]["grid"] = {
+                        "report": str(grid_dir / "report.json"), "data": data}
+                    check_grid(report, data, args, grid_dir)
+                except Exception as exc:
+                    report.check("REQ-THM-029", "grid-probe", False, str(exc))
+                    report.check("REQ-THM-093", "grid-probe", False, str(exc))
+                    summary["modes"]["grid"] = {"error": str(exc)}
+
+    if args.binary is not None:
+        summary["checks"] = report.rows
+        (artifacts / "summary.json").write_text(
+            json.dumps(summary, indent=2), encoding="utf-8")
+        print(f"EVIDENCE {artifacts / 'summary.json'}", flush=True)
     return report.emit()
 
 
