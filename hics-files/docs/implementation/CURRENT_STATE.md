@@ -2,6 +2,10 @@
 
 Сверяй эту записку с `python3 -B scripts/agent_work.py status`, Git и последней записью в [sessions](sessions/). Текущие числа определяет [реестр](requirements.json). Матрицы в [audits/criteria](audits/criteria/) объясняют решения по отдельным требованиям.
 
+## Текущее состояние, 22 декабря 2026 (API-041 audit correction)
+
+[API-041](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. archive:// ShowItems и resolved desktopRows реализованы, manager_fixture проверяет selected; audit-thumb-18 fail из-за неподдержанных remote schemes (sftp) и отсутствия visual highlight frame. Протокол снят, статус partial.
+
 ## Текущее состояние, 22 декабря 2026 (META-073 follow-up)
 
 [META-073](sessions/20261221T225711Z.md) — 1547 met, 33 partial, 298 unassessed. own::metadata теперь возвращает max(SQLite, portable user.hics.opened) и все метатесты проходят; общий 60s timestamp всё ещё отсутствует, поэтому статус partial и протокол не выдавался. Закоммичен ac2ca338.
