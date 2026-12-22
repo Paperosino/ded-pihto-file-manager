@@ -115,7 +115,7 @@ fn changed_record_blocks_mutations() -> Result<(), Box<dyn std::error::Error>> {
         let dst = root.path().join("out");
         assert!(restore(&entry, &dst).is_err(), "restored stale record");
         assert!(purge(&entry).is_err(), "purged stale record");
-        assert!(!dst.try_exists()?, "unexpected destination");
+        hics_fm_test_fs::assert_absent!(dst, "unexpected destination");
         assert_eq!(fs::read(&entry.object_path)?, b"object");
         assert_eq!(fs::read_to_string(&entry.info_path)?, body);
     }

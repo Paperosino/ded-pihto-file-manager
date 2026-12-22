@@ -217,7 +217,7 @@ fn restore_removes_only_its_own_trashinfo_after_a_swap() -> TestResult {
     let destination = sandbox.work().join("restored.txt");
     let error = trash::restore(&entry, &destination).err().ok_or("restore moved a replacement")?;
     assert!(error.to_string().contains("replaced"), "unexpected restore error: {error}");
-    assert!(!destination.try_exists()?, "replacement moved before validation");
+    hics_fm_test_fs::assert_absent!(destination, "replacement moved before validation");
     assert_eq!(fs::read(&entry.object_path)?, b"second generation");
     assert!(
         entry.info_path.exists(),
