@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-064",
+  "spec": "| REQ-TEST-064 | Стресс-тест 10 000 задач MUST запускаться в nightly и MUST проверять RSS с допуском 5 %. | SHOULD |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Семь волн, две для прогрева и пять измерений. Проверены освобождение владельца и завершение каждого задания. Запуск на удалённом runner не наблюдался.",
+  "criteria": [
+    {
+      "condition": "Ночное испытание времени жизни",
+      "route": "Задание Runtime lifetime по cron 37 2 * * *, локальный запуск его команд",
+      "expected": "Десять тысяч одновременно живых задач, отклонение RSS не более 5 процентов",
+      "observed": "Семь волн, две для прогрева и пять измерений. Проверены освобождение владельца и завершение каждого задания. Запуск на удалённом runner не наблюдался.",
+      "check": "rust:hics-fm-vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory"
+      ]
+    }
+  ]
+}

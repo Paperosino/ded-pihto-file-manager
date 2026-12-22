@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-040",
+  "spec": "| REQ-ASY-040 | Тесты MUST использовать `tokio::time::pause` для детерминизма таймеров. | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Виртуальные 8 с до старта не отнимают первый бюджет. Буфер после срока отклонён. Пауза завершена Timeout.",
+  "criteria": [
+    {
+      "condition": "Детерминированное время VFS",
+      "route": "Сдвинуть время до создания потока, затем за общий срок и до истечения паузы",
+      "expected": "Первый пакет имеет собственный бюджет, общий срок останавливает выдачу",
+      "observed": "Виртуальные 8 с до старта не отнимают первый бюджет. Буфер после срока отклонён. Пауза завершена Timeout.",
+      "check": "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget, rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline, rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
+        "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
+      ]
+    },
+    {
+      "condition": "Остальные пакеты требуют инвентаризации тестов с реальными таймерами.",
+      "verdict": "NOT RUN",
+      "reason": "Остальные пакеты требуют инвентаризации тестов с реальными таймерами."
+    }
+  ]
+}

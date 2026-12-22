@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-060",
+  "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Ожидание завершения производителя ограничено, пауза освобождает подтверждение.",
+  "criteria": [
+    {
+      "condition": "Приостановленные таймеры потока и паузы",
+      "route": "Виртуальное продвижение Tokio без системной задержки",
+      "expected": "Отличаются задержанный успешный ответ и таймаут",
+      "observed": "Ожидание завершения производителя ограничено, пауза освобождает подтверждение.",
+      "check": "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout, rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget, rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
+      ]
+    },
+    {
+      "condition": "Не все тесты с таймерами вне VFS переведены на управляемое время.",
+      "verdict": "NOT RUN",
+      "reason": "Не все тесты с таймерами вне VFS переведены на управляемое время."
+    }
+  ]
+}

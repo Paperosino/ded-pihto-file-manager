@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-041",
+  "spec": "| REQ-ASY-041 | MUST быть фейковый `Clock` и фейковый `Spawner` для юнит-тестов. | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. На 3 с остались исходные байты, на 7 с записаны новые. В очереди больше нет задач.",
+  "criteria": [
+    {
+      "condition": "Управляемые Clock и Spawner",
+      "route": "Две отложенные записи в FakeVfs, отмена первой до запуска",
+      "expected": "Первое задание не пишет, второе использует время исполнения",
+      "observed": "На 3 с остались исходные байты, на 7 с записаны новые. В очереди больше нет задач.",
+      "check": "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children"
+      ]
+    }
+  ]
+}

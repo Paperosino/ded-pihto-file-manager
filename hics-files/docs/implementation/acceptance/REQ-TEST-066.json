@@ -1,0 +1,57 @@
+{
+  "id": "REQ-TEST-066",
+  "schema": 2,
+  "sources": "29f795abfc23782f9e6a03435a101a0073a36d7bf24a3c902d2c7a3a17b09052",
+  "requirement": "e0bad34b5ed668e9d521d743ac44c3a3a71dd0827adfec2a695739b7548ca5d7",
+  "matrix": "8c886c4a2ff8c1cdd6da40737d3c14f76c50f6cae1b5db4753c1ef74a15c073f",
+  "spec": "14f4f3f9f66a7b2124832483aedeb80d0927195e4e51a5d387035ef32b29298b",
+  "status": "PASS",
+  "mode": "development",
+  "base": "92597ac65fc65b181daf5b55a27874527a2d695c",
+  "binary": "f8594cb3c9777392df45f67bf40a07600de0dbed9c03d4d21c8ea87977a70f24",
+  "cli": "5424981063e9b4c0c0f5958e0add6991258306212a979e6b5dcc892f723668e6",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "27e5267114061db4e0a69c4286de3c410f6851657ac943d72c116b33eac7843e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "059ef0921b098f559a53ec89618419cda771b3535170e60c60ad68eec046dac9",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f151d048bfafd078caa9bcc6e553a3c8b41c316d4ac7b068fe4841cd692976c6",
+      "cacheKey": "0c56a095800d45b543f9244e25078519368fb99af2825a267ecde1448735350b",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "84fc9225b5d8a1c0b5f32bab915d2ecbdeb9380af6ef5e6f9ead5323f93c94cf",
+      "cacheKey": "616abf9b9cc3f564054c67d63853e707b9bb576abfd5b6bc02fab041e6036b80",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "899edeca493d9f7743c813d67ab90bbb4f650b2963026a633624a1a8c33fb0f2",
+      "cacheKey": "61b0ca35f4f89a5580271afc571090dd0de6cf725a6897d85fd21d903e6e8321",
+      "reused": false
+    },
+    "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ba3206c7778a30e85e4c5cd4a7247c9833193c312e24348b5e8ba7e2c630e665",
+      "cacheKey": "c0c56f8b573ffa8ad683cfd4a33bb0c414be8b853c8e2c9ebe8e9fe0044dabe8",
+      "reused": false
+    }
+  },
+  "frames": {}
+}

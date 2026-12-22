@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-109",
+  "spec": "| REQ-ENG-109 | Фейковый VFS/Clock/Spawner MUST использоваться вместо реальных зависимостей там, где тестируется логика, а не ядро. | MUST | скорость и детерминизм | ревью |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Прочитано содержимое после каждого запуска, сверены число событий и момент последней записи.",
+  "criteria": [
+    {
+      "condition": "Логика очереди без реального диска и времени",
+      "route": "FakeVfs, ManualClock и FakeSpawner в одном контракте",
+      "expected": "Управляемая последовательность и две записи включая исходную",
+      "observed": "Прочитано содержимое после каждого запуска, сверены число событий и момент последней записи.",
+      "check": "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children"
+      ]
+    },
+    {
+      "condition": "Нужна проверка остальных логических тестов на реальные зависимости.",
+      "verdict": "NOT RUN",
+      "reason": "Нужна проверка остальных логических тестов на реальные зависимости."
+    }
+  ]
+}

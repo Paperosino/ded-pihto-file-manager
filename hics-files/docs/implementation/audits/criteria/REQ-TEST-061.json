@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-061",
+  "spec": "| REQ-TEST-061 | Отмена MUST быть покрыта на каждом шаге конвейеров copy/move/delete/list/extract (минимум 12 × 5 случаев). | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Проверены остановка на паузе, отказ до перемещения и удаления, остановка после первого пакета и четыре точки распаковки.",
+  "criteria": [
+    {
+      "condition": "Отмена в пяти семействах операций",
+      "route": "Остановить копирование, перемещение, удаление, чтение каталога и распаковку",
+      "expected": "Отмена сохраняет исходные объекты и не публикует неполные данные",
+      "observed": "Проверены остановка на паузе, отказ до перемещения и удаления, остановка после первого пакета и четыре точки распаковки.",
+      "check": "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second, rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing, rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate, rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink, rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer, rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+        "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+        "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
+        "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
+        "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
+        "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes"
+      ]
+    },
+    {
+      "condition": "Нет матрицы из 12 отдельных точек на каждое из пяти семейств.",
+      "verdict": "NOT RUN",
+      "reason": "Нет матрицы из 12 отдельных точек на каждое из пяти семейств."
+    }
+  ]
+}

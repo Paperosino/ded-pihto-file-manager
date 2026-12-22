@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-066",
+  "spec": "| REQ-TEST-066 | Время остановки runtime (`shutdown_timeout(2s)`) MUST проверяться тестом с `start_paused`. | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Проверены обе границы по монотонным часам. Задача после возврата разблокирована, завершение подтверждено каналом.",
+  "criteria": [
+    {
+      "condition": "Остановка runtime с заблокированным исполнителем",
+      "route": "start_paused(true), блокирующая задача за каналом, общий бюджет 2 с и остаток 0",
+      "expected": "Остановка возвращает управление за оставшийся бюджет с допуском планировщика 500 мс",
+      "observed": "Проверены обе границы по монотонным часам. Задача после возврата разблокирована, завершение подтверждено каналом.",
+      "check": "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget"
+      ]
+    }
+  ]
+}

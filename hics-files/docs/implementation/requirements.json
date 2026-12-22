@@ -1687,9 +1687,20 @@
       "source": "docs/spec/04-architecture.md",
       "line": 360,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-006.json",
+        "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained",
+        "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
+        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget"
+      ],
+      "remaining": "Не подтверждено завершение всех фоновых служб при Draining. Блокирующий системный вызов не прерывается самим shutdown_timeout."
     },
     {
       "id": "REQ-ARC-020",
@@ -3381,27 +3392,52 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 318,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-040.json",
+        "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
+        "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
+      ],
+      "remaining": "Остальные пакеты требуют инвентаризации тестов с реальными таймерами."
     },
     {
       "id": "REQ-ASY-041",
       "source": "docs/spec/05-async-runtime.md",
       "line": 319,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/tests/support/scheduler.rs",
+        "crates/hics-fm-vfs/tests/contracts.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-041.json",
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children"
+      ]
     },
     {
       "id": "REQ-ASY-042",
       "source": "docs/spec/05-async-runtime.md",
       "line": 320,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-042.json",
+        "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout",
+        "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
+        "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows",
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation"
+      ],
+      "remaining": "Нужны остальные стадии операций, включая изменения после публикации."
     },
     {
       "id": "REQ-ASY-043",
@@ -4852,9 +4888,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 887,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/tests/support/scheduler.rs",
+        "crates/hics-fm-vfs/tests/contracts.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-109.json",
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children"
+      ],
+      "remaining": "Нужна проверка остальных логических тестов на реальные зависимости."
     },
     {
       "id": "REQ-ENG-110",
@@ -23551,27 +23594,60 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 749,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-060.json",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
+      ],
+      "remaining": "Не все тесты с таймерами вне VFS переведены на управляемое время."
     },
     {
       "id": "REQ-TEST-061",
       "source": "docs/spec/22-testing-qa.md",
       "line": 750,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "scripts/acceptance_contract.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-061.json",
+        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+        "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+        "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
+        "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
+        "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
+        "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes"
+      ],
+      "remaining": "Нет матрицы из 12 отдельных точек на каждое из пяти семейств."
     },
     {
       "id": "REQ-TEST-062",
       "source": "docs/spec/22-testing-qa.md",
       "line": 751,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/tests/listing.rs",
+        "scripts/acceptance_contract.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-062.json",
+        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+        "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+        "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
+        "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
+        "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
+        "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes"
+      ],
+      "remaining": "Не проверен каждый тест отмены во всех крейтах."
     },
     {
       "id": "REQ-TEST-063",
@@ -23587,12 +23663,14 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 753,
       "level": "SHOULD",
-      "status": "unassessed",
+      "status": "met",
       "implementation_evidence": [
-        "workspace-acceptance.yml schedules task_lifetime at 01:30 UTC, with 5% RSS tolerance."
+        "crates/hics-fm-vfs/tests/task_lifetime.rs",
+        "../.github/workflows/runtime-lifetime.yml"
       ],
       "verification_evidence": [
-        "Workflow YAML and shell checked. Local task_lifetime passed. Actual scheduled runner execution has not been observed."
+        "docs/implementation/audits/criteria/REQ-TEST-064.json",
+        "rust:hics-fm-vfs:repeated_ten_thousand_task_cancellation_has_stable_resident_memory"
       ]
     },
     {
@@ -23613,9 +23691,15 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 755,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/shutdown.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-066.json",
+        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget"
+      ]
     },
     {
       "id": "REQ-TEST-067",

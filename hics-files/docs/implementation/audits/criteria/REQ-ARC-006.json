@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-006",
+  "spec": "| REQ-ARC-006 | Все фоновые задачи MUST быть отменяемыми и MUST завершаться при `Draining`. | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Ошибка задачи возвращена как Worker, терминальная ошибка отменяет контекст, join допускает повторное ожидание.",
+  "criteria": [
+    {
+      "condition": "Остановка производителей каталогов и ограничение завершения приложения",
+      "route": "Ошибка после порции данных, отключение отправителя, прерывание join, остановка runtime",
+      "expected": "Ошибка доходит до потребителя, запросы можно прервать",
+      "observed": "Ошибка задачи возвращена как Worker, терминальная ошибка отменяет контекст, join допускает повторное ожидание.",
+      "check": "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof, rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout, rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained, rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership, rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained",
+        "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
+        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget"
+      ]
+    },
+    {
+      "condition": "Не подтверждено завершение всех фоновых служб при Draining. Блокирующий системный вызов не прерывается самим shutdown_timeout.",
+      "verdict": "NOT RUN",
+      "reason": "Не подтверждено завершение всех фоновых служб при Draining. Блокирующий системный вызов не прерывается самим shutdown_timeout."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-042",
+  "spec": "| REQ-ASY-042 | Тесты на отмену MUST покрывать отмену на каждом шаге конвейера. | MUST |",
+  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
+  "review": "Самопроверка §32. Проверены Cancelled, закрытие, отсутствие запуска и второго пакета.",
+  "criteria": [
+    {
+      "condition": "Отмена на границах планирования VFS",
+      "route": "Прервать ожидание паузы, приём пачки, join и запуск задания",
+      "expected": "Нет поздней выдачи или исполнения",
+      "observed": "Проверены Cancelled, закрытие, отсутствие запуска и второго пакета.",
+      "check": "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout, rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership, rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows, rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:cancellation_wins_over_simultaneous_resume_and_timeout",
+        "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
+        "rust:hics-fm-vfs:cancelled_listing_never_publishes_buffered_rows",
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation"
+      ]
+    },
+    {
+      "condition": "Нужны остальные стадии операций, включая изменения после публикации.",
+      "verdict": "NOT RUN",
+      "reason": "Нужны остальные стадии операций, включая изменения после публикации."
+    }
+  ]
+}
