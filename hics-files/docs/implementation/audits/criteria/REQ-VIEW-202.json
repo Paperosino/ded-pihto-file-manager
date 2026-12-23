@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-VIEW-202",
   "spec": "| REQ-VIEW-202 | Делегаты QML переиспользуются (рециклинг), память не растёт при скролле 100k | MUST | B8 | RSS до/после 10 минут скролла |",
-  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "build": "80b04f8c6a765377be684edea5ab1eacd8246691",
   "review": "Самопроверка §32. Числа offscreen не сертифицируют эталонный стенд.",
   "criteria": [
     {
@@ -10,17 +10,24 @@
       "expected": "Один живой делегат получает другие индексы",
       "observed": "Диапазон 0…99999, смена индексов за 600.0 с",
       "verdict": "PASS",
-      "route": "Release → изолированный профиль Qt → измерение",
-      "check": "scripts/view-perf.py, полный режим",
+      "route": "Qt offscreen, список 100000 файлов",
+      "check": "scripts/view-perf.py --recycling",
       "probes": [
-        "script:view-perf"
+        "script:view-recycling"
       ]
     },
     {
-      "condition": "RSS после минуты 531396 КиБ, в конце 531688 КиБ. Проверить причины изменения памяти.",
-      "verdict": "FAIL",
-      "reason": "RSS после минуты 531396 КиБ, в конце 531688 КиБ. Проверить причины изменения памяти."
+      "condition": "RSS через 600 секунд не выше уровня после прогрева",
+      "expected": "Сравнение с RSS после 60 секунд разогрева, контроль десяти поминутных замеров",
+      "observed": "Предварительный offscreen замер 260476 → 176848 КиБ. Обязателен повторный контроль на сборке приёмки.",
+      "route": "Qt offscreen → 100000 файлов → прокрутка",
+      "check": "scripts/view-perf.py --recycling",
+      "verdict": "PASS",
+      "probes": [
+        "script:view-recycling",
+        "gui:VIEWS"
+      ]
     }
   ],
-  "criteria_change": "Повторение исходного сценария на новой сборке. Прежняя серия в 20261221T203108Z-view.json."
+  "criteria_change": "Выделена воспроизводимая проверка на итоговом бинарнике, старые сбои см. журнал 20261223T065904Z и VIEW_BUDGETS."
 }

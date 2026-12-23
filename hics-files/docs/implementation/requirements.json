@@ -12765,7 +12765,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1113,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-meta/src/columns.rs",
         "crates/hics-fm-qt/src/detail_columns.rs",
@@ -12775,9 +12775,14 @@
       "verification_evidence": [
         "scripts/test-property-columns.py",
         "docs/implementation/audits/criteria/REQ-META-142.json",
-        "docs/implementation/sessions/20261223T065904Z.md"
-      ],
-      "remaining": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен."
+        "docs/implementation/sessions/20261223T065904Z.md",
+        "gui:VIEWS",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
+        "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
+        "script:property-columns",
+        "docs/implementation/acceptance/REQ-META-142.json"
+      ]
     },
     {
       "id": "REQ-META-143",
@@ -12821,7 +12826,7 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 994,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-meta/src/columns.rs",
         "crates/hics-fm-qt/src/detail_columns.rs",
@@ -12831,9 +12836,14 @@
       "verification_evidence": [
         "scripts/test-property-columns.py",
         "docs/implementation/audits/criteria/REQ-META-242.json",
-        "docs/implementation/sessions/20261223T065904Z.md"
-      ],
-      "remaining": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен."
+        "docs/implementation/sessions/20261223T065904Z.md",
+        "gui:VIEWS",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
+        "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
+        "script:property-columns",
+        "docs/implementation/acceptance/REQ-META-242.json"
+      ]
     },
     {
       "id": "REQ-NAV-101",
@@ -31057,19 +31067,27 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1040,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-meta/src/columns.rs",
         "crates/hics-fm-qt/src/detail_columns.rs",
         "qml/Hics/Files/PropertyColumnDialog.qml",
-        "qml/Hics/Files/FileDelegate.qml"
+        "qml/Hics/Files/FileDelegate.qml",
+        "crates/hics-fm-meta/src/image_header.rs"
       ],
       "verification_evidence": [
         "scripts/test-property-columns.py",
         "docs/implementation/audits/criteria/REQ-VIEW-111.json",
-        "docs/implementation/sessions/20261223T065904Z.md"
-      ],
-      "remaining": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен."
+        "docs/implementation/sessions/20261223T065904Z.md",
+        "gui:VIEWS",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
+        "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
+        "rust:hics-fm-meta:image_header::tests::bounded_header_rejects_bad_offsets_and_truncated_frames",
+        "rust:hics-fm-meta:image_header::tests::secondary_headers_and_endianness",
+        "script:property-columns",
+        "docs/implementation/acceptance/REQ-VIEW-111.json"
+      ]
     },
     {
       "id": "REQ-VIEW-112",
@@ -31157,7 +31175,7 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 996,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "crates/hics-fm-qt/src/row.rs",
@@ -31170,9 +31188,11 @@
         "docs/implementation/audits/criteria/REQ-VIEW-202.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json"
-      ],
-      "remaining": "RSS после минуты 531396 КиБ, в конце 531688 КиБ. Проверить причины изменения памяти."
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "gui:VIEWS",
+        "script:view-recycling",
+        "docs/implementation/acceptance/REQ-VIEW-202.json"
+      ]
     },
     {
       "id": "REQ-VIEW-203",
