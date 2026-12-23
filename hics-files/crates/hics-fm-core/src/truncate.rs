@@ -67,30 +67,15 @@ where
         return text.len();
     }
     let boundaries = cluster_boundaries(text);
-    let mut best = 0usize;
-    // Binary search over cluster boundaries: width is monotonic in prefix length.
-    let mut low = 0usize;
-    let mut high = boundaries.len() - 1;
-    while low <= high {
-        let middle = (low + high) / 2;
-        let end = boundaries.get(middle).copied().unwrap_or(text.len());
-        let candidate = text.get(..end).unwrap_or_default();
-        if width_of(candidate) <= max_width {
-            best = end;
-            low = middle + 1;
-        } else {
-            if middle == 0 {
-                break;
-            }
-            high = middle - 1;
-        }
-    }
-    best
+    let fitting = boundaries.partition_point(|&end| {
+        text.get(..end).is_some_and(|candidate| width_of(candidate) <= max_width)
+    });
+    boundaries.get(fitting.saturating_sub(1)).copied().unwrap_or_default()
 }
 
 /// Truncate `text` to fit, appending `ellipsis` when something was cut.
 ///
-/// The ellipsis is measured together with the candidate, so the result always fits.
+/// Measure the whole candidate. A single oversized cluster stays intact.
 #[must_use]
 pub fn elide_middle<F>(text: &str, max_width: f64, mut width_of: F) -> String
 where
@@ -109,32 +94,30 @@ where
         // because a lone `…` hides that there is content at all.
         return text.to_owned();
     }
-    let every = width_of(ELLIPSIS);
-    // Keep the head and the tail, dropping from the middle: the tail carries the
-    // extension, which is what a person reads first.
-    let mut head = 0usize;
-    let mut tail = boundaries.len() - 1;
-    while head < tail {
-        let head_end = boundaries.get(head).copied().unwrap_or(0);
-        let tail_start = boundaries.get(tail).copied().unwrap_or(text.len());
-        let head_text = text.get(..head_end).unwrap_or_default();
-        let tail_text = text.get(tail_start..).unwrap_or_default();
-        let candidate = format!("{head_text}{ELLIPSIS}{tail_text}");
-        if width_of(&candidate) + every <= max_width {
-            return candidate;
+    if width_of(ELLIPSIS) > max_width {
+        return String::new();
+    }
+    // Search by retained cluster count. Measure both ends and the ellipsis
+    // together, since glyph advances may change across the joins.
+    let clusters = boundaries.len() - 1;
+    let mut kept = 0;
+    let mut best = ELLIPSIS.to_owned();
+    for bit in (0..=clusters.ilog2()).rev() {
+        let count = kept | (1usize << bit);
+        if count >= clusters {
+            continue;
         }
-        // Drop the longer side to converge quickly.
-        if head_text.len() >= tail_text.len() {
-            head += 1;
-        } else {
-            tail = tail.saturating_sub(1);
-        }
-        if tail <= head {
-            break;
+        let Some(&left) = boundaries.get(count.div_ceil(2)) else { continue };
+        let Some(&right) = boundaries.get(clusters - count / 2) else { continue };
+        let prefix = text.get(..left).unwrap_or_default();
+        let suffix = text.get(right..).unwrap_or_default();
+        let candidate = format!("{prefix}{ELLIPSIS}{suffix}");
+        if width_of(&candidate) <= max_width {
+            kept = count;
+            best = candidate;
         }
     }
-    let first = boundaries.first().and_then(|_| text.chars().next()).map(|c| c.to_string());
-    first.map_or_else(|| text.to_owned(), |head| format!("{head}{ELLIPSIS}"))
+    best
 }
 
 /// Split a name into stem and extension, respecting the convention that a leading dot is
@@ -248,6 +231,7 @@ mod tests {
 
     #[test]
     fn a_regional_indicator_pair_is_never_split() {
+        assert_eq!(cluster_boundaries("🇩🇪🇦🇹x"), vec![0, 8, 16, 17]);
         let flag = "\u{1F1E9}\u{1F1EA}"; // 🇩🇪 — one glyph made of two code points
         let text = format!("{flag}xx");
         // A cut between the two indicators would render a stray letter instead of a flag.
@@ -261,6 +245,18 @@ mod tests {
     fn text_that_fits_is_returned_unchanged() {
         assert_eq!(truncate_to_width("abc", 100.0, by_clusters), 3);
         assert_eq!(elide_middle("abc", 100.0, by_clusters), "abc");
+    }
+
+    #[test]
+    fn middle_elision_retains_both_ends_with_one_ellipsis() {
+        assert_eq!(elide_middle("abcdef", 3.0, by_clusters), "a…f");
+        assert_eq!(elide_middle("abcdef", 4.0, by_clusters), "ab…f");
+        assert_eq!(elide_middle("abcdef", 0.5, by_clusters), "");
+        assert_eq!(elide_middle("abcdef", 1.0, by_clusters), "…");
+        assert_eq!(elide_middle("éxyzq", 3.0, by_clusters), "é…q");
+        assert_eq!(elide_name("abc.long", 3.0, by_clusters), "a…g");
+        assert_eq!(truncate_to_width("abcdef", 3.0, by_clusters), 3);
+        assert_eq!(truncate_to_width("abcdef", 0.5, by_clusters), 0);
     }
 
     #[test]

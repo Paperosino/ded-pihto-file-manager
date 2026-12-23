@@ -248,6 +248,7 @@ pub fn log_name(bytes: &[u8]) -> String {
 
 #[test]
 fn log_bytes_remain_one_line() {
+    assert_eq!(log_name("a\u{2028}\u{202e}b".as_bytes()), r"a\u{2028}\u{202e}b");
     assert_eq!(log_name(b"a\n\r\t\0\xff\\b"), r"a\n\r\t\0\xff\\b");
     assert_eq!(log_name("папка".as_bytes()), "папка");
 }

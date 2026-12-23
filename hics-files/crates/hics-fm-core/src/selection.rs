@@ -304,6 +304,24 @@ mod interaction_tests {
         assert_eq!(selection.lead(), Some(EntryId(3)));
     }
 
+    #[test]
+    fn a_disappeared_anchor_is_replaced_once_and_reconciled_by_identity() {
+        let mut selection = Selection::default();
+        selection.replace(EntryId(99));
+        let order = ids(&[3, 5, 1]);
+        selection.select_range(EntryId(3), &order);
+        assert_eq!(selection.anchor(), Some(EntryId(3)));
+        selection.select_range(EntryId(1), &order);
+        assert_eq!(selection.anchor(), Some(EntryId(3)));
+        assert!(!selection.is_empty());
+        selection.reconcile(&[EntryId(3)].into());
+        assert_eq!(selection.lead(), None);
+        assert_eq!(selection.anchor(), Some(EntryId(3)));
+        selection.reconcile(&std::collections::BTreeSet::new());
+        assert_eq!(selection.anchor(), None);
+        assert!(selection.is_empty());
+    }
+
     /// A removed row never promotes a neighbour into the selection.
     #[test]
     fn reconciling_removed_rows_does_not_select_a_replacement() {
