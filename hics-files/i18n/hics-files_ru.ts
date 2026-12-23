@@ -857,6 +857,18 @@
             <translation>Без тегов</translation>
         </message>
         <message>
+            <source>Collapsed groups</source>
+            <translation>Свёрнутые группы</translation>
+        </message>
+        <message>
+            <source>Restore last group</source>
+            <translation>Развернуть последнюю группу</translation>
+        </message>
+        <message>
+            <source>Collapse group</source>
+            <translation>Свернуть группу</translation>
+        </message>
+        <message>
             <source>No extension</source>
             <translation>Без расширения</translation>
         </message>
@@ -1403,6 +1415,10 @@
         <message>
             <source>Modified year (UTC)</source>
             <translation>Год изменения (UTC)</translation>
+        </message>
+        <message>
+            <source>Expand all groups</source>
+            <translation>Развернуть все группы</translation>
         </message>
         <message>
             <source>Unpack this file before opening it.</source>

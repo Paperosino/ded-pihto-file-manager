@@ -262,7 +262,7 @@ def audit_script(stage,text):
     elif stage=="script:sort-locales":
         exact_lines(text,["PASS byte and locale collation","PASS shift secondary sort"])
     elif stage=="script:group-views":
-        exact_lines(text,["PASS group header top and bottom","PASS tree band","PASS group tag and MIME","PASS restored MIME group"])
+        exact_lines(text,["PASS group header top and bottom","PASS tree band","PASS group tag and MIME","PASS restored MIME group","PASS collapse hides selected group","PASS restored folds filter empty undo and expand all","PASS folded refresh and criterion reset"])
     elif stage=="script:resume":
         exact_lines(text,["PASS resume refreshed both directories and mounted devices"])
     elif stage=="script:tab-state":

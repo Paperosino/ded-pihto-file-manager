@@ -33,6 +33,10 @@ FIXTURE
         run_view
         if [[ "$fixture" == header ]]; then
             run_view RESTORE_GROUP=1
+            g++ -shared -fPIC -o "$profile/fold.so" "$OLDPWD/qa/group-views/fold.cpp" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+            mv "$profile/fold.so" "$profile/probe.so"
+            run_view
+            run_view RESTORE_FOLD=1
         fi
     )
 done

@@ -846,6 +846,18 @@
             <translation>No tags</translation>
         </message>
         <message>
+            <source>Collapsed groups</source>
+            <translation>Collapsed groups</translation>
+        </message>
+        <message>
+            <source>Restore last group</source>
+            <translation>Restore last group</translation>
+        </message>
+        <message>
+            <source>Collapse group</source>
+            <translation>Collapse group</translation>
+        </message>
+        <message>
             <source>No extension</source>
             <translation>No extension</translation>
         </message>
@@ -1390,6 +1402,10 @@
         <message>
             <source>Modified year (UTC)</source>
             <translation>Modified year (UTC)</translation>
+        </message>
+        <message>
+            <source>Expand all groups</source>
+            <translation>Expand all groups</translation>
         </message>
         <message>
             <source>Unpack this file before opening it.</source>

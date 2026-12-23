@@ -109,6 +109,7 @@ pub(crate) mod qobject {
         #[qproperty(QString, type_ahead_error, cxx_name = "typeAheadError")]
         #[qproperty(bool, sort_descending, cxx_name = "sortDescending")]
         #[qproperty(i32, group_field, cxx_name = "groupField")]
+        #[qproperty(i32, collapsed_count, cxx_name = "collapsedCount")]
         #[qproperty(i32, secondary_sort, cxx_name = "secondarySort")]
         #[qproperty(i32, sort_field, cxx_name = "sortField")]
         #[qproperty(bool, mix_directories, cxx_name = "mixDirectories")]
@@ -525,6 +526,9 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "groupSummary"]
         fn group_summary(self: &FolderModel, row: i32) -> QString;
+        #[qinvokable]
+        #[cxx_name = "foldGroup"]
+        fn fold_group(self: Pin<&mut FolderModel>, row: i32);
         /// Which layer an Escape press dismisses (REQ-KBD-013), given the caller's state.
         ///
         /// The interface owns the flags — it knows which panel is open — and this answers
@@ -977,6 +981,8 @@ pub struct FolderModelRust {
     sort_field: i32,
     secondary_sort: i32,
     group_field: i32,
+    collapsed_count: i32,
+    pub(crate) collapsed_groups: Vec<String>,
     mix_directories: bool,
     sort_cancellation: CancellationToken,
     show_hidden: bool,
@@ -1359,11 +1365,7 @@ mod visible_selection_tests;
 #[path = "model/trash_partial_message_tests.rs"]
 mod trash_partial_message_tests;
 
-/// Persistent identity is an exact URI, never a lossy display path. In particular,
-/// raw 0xFF and the UTF-8 replacement character must not share folder preferences.
-fn folder_state_key(uri: &Uri) -> (String, bool) {
-    (crate::view_store::folder_key(uri), crate::view_store::is_important_uri(uri))
-}
+use views::folder_state_key;
 
 /// The backend's own detail for an error, used as a parameter, never as UI text.
 fn error_message(error: &VfsError) -> &str {
@@ -1494,6 +1496,4 @@ mod tree_rename_tests;
 #[path = "model/publication_receipt_tests.rs"]
 mod publication_receipt_tests;
 
-pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
-    decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
-}
+pub(crate) use ordering::secondary_key;

@@ -213,6 +213,13 @@ fn parse_state(text: &str) -> io::Result<ViewState> {
     field!("sortDescending", state.sort_descending);
     field!("secondarySort", state.secondary_sort);
     field!("groupField", state.group_field);
+    field!("collapsedGroups", state.collapsed_groups);
+    if !(1..=9).contains(&state.group_field)
+        || state.collapsed_groups.len() > 256
+        || state.collapsed_groups.iter().any(|k| k.len() > 4096 || k.is_empty())
+    {
+        state.collapsed_groups.clear();
+    }
     if !(0..=9).contains(&state.group_field) {
         state.group_field = 0;
     }
@@ -270,7 +277,7 @@ fn state_value(state: &ViewState, bits: Option<u16>) -> io::Result<JsonObject> {
     // Only known, bounded typed values pass through Value.
     let mut value = serde_json::json!({
         "mode": mode_name(state.mode), "zoom": state.zoom,
-        "sortField": state.sort_field, "secondarySort": state.secondary_sort,"groupField": state.group_field, "sortDescending": state.sort_descending,
+        "sortField": state.sort_field, "secondarySort": state.secondary_sort,"groupField": state.group_field, "collapsedGroups": state.collapsed_groups, "sortDescending": state.sort_descending,
         "showHidden": state.show_hidden, "widths": state.column_widths,"detailColumns":state.detail_columns,"savedFilter":state.saved_filter,
         "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
     });
@@ -297,6 +304,7 @@ const STATE_KEYS: &[&str] = &[
     "sortDescending",
     "secondarySort",
     "groupField",
+    "collapsedGroups",
     "detailColumns",
     "savedFilter",
     "showHidden",

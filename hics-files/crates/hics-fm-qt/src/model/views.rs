@@ -1,5 +1,51 @@
 use super::*;
 impl qobject::FolderModel {
+    /// Negative commands restore the most recent group (-1) or all (-2).
+    pub fn fold_group(mut self: Pin<&mut Self>, row: i32) {
+        let s = self.rust();
+        if s.busy
+            || s.refreshing
+            || s.sorting
+            || s.projecting
+            || s.group_field == 0
+            || !s.filter_error.is_empty()
+        {
+            return;
+        }
+        let mut keys = s.collapsed_groups.clone();
+        match row {
+            -2 => keys.clear(),
+            -1 => {
+                keys.pop();
+            },
+            _ => {
+                let Some(entry) = self.entry_at_row(row) else { return };
+                let order = EntrySort {
+                    group: s.group_field,
+                    field: decode_sort_field(s.sort_field).unwrap_or_default(),
+                    ..EntrySort::default()
+                };
+                let Some(key) = order.fold_key(entry) else { return };
+                if keys.contains(&key) || keys.len() >= 256 || key.len() > 4096 {
+                    return;
+                }
+                keys.push(key);
+            },
+        }
+        if keys == s.collapsed_groups {
+            return;
+        }
+        self.as_mut().filter_about_to_apply();
+        self.as_mut().set_folds(keys);
+        self.as_mut().remember_view();
+        self.apply_filter();
+    }
+    pub(super) fn set_folds(mut self: Pin<&mut Self>, keys: Vec<String>) {
+        let count = i32::try_from(keys.len()).unwrap_or(i32::MAX);
+        self.as_mut().rust_mut().collapsed_groups = keys;
+        self.set_collapsed_count(count);
+    }
+
     pub fn group_summary(&self, row: i32) -> QString {
         let state = self.rust();
         let Ok(index) = usize::try_from(row) else { return QString::default() };
@@ -117,6 +163,7 @@ impl qobject::FolderModel {
                 sort_field: self.rust().sort_field,
                 secondary_sort: self.rust().secondary_sort,
                 group_field: self.rust().group_field,
+                collapsed_groups: self.rust().collapsed_groups.clone(),
                 sort_descending: self.rust().sort_descending,
                 show_hidden: self.rust().show_hidden,
                 ..store.resolve(&key)
@@ -127,4 +174,10 @@ impl qobject::FolderModel {
             crate::view_store::request_save();
         }
     }
+}
+
+/// Persistent identity is an exact URI, never a lossy display path. In particular,
+/// raw 0xFF and the UTF-8 replacement character must not share folder preferences.
+pub(super) fn folder_state_key(uri: &Uri) -> (String, bool) {
+    (crate::view_store::folder_key(uri), crate::view_store::is_important_uri(uri))
 }

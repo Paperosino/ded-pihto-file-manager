@@ -79,6 +79,7 @@ fn sample() -> Vec<(String, ViewState)> {
                 sort_field: 2,
                 secondary_sort: -2,
                 group_field: 2,
+                collapsed_groups: Vec::new(),
                 saved_filter: Some(("*.txt".to_owned(), 1, true)),
                 detail_columns: [true, false],
                 sort_descending: true,
@@ -186,6 +187,10 @@ fn metadata_group_criteria_round_trip() -> io::Result<()> {
     for group in [8, 9] {
         let mut rows = sample();
         rows[0].1.group_field = group;
+        rows[0].1.collapsed_groups = vec!["tag:work".into(), "mime:image/png".into()];
+        assert_eq!(parse(&encode(&rows)?)?[0].1.collapsed_groups, rows[0].1.collapsed_groups);
+        rows[0].1.collapsed_groups = vec!["x".into(); 257];
+        assert!(parse(&encode(&rows)?)?[0].1.collapsed_groups.is_empty());
         assert_eq!(parse(&encode(&rows)?)?[0].1.group_field, group);
     }
     Ok(())

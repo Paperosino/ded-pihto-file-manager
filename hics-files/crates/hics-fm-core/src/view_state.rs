@@ -46,6 +46,8 @@ pub struct ViewState {
     pub secondary_sort: i32,
     /// Group criterion, independent of both sort keys. Zero disables grouping.
     pub group_field: i32,
+    /// Exact group keys hidden in this folder only.
+    pub collapsed_groups: Vec<String>,
     /// Whether the sort is descending.
     pub sort_descending: bool,
     /// Whether hidden entries are shown.
@@ -99,6 +101,7 @@ impl Default for ViewState {
             sort_field: 2,
             secondary_sort: 0,
             group_field: 0,
+            collapsed_groups: Vec::new(),
             sort_descending: false,
             show_hidden: false,
             scroll: None,
@@ -178,6 +181,7 @@ impl ViewState {
             self.sort_field = folder.sort_field;
             self.secondary_sort = folder.secondary_sort;
             self.group_field = folder.group_field;
+            self.collapsed_groups.clone_from(&folder.collapsed_groups);
             self.sort_descending = folder.sort_descending;
         }
         if overrides.contains(Overrides::HIDDEN) {
@@ -205,6 +209,7 @@ impl ViewState {
         }
         if self.sort_field != global.sort_field
             || self.group_field != global.group_field
+            || self.collapsed_groups != global.collapsed_groups
             || self.secondary_sort != global.secondary_sort
             || self.sort_descending != global.sort_descending
         {
@@ -228,6 +233,7 @@ impl ViewState {
             || self.zoom != other.zoom
             || self.sort_field != other.sort_field
             || self.group_field != other.group_field
+            || self.collapsed_groups != other.collapsed_groups
             || self.secondary_sort != other.secondary_sort
             || self.sort_descending != other.sort_descending
             || self.show_hidden != other.show_hidden
@@ -377,6 +383,7 @@ impl ViewStore {
         }
         // A different folder: the remembered scroll does not apply.
         state.scroll = None;
+        state.collapsed_groups.clear();
         state.saved_filter = None;
         state.used = now;
         state
@@ -561,6 +568,24 @@ mod tests {
         FolderKey { path, important: false }
     }
 
+    #[test]
+    fn folds_are_exact_folder_overrides() {
+        let mut store = ViewStore::new(10);
+        let mut view = ViewState {
+            group_field: 2,
+            collapsed_groups: vec!["suffix:txt".into()],
+            ..ViewState::default()
+        };
+        let parent = key("/home/group");
+        assert!(store.remember_if_changed(&parent, &view));
+        assert_eq!(store.resolve(&parent).collapsed_groups, view.collapsed_groups);
+        let child = store.resolve(&key("/home/group/child"));
+        assert_eq!(child.group_field, 2);
+        assert!(child.collapsed_groups.is_empty());
+        view.collapsed_groups.clear();
+        assert!(store.remember_if_changed(&parent, &view));
+        assert!(store.resolve(&parent).collapsed_groups.is_empty());
+    }
     #[test]
     fn a_new_folder_inherits_its_nearest_ancestor() {
         let mut store = ViewStore::new(10);

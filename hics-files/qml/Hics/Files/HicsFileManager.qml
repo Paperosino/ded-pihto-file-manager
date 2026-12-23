@@ -2168,6 +2168,13 @@ ApplicationWindow {
                             GroupChoice { criterion: 5; text: qsTr("Modified day (UTC)") }
                             GroupChoice { criterion: 6; text: qsTr("Modified month (UTC)") }
                             GroupChoice { criterion: 7; text: qsTr("Modified year (UTC)") }
+                            HicsMenuItem {
+                                objectName: "expandAllGroups"
+                                text: qsTr("Expand all groups")
+                                enabled: folder.collapsedCount > 0 && !folder.busy && !folder.refreshing
+                                    && !folder.sorting && !folder.filterError.length
+                                onTriggered: folder.foldGroup(-2)
+                            }
                         }
                         HicsMenuItem { objectName: "foldersFirstAction"; text: qsTr("Folders first"); checkable: true; checked: !folder.mixDirectories; onTriggered: { activeFileView.forceActiveFocus(); folder.setFoldersFirst(folder.mixDirectories) } }
                     }

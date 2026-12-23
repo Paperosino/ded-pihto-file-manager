@@ -111,6 +111,7 @@ impl qobject::FolderModel {
             directories_first: !self.rust().mix_directories,
         };
         let mime_rows = Arc::clone(&self.rust().mime_rows);
+        let collapsed = self.rust().collapsed_groups.clone();
         runtime.spawn(async move {
             use hics_fm_vfs::view_cache;
             let order = format!("{sort:?}");
@@ -141,7 +142,10 @@ impl qobject::FolderModel {
                         }
                         let rows = match batch
                             .iter()
-                            .map(|entry| make_row(&uri, entry, &mime_rows))
+                            .map(|entry| {
+                                make_row(&uri, entry, &mime_rows)
+                                    .map(|row| (row, sort.folded(entry, &collapsed)))
+                            })
                             .collect::<Result<Vec<_>, _>>()
                         {
                             Ok(rows) => rows,
@@ -178,9 +182,12 @@ impl qobject::FolderModel {
                                         .max(model.rust().entry_serial);
                                     model.as_mut().rust_mut().entry_serial = serial;
                                     let mut projected = Vec::new();
-                                    for ((index, entry), row) in batch.iter().enumerate().zip(rows)
+                                    for ((index, entry), (row, folded)) in
+                                        batch.iter().enumerate().zip(rows)
                                     {
-                                        if !model.rust().show_hidden && entry.name.is_hidden() {
+                                        if folded
+                                            || (!model.rust().show_hidden && entry.name.is_hidden())
+                                        {
                                             continue;
                                         }
                                         if let Ok(position) =

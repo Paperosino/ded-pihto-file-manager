@@ -167,6 +167,7 @@ impl qobject::FolderModel {
         let old_visible = self.rust().visible.clone();
         let entry_serial = self.rust().entry_serial;
         let hidden = self.rust().show_hidden;
+        let collapsed = self.rust().collapsed_groups.clone();
         let sort = EntrySort {
             group: self.rust().group_field,
             secondary: crate::model::secondary_key(self.rust().secondary_sort),
@@ -202,6 +203,7 @@ impl qobject::FolderModel {
                         .iter()
                         .enumerate()
                         .filter(|(_, entry)| hidden || !entry.name.is_hidden())
+                        .filter(|(_, entry)| !sort.folded(entry, &collapsed))
                         .map(|(i, _)| i)
                         .collect();
                     let present: BTreeSet<_> = visible.iter().map(|&i| entries[i].id).collect();

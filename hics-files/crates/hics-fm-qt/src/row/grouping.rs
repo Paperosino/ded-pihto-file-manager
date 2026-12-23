@@ -46,6 +46,30 @@ fn bucket(size: u64) -> usize {
     [1, 1000, 1_000_000, 1_000_000_000].partition_point(|limit| size >= *limit)
 }
 impl EntrySort {
+    // Persistence uses the same equivalence classes as group_cmp. Never use
+    // translated/display labels (notably for non-UTF8 extensions).
+    pub(crate) fn fold_key(self, entry: &super::DirEntry) -> Option<String> {
+        let e = super::key(entry);
+        Some(match (self.group, self.field) {
+            (1, SortField::Name) | (3, _) => format!("initial:{:?}", initial(e.name)),
+            (2, _) => {
+                let (file, ext) = extension(e);
+                format!("suffix:{file}:{:x?}", ext.to_ascii_lowercase())
+            },
+            (1, SortField::Allocated) => format!("allocated:{:?}", e.allocated.map(bucket)),
+            (1, SortField::Size) | (4, _) => format!("size:{:?}", e.size.map(bucket)),
+            (1, SortField::Modified) | (5, _) => {
+                format!("day:{:?}", e.modified.map(|t| t.0.div_euclid(86400)))
+            },
+            (6 | 7, _) => format!("period:{}:{:?}", self.group, period(e, self.group)),
+            (8 | 9, _) => format!("meta:{}:{:?}", self.group, entry.group_key),
+            _ => return None,
+        })
+    }
+    pub(crate) fn folded(self, entry: &super::DirEntry, keys: &[String]) -> bool {
+        !keys.is_empty() && self.fold_key(entry).is_some_and(|k| keys.contains(&k))
+    }
+
     fn group_cmp(self, a: SortEntry<'_>, b: SortEntry<'_>) -> Ordering {
         match (self.group, self.field) {
             (1, SortField::Name) | (3, _) => initial(a.name).cmp(&initial(b.name)),
@@ -156,6 +180,40 @@ impl EntrySort {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn folds_match_group_boundaries() -> Result<(), Box<dyn std::error::Error>> {
+        let mut rows = Vec::new();
+        for (i, name) in
+            [b"file.TXT".as_slice(), b"file.txt", b"file.\xff", b"file.\xfe", b"file", b"a.txt"]
+                .into_iter()
+                .enumerate()
+        {
+            let mut item = super::super::DirEntry::new(
+                hics_fm_core::EntryId(u64::try_from(i)?),
+                super::super::EntryName::new(name.to_vec())?,
+                super::super::EntryKind::File,
+            );
+            item.modified =
+                Some(hics_fm_vfs::Timestamp { sec: i64::try_from(i)? * 86400 - 1, nsec: 0 });
+            rows.push(item);
+        }
+        for group in 1..=7 {
+            let order = EntrySort { group, ..EntrySort::default() };
+            for a in &rows {
+                let key = order.fold_key(a).ok_or("missing group key")?;
+                for b in &rows {
+                    assert_eq!(
+                        order.folded(b, std::slice::from_ref(&key)),
+                        order.group_cmp(super::super::key(a), super::super::key(b)).is_eq()
+                    );
+                }
+            }
+        }
+        let order = EntrySort { group: 2, ..EntrySort::default() };
+        assert_ne!(order.fold_key(&rows[2]), order.fold_key(&rows[3]));
+        assert_eq!(order.fold_key(&rows[0]), order.fold_key(&rows[1]));
+        Ok(())
+    }
     #[test]
     fn calendar_boundaries_and_filtered_counts() -> Result<(), Box<dyn std::error::Error>> {
         let mut entries = Vec::new();

@@ -857,6 +857,18 @@
             <translation>Ĥíĉš Fíĺéš: Ńó ţáĝš··</translation>
         </message>
         <message>
+            <source>Collapsed groups</source>
+            <translation>Ĥíĉš Fíĺéš: Collapsed groups····</translation>
+        </message>
+        <message>
+            <source>Restore last group</source>
+            <translation>Ĥíĉš Fíĺéš: Restore last group····</translation>
+        </message>
+        <message>
+            <source>Collapse group</source>
+            <translation>Ĥíĉš Fíĺéš: Collapse group····</translation>
+        </message>
+        <message>
             <source>No extension</source>
             <translation>Ĥíĉš Fíĺéš: Ńó éẋţéńšíóń····</translation>
         </message>
@@ -1403,6 +1415,10 @@
         <message>
             <source>Modified year (UTC)</source>
             <translation>Ĥíĉš Fíĺéš: Móđíƒíéđ ýéáŕ (ÚŢĈ)······</translation>
+        </message>
+        <message>
+            <source>Expand all groups</source>
+            <translation>Ĥíĉš Fíĺéš: Expand all groups····</translation>
         </message>
         <message>
             <source>Unpack this file before opening it.</source>

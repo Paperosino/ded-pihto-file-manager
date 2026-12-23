@@ -165,6 +165,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-search:scope::tests::late_marker_invalidates_answer",
             "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling",
         ),
+        "REQ-VIEW-093": ("script:group-views", "gui:DISPLAY_LIGHT", "gui:DISPLAY_DARK"),
         "REQ-VIEW-094": ("script:group-views", "gui:DISPLAY_LIGHT", "gui:DISPLAY_DARK"),
         "REQ-VIEW-082": ("script:sort-locales",),
         "REQ-VIEW-084": ("script:sort-locales",),

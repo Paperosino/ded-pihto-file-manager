@@ -68,6 +68,7 @@ impl qobject::FolderModel {
             sort_field: model.sort_field,
             secondary_sort: model.secondary_sort,
             group_field: model.group_field,
+            collapsed_groups: model.collapsed_groups.clone(),
             sort_descending: model.sort_descending,
             show_hidden: model.show_hidden,
             saved_filter: (!model.filter.needle().is_empty())

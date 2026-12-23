@@ -1,5 +1,9 @@
 use super::*;
 
+pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {
+    decode_sort_field(code.checked_abs()? - 1).map(|field| (field, code < 0))
+}
+
 struct Projection {
     kept: Vec<usize>,
     candidate_count: usize,
@@ -10,6 +14,7 @@ struct Projection {
 }
 
 struct ProjectionJob {
+    collapsed: Vec<String>,
     previous: Vec<usize>,
     mimes: Arc<crate::row::MimeRows>,
     entries: Arc<Vec<DirEntry>>,
@@ -95,6 +100,7 @@ impl ProjectionJob {
             .iter()
             .filter_map(|index| usize::try_from(*index).ok())
             .filter_map(|index| sources.get(index).copied())
+            .filter(|&i| !self.sort.folded(&entries[i], &self.collapsed))
             .collect();
         sort_indices(entries, &mut kept, self.sort);
         let mut present = vec![false; entries.len()];
@@ -377,10 +383,18 @@ impl qobject::FolderModel {
                             model.as_mut().publish_total_count();
                             model.as_mut().set_mix_directories(mixed);
                             model.as_mut().set_error(QString::default());
+                            let reset_folds = !model.rust().collapsed_groups.is_empty()
+                                && (model.rust().group_field != group
+                                    || (group == 1 && model.rust().sort_field != field));
                             model.as_mut().set_sort_field(field);
+
                             model.as_mut().set_group_field(group);
                             model.as_mut().set_secondary_sort(secondary);
                             model.as_mut().set_sort_descending(descending);
+                            if reset_folds {
+                                model.as_mut().set_folds(Vec::new());
+                                model.as_mut().apply_filter();
+                            }
                             // The new sort is now this folder's view state (REQ-VIEW-001).
                             model.as_mut().remember_view();
                             model.as_mut().sort_applied();
@@ -506,6 +520,7 @@ impl qobject::FolderModel {
         filter.set_case_sensitive(state.filter_case_sensitive);
         filter.set_needle(state.filter.needle());
         let job = ProjectionJob {
+            collapsed: state.collapsed_groups.clone(),
             entries: state.entries.clone(),
             previous: state.visible.clone(),
             mimes: state.mime_rows.clone(),
@@ -646,6 +661,11 @@ impl qobject::FolderModel {
         }
         self.as_mut().clear_type_ahead();
         let next = !self.rust().show_hidden;
+        let order = EntrySort {
+            group: self.rust().group_field,
+            field: decode_sort_field(self.rust().sort_field).unwrap_or_default(),
+            ..EntrySort::default()
+        };
         let identity = self.entry_at_row(current).map(|entry| entry.id);
         let mut visible: Vec<_> = self
             .rust()
@@ -653,6 +673,7 @@ impl qobject::FolderModel {
             .iter()
             .enumerate()
             .filter(|(_, entry)| next || !entry.name.is_hidden())
+            .filter(|(_, entry)| !order.folded(entry, &self.rust().collapsed_groups))
             .map(|(source, _)| source)
             .collect();
         sort_indices(
@@ -779,6 +800,7 @@ impl qobject::FolderModel {
             .unwrap_or_else(|| crate::view_store::store(|store| store.resolve(&key)));
         self.as_mut().set_sort_field(state.sort_field);
         self.as_mut().set_group_field(state.group_field);
+        self.as_mut().set_folds(state.collapsed_groups);
         self.as_mut().set_secondary_sort(state.secondary_sort);
         self.as_mut().set_show_hidden(state.show_hidden);
         self.as_mut().set_sort_descending(state.sort_descending);
@@ -821,6 +843,7 @@ mod projection_tests {
         let mut filter = hics_fm_core::DirFilter::new();
         filter.set_needle(needle);
         ProjectionJob {
+            collapsed: Vec::new(),
             entries: entries.clone(),
             previous: (0..entries.len()).collect(),
             mimes: Arc::default(),

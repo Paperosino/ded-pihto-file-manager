@@ -2099,8 +2099,36 @@ FocusScope {
         anchors.right: parent.right
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusMedium
-        visible: root.mode === "list" && root.directoryModel.groupField > 0 && root.directoryModel.count > 0
-        height: visible ? groupLabel.implicitHeight + 2 * Theme.spaceS : 0
+        visible: root.mode === "list" && root.directoryModel.groupField > 0 && (root.directoryModel.count > 0 || folded > 0)
+        readonly property int folded: root.directoryModel.collapsedCount
+        readonly property bool ready: !root.directoryModel.busy && !root.directoryModel.sorting
+            && !root.directoryModel.refreshing && !root.directoryModel.filterError.length
+        height: visible ? Math.max(Theme.touchTargetSize, groupLabel.implicitHeight + 2 * Theme.spaceS) : 0
+        ToolbarButton {
+            id: collapse
+            objectName: "collapseGroup"
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            visible: groupStrip.firstRow >= 0
+            enabled: groupStrip.ready && groupStrip.folded < 256
+            compact: true
+            symbol: "expand_less"
+            text: qsTr("Collapse group")
+            Accessible.name: text + " " + groupLabel.text
+            onClicked: root.directoryModel.foldGroup(groupStrip.firstRow)
+        }
+        ToolbarButton {
+            id: expand
+            objectName: "expandGroup"
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            visible: groupStrip.folded > 0
+            enabled: groupStrip.ready
+            compact: true
+            symbol: "expand_more"
+            text: qsTr("Restore last group")
+            onClicked: root.directoryModel.foldGroup(-1)
+        }
         readonly property var viewport: visible && loader.item ? loader.item.viewport : null
         property int revision: 0
         Connections {
@@ -2140,12 +2168,12 @@ FocusScope {
             id: groupLabel
             objectName: "folderGroupTitle"
             anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
+            anchors.left: collapse.visible ? collapse.right : parent.left
             anchors.right: groupCount.left
             anchors.margins: Theme.spaceM
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: groupStrip.title(groupStrip.info)
+            text: groupStrip.info ? groupStrip.title(groupStrip.info) : qsTr("Collapsed groups")
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: Theme.onSurface
@@ -2154,10 +2182,10 @@ FocusScope {
         Label {
             id: groupCount
             objectName: "folderGroupCount"
-            anchors.right: parent.right
+            anchors.right: expand.visible ? expand.left : parent.right
             anchors.rightMargin: Theme.spaceM
             anchors.verticalCenter: parent.verticalCenter
-            text: groupStrip.info ? Format.number(groupStrip.info.count) : ""
+            text: groupStrip.info ? Format.number(groupStrip.info.count) : Format.number(groupStrip.folded)
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall
             color: Theme.onSurface
@@ -2231,7 +2259,7 @@ FocusScope {
         anchors.fill: loader
         owner: root.activeDirectoryModel
         allowPaste: root.pasteEnabled
-        visible: !root.columnsActive && !root.newFolderEditing && owner && !owner.busy && owner.count === 0
+        visible: !root.columnsActive && !root.newFolderEditing && owner && !owner.busy && owner.count === 0 && !owner.collapsedCount
         enabled: !root.externalModalOpen && owner && !owner.creatingDirectory && !owner.refreshing
         onRequested: action => root.handleEmptyAction(owner, action)
     }
