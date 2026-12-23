@@ -1,0 +1,100 @@
+name: HICS Files dependency review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  schedule:
+    - cron: '35 2 * * *'
+  push:
+    branches: [main, 'release/**']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: python3 -B hics-files/scripts/test-supply.py
+      - run: python3 -B hics-files/scripts/supply_policy.py --branches
+      - if: github.event_name == 'pull_request'
+        run: |
+          rustup toolchain install 1.85.0 --profile minimal
+          cd hics-files
+          python3 -B scripts/supply_policy.py --replay
+  scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [audit, deny]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan the locked graph
+        working-directory: hics-files
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.99.0 --profile minimal
+          if [[ '${{ matrix.tool }}' == audit ]]; then
+            cargo +1.99.0 install --locked cargo-audit --version 0.23.0
+            cargo +1.99.0 audit --json > audit.json
+          else
+            cargo +1.99.0 install --locked cargo-deny --version 0.22.3
+            cargo +1.99.0 deny --locked check advisories bans licenses sources
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.tool == 'audit'
+        with:
+          name: dependency-advisories
+          path: hics-files/audit.json
+          if-no-files-found: error
+  history:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, hics-network]
+    timeout-minutes: 180
+    env:
+      TMPDIR: /var/tmp/dpfm/tmp
+      CARGO_TARGET_DIR: /var/tmp/dpfm/target-commits
+      CARGO_BUILD_JOBS: 3
+      BASE: ${{ github.event.before }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - working-directory: hics-files
+        run: |
+          mkdir -p "$TMPDIR"
+          export HICS_FM_TEST_SECOND_FS="$(git rev-parse --show-toplevel)"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/commit_suite.py "$BASE" "$GITHUB_SHA"
+  geiger:
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, hics-network]
+    timeout-minutes: 60
+    env:
+      TMPDIR: /var/tmp/dpfm/tmp
+      CARGO_TARGET_DIR: /var/tmp/dpfm/target-geiger
+      CARGO_BUILD_JOBS: 3
+      RAYON_NUM_THREADS: 2
+      RUST_MIN_STACK: 67108864
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - working-directory: hics-files
+        run: |
+          set -euo pipefail
+          mkdir -p "$TMPDIR"
+          cargo +1.99.0 geiger --version | grep -Fx 'cargo-geiger 0.14.0'
+          exec 9>/var/tmp/dpfm/qa.lock
+          flock -w 1800 9
+          cargo +1.99.0 geiger --offline --manifest-path "$PWD/crates/hics-fm-app/Cargo.toml" --all-dependencies --output-format Json > "$RUNNER_TEMP/geiger.json"
+          python3 -B scripts/geiger_summary.py "$RUNNER_TEMP/geiger.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code -- Cargo.lock

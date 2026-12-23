@@ -512,6 +512,9 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-140", "REQ-ENG-141", "REQ-ENG-183", "REQ-ENG-184", "REQ-ENG-185",
                "REQ-ENG-192", "REQ-ENG-193", "REQ-ENG-194", "REQ-ENG-195", "REQ-TEST-160"}:
         names.add("script:task-gate")
+    if key in {"REQ-ENG-063","REQ-ENG-117","REQ-ENG-122","REQ-ENG-143","REQ-ENG-144",
+               "REQ-ENG-148","REQ-ENG-151","REQ-SEC-120","REQ-SEC-121","REQ-SEC-125"}:
+        names.add("script:supply")
     if key in {"REQ-TEST-029", "REQ-TEST-140", "REQ-TEST-141", "REQ-TEST-143", "REQ-TEST-150",
                "REQ-TEST-151", "REQ-TEST-152", "REQ-TEST-153", "REQ-TEST-154", "REQ-TEST-155"}:
         names.add("script:quality")

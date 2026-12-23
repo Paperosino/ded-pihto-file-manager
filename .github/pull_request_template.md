@@ -44,3 +44,7 @@ flame-after: https://...
 
 <!-- Добавьте один блок hics-coverage с current, previous и reason по образцу
 hics-files/docs/implementation/TEST_QUALITY.md. Прикрепите исходные отчёты обоих SHA. -->
+
+<!-- При изменении hics-files/Cargo.lock перечислите команды cargo update по одной
+на строку в порядке выполнения. Пример в docs/implementation/SUPPLY_CHAIN.md.
+Приложите результаты RustSec и разбор новых unsafe в зависимостях. -->
