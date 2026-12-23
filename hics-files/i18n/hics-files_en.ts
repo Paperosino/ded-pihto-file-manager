@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>External documents · Keep both on conflicts</source>
+            <translation>External documents · Keep both on conflicts</translation>
+        </message>
+        <message>
             <source>Reset individual decisions (%1)</source>
             <extracomment>%1 is the count of selected exceptions to the batch conflict policy.</extracomment>
             <translation>Reset individual decisions (%1)</translation>

@@ -471,6 +471,8 @@ pub struct OpContext {
     pub destination_guard: Option<(Uri, LocalIdentity)>,
     /// If present, verify the pinned source directory before a checked rename.
     pub rename_source_guard: Option<(Uri, LocalIdentity)>,
+    /// Read-only, request-scoped portal grants. Missing entries must fail closed.
+    pub portal_sources: Option<std::sync::Arc<std::collections::HashMap<Uri, std::fs::File>>>,
     /// Shared open directory for a bounded local copy group. Consumers must check
     /// both the descriptor and the current path against the expected identity.
     pub batch_directory: Option<(Uri, std::sync::Arc<std::fs::File>)>,
@@ -491,6 +493,7 @@ impl OpContext {
             copy_progress: None,
             destination_guard: None,
             rename_source_guard: None,
+            portal_sources: None,
             batch_directory: None,
             copy_pause: None,
         }
@@ -508,6 +511,7 @@ impl OpContext {
             copy_progress: self.copy_progress.clone(),
             destination_guard: self.destination_guard.clone(),
             rename_source_guard: self.rename_source_guard.clone(),
+            portal_sources: self.portal_sources.clone(),
             batch_directory: self.batch_directory.clone(),
             copy_pause: self.copy_pause.clone(),
         }

@@ -69,7 +69,7 @@ mod qobject {
             sources: &QString,
             target: &QString,
             target_snapshot: &QString,
-            links: bool,
+            operation: &QString,
             allow_low_space: bool,
             keep_both: bool,
         );
@@ -109,6 +109,8 @@ mod qobject {
     }
     impl cxx_qt::Threading for CopyJob {}
 }
+#[path = "portal_transfer.rs"]
+mod portal_transfer;
 use crate::copy_sources::{self, Source};
 use crate::transfer_estimate::{Estimate, TransferEstimate, UPDATE_PERIOD};
 use cxx_qt::{CxxQtType, Threading};
@@ -437,7 +439,7 @@ impl qobject::CopyJob {
         sources: &QString,
         target: &QString,
         target_snapshot: &QString,
-        links: bool,
+        operation: &QString,
         allow_low_space: bool,
         keep_both: bool,
     ) {
@@ -465,7 +467,12 @@ impl qobject::CopyJob {
                 allow_low_space,
                 keep_both,
                 Some(guard),
-                if links { LinkMode::Symbolic } else { LinkMode::None },
+                match operation.to_string().as_str() {
+                    "portal" => LinkMode::Portal,
+                    "link" => LinkMode::Symbolic,
+                    "copy" => LinkMode::None,
+                    _ => return,
+                },
             ),
             Err(error) => {
                 self.as_mut().set_snapshot(QString::from(&Report::failure(error).encode(true)))
@@ -623,7 +630,12 @@ impl qobject::CopyJob {
         };
         runtime.spawn(async move {
             let mut requested = Vec::new();
-            let report = match parse_request(&sources, &target) {
+            let request = if links == LinkMode::Portal {
+                portal_transfer::retrieve(&sources, &mut context).await
+            } else {
+                parse_request(&sources, &target)
+            };
+            let mut report = match request {
                 Ok((sources, target)) => {
                     requested = sources
                         .iter()
@@ -697,6 +709,11 @@ impl qobject::CopyJob {
                 },
                 Err(error) => Report::failure(error),
             };
+            if links == LinkMode::Portal && report.phase == 6 {
+                // A transfer key is single-use. Never retry by reopening its paths.
+                report =
+                    Report::failure(crate::model::message("copy_space_failed", &[]).to_string());
+            }
             finished.store(true, Ordering::Release);
             let changed =
                 report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
@@ -1067,6 +1084,7 @@ impl Report {
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LinkMode {
+    Portal,
     None,
     Symbolic,
     Hard,

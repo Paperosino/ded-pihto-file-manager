@@ -81,6 +81,7 @@ pub(crate) fn copy(
         // The size is read before the worker so the decision describes the real data: a zero
         // here would let a large copy pass the check on a full disk.
         let probe = from.clone();
+        let grants = context.portal_sources.clone();
         let destination = to.clone();
         let source_size = crate::blocking::run(context.child(), move || {
             // A swapped directory must not be reported as a capacity query failure.
@@ -88,6 +89,12 @@ pub(crate) fn copy(
             if let Some(expected) = options.expected_target_parent {
                 let (parent, _) = crate::namespace::split(&destination)?;
                 check_directory(parent, expected, &destination)?;
+            }
+            if let Some(grants) = grants {
+                let fd = grants
+                    .get(&probe)
+                    .ok_or_else(|| VfsError::SourceChanged { uri: probe.clone() })?;
+                return fd.metadata().map(|m| m.len()).map_err(|e| VfsError::from_io(e, &probe));
             }
             std::fs::symlink_metadata(local_path(&probe))
                 .map(|meta| meta.len())
@@ -161,12 +168,8 @@ fn copy_inner(
     if options.preserve_acl && !options.preserve_mode {
         return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
     }
-    let (source_parent, source_name) = crate::namespace::split(from)?;
     let (target_parent, target_name) = crate::namespace::split(to)?;
-    let parent = crate::namespace::open(source_parent, from)?;
-    // Pin without opening device/FIFO contents. Never follow a source leaf symlink.
-    let pinned = opened(&parent, &source_name, libc::O_PATH | libc::O_NOFOLLOW, 0)
-        .map_err(|e| VfsError::from_io(e, from))?;
+    let pinned = crate::prepare::pin_copy_source(from, context)?;
     if let Some(expected) = options.expected_source {
         let observed = crate::sys::stat_at(
             pinned.as_raw_fd(),

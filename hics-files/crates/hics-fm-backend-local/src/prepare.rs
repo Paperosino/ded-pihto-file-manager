@@ -87,3 +87,50 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
         || bytes.windows(b"[Desktop Entry]".len()).any(|part| part == b"[Desktop Entry]");
     Ok(PreparedOpen::File(PreparedFile { file, writable, chooser_recommended }))
 }
+
+pub(crate) fn pin_copy_source(
+    uri: &Uri,
+    context: &hics_fm_vfs::OpContext,
+) -> Result<File, VfsError> {
+    let fail = |e| VfsError::from_io(e, uri);
+    if let Some(grants) = &context.portal_sources {
+        return grants
+            .get(uri)
+            .ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?
+            .try_clone()
+            .map_err(fail);
+    }
+    let (parent, name) = crate::namespace::split(uri)?;
+    let directory = crate::namespace::open(parent, uri)?;
+    crate::namespace::opened(&directory, &name, libc::O_PATH | libc::O_NOFOLLOW, 0).map_err(fail)
+}
+
+impl crate::LocalBackend {
+    /// Pin a regular document with O_PATH once and derive its identity from that exact handle.
+    pub async fn pin_document(
+        &self,
+        uri: Uri,
+        context: hics_fm_vfs::OpContext,
+    ) -> Result<(File, hics_fm_vfs::LocalIdentity), VfsError> {
+        crate::blocking::run(context, move || {
+            let (parent, name) = crate::namespace::split(&uri)?;
+            let dir = crate::namespace::open(parent, &uri)?;
+            let grant = crate::namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+                .map_err(|e| VfsError::from_io(e, &uri))?;
+            if !grant.metadata().map_err(|e| VfsError::from_io(e, &uri))?.is_file() {
+                return Err(VfsError::Unsupported { op: "non-regular document", scheme: "file" });
+            }
+            let identity = crate::sys::stat_at(
+                grant.as_raw_fd(),
+                b"",
+                hics_fm_vfs::Follow::NoFollow,
+                hics_fm_vfs::StatSync::Refresh,
+            )
+            .map_err(|e| VfsError::from_io(e, &uri))?
+            .local_identity
+            .ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
+            Ok((grant, identity))
+        })
+        .await
+    }
+}

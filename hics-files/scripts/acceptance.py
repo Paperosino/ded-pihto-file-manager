@@ -259,6 +259,10 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:file-transfer":
+        exact_lines(text,["PASS FileTransfer copy","PASS FileTransfer replay",
+                          "PASS FileTransfer collision","PASS FileTransfer undo",
+                          "PASS FileTransfer directory","PASS FileTransfer limit"])
     elif stage=="script:chooser":
         exact_lines(text,["PASS chooser profile native","PASS chooser profile isolated",
                           "PASS chooser profile documents","PASS Documents real file directory read grant and revoke",
@@ -828,6 +832,7 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:file-transfer":["bash","qa/file-transfer/run.sh",str(binary),str(out/"file-transfer")],
         "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
         "script:open-portal":["bash","scripts/test-portal.sh"],
         "script:native-install":["bash","qa/portal/install.sh",str(binary),str(out/"native-install")],

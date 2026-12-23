@@ -116,6 +116,10 @@
     <context>
         <name>CopyDialog</name>
         <message>
+            <source>External documents · Keep both on conflicts</source>
+            <translation>Внешние документы · При совпадении имён сохранить оба файла</translation>
+        </message>
+        <message>
             <source>Reset individual decisions (%1)</source>
             <extracomment>%1 is the count of selected exceptions to the batch conflict policy.</extracomment>
             <translation>Сбросить отдельные решения (%1)</translation>

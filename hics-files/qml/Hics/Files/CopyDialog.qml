@@ -59,6 +59,7 @@ Dialog {
         movePending = true
         refreshConflicts()
     }
+    property bool portalImport: false
     property bool linkMode: false
     property bool waitingForScan: false
     property var exceptions: []
@@ -81,7 +82,7 @@ Dialog {
             return
         }
         if (frozenTarget)
-            job.startFrozen(sourcesJson, frozenUri, frozenTarget, linkMode, report.phase === 6, keepBoth.checked)
+            job.startFrozen(sourcesJson, frozenUri, frozenTarget, linkMode ? "link" : "copy", report.phase === 6, keepBoth.checked)
         else
             job.start(sourcesJson, path.text, report.phase === 6, keepBoth.checked)
     }
@@ -90,6 +91,7 @@ Dialog {
             resumeSourceIndex = -1
             showComparison(-1)
             frozenUri = locked ? initialTarget : ""
+            portalImport = false
             frozenTarget = ""; linkMode = false; waitingForScan = false
             exceptions = []; creatingTarget = false; keepBoth.checked = false; destination.clearCreationError()
             job.reset(); cancelling = false; sourcesJson = sources
@@ -97,6 +99,14 @@ Dialog {
             if (!locked) destination.openDirectory(initialTarget)
         }
         open()
+    }
+    function startPortal(key, target, snapshot) {
+        if (job.busy || destination.creatingDirectory || !snapshot) return false
+        showFor("[]", target, true)
+        portalImport = true
+        frozenTarget = snapshot
+        job.startFrozen(key, target, snapshot, "portal", false, true)
+        return true
     }
     function startPaste(sources, target, targetSnapshot, links) {
         if (job.busy || destination.creatingDirectory) return false
@@ -194,7 +204,14 @@ Dialog {
             id: contents
             width: scroll.availableWidth
             spacing: Theme.small
-            Label { Layout.fillWidth: true; text:
+            Label {
+                Layout.fillWidth: true
+                visible: dialog.portalImport
+                text: qsTr("External documents · Keep both on conflicts")
+                color: Theme.mOnSurface
+                wrapMode: Text.Wrap
+            }
+            Label { Layout.fillWidth: true; visible: !dialog.portalImport; text:
                 //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0) || 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
@@ -397,7 +414,7 @@ Dialog {
                     symbol: checked ? "check" : ""
                     checkable: true
                     enabled: dialog.choosingTarget && dialog.report.phase !== 6
-                    visible: !dialog.report.hardlinks && !dialog.movePending && dialog.report.phase !== 6
+                    visible: !dialog.portalImport && !dialog.report.hardlinks && !dialog.movePending && dialog.report.phase !== 6
                     Accessible.description: qsTr("When names collide, add a number before the extension for every file in this job. Existing files are not modified.")
                 }
             }
@@ -731,7 +748,7 @@ Dialog {
             ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
             ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
             ToolbarButton { id: minimizeAction; objectName: "copyMinimize"; visible: job.busy; Layout.fillWidth: true; text: qsTr("Minimize"); symbol: "expand_more"; onClicked: dialog.close() }
-            ToolbarButton { id: startButton; Keys.onReturnPressed: if (dialog.defaultSkip && enabled) dialog.submit(); Keys.onEnterPressed: if (dialog.defaultSkip && enabled) dialog.submit(); objectName: "copyStart"; visible: !job.busy && !dialog.report.hardlinks; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip || dialog.movePending ? qsTr("Skip") : dialog.linkMode ? qsTr("Link") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: dialog.submit() }
+            ToolbarButton { id: startButton; Keys.onReturnPressed: if (dialog.defaultSkip && enabled) dialog.submit(); Keys.onEnterPressed: if (dialog.defaultSkip && enabled) dialog.submit(); objectName: "copyStart"; visible: !dialog.portalImport && !job.busy && !dialog.report.hardlinks; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip || dialog.movePending ? qsTr("Skip") : dialog.linkMode ? qsTr("Link") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: dialog.submit() }
             ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Cancel") : qsTr("Close"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
         }
     }

@@ -48,3 +48,39 @@ pub(super) fn dispatch(select: bool, args: Vec<OsString>) -> Result<(), Box<dyn 
         .await?
     })
 }
+
+// The GUI is non-dumpable. Documents needs to inspect the caller's mount
+// namespace, so perform just this read-only exchange outside the GUI.
+pub(super) fn receive_transfer() -> Result<(), Box<dyn Error>> {
+    use std::io::Read;
+    let mut key = String::new();
+    std::io::stdin().take(257).read_to_string(&mut key)?;
+    if key.is_empty() || key.len() > 256 || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err(Usage("invalid key").into());
+    }
+    let names = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async { tokio::time::timeout(Duration::from_secs(8), paths(&key)).await })??;
+    if names.is_empty() || names.len() > 32 || names.iter().any(|name| name.len() > 4096) {
+        return Err(Usage("invalid file list").into());
+    }
+    serde_json::to_writer(std::io::stdout().lock(), &names)?;
+    Ok(())
+}
+
+async fn paths(key: &str) -> Result<Vec<String>, zbus::Error> {
+    use std::collections::HashMap;
+    let bus = zbus::Connection::session().await?;
+    let options = HashMap::<&str, zbus::zvariant::Value<'_>>::new();
+    let reply = bus
+        .call_method(
+            Some("org.freedesktop.portal.Documents"),
+            "/org/freedesktop/portal/documents",
+            Some("org.freedesktop.portal.FileTransfer"),
+            "RetrieveFiles",
+            &(key, options),
+        )
+        .await?;
+    reply.body().deserialize()
+}

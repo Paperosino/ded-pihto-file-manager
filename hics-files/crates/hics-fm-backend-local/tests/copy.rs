@@ -352,3 +352,32 @@ async fn joined_children_keep_raw_names_and_distinct_unicode_forms() -> TestResu
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn portal_copy_uses_only_the_granted_inode() -> TestResult {
+    use std::{collections::HashMap, sync::Arc};
+    let root = tempfile::tempdir()?;
+    let original = root.path().join("grant");
+    let output = root.path().join("copy");
+    std::fs::write(&original, b"authorized bytes")?;
+    let from = uri(&original)?;
+    let (fd, id) = LocalBackend.pin_document(from.clone(), context()).await?;
+    let mut ctx = context();
+    ctx.portal_sources = Some(Arc::new(HashMap::from([(from.clone(), fd)])));
+    std::fs::rename(&original, root.path().join("moved"))?;
+    std::fs::write(&original, b"replacement")?;
+    let mut options = CopyFileOptions::private_data();
+    options.expected_source = Some(id);
+    LocalBackend.copy_file(&from, &uri(&output)?, options, ctx.child()).await?;
+    assert_eq!(std::fs::read(&output)?, b"authorized bytes", "source path reopened");
+    let other = root.path().join("other");
+    let missing = LocalBackend
+        .copy_file(&uri(&output)?, &uri(&other)?, CopyFileOptions::private_data(), ctx.child())
+        .await;
+    assert!(
+        matches!(missing, Err(VfsError::SourceChanged { .. })),
+        "missing grant must not fall through"
+    );
+    hics_fm_test_fs::assert_absent!(other, "unexpected ungranted publication");
+    Ok(())
+}

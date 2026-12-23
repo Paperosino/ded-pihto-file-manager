@@ -50,6 +50,13 @@ pub fn run_cli() -> ExitCode {
     }
     let mut op = env::args_os().skip(1);
     if let Some(command) = op.next() {
+        if command == "--receive-file-transfer" {
+            return if op.next().is_none() && desktop::receive_transfer().is_ok() {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            };
+        }
         if command == "--diagnose" {
             if op.next().is_some() {
                 let _ = writeln!(io::stderr().lock(), "usage: hics-fm-cli --diagnose");

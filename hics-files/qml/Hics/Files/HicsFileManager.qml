@@ -951,6 +951,12 @@ ApplicationWindow {
         dropReceiver = receiver
         pasteJob.inspectDrop(uri, receiver ? receiver.offered : "", dragSnapshot)
     }
+    function importPortal(key, uri, snapshot) {
+        if (!dropSlotFree || dropQueue.length) return false
+        if (placesDrawer.visible) placesDrawer.close()
+        copyDialog.returnFocusItem = activeFileView
+        return copyDialog.startPortal(key, uri, snapshot)
+    }
     function commitDrop(owner, sources, uri, row, identity, mode, capture, observed) {
         if (placesDrawer.visible) placesDrawer.close()
         if (dropQueue.length >= 8 || !capture) return

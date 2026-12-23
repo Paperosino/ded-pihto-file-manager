@@ -15,7 +15,9 @@ DropArea {
     property string observed: ""
     property bool sameDevice: false
     property int allowedActions: 0
-    keys: ["text/uri-list"]
+    property bool portalDrag: false
+    readonly property string transferMime: "application/vnd.portal.filetransfer"
+    keys: ["text/uri-list", transferMime, "application/vnd.portal.files"]
     readonly property var folder: ownerView?.activeDirectoryModel || null
     property string destination: ""
     property string identity: ""
@@ -125,6 +127,7 @@ DropArea {
         return false
     }
     function effect(actions) {
+        if (portalDrag) return "copy"
         const ctrl = !!(Format.dragModifiers() & Qt.ControlModifier)
         const shift = !!(Format.dragModifiers() & Qt.ShiftModifier)
         const local = !!host.draggingUris
@@ -186,7 +189,15 @@ DropArea {
             || event.formats.includes("application/vnd.portal.files")
     }
     onEntered: drag => {
-        if (portalOffer(drag)) { drag.accepted = false; return }
+        portalDrag = portalOffer(drag)
+        if (portalDrag) {
+            invalidated = false
+            offered = ""
+            cut = false
+            clearTarget()
+            locate(drag)
+            return
+        }
         if (drag.formats.indexOf("application/x-hics-archive-lease") >= 0) { drag.accepted = false; return }
         invalidated = false
         offered = drag.getDataAsString("text/uri-list")
@@ -201,7 +212,21 @@ DropArea {
     onExited: { leaveTree(); clearTarget() }
     onEnabledChanged: if (!enabled) { leaveTree(); clearTarget() }
     onDropped: drop => {
-        if (portalOffer(drop)) { drop.accepted = false; leaveTree(); clearTarget(); return }
+        if (portalDrag || portalOffer(drop)) {
+            const previous = destination
+            const pinned = identity
+            locate(drop)
+            drop.accepted = false
+            const key = portalDrag && drop.formats.includes(transferMime)
+                ? drop.getDataAsString(transferMime) : ""
+            if (!reason && capture && previous === destination && pinned === identity &&
+                /^[!-~]{1,256}$/.test(key) && host.importPortal(key, destination, capture))
+                drop.accept(Qt.CopyAction)
+            else ownerView.transferProblem(reason || qsTr("No safe transfer is available."))
+            leaveTree()
+            clearTarget()
+            return
+        }
         const web = Format.webDrop(drop.getDataAsString("text/uri-list"))
         if (web.length && web === Format.webDrop(offered)) {
             drop.accepted = false
