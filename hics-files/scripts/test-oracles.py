@@ -463,6 +463,15 @@ class Oracles(unittest.TestCase):
         with self.assertRaises(ValueError):
             cli.audit_script("script:sec-023","\n".join(s23+["FAIL REQ-SEC-023 x: bad"]))
 
+    def test_background_delivery_is_separate_from_rate(self):
+        def measured(*gaps):
+            return "\n".join(f"MEASURE copy signals: updates=100 max_gap={gap} ms" for gap in gaps)
+        cli.audit_background_delivery({"REQ-OPS-120"},measured(126,145))
+        cli.audit_background_delivery({"REQ-OPS-133"},measured(117,116))
+        for gaps in ((117,), (118,90), (126,145), (105,0)):
+            with self.assertRaises(ValueError):
+                cli.audit_background_delivery({"REQ-OPS-133"},measured(*gaps))
+
     def test_timing_boundary(self):
         def measure(count, gap, peak=10):
             cli.audit_script("script:progress",f"MEASURE rolling second: peak={peak}\n"

@@ -49,6 +49,14 @@ def exact_lines(log, markers):
     require(not missing, f"missing exact marker(s): {sorted(missing)}")
 
 
+def audit_background_delivery(plans, text):
+    if "REQ-OPS-133" not in plans:
+        return
+    signals=re.findall(r"^MEASURE copy signals: updates=(\d+) max_gap=(\d+) ms$", text, re.M)
+    require(len(signals)==2 and all(int(n)>=3 and 0<int(gap)<=117 for n,gap in signals),
+            "REQ-OPS-133: missing background signals or delivery exceeded 117 ms")
+
+
 def audit_script(stage,text):
     if stage=="script:ux009-network":
         from network_oracle import CASES
@@ -1211,7 +1219,10 @@ def execute(out,plans,selected,base,cache=None):
                     if cache:
                         key=cache.key(stage,pair)
                 if stage.startswith("script:"):
-                    audit_script(stage,log.read_text(errors="replace"))
+                    output=log.read_text(errors="replace")
+                    audit_script(stage,output)
+                    if stage=="script:desktop-progress":
+                        audit_background_delivery(plans,output)
                 if stage=="workspace":
                     text=log.read_text(errors="replace")
                     exact_lines(text,["PASS test suite audit"])
