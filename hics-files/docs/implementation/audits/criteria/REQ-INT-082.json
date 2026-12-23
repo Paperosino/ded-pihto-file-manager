@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-INT-082",
+  "spec": "| REQ-INT-082 | Прогресс MUST также отображаться в панели задач/доке, если среда поддерживает (`com.canonical.Unity.LauncherEntry` или HICS-эквивалент). | MAY |",
+  "review": "Самопроверка §32 на изолированной шине с двумя живыми получателями и реальным приложением. Внешний вид системного дока не оценивается.",
+  "criteria": [
+    {
+      "condition": "Публиковать прогресс в док",
+      "route": "Фоновое копирование → частная шина → смена владельца до ответа → завершение",
+      "expected": "Публиковать прогресс в док",
+      "observed": "Получены LauncherEntry.Update с точным desktop ID, видимым дробным прогрессом и финальным скрытием со сбросом.",
+      "check": "script:desktop-progress",
+      "verdict": "PASS",
+      "probes": [
+        "script:desktop-progress",
+        "gui:COPY"
+      ]
+    }
+  ],
+  "build": "3c36c90dfc58308ce6cd9f89b09fbd01bd6bedba"
+}

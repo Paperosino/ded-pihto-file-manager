@@ -7695,10 +7695,15 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
-        "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+        "docs/implementation/audits/criteria/REQ-INT-080.json",
+        "scripts/test-desktop-progress.py",
+        "script:desktop-progress",
+        "gui:COPY",
+        "script:completion"
       ]
     },
     {
@@ -7724,7 +7729,9 @@
         "gui:BATCH",
         "gui:COPY",
         "gui:MOVE",
-        "script:completion"
+        "script:completion",
+        "scripts/test-desktop-progress.py",
+        "script:desktop-progress"
       ],
       "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Нет полной приёмки остальных операций, включая восстановление из корзины и частичную распаковку."
     },
@@ -7735,10 +7742,14 @@
       "level": "MAY",
       "status": "met",
       "implementation_evidence": [
-        "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
-        "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+        "docs/implementation/audits/criteria/REQ-INT-082.json",
+        "scripts/test-desktop-progress.py",
+        "script:desktop-progress",
+        "gui:COPY"
       ]
     },
     {
@@ -7748,10 +7759,14 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "desktop_progress.cpp publishes background copy and paste via replaceable notifications and Unity LauncherEntry with 550 ms throttling and terminal cleanup."
+        "crates/hics-fm-qt/cpp/desktop_progress.cpp",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
-        "scripts/test-desktop-progress.py real application and isolated D-Bus receiver, 1026 files, 45 notifications at least 550 ms apart, replacement ID, CloseNotification and launcher visibility. Shell rendering depends on receiver."
+        "docs/implementation/audits/criteria/REQ-INT-083.json",
+        "scripts/test-desktop-progress.py",
+        "script:desktop-progress",
+        "gui:COPY"
       ]
     },
     {
