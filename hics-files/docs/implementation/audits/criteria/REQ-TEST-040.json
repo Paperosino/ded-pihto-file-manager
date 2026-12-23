@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-040",
+  "spec": "| REQ-TEST-040 | Все 16 тестов из [07](07-file-operations.md) §7.2 MUST присутствовать в наборе под теми же именами. | MUST |",
+  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "criteria": [
+    {
+      "condition": "Все 16 точных имён §7.2 зарегистрированы и выполнены",
+      "expected": "Все 16 точных имён §7.2 зарегистрированы и выполнены",
+      "observed": "Состав и порядок сравнены с главой 07. Проверены результаты libtest, два процесса публикации, SIGKILL и ENOSPC. Отсутствие каждой строки и скрытый перерасход отвергнуты.",
+      "route": "script:operation-inventory",
+      "check": "script:operation-inventory",
+      "probes": [
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Сценарий copy_5k_small измеряет обе реализации и сигнализирует о перерасходе",
+      "expected": "Сценарий copy_5k_small измеряет обе реализации и сигнализирует о перерасходе",
+      "observed": "Строгий запуск вернул 1 при 776683979 нс против 153292172 нс cp. Принято только наличие и исполнение тестов, без приёмки скорости.",
+      "route": "script:operation-inventory",
+      "check": "script:operation-inventory",
+      "probes": [
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

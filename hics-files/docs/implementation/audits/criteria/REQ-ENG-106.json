@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-106",
+  "spec": "| REQ-ENG-106 | Маленькие фикстуры MUST лежать в `tests/fixtures/` и быть детерминированными (фиксированные mtime, права). | MUST | сравнение «побайтово» требует стабильных метаданных | тест `fixtures_metadata_stable` |",
+  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "criteria": [
+    {
+      "condition": "Малая фикстура воспроизводима",
+      "expected": "Малая фикстура воспроизводима",
+      "observed": "Параметры содержимого, 0600 и mtime 1700000000 в tests/fixtures/operations/buffered.json.",
+      "route": "script:operation-inventory",
+      "check": "script:operation-inventory",
+      "probes": [
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Маленькие фикстуры MUST лежать в `tests/fixtures/` и быть детерминированными (фиксированные mtime, права).",
+      "verdict": "NOT RUN",
+      "reason": "Остаётся перенос и проверка остальных малых фикстур."
+    }
+  ]
+}

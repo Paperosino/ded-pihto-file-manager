@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-107",
+  "spec": "| REQ-ENG-107 | Большие деревья MUST генерироваться `TreeGen` по явному seed; seed MUST быть частью сообщения об ошибке. | MUST | воспроизводимость падений | ревью + вывод ассерта |",
+  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "criteria": [
+    {
+      "condition": "Дерево из 5000 файлов воспроизводится по seed",
+      "expected": "Дерево из 5000 файлов воспроизводится по seed",
+      "observed": "TreeGen, seed 87, 20480000 байт. Проверяются размеры и содержимое для VFS, cp, rsync. Проверены ошибки изменённого байта.",
+      "route": "script:operation-inventory → rust:hics-fm-testkit:tests::seed_replays_and_detects_same_size_corruption",
+      "check": "script:operation-inventory",
+      "probes": [
+        "script:operation-inventory",
+        "rust:hics-fm-testkit:tests::seed_replays_and_detects_same_size_corruption"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Большие деревья MUST генерироваться `TreeGen` по явному seed; seed MUST быть частью сообщения об ошибке.",
+      "verdict": "NOT RUN",
+      "reason": "Остальные большие деревья вне testkit требуют инвентаризации и миграции."
+    }
+  ]
+}

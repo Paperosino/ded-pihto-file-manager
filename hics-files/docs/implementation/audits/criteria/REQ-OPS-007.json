@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-007",
+  "spec": "| REQ-OPS-007 | Все операции MUST быть идемпотентны при повторном запуске с тем же `op_id` и `resume=true`. | MUST |",
+  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "criteria": [
+    {
+      "condition": "Повтор идентификатора не меняет байты журнала",
+      "expected": "Повтор идентификатора не меняет байты журнала",
+      "observed": "После открытия проверены committed, pending и aborted, повтор Begin отвергнут. Повтор Undo не удаляет источник.",
+      "route": "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations → script:operation-inventory",
+      "check": "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations",
+      "probes": [
+        "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations",
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Все операции MUST быть идемпотентны при повторном запуске с тем же `op_id` и `resume=true`.",
+      "verdict": "NOT RUN",
+      "reason": "Отказ при повторном Begin не обеспечивает resume=true для всех операций. Перезапуск копии в тесте начинает передачу заново."
+    }
+  ]
+}

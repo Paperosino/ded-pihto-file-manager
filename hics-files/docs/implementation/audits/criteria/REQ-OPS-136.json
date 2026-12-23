@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-OPS-136",
   "spec": "| REQ-OPS-136 | Undo для rename/move/create/trash, журнал переживает перезапуск | MUST | KIO undo | перезапуск → undo последнего move |",
-  "build": "c51da66065a9fd1562b8da2f24d0fd26cbc23d95",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
   "criteria": [
     {
       "condition": "Перезапуск после перемещения и корзины",
       "expected": "Проверить идентичность перед отменой",
-      "observed": "Проверки повторного открытия, конфликта и замены родителя",
+      "observed": "Ранее на c51da660. Проверки повторного открытия, конфликта и замены родителя",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap",
@@ -21,7 +21,7 @@
     {
       "condition": "Групповое переименование",
       "expected": "Единая обратная операция",
-      "observed": "Цикл из трёх переименований с исходными байтами имён",
+      "observed": "Ранее на c51da660. Цикл из трёх переименований с исходными байтами имён",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo",
@@ -31,9 +31,22 @@
       "check": "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo + gui:MOVE"
     },
     {
-      "condition": "Не подтверждена единая отмена создания нового файла и папки после перезапуска.",
+      "condition": "После повторного открытия сохранить намерение и идентичность созданного файла",
+      "expected": "После повторного открытия сохранить намерение и идентичность созданного файла",
+      "observed": "События проверены после повторного открытия. Также Undo реальной копии восстанавливается после drain, повторная отмена отвергается.",
+      "route": "rust:hics-fm-ops:create_file_commits_truthful_kind_policy_identity_and_no_directory_receipt → script:operation-inventory",
+      "check": "rust:hics-fm-ops:create_file_commits_truthful_kind_policy_identity_and_no_directory_receipt",
+      "probes": [
+        "rust:hics-fm-ops:create_file_commits_truthful_kind_policy_identity_and_no_directory_receipt",
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Undo для rename/move/create/trash, журнал переживает перезапуск",
       "verdict": "NOT RUN",
       "reason": "Не подтверждена единая отмена создания нового файла и папки после перезапуска."
     }
-  ]
+  ],
+  "criteria_change": "Проверка операций и повторная проверка исходных наблюдений, прежние ограничения сохранены."
 }

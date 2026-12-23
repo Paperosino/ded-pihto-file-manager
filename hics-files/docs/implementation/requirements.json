@@ -3296,15 +3296,18 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "qa/listing/delivery.cpp",
-        "qa/listing/run.sh"
+        "qa/listing/run.sh",
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
+        "crates/hics-fm-ops/tests/copy.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-012.json",
         "script:listing-delivery",
         "script:model-contracts",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:operation-inventory"
       ],
-      "remaining": "Не проверены временные файлы и op.abort всех изменяющих операций."
+      "remaining": "Остались прочие мутации и отмена на всех стадиях, включая прямую запись."
     },
     {
       "id": "REQ-ASY-013",
@@ -5498,18 +5501,32 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 875,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
+        "qa/operation-contract/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-102.json",
+        "script:operation-inventory"
+      ],
+      "remaining": "Проверить смысл групп утверждений в остальных тестах workspace."
     },
     {
       "id": "REQ-ENG-103",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 876,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-103.json",
+        "script:operation-inventory"
+      ],
+      "remaining": "Нужен прогон всех тестов в изолированном окружении и при разных порядках обхода."
     },
     {
       "id": "REQ-ENG-104",
@@ -5535,27 +5552,49 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 878,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-105.json",
+        "script:operation-inventory"
+      ],
+      "remaining": "Проверить владение каталогами в остальных наборах и при ранних отказах."
     },
     {
       "id": "REQ-ENG-106",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 884,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "tests/fixtures/operations/buffered.json"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-106.json",
+        "script:operation-inventory"
+      ],
+      "remaining": "Остаётся перенос и проверка остальных малых фикстур."
     },
     {
       "id": "REQ-ENG-107",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 885,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-107.json",
+        "script:operation-inventory",
+        "rust:hics-fm-testkit:tests::seed_replays_and_detects_same_size_corruption"
+      ],
+      "remaining": "Остальные большие деревья вне testkit требуют инвентаризации и миграции."
     },
     {
       "id": "REQ-ENG-108",
@@ -5578,13 +5617,16 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-vfs/tests/support/scheduler.rs",
-        "crates/hics-fm-vfs/tests/contracts.rs"
+        "crates/hics-fm-vfs/tests/contracts.rs",
+        "scripts/test-oracles.py",
+        "crates/hics-fm-ops/tests/copy.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-109.json",
-        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children"
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
+        "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy"
       ],
-      "remaining": "Нужна проверка остальных логических тестов на реальные зависимости."
+      "remaining": "Проверить зависимости остальных логических тестов, включая реальные часы и планировщики."
     },
     {
       "id": "REQ-ENG-110",
@@ -16059,9 +16101,17 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 157,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/tests/journal.rs",
+        "crates/hics-fm-ops/src/engine/copy_batch_undo.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-007.json",
+        "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations",
+        "script:operation-inventory"
+      ],
+      "remaining": "Отказ при повторном Begin не обеспечивает resume=true для всех операций. Перезапуск копии в тесте начинает передачу заново."
     },
     {
       "id": "REQ-OPS-008",
@@ -17085,14 +17135,19 @@
       "implementation_evidence": [
         "crates/hics-fm-ops/src/engine.rs",
         "crates/hics-fm-ops/src/journal.rs",
-        "docs/implementation/JOURNAL.md"
+        "docs/implementation/JOURNAL.md",
+        "crates/hics-fm-ops/tests/create_file.rs",
+        "crates/hics-fm-ops/tests/mkdir_checked.rs",
+        "crates/hics-fm-ops/src/engine/copy_batch_undo.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-136.json",
         "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap",
         "rust:hics-fm-ops:trash_undo_verifies_both_names_across_restart",
         "gui:MOVE",
-        "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo"
+        "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo",
+        "rust:hics-fm-ops:create_file_commits_truthful_kind_policy_identity_and_no_directory_receipt",
+        "script:operation-inventory"
       ],
       "remaining": "Не подтверждена единая отмена создания нового файла и папки после перезапуска."
     },
@@ -25545,9 +25600,21 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 460,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
+        "tests/fixtures/operations/buffered.json",
+        "crates/hics-fm-testkit/src/main.rs",
+        "crates/hics-fm-ops/tests/tree_execute.rs",
+        "crates/hics-fm-ops/src/engine/copy_batch_undo.rs",
+        "scripts/test-oracles.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-040.json",
+        "script:operation-inventory",
+        "docs/implementation/acceptance/REQ-TEST-040.json"
+      ]
     },
     {
       "id": "REQ-TEST-041",
