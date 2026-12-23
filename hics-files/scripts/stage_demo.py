@@ -57,7 +57,7 @@ def capture(out, record=None):
     if record:
         out.mkdir(mode=0o700, parents=True, exist_ok=False)
         movie = out/"demo.mkv"
-        with subprocess.Popen(["wf-recorder", "-g", record, "-f", movie]) as recorder:
+        with subprocess.Popen(["wf-recorder", "-D", "-r", "15", "-p", "threads=2", "-g", record, "-f", movie]) as recorder:
             try:
                 subprocess.run([app], cwd=ROOT, check=True, timeout=360)
                 require(recorder.poll() is None, "TEST-164", "recorder stopped early")
