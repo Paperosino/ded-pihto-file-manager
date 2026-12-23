@@ -393,11 +393,14 @@ mod tests {
         for _ in 0..crate::pools::index() {
             readers.push(super::WORK.acquire().await?);
         }
-        assert!(super::WORK.try_acquire().is_err());
+        assert!(super::WORK.try_acquire().is_err(), "reader count exceeded the configured limit");
         readers.truncate(1);
-        assert!(!super::drained(Duration::from_secs(1)).await);
+        assert!(!super::drained(Duration::from_secs(1)).await, "shutdown ignored the last reader");
         drop(readers);
-        assert!(super::drained(Duration::from_secs(1)).await);
+        assert!(
+            super::drained(Duration::from_secs(1)).await,
+            "shutdown remained blocked after release"
+        );
         Ok(())
     }
 

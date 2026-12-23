@@ -43,10 +43,11 @@ mod tests {
             let _ = receive.await;
         }));
         assert!(
-            tokio::time::timeout(std::time::Duration::from_secs(1), pool.drained()).await.is_err()
+            tokio::time::timeout(std::time::Duration::from_secs(1), pool.drained()).await.is_err(),
+            "drain returned with a live job"
         );
         drop(send);
         pool.drained().await;
-        assert!(pool.0.is_empty());
+        assert!(pool.0.is_empty(), "job still registered after drain");
     }
 }
