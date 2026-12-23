@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Внешнее открытие](PORTAL_AND_INSTALL.md) — 0ea15a6b и cab6889e. Повторная приёмка INT-004. Статусы без изменений.
+
 [Портал и установка](PORTAL_AND_INSTALL.md) — d92ff27b. 1571 met, 55 partial, 252 unassessed.
 
 [Приватная диагностика](PRIVATE_REPORTS.md) — fff2cee9 и f7c4ec5d. 1568 met, 53 partial, 257 unassessed.

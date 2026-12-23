@@ -2,20 +2,42 @@
   "version": 1,
   "id": "REQ-INT-004",
   "spec": "| REQ-INT-004 | `org.freedesktop.portal.FileChooser` MUST использоваться для «открыть снаружи», если приложение в sandbox. | SHOULD |",
-  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "build": "cab6889e2a5a051837ff052508ff6866eb7018e4",
   "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
   "criteria": [
     {
       "condition": "Запрос FileChooser, затем передача файла через OpenURI либо переход в каталог",
       "route": "Пустой каталог → меню открытия → внешний файл или каталог",
       "expected": "Запрос FileChooser, затем передача файла через OpenURI либо переход в каталог",
-      "observed": "В двух профилях mock получил дескриптор выбранного inode и точные данные. Отмена, NUL, несколько URI и удалённый ответ не приводят к открытию.",
+      "observed": "Три профиля. Проверены отправка файла по fd и выбор папки, отказ на NUL, кодированные разделители, точки, query, fragment, длинный и удалённый URI, несколько объектов, отмена.",
       "check": "script:chooser",
       "verdict": "PASS",
       "probes": [
         "script:chooser",
         "script:open-portal",
         "gui:PALETTE"
+      ]
+    },
+    {
+      "condition": "Дескриптор внешнего документа открыт только для чтения",
+      "route": "Внешний выбор → подготовка файла → OpenURI",
+      "expected": "Дескриптор внешнего документа открыт только для чтения",
+      "observed": "Запись даёт EBADF, замена пути не меняет чтение. Отказ для каталога и конечного симлинка.",
+      "check": "rust:hics-fm-backend-local:external_grant_is_read_only_and_pinned",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:external_grant_is_read_only_and_pinned"
+      ]
+    },
+    {
+      "condition": "Изолированный процесс читает только выданное представление",
+      "route": "Внешний выбор → подготовка файла → OpenURI",
+      "expected": "Изолированный процесс читает только выданное представление",
+      "observed": "Настоящий Documents через FUSE. Исходная папка скрыта. Проверены права дескриптора, байты и inode, чтение через выданный каталог и отказ при повторном открытии после отзыва. FileChooser и OpenURI имитируются.",
+      "check": "script:chooser",
+      "verdict": "PASS",
+      "probes": [
+        "script:chooser"
       ]
     }
   ]

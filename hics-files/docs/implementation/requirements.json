@@ -7240,13 +7240,15 @@
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/portal_client.cpp",
         "qml/Hics/Files/HicsFileManager.qml",
-        "crates/hics-fm-qt/src/activation.rs"
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-backend-local/src/prepare.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-004.json",
         "script:chooser",
         "script:open-portal",
-        "gui:PALETTE"
+        "gui:PALETTE",
+        "rust:hics-fm-backend-local:external_grant_is_read_only_and_pinned"
       ]
     },
     {
