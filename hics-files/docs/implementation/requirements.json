@@ -570,7 +570,7 @@
         "script:crash-viewer",
         "gui:CRASH_REPORTS"
       ],
-      "remaining": "Остальные экраны требуют проверки на 200 %."
+      "remaining": "Остальные экраны требуют проверки на 200 % без обрезки и потери функций."
     },
     {
       "id": "REQ-A11Y-034",
@@ -730,9 +730,16 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1133,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/test-virtual-rows.py",
+        "scripts/test-virtual-rows.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-141.json",
+        "script:virtual-rows"
+      ],
+      "remaining": "Нет полного обхода ролей, имён и фокуса остальных элементов."
     },
     {
       "id": "REQ-A11Y-142",
@@ -8038,18 +8045,46 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 701,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/visual/direction.py",
+        "scripts/visual/observer.cpp",
+        "scripts/visual/test_direction.py",
+        "scripts/visual/verify_direction.py",
+        "scripts/visual/run.py",
+        "scripts/visual/freshness.py",
+        "../.github/workflows/workspace-acceptance.yml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-I18N-044.json",
+        "script:direction",
+        "gui:VIEWS",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-I18N-044.json"
+      ]
     },
     {
       "id": "REQ-I18N-045",
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 785,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/visual/direction.py",
+        "scripts/visual/observer.cpp",
+        "scripts/visual/test_direction.py",
+        "scripts/visual/verify_direction.py",
+        "scripts/visual/run.py",
+        "scripts/visual/freshness.py",
+        "../.github/workflows/workspace-acceptance.yml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-I18N-045.json",
+        "script:direction",
+        "gui:VIEWS",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-I18N-045.json"
+      ]
     },
     {
       "id": "REQ-I18N-191",
@@ -23832,13 +23867,20 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/format.cpp",
-        "qml/Hics/Files/Theme.qml"
+        "qml/Hics/Files/Theme.qml",
+        "scripts/visual/direction.py",
+        "scripts/visual/observer.cpp",
+        "scripts/visual/test_direction.py",
+        "scripts/visual/verify_direction.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-965.json",
-        "script:interaction-map"
+        "script:interaction-map",
+        "script:direction",
+        "gui:VIEWS",
+        "gui:COPY"
       ],
-      "remaining": "Измерить обе оси остальных целей во всех представлениях и диалогах."
+      "remaining": "Измерить обе оси остальных целей во всех представлениях и диалогах на touch."
     },
     {
       "id": "REQ-SEL-966",
@@ -25899,9 +25941,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 999,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/test-virtual-rows.py",
+        "scripts/test-virtual-rows.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-080.json",
+        "script:virtual-rows"
+      ],
+      "remaining": "Остальные сценарии ещё используют Qt и координаты."
     },
     {
       "id": "REQ-TEST-081",
@@ -25933,9 +25982,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1002,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/test-virtual-rows.py",
+        "scripts/test-virtual-rows.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-083.json",
+        "script:virtual-rows"
+      ],
+      "remaining": "Нет матрицы разрешений и смещений для всех тестов."
     },
     {
       "id": "REQ-TEST-084",
@@ -25968,9 +26024,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1005,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/test-virtual-rows.py",
+        "scripts/test-virtual-rows.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-086.json",
+        "script:virtual-rows"
+      ],
+      "remaining": "Не охвачены ранний запуск и прочие наборы UI."
     },
     {
       "id": "REQ-TEST-090",
@@ -26268,9 +26331,23 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1269,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/visual/run.py",
+        "scripts/visual/freshness.py",
+        "../.github/workflows/workspace-acceptance.yml",
+        "scripts/visual/direction.py",
+        "scripts/visual/observer.cpp",
+        "scripts/visual/test_direction.py",
+        "scripts/visual/verify_direction.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-120.json",
+        "script:direction",
+        "gui:VIEWS",
+        "gui:COPY"
+      ],
+      "remaining": "Нет распределённого nightly по 24 конфигурациям на четырёх агентах."
     },
     {
       "id": "REQ-TEST-121",
@@ -26290,9 +26367,20 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1271,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/visual/direction.py",
+        "scripts/visual/observer.cpp",
+        "scripts/visual/test_direction.py",
+        "scripts/visual/verify_direction.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-122.json",
+        "script:direction",
+        "gui:VIEWS",
+        "gui:COPY"
+      ],
+      "remaining": "Парное сравнение без утверждённого эталона RTL."
     },
     {
       "id": "REQ-TEST-123",
