@@ -9,7 +9,17 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_PROPERTY")) {
     if (!chooser || !viewport) { fail("missing chooser or viewport"); return; }
     static QElapsedTimer step;
     auto advance = [&](int next) { stage = next; step.restart(); };
-    if (step.isValid() && step.elapsed() < 130) return;
+    // Arm after the popup has opened. A busy renderer may not have laid out the
+    // Flow yet even when the GUI clock has already advanced past a transition.
+    auto painted = [&] {
+        if (barrierStage != stage) {
+            barrierStage = stage;
+            barrierSerial = frameSerial;
+        }
+        if (frameSerial > barrierSerial + 1) return true;
+        window->update();
+        return false;
+    };
     if (step.isValid() && step.elapsed() > 3500) {
         window->grabWindow().save(m_output+".failure.png");
         std::fprintf(stderr, "expected=%s actual=%s\n", qPrintable(id), qPrintable(view->property("propertyId").toString()));
@@ -21,27 +31,28 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_PROPERTY")) {
         advance(101); return;
     }
     if (stage == 101) {
-        if (!menu->property("opened").toBool()) return;
+        if (!menu->property("opened").toBool() || !painted()) return;
         if (!click("viewOptionsAction")) { fail("options entry"); return; }
         advance(110); return;
     }
     if (stage == 110) {
         auto* options = root->findChild<QObject*>("viewOptionsMenu");
-        if (!options || !options->property("opened").toBool()) return;
+        if (!options || !options->property("opened").toBool() || !painted()) return;
         if (!click("propertyColumnAction")) { fail("menu action"); return; }
         advance(102); return;
     }
     if (stage == 102) {
-        if (!chooser->property("opened").toBool()) return;
+        if (!chooser->property("opened").toBool() || !painted()) return;
         auto* button = visual(window->contentItem(), qPrintable("propertyOption-"+option));
         if (!button) { fail("property option"); return; }
-        const auto point = button->mapToScene(button->boundingRect().center());
+        const auto point = button->mapToScene(QPointF(button->width()/2, button->height()/2));
         send(QEvent::MouseMove, point, Qt::NoButton);
         send(QEvent::MouseButtonPress, point, Qt::LeftButton);
         send(QEvent::MouseButtonRelease, point, Qt::NoButton);
         advance(103); return;
     }
     if (stage == 103) {
+        if (!painted()) return;
         if (chooser->property("selected").toString() != option) { fail("incorrect option"); return; }
         if (option != id) {
             if (!click("propertyKey")) { fail("missing key input"); return; }
@@ -51,6 +62,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_PROPERTY")) {
         advance(104); return;
     }
     if (stage == 104) {
+        if (!painted()) return;
         if (chooser->property("key").toString() != id || !window->grabWindow().save(m_output+".options.png")) {
             fail("wrong key or missing capture"); return;
         }
@@ -58,7 +70,7 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_PROPERTY")) {
         advance(105); return;
     }
     if (stage == 105) {
-        if (chooser->property("visible").toBool() || view->property("propertyId").toString()!=id) return;
+        if (chooser->property("visible").toBool() || view->property("propertyId").toString()!=id || !painted()) return;
         auto* heading = visual(header, "headingproperty");
         if (id.isEmpty()) {
             if (heading || visual(viewport,"detailproperty")) { fail("column remained visible"); return; }
