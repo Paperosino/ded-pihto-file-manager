@@ -438,6 +438,7 @@ def plan(key, matrix, paths, strict=True):
                         "rust:hics-fm-storage:tests::cloud_routes_only_to_gvfs"),
         "REQ-API-125": ("gui:FILE_MANAGER","script:cli-history"),
         "REQ-UX-009": ("script:ux009-network",),
+        "REQ-SEC-140": ("script:ux009-network", "script:sec-140", "script:privacy"),
         "REQ-OPS-120": ("script:progress","script:desktop-progress","gui:COPY"),
         "REQ-OPS-133": ("script:progress","script:desktop-progress","gui:COPY"),
         "REQ-META-024": ("script:file-inspection",),

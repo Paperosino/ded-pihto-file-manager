@@ -42,6 +42,10 @@ class Oracles(unittest.TestCase):
                          '3 write(4<TCP:[127.0.0.1:99]>, "", 1) = 1\n'
                          '4 connect(5, {sa_family=AF_UNIX}, 12) = 0\n')
         self.assertEqual(net.hits(trace),["sendmmsg","sendto","write"])
+        trace.write_text('1 execve("fixture", [], 0) = 0\n'
+                         '2 socket(AF_INET6, SOCK_STREAM|SOCK_CLOEXEC, IPPROTO_TCP) = 78\n'
+                         '2 connect(78, 0x1234, 28) = 0\n')
+        self.assertEqual(net.hits(trace),["socket"])
 
     def test_zero_exit_cannot_replace_observations(self):
         for stage in ("progress","long-pause","long-cancel","interprogram","ux009-network","wayland","accessible-rows","command-palette","keyboard","invariants","security","selection","visual-policy","cache-ui","governance","selection-anchor","naming","test-independence","space-preflight","thumbnail-isolation","thumbnail-fail","thumbnail-concurrency","thumbnail-budget","thumbnail-media","thumbnail-notifications","thumbnail-render-space","text-preview","block-on","qml-registry","qml-single","symlink-fail","config-preserve","contrast","test-sleep","plural-other","comment-code","sec-009","sec-008","sec-005","sec-003","sec-004","sec-006","sec-002","sec-007","sec-026","sec-100","sec-141","sec-080","sec-081","sec-143","sec-144","sec-142","undo-confirm","sec-140","api-010","api-060","arc-001","api-015","api-013","api-032","test-names","deprecation","sec-082","sec-084","vfs-004","test-083","eng-043","eng-016","api-014","sec-023","unknown"):
@@ -349,7 +353,12 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:undo-confirm","\n".join(uc[:-1]))
         with self.assertRaises(ValueError):
             cli.audit_script("script:undo-confirm","\n".join(uc+["FAIL REQ-OPS-082 x: bad"]))
-        s140=["PASS REQ-SEC-140 x: ok","SUMMARY sec-140: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        s140=["PASS REQ-SEC-140 explicit DAV transfer with journal",
+              "PASS REQ-SEC-140 IP socket count matches fixture",
+              "MEASURE DAV sockets=5 accepted=5 receipts=10",
+              "SUMMARY sec-140: 2 PASS, 0 FAIL/GAP; 1 ids covered"]
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:sec-140","\n".join(s140).replace("accepted=5","accepted=4"))
         cli.audit_script("script:sec-140","\n".join(s140))
         with self.assertRaises(ValueError):
             cli.audit_script("script:sec-140","\n".join(s140[:-1]))

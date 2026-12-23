@@ -296,7 +296,15 @@ def exercise(env, binary, case):
             calls.append('mkdir')
             self.respond(201)
 
-    with HTTPServer(('127.0.0.1', 0), Handler) as http:
+    class CountingServer(HTTPServer):
+        accepted = 0
+
+        def get_request(self):
+            request = super().get_request()
+            self.accepted += 1
+            return request
+
+    with CountingServer(('127.0.0.1', 0), Handler) as http:
         http.socket = server.wrap_socket(http.socket, server_side=True)
         thread = threading.Thread(target=http.serve_forever, daemon=True)
         thread.start()
@@ -309,6 +317,7 @@ def exercise(env, binary, case):
             http.shutdown()
             thread.join()
     fixture_check(b'sample-only-42' not in run.stderr + run.stdout and expected.encode() not in run.stderr + run.stdout)
+    print(f"DAV accepted connections: {http.accepted}")
     (case / 'dav.log').write_bytes(run.stderr)
     assert run.returncode == 0 and b'PASS: local DAV' in run.stderr, run.stderr[-1700:]
     fixture_check(b'hics-fm-qml:', 'not in', run.stderr)

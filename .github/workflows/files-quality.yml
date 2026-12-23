@@ -27,6 +27,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Require original workflow and dedicated tools
+        id: prepare
+        run: |
+          set -eu
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          mkdir -p "$TMPDIR" "$HISTORY"
+          cargo mutants --version
+          rustup run nightly-2026-07-01 rustc --version
+          python3 -c 'import tree_sitter,tree_sitter_rust'
+          python3 -B scripts/test-quality.py
+          mkdir -m700 "$OUT"
+          echo "HICS_FM_TEST_SECOND_FS=$(git rev-parse --show-toplevel)" >> "$GITHUB_ENV"
       - name: Verify five million streamed names and Qt contracts
         run: |
           mkdir -p "$TMPDIR"
@@ -39,21 +51,13 @@ jobs:
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/rust_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/model_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/model"
           flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/run.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/listing-delivery"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/privacy/run.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/privacy"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/test-ux009-network.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/sec-140/acceptance.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/network_pressure.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/pressure"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/directory_bench.py
           python3 -B scripts/display_contracts.py
           python3 -B scripts/display_contracts.py --layer
-      - name: Require original workflow and dedicated tools
-        run: |
-          set -eu
-          test "$GITHUB_RUN_ATTEMPT" = 1
-          mkdir -p "$TMPDIR" "$HISTORY"
-          mkdir -m700 "$OUT"
-          cargo mutants --version
-          rustup run nightly-2026-07-01 rustc --version
-          python3 -c 'import tree_sitter,tree_sitter_rust'
-          python3 -B scripts/test-quality.py
-          echo "HICS_FM_TEST_SECOND_FS=$(git rev-parse --show-toplevel)" >> "$GITHUB_ENV"
       - name: Measure stability separately from blocking tests
         id: stability
         run: |
@@ -62,8 +66,12 @@ jobs:
         if: success() || steps.stability.outcome == 'failure'
         run: |
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/quality_report.py --output "$OUT/report"
-      - name: Publish rolling report
+      - name: Scan only the four files selected for upload
+        id: privacy
         if: always() && steps.stability.outcome != 'skipped'
+        run: bash ci/check-artifacts.sh "$OUT/weekly.md" "$OUT/history.json" "$OUT/report/quality.json" "$OUT/report/quality.md"
+      - name: Publish rolling report
+        if: always() && steps.privacy.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: quality-${{ github.run_id }}
@@ -75,7 +83,7 @@ jobs:
             ${{ env.OUT }}/report/quality.json
             ${{ env.OUT }}/report/quality.md
       - name: Remove this run's instrumented profiles
-        if: always() && steps.stability.outcome != 'skipped'
+        if: always() && steps.prepare.outcome == 'success'
         run: |
           test "$OUT" = "/var/tmp/dpfm/quality-$GITHUB_RUN_ID"
           python3 -c 'import os,shutil; shutil.rmtree(os.environ["OUT"])'

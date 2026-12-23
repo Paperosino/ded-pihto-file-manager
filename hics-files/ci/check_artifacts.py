@@ -6,30 +6,61 @@ import stat
 import sys
 
 SECRET = re.compile(
-    rb"fixture-secret-check|hics-fm-qml:|-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----"
+    rb"fixture-secret-check|hics-fm-qml:|-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"
     rb"|(?:smb|sftp|ftp|ftps|https?|dav[s]?)://[^/\s@]{1,256}(?::|%3a)[^/\s@]{1,512}@"
     rb"|(?:authorization\s{0,8}:\s{0,8}(?:basic|bearer)\s{1,8}|(?:access_token|refresh_token|id_token|password|client_secret|x-api-key|api_key)[\"']?\s{0,8}[:=]\s{0,8}[\"']?)[\w+/%.~-]{4,}"
     rb"|eyJ[a-z0-9_-]{6,512}\.eyJ[a-z0-9_-]{4,512}\.[a-z0-9_-]{8,}"
+    rb"|(?:proxy-authorization|authorization)\s{0,8}:\s{0,8}(?:digest|token)\s"
+    rb"|(?:aws_secret_access_key|private_token|api-token|session_token|passwd)[\"']?\s{0,8}[:=]\s{0,8}[\"']?[^\s\"']{4,}"
     rb"|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{40,}", re.I)
 
 
-def inspect(path):
-    if path.is_symlink() or SECRET.search(os.fsencode(path)):
+def scan(parent, name):
+    if SECRET.search(os.fsencode(name)):
         raise ValueError
-    if path.is_dir():
-        for entry in path.iterdir():
-            inspect(entry)
-        return
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, 'rb') as stream:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+    # Compare observations before reading. Never follow a replaced component,
+    # open a known special file or leave a scanner blocked on a FIFO.
+    before = os.stat(name, dir_fd=parent, follow_symlinks=False)
+    directory = stat.S_ISDIR(before.st_mode)
+    if not directory and not stat.S_ISREG(before.st_mode):
+        raise ValueError
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY
+    fd = os.open(name, flags | (os.O_DIRECTORY if directory else 0), dir_fd=parent)
+    try:
+        if not os.path.samestat(before, os.fstat(fd)):
             raise ValueError
-        tail = b''
-        while block := stream.read(65536):
-            data = tail + block
-            if SECRET.search(data):
-                raise ValueError
-            tail = data[-2048:]
+        if directory:
+            with os.scandir(fd) as children:
+                for child in children:
+                    scan(fd, child.name)
+        else:
+            tail = b''
+            while block := os.read(fd, 65536):
+                data = tail + block
+                if SECRET.search(data):
+                    raise ValueError
+                tail = data[-2048:]
+        after = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
+            raise ValueError
+    finally:
+        os.close(fd)
+
+
+def inspect(path):
+    parts = path.parts[1:] if path.is_absolute() else path.parts
+    if not parts or '..' in parts or SECRET.search(os.fsencode(path)):
+        raise ValueError
+    flags = os.O_PATH | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(path.anchor or '.', flags)
+    try:
+        for component in parts[:-1]:
+            child = os.open(component, flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        scan(parent, parts[-1])
+    finally:
+        os.close(parent)
 
 
 def main():

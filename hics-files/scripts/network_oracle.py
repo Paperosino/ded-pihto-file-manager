@@ -6,13 +6,15 @@ import sys
 import tempfile
 
 TRACE = ["strace", "-f", "-qq", "-yy", "-s", "0", "-e",
-         "trace=execve,connect,sendto,sendmsg,sendmmsg,write,writev,sendfile,splice"]
-CALL = re.compile(r"\b(connect|sendto|sendmsg|sendmmsg|write|writev|sendfile|splice)\(")
+         "trace=execve,socket,connect,sendto,sendmsg,sendmmsg,write,writev,sendfile,splice"]
+CALL = re.compile(r"\b(socket|connect|sendto|sendmsg|sendmmsg|write|writev|sendfile|splice)\(")
 IP = re.compile(r"\bAF_INET6?\b|<(?:TCP|UDP|RAW)v?6?:")
 CASES = ("nav", "properties", "gallery", "preferences", "recovery", "search")
 
 
 def hits(path):
+    # A non-dumpable Qt process may expose only the pointer to sockaddr.
+    # socket's domain is passed by value, even with an opaque destination.
     text = path.read_text(errors="replace")
     if not re.search(r"execve\(.*\)\s+= 0$", text, re.M):
         raise ValueError(f"no successful traced exec: {path}")

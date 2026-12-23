@@ -49,8 +49,13 @@ jobs:
             cargo +1.99.0 install --locked cargo-deny --version 0.22.3
             cargo +1.99.0 deny --locked check advisories bans licenses sources
           fi
-      - uses: actions/upload-artifact@v4
+      - name: Check audit output before upload
+        id: privacy
         if: always() && matrix.tool == 'audit'
+        working-directory: hics-files
+        run: bash ci/check-artifacts.sh audit.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy.outcome == 'success'
         with:
           name: dependency-advisories
           path: hics-files/audit.json

@@ -441,7 +441,12 @@ def audit_script(stage,text):
         exact_lines(text,["PASS blocked synthetic credentials without echo",
                           "PASS local report exact schema and rejection",
                           "PASS private Qt abort report with telemetry disabled",
-                          "PASS no IP destinations default","PASS no IP destinations disabled"])
+                          "PASS artifact ancestor, special file and traversal guards",
+                          "PASS read-only missing and invalid report commands",
+                          "PASS private report ancestors, permissions, hard link, version and FIFO",
+                          "PASS exact native preview and rejected forged fields",
+                          "PASS no IP destinations default","PASS no IP destinations disabled",
+                          "PASS no IP destinations untrusted-config"])
     elif stage=="script:arrow-repeat":
         exact_lines(text,["PASS repeat cadence acceleration reversal modifiers idle",
                           "PASS repeat list 100 rows Home End bounds burst fresh reverse"])
@@ -570,10 +575,13 @@ def audit_script(stage,text):
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"api-010 reported failure")
         require(re.search(r"^PASS REQ-API-010\b",text,re.M),"api-010 missing REQ-API-010 PASS")
     elif stage=="script:sec-140":
-        match=re.search(r"^SUMMARY sec-140: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
-        require(match and int(match.group(1))>=2,"sec-140 summary incomplete")
+        exact_lines(text,["PASS REQ-SEC-140 explicit DAV transfer with journal",
+                          "PASS REQ-SEC-140 IP socket count matches fixture",
+                          "SUMMARY sec-140: 2 PASS, 0 FAIL/GAP; 1 ids covered"])
+        rows=re.findall(r"^MEASURE DAV sockets=(\d+) accepted=(\d+) receipts=(\d+)$",text,re.M)
+        require(len(rows)==1 and int(rows[0][0])>0 and rows[0][0]==rows[0][1]
+                and int(rows[0][2])>=6,"inconsistent explicit network measurement")
         require(not re.search(r"^(?:FAIL|GAP)\s",text,re.M),"sec-140 reported failure")
-        require(re.search(r"^PASS REQ-SEC-140\b",text,re.M),"sec-140 missing REQ-SEC-140 PASS")
     elif stage=="script:undo-confirm":
         match=re.search(r"^SUMMARY undo-confirm: (\d+) PASS, 0 FAIL/GAP; 1 ids covered$",text,re.M)
         require(match and int(match.group(1))>=2,"undo-confirm summary incomplete")
@@ -1098,7 +1106,7 @@ def commands(out,binary,cases,selected,base):
         "script:sec-144":PY+["qa/sec-144/acceptance.py"],
         "script:sec-142":PY+["qa/sec-142/acceptance.py"],
         "script:undo-confirm":PY+["qa/undo-confirm/acceptance.py"],
-        "script:sec-140":PY+["qa/sec-140/acceptance.py"],
+        "script:sec-140":PY+["qa/sec-140/acceptance.py",binary],
         "script:api-010":PY+["qa/api-010/acceptance.py"],
         "script:api-060":PY+["qa/api-060/acceptance.py"],
         "script:arc-001":PY+["qa/arc-001/acceptance.py"],

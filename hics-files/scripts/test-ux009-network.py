@@ -69,7 +69,7 @@ for name, flags in runs.items():
         result = subprocess.run(command, env=env, stdout=stream,
                                 stderr=subprocess.STDOUT, timeout=240)
     if result.returncode:
-        raise SystemExit(f"{name} smoke failed; see {log}\n{log.read_text()[-2000:]}")
+        raise SystemExit(f"{name} smoke failed; inspect the private local log")
     traces = list(out.glob(name+".*.strace"))
     if not traces:
         raise SystemExit(f"missing trace: {name}")
@@ -78,3 +78,6 @@ for name, flags in runs.items():
         if attempts:
             raise SystemExit(f"REQ-UX-009: outbound calls in {trace}: {attempts[:8]}")
     print(f"PASS network session: {name}")
+
+# These diagnostic traces contain process metadata. Retain only failed runs.
+shutil.rmtree(out)
