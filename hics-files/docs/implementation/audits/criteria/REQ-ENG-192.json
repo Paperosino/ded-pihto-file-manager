@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-192",
+  "spec": "| REQ-ENG-192 | Корректность данных MUST иметь приоритет над сроком: код, затрагивающий копирование/удаление/перемещение, MUST NOT мержиться с известным риском потери данных. | MUST | цена ошибки — данные пользователя | ревью, [25](25-roadmap.md) REQ-PLAN-005 |",
+  "build": "9b23cba9c7e96172a8f51ecdc2930b78e0446297",
+  "review": "Самопроверка §32. Проверено локальное правило и отрицательные сценарии. GitHub API смоделирован. Защита ветки и достоверность внешних артефактов требуют проверки владельцем проекта.",
+  "criteria": [
+    {
+      "condition": "Риск потери данных",
+      "route": "GitHub Issues → проверка задачи и PR → отчёт этапа",
+      "expected": "Отсутствие известного риска обязательно, нужны результаты проверки",
+      "observed": "Флаг риска, строка вместо логического значения и открытый data-loss приводят к отказу",
+      "check": "script:task-gate",
+      "verdict": "PASS",
+      "probes": [
+        "script:task-gate"
+      ]
+    },
+    {
+      "condition": "Защита объекта при гонке",
+      "route": "GitHub Issues → проверка задачи и PR → отчёт этапа",
+      "expected": "Новый объект не удаляется при подмене",
+      "observed": "Проверка движка для подмены имени при прямой записи и позднего писателя при перемещении",
+      "check": "rust:hics-fm-backend-local:move_entry::safety_tests::retained_file_survives_replacement_and_late_open_writer",
+      "verdict": "PASS",
+      "probes": [
+        "script:task-gate",
+        "rust:hics-fm-backend-local:copy::tests::direct_name_replacement_reports_publication_and_keeps_replacement",
+        "rust:hics-fm-backend-local:move_entry::safety_tests::retained_file_survives_replacement_and_late_open_writer"
+      ]
+    }
+  ]
+}

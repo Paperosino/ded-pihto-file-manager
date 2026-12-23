@@ -5331,18 +5331,36 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1107,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Маркер с номером",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-140.json",
+        "docs/implementation/acceptance/REQ-ENG-140.json"
+      ]
     },
     {
       "id": "REQ-ENG-141",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1108,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Маркировка влияния",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-141.json",
+        "docs/implementation/acceptance/REQ-ENG-141.json"
+      ]
     },
     {
       "id": "REQ-ENG-142",
@@ -5870,27 +5888,54 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1374,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Шесть обязательных условий готовности",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-183.json",
+        "docs/implementation/acceptance/REQ-ENG-183.json"
+      ]
     },
     {
       "id": "REQ-ENG-184",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1393,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Полнота десяти пунктов §13.2",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-184.json",
+        "docs/implementation/acceptance/REQ-ENG-184.json"
+      ]
     },
     {
       "id": "REQ-ENG-185",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1394,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Именное исключение",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-185.json",
+        "docs/implementation/acceptance/REQ-ENG-185.json"
+      ]
     },
     {
       "id": "REQ-ENG-186",
@@ -5978,36 +6023,78 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1446,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Риск потери данных",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "rust:hics-fm-backend-local:copy::tests::direct_name_replacement_reports_publication_and_keeps_replacement",
+        "rust:hics-fm-backend-local:move_entry::safety_tests::retained_file_survives_replacement_and_late_open_writer",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-192.json",
+        "docs/implementation/acceptance/REQ-ENG-192.json"
+      ]
     },
     {
       "id": "REQ-ENG-193",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1447,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Сравнение семантики",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "rust:hics-fm-backend-local:copy::tests::direct_sparse_copy_preserves_extents_identity_and_exclusive_name",
+        "rust:hics-fm-backend-local:copy::tests::changed_xattr_after_snapshot_prevents_publication",
+        "rust:hics-fm-backend-local:copy_metadata::tests::directory_attribute_failure_does_not_grant_source_acl_permissions_early",
+        "rust:hics-fm-backend-local:copy::privilege_tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-193.json",
+        "docs/implementation/acceptance/REQ-ENG-193.json"
+      ]
     },
     {
       "id": "REQ-ENG-194",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1448,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Решение при нехватке срока",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-194.json",
+        "docs/implementation/acceptance/REQ-ENG-194.json"
+      ]
     },
     {
       "id": "REQ-ENG-195",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1449,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Привязка компромисса",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-ENG-195.json",
+        "docs/implementation/acceptance/REQ-ENG-195.json"
+      ]
     },
     {
       "id": "REQ-I18N-001",
@@ -25056,9 +25143,18 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1590,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/task_gate.py — Пять шагов этапа",
+        "../.github/workflows/files-task-gate.yml",
+        "docs/implementation/TASK_GATE.md"
+      ],
+      "verification_evidence": [
+        "script:task-gate",
+        "scripts/test-task-gate.py",
+        "docs/implementation/audits/criteria/REQ-TEST-160.json",
+        "docs/implementation/acceptance/REQ-TEST-160.json"
+      ]
     },
     {
       "id": "REQ-TEST-161",
