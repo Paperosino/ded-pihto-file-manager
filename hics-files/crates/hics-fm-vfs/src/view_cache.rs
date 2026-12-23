@@ -204,7 +204,8 @@ mod tests {
         assert_eq!(custom.limit, 16 * 1024 * 1024);
     }
     #[test]
-    fn aliases_and_generation() -> Result<(), Box<dyn std::error::Error>> {
+    fn aliases_share_attributes_and_stale_generations_cannot_repopulate_views()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut c = Cache::default();
         let mut row =
             DirEntry::new(EntryId(1), EntryName::new(b"before".to_vec())?, EntryKind::File);

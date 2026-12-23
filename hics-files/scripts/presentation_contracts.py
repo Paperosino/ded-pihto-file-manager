@@ -128,7 +128,7 @@ def names(text):
     tests = re.findall(r'#\[(?:(?:tokio|async_std)::)?test(?:\([^\]]*\))?\]\s*'
                        r'(?:#\[[^\]]+\]\s*)*(?:async\s+)?fn\s+(\w+)',text)
     for name in tests:
-        require("_" in name and not re.fullmatch(r"(test_.*|(?:case|req|issue|bug)_?\d+)",name),
+        require("_" in name and not re.fullmatch(r"(test_.*|[a-z]+_and_[a-z]+|(?:case|req|issue|bug)_?\d+)",name),
                 f"describe the behaviour: {name}")
     return len(tests)
 

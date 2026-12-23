@@ -54,6 +54,17 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:vfs-example":
+        exact_lines(text,["test user_preference_overrides_backend_priority ... ok",
+                          "test invalid_and_unregistered_schemes_are_rejected ... ok"])
+    elif stage=="script:quality-routes":
+        exact_lines(text,["PASS "+key for key in ("ENG-094","ENG-095","ENG-101","ENG-182",
+                                                   "TEST-123","TEST-181","TEST-182")])
+    elif stage=="script:sway-views":
+        exact_lines(text,["PASS native Sway views without Hyprland IPC"])
+    elif stage=="script:delegate-reuse":
+        exact_lines(text,["PASS independent persistent inline rename namespace/inode/bytes/journal: "+mode
+                          for mode in ("details","tree")])
     elif stage=="script:presentation":
         exact_lines(text, ["PASS "+key for key in ("ENG-045","ENG-096","ENG-076","ENG-080","ENG-082",
                           "UX-021","KBD-071","I18N-009","TEST-075","QtTest ru Fusion","QtTest en Material")])
@@ -889,6 +900,10 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:vfs-example":["cargo","test","--locked","--offline","-p","hics-fm-vfs","--example","registry"],
+        "script:quality-routes":PY+["scripts/quality_routes.py"],
+        "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],
+        "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],
         "script:presentation":PY+["scripts/presentation_contracts.py"],
         "script:listing-nightly":PY+["scripts/check-listing-nightly.py"],
         "script:release-contracts":PY+["scripts/test-release-contracts.py"],

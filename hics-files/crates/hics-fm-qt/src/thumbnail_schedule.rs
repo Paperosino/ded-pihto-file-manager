@@ -309,7 +309,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn resume_and_deadlines() {
+    fn resumed_requests_expire_after_their_mode_budget() {
         let start = boot();
         for (mode, secs) in [
             (PreviewMode::Full, 2),

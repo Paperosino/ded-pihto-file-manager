@@ -8,7 +8,8 @@ import sys
 SECRET = re.compile(
     rb"fixture-secret-check|hics-fm-qml:|-----BEGIN (?:OPENSSH |RSA |EC )?PRIVATE KEY-----"
     rb"|(?:smb|sftp|ftp|ftps|https?|dav[s]?)://[^/\s@]{1,256}(?::|%3a)[^/\s@]{1,512}@"
-    rb"|(?:authorization\s{0,8}:\s{0,8}(?:basic|bearer)\s{1,8}|(?:access_token|password|client_secret)[\"']?\s{0,8}[:=]\s{0,8}[\"']?)[\w+/%.~-]{4,}"
+    rb"|(?:authorization\s{0,8}:\s{0,8}(?:basic|bearer)\s{1,8}|(?:access_token|refresh_token|id_token|password|client_secret|x-api-key|api_key)[\"']?\s{0,8}[:=]\s{0,8}[\"']?)[\w+/%.~-]{4,}"
+    rb"|eyJ[a-z0-9_-]{6,512}\.eyJ[a-z0-9_-]{4,512}\.[a-z0-9_-]{8,}"
     rb"|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{40,}", re.I)
 
 
@@ -28,7 +29,7 @@ def inspect(path):
             data = tail + block
             if SECRET.search(data):
                 raise ValueError
-            tail = data[-1024:]
+            tail = data[-2048:]
 
 
 def main():

@@ -32,6 +32,7 @@ jobs:
           mkdir -p "$TMPDIR"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/check-listing-nightly.py
           python3 -B scripts/presentation_contracts.py
+          python3 -B scripts/quality_routes.py
       - name: Require original workflow and dedicated tools
         run: |
           set -eu

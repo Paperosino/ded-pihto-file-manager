@@ -2,7 +2,8 @@
 use hics_fm_storage::Admission;
 
 #[test]
-fn limits_and_release() -> Result<(), hics_fm_storage::StorageError> {
+fn admission_rejects_excess_requests_until_permits_are_released()
+-> Result<(), hics_fm_storage::StorageError> {
     assert!(
         Admission::acquire("google-drive://viewer@example.invalid/").is_ok(),
         "valid Google Drive account failed admission"

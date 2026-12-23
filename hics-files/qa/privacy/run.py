@@ -18,6 +18,8 @@ if os.geteuid() == 0:
 checker = 'ci/check-artifacts.sh'
 bad = base/'negative'
 for sample in (b'smb://guest:fixture-secret-check@example.invalid/', b'Authorization: Bearer abcdef',
+               b'X-API-Key: secret123', b'"refresh_token":"token123"', b'id_token=token123',
+               b'eyJhbGciOiJub25lIn0.eyJ0ZXN0IjoxfQ.exampleOnly',
                b'password=abcd', b'access_token=abcd', b'-----BEGIN PRIVATE KEY-----'):
     bad.write_bytes(b' ' * 65531 + sample)
     result = sp.run([checker, bad], capture_output=True)

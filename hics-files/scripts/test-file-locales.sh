@@ -7,6 +7,11 @@ mkdir -p "$out"
 unset LC_ALL HICS_FM_UI_LANGUAGE HICS_FM_SIZE_UNITS
 for spec in 'C ru fr:ru_RU.UTF-8:en en_US.UTF-8 bytes' 'ru_RU.UTF-8 en zz:en-US:ru ru_RU.UTF-8 natural' 'POSIX en en ru_RU.UTF-8 bytes'; do
     read -r col msg pref lang sort <<<"$spec"
+    python3 -B scripts/host-locale.py "$col" "$lang" || {
+        status=$?
+        if [[ $status == 77 ]]; then continue; fi
+        exit "$status"
+    }
     LANGUAGE="$pref" LANG="$lang" LC_TIME="$lang" LC_COLLATE="$col" \
         HICS_FM_SMOKE_COLLATION="$sort" HICS_FM_SMOKE_LANGUAGE="$msg" \
         python3 -B scripts/gui-smoke.py --binary "$app" --output "$out/$col.png"

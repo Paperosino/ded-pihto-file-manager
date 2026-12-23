@@ -57,7 +57,7 @@ try:
         def uri(relative):
             return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + relative, safe='/')
 
-        env = base | dict(HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
+        env = base | dict(CUDA_CACHE_PATH=str(case / 'cuda-cache'), HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
             XDG_STATE_HOME=str(case / 'state'), XDG_DATA_HOME=str(case / 'data'),
             XDG_CACHE_HOME=str(case / 'cache'), XDG_RUNTIME_DIR=str(runtime), TMPDIR='/var/tmp/dpfm/tmp',
             QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software', QT_FORCE_STDERR_LOGGING='1',
@@ -69,6 +69,8 @@ try:
         completed = subprocess.run([str(binary), '--smoke-test'], env=env, capture_output=True, text=True, timeout=40)
         log = completed.stdout + completed.stderr
         (case / 'app.log').write_text(log)
+        if "PASS: same live delegate rebound and selection restored" not in log:
+            raise RuntimeError((mode, log[-1500:]))
         assert completed.returncode == 0, (mode, completed.returncode, log[-6000:])
         assert 'PASS: persistent inline rename view=' + mode in log, log
         assert 'PASS: physical wheel hides and recycles source row while same editor retains draft' in log, log

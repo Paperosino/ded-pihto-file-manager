@@ -399,7 +399,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn invalidation_and_capacity() -> Result<()> {
+    fn invalid_or_oversized_snapshots_are_discarded() -> Result<()> {
         let temp = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
         let store = Store::new(temp.path().join("config"), temp.path().join("cache"))?;
         let p = Profile {

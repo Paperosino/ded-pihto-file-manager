@@ -131,6 +131,33 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
         return;
     }
     if (!viewport) return;
+    // QPointer distinguishes reuse of a live instance from allocator address reuse.
+    static QList<QPair<QPointer<QQuickItem>, int>> original;
+    static bool rebound = false;
+    auto checkRows = [&](bool remember, bool requireFirst) {
+        bool sawFirst = false;
+        for (int i = 0; i < 320; ++i) {
+            QQuickItem* item = nullptr;
+            if (!QMetaObject::invokeMethod(viewport, "itemAtIndex",
+                    Q_RETURN_ARG(QQuickItem*, item), Q_ARG(int, i))) return false;
+            if (!item) continue;
+            const auto name = QStringLiteral("entry-%1.txt").arg(i, 4, 10, QLatin1Char('0'));
+            const auto uri = QUrl::fromLocalFile(QDir::home().filePath(name));
+            const auto selected = item->property(mode == "tree" ? "selected" : "isSelected");
+            if (QUrl(item->property("renameAnchorUri").toString()) != uri
+                || !selected.isValid() || selected.toBool() != (i == 0)
+                || (mode == "details" && item->property("name").toString() != QChar(0x2068) + name + QChar(0x2069))) {
+                qWarning() << "delegate mismatch" << i << item->property("name") << selected
+                           << item->property("renameAnchorUri") << uri;
+                return false;
+            }
+            if (remember) original.append(qMakePair(QPointer<QQuickItem>(item), i));
+            else for (const auto& pair : original)
+                if (pair.first.data() == item && pair.second != i) rebound = true;
+            if (i == 0) sawFirst = true;
+        }
+        return !requireFirst || sawFirst;
+    };
     if (stage == 1) {
         QQuickItem* row = nullptr;
         if (!ready() || !QMetaObject::invokeMethod(viewport, "itemAtIndex", Q_RETURN_ARG(QQuickItem*, row), Q_ARG(int, 0)) || !row) return;
@@ -148,6 +175,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     }
     if (stage == 11) {
         if (!ready()) return;
+        if (!checkRows(true, true)) { fail("initial delegate selection or URI"); return; }
         capture(".selected.png", 12); return;
     }
     if (stage == 12) {
@@ -281,6 +309,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
     if (stage == 3) {
         if (!ready() || viewport->property("moving").toBool()) return;
         if (!stable()) { fail("scroll lost persistent editor/draft/identity"); return; }
+        if (!checkRows(false, false)) { fail("stale delegate after scroll"); return; }
         const auto y = viewport->property("contentY").toReal();
         if (y - initialY < viewport->height() * 3) {
             if (wheels > 50) { fail("physical wheel did not move viewport three screens"); return; }
@@ -324,6 +353,8 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_INLINE_RENAME") == 1) {
             wheel(1); return;
         }
         if (!editor->property("anchored").toBool()) return;
+        if (!checkRows(false, true) || !rebound) { fail("delegate reuse or restored selection"); return; }
+        std::fprintf(stderr, "PASS: same live delegate rebound and selection restored\n");
         if (!field->hasActiveFocus()) { fail("scroll stole text focus"); return; }
         stage = 6;
         if (mode == "tree") {

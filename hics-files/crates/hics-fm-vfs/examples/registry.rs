@@ -45,12 +45,12 @@ fn main() -> Result<(), VfsError> {
 }
 
 #[test]
-fn priority_and_override() -> Result<(), VfsError> {
+fn user_preference_overrides_backend_priority() -> Result<(), VfsError> {
     main()
 }
 
 #[test]
-fn missing_and_ambiguous_routes() -> Result<(), VfsError> {
+fn invalid_and_unregistered_schemes_are_rejected() -> Result<(), VfsError> {
     let mut registry = BackendRegistry::default();
     assert!(
         matches!(registry.resolve("FTP", None), Err(VfsError::BackendUnavailable { scheme, reason: "unregistered_scheme" }) if scheme=="ftp"),

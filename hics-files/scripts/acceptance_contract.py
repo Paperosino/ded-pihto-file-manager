@@ -90,6 +90,8 @@ def sources(snapshot, root):
         for path in ("docs/qa/required-platforms.json", "docs/qa/contract-review.json",
                      "docs/qa/defects/contract-floor.md", "docs/spec/00-vision.md",
                      "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml",
+                     *(["docs/qa/coverage.py","docs/qa/feature-steps.txt","docs/known-differences.md",
+                         "docs/spec/01-competitive-analysis.md"] if "scripts/quality_routes.py" in records else []),
                      *(["../.github/workflows/files-quality.yml"] if "scripts/check-listing-nightly.py" in records else [])):
             if snapshot.ref is None:
                 file = root/path
@@ -539,6 +541,13 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-045","REQ-ENG-096","REQ-ENG-076","REQ-ENG-080","REQ-ENG-082",
                "REQ-UX-021","REQ-KBD-071","REQ-I18N-009","REQ-TEST-075"}:
         names.add("script:presentation")
+    if key in {"REQ-ENG-094","REQ-ENG-095","REQ-ENG-101","REQ-ENG-182",
+               "REQ-TEST-123","REQ-TEST-181","REQ-TEST-182"}:
+        names.add("script:quality-routes")
+    if key in {"REQ-ENG-088","REQ-ENG-089"}:
+        names.add("script:delegate-reuse")
+    if key=="REQ-TEST-124":
+        names.update(("script:sway-views","script:wayland"))
     if key == "REQ-VFS-095":
         names.add("script:listing-nightly")
     if key == "REQ-TEST-174":
