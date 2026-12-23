@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-032",
+  "spec": "| REQ-ENG-032 | `let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием). | MUST NOT | «проглатывание» ошибок — источник тихих отказов | `clippy::let_underscore_must_use` |",
+  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "criteria": [
+    {
+      "condition": "Очистка не удаляет уже подменённую ссылку",
+      "expected": "Очистка не удаляет уже подменённую ссылку",
+      "observed": "Ранее NotFound при read_link после отказа публикации. После проверки inode ссылка и цель целы, восемь тестов кэша прошли.",
+      "route": "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
+      "check": "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
+      "probes": [
+        "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "`let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием).",
+      "verdict": "NOT RUN",
+      "reason": "Разобрать остальные let_underscore_must_use с учётом смысла ошибок. Проверка inode и unlinkat не атомарны."
+    }
+  ]
+}

@@ -1363,9 +1363,20 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 277,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/example_host.md",
+        "scripts/test-host-docs.py",
+        "crates/hics-fm-search/src/diagnostics.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-061.json",
+        "script:host-docs",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-API-061.json"
+      ]
     },
     {
       "id": "REQ-API-062",
@@ -1601,13 +1612,16 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "scripts/check_deprecation.py; scripts/release_ticket.py; docs/RELEASE_CHECKLIST.md"
+        "scripts/check_deprecation.py; scripts/release_ticket.py; docs/RELEASE_CHECKLIST.md",
+        "qa/deprecation/acceptance.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-126.json",
-        "qa/deprecation/acceptance.py; scripts/test-deprecation.py; scripts/test-release-ticket.py"
+        "qa/deprecation/acceptance.py; scripts/test-deprecation.py; scripts/test-release-ticket.py",
+        "script:release-contracts",
+        "script:deprecation"
       ],
-      "remaining": "Нет опубликованных тегов и полного сверенного инвентаря 0.1.0. Содержимое отчётов о видимом предупреждении и полноту инвентаря проверяет ответственный за выпуск."
+      "remaining": "Нет опубликованных тегов и полного сверенного инвентаря 0.1.0. Требуется проверка реальной истории предупреждений."
     },
     {
       "id": "REQ-API-221",
@@ -4100,9 +4114,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 438,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/sys/native.rs",
+        "crates/hics-fm-backend-local/src/sys/access.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-023.json",
+        "clippy"
+      ],
+      "remaining": "Нужен ручной аудит полноты обоснования каждого unsafe, включая тестовые цели."
     },
     {
       "id": "REQ-ENG-024",
@@ -4253,9 +4274,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 447,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/thumbnail_io.rs",
+        "crates/hics-fm-api/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-032.json",
+        "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim"
+      ],
+      "remaining": "Разобрать остальные let_underscore_must_use с учётом смысла ошибок. Проверка inode и unlinkat не атомарны."
     },
     {
       "id": "REQ-ENG-033",
@@ -4418,9 +4446,18 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 540,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/example_host.md",
+        "crates/hics-fm-qt/src/search_text.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-043.json",
+        "script:host-docs"
+      ],
+      "remaining": "Остаётся семантика остальных правил именования таблиц §4.5, включая тесты и локальные переменные."
     },
     {
       "id": "REQ-ENG-044",
@@ -4576,9 +4613,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 554,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/example_host.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-052.json",
+        "script:host-docs"
+      ],
+      "remaining": "Не все методы, поля и публичные элементы других крейтов имеют самостоятельный пример."
     },
     {
       "id": "REQ-ENG-053",
@@ -4604,9 +4649,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 556,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/bidi.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-storage/src/native/ftp.rs",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-054.json",
+        "script:release-contracts",
+        "script:host-docs"
+      ],
+      "remaining": "Проверить оставшиеся объявления Qt и CXX и обоснование расширения видимости остальных крейтов."
     },
     {
       "id": "REQ-ENG-055",
@@ -4658,9 +4713,18 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 565,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/bidi.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-storage/src/native/ftp.rs",
+        "crates/hics-fm-qt/file_manager_codegen.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-058.json",
+        "script:release-contracts"
+      ],
+      "remaining": "Нужен аудит достижимых, но лишних экспортов за пределами SDK и кода мостов."
     },
     {
       "id": "REQ-ENG-059",
@@ -5345,18 +5409,34 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 836,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/example_host.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-097.json",
+        "script:host-docs"
+      ],
+      "remaining": "Нужно проверить назначение и инварианты всех модулей проекта, включая документацию макросов."
     },
     {
       "id": "REQ-ENG-098",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 837,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/example_host.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-098.json",
+        "script:host-docs"
+      ],
+      "remaining": "Остаются диагностированные пропуски Errors в других крейтах и аудит условий паники."
     },
     {
       "id": "REQ-ENG-099",

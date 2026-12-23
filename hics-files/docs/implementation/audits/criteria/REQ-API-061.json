@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-API-061",
+  "spec": "| REQ-API-061 | Каждый публичный тип MUST иметь пример использования в doc-комментарии, покрытый `cargo test --doc`. | MUST |",
+  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "criteria": [
+    {
+      "condition": "Исполняемые примеры всех типов hics-fm-api",
+      "expected": "Исполняемые примеры всех типов hics-fm-api",
+      "observed": "Экспорт cargo public-api сверён с именами прошедших doctest. Пять стабильных и ещё четыре экспериментальных типа. Удаление результата отвергается.",
+      "route": "script:host-docs",
+      "check": "script:host-docs",
+      "probes": [
+        "script:host-docs"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Стабильный API совпадает с замороженным",
+      "expected": "Стабильный API совпадает с замороженным",
+      "observed": "Устранены добавленные через tracing реализации Instrument и WithSubscriber. Прежний эталон совпал, изменения unstable проверены отдельно.",
+      "route": "script:release-contracts",
+      "check": "script:release-contracts",
+      "probes": [
+        "script:release-contracts"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

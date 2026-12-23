@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-054",
+  "spec": "| REQ-ENG-054 | `pub` MUST NOT использоваться по умолчанию: видимость начинается с `pub(crate)` и расширяется осознанно. | MUST NOT | меньше поверхности — меньше обещаний | ревью + дифф `cargo public-api` |",
+  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "criteria": [
+    {
+      "condition": "Стабильный API совпадает с замороженным",
+      "expected": "Стабильный API совпадает с замороженным",
+      "observed": "Устранены добавленные через tracing реализации Instrument и WithSubscriber. Прежний эталон совпал, изменения unstable проверены отдельно.",
+      "route": "script:release-contracts",
+      "check": "script:release-contracts",
+      "probes": [
+        "script:release-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Сузить избыточную видимость",
+      "expected": "Сузить избыточную видимость",
+      "observed": "22 объявления переведены в pub(crate), фасад проверяется с deny(unreachable_pub).",
+      "route": "script:host-docs",
+      "check": "script:host-docs",
+      "probes": [
+        "script:host-docs"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "`pub` MUST NOT использоваться по умолчанию: видимость начинается с `pub(crate)` и расширяется осознанно.",
+      "verdict": "NOT RUN",
+      "reason": "Проверить оставшиеся объявления Qt и CXX и обоснование расширения видимости остальных крейтов."
+    }
+  ]
+}

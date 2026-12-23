@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-043",
+  "spec": "| REQ-ENG-043 | Имена MUST следовать таблицам §4.5; `as_` MUST NOT аллоцировать, `into_` MUST NOT брать `&self`. | MUST | имена — часть контракта, по ним пишут код без чтения тела | `clippy::wrong_self_convention` |",
+  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "criteria": [
+    {
+      "condition": "Соглашения as_ и into_",
+      "expected": "Соглашения as_ и into_",
+      "observed": "Проверены восемь определений. Заимствования, константы и дескриптор без выделения памяти, два into_ потребляют self. wrong_self_convention включён в фасаде.",
+      "route": "script:host-docs",
+      "check": "script:host-docs",
+      "probes": [
+        "script:host-docs"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Имена MUST следовать таблицам §4.5; `as_` MUST NOT аллоцировать, `into_` MUST NOT брать `&self`.",
+      "verdict": "NOT RUN",
+      "reason": "Остаётся семантика остальных правил именования таблиц §4.5, включая тесты и локальные переменные."
+    }
+  ]
+}

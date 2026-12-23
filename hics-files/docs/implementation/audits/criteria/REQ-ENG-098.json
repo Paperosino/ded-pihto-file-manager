@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-098",
+  "spec": "| REQ-ENG-098 | Doc-комментарий публичной функции, возвращающей `Result`, MUST содержать раздел `# Errors`; паникующей — `# Panics`; `unsafe` — `# Safety` с инвариантами. | MUST | читатель должен знать условия отказа без чтения тела | `clippy::missing_errors_doc` в публичных крейтах |",
+  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "criteria": [
+    {
+      "condition": "Условия отказов SDK",
+      "expected": "Условия отказов SDK",
+      "observed": "Добавлены одиннадцать разделов Errors. Включены missing_errors_doc и missing_panics_doc, unsafe запрещён.",
+      "route": "script:host-docs",
+      "check": "script:host-docs",
+      "probes": [
+        "script:host-docs"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Doc-комментарий публичной функции, возвращающей `Result`, MUST содержать раздел `# Errors`; паникующей — `# Panics`; `unsafe` — `# Safety` с инвариантами.",
+      "verdict": "NOT RUN",
+      "reason": "Остаются диагностированные пропуски Errors в других крейтах и аудит условий паники."
+    }
+  ]
+}

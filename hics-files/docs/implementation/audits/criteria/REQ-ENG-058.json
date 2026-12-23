@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-058",
+  "spec": "| REQ-ENG-058 | Всё, что не является частью публичного контракта крейта, MUST быть `pub(crate)` или приватным. | MUST | контроль поверхности API | `cargo public-api` |",
+  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "criteria": [
+    {
+      "condition": "Приватность деталей реализации",
+      "expected": "Приватность деталей реализации",
+      "observed": "Сужены константы, методы области поиска, FTP и модуль запуска. Стабильный фасад не изменён.",
+      "route": "script:release-contracts",
+      "check": "script:release-contracts",
+      "probes": [
+        "script:release-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Всё, что не является частью публичного контракта крейта, MUST быть `pub(crate)` или приватным.",
+      "verdict": "NOT RUN",
+      "reason": "Нужен аудит достижимых, но лишних экспортов за пределами SDK и кода мостов."
+    }
+  ]
+}
