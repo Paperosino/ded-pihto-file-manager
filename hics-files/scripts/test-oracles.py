@@ -465,7 +465,10 @@ class Oracles(unittest.TestCase):
 
     def test_timing_boundary(self):
         def measure(count,gap):
-            cli.audit_script("script:progress",f"MEASURE progress cadence: updates={count} max_gap={gap} ms")
+            cli.audit_script("script:progress",f"MEASURE copy signals: updates=5 max_gap=80 ms\nMEASURE progress cadence: updates={count} max_gap={gap} ms")
+        for extra in ("", "MEASURE copy signals: updates=4 max_gap=101 ms\n"):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:progress",extra+"MEASURE progress cadence: updates=4 max_gap=80 ms")
         measure(3,100)
         for args in ((2,90),(3,101),(4,0)):
             with self.assertRaises(ValueError):

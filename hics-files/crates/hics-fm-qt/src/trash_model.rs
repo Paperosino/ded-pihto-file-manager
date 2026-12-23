@@ -38,6 +38,9 @@ mod qobject {
         /// `directorysizes` cache keeps this cheap).
         #[qproperty(QString, total_size, cxx_name = "totalSize")]
         type TrashModel = super::TrashModelRust;
+        /// Encoded parent URI, only after the restore has committed.
+        #[qsignal]
+        fn restored(self: Pin<&mut TrashModel>, folder: &QString);
         /// Re-read the trash.
         #[qinvokable]
         fn refresh(self: Pin<&mut TrashModel>);
@@ -216,9 +219,12 @@ async fn verified_pair(
     Ok((entry, expected, cx))
 }
 
-async fn restore_confirmed(key: String, alternative: Option<String>) -> Result<(), String> {
+async fn restore_confirmed(
+    key: String,
+    alternative: Option<String>,
+) -> Result<Option<String>, String> {
     let lookup = key.clone();
-    let (entry, target) = tokio::task::spawn_blocking(move || {
+    let (entry, target, folder) = tokio::task::spawn_blocking(move || {
         let entry = find_entry(&lookup)?;
         let destination = match alternative {
             None => alternative_path(&entry.original).map_err(|e| e.to_string())?,
@@ -227,7 +233,10 @@ async fn restore_confirmed(key: String, alternative: Option<String>) -> Result<(
         };
         let target = hics_fm_core::Uri::from_absolute_bytes(destination.as_os_str().as_bytes())
             .map_err(|e| e.to_string())?;
-        Ok::<_, String>((entry, target))
+        let parent = destination.parent().ok_or("missing restore parent")?;
+        let folder = hics_fm_core::Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
+            .map_err(|e| e.to_string())?;
+        Ok::<_, String>((entry, target, folder))
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -239,7 +248,7 @@ async fn restore_confirmed(key: String, alternative: Option<String>) -> Result<(
             cx,
         )
         .await
-        .map(|_| ())
+        .map(|_| Some(folder.as_str().to_owned()))
         .map_err(|e| e.to_string())
 }
 
@@ -281,13 +290,16 @@ impl qobject::TrashModel {
         F: FnOnce() -> Result<(), String> + Send + 'static,
     {
         self.run_async(async move {
-            tokio::task::spawn_blocking(job).await.map_err(|error| error.to_string())?
+            tokio::task::spawn_blocking(job)
+                .await
+                .map_err(|error| error.to_string())?
+                .map(|()| None)
         });
     }
 
     fn run_async<F>(mut self: Pin<&mut Self>, job: F)
     where
-        F: std::future::Future<Output = Result<(), String>> + Send + 'static,
+        F: std::future::Future<Output = Result<Option<String>, String>> + Send + 'static,
     {
         if *self.busy() {
             return;
@@ -307,34 +319,39 @@ impl qobject::TrashModel {
             // Uses the `directorysizes` cache, so this does not walk every tree on each
             // refresh (Trash Specification §7).
             let total = tokio::task::spawn_blocking(trash_total_size).await.unwrap_or_default();
-            let _ =
-                qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
-                    crate::require_gui_thread();
-                    match (outcome, snapshot) {
-                        (Ok(()), Ok((entries, problems))) => {
+            let _ = qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
+                crate::require_gui_thread();
+                let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
+                match (outcome, snapshot) {
+                    (Ok(_), Ok((entries, problems))) => {
+                        model.as_mut().set_entries(QString::from(&entries.to_string()));
+                        model.as_mut().set_problems(QString::from(&problems.to_string()));
+                        model.as_mut().set_total_size(QString::from(&total));
+                        model.as_mut().set_count(
+                            entries
+                                .as_array()
+                                .map_or(0, |rows| i32::try_from(rows.len()).unwrap_or(i32::MAX)),
+                        );
+                    },
+                    (Err(message), snapshot) => {
+                        model.as_mut().set_error(QString::from(&message));
+                        if let Ok((entries, problems)) = snapshot {
                             model.as_mut().set_entries(QString::from(&entries.to_string()));
                             model.as_mut().set_problems(QString::from(&problems.to_string()));
-                            model.as_mut().set_total_size(QString::from(&total));
                             model.as_mut().set_count(
                                 entries.as_array().map_or(0, |rows| {
                                     i32::try_from(rows.len()).unwrap_or(i32::MAX)
                                 }),
                             );
-                        },
-                        (Err(message), snapshot) => {
-                            model.as_mut().set_error(QString::from(&message));
-                            if let Ok((entries, problems)) = snapshot {
-                                model.as_mut().set_entries(QString::from(&entries.to_string()));
-                                model.as_mut().set_problems(QString::from(&problems.to_string()));
-                                model.as_mut().set_count(entries.as_array().map_or(0, |rows| {
-                                    i32::try_from(rows.len()).unwrap_or(i32::MAX)
-                                }));
-                            }
-                        },
-                        (Ok(()), Err(message)) => model.as_mut().set_error(QString::from(&message)),
-                    }
-                    model.as_mut().set_busy(false);
-                });
+                        }
+                    },
+                    (Ok(_), Err(message)) => model.as_mut().set_error(QString::from(&message)),
+                }
+                model.as_mut().set_busy(false);
+                if let Some(folder) = restored {
+                    model.as_mut().restored(&folder);
+                }
+            });
         });
     }
 
@@ -353,7 +370,7 @@ impl qobject::TrashModel {
     /// Permanently delete one entry.
     pub fn purge(self: Pin<&mut Self>, name: &QString) {
         let key = name.to_string();
-        self.run_async(async move { purge_confirmed(vec![key]).await });
+        self.run_async(async move { purge_confirmed(vec![key]).await.map(|()| None) });
     }
 
     /// Only purge entries displayed at confirmation. Later arrivals are untouched.
@@ -374,7 +391,7 @@ impl qobject::TrashModel {
             })
             .await
             .map_err(|e| e.to_string())??;
-            purge_confirmed(keys).await
+            purge_confirmed(keys).await.map(|()| None)
         });
     }
 

@@ -80,6 +80,9 @@ def audit_script(stage,text):
         exact_lines(text,["PASS actions system and XDG resolution",
                           "PASS actions production deadline"])
     elif stage=="script:progress":
+        signals=re.findall(r"^MEASURE copy signals: updates=(\d+) max_gap=(\d+) ms$",text,re.M)
+        require(len(signals)==1 and int(signals[0][0])>=3 and
+                0<int(signals[0][1])<=100,"missing or invalid copy signal measurement")
         measurements=re.findall(r"^MEASURE progress cadence: updates=(\d+) max_gap=(\d+) ms$",text,re.M)
         require(len(measurements)==1 and int(measurements[0][0])>=3 and
                 0<int(measurements[0][1])<=100,"missing or invalid progress measurement")
@@ -174,6 +177,10 @@ def audit_script(stage,text):
     elif stage=="script:desktop-progress":
         exact_lines(text,["PASS desktop progress stable","PASS desktop progress handoff"])
         require("Traceback" not in text, "D-Bus probe failure")
+    elif stage=="script:restore-notice":
+        exact_lines(text,["PASS notification action restore-"+case for case in (
+            "open","away","alternate","numbered","escaped","directory","blocked","expired","cancel","failed")])
+        require("Traceback" not in text and "hics-fm-qml:" not in text,"restore notification diagnostic")
     elif stage=="script:completion":
         exact_lines(text,["PASS notification action open","PASS notification action undo","PASS confirmed Undo removed 1024 targets and preserved all originals",
                           "PASS refused Undo after destination replacement"])
@@ -831,6 +838,7 @@ def commands(out,binary,cases,selected,base):
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],
         "script:slow-copy":["bash","qa/folder-state/layout.sh",binary,out/"slow-copy","slow"],
         "script:desktop-progress":PY+["scripts/test-desktop-progress.py",binary],
+        "script:restore-notice":["bash","qa/folder-state/layout.sh",binary,out/"restore-notice","restore"],
         "script:completion":["bash","qa/folder-state/layout.sh",binary,out/"completion","notifications"],
         "script:termination":["bash","scripts/check-session-termination.sh",binary,out/"termination"],
         "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],

@@ -79,6 +79,7 @@ public:
     SmokeProbe(QQmlApplicationEngine& engine, QString output, int expected);
 public slots:
     void check();
+    void measureCopySignal();
     void watch_applied();
     void timed_out();
     void cancel_reentrant_typeahead();
@@ -218,6 +219,9 @@ private:
     bool m_bandPressed = false;
     /// How far through the stage-3 drag the probe is: one pointer sample per tick.
     int m_bandDragStep = 0;
+    QElapsedTimer m_copySignalClock;
+    qint64 m_copySignalGap = 0;
+    int m_copySignalCount = 0;
     QElapsedTimer m_bandDeadline;
     QSharedPointer<QQuickItemGrabResult> m_bandGrab;
     bool m_columnsDone = false;

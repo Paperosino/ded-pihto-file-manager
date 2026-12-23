@@ -340,9 +340,10 @@ ApplicationWindow {
     property bool restoringSplit: false
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
-    readonly property bool unrelatedModalOpen: tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
+    readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
+    readonly property bool nonTrashModalOpen: tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
         || recoveryDialog.visible || searchDialog.visible || storageDialog.visible
-        || permanentDelete.visible || trashPanel.visible || moveDialog.visible
+        || permanentDelete.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
     readonly property bool otherModalOpen: unrelatedModalOpen || copyDialog.visible || copyReport.visible || batchRenameDialog.visible
     readonly property bool anyModalOpen: otherModalOpen || placesDrawer.visible
@@ -712,7 +713,16 @@ ApplicationWindow {
             const route = window.completionTarget
             window.completionTarget = null
             if (!route || !route.folder || job.busy || batchRenameModel.busy
-                    || window.unrelatedModalOpen || placesDrawer.visible || window.activeFileView.contextMenuShowing) return
+                    || window.nonTrashModalOpen || placesDrawer.visible || window.activeFileView.contextMenuShowing) return
+            if (route.restored) {
+                if (undo || trashModel.busy || trashPanel.confirming || copyDialog.visible || copyReport.visible
+                        || batchRenameDialog.visible || pasteJob.busy) return
+                if (trashPanel.visible) trashPanel.close()
+                activation.presentDesktopRequest(window, "")
+                window.activeFileView.navigateTo(route.folder)
+                return
+            }
+            if (trashPanel.visible) return
             const target = route.folder
             const rename = route.receipt !== undefined
             if (route.moved) {
@@ -801,6 +811,10 @@ ApplicationWindow {
     TrashModel {
         id: trashModel
         objectName: "trashModel"
+        onRestored: folder => {
+            window.completionTarget = { folder: folder, restored: true }
+            desktopProgress.complete(window.title, qsTr("Restored from trash"), qsTr("Open folder"), "", false)
+        }
         onBusyChanged: if (!busy) batchRenameModel.restoreUndo()
     }
     QuickView {

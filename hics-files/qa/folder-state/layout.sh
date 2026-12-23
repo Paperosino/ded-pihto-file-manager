@@ -7,6 +7,7 @@ mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
 daemon=$(realpath qa/folder-state/notifications.py)
 modes=(orthodox spatial)
+if [[ ${3:-} == restore ]];then modes=(restore-{open,away,alternate,numbered,escaped,directory,blocked,expired,cancel,failed});fi
 if [[ ${3:-} == grouped ]];then modes=(undo);fi
 if [[ ${3:-} == bench ]];then modes=(bench);fi
 if [[ ${3:-} == profile || ${3:-} == barriers ]];then
@@ -60,6 +61,7 @@ BENCH
         printf 'other data' >A/second
         launch=(python3 -B "$daemon" "$d/probe.so" "$binary")
     fi
+    if [[ $mode == restore-* ]];then launch=(python3 -B "$daemon" "$d/probe.so" "$binary");fi
     if [[ $mode == replaced ]];then flags+=(REPLACE_UNDO=1);fi
     if [[ $mode == open || $mode == undo || $mode == replaced ]];then launch=(python3 -B "$daemon" "$d/probe.so" "$binary");fi
     if [[ ${3:-} == slow ]];then
@@ -85,7 +87,7 @@ BENCH
         continue
     fi
     if (( rc ));then exit "$rc";fi
-    if [[ $mode == rename-* || $mode == move-* || $mode == cut-* ]];then continue;fi
+    if [[ $mode == rename-* || $mode == move-* || $mode == cut-* || $mode == restore-* ]];then continue;fi
     if [[ ${3:-} == notifications && $mode == undo ]];then
         CHECK_HOME="$base/home" python3 - <<'CHECK1024'
 from pathlib import Path

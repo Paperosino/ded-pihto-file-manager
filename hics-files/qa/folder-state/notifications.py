@@ -1,5 +1,6 @@
 """Private notification service. Exercise action routing without desktop side effects."""
 import os
+from urllib.parse import quote
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,33 @@ DBusGMainLoop(set_as_default=True)
 bus = dbus.SessionBus()
 base = Path(os.environ["FIXTURE"])
 action = "undo" if base.name == "replaced" else base.name
+restoring = action.startswith("restore-")
+if restoring:
+    case = action.removeprefix("restore-")
+    trash = base/"data/Trash"
+    payload = trash/"files/item"
+    info = trash/"info/item.trashinfo"
+    payload.parent.mkdir(parents=True)
+    info.parent.mkdir()
+    folder = base/"home"/("Мои #100% ?" if case == "escaped" else "A")
+    if case == "escaped":
+        folder.mkdir()
+    if case == "failed":
+        folder = folder/"first"
+    original = folder/"private.txt"
+    os.environ["ORIGINAL"] = str(original)
+    if case == "directory":
+        payload.mkdir()
+        (payload/"child").write_bytes(b"restore")
+    else:
+        payload.write_bytes(b"restore")
+    identity = payload.stat()
+    info.write_text("[Trash Info]\nPath="+quote(str(original))+"\nDeletionDate=2025-11-01T10:00:00\n")
+    alternate = folder/"private (restored).txt"
+    if case in ("alternate","numbered","cancel"):
+        original.write_bytes(b"keep")
+    if case == "numbered":
+        alternate.write_bytes(b"also keep")
 moving = action.startswith(("move-", "cut-"))
 mutation = moving or action.startswith("rename-")
 loop = GLib.MainLoop()
@@ -22,6 +50,14 @@ class Service(dbus.service.Object):
 
     @dbus.service.method(SERVICE, in_signature="susssasa{sv}i", out_signature="u")
     def Notify(self, app, previous, icon, title, body, actions, hints, expiry):
+        if restoring:
+            if self.received or list(actions) != ["open","Открыть папку"] or previous or body or title != "Восстановлено из корзины" or expiry != 10000:
+                (base/"invalid").touch()
+                raise ValueError("unexpected restore notification")
+            self.received = True
+            (base/"received").touch()
+            GLib.timeout_add(70, self.exercise)
+            return 73
         if not actions:
             return 25
         expected = ["open", "Открыть папку"]
@@ -53,6 +89,17 @@ class Service(dbus.service.Object):
         pass
 
     def exercise(self):
+        if restoring:
+            if not (base/"ready").exists():
+                return True
+            self.ActionInvoked(74, "open")
+            self.ActionInvoked(73, "undo")
+            if case == "expired":
+                self.NotificationClosed(73, 1)
+            self.ActionInvoked(73, "open")
+            self.ActionInvoked(73, "open")
+            (base/"sent").touch()
+            return False
         if mutation:
             if not (base/"ready").exists():
                 return True
@@ -90,9 +137,24 @@ with subprocess.Popen([sys.argv[2]], env=env) as child:
         return False
     GLib.timeout_add(100, done)
     loop.run()
-    if child.returncode or not service.received:
+    silent = restoring and case in ("cancel","failed")
+    if child.returncode or service.received == silent or (base/"invalid").exists():
         raise SystemExit(f"notification action {action} failed rc={child.returncode} received={service.received}")
-if moving:
+if restoring:
+    target = payload if silent else original
+    if case == "alternate":
+        target = alternate
+    if case == "numbered":
+        target = folder/"private (restored 2).txt"
+        if alternate.read_bytes()!=b"also keep":
+            raise ValueError("overwrote alternate")
+    if case in ("cancel","alternate","numbered") and original.read_bytes()!=b"keep":
+        raise ValueError("overwrote original")
+    if not os.path.samestat(identity,target.stat()) or info.exists()!=silent or payload.exists()!=silent:
+        raise ValueError("invalid restore pair")
+    if (target/"child" if case == "directory" else target).read_bytes()!=b"restore":
+        raise ValueError("lost data")
+elif moving:
     src, dst = base/"home/A", base/"home/C"
     moved = {} if action.endswith("undo") else {"first": b"first data"}
     if action.endswith(("multi","redo")):

@@ -398,6 +398,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
         ),
         "REQ-OPS-065": (
+            "script:restore-notice","gui:TRASH",
             "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
             "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
             "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
@@ -489,7 +490,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-INT-080": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-082": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-083": ("script:desktop-progress","gui:COPY"),
-        "REQ-INT-081": ("script:desktop-progress","script:completion", "gui:BATCH", "gui:MOVE", "gui:COPY"),
+        "REQ-INT-081": ("script:restore-notice","script:desktop-progress","script:completion", "gui:BATCH", "gui:MOVE", "gui:COPY"),
         "REQ-OPS-082": ("rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names", "script:copy-barriers", "script:completion", "script:long-pause", "script:slow-copy"),
         "REQ-OPS-134": ("script:long-pause","script:long-cancel"),
         "REQ-OPS-147": ("script:interprogram",),

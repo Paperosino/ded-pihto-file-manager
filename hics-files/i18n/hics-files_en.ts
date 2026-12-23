@@ -1797,6 +1797,10 @@
             <translation>File operations</translation>
         </message>
         <message>
+            <source>Restored from trash</source>
+            <translation>Restored from trash</translation>
+        </message>
+        <message>
             <source>Link creation complete</source>
             <translation>Link creation complete</translation>
         </message>

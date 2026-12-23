@@ -835,6 +835,16 @@ bool SmokeProbe::hasSpokenContaining(const QString& text) {
         if (spoken.contains(text)) return true;
     return false;
 }
+// Observe delivery even when check() returns early during folder navigation.
+void SmokeProbe::measureCopySignal() {
+    auto* job = sender();
+    if (!job || !job->property("busy").toBool()) return;
+    if (m_copySignalClock.isValid())
+        m_copySignalGap = qMax(m_copySignalGap, m_copySignalClock.restart());
+    else m_copySignalClock.start();
+    ++m_copySignalCount;
+}
+
 void SmokeProbe::check() {
     auto* root=m_engine.rootObjects().value(0);
     auto* model=root ? root->findChild<QObject*>("folderModel") : nullptr;
@@ -7107,8 +7117,10 @@ void SmokeProbe::check() {
                 m_copyJobGrab=window->contentItem()->grabToImage();
                 connect(m_copyJobGrab.data(),&QQuickItemGrabResult::ready,this,[this] { m_copyJobPrimed=true;m_copyJobGrab.clear();check(); });return;
             }
-            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1)
+            if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_COPY_LONG") == 1) {
+                connect(job,SIGNAL(snapshotChanged()),this,SLOT(measureCopySignal()),Qt::DirectConnection);
                 connect(job,SIGNAL(snapshotChanged()),this,SLOT(check()),Qt::QueuedConnection);
+            }
             connect(job,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(busyChanged()),this,SLOT(check()),Qt::QueuedConnection);
             connect(destination,SIGNAL(sortingChanged()),this,SLOT(check()),Qt::QueuedConnection);
@@ -7387,6 +7399,8 @@ void SmokeProbe::check() {
             qWarning()<<"copy job stage"<<m_copyJobStage<<report;finishSmoke(255);return;
         }
         if (longCopy && m_copyJobStage == 3) {
+            std::fprintf(stderr, "MEASURE copy signals: updates=%d max_gap=%lld ms\n",
+                         m_copySignalCount, static_cast<long long>(m_copySignalGap));
             // Measurement only: the 100 ms timer publishes a trailing refresh, but the
             // current long-copy UI stress can still expose a larger gap while the copy
             // dialog is hidden and the test navigates. Do not claim REQ-OPS-133 here.

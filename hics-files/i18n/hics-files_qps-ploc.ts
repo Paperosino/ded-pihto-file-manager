@@ -1810,6 +1810,10 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé óṕéŕáţíóńš·····</translation>
         </message>
         <message>
+            <source>Restored from trash</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕéđ ƒŕóm ţŕášĥ······</translation>
+        </message>
+        <message>
             <source>Link creation complete</source>
             <translation>Ĥíĉš Fíĺéš: Ĺíńķ ĉŕéáţíóń ĉómṕĺéţé·······</translation>
         </message>

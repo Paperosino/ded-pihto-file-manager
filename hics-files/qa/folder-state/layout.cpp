@@ -79,6 +79,7 @@ static void run() {
                 return true;
             };
             auto frame = [&](QString name) { check(w->grabWindow().save(dir+"/"+name+".png")); };
+            #include "restore-notice.inc"
             #include "rename-notice.inc"
             #include "move-notice.inc"
             if (!m->property("totalCount").toInt()) continue;

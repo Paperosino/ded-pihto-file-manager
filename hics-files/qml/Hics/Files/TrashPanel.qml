@@ -14,6 +14,7 @@ import Hics.Files 1.0
 Dialog {
     id: panel
     objectName: "trashPanel"
+    readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible || conflictDialog.visible
     readonly property string accessibleName: qsTr("Trash")
     property Item returnFocusItem
     /// Signal payload: the entry name to restore.
@@ -129,6 +130,11 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
+            objectName: "trashPanelError"
+            Layout.leftMargin: Theme.space2XL
+            Layout.rightMargin: Theme.space2XL
+            Layout.topMargin: Theme.spaceM
+            textFormat: Text.PlainText
             visible: trashModel.error.length > 0
             text: trashModel.error
             color: Theme.error
@@ -138,6 +144,8 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
+            Layout.leftMargin: Theme.space2XL
+            Layout.rightMargin: Theme.space2XL
             visible: panel.problems.length > 0
             //: %n is the number of unreadable records; the list below is shown without restore.
             text: qsTr("%n records could not be read: they are listed below without restore.", "", panel.problems.length)

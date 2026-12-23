@@ -1810,6 +1810,10 @@
             <translation>Файловые операции</translation>
         </message>
         <message>
+            <source>Restored from trash</source>
+            <translation>Восстановлено из корзины</translation>
+        </message>
+        <message>
             <source>Link creation complete</source>
             <translation>Создание ссылок завершено</translation>
         </message>
