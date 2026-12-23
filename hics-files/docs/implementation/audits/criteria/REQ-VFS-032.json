@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-VFS-032",
   "spec": "| REQ-VFS-032 | Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том. | MUST | `strace`-аудит: нет `open(\"/…\")` после первого |",
-  "build": "4352e10b87b55cc68be4a176fc9e0aa64073de3b",
-  "review": "Самопроверка §32. Воспроизведены подмена каталога, потеря унаследованного правила и удаление исходного маркера. Сохранены открытые условия по остальным путям.",
+  "build": "261247c925a5daffea090301f5773e22661824d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
   "criteria": [
     {
       "condition": "Сверка записей индекса относительно удерживаемого родителя",
       "route": "StampReader::read → statx дочернего имени",
       "expected": "Не читать заменивший каталог по старому пути",
-      "observed": "После смены родителя прежний дескриптор даёт исходную метку, новый обход отвергает ссылку. Смена inode требует перестройки",
+      "observed": "Ранее на 4352e10b. После смены родителя прежний дескриптор даёт исходную метку, новый обход отвергает ссылку. Смена inode требует перестройки",
       "check": "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
       "verdict": "PASS",
       "probes": [
@@ -22,7 +22,7 @@
       "condition": "Метаданные поисковой выдачи относительно выбранного каталога",
       "route": "Scope::metadata по дескриптору исходного каталога",
       "expected": "Не перейти на заменивший каталог",
-      "observed": "Получен исходный inode, новый файл не найден, публикация отклонена",
+      "observed": "Ранее на 4352e10b. Получен исходный inode, новый файл не найден, публикация отклонена",
       "check": "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
       "verdict": "PASS",
       "probes": [
@@ -33,7 +33,7 @@
       "condition": "Идентичность и содержимое записи из одного fd",
       "route": "Чтение при смене имени и каталога",
       "expected": "Читается закреплённая версия, подмена files запрещена",
-      "observed": "Получены исходные inode и путь, перенаправление files не привело к операции",
+      "observed": "Ранее на 4352e10b. Получены исходные inode и путь, перенаправление files не привело к операции",
       "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
       "verdict": "PASS",
       "probes": [
@@ -45,7 +45,7 @@
     {
       "condition": "Дочернее имя привязано к дескриптору",
       "expected": "Исключён CWD и выход к родителю",
-      "observed": "Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
+      "observed": "Ранее на 4352e10b. Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
@@ -56,7 +56,7 @@
     {
       "condition": "Отказ при выходе через ссылку",
       "expected": "Не читать внешний объект",
-      "observed": "Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
+      "observed": "Ранее на 4352e10b. Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
@@ -65,9 +65,32 @@
       "check": "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
     },
     {
-      "condition": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды.",
+      "condition": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "expected": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "observed": "Связанный родитель отклонён. Победитель конфликта сохранил данные, в каталоге единственный объект.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "expected": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "observed": "Внедрённый EAGAIN вернулся после четырёх вызовов, EACCES после первого.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
       "reason": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     }
-  ]
+  ],
+  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
 }

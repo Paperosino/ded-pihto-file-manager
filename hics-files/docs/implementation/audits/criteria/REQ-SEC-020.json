@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-SEC-020",
   "spec": "| REQ-SEC-020 | Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией. | MUST |",
-  "build": "12ff513fbfe412d861dc2a86d285c9eaface805a",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
+  "build": "261247c925a5daffea090301f5773e22661824d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
   "criteria": [
     {
       "condition": "Сверка изменённых каталогов и установка наблюдения",
       "route": "Record::binding, StampReader и Changes::attach",
       "expected": "При замене каталога не использовать старую подписку и метки",
-      "observed": "Ранее на 4352e10b. Подписка на замену отклонена, повторное открытие перестроило каталог, метка читается по fd",
+      "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Подписка на замену отклонена, повторное открытие перестроило каталог, метка читается по fd",
       "check": "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches, rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
       "verdict": "PASS",
       "probes": [
@@ -22,7 +22,7 @@
       "condition": "Сохранение привязки результата при замене каталога поиска",
       "route": "Scope::metadata и finish",
       "expected": "Не принимать подменённый каталог",
-      "observed": "Ранее на 4352e10b. Подменённый путь не дал метаданных из нового дерева, завершение отказало",
+      "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Подменённый путь не дал метаданных из нового дерева, завершение отказало",
       "check": "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
       "verdict": "PASS",
       "probes": [
@@ -33,7 +33,7 @@
       "condition": "Сохранение привязки при переименовании родителя",
       "route": "recorded_source и проверка пары перед изменением",
       "expected": "Не применять операцию к изменённому описанию",
-      "observed": "Ранее на 4352e10b. Смена пути или даты блокирует восстановление и очистку, сохранены оба объекта при появлении жёсткой ссылки",
+      "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Смена пути или даты блокирует восстановление и очистку, сохранены оба объекта при появлении жёсткой ссылки",
       "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
       "verdict": "PASS",
       "probes": [
@@ -45,7 +45,7 @@
     {
       "condition": "Дочернее имя привязано к дескриптору",
       "expected": "Исключён CWD и выход к родителю",
-      "observed": "Ранее на 4352e10b. Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
+      "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
@@ -56,7 +56,7 @@
     {
       "condition": "Отказ при выходе через ссылку",
       "expected": "Не читать внешний объект",
-      "observed": "Ранее на 4352e10b. Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
+      "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
@@ -67,7 +67,7 @@
     {
       "condition": "Просмотр не создаёт профиль, запись не переходит к подменённому родителю.",
       "expected": "Просмотр не создаёт профиль, запись не переходит к подменённому родителю.",
-      "observed": "Проверены openat2 с BENEATH и запретом ссылок, отказ при переходе через .. до mkdirat и сохранение в исходный inode после переименования.",
+      "observed": "Ранее на 12ff513f. Проверены openat2 с BENEATH и запретом ссылок, отказ при переходе через .. до mkdirat и сохранение в исходный inode после переименования.",
       "route": "script:privacy → rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap → rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
       "check": "script:privacy",
       "probes": [
@@ -78,10 +78,32 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "expected": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "observed": "Связанный родитель отклонён. Победитель конфликта сохранил данные, в каталоге единственный объект.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "expected": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "observed": "Внедрённый EAGAIN вернулся после четырёх вызовов, EACCES после первого.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией.",
       "verdict": "NOT RUN",
       "reason": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     }
   ],
-  "criteria_change": "Новая проверка приватности и отказов, прежние ограничения сохранены."
+  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
 }

@@ -2,12 +2,14 @@
   "version": 1,
   "id": "REQ-VFS-086",
   "spec": "| REQ-VFS-086 | Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет. | MUST | `#![deny(clippy::unwrap_used)]` в крейтах бэкендов |",
+  "build": "261247c925a5daffea090301f5773e22661824d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
   "criteria": [
     {
       "condition": "Различать нехватку места, квоту и лимит наблюдений",
       "route": "from_write, write_chunk, watch fallback",
       "expected": "Сохранить errno и выбрать механизм восстановления по операции",
-      "observed": "Разные коды для квоты и места, исчерпание бюджета наблюдения приводит к опросу",
+      "observed": "Ранее на 4224dc53. Разные коды для квоты и места, исчерпание бюджета наблюдения приводит к опросу",
       "check": "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
       "verdict": "PASS",
       "probes": [
@@ -22,7 +24,7 @@
       "condition": "Передача errno в локальной корзине",
       "route": "list и original_path_of через io_error",
       "expected": "Отличать отсутствие, цикл и некорректный каталог",
-      "observed": "ENOENT даёт NotFound, ELOOP и ENOTDIR сохранены в источнике Io",
+      "observed": "Ранее на 4224dc53. ENOENT даёт NotFound, ELOOP и ENOTDIR сохранены в источнике Io",
       "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
       "verdict": "PASS",
       "probes": [
@@ -31,11 +33,32 @@
       ]
     },
     {
-      "condition": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O.",
-      "reason": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O.",
-      "verdict": "NOT RUN"
+      "condition": "Перед записью и при публикации ZIP и TAR поддерживаемые биты защиты дают отдельные ошибки.",
+      "expected": "Перед записью и при публикации ZIP и TAR поддерживаемые биты защиты дают отдельные ошибки.",
+      "observed": "Реальный statx и подстановка двух флагов в каждой фазе. Исходные байты, inode и состав каталога сохранены. Без флага замена проходит.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "expected": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "observed": "Внедрённый EAGAIN вернулся после четырёх вызовов, EACCES после первого.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет.",
+      "verdict": "NOT RUN",
+      "reason": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O."
     }
   ],
-  "build": "4224dc53d3fe3cde41ba26532effd44220ff0ab9",
-  "review": "Самопроверка §32. Проверены короткая запись, исходный errno, контекст назначения и приоритет Published. Остальные пути остаются открыты."
+  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
 }

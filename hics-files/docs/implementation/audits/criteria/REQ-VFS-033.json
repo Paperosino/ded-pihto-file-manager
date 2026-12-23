@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-VFS-033",
   "spec": "| REQ-VFS-033 | Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\|RESOLVE_NO_MAGICLINKS`; при `EAGAIN` — повтор (не более 3 раз). | MUST | тест с гонкой rename каталога |",
-  "build": "4352e10b87b55cc68be4a176fc9e0aa64073de3b",
-  "review": "Самопроверка §32. Воспроизведены подмена каталога, потеря унаследованного правила и удаление исходного маркера. Сохранены открытые условия по остальным путям.",
+  "build": "261247c925a5daffea090301f5773e22661824d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
   "criteria": [
     {
       "condition": "Разрешение родителя в инкрементальном поиске",
       "route": "scope::resolve и openat2 с BENEATH, NO_MAGICLINKS, NO_XDEV и NO_SYMLINKS",
       "expected": "Не пройти через промежуточную ссылку",
-      "observed": "Запрос через новый дескриптор отказал, индекс не вернул вынесенный объект",
+      "observed": "Ранее на 4352e10b. Запрос через новый дескриптор отказал, индекс не вернул вынесенный объект",
       "check": "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
       "verdict": "PASS",
       "probes": [
@@ -21,7 +21,7 @@
       "condition": "Открытия при поиске и чтении текста",
       "route": "scope::resolve и openat2 при обходе",
       "expected": "Не более трёх повторов EAGAIN, запрет перехода через предка",
-      "observed": "Четыре попытки AGAIN с учётом первой, одна при XDEV и IO. Ссылка не вывела чтение за границу",
+      "observed": "Ранее на 4352e10b. Четыре попытки AGAIN с учётом первой, одна при XDEV и IO. Ссылка не вывела чтение за границу",
       "check": "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors, rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
       "verdict": "PASS",
       "probes": [
@@ -33,7 +33,7 @@
       "condition": "Открытия пробы тома и layout корзины",
       "route": "namespace::beneath для временного объекта и подкаталогов",
       "expected": "Временный файл без имени, внешняя ссылка отвергается",
-      "observed": "Сохранён файл контрольного каталога, nlink=0 у временного объекта, ссылка files отвергнута",
+      "observed": "Ранее на 4352e10b. Сохранён файл контрольного каталога, nlink=0 у временного объекта, ссылка files отвергнута",
       "check": "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
       "verdict": "PASS",
       "probes": [
@@ -44,7 +44,7 @@
     {
       "condition": "Ограничение разрешения",
       "expected": "Запрет выхода через ссылку",
-      "observed": "Ядро отказало с EXDEV",
+      "observed": "Ранее на 4352e10b. Ядро отказало с EXDEV",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
@@ -55,7 +55,7 @@
     {
       "condition": "Повторы",
       "expected": "Только EAGAIN до трёх повторов",
-      "observed": "Детерминированная подстановка ошибок и успех четвёртого вызова",
+      "observed": "Ранее на 4352e10b. Детерминированная подстановка ошибок и успех четвёртого вызова",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times"
@@ -64,9 +64,32 @@
       "check": "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times"
     },
     {
-      "condition": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN.",
+      "condition": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "expected": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "observed": "Связанный родитель отклонён. Победитель конфликта сохранил данные, в каталоге единственный объект.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "expected": "Ограниченный повтор открытия внутри архивной транзакции.",
+      "observed": "Внедрённый EAGAIN вернулся после четырёх вызовов, EACCES после первого.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Открытия MUST использовать `openat2` с `RESOLVE_BENEATH\\",
       "verdict": "NOT RUN",
       "reason": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
     }
-  ]
+  ],
+  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
 }

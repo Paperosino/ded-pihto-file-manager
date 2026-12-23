@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-TEST-114",
   "spec": "| REQ-TEST-114 | Тесты безопасности MUST NOT требовать root, кроме случаев, где проверяется привилегированная операция (тогда — отдельный job). | MUST |",
-  "build": "12ff513fbfe412d861dc2a86d285c9eaface805a",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
+  "build": "261247c925a5daffea090301f5773e22661824d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
   "criteria": [
     {
       "condition": "Проверять без root",
       "route": "Непривилегированный профиль",
       "expected": "Проверять без root",
-      "observed": "Ранее на 9d77b770. Сценарии диагностики и частной шины выполнены без повышения прав.",
+      "observed": "Ранее на 12ff513f. Ранее на 9d77b770. Сценарии диагностики и частной шины выполнены без повышения прав.",
       "check": "script:privacy",
       "verdict": "PASS",
       "probes": [
@@ -21,7 +21,7 @@
       "condition": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
       "route": "script:archive-boundary",
       "expected": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
-      "observed": "Ранее на 9d77b770. Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
+      "observed": "Ранее на 12ff513f. Ранее на 9d77b770. Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
       "check": "script:archive-boundary",
       "probes": [
         "script:archive-boundary"
@@ -31,11 +31,33 @@
     {
       "condition": "Сценарии приватности выполняются обычным пользователем.",
       "expected": "Сценарии приватности выполняются обычным пользователем.",
-      "observed": "Проба запрещает euid=0 и прошла без повышения прав.",
+      "observed": "Ранее на 12ff513f. Проба запрещает euid=0 и прошла без повышения прав.",
       "route": "script:privacy",
       "check": "script:privacy",
       "probes": [
         "script:privacy"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Перед записью и при публикации ZIP и TAR поддерживаемые биты защиты дают отдельные ошибки.",
+      "expected": "Перед записью и при публикации ZIP и TAR поддерживаемые биты защиты дают отдельные ошибки.",
+      "observed": "Реальный statx и подстановка двух флагов в каждой фазе. Исходные байты, inode и состав каталога сохранены. Без флага замена проходит.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "expected": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
+      "observed": "Связанный родитель отклонён. Победитель конфликта сохранил данные, в каталоге единственный объект.",
+      "route": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "check": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
       ],
       "verdict": "PASS"
     },
@@ -45,5 +67,5 @@
       "reason": "Нет полной проверки распределения остальных SEC по привилегированным стендам."
     }
   ],
-  "criteria_change": "Новая проверка приватности и отказов, прежние ограничения сохранены."
+  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
 }

@@ -12782,9 +12782,18 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1080,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-082.json",
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication"
+      ],
+      "remaining": "На стенде chattr +i возвращает EPERM. Нет испытания с реальным флагом и полной проверки остальных маршрутов замены."
     },
     {
       "id": "REQ-META-083",
@@ -13473,7 +13482,10 @@
         "crates/hics-fm-backend-local/src/acl_edit.rs",
         "crates/hics-fm-backend-local/src/permission_edit.rs",
         "crates/hics-fm-backend-local/src/directory_metadata.rs",
-        "crates/hics-fm-backend-local/src/rename.rs"
+        "crates/hics-fm-backend-local/src/rename.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-128.json",
@@ -13485,7 +13497,8 @@
         "rust:hics-fm-backend-local:protected_tests::trash_protected_source",
         "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
         "rust:hics-fm-backend-local:directory_metadata::protected_directory_target",
-        "script:vfs-guidance"
+        "script:vfs-guidance",
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication"
       ],
       "remaining": "Нет полной проверки всех операций с реальными флагами и диалогами."
     },
@@ -16856,14 +16869,19 @@
         "docs/implementation/COPY.md",
         "qml/Hics/Files/CopyDialog.qml",
         "docs/implementation/JOURNAL.md",
-        "crates/hics-fm-qt/src/copy_job.rs"
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-135.json",
         "gui:COPY",
         "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
         "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
-        "gui:CONFLICT_DECISIONS"
+        "gui:CONFLICT_DECISIONS",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
       ],
       "remaining": "Для копирования недостаёт общей политики замены и слияния с восстановлением."
     },
@@ -19967,7 +19985,11 @@
         "crates/hics-fm-search/src/background.rs",
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -19982,7 +20004,9 @@
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
         "script:privacy",
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
-        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -20007,7 +20031,11 @@
         "crates/hics-fm-search/src/background.rs",
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20022,7 +20050,9 @@
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
         "script:privacy",
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
-        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -25989,14 +26019,20 @@
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/run.py",
-        "ci/check_artifacts.py"
+        "ci/check_artifacts.py",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-111.json",
         "script:archive-boundary",
         "script:privacy",
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
-        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
       ],
       "remaining": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
     },
@@ -26046,12 +26082,18 @@
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/run.py",
-        "ci/check_artifacts.py"
+        "ci/check_artifacts.py",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
         "script:archive-boundary",
-        "script:privacy"
+        "script:privacy",
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
       ],
       "remaining": "Нет полной проверки распределения остальных SEC по привилегированным стендам."
     },
@@ -30154,7 +30196,11 @@
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
         "crates/hics-fm-search/src/content.rs",
-        "crates/hics-fm-search/src/background.rs"
+        "crates/hics-fm-search/src/background.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -30166,7 +30212,9 @@
         "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
         "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
         "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
-        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -30188,7 +30236,11 @@
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
         "crates/hics-fm-search/src/content.rs",
-        "crates/hics-fm-search/src/background.rs"
+        "crates/hics-fm-search/src/background.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -30199,7 +30251,9 @@
         "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
         "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
         "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
-        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
       ],
       "remaining": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
     },
@@ -31146,7 +31200,11 @@
         "crates/hics-fm-backend-local/src/trash.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
         "crates/hics-fm-vfs/src/diagnostics.rs",
-        "crates/hics-fm-backend-local/src/copy.rs"
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-086.json",
@@ -31156,7 +31214,9 @@
         "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
         "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
         "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit",
-        "script:vfs-guidance"
+        "script:vfs-guidance",
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
       ],
       "remaining": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O."
     },
