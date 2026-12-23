@@ -1,0 +1,80 @@
+[advisories]
+ignore = []
+
+[licenses]
+allow = [
+    "GPL-3.0-or-later", "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause", "BSD-3-Clause", "Unicode-3.0", "Zlib", "ISC", "CC0-1.0", "bzip2-1.0.6",
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+# Exact exceptions for the current graph only. Each reason names the
+# upstream constraint and the version that would remove the duplicate.
+skip = [
+    { crate = "base16ct@0.2.0", reason = "Required by elliptic-curve@0.13.8, p521@0.13.3, sec1@0.7.3. Remove when upstream converges on 1.0.0." },
+    { crate = "base64@0.22.1", reason = "Required by object_store@0.12.4, reqwest@0.12.23, tantivy@0.22.1. Remove when upstream converges on 0.23.1." },
+    { crate = "bitflags@1.3.2", reason = "Required by kqueue-sys@1.0.4. Remove when upstream converges on 2.9.4." },
+    { crate = "block-buffer@0.10.4", reason = "Required by digest@0.10.7. Remove when upstream converges on 0.12.2." },
+    { crate = "codespan-reporting@0.11.1", reason = "Required by cxx-qt-build@0.7.3. Remove when upstream converges on 0.12.0." },
+    { crate = "const-oid@0.9.6", reason = "Required by der@0.7.10, digest@0.10.7. Remove when upstream converges on 0.10.3." },
+    { crate = "cpufeatures@0.2.17", reason = "Required by aes@0.8.4, argon2@0.5.3, chacha20@0.9.1. Remove when upstream converges on 0.3.2." },
+    { crate = "crypto-bigint@0.5.5", reason = "Required by elliptic-curve@0.13.8. Remove when upstream converges on 0.7.0-rc.18." },
+    { crate = "crypto-common@0.1.7", reason = "Required by aead@0.5.2, cipher@0.4.4, digest@0.10.7. Remove when upstream converges on 0.2.2." },
+    { crate = "der@0.7.10", reason = "Required by ecdsa@0.16.9, pkcs5@0.7.1, pkcs8@0.10.2. Remove when upstream converges on 0.8.3." },
+    { crate = "digest@0.10.7", reason = "Required by blake2@0.10.6, curve25519-dalek@4.1.3, ecdsa@0.16.9. Remove when upstream converges on 0.11.3." },
+    { crate = "embedded-io@0.4.0", reason = "Required by postcard@1.1.3. Remove when upstream converges on 0.6.1." },
+    { crate = "generic-array@0.14.7", reason = "Required by aead@0.5.2, block-buffer@0.10.4, block-padding@0.3.3. Remove when upstream converges on 1.4.5." },
+    { crate = "getrandom@0.2.17", reason = "Required by rand_core@0.6.4, ring@0.17.14, russh@0.59.0. Remove when upstream converges on 0.4.3." },
+    { crate = "getrandom@0.3.4", reason = "Required by hics-fm-ops@0.1.0, hics-fm-storage@0.1.0, quinn-proto@0.11.15. Remove when upstream converges on 0.4.3." },
+    { crate = "hashbrown@0.14.5", reason = "Required by hashlink@0.9.1, tokio-util@0.7.14. Remove when upstream converges on 0.17.2." },
+    { crate = "hashbrown@0.15.5", reason = "Required by lru@0.12.5. Remove when upstream converges on 0.17.2." },
+    { crate = "hermit-abi@0.3.9", reason = "Required by io-lifetimes@1.0.11. Remove when upstream converges on 0.5.3." },
+    { crate = "hybrid-array@0.2.3", reason = "Required by ml-kem@0.2.3. Remove when upstream converges on 0.4.16." },
+    { crate = "itertools@0.12.1", reason = "Required by tantivy-columnar@0.3.0, tantivy@0.22.1. Remove when upstream converges on 0.14.0." },
+    { crate = "itertools@0.13.0", reason = "Required by versions@6.3.2. Remove when upstream converges on 0.14.0." },
+    { crate = "linux-raw-sys@0.4.15", reason = "Required by rustix@0.38.44. Remove when upstream converges on 0.11.0." },
+    { crate = "miniz_oxide@0.8.9", reason = "Required by backtrace@0.3.76. Remove when upstream converges on 0.9.1." },
+    { crate = "nix@0.29.0", reason = "Required by fuser@0.16.0, zbus@5.5.0. Remove when upstream converges on 0.31.1." },
+    { crate = "nom@7.1.3", reason = "Required by tantivy-query-grammar@0.22.0, versions@6.3.2. Remove when upstream converges on 8.0.0." },
+    { crate = "pem-rfc7468@0.7.0", reason = "Required by der@0.7.10, elliptic-curve@0.13.8, ssh-encoding@0.2.0. Remove when upstream converges on 1.0.0." },
+    { crate = "pkcs8@0.10.2", reason = "Required by ed25519@2.2.3, elliptic-curve@0.13.8, russh@0.59.0. Remove when upstream converges on 0.11.0." },
+    { crate = "quick-xml@0.37.5", reason = "Required by hics-fm-qt@0.1.0, hics-fm-search@0.1.0, hics-fm-storage@0.1.0. Remove when upstream converges on 0.38.4." },
+    { crate = "r-efi@5.3.0", reason = "Required by getrandom@0.3.4. Remove when upstream converges on 6.0.0." },
+    { crate = "rand@0.8.8", reason = "Required by num-bigint@0.4.8, pageant@0.2.0, rand_distr@0.4.3. Remove when upstream converges on 0.9.5." },
+    { crate = "rand_chacha@0.3.1", reason = "Required by rand@0.8.8. Remove when upstream converges on 0.9.0." },
+    { crate = "rand_core@0.6.4", reason = "Required by crypto-bigint@0.5.5, ed25519-dalek@2.2.0, elliptic-curve@0.13.8. Remove when upstream converges on 0.10.0-rc-3." },
+    { crate = "rand_core@0.9.5", reason = "Required by rand@0.9.5, rand_chacha@0.9.0. Remove when upstream converges on 0.10.0-rc-3." },
+    { crate = "rustc-hash@1.1.0", reason = "Required by tantivy@0.22.1. Remove when upstream converges on 2.1.4." },
+    { crate = "rustix@0.38.44", reason = "Required by fs4@0.8.4. Remove when upstream converges on 1.1.2." },
+    { crate = "sha1@0.10.7", reason = "Required by internal-russh-forked-ssh-key@0.6.16+upstream-0.6.7, russh@0.59.0. Remove when upstream converges on 0.11.0." },
+    { crate = "sha2@0.10.9", reason = "Required by bcrypt-pbkdf@0.10.0, ed25519-dalek@2.2.0, hics-fm-storage@0.1.0. Remove when upstream converges on 0.11.0." },
+    { crate = "signature@2.2.0", reason = "Required by ecdsa@0.16.9, ed25519@2.2.3, internal-russh-forked-ssh-key@0.6.16+upstream-0.6.7. Remove when upstream converges on 3.0.0-rc.6." },
+    { crate = "socket2@0.5.10", reason = "Required by tokio@1.44.2. Remove when upstream converges on 0.6.5." },
+    { crate = "spki@0.7.3", reason = "Required by ecdsa@0.16.9, pkcs5@0.7.1, pkcs8@0.10.2. Remove when upstream converges on 0.8.1." },
+    { crate = "syn@2.0.119", reason = "Required by curve25519-dalek-derive@0.1.1, cxx-gen@0.7.160, cxx-qt-gen@0.7.3. Remove when upstream converges on 3.0.10." },
+    { crate = "thiserror@1.0.69", reason = "Required by clang-format@0.3.0, cxx-qt@0.7.3, pageant@0.2.0. Remove when upstream converges on 2.0.18." },
+    { crate = "thiserror-impl@1.0.69", reason = "Required by thiserror@1.0.69. Remove when upstream converges on 2.0.18." },
+    { crate = "toml_datetime@0.6.11", reason = "Required by toml_edit@0.22.27. Remove when upstream converges on 0.7.0." },
+    { crate = "toml_edit@0.22.27", reason = "Required by hics-fm-meta@0.1.0, hics-fm-qt@0.1.0, hics-fm-search@0.1.0. Remove when upstream converges on 0.23.4." },
+    { crate = "windows-sys@0.48.0", reason = "Required by io-lifetimes@1.0.11. Remove when upstream converges on 0.61.2." },
+    { crate = "windows-sys@0.52.0", reason = "Required by filetime_creation@0.2.0, fs4@0.8.4, ring@0.17.14. Remove when upstream converges on 0.61.2." },
+    { crate = "windows-sys@0.59.0", reason = "Required by gio-sys@0.20.10, notify@8.0.0, rustix@0.38.44. Remove when upstream converges on 0.61.2." },
+    { crate = "windows-targets@0.48.5", reason = "Required by windows-sys@0.48.0. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_aarch64_gnullvm@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_aarch64_msvc@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_i686_gnu@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_i686_msvc@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_x86_64_gnu@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_x86_64_gnullvm@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "windows_x86_64_msvc@0.48.5", reason = "Required by windows-targets@0.48.5. Remove when upstream converges on 0.52.6." },
+    { crate = "winnow@0.7.15", reason = "Required by toml@0.9.5, toml_edit@0.22.27, toml_edit@0.23.4. Remove when upstream converges on 1.0.5." },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

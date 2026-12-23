@@ -55,6 +55,8 @@ pub enum WatchMechanism {
 }
 /// Lifetime-owned subscription. Dropping it releases native descriptors and budget.
 /// Pull-based delivery bounds user-space buffering without a detached producer task.
+/// Boxed futures keep dynamic dispatch object-safe and preserve cancellation
+/// across backends without committing callers to a concrete executor.
 pub trait WatchSubscription: Send + Sync {
     /// Process-wide diagnostic identity for registered observers.
     fn watch_id(&self) -> Option<u64> {
@@ -79,6 +81,8 @@ pub trait WatchSubscription: Send + Sync {
 pub type WatchRegistration =
     Pin<Box<dyn Future<Output = Result<Box<dyn WatchSubscription>, VfsError>> + Send + Sync>>;
 /// Optional observation capability, separate from file access and namespace mutation.
+/// Boxed futures keep dynamic dispatch object-safe and preserve cancellation
+/// across backends without committing callers to a concrete executor.
 pub trait Watcher: Send + Sync {
     /// Register before listing; rescan once registration completes to cover startup races.
     fn watch(&self, target: &Uri, mode: WatchMode, context: OpContext) -> WatchRegistration;

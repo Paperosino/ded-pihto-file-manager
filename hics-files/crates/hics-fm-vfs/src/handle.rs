@@ -10,6 +10,8 @@ use std::{
 pub type ReadRequest = Pin<Box<dyn Future<Output = Result<Vec<u8>, VfsError>> + Send + Sync>>;
 
 /// Implemented by the backend on its private file type.
+/// Boxed futures keep dynamic dispatch object-safe and preserve cancellation
+/// across backends without committing callers to a concrete executor.
 pub trait ReadSource: Send + Sync + 'static {
     /// Start a positional read without changing a shared cursor.
     fn read_at(&self, offset: u64, length: usize, cx: OpContext) -> ReadRequest;

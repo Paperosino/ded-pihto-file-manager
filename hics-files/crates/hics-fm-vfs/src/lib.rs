@@ -728,6 +728,8 @@ pub enum Capability {
 ///     let _ = backend.list(std::path::Path::new("/"), options, cx);
 /// }
 /// ```
+/// Boxed futures keep dynamic dispatch object-safe and preserve cancellation
+/// across backends without committing callers to a concrete executor.
 pub trait VfsBackend: Send + Sync + 'static {
     /// Static upper bound, not a permission check. Listing and stat are required.
     fn capabilities(&self) -> &'static [Capability] {

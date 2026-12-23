@@ -15,21 +15,21 @@ name = "hics-fm-cli"
 path = "src/main.rs"
 [dependencies]
 tempfile.workspace = true
-fuser = { version = "=0.16.0", features = ["libfuse"] }
+fuser = { version = "~0.16.0", features = ["libfuse"] }
 libc.workspace = true
-hics-fm-api = { path = "../hics-fm-api", features = ["unstable"] }
-hics-fm-backend-archive = { path = "../hics-fm-backend-archive" }
-hics-fm-search = { path = "../hics-fm-search" }
-hics-fm-meta = { path = "../hics-fm-meta" }
+hics-fm-api = { version = "0.1", path = "../hics-fm-api", features = ["unstable"] }
+hics-fm-backend-archive = { version = "0.1", path = "../hics-fm-backend-archive" }
+hics-fm-search = { version = "0.1", path = "../hics-fm-search" }
+hics-fm-meta = { version = "0.1", path = "../hics-fm-meta" }
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-vfs.workspace = true
 hics-fm-backend-local.workspace = true
 tokio = { workspace = true, features = ["signal"] }
-rustix = { version = "=1.1.2", features = ["fs", "rand", "event"] }
+rustix = { version = "~1.1.2", features = ["fs", "rand", "event"] }
 serde_json.workspace = true
-zbus = { version = "=5.5.0", default-features = false, features = ["tokio"] }
-chrono = { version = "=0.4.46", default-features = false, features = ["std"] }
+zbus = { version = "~5.5.0", default-features = false, features = ["tokio"] }
+chrono = { version = "~0.4.46", default-features = false, features = ["std"] }
 [dev-dependencies]
 hics-fm-test-fs.workspace = true
 [lints]

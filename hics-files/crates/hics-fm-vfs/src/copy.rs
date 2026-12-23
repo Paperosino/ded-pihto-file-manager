@@ -245,6 +245,8 @@ impl StreamEvidence {
 /// bounded chunk of the one member opened for this stream. The handle is not cloneable so two
 /// consumers cannot race the same cursor or a shared file cursor. Futures borrow the reader so
 /// tests can wrap and gate a real backend reader.
+/// Boxed futures keep dynamic dispatch object-safe and preserve cancellation
+/// across backends without committing callers to a concrete executor.
 pub trait StreamRead: Send + Sync {
     /// Consume the next chunk of at most `max_length` bytes. Empty means EOF only.
     fn read_next<'a>(
@@ -322,6 +324,8 @@ pub type StreamSourceRequest =
 /// This is a separate typed boundary from `VfsBackend::copy_file`: the source is not a local
 /// path and must not be projected onto one. A destination implementation owns the local
 /// staging, publication, metadata and durability pipeline.
+/// Boxed futures keep dynamic dispatch object-safe and preserve cancellation
+/// across backends without committing callers to a concrete executor.
 pub trait StreamDestination: Send + Sync + 'static {
     /// Copy one verified read-only VFS stream into a local-file destination.
     fn copy_file_from_stream(

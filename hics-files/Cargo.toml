@@ -12,24 +12,25 @@ rust-version = "1.85"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-hics-fm-test-fs = { path = "crates/hics-fm-test-fs" }
-hics-fm-ops = { path = "crates/hics-fm-ops" }
-hics-fm-core = { path = "crates/hics-fm-core" }
-hics-fm-vfs = { path = "crates/hics-fm-vfs" }
-hics-fm-backend-local = { path = "crates/hics-fm-backend-local" }
-thiserror = "=2.0.18"
-libc = "=0.2.180"
-tokio = { version = "=1.44.2", features = ["rt-multi-thread", "sync", "macros", "time", "net"] }
-tokio-util = { version = "=0.7.14", features = ["rt"] }
-serde = { version = "=1.0.219", features = ["derive"] }
-serde_json = { version = "=1.0.140", features = ["raw_value"] }
-tempfile = "=3.19.1"
-cxx = "=1.0.160"
-cxx-qt = "=0.7.3"
-cxx-qt-lib = { version = "=0.7.3", features = ["qt_gui", "qt_qml"] }
-cxx-qt-build = { version = "=0.7.3", features = ["link_qt_object_files"] }
+hics-fm-test-fs = { version = "0.1", path = "crates/hics-fm-test-fs" }
+hics-fm-ops = { version = "0.1", path = "crates/hics-fm-ops" }
+hics-fm-core = { version = "0.1", path = "crates/hics-fm-core" }
+hics-fm-vfs = { version = "0.1", path = "crates/hics-fm-vfs" }
+hics-fm-backend-local = { version = "0.1", path = "crates/hics-fm-backend-local" }
+thiserror = "~2.0.18"
+libc = "~0.2.180"
+tokio = { version = "~1.44.2", features = ["rt-multi-thread", "sync", "macros", "time", "net"] }
+tokio-util = { version = "~0.7.14", features = ["rt"] }
+serde = { version = "~1.0.219", features = ["derive"] }
+serde_json = { version = "~1.0.140", features = ["raw_value"] }
+tempfile = "~3.19.1"
+cxx = "~1.0.160"
+cxx-qt = "~0.7.3"
+cxx-qt-lib = { version = "~0.7.3", features = ["qt_gui", "qt_qml"] }
+cxx-qt-build = { version = "~0.7.3", features = ["link_qt_object_files"] }
 
 [workspace.lints.rust]
+async_fn_in_trait = "deny"
 missing_docs = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 

@@ -11,8 +11,8 @@ license.workspace = true
 hics-fm-core.workspace = true
 hics-fm-vfs.workspace = true
 tokio.workspace = true
-futures-util = { version = "=0.3.34", default-features = false }
-zbus = { version = "=5.5.0", default-features = false, features = ["tokio"] }
+futures-util = { version = "~0.3.34", default-features = false }
+zbus = { version = "~5.5.0", default-features = false, features = ["tokio"] }
 
 [lints]
 workspace = true

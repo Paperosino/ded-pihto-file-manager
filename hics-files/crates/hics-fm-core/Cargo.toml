@@ -7,10 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-unicode-segmentation = "=1.13.3"
-regex = "=1.13.2"
-rustix = { version = "=1.1.2", features = ["fs", "process", "rand"] }
-hics-fm-unicode = { path = "../hics-fm-unicode" }
+unicode-segmentation = "~1.13.3"
+regex = "~1.13.2"
+rustix = { version = "~1.1.2", features = ["fs", "process", "rand"] }
+hics-fm-unicode = { version = "0.1", path = "../hics-fm-unicode" }
 libc.workspace = true
 thiserror.workspace = true
 
