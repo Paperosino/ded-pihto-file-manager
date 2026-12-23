@@ -81,6 +81,7 @@ fn sample() -> Vec<(String, ViewState)> {
                 group_field: 2,
                 collapsed_groups: Vec::new(),
                 saved_filter: Some(("*.txt".to_owned(), 1, true)),
+                property_column: "field:year".into(),
                 detail_columns: [true, false],
                 sort_descending: true,
                 show_hidden: true,
@@ -125,6 +126,7 @@ fn a_round_trip_preserves_every_field() -> io::Result<()> {
     assert_eq!(state.group_field, 2);
     assert_eq!(state.saved_filter, Some(("*.txt".to_owned(), 1, true)));
     assert_eq!(state.detail_columns, [true, false]);
+    assert_eq!(state.property_column, "field:year");
     assert!(state.sort_descending, "decoded view lost descending order");
     assert!(state.show_hidden, "decoded view lost show-hidden flag");
     assert_eq!(state.scroll, Some((EntryId(11), -64)));

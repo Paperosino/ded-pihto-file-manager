@@ -1021,6 +1021,58 @@
             <translation>Действия с файлом</translation>
         </message>
         <message>
+            <source>Tags</source>
+            <translation>Метки</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Рейтинг</translation>
+        </message>
+        <message>
+            <source>XDG rating</source>
+            <translation>Рейтинг XDG</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Комментарий</translation>
+        </message>
+        <message>
+            <source>XDG comment</source>
+            <translation>Комментарий XDG</translation>
+        </message>
+        <message>
+            <source>Color</source>
+            <translation>Цвет</translation>
+        </message>
+        <message>
+            <source>Open count</source>
+            <translation>Открытий</translation>
+        </message>
+        <message>
+            <source>Resolution</source>
+            <translation>Разрешение</translation>
+        </message>
+        <message>
+            <source>User ID</source>
+            <translation>ID пользователя</translation>
+        </message>
+        <message>
+            <source>Group ID</source>
+            <translation>ID группы</translation>
+        </message>
+        <message>
+            <source>Mode</source>
+            <translation>Режим</translation>
+        </message>
+        <message>
+            <source>Inode</source>
+            <translation>Inode</translation>
+        </message>
+        <message>
+            <source>Hard links</source>
+            <translation>Жёсткие ссылки</translation>
+        </message>
+        <message>
             <source>Paste as</source>
             <translation>Вставить как</translation>
         </message>
@@ -1840,6 +1892,10 @@
         <message>
             <source>Show hidden files</source>
             <translation>Показывать скрытые файлы</translation>
+        </message>
+        <message>
+            <source>Property column…</source>
+            <translation>Колонка свойств…</translation>
         </message>
         <message>
             <source>Preview cached thumbnails on hover</source>
@@ -7495,6 +7551,57 @@ Details: %2</source>
         <message>
             <source>Saving…</source>
             <translation>Сохранение…</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertyColumnDialog</name>
+        <message>
+            <source>Property column</source>
+            <translation>Колонка свойств</translation>
+        </message>
+        <message>
+            <source>Choose an extra column for this folder.</source>
+            <translation>Выберите дополнительную колонку для этой папки.</translation>
+        </message>
+        <message>
+            <source>Custom field</source>
+            <translation>Пользовательское поле</translation>
+        </message>
+        <message>
+            <source>Extended attribute</source>
+            <translation>Расширенный атрибут</translation>
+        </message>
+        <message>
+            <source>Hide column</source>
+            <translation>Скрыть колонку</translation>
+        </message>
+        <message>
+            <source>Field key, e.g. year</source>
+            <translation>Ключ поля, например year</translation>
+        </message>
+        <message>
+            <source>Name after user., e.g. project</source>
+            <translation>Имя после user., например project</translation>
+        </message>
+        <message>
+            <source>Reopen the list and try again.</source>
+            <translation>Откройте список заново и повторите попытку.</translation>
+        </message>
+        <message>
+            <source>PNG and GIF headers only.</source>
+            <translation>Только заголовки PNG и GIF.</translation>
+        </message>
+        <message>
+            <source>Invalid property name.</source>
+            <translation>Недопустимое имя свойства.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
         </message>
         <message>
             <source>Apply</source>

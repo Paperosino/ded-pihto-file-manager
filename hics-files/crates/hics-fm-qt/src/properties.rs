@@ -10,11 +10,18 @@ mod qobject {
         #[qobject]
         #[qml_element]
         #[qproperty(QString, owner)]
+        #[qproperty(QString, property_value, cxx_name = "propertyValue")]
         #[qproperty(QString, link_target, cxx_name = "linkTarget")]
         type DetailColumns = super::DetailColumnsRust;
         #[qinvokable]
         #[cxx_name = "loadDetails"]
-        fn load_details(self: Pin<&mut DetailColumns>, uri: &QString, owner: bool, link: bool);
+        fn load_details(
+            self: Pin<&mut DetailColumns>,
+            uri: &QString,
+            owner: bool,
+            link: bool,
+            property: &QString,
+        );
         #[qobject]
         #[qml_element]
         #[qproperty(QString, extensions)]
@@ -125,6 +132,7 @@ use crate::model::{codes, message};
 use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 pub use details::DetailColumnsRust;
+pub(crate) use details::column_class;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, EntryId, EntryName, Uri};
 use hics_fm_vfs::{DirEntry, EntryKind, Follow, OpContext, StatSync, VfsBackend, VfsError};

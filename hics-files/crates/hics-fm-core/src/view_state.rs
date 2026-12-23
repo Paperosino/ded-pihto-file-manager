@@ -62,6 +62,8 @@ pub struct ViewState {
     /// Column widths in pixels, in column order; 0 means "the default for that column"
     /// (REQ-VIEW-031).
     pub column_widths: [u16; COLUMN_COUNT],
+    /// Optional list property identifier, scoped to this folder.
+    pub property_column: String,
     /// Visibility of optional details columns, in owner and link target order.
     pub detail_columns: [bool; 2],
     /// Last time this entry was read or written, for least-recently-used eviction.
@@ -107,6 +109,7 @@ impl Default for ViewState {
             scroll: None,
             saved_filter: None,
             column_widths: [0; COLUMN_COUNT],
+            property_column: String::new(),
             detail_columns: [false; 2],
             used: 0,
         }
@@ -190,6 +193,7 @@ impl ViewState {
         if overrides.contains(Overrides::WIDTHS) {
             self.column_widths = folder.column_widths;
             self.detail_columns = folder.detail_columns;
+            self.property_column.clone_from(&folder.property_column);
         }
         // Scroll is always the folder's own: the global has no meaningful scroll.
         self.scroll = folder.scroll;
@@ -218,7 +222,8 @@ impl ViewState {
         if self.show_hidden != global.show_hidden {
             bits = bits.union(Overrides::HIDDEN);
         }
-        if self.detail_columns != global.detail_columns
+        if self.property_column != global.property_column
+            || self.detail_columns != global.detail_columns
             || self.column_widths != global.column_widths
         {
             bits = bits.union(Overrides::WIDTHS);
@@ -239,6 +244,7 @@ impl ViewState {
             || self.show_hidden != other.show_hidden
             || self.saved_filter != other.saved_filter
             || self.scroll != other.scroll
+            || self.property_column != other.property_column
             || self.detail_columns != other.detail_columns
             || self.column_widths != other.column_widths
     }
@@ -791,12 +797,17 @@ mod width_tests {
         let b = key("file:///b");
         let mut state = choices.resolve(&a);
         state.detail_columns = [true, false];
+        state.property_column = "field:year".into();
         choices.remember_if_changed(&a, &state);
         assert_eq!(choices.resolve(&b).detail_columns, [false, false]);
+        assert!(choices.resolve(&b).property_column.is_empty());
+        state.property_column = "uid".into();
         state.detail_columns = [false, true];
         choices.remember_if_changed(&b, &state);
         assert_eq!(choices.resolve(&a).detail_columns, [true, false]);
         assert_eq!(choices.resolve(&b).detail_columns, [false, true]);
+        assert_eq!(choices.resolve(&a).property_column, "field:year");
+        assert_eq!(choices.resolve(&b).property_column, "uid");
 
         let mut store = ViewStore::new(10);
         let state = ViewState { column_widths: [320, 90, 140, 60], ..ViewState::default() };

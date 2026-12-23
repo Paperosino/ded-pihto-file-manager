@@ -812,7 +812,7 @@ FocusScope {
     // so a stored width cannot reach one of them and miss the other: previously the header
     // read `columnWidths` while a row cell kept its own fallback until the view was
     // recreated, and a default edited in one file never reached the other.
-    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : 512
+    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (propertyWidth ? Math.max(156, Math.min(512, width - fixedColumnsWidth)) : 512)
     readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : 90
     readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : 140
     readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : 150
@@ -836,6 +836,7 @@ FocusScope {
             parsed = [0, 0, 0, 0]
         }
         columnWidths = parsed
+        propertyId = activeDirectoryModel ? activeDirectoryModel.propertyColumn() : ""
         detailMask = activeDirectoryModel ? activeDirectoryModel.detailColumns() : 0
     }
     /// The active view mode (REQ-VIEW-040, spec §14: Ctrl+1 icons, Ctrl+2 details,
@@ -932,6 +933,23 @@ FocusScope {
     }
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     // Preserve every requested column on narrow panes; only the viewport shrinks.
+    property string propertyId: ""
+    readonly property var propertyLabels: ({
+        "tags": qsTr("Tags"), "rating": qsTr("Rating"), "xdg-rating": qsTr("XDG rating"),
+        "comment": qsTr("Comment"), "xdg-comment": qsTr("XDG comment"), "color": qsTr("Color"),
+        "opened": qsTr("Open count"), "resolution": qsTr("Resolution"),
+        "uid": qsTr("User ID"), "gid": qsTr("Group ID"), "mode": qsTr("Mode"),
+        "inode": qsTr("Inode"), "links": qsTr("Hard links")
+    })
+    readonly property string propertyHeading: propertyLabels[propertyId] || propertyId.replace(/^field:/, "")
+    readonly property bool propertyNumeric: !!propertyId && !!activeDirectoryModel && activeDirectoryModel.propertyClass(propertyId) === 1
+    readonly property int propertyWidth: propertyId ? Theme.scaled(propertyNumeric ? 128 : 195) : 0
+    function selectProperty(key) {
+        if (mode !== "list" || !activeDirectoryModel || activeDirectoryModel.busy || !activeDirectoryModel.rememberProperty(key)) return false
+        propertyId = key
+        ++detailRevision
+        return true
+    }
     property int detailMask: 0
     readonly property bool showOwners: (detailMask & 1) !== 0
     readonly property bool showTargets: (detailMask & 2) !== 0
@@ -944,6 +962,7 @@ FocusScope {
     readonly property int ownerWidth: showOwners ? 156 : 0
     readonly property int targetWidth: showTargets ? 260 : 0
     readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth
+        + propertyWidth + (propertyWidth ? columnGap : 0)
         + ownerWidth + targetWidth + (showOwners ? columnGap : 0) + (showTargets ? columnGap : 0)
         + typeColumnWidth + rowIconWidth + 3 * columnGap + resizeGap + 2 * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
@@ -2074,6 +2093,9 @@ FocusScope {
         widths: root.columnWidths
         columnGap: root.columnGap
         handleWidth: root.resizeGap
+        propertyWidth: root.propertyWidth
+        propertyHeading: root.propertyHeading
+        propertyNumeric: root.propertyNumeric
         ownerWidth: root.ownerWidth
         targetWidth: root.targetWidth
         nameWidth: root.detailsNameWidth

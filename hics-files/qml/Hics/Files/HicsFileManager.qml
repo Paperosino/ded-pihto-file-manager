@@ -101,7 +101,7 @@ ApplicationWindow {
             view.cancelBand()
             view.rememberDirectory()
             previous.layout = {mode: view.mode, zoom: view.zoomLevel, widths: view.columnWidths.slice(),
-                               details: view.detailMask, history: view.returnHistory.slice()}
+                               details: view.detailMask, propertyId: view.propertyId, history: view.returnHistory.slice()}
         }
         const layout = duplicate ? logs.find(entry => entry.key === duplicate)?.layout : next.layout
         changingLocationTabs = true
@@ -122,6 +122,7 @@ ApplicationWindow {
                 view.zoomLevel = layout.zoom
                 view.columnWidths = layout.widths.slice()
                 view.detailMask = layout.details
+                view.propertyId = layout.propertyId || ""
                 const saved = view.returnHistory.find(item => item.key === primaryFolder.canonicalLocation(primaryFolder.location))
                 if (saved) view.pendingReturn = {receipt: saved, input: view.externalInputRevision}
             } else {
@@ -341,7 +342,7 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
+    readonly property bool nonTrashModalOpen: propertyChooser.visible || tarDialog.visible || keyEditor.visible || desktop.visible || pickerOpen || commandPalette.visible || patternDialog.visible || undoConflict.visible || properties.visible || appChooser.visible || riskDialog.visible
         || recoveryDialog.visible || searchDialog.visible || storageDialog.visible
         || permanentDelete.visible || moveDialog.visible
         || quickView.visible || widePlaces.editorOpen || narrowPlacesSidebar.editorOpen
@@ -837,6 +838,12 @@ ApplicationWindow {
         returnFocusItem: window.activeFileView
         onShowDirectory: directory => { window.pendingReportDirectory = directory; window.pendingReportView = returnFocusItem; copyReport.close() }
         onClosed: window.openPendingReportDirectory()
+    }
+    PropertyColumnDialog {
+        id: propertyChooser
+        objectName: "propertyChooser"
+        pane: window.activeFileView
+        onOpened: window.announceOpened(accessibleName, false)
     }
     PropertiesDialog { id: properties; returnFocusItem: window.activeFileView }
     TrashModel {
@@ -2021,6 +2028,13 @@ ApplicationWindow {
                             HicsMenuItem { text: qsTr("Default icon size"); symbol: "restart_alt"; enabled: activeFileView.zoomLevel !== Theme.defaultZoom; onTriggered: activeFileView.resetZoom() }
                             MenuSeparator {}
                             HicsMenuItem { objectName: "showHiddenAction"; text: qsTr("Show hidden files"); symbol: "visibility"; enabled: !folder.sorting && !folder.refreshing; checkable: true; checked: folder.showHidden; onTriggered: registry.dispatch("hidden") }
+                            HicsMenuItem {
+                                objectName: "propertyColumnAction"
+                                text: qsTr("Property column…")
+                                symbol: "view_column"
+                                enabled: activeFileView.mode === "list"
+                                onTriggered: Qt.callLater(() => propertyChooser.open())
+                            }
                             HicsMenuItem {
                                 objectName: "ownerColumnAction"
                                 text: qsTr("Owner column")
@@ -3695,6 +3709,7 @@ ApplicationWindow {
             action("sizeUnitsSi", qsTr("Decimal (SI)"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("si")),
             action("sizeUnitsIec", qsTr("Binary (IEC)"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("iec")),
             action("sizeUnitsBytes", qsTr("Exact bytes"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits("bytes")),
+            action("propertyColumn", qsTr("Property column…"), "view_column", [], activeFileView.mode === "list" ? "" : unavailable, () => { Qt.callLater(() => propertyChooser.open()) }),
             action("ownerColumn", qsTr("Owner column"), "person", [], "", () => { activeFileView.toggleDetailColumn(1) }),
             action("targetColumn", qsTr("Link target column"), "link", [], "", () => { activeFileView.toggleDetailColumn(2) }),
             action("sizeUnits", qsTr("File size units"), "view_list", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr("Wait for the folder to finish loading"), () => hicsPreferences.requestSizeUnits(Format.sizeUnitName() === "si" ? "iec" : Format.sizeUnitName() === "iec" ? "bytes" : "si")),

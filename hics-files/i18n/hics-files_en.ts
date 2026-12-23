@@ -1009,6 +1009,58 @@
             <translation>File actions</translation>
         </message>
         <message>
+            <source>Tags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Rating</translation>
+        </message>
+        <message>
+            <source>XDG rating</source>
+            <translation>XDG rating</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>XDG comment</source>
+            <translation>XDG comment</translation>
+        </message>
+        <message>
+            <source>Color</source>
+            <translation>Color</translation>
+        </message>
+        <message>
+            <source>Open count</source>
+            <translation>Open count</translation>
+        </message>
+        <message>
+            <source>Resolution</source>
+            <translation>Resolution</translation>
+        </message>
+        <message>
+            <source>User ID</source>
+            <translation>User ID</translation>
+        </message>
+        <message>
+            <source>Group ID</source>
+            <translation>Group ID</translation>
+        </message>
+        <message>
+            <source>Mode</source>
+            <translation>Mode</translation>
+        </message>
+        <message>
+            <source>Inode</source>
+            <translation>Inode</translation>
+        </message>
+        <message>
+            <source>Hard links</source>
+            <translation>Hard links</translation>
+        </message>
+        <message>
             <source>Paste as</source>
             <translation>Paste as</translation>
         </message>
@@ -1827,6 +1879,10 @@
         <message>
             <source>Show hidden files</source>
             <translation>Show hidden files</translation>
+        </message>
+        <message>
+            <source>Property column…</source>
+            <translation>Property column…</translation>
         </message>
         <message>
             <source>Preview cached thumbnails on hover</source>
@@ -7450,6 +7506,57 @@ Details: %2</translation>
         <message>
             <source>Saving…</source>
             <translation>Saving…</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertyColumnDialog</name>
+        <message>
+            <source>Property column</source>
+            <translation>Property column</translation>
+        </message>
+        <message>
+            <source>Choose an extra column for this folder.</source>
+            <translation>Choose an extra column for this folder.</translation>
+        </message>
+        <message>
+            <source>Custom field</source>
+            <translation>Custom field</translation>
+        </message>
+        <message>
+            <source>Extended attribute</source>
+            <translation>Extended attribute</translation>
+        </message>
+        <message>
+            <source>Hide column</source>
+            <translation>Hide column</translation>
+        </message>
+        <message>
+            <source>Field key, e.g. year</source>
+            <translation>Field key, e.g. year</translation>
+        </message>
+        <message>
+            <source>Name after user., e.g. project</source>
+            <translation>Name after user., e.g. project</translation>
+        </message>
+        <message>
+            <source>Reopen the list and try again.</source>
+            <translation>Reopen the list and try again.</translation>
+        </message>
+        <message>
+            <source>PNG and GIF headers only.</source>
+            <translation>PNG and GIF headers only.</translation>
+        </message>
+        <message>
+            <source>Invalid property name.</source>
+            <translation>Invalid property name.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
         </message>
         <message>
             <source>Apply</source>

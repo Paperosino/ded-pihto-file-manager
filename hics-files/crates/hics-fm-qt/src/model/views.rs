@@ -57,6 +57,34 @@ impl qobject::FolderModel {
         QString::from(order.summary(&state.entries, &state.visible, index).unwrap_or_default())
     }
 
+    /// Zero for text, one for numbers and -1 for an unknown property.
+    pub fn property_class(&self, id: &QString) -> i32 {
+        crate::properties::column_class(&id.to_string()).map_or(-1, i32::from)
+    }
+    pub fn property_column(&self) -> QString {
+        let Some(uri) = self.rust().uri.as_ref() else { return QString::default() };
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        QString::from(&crate::view_store::store(|store| store.resolve(&key).property_column))
+    }
+    pub fn remember_property(&self, id: &QString) -> bool {
+        let Some(uri) = self.rust().uri.as_ref() else { return false };
+        let id = id.to_string();
+        if !id.is_empty() && crate::properties::column_class(&id).is_none() {
+            return false;
+        }
+        let (path, important) = folder_state_key(uri);
+        let key = hics_fm_core::FolderKey { path: &path, important };
+        if crate::view_store::store(|store| {
+            let mut state = store.resolve(&key);
+            state.property_column = id;
+            store.remember_if_changed(&key, &state)
+        }) {
+            crate::view_store::request_save();
+        }
+        true
+    }
+
     /// Two visibility bits, owner first. Reading a location never saves it.
     pub fn detail_columns(&self) -> i32 {
         let Some(uri) = self.rust().uri.as_ref() else { return 0 };

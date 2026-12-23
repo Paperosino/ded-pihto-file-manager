@@ -11,6 +11,9 @@ import Hics.Files 1.0
 /// never looks identical to one sorted by name.
 Item {
     id: header
+    required property int propertyWidth
+    required property string propertyHeading
+    required property bool propertyNumeric
     required property int ownerWidth
     required property int targetWidth
     objectName: "listHeader"
@@ -109,10 +112,26 @@ Item {
                     }
                 }
             }
+            Label {
+                id: propertySlot
+                objectName: "headingproperty"
+                width: header.propertyWidth
+                visible: width > 0
+                x: parent.rtl ? nameSlot.x - parent.gap - width : nameSlot.x + nameSlot.width + parent.gap
+                anchors.verticalCenter: parent.verticalCenter
+                font.family: Theme.fontFamily
+                horizontalAlignment: header.propertyNumeric ? Text.AlignRight : (parent.rtl ? Text.AlignRight : Text.AlignLeft)
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                color: Theme.mOnSurfaceVariant
+                text: header.propertyHeading
+                font.pixelSize: Theme.fontSmall
+            }
             Item {
                 objectName: "headerSizeSlot"
                 id: sizeSlot
-                x: parent.rtl ? nameSlot.x - parent.gap - width : nameSlot.x + nameSlot.width + parent.gap
+                readonly property Item preceding: propertySlot.visible ? propertySlot : nameSlot
+                x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width + parent.gap
                 width: header.sizeWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {

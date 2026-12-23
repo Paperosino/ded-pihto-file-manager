@@ -506,6 +506,9 @@ def plan(key, matrix, paths, strict=True):
                "REQ-META-070","REQ-META-071","REQ-META-072"}:
         names.update(("script:metadata-patches","script:own-metadata","script:annotation-editor"))
         cases.add("PROPERTIES")
+    if key in {"REQ-META-142","REQ-META-242","REQ-VIEW-111"}:
+        names.add("script:property-columns")
+        cases.add("VIEWS")
     if key == "REQ-META-073":
         cases.add("HANDLERS")
     if key in OWNER:

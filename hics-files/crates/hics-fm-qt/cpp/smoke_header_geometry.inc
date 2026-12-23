@@ -290,6 +290,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_HEADER_GEOMETRY") == 1) {
         }
         if (stage == 27) stage = 18;
     }
+#include "smoke_property_column.inc"
     if (stage == 0) {
         if (menu->property("visible").toBool()) return;
         if (!click("viewButton")) { fail("View button unavailable"); return; }

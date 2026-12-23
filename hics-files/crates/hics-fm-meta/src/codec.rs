@@ -68,18 +68,17 @@ fn rating(text: &str, max: u8) -> (u8, bool) {
     let n = text.parse::<u8>().unwrap_or(u8::MAX);
     (n.min(max), n > max)
 }
-fn fields(text: &str) -> Result<BTreeMap<String, String>> {
+pub(crate) fn valid_key(k: &str) -> bool {
+    !k.is_empty()
+        && k.len() <= 64
+        && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
+}
+pub(crate) fn fields(text: &str) -> Result<BTreeMap<String, String>> {
     if text.len() > 8192 {
         return Err(Invalid("fields exceed 8 KiB"));
     }
     let map = patch::unique_map(text)?;
-    if map.keys().any(|k| {
-        k.is_empty()
-            || k.len() > 64
-            || !k
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
-    }) {
+    if map.keys().any(|k| !valid_key(k)) {
         return Err(Invalid("invalid field key"));
     }
     Ok(map)

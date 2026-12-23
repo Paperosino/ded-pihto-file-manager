@@ -486,6 +486,15 @@ pub(crate) mod qobject {
         fn tree_expanded_paths_json(self: &FolderModel) -> QString;
         /// The folder's remembered column widths, JSON, for the header (REQ-VIEW-031).
         #[qinvokable]
+        #[cxx_name = "propertyColumn"]
+        fn property_column(self: &FolderModel) -> QString;
+        #[qinvokable]
+        #[cxx_name = "rememberProperty"]
+        fn remember_property(self: &FolderModel, id: &QString) -> bool;
+        #[qinvokable]
+        #[cxx_name = "propertyClass"]
+        fn property_class(self: &FolderModel, id: &QString) -> i32;
+        #[qinvokable]
         #[cxx_name = "detailColumns"]
         fn detail_columns(self: &FolderModel) -> i32;
         #[qinvokable]

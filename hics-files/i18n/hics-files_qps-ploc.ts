@@ -1021,6 +1021,58 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé áĉţíóńš····</translation>
         </message>
         <message>
+            <source>Tags</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáĝš·</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕáţíńĝ··</translation>
+        </message>
+        <message>
+            <source>XDG rating</source>
+            <translation>Ĥíĉš Fíĺéš: ẊĐĜ ŕáţíńĝ···</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómméńţ··</translation>
+        </message>
+        <message>
+            <source>XDG comment</source>
+            <translation>Ĥíĉš Fíĺéš: ẊĐĜ ĉómméńţ···</translation>
+        </message>
+        <message>
+            <source>Color</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺóŕ·</translation>
+        </message>
+        <message>
+            <source>Open count</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń ĉóúńţ···</translation>
+        </message>
+        <message>
+            <source>Resolution</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšóĺúţíóń···</translation>
+        </message>
+        <message>
+            <source>User ID</source>
+            <translation>Ĥíĉš Fíĺéš: Úšéŕ ÍĐ··</translation>
+        </message>
+        <message>
+            <source>Group ID</source>
+            <translation>Ĥíĉš Fíĺéš: Ĝŕóúṕ ÍĐ··</translation>
+        </message>
+        <message>
+            <source>Mode</source>
+            <translation>Ĥíĉš Fíĺéš: Móđé·</translation>
+        </message>
+        <message>
+            <source>Inode</source>
+            <translation>Ĥíĉš Fíĺéš: Íńóđé·</translation>
+        </message>
+        <message>
+            <source>Hard links</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥáŕđ ĺíńķš···</translation>
+        </message>
+        <message>
             <source>Paste as</source>
             <translation>Ĥíĉš Fíĺéš: Ṕášţé áš··</translation>
         </message>
@@ -1840,6 +1892,10 @@
         <message>
             <source>Show hidden files</source>
             <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĥíđđéń ƒíĺéš·····</translation>
+        </message>
+        <message>
+            <source>Property column…</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţý ĉóĺúmń…·····</translation>
         </message>
         <message>
             <source>Preview cached thumbnails on hover</source>
@@ -7495,6 +7551,57 @@ Details: %2</source>
         <message>
             <source>Saving…</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽíńĝ…··</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>PropertyColumnDialog</name>
+        <message>
+            <source>Property column</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţý ĉóĺúmń·····</translation>
+        </message>
+        <message>
+            <source>Choose an extra column for this folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áń éẋţŕá ĉóĺúmń ƒóŕ ţĥíš ƒóĺđéŕ.·············</translation>
+        </message>
+        <message>
+            <source>Custom field</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉúšţóm ƒíéĺđ····</translation>
+        </message>
+        <message>
+            <source>Extended attribute</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋţéńđéđ áţţŕíƀúţé······</translation>
+        </message>
+        <message>
+            <source>Hide column</source>
+            <translation>Ĥíĉš Fíĺéš: Ĥíđé ĉóĺúmń···</translation>
+        </message>
+        <message>
+            <source>Field key, e.g. year</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíéĺđ ķéý, é.ĝ. ýéáŕ·······</translation>
+        </message>
+        <message>
+            <source>Name after user., e.g. project</source>
+            <translation>Ĥíĉš Fíĺéš: Ńámé áƒţéŕ úšéŕ., é.ĝ. ṕŕóĵéĉţ··········</translation>
+        </message>
+        <message>
+            <source>Reopen the list and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéóṕéń ţĥé ĺíšţ áńđ ţŕý áĝáíń.··········</translation>
+        </message>
+        <message>
+            <source>PNG and GIF headers only.</source>
+            <translation>Ĥíĉš Fíĺéš: ṔŃĜ áńđ ĜÍƑ ĥéáđéŕš óńĺý.········</translation>
+        </message>
+        <message>
+            <source>Invalid property name.</source>
+            <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ṕŕóṕéŕţý ńámé.·······</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
         <message>
             <source>Apply</source>

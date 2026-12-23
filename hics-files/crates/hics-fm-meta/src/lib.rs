@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod cache;
 mod codec;
+pub mod columns;
 mod file;
 pub mod opened;
 pub mod own;

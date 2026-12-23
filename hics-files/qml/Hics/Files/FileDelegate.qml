@@ -123,6 +123,21 @@ Rectangle {
         // own, and `-1` from the model means "not reported", so both show a dash rather
         // than a misleading zero.
         Label {
+            id: propertySlot
+            objectName: "detailproperty"
+            width: row.controller.propertyWidth
+            visible: width > 0
+            x: parent.rtl ? nameColumn.x - parent.gap - width : nameColumn.x + nameColumn.width + parent.gap
+            anchors.verticalCenter: parent.verticalCenter
+            font.family: Theme.fontFamily
+            horizontalAlignment: row.controller.propertyNumeric ? Text.AlignRight : (parent.rtl ? Text.AlignRight : Text.AlignLeft)
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: Theme.mOnSurfaceVariant
+            Accessible.ignored: true
+            text: detailsLoader.item?.propertyValue || "…"
+        }
+        Label {
             id: sizeCell
             objectName: "fileSize"
             // REQ-A11Y-012: the size is repeated in the row description; the column itself
@@ -131,7 +146,8 @@ Rectangle {
             text: Format.dataSizeText(row.controller.activeDirectoryModel.sortField === 3 ? row.allocatedBytes : row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
             anchors.verticalCenter: parent.verticalCenter
-            x: parent.rtl ? nameColumn.x - parent.gap - width : nameColumn.x + nameColumn.width + parent.gap
+            readonly property Item preceding: propertySlot.visible ? propertySlot : nameColumn
+            x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width + parent.gap
             width: row.controller.sizeColumnWidth
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
@@ -194,18 +210,18 @@ Rectangle {
             id: detailsLoader
             asynchronous: true
             readonly property var viewport: row.ListView.view
-            active: !row.controller.icons && (row.controller.showOwners || row.controller.showTargets)
+            active: !row.controller.icons && (row.controller.showOwners || row.controller.showTargets || row.controller.propertyWidth > 0)
                 && !!viewport && row.visible && row.y + row.height > viewport.contentY
                 && row.y < viewport.contentY + viewport.height
             sourceComponent: Component {
                 DetailColumns {
                     id: details
                     readonly property string requestKey: JSON.stringify([row.entryUri, row.kindId,
-                        row.controller.showOwners, row.controller.showTargets, row.controller.detailRevision])
+                        row.controller.showOwners, row.controller.showTargets, row.controller.propertyId, row.controller.detailRevision])
                     onRequestKeyChanged: Qt.callLater(request)
                     function request() {
                         loadDetails(row.entryUri, row.controller.showOwners,
-                            row.controller.showTargets && row.kindId === "symlink")
+                            row.controller.showTargets && row.kindId === "symlink", row.controller.propertyId)
                     }
                     Component.onCompleted: Qt.callLater(request)
                 }
@@ -381,6 +397,8 @@ Rectangle {
         if (!isDirectory && kindId !== "directory" && sizeText.length) parts.push(sizeText)
         //: %1 is a localized modification date.
         if (modifiedAvailable) parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)))
+        if (propertySlot.visible && detailsLoader.item?.propertyValue)
+            parts.push(controller.propertyHeading + " " + propertySlot.text)
         if (ownerSlot.visible && detailsLoader.item?.owner)
             //: %1 is the file owner from the optional owner column.
             parts.push(qsTr("Owner: %1").arg(detailsLoader.item.owner))
