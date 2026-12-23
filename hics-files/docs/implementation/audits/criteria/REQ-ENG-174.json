@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-174",
+  "spec": "| REQ-ENG-174 | Версии всех инструментов MUST быть зафиксированы (toolchain-файл, `Justfile`, образ CI); «поставь последнюю» — не инструкция. | MUST | воспроизводимость гейтов | `scripts/check-tools.sh` |",
+  "build": "8e3a61bb45c27528fb0b655432cd1ce3c5d33528",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CI_AND_VISUAL_GUIDE.md.",
+  "criteria": [
+    {
+      "condition": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
+      "expected": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
+      "observed": "На ff82aa53 из git archive выполнены check --all-targets и 380 тестов. Подставленное падение test остановило следующий SHA.",
+      "route": "script:ci-reports",
+      "check": "script:ci-reports",
+      "probes": [
+        "script:ci-reports"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Версии всех инструментов MUST быть зафиксированы (toolchain-файл, `Justfile`, образ CI); «поставь последнюю» — не инструкция.",
+      "verdict": "NOT RUN",
+      "reason": "Не зафиксированы все инструменты и образы CI."
+    }
+  ]
+}

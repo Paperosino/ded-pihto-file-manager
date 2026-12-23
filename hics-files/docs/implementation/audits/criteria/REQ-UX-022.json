@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-UX-022",
+  "spec": "| REQ-UX-022 | Сборка MUST воспроизводиться: зафиксированный `Cargo.lock`, `--locked`, воспроизводимые артефакты. | MUST |",
+  "build": "8e3a61bb45c27528fb0b655432cd1ce3c5d33528",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CI_AND_VISUAL_GUIDE.md.",
+  "criteria": [
+    {
+      "condition": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
+      "expected": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
+      "observed": "На ff82aa53 из git archive выполнены check --all-targets и 380 тестов. Подставленное падение test остановило следующий SHA.",
+      "route": "script:ci-reports",
+      "check": "script:ci-reports",
+      "probes": [
+        "script:ci-reports"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Сборка MUST воспроизводиться: зафиксированный `Cargo.lock`, `--locked`, воспроизводимые артефакты.",
+      "verdict": "NOT RUN",
+      "reason": "Не доказано побайтовое совпадение независимых сборок."
+    }
+  ]
+}

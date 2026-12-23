@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-131",
+  "spec": "| REQ-TEST-131 | Все job'ы MUST публиковать JUnit-отчёт; отсутствие отчёта — дефект job'а. | MUST |",
+  "build": "8e3a61bb45c27528fb0b655432cd1ce3c5d33528",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CI_AND_VISUAL_GUIDE.md.",
+  "criteria": [
+    {
+      "condition": "Все исполняемые задания формируют отчёт и вызывают публикацию JUnit даже после ошибки.",
+      "expected": "Все исполняемые задания формируют отчёт и вызывают публикацию JUnit даже после ошибки.",
+      "observed": "17 workflow, 32 задания и две ссылки на проверенные workflow. Выполнены 96 сценариев с разбором XML. Неизвестный статус отклонён. Проверена обязательная загрузка actions/upload-artifact с if-no-files-found error. Удалённый запуск не проводился.",
+      "route": "script:ci-reports",
+      "check": "script:ci-reports",
+      "probes": [
+        "script:ci-reports"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

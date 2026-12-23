@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-010",
+  "spec": "| REQ-TEST-010 | Суммарное время PR-пайплайна MUST NOT превышать 25 мин при кэше, из них гейты кода (без `perf`) — 22 мин; превышение — дефект пайплайна. | MUST |",
+  "build": "8e3a61bb45c27528fb0b655432cd1ce3c5d33528",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CI_AND_VISUAL_GUIDE.md.",
+  "criteria": [
+    {
+      "condition": "У каждого исполняемого задания положительный timeout-minutes.",
+      "expected": "У каждого исполняемого задания положительный timeout-minutes.",
+      "observed": "Проверены 32 задания, включая trusted-ref. Подмена на 0 отвергнута.",
+      "route": "script:ci-reports",
+      "check": "script:ci-reports",
+      "probes": [
+        "script:ci-reports"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Время отдельных PR-этапов scan, revisions и budgets ограничено 22 минутами.",
+      "expected": "Время отдельных PR-этапов scan, revisions и budgets ограничено 22 минутами.",
+      "observed": "Таймаут scan снижен с 45 минут, два новых задания независимы.",
+      "route": "script:ci-reports",
+      "check": "script:ci-reports",
+      "probes": [
+        "script:ci-reports"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Суммарное время PR-пайплайна MUST NOT превышать 25 мин при кэше, из них гейты кода (без `perf`) — 22 мин; превышение — дефект пайплайна.",
+      "verdict": "NOT RUN",
+      "reason": "Не измерено полное время критического пути PR с тёплым кэшем."
+    }
+  ]
+}

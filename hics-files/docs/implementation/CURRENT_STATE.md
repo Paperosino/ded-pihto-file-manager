@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[JUnit и проверки PR](CI_AND_VISUAL_GUIDE.md), [журнал](sessions/20261223T211026Z.md). TEST-131 принят по локальной проверке конфигурации и XML, TEST-133 проверен заново. Доставка в GitHub Actions ещё не наблюдалась. 1695 met / 87 partial / 96 unassessed.
+
 [Защита редактора ZIP и TAR](ARCHIVE_OPERATIONS.md), [журнал](sessions/20261223T205505Z.md). Проверены два этапа замены, конфликт имени и повторы открытия. Реальная установка флагов запрещена стендом. 1694 met / 80 partial / 104 unassessed.
 
 [Приватная диагностика](PRIVATE_DIAGNOSTICS.md), [журнал](sessions/20261223T202918Z.md). SEC-140 принят по локальным сценариям и контролю явного WebDAV. Просмотр отчётов CLI без создания профиля. 1694 met / 79 partial / 105 unassessed.

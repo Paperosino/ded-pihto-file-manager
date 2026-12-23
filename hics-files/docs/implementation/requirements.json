@@ -5680,14 +5680,19 @@
         "scripts/supply_policy.py — Проверка каждой ревизии в поступившей истории",
         "../.github/workflows/files-supply.yml",
         "docs/implementation/SUPPLY_CHAIN.md",
-        "scripts/commit_suite.py"
+        "scripts/commit_suite.py",
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py"
       ],
       "verification_evidence": [
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
-        "docs/implementation/audits/criteria/REQ-ENG-122.json"
+        "docs/implementation/audits/criteria/REQ-ENG-122.json",
+        "script:ci-reports"
       ],
-      "remaining": "Архив e8058128 проходит, но при обновлении serde_json в 013676c8 существовал сбой сохранения неизвестных полей. Исправление следует отдельным коммитом. Проверку всего ряда до слияния не подтверждаем."
+      "remaining": "Все ревизии PR проходят через проверку ядра. Нет доказательства для всего workspace до слияния и исторически сломанного 013676c8."
     },
     {
       "id": "REQ-ENG-123",
@@ -6159,9 +6164,21 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1186,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py",
+        "scripts/pr_budgets.py",
+        "scripts/perf_gate.py",
+        "scripts/commit_suite.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-152.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Для major-обновлений не доказан полный набор бюджетов и откат при нарушении."
     },
     {
       "id": "REQ-ENG-153",
@@ -6482,9 +6499,20 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1298,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py",
+        "scripts/commit_suite.py",
+        "rust-toolchain.toml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-174.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Не зафиксированы все инструменты и образы CI."
     },
     {
       "id": "REQ-ENG-175",
@@ -17409,9 +17437,20 @@
       "source": "docs/spec/19-performance.md",
       "line": 234,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py",
+        "scripts/pr_budgets.py",
+        "scripts/perf_gate.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-001.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Нет полного соответствия бюджетов главы 19 и бенчмарков."
     },
     {
       "id": "REQ-PERF-002",
@@ -17888,9 +17927,20 @@
       "source": "docs/spec/25-roadmap.md",
       "line": 239,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py",
+        "scripts/pr_budgets.py",
+        "scripts/perf_gate.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PLAN-003.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Не запущены остальные бюджеты главы 19 на каждом PR."
     },
     {
       "id": "REQ-PLAN-004",
@@ -25033,9 +25083,18 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 141,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-010.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Не измерено полное время критического пути PR с тёплым кэшем."
     },
     {
       "id": "REQ-TEST-020",
@@ -26204,9 +26263,18 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1470,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-131.json",
+        "script:ci-reports",
+        "docs/implementation/acceptance/REQ-TEST-131.json"
+      ]
     },
     {
       "id": "REQ-TEST-132",
@@ -26230,10 +26298,15 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "All jobs in .github/workflows have explicit timeout-minutes including the 22-minute disk-matrix job."
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py"
       ],
       "verification_evidence": [
-        "Parsed all five workflow YAML files with yaml-cpp. Each of eight jobs has a positive timeout, 22 to 90 minutes."
+        "docs/implementation/audits/criteria/REQ-TEST-133.json",
+        "script:ci-reports",
+        "docs/implementation/acceptance/REQ-TEST-133.json"
       ]
     },
     {
@@ -26248,14 +26321,19 @@
         "qa/archive-extract/legacy.sh",
         "qa/archive-extract/probe.cpp",
         "ci/check_artifacts.py",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
         "script:archive-legacy",
-        "script:privacy"
+        "script:privacy",
+        "script:ci-reports"
       ],
-      "remaining": "Требуются проверки остальных журналов, пикселей и содержимого упакованных данных."
+      "remaining": "Проверить остальные артефакты, журналы и пиксели."
     },
     {
       "id": "REQ-TEST-135",
@@ -26351,9 +26429,20 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1508,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py",
+        "scripts/quality_health.py",
+        "scripts/review_policy.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-144.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Разбор однострочных ожиданий не доказывает устранение каждой гонки."
     },
     {
       "id": "REQ-TEST-150",
@@ -29668,9 +29757,20 @@
       "source": "docs/spec/00-vision.md",
       "line": 200,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/ci_reports.py",
+        "scripts/test-ci-reports.py",
+        "scripts/acceptance_contract.py",
+        "scripts/test-acceptance.py",
+        "scripts/commit_suite.py",
+        "Cargo.lock"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-022.json",
+        "script:ci-reports"
+      ],
+      "remaining": "Не доказано побайтовое совпадение независимых сборок."
     },
     {
       "id": "REQ-UX-023",
