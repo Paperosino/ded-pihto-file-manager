@@ -130,11 +130,17 @@ Dialog {
             resumeSourceIndex = conflicts[pairIndex]
         if (!job.busy) job.inspectConflicts(visible ? sourcesJson : "", path.text, canBrowse && report.phase === 0)
     }
+    // Submission updates report.hardlinks, which is an input of conflicts.
+    // Recheck the live scan after the binding has settled and after cancellation.
+    function submitScannedDrop() {
+        if (visible && waitingForScan && !job.busy && conflicts !== null && !conflicts.length)
+            submit()
+    }
     onConflictsChanged: {
         if (movePending && visible && conflicts) startButton.forceActiveFocus()
         if (visible && waitingForScan && conflicts !== null) {
+            if (!conflicts.length) { Qt.callLater(submitScannedDrop); return }
             waitingForScan = false
-            if (!conflicts.length) { submit(); return }
             startButton.forceActiveFocus()
         }
         if (!conflicts || resumeSourceIndex < 0) return
