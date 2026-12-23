@@ -11,7 +11,10 @@ pub(super) async fn list_tree_children(
     options.persistent_identity = true;
     options.allow_missing_metadata = true;
     options.stat_sync = StatSync::Refresh;
-    let mut stream = LocalBackend.list(uri, options, context.child())?;
+    let mounted = hics_fm_vfs::mounts::listing_kind(uri).await.is_some();
+    let mut stream = crate::network_runtime::listing(mounted, || {
+        LocalBackend.list(uri, options, context.child())
+    })?;
     let result = async {
         let mut rows = Vec::new();
         let mut bytes_used = 0_usize;
@@ -181,7 +184,9 @@ async fn collect_once(
     let mut stream = if uri.is_archive() {
         hics_fm_backend_archive::ArchiveBackend::default().list(uri, options, context.child())?
     } else {
-        LocalBackend.list(uri, options, context.child())?
+        crate::network_runtime::listing(mounted, || {
+            LocalBackend.list(uri, options, context.child())
+        })?
     };
     let mut entries = Vec::new();
     let mut complete = false;

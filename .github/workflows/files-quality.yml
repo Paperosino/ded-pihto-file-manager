@@ -36,6 +36,7 @@ jobs:
           python3 -B scripts/runtime_contracts.py
           flock -w 1800 /var/tmp/dpfm/qa.lock cargo build --locked --offline -p hics-fm-app
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/model_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/model"
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/network_pressure.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/pressure"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/directory_bench.py
           python3 -B scripts/display_contracts.py
           python3 -B scripts/display_contracts.py --layer

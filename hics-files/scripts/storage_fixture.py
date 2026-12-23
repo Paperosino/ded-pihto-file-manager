@@ -71,6 +71,9 @@ class Manager(dbus.service.Object):
 
 
 def run_storage(env, binary, case):
+    pressure = os.environ.get("HICS_FM_TEST_NETWORK_PRESSURE") == "1"
+    if pressure:
+        env.update(HICS_FM_TEST_NETWORK_PRESSURE="1", HICS_FM_POOL_BLOCKING="8")
     if os.environ.get("HICS_TEST_NO_SFTP") == "1":
         env["HICS_TEST_NO_SFTP"] = "1"
     else:
@@ -121,6 +124,12 @@ def run_storage(env, binary, case):
             fixture_check(status, '==', 0)
             fixture_check(app.returncode, '==', 0)
             fixture_check(b'PASS: private storage lifecycle' in data, invariant='storage lifecycle')
+            if pressure:
+                fixture_check(b'PASS cancelled queued server connection' in data,
+                              invariant='cancel a queued server request using the toolbar')
+                fixture_check(b'PASS network saturation: 8 reads, queued sentinel, 2 connection permits, drained' in data,
+                              invariant='UDisks completed with network workers blocked')
+                print('PASS storage under network saturation')
             fixture_check(manager.volume.calls, '==', ['denied', 'mount', 'unmount', 'unmount', 'eject'])
         finally:
             daemon.terminate()

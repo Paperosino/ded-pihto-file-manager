@@ -90,7 +90,11 @@ use cxx_qt_lib::QString;
 use hics_fm_storage::StorageError;
 use std::{pin::Pin, time::Duration};
 use tokio_util::sync::CancellationToken;
-static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+// A timed-out connection retains its permit until the worker returns.
+// Neither discovery nor device control may queue behind that permit.
+static DEVICES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+static DISCOVERY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+pub(crate) static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 #[derive(Default)]
 pub struct StorageModelRust {
     busy: bool,
@@ -320,6 +324,7 @@ impl qobject::StorageModel {
             return;
         }
         let Some(runtime) = crate::runtime_handle() else { return };
+        let runtime = crate::network_runtime::handle().unwrap_or(runtime);
         if matches!(task, Task::Transfer(..) | Task::Visit(_) | Task::PickerStep(_))
             && self.rust().browser.is_none()
         {
@@ -660,6 +665,17 @@ impl qobject::StorageModel {
         self.as_mut().set_notice(QString::default());
         let action = action.to_string();
         let input = input.to_string();
+        let remote = matches!(action.as_str(), "connect" | "gvfsOpen")
+            || (action == "open"
+                && serde_json::from_str::<serde_json::Value>(&input)
+                    .is_ok_and(|r| r["network"] == true || r["mtp"] == true || r["fuse"] == true));
+        let (runtime, slots) = if remote {
+            (crate::network_runtime::handle().unwrap_or(runtime), &SLOTS)
+        } else if action == "list" {
+            (runtime, &DISCOVERY)
+        } else {
+            (runtime, &DEVICES)
+        };
         let token = CancellationToken::new();
         self.as_mut().rust_mut().token = token.clone();
         self.as_mut().set_holders(QString::default());
@@ -681,7 +697,7 @@ impl qobject::StorageModel {
                 #[cfg(feature="gvfs")]
                 if action=="gvfsOpen" {return gvfs::open(&input).await}
                 let interactive=(action=="connect").then_some(tx);
-                hics_fm_storage::request_interactive(action,input,work,&SLOTS,interactive).await
+                hics_fm_storage::request_interactive(action,input,work,slots,interactive).await
             };
             let diagnosed=hics_fm_storage::protocol::diagnosed(operation);
             tokio::pin!(diagnosed);

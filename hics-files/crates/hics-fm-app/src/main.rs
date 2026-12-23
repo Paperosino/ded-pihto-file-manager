@@ -150,13 +150,30 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         None
     };
+    let profile = hics_fm_qt::QtProfile::from_environment()?;
+    let network = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(1)
+        .thread_name("hics-network")
+        .max_blocking_threads(hics_fm_qt::blocking_limit())
+        .enable_all()
+        .build()?;
+    let binding = hics_fm_qt::bind_network(&network)?;
+    #[cfg(debug_assertions)]
+    let pressure = (smoke && std::env::var("HICS_FM_TEST_NETWORK_PRESSURE").as_deref() == Ok("1"))
+        .then(|| hics_fm_qt::NetworkPressure::start(&runtime))
+        .transpose()?;
     let mut remaining = shutdown::BUDGET;
     let result =
-        hics_fm_qt::with_profile(&runtime, &hics_fm_qt::QtProfile::from_environment()?, |host| {
-            run_session(host, &mut remaining)
-        });
+        hics_fm_qt::with_profile(&runtime, &profile, |host| run_session(host, &mut remaining));
     // The Qt binding is already gone, including on an early GUI error.
-    shutdown::finish(runtime, remaining);
+    #[cfg(debug_assertions)]
+    let outcome = pressure.map(|guard| guard.finish(&runtime)).transpose();
+    drop(binding);
+    let teardown = std::time::Instant::now();
+    shutdown::finish(network, remaining);
+    shutdown::finish(runtime, remaining.saturating_sub(teardown.elapsed()));
+    #[cfg(debug_assertions)]
+    outcome?;
     result.ok_or("Qt session active, different profile or wrong thread")?
 }
 

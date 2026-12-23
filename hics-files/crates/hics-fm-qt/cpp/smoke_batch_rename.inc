@@ -390,6 +390,13 @@ Item {
             return;
         }
         if (service->property("busy").toBool()) {
+            if (scenario=="storage" && p.stage==84 &&
+                qEnvironmentVariableIntValue("HICS_FM_TEST_NETWORK_PRESSURE")==1) {
+                // Both connection permits are held. Cancel the waiting request
+                // through the actual toolbar before operating the local device.
+                click(button("serverConnect"));
+                return;
+            }
             if (scenario=="sftp" && p.stage==5 && !sawEarlyRows) {
                 auto rows=QJsonDocument::fromJson(service->property("preliminary").toString().toUtf8()).object();
                 auto* list=root->findChild<QQuickItem*>("remoteList");
@@ -969,6 +976,13 @@ Item {
             }
             click(button("serverConnect"));return;
         }
+        case 85:
+            if (qEnvironmentVariableIntValue("HICS_FM_TEST_NETWORK_PRESSURE")!=1 ||
+                !error.isEmpty() || !popup->property("opened").toBool()) {
+                fail("cancel under network pressure"); return;
+            }
+            std::fprintf(stderr,"PASS cancelled queued server connection\n");
+            p.stage=20; click(button("openVolume-0")); return;
         case 84:
             if (error!="unsupported") {fail("SFTP missing system provider");return;}
             key(Qt::Key_Escape); p.stage=17; return;

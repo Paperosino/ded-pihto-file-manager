@@ -38,6 +38,12 @@ mod report_store;
 mod row;
 pub use row::byte_order;
 mod host_runtime;
+#[cfg(debug_assertions)]
+mod network_pressure;
+mod network_runtime;
+#[cfg(debug_assertions)]
+pub use network_pressure::NetworkPressure;
+pub use network_runtime::bind_network;
 mod qt_profile;
 pub mod search_text;
 mod storage;
