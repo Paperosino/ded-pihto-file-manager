@@ -151,14 +151,15 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn immutable_requires_both_support_and_attribute() {
-        let flag = libc::STATX_ATTR_IMMUTABLE as u64;
-        let uri = Uri::from_absolute_bytes(b"/example").expect("absolute fixture");
+    fn immutable_requires_both_support_and_attribute() -> Result<(), Box<dyn std::error::Error>> {
+        let flag = u64::try_from(libc::STATX_ATTR_IMMUTABLE)?;
+        let uri = Uri::from_absolute_bytes(b"/example")?;
         assert!(
             matches!(preflight(flag, flag, &uri), Err(VfsError::Immutable { .. })),
             "supported flag ignored"
         );
         assert!(preflight(flag, 0, &uri).is_ok(), "unsupported flag");
         assert!(preflight(0, flag, &uri).is_ok(), "clear flag");
+        Ok(())
     }
 }

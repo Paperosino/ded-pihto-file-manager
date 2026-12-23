@@ -35,7 +35,7 @@ fn guarded_publication() -> Result<()> {
                         count + 2,
                         "unexpected staging phase"
                     );
-                    let flag = flag as u64;
+                    let flag = u64::try_from(flag)?;
                     hics_fm_vfs::check_mutation_flags(
                         flag,
                         if count == fail { flag } else { 0 },
@@ -43,7 +43,8 @@ fn guarded_publication() -> Result<()> {
                     )?;
                     Ok(())
                 })
-                .expect_err("published protected archive");
+                .err()
+                .ok_or("published protected archive")?;
                 assert_eq!(
                     err.downcast_ref::<VfsError>().map(VfsError::code),
                     Some(code),
