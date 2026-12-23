@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-065",
+  "spec": "| REQ-OPS-065 | Восстановление из корзины MUST восстанавливать исходный путь, а при занятости — предлагать альтернативу, а не молча переименовывать. | MUST |",
+  "review": "Самопроверка §32. Сверка через интерфейс, независимый получатель D-Bus и проверку диска.",
+  "criteria": [
+    {
+      "condition": "Восстановить в исходный каталог",
+      "route": "Корзина → Восстановить",
+      "expected": "Исходный объект, удалена только своя запись",
+      "observed": "Сверены устройство и inode, содержимое, путь с зарезервированными символами, каталог с дочерним файлом.",
+      "check": "script:restore-notice",
+      "verdict": "PASS",
+      "probes": [
+        "script:restore-notice",
+        "gui:TRASH",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
+        "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations"
+      ]
+    },
+    {
+      "condition": "Разрешить конфликт без замены",
+      "route": "Занятое имя → альтернатива или Escape",
+      "expected": "Прежний объект не изменён",
+      "observed": "Заняты один и два варианта, выбран следующий свободный. При отмене пара сохранена.",
+      "check": "script:restore-notice",
+      "verdict": "PASS",
+      "probes": [
+        "script:restore-notice",
+        "gui:TRASH",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
+        "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations"
+      ]
+    },
+    {
+      "condition": "Переход из уведомления о восстановлении",
+      "route": "Восстановить → Открыть папку",
+      "expected": "Только подтверждённая операция, без чужого Undo",
+      "observed": "Проверены открытая и закрытая панель, чужой диалог, истечение срока, отказ и повтор команды.",
+      "check": "script:restore-notice",
+      "verdict": "PASS",
+      "probes": [
+        "script:restore-notice",
+        "gui:TRASH",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
+        "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations"
+      ]
+    }
+  ],
+  "build": "c8a85e623012912e612c9624027cb8616e940480"
+}

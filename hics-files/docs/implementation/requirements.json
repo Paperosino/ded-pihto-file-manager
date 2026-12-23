@@ -7722,7 +7722,9 @@
         "crates/hics-fm-qt/src/paste_job.rs",
         "crates/hics-fm-ops/src/engine/group_move.rs",
         "crates/hics-fm-qt/cpp/desktop_progress.cpp",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "crates/hics-fm-qt/src/trash_model.rs",
+        "qml/Hics/Files/TrashPanel.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-081.json",
@@ -7731,7 +7733,9 @@
         "gui:MOVE",
         "script:completion",
         "scripts/test-desktop-progress.py",
-        "script:desktop-progress"
+        "script:desktop-progress",
+        "script:restore-notice",
+        "gui:TRASH"
       ],
       "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Нет полной приёмки остальных операций, включая восстановление из корзины и частичную распаковку."
     },
@@ -15324,12 +15328,22 @@
         "[Historical] qml/Hics/Files/TrashPanel.qml: conflictDialog → restoreWithAlternative, ordinary restore original path",
         "[Historical] crates/hics-fm-qt/src/trash_model.rs pendingKey validation",
         "[Historical] crates/hics-fm-backend-local/src/trash.rs restore",
-        "[Historical] [audit] Trash restore called the backend with three arguments against a two-parameter signature and read index/key fields that the model does not emit; every restore failed with a TypeError. Fixed to pass the trash file name; the panel path is still not covered by a GUI probe, so the status stays partial until one presses Restore."
+        "[Historical] [audit] Trash restore called the backend with three arguments against a two-parameter signature and read index/key fields that the model does not emit; every restore failed with a TypeError. Fixed to pass the trash file name; the panel path is still not covered by a GUI probe, so the status stays partial until one presses Restore.",
+        "crates/hics-fm-qt/src/trash_model.rs",
+        "qml/Hics/Files/TrashPanel.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
         "RESTORE clicks the actual row, waits for the conflict dialog and checks both file contents and removal of the matching trash record. Rust tests cover raw bytes, symlinks and 100 occupied candidates. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
         "[Historical] crates/hics-fm-backend-local/tests/trash_panel.rs::panel_refuses_silent_rename_on_occupied_original",
-        "[Historical] crates/hics-fm-backend-local/tests/trash_no_clobber.rs"
+        "[Historical] crates/hics-fm-backend-local/tests/trash_no_clobber.rs",
+        "docs/implementation/audits/criteria/REQ-OPS-065.json",
+        "script:restore-notice",
+        "gui:TRASH",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
+        "rust:hics-fm-backend-local:restore_removes_only_its_own_trashinfo_after_a_swap",
+        "rust:hics-fm-backend-local:private_home_relative_entry_lists_rereads_and_restores",
+        "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations"
       ],
       "previous_evidence": {
         "status": "met",
@@ -15636,17 +15650,20 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 477,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
-        "CopyJob gates intermediate Qt submissions with one monotonic 100 ms clock across phases and at most one outstanding update. Terminal delivery bypasses throttling.",
+        "crates/hics-fm-qt/src/copy_job.rs — не более одного ожидающего снимка, период 90 мс.",
         "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
         "[Historical] 2026-11-27: Copy To threads a bounded CopyProgress latest snapshot through OpContext children/shared engine to native chunks; pinned source size, logical coverage and nonterminal finalizing stage. Batch awaits the same operation future while sampling every 100 ms with Skip/coalesced Qt delivery. Exact decimal strings in QML; see COPY_PROGRESS.md."
       ],
       "verification_evidence": [
         "phase_changes_and_late_ticks_do_not_burst tests adjacent and delayed ticks. Active transfer test and COPY_LONG exercise live updates. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
         "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-        "[Historical] 150 workspace tests PASS: unknown/empty/u64::MAX monotonic/clamped attempt state, real dense+sparse data complete before publication followed by cancellation/no target, controlled data/finalizing notifications before actual copy Commit with >=100 ms spacing and durable result. This is not a global all-operation rate/latency acceptance claim."
-      ]
+        "[Historical] 150 workspace tests PASS: unknown/empty/u64::MAX monotonic/clamped attempt state, real dense+sparse data complete before publication followed by cancellation/no target, controlled data/finalizing notifications before actual copy Commit with >=100 ms spacing and durable result. This is not a global all-operation rate/latency acceptance claim.",
+        "docs/implementation/audits/criteria/REQ-OPS-120.json",
+        "script:desktop-progress"
+      ],
+      "remaining": "Согласовать ограничение 10 Гц с OPS-133. У CopyJob таймер 90 мс, при фоновой навигации зарегистрировано 61 и 69 сигналов за 5356 и 6041 мс."
     },
     {
       "id": "REQ-OPS-121",
@@ -15783,9 +15800,11 @@
         "copy_job tests paused/cancelled ETA, late rows, partial sparse files, aggregate page and report reopen; HICS_FM_SMOKE_COPY_JOB and COPY progress fixtures pass.",
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
         "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
-        "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
         "Real 512-file clean transfer: 52 updates, max_gap=96 ms, artifact /var/tmp/dpfm/progress90-084717.",
-        "Background navigation 380 ms (/var/tmp/dpfm/progress90-nav2-085250) and the 90 ms timer are documented in the matrix and KNOWN_ISSUES; user accepted the normative interpretation."
+        "Background navigation 380 ms (/var/tmp/dpfm/progress90-nav2-085250) and the 90 ms timer are documented in the matrix and KNOWN_ISSUES; user accepted the normative interpretation.",
+        "script:progress",
+        "gui:COPY",
+        "script:desktop-progress"
       ]
     },
     {
