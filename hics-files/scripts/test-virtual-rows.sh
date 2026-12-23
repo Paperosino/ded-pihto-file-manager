@@ -2,7 +2,11 @@
 set -euo pipefail
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
-env -i HOME="$scratch" TMPDIR="$scratch" PATH="$PATH" XDG_RUNTIME_DIR="$scratch" GIO_USE_VFS=local LANG=C.UTF-8 dbus-run-session -- bash -ec '
+evidence=${2:-$(mktemp -d)}
+evidence=$(realpath -m "$evidence")
+mkdir -p -m 700 "$evidence"
+echo "AT-SPI failure directory: $evidence"
+env -i HICS_AT_FAILURES="$evidence" HICS_AT_INJECT="${HICS_AT_INJECT:-}" HOME="$scratch" TMPDIR="$scratch" PATH="$PATH" XDG_RUNTIME_DIR="$scratch" GIO_USE_VFS=local LANG=C.UTF-8 dbus-run-session -- bash -ec '
     /usr/lib/at-spi2-registryd &
     registry=$!
     trap "kill $registry 2>/dev/null || true" EXIT
@@ -12,7 +16,10 @@ env -i HOME="$scratch" TMPDIR="$scratch" PATH="$PATH" XDG_RUNTIME_DIR="$scratch"
 export HICS_AT_APP="$1" HICS_AT_TRACE="$scratch/trace"
 cat > "$scratch/trace-app" <<'SH'
 #!/usr/bin/env bash
-exec strace -f -qq -s 300 -o "$HICS_AT_TRACE" -e trace=write,statx "$HICS_AT_APP" "$@"
+status=0
+strace -f -qq -s 300 -o "$HICS_AT_TRACE" -e trace=write,statx "$HICS_AT_APP" "$@" 2>"$HICS_AT_TRACE.stderr" || status=$?
+cat "$HICS_AT_TRACE.stderr" >&2
+exit "$status"
 SH
 chmod 700 "$scratch/trace-app"
 HICS_FM_DISABLE_IO_URING=1 HICS_FM_TEST_LIST_BATCHES=1 QT_ACCESSIBILITY=1 \
@@ -24,12 +31,14 @@ import sys
 trace = Path(sys.argv[1]).read_text(errors='replace')
 # PR_SET_DUMPABLE=0 hides buffers from strace. Correlate ordered stderr
 # records with the write lengths and require a positive metadata control.
-log = Path(sys.argv[1]).with_name("batch-log").read_text()
-records = [s for s in log.splitlines() if s.startswith(("FIRST_WINDOW_SWAP","AT_RANGE ","LIST_BATCH "))]
+log = Path(sys.argv[1]+".stderr").read_bytes()
+records = log.splitlines(keepends=True)
 writes = list(re.finditer(r'\bwrite\(2, .*?, ([0-9]+)(?:\)| <unfinished)', trace))
-if not records or records[0]!='FIRST_WINDOW_SWAP' or [int(m[1]) for m in writes]!=[len(s)+1 for s in records]:
-    raise SystemExit(f"cannot correlate first frame and application writes: {records} vs {[m[1] for m in writes]}")
-before, after = trace[:writes[0].start()],trace[writes[0].end():]
+if records.count(b"FIRST_WINDOW_SWAP\n") != 1 or [int(m[1]) for m in writes] != list(map(len,records)):
+    raise SystemExit("cannot correlate first frame and application writes")
+swap = writes[records.index(b"FIRST_WINDOW_SWAP\n")]
+before, after = trace[:swap.start()],trace[swap.end():]
+log = log.decode()
 stat = r'statx\(\d+, [^,]+, AT_STATX_(?:FORCE|DONT)_SYNC\|AT_SYMLINK_NOFOLLOW\|AT_NO_AUTOMOUNT, STATX_ALL\|STATX_MNT_ID_UNIQUE'
 early = len(re.findall(stat,before))
 late = len(re.findall(stat,after))
@@ -42,3 +51,5 @@ if ranges != [('0','1023','1024'),('1024','2047','2048'),('2048','2304','2305')]
     raise SystemExit(f"unexpected accessible insertion ranges: {ranges}")
 print("PASS virtual insertion ranges")
 PY
+
+if [[ $# -lt 2 ]]; then rmdir "$evidence"; fi

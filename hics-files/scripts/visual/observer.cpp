@@ -1,5 +1,6 @@
 // Test-only Qt generic plugin. Loaded by the private smoke wrapper, never
 // shipped.
+#include <QAccessible>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEvent>
@@ -60,6 +61,26 @@ static void walk(QQuickItem *i, QRectF viewport, QRectF surface,
                     {"width", i->width()},
                     {"height", i->height()},
                     {"focus", i->hasActiveFocus()}};
+    if (qEnvironmentVariableIsSet("HICS_VISUAL_DIRECTION")) {
+      // Only fixed product identifiers. Never serialize filenames or accessible text.
+      static const QSet<QString> probes{
+          "headerNameSlot", "headerSizeSlot", "headerModifiedSlot",
+          "rowNameSlot", "fileSize", "fileModified", "placesButton",
+          "copyPause", "copyCancel", "copyBatchFill", "copyFileFill"};
+      const auto name = i->objectName();
+      if (probes.contains(name)) {
+        row.insert("probe", name);
+        if (name.endsWith("Fill") && i->parentItem())
+          row.insert("track", rect(i->parentItem()->mapRectToScene(
+              QRectF(0, 0, i->parentItem()->width(), i->parentItem()->height()))));
+        if (control) {
+          if (auto *a = QAccessible::queryAccessibleInterface(i)) {
+            row.insert("role", int(a->role()));
+            row.insert("named", !a->text(QAccessible::Name).trimmed().isEmpty());
+          }
+        }
+      }
+    }
     if (i->objectName() == "branchPath")
       row.insert("branchPath", true);
     if (i->objectName() == "copyPairDecision")

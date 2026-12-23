@@ -223,9 +223,15 @@ jobs:
           echo "VISUAL_RUN=$root/run" >> "$GITHUB_ENV"
           code=0
           python3 -B scripts/visual/run.py --locale "$LANG_CASE" --binary "$CARGO_TARGET_DIR/$profile/hics-fm-app" --output "$root/run" || code=$?
+          app="$CARGO_TARGET_DIR/$profile/hics-fm-app"
+          python3 -B scripts/visual/test_direction.py || code=$?
+          python3 -B scripts/visual/freshness.py "$root/run" "$app" "$LANG_CASE" --full || code=$?
+          python3 -B scripts/visual/direction.py "$app" "$root/run/direction" --locale "$LANG_CASE" || code=$?
           python3 -B scripts/visual/audit.py "$root/run" || code=$?
           python3 -B scripts/visual/product.py "$root/run" --previous "../.visual-history/$LANG_CASE" \
             --dest "$root/history" --revision "$(git rev-parse HEAD)" || code=$?
+          python3 -B scripts/visual/freshness.py "$root/run" "$app" "$LANG_CASE" --full --verify || code=$?
+          python3 -B scripts/visual/direction.py "$app" "$root/run/direction" --locale "$LANG_CASE" --verify || code=$?
           if [[ "$code" == 0 ]]; then
             mkdir -p ../.visual-history
             mv "../.visual-history/$LANG_CASE" "$root/previous" 2>/dev/null || test ! -e "../.visual-history/$LANG_CASE"
@@ -247,7 +253,7 @@ jobs:
         run: |
           shopt -s nullglob
           paths=()
-          for f in "$CHECK_ROOT"/{policy.json,review-request.json,against-approved,history.json,history-diff,candidate,catalog.json,index.html,audit.json,run.json} "$CHECK_ROOT"/*/frames/*.png; do
+          for f in "$CHECK_ROOT"/{policy.json,review-request.json,against-approved,history.json,history-diff,candidate,catalog.json,index.html,audit.json,run.json,direction,freshness.json} "$CHECK_ROOT"/*/frames/*.png; do
             if [[ -e "$f" || -L "$f" ]]; then paths+=("$f"); fi
           done
           bash ci/check-artifacts.sh "${paths[@]}"
@@ -265,6 +271,8 @@ jobs:
             ${{ env.VISUAL_RUN }}/catalog.json
             ${{ env.VISUAL_RUN }}/index.html
             ${{ env.VISUAL_RUN }}/audit.json
+            ${{ env.VISUAL_RUN }}/direction/**
+            ${{ env.VISUAL_RUN }}/freshness.json
             ${{ env.VISUAL_RUN }}/run.json
             ${{ env.VISUAL_RUN }}/*/frames/*.png
           retention-days: 7

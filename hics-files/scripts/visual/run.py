@@ -81,8 +81,9 @@ def main():
             worker = source.with_name(name)
             if worker.is_file():
                 workers.append(Path(shutil.copy2(worker, out)))
+    from direction import sources
     status = {}
-    manifest = dict(binary=digest, locale=args.locale, cases=status)
+    manifest = dict(binary=digest, locale=args.locale, cases=status, qml=sources())
     for name in args.cases:
         if shutil.disk_usage(out).free < 2 * 1024**3:
             raise SystemExit("insufficient free disk space")
@@ -175,6 +176,8 @@ def main():
     with app.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != digest:
             raise SystemExit("binary changed during capture")
+    if manifest["qml"] != sources():
+        raise SystemExit("QML changed during capture")
     app.unlink()
     cli.unlink(missing_ok=True)
     for worker in workers:

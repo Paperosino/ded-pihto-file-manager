@@ -1,5 +1,6 @@
 """Read the actual AT-SPI2 tree over a private bus and Wayland socket."""
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
+import json
 from pathlib import Path
 import os
 import subprocess
@@ -85,6 +86,44 @@ def activation(env, home, trace):
     print("PASS Wayland activation methods, forwarded CLI and tokenless request",flush=True)
 
 
+@contextmanager
+def on_failure(env, rtl, activation_case, trace):
+    try:
+        yield
+    except Exception as failure:
+        # Capture before ExitStack stops the isolated client and compositor.
+        path = Path(os.environ["HICS_AT_FAILURES"]) / ("activation" if activation_case else f"rows-{rtl}")
+        path.mkdir(mode=0o700)
+        if trace.exists() and not activation_case:
+            with trace.open("rb") as stream:
+                stream.seek(max(0, trace.stat().st_size-65536))
+                diagnostics = stream.read(65536)
+            header = f"AT-SPI rows rtl={rtl} {type(failure).__name__} stderr bytes={len(diagnostics)}\n"
+            (path/"app.log").write_bytes(header.encode()+diagnostics)
+        # Never publish WAYLAND_DEBUG packets or activation tokens.
+        if activation_case:
+            (path/"app.log").write_text("Protocol trace withheld. Activation check failed.\n")
+        nodes = []
+        def walk(node, depth):
+            if node is None or depth > 20 or len(nodes) >= 1024:
+                return
+            nodes.append(dict(depth=depth, role=node.get_role_name(),
+                              named=bool(node.get_name()), children=node.get_child_count()))
+            for i in range(min(256, node.get_child_count())):
+                walk(node.get_child_at_index(i), depth+1)
+        try:
+            walk(Atspi.get_desktop(0), 0)
+        except Exception as error:
+            nodes.append(dict(error=type(error).__name__))
+        (path/"atspi.json").write_text(json.dumps(nodes,indent=2))
+        try:
+            subprocess.run(["grim",str(path/"window.png")],timeout=5,check=True,
+                           env=dict(env,WAYLAND_DISPLAY=str(Path(env["XDG_RUNTIME_DIR"])/"wayland-0")))
+        except (OSError,subprocess.SubprocessError) as error:
+            print("capture unavailable",type(error).__name__,file=sys.stderr)
+        raise
+
+
 def run(root, rtl, check_activation=False):
     home = root/'home'
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
@@ -107,15 +146,18 @@ def run(root, rtl, check_activation=False):
         stack.callback(stop,lab)
         until(lambda: (root/'run/wayland-0').is_socket())
         trace = root/'protocol'
-        output = stack.enter_context(trace.open('wb')) if check_activation else None
+        output = stack.enter_context(trace.open('wb'))
         if check_activation:
             env["WAYLAND_DEBUG"] = "client"
         app = subprocess.Popen([sys.argv[1]], stderr=output, env=dict(env, QT_ACCESSIBILITY='1', QT_LINUX_ACCESSIBILITY_ALWAYS_ON='1',
             WAYLAND_DISPLAY='wayland-0', QT_QPA_PLATFORM='wayland', QT_QUICK_BACKEND='software',
             HICS_FM_FORCE_RTL=str(rtl), HICS_FM_UI_LANGUAGE='en'))
         stack.callback(stop,app)
+        stack.enter_context(on_failure(env, rtl, check_activation, trace))
         desktop = Atspi.get_desktop(0)
         table = until(lambda: find(desktop))
+        if os.environ.get("HICS_AT_INJECT") == "after-table":
+            raise RuntimeError("injected after-table failure")
         if check_activation:
             del env["WAYLAND_DEBUG"]
             activation(env, home, trace)

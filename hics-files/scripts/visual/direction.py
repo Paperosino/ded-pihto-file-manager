@@ -1,0 +1,159 @@
+"""Capture opposite directions on one build. These are release evidence, not signed goldens."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+HEADERS = ("headerNameSlot", "headerSizeSlot", "headerModifiedSlot")
+CELLS = ("rowNameSlot", "fileSize", "fileModified")
+FILLS = ("copyBatchFill", "copyFileFill")
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def sources():
+    return {str(p.relative_to(ROOT)): sha(p) for p in sorted((ROOT/"qml").rglob("*"))
+            if p.is_file() and (p.suffix in (".qml", ".js", ".qrc") or p.name == "qmldir")}
+
+
+def inventory(rows):
+    items = {}
+    for row in rows:
+        if row.get("probe") and row["opacity"] >= .99 and min(row["visible"][2:]) > 0:
+            items.setdefault(row["probe"], []).append(row)
+    return items
+
+
+def single(items, key):
+    require(len(items.get(key, [])) == 1, f"missing or duplicate {key}")
+    return items[key][0]
+
+
+def check(rows, rtl, copying, image):
+    items = inventory(rows)
+    columns = [single(items, key)["box"] for key in HEADERS]
+    ordered = columns[::-1] if rtl else columns
+    require(all(a[0]+a[2] <= b[0]+.5 for a,b in zip(ordered, ordered[1:])), "column order")
+    for key, header in zip(CELLS, columns):
+        require(len(items.get(key, [])) == 3, f"incomplete {key}")
+        for cell in items[key]:
+            require(all(abs(cell["box"][i]-header[i]) <= 1 for i in (0,2)), f"misaligned {key}")
+    place = single(items, "placesButton")["box"]
+    require((place[0]+place[2]/2 > image.width/2) == rtl, "places side")
+    for key in (("placesButton", "copyPause", "copyCancel") if copying else ("placesButton",)):
+        button = single(items, key)
+        require(button.get("named") and button.get("role") == 43, f"button accessibility {key}")
+        require(min(button["visible"][2:]) >= 44, f"small target {key}")
+    if not copying:
+        require("copyPause" not in items, "list covered")
+        return
+    for key, fraction in zip(FILLS, (.125, .5)):
+        fill = single(items, key)
+        x,y,w,h = fill["track"]
+        fx,fy,fw,fh = fill["box"]
+        require(abs(fw-w*fraction) < 1 and abs(fx-x-(w-fw if rtl else 0)) < 1
+                and abs(fy-y) <= .5 and abs(fh-h) <= .5, f"progress geometry {key}")
+        # Sample actual pixels away from the rounded ends, at both sides of the track.
+        def sample(t):
+            return image.getpixel((int(x+w*(1-t if rtl else t)),int(y+h/2)))[:3]
+        ink = sample(fraction/2)
+        paper = sample((1+fraction)/2)
+        require(max(abs(a-b) for a,b in zip(ink,paper)) >= 30, f"invisible progress {key}")
+        require(all(max(abs(a-b) for a,b in zip(sample(t),color)) <= 10
+                    for t,color in [(fraction*.7,ink),(fraction+.05,paper),(.95,paper)]),
+                f"progress pixels {key}")
+
+
+def capture(binary, output, locale):
+    output.mkdir(mode=0o700,parents=True,exist_ok=False)
+    before = sources()
+    digest = sha(binary)
+    with tempfile.TemporaryDirectory() as tmp:
+        plugin = Path(tmp)
+        subprocess.run(["bash", ROOT/"scripts/visual/build.sh",plugin],check=True)
+        for rtl in (False, True):
+            name = "rtl" if rtl else "ltr"
+            frames = plugin/name
+            frames.mkdir()
+            env = {k:v for k,v in os.environ.items() if not k.startswith(("HICS_FM_", "HICS_VISUAL_"))}
+            env.update(HICS_VISUAL_APP=str(binary), HICS_VISUAL_DIR=str(frames),
+                       HICS_VISUAL_DIRECTION="1", HICS_FM_FORCE_RTL=str(int(rtl)),
+                       HICS_FM_UI_LANGUAGE=locale, HICS_FM_SMOKE_TRANSFER_FIGURE="1")
+            result = subprocess.run([sys.executable,"-B",ROOT/"scripts/gui-smoke.py","--binary",
+                                     plugin/"app","--output",plugin/(name+".png")],env=env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT,timeout=120)
+            paths = sorted(frames.glob("*.json"), key=lambda p:int(p.stem.split("-")[-1]))
+            if result.returncode:
+                sys.stderr.buffer.write(result.stdout)
+                raise RuntimeError(f"{name} smoke failed: {result.returncode}")
+            require(f"PASS: both progress fills rtl={int(rtl)}".encode() in result.stdout, "progress probe")
+            for copying, scene in [(False,"list"), (True,"copy")]:
+                for path in reversed(paths):
+                    rows = json.loads(path.read_text())
+                    items = inventory(rows)
+                    if len(items.get("rowNameSlot",[])) != 3:
+                        continue
+                    if copying:
+                        if not all(key in items for key in FILLS):
+                            continue
+                        # The fixture also exercises finalization. Select the known data phase.
+                        if abs(single(items,"copyFileFill")["box"][2]/single(items,"copyFileFill")["track"][2]-.5) > .01:
+                            continue
+                    elif "copyCancel" in items:
+                        continue
+                    with Image.open(path.with_suffix(".png")) as im:
+                        check(rows,rtl,copying,im.convert("RGB"))
+                    stem = f"{name}-{scene}"
+                    shutil.copyfile(path.with_suffix(".png"),output/(stem+".png"))
+                    (output/(stem+".json")).write_text(json.dumps([r for r in rows if r.get("probe")]))
+                    break
+                else:
+                    raise ValueError("no complete frame for "+name+" "+scene)
+    require(before == sources() and digest == sha(binary), "inputs changed during capture")
+    (output/"manifest.json").write_text(json.dumps(dict(locale=locale,binary=digest,qml=before,
+        files={p.name:sha(p) for p in sorted(output.iterdir())}),indent=2)+"\n")
+    verify(output, binary, locale)
+
+
+def verify(output, binary, locale):
+    manifest = json.loads((output/"manifest.json").read_text())
+    require(manifest["qml"] == sources() and manifest["binary"] == sha(binary)
+            and manifest["locale"] == locale, "stale direction evidence")
+    for name in ("ltr","rtl"):
+        for scene in ("list","copy"):
+            stem = f"{name}-{scene}"
+            for suffix in (".json",".png"):
+                path = output/(stem+suffix)
+                require(not path.is_symlink() and manifest["files"][path.name] == sha(path), "frame changed")
+            with Image.open(output/(stem+".png")) as im:
+                check(json.loads((output/(stem+".json")).read_text()),name=="rtl",scene=="copy",im.convert("RGB"))
+    print("PASS mirrored headers, cells, controls and both progress tracks",locale)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("binary",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--locale",choices=("ru","en"),default="ru")
+    parser.add_argument("--verify",action="store_true")
+    args = parser.parse_args()
+    if args.verify:
+        verify(args.output.resolve(),args.binary.resolve(strict=True),args.locale)
+    else:
+        capture(args.binary.resolve(strict=True),args.output.resolve(),args.locale)

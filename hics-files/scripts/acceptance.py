@@ -485,6 +485,9 @@ def audit_script(stage,text):
     elif stage=="script:folder-state":
         exact_lines(text,[f"PASS folder-state {fixture} {phase}" for fixture in ("columns","tabs","filters")
                           for phase in ("initial","restored")])
+    elif stage=="script:direction":
+        exact_lines(text,["PASS mirrored headers, cells, controls and both progress tracks "+loc
+                          for loc in ("ru","en")]+["PASS fresh VIEWS COPY"])
     elif stage=="script:virtual-rows":
         exact_lines(text,["PASS Wayland activation methods, forwarded CLI and tokenless request",
                           "PASS first swap before entry statx","PASS virtual insertion ranges",
@@ -1066,7 +1069,8 @@ def commands(out,binary,cases,selected,base):
         "script:resume":["bash","qa/folder-state/resume.sh",binary,out/"resume"],
         "script:tab-state":["bash","qa/folder-state/independent.sh",binary,out/"independent-tabs"],
         "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],
-        "script:virtual-rows":["bash","scripts/test-virtual-rows.sh",str(binary)],
+        "script:virtual-rows":["bash","scripts/test-virtual-rows.sh",str(binary),str(out/"atspi-failures")],
+        "script:direction":PY+["scripts/visual/verify_direction.py",binary,out/"direction"],
         "script:accessible-rows":["bash","scripts/test-accessible-rows.sh",str(binary),str(out/"accessible-rows")],
         "script:command-palette":["bash","scripts/test-command-palette.sh",str(binary),str(out/"command-palette"),"functional"],
         "script:keyboard":PY+["qa/keyboard/acceptance.py"],
