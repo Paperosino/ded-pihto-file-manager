@@ -259,6 +259,10 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:privacy":
+        exact_lines(text,["PASS blocked synthetic credentials without echo",
+                          "PASS local report exact schema and rejection",
+                          "PASS no IP destinations default","PASS no IP destinations disabled"])
     elif stage=="script:arrow-repeat":
         exact_lines(text,["PASS repeat cadence acceleration reversal modifiers idle",
                           "PASS repeat list 100 rows Home End bounds burst fresh reverse"])
@@ -814,6 +818,7 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],

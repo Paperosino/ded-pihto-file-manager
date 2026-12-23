@@ -1,4 +1,5 @@
 //! Standalone Rust/Qt Quick file manager application.
+mod crash;
 mod shutdown;
 use cxx_qt_lib::{QGuiApplication, QQmlApplicationEngine, QString};
 use std::{
@@ -42,8 +43,15 @@ fn run() -> Result<(), Box<dyn Error>> {
     if rustix::process::dumpable_behavior()? != rustix::process::DumpableBehavior::NotDumpable {
         return Err("cannot protect credential memory".into());
     }
+    crash::install();
     let mut args = std::env::args_os().skip(1);
     let argument = args.next();
+    if argument.as_deref() == Some(std::ffi::OsStr::new("--show-crash-report")) {
+        if args.next().is_some() {
+            return Err("usage: hics-fm-app --show-crash-report".into());
+        }
+        return Ok(crash::show(io::stdout().lock())?);
+    }
     if argument.as_deref() == Some(std::ffi::OsStr::new("--places")) {
         if args.next().as_deref() != Some(std::ffi::OsStr::new("--json")) || args.next().is_some() {
             return Err("usage: hics-fm-app --places --json".into());

@@ -36,7 +36,15 @@ jobs:
         run: |
           mkdir -p "$TMPDIR"
           cargo run --release --offline --locked -p hics-fm-testkit -- "$MODE" "$CASE" > "$RUNNER_TEMP/copy.json"
+      - name: Check artifacts for secrets
+        id: privacy1
+        if: success()
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/copy.json
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
       - uses: actions/upload-artifact@v4
+        if: steps.privacy1.outcome == 'success'
         with:
           name: f01-${{ inputs.workload }}-${{ inputs.cache }}
           path: ${{ runner.temp }}/copy.json

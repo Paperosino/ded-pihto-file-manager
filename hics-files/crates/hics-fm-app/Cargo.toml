@@ -7,11 +7,13 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
 hics-fm-vfs.workspace = true
 hics-fm-qt = { default-features = false, path = "../hics-fm-qt" }
 cxx-qt-lib.workspace = true
 tokio = { workspace = true, features = ["signal"] }
-rustix = { version = "=1.1.2", features = ["process"] }
+rustix = { version = "=1.1.2", features = ["process", "fs"] }
 [build-dependencies]
 cxx-qt-build.workspace = true
 [lints]
@@ -24,4 +26,5 @@ default = ["archive-rar", "native-sftp", "gvfs"]
 native-sftp = ["hics-fm-qt/native-sftp"]
 
 [dev-dependencies]
+tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

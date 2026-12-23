@@ -1,6 +1,7 @@
 """Exercise Qt and GIO against a private bus without any activatable services."""
 from fixture_checks import fixture_check
 import os
+from pathlib import Path
 import subprocess
 import time
 from xml.sax.saxutils import escape
@@ -97,7 +98,7 @@ def run_storage(env, binary, case):
             loop = GLib.MainLoop()
             deadline = time.monotonic() + 42
             with (case / 'storage.log').open('wb') as log, subprocess.Popen(
-                    [binary, '--smoke-test'], env=env, stderr=log) as app:
+                    [binary, '--smoke-test'], env=env, stdout=log, stderr=log) as app:
                 def poll():
                     if app.poll() is None and time.monotonic() < deadline:
                         return True
@@ -110,8 +111,16 @@ def run_storage(env, binary, case):
                     if app.poll() is None:
                         app.kill()
             data = (case / 'storage.log').read_bytes()
-            assert app.returncode == 0 and b'PASS: private storage lifecycle' in data, data[-1800:]
-            fixture_check(b'hics-fm-qml:' not in data and b'fixture-secret-check' not in data, invariant='diagnostic or sensitive output')
+            # Scan even on failure. Never echo the tail of an untrusted log.
+            diagnostic = case / 'storage-diagnostic.log'
+            with diagnostic.open('wb') as log:
+                status = subprocess.run([binary, '--diagnose'], env=env, stdout=log,
+                                        stderr=log, timeout=10).returncode
+            scanner = Path(__file__).resolve().parents[1] / 'ci/check-artifacts.sh'
+            subprocess.run([scanner, case / 'storage.log', diagnostic], check=True)
+            fixture_check(status, '==', 0)
+            fixture_check(app.returncode, '==', 0)
+            fixture_check(b'PASS: private storage lifecycle' in data, invariant='storage lifecycle')
             fixture_check(manager.volume.calls, '==', ['denied', 'mount', 'unmount', 'unmount', 'eject'])
         finally:
             daemon.terminate()

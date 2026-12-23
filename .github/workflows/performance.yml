@@ -42,8 +42,15 @@ jobs:
           python3 -B scripts/test-perf-gate.py
           cargo run --locked --offline -p hics-fm-core --example hics-fm-bench -- thumbs --from-cache
           python3 -B scripts/perf_gate.py --check --baseline "$HICS_PERF_BASELINE" > "$RUNNER_TEMP/t7.json"
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy1
         if: always()
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/t7.json
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy1.outcome == 'success'
         with:
           name: warm-t7
           path: ${{ runner.temp }}/t7.json
@@ -68,8 +75,15 @@ jobs:
           mkdir -p "$TMPDIR"
           cargo build --offline --locked -p hics-fm-app
           bash scripts/test-command-palette.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$RUNNER_TEMP/palette" benchmark
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy2
         if: always()
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/palette
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy2.outcome == 'success'
         with:
           name: palette-500
           path: ${{ runner.temp }}/palette/*.log
@@ -106,8 +120,15 @@ jobs:
           python3 -B scripts/copy_perf.py "$CARGO_TARGET_DIR-f01-ref/debug/hics-fm-app" "$output/base" --reference "$ref"
           cargo build --locked --offline -p hics-fm-app
           python3 -B scripts/copy_perf.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$output/current" --baseline "$output/base/f01.json"
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy3
         if: always()
+        working-directory: candidate/hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/f01-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy3.outcome == 'success'
         with:
           name: f01-copy
           path: ${{ runner.temp }}/f01-${{ github.run_id }}-${{ github.run_attempt }}
@@ -135,7 +156,15 @@ jobs:
           python3 -B scripts/test-view-memory.py
           python3 -B scripts/test-view-budgets.py
           python3 -B scripts/view-perf.py "$CARGO_TARGET_DIR/release/hics-fm-app" --message-format json > "$RUNNER_TEMP/directory.json"
+      - name: Check artifacts for secrets
+        id: privacy4
+        if: success()
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/directory.json
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
       - uses: actions/upload-artifact@v4
+        if: steps.privacy4.outcome == 'success'
         with:
           name: directory-offscreen-informational
           path: ${{ runner.temp }}/directory.json

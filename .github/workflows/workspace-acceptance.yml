@@ -69,8 +69,22 @@ jobs:
             cache=(--cache-dir "$HOME/.cache/hics-acceptance/$GITHUB_REPOSITORY/$RUNNER_NAME")
           fi
           python3 -B scripts/acceptance.py --ci --base "$base" --output "$root/run" "${cache[@]}"
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy1
         if: always() && env.ACCEPT_ROOT != ''
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ env.ACCEPT_ROOT }}/run
+        shell: bash
+        run: |
+          shopt -s nullglob
+          paths=()
+          for f in "$CHECK_ROOT"/*.json "$CHECK_ROOT"/visual/*.json "$CHECK_ROOT"/visual/index.html "$CHECK_ROOT"/visual/*/frames/*.png; do
+            if [[ -e "$f" || -L "$f" ]]; then paths+=("$f"); fi
+          done
+          bash ci/check-artifacts.sh "${paths[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy1.outcome == 'success'
         with:
           name: acceptance-replay
           if-no-files-found: ignore
@@ -165,8 +179,22 @@ jobs:
         with:
           path: .visual-history/${{ matrix.language }}
           key: visual-scenes-v1-${{ matrix.language }}-${{ inputs.candidate || github.sha }}
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy2
         if: always() && env.VISUAL_RUN != ''
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ env.VISUAL_RUN }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          paths=()
+          for f in "$CHECK_ROOT"/{policy.json,review-request.json,against-approved,history.json,history-diff,candidate,catalog.json,index.html,audit.json,run.json} "$CHECK_ROOT"/*/frames/*.png; do
+            if [[ -e "$f" || -L "$f" ]]; then paths+=("$f"); fi
+          done
+          bash ci/check-artifacts.sh "${paths[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy2.outcome == 'success'
         with:
           name: qt-visual-scenes-${{ matrix.language }}
           path: |

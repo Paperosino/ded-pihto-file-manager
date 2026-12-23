@@ -120,8 +120,15 @@ jobs:
         run: >-
           python -B scripts/test-dialog-visual.py "$RUNNER_TEMP/frames"
           --locale ${{ matrix.locale }} --width ${{ matrix.width }} --height ${{ matrix.height }}
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy1
         if: always()
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/frames
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy1.outcome == 'success'
         with:
           name: acl-${{ matrix.locale }}-${{ matrix.width }}x${{ matrix.height }}
           path: ${{ runner.temp }}/frames/*.png
@@ -190,8 +197,15 @@ jobs:
       - name: Verify reduced motion
         if: always()
         run: python -B scripts/visual/motion.py "$RUNNER_TEMP/qa/reduced" --reduced
-      - uses: actions/upload-artifact@v4
+      - name: Check artifacts for secrets
+        id: privacy2
         if: always()
+        working-directory: hics-files
+        env:
+          CHECK_ROOT: ${{ runner.temp }}/qa
+        run: bash ci/check-artifacts.sh "$CHECK_ROOT"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.privacy2.outcome == 'success'
         with:
           name: visual-regression
           path: ${{ runner.temp }}/qa
