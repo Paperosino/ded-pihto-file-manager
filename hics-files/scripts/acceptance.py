@@ -78,6 +78,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS seven Criterion distributions"])
     elif stage=="script:listing-delivery":
         require(text.splitlines().count("PASS synchronous navigation resets, spaced batches and cancelled listing")==2
+                and text.splitlines().count("PASS intact before first swap")==1
+                and text.splitlines().count("PASS stale removed and locked preserved")==1
                 and re.search(r"^MEASURE listing statx gui=0 workers=[1-9]\d*$",text,re.M),
                 "missing navigation timing or fallback trace")
     elif stage=="script:model-contracts":

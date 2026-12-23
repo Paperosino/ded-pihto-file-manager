@@ -57,3 +57,7 @@ print(f"MEASURE listing statx gui=0 workers={workers}")
 for path in files:
     path.unlink()
 PY
+
+# Isolate the pre-swap assertion from ptrace and the timing run above.
+g++ -shared -fPIC -o "$out/first.so" qa/listing/first.cpp $(pkg-config --cflags --libs Qt6Quick)
+python3 -B qa/listing/first.py "$app" "$out/first.so"
