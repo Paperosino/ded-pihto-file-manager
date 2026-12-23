@@ -196,8 +196,11 @@ mod tests {
             &pinned,
             &Report { schema: 1, version: "0.1.0".to_owned(), site_hash: 7, uptime_s: 4 },
         )?;
-        assert_eq!(load(&retired)?.site_hash, 7);
-        assert!(std::fs::read_dir(initial)?.next().is_none());
+        assert_eq!(load(&retired)?.site_hash, 7, "the original directory receives the report");
+        assert!(
+            std::fs::read_dir(initial)?.next().is_none(),
+            "replacement directory must stay empty"
+        );
         Ok(())
     }
 
@@ -207,10 +210,22 @@ mod tests {
         let outside = tempfile::tempdir()?;
         let alias = root.path().join("alias");
         symlink(outside.path(), &alias)?;
-        assert!(directory(&alias.join("crashes"), true).is_err());
-        assert!(directory(&root.path().join("missing/../crashes"), true).is_err());
-        assert!(!root.path().join("missing").try_exists()?);
-        assert!(std::fs::read_dir(outside.path())?.next().is_none());
+        assert!(directory(&alias.join("crashes"), true).is_err(), "linked ancestor must fail");
+        assert!(
+            directory(&root.path().join("missing/../crashes"), true).is_err(),
+            "reject parent traversal before creating components"
+        );
+        assert_eq!(
+            std::fs::read_dir(root.path())?
+                .map(|e| e.map(|e| e.path()))
+                .collect::<io::Result<Vec<_>>>()?,
+            vec![alias],
+            "no intermediate components may be created"
+        );
+        assert!(
+            std::fs::read_dir(outside.path())?.next().is_none(),
+            "target of ancestor link must stay empty"
+        );
         Ok(())
     }
 
