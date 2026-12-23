@@ -539,7 +539,7 @@ def plan(key, matrix, paths, strict=True):
         names.update({"script:privacy", "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
                       "rust:hics-fm-backend-local:sys::fatal::tests::native_failure_retains_signal_and_private_report"})
     if key == "REQ-ENG-028":
-        names.add("rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping")
+        names.add("rust:hics-fm-core:view_state::width_tests::auto_fit_handles_a_silly_measurement_without_wrapping")
     if key == "REQ-ENG-059":
         names.add("rust:hics-fm-meta:tests::root_facade_preserves_the_public_contract")
     if key == "REQ-ENG-064":
