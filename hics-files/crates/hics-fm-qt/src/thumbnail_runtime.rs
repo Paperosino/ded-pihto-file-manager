@@ -816,6 +816,11 @@ mod tests {
         let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
         let file = File::open(path)?;
         let before = file.metadata()?;
+        // Independent cache fixtures otherwise launch eight real decoders at
+        // once, bypassing normal admission. Queue before starting the same
+        // deadline. The timeout and concurrent-admission probes stay separate.
+        static DECODER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _slot = DECODER.lock().map_err(|_| io::Error::other("decoder fixture panicked"))?;
         let reply = prepare_at(
             &file,
             &uri,
