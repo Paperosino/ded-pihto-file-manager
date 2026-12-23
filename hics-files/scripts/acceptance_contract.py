@@ -509,6 +509,9 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-META-142","REQ-META-242","REQ-VIEW-111"}:
         names.add("script:property-columns")
         cases.add("VIEWS")
+    if key == "REQ-VIEW-202":
+        names.add("script:view-recycling")
+        cases.add("VIEWS")
     if key == "REQ-META-073":
         cases.add("HANDLERS")
     if key in OWNER:

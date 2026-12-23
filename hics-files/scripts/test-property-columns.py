@@ -1,5 +1,6 @@
 """Drive View → property column on real local data and independently check labels."""
 import binascii
+import io
 import os
 from pathlib import Path
 import struct
@@ -7,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 import zlib
+
+from PIL import Image
 
 from fixture_checks import expect_equal
 
@@ -72,5 +75,24 @@ with tempfile.TemporaryDirectory(prefix="hics-fm-smoke-") as tmp:
                        ("inode", stat.st_ino), ("user.project", "<b>literal</b>�end")):
         probe(key, key, value)
     probe("absent", "user.notset", "—")
+    # Keep the misleading .png suffix throughout. Pillow independently decodes
+    # every generated image, including our uncompressed three-channel PSD.
+    for index, kind in enumerate(("JPEG", "BMP", "WEBP", "PSD", "QOI", "DDS", "ICO", "PCX", "PPM", "TIFF")):
+        w, h = (32, 32) if kind == "ICO" else (41 + index, 17 + index)
+        buf = io.BytesIO()
+        if kind == "PSD":
+            buf.write(struct.pack(">4sH6xHIIHH12xH", b"8BPS", 1, 3, h, w, 8, 3, 0))
+            buf.write(bytes(w*h*3))
+        else:
+            Image.new("RGB", (w, h), "red").save(buf, format=kind, **({"sizes": [(w,h)]} if kind=="ICO" else {}))
+        image = buf.getvalue()
+        with Image.open(io.BytesIO(image)) as decoded:
+            decoded.load()
+            expect_equal(decoded.size, (w,h), case=kind)
+        file.write_bytes(image)
+        probe(kind, "resolution", f"{w} × {h}", reopen=index>0)
+    image = b"\xff\xd8\xff\xe1\xff\xff"
+    file.write_bytes(image)
+    probe("broken", "resolution", "—", reopen=True)
     probe("hide", "", "")
     probe("hidden-restart", "", "", True)

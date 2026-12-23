@@ -1,3 +1,4 @@
+#include <QJsonArray>
 // External Qt observer, loaded only into the isolated benchmark process.
 #include <QCoreApplication>
 #include <QFile>
@@ -35,6 +36,8 @@ class Observer final : public QObject {
     qint64 scrolling = 0, last = 0;
     // A fixed histogram avoids growing the observer's own RSS during long runs.
     std::array<int,10001> bins{};
+    std::array<int,10> minuteRss{};
+    int minutes = 0;
     int frames = 0, warmed = 0, moves = 0;
     qint64 warmStart = 0;
     int initial = 0, peak = 0, minIndex = INT_MAX, maxIndex = -1;
@@ -122,6 +125,9 @@ class Observer final : public QObject {
             last = t;
             if (scrolling && (grid || frames%120 == 0)) peak = qMax(peak,rss());
             const qint64 elapsed = t-scrolling;
+            if (scrolling && minutes < int(minuteRss.size()) && elapsed >= (minutes+1)*60000000000LL) {
+                minuteRss[minutes++] = rss();
+            }
             if (scrolling && elapsed >= qgetenv("BENCH_SECONDS").toLongLong()*1000000000LL) {
                 finish(t);
                 return;
@@ -166,6 +172,9 @@ class Observer final : public QObject {
             {"peak_sample_kib",peak},{"recycled",recycled},{"low",minIndex},{"high",maxIndex},
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket/100.}};
+        QJsonArray samples;
+        for (int i=0; i<minutes; ++i) samples.append(minuteRss[i]);
+        report.insert("minute_rss_kib",samples);
         if (grid) report.insert("loadedPages",hits);
         fprintf(stdout,"%s\n",QJsonDocument(report).toJson(QJsonDocument::Compact).constData());
         fflush(stdout);

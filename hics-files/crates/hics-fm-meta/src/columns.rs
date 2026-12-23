@@ -1,7 +1,7 @@
 //! Read-only list properties. Resolve a descriptor without I/O, then read one pinned cell
 //! on a bounded worker. No database creation, indexing or image decoding on scroll.
 use crate::{codec, file, opened};
-use std::{cmp::Ordering, fs::File, os::unix::fs::FileExt};
+use std::{cmp::Ordering, fs::File};
 
 /// Provider-defined value type. Comparisons use the raw type, never the displayed label.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -130,22 +130,8 @@ impl Provider for Native {
 }
 
 fn dimensions(file: &File) -> Option<Value> {
-    let mut bytes = [0u8; 24];
-    let n = file.read_at(&mut bytes, 0).ok()?;
-    let (w, h) = if n == 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
-        (
-            u32::from_be_bytes(bytes[16..20].try_into().ok()?),
-            u32::from_be_bytes(bytes[20..24].try_into().ok()?),
-        )
-    } else if n >= 10 && (bytes.starts_with(b"GIF89a") || bytes.starts_with(b"GIF87a")) {
-        (
-            u32::from(u16::from_le_bytes([bytes[6], bytes[7]])),
-            u32::from(u16::from_le_bytes([bytes[8], bytes[9]])),
-        )
-    } else {
-        return None;
-    };
-    (w > 0 && h > 0).then_some(Value::Dimensions(w, h))
+    let (width, height) = crate::image_header::read(file)?;
+    Some(Value::Dimensions(width, height))
 }
 
 #[cfg(test)]

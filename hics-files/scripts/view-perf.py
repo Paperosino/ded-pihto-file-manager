@@ -44,6 +44,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("--message-format", choices=["json"], default="json")
     parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--recycling", action="store_true", help="Only run the ten-minute 100k recycling sample")
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -56,6 +57,16 @@ def main():
         home.mkdir()
         empty = work / "empty"
         empty.mkdir()
+        if args.recycling:
+            if args.quick:
+                parser.error("--recycling requires the full duration")
+            for i in range(100000):
+                (home / f"entry-{i:06}").touch()
+            row = run(binary, probe, home, 100000, 600)
+            if len(row["minute_rss_kib"]) != 10 or min(row["minute_rss_kib"] + [row["warm_kib"]]) <= 0:
+                raise ValueError(row)
+            print(json.dumps(row), flush=True)
+            return
         samples = []
         previous = 0
         for count in (0, 10000, 100000):

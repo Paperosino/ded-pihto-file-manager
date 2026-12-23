@@ -69,7 +69,7 @@ def audit_script(stage,text):
     elif stage=="script:vfs-guidance":
         exact_lines(text,[f"PASS {lang} 19 VFS codes and 20 errno messages" for lang in ("ru","en")])
     elif stage=="script:property-columns":
-        exact_lines(text,["PASS list property "+key for key in ("custom","restart","xdg-rating","rating","resolution","tags","color","comment","xdg-comment","opened","uid","gid","mode","links","inode","user.project","absent","hide","hidden-restart")])
+        exact_lines(text,["PASS list property "+key for key in ("custom","restart","xdg-rating","rating","resolution","tags","color","comment","xdg-comment","opened","uid","gid","mode","links","inode","user.project","absent","JPEG","BMP","WEBP","PSD","QOI","DDS","ICO","PCX","PPM","TIFF","broken","hide","hidden-restart")])
         require("Traceback" not in text and "hics-fm-qml:" not in text,"property column diagnostic")
     elif stage=="script:annotation-editor":
         exact_lines(text,["PASS annotation editor "+action for action in (
@@ -186,6 +186,12 @@ def audit_script(stage,text):
         require(sample and float(sample.group(1))<=60.0,"cached preview exceeded 60 ms")
     elif stage=="script:view-budgets":
         exact_lines(text,["PASS 11 release CPU and thumbnail JSON series"])
+    elif stage=="script:view-recycling":
+        r=json.loads(text)
+        require(r["rows"]==100000 and r["recycled"] is True and r["low"]==0 and r["high"]==99999
+                and r["scroll_ms"]>=600000 and r["frames"]>=30 and len(r["minute_rss_kib"])==10
+                and min(r["minute_rss_kib"])>0 and 0<r["final_kib"]<=r["warm_kib"],
+                "incomplete recycling or increased RSS after ten minutes")
     elif stage=="script:view-perf":
         report=json.loads(text)
         require(report["profile"]=="offscreen-software" and report["quick"] is True
@@ -877,6 +883,7 @@ def commands(out,binary,cases,selected,base):
             "--work",str(out/"thumbnail-render-space/work"),
             "--artifacts",str(out/"thumbnail-render-space/evidence"),"--mode","space"],
         "script:view-budgets":PY+["scripts/test-view-budgets.py"],
+        "script:view-recycling":PY+["scripts/view-perf.py",binary,"--recycling"],
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],

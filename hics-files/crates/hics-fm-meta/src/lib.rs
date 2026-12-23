@@ -4,6 +4,7 @@ mod cache;
 mod codec;
 pub mod columns;
 mod file;
+mod image_header;
 pub mod opened;
 pub mod own;
 pub mod rename;
