@@ -1865,6 +1865,10 @@
             <translation>Ĥíĉš Fíĺéš: Ĺíńķ ĉŕéáţíóń ĉómṕĺéţé·······</translation>
         </message>
         <message>
+            <source>Show crash reports</source>
+            <translation>Ĥíĉš Fíĺéš: Šĥóŵ ĉŕášĥ ŕéṕóŕţš······</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Ĥíĉš Fíĺéš: Ĝáĺĺéŕý··</translation>
         </message>
@@ -7624,6 +7628,41 @@ Details: %2</source>
             <comment>other</comment>
             <extracomment>Fractional duration, CLDR other. %1 is a localized decimal number.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %1 šéĉóńđš ĺéƒţ···········</translation>
+        </message>
+    </context>
+    <context>
+        <name>CrashReportsDialog</name>
+        <message>
+            <source>Reading…</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéáđíńĝ…··</translation>
+        </message>
+        <message>
+            <source>Cannot safely display this report.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáƒéĺý đíšṕĺáý ţĥíš ŕéṕóŕţ.···········</translation>
+        </message>
+        <message>
+            <source>No report saved.</source>
+            <translation>Ĥíĉš Fíĺéš: Ńó ŕéṕóŕţ šáṽéđ.·····</translation>
+        </message>
+        <message>
+            <source>Crash reports</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕášĥ ŕéṕóŕţš····</translation>
+        </message>
+        <message>
+            <source>Reports stay on this device. Nothing is sent. Review the data before sharing it yourself.</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéṕóŕţš šţáý óń ţĥíš đéṽíĉé. Ńóţĥíńĝ íš šéńţ. Ŕéṽíéŵ ţĥé đáţá ƀéƒóŕé šĥáŕíńĝ íţ ýóúŕšéĺƒ.·······························</translation>
+        </message>
+        <message>
+            <source>Last Rust panic</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ Ŕúšţ ṕáńíĉ·····</translation>
+        </message>
+        <message>
+            <source>Last native crash</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺášţ ńáţíṽé ĉŕášĥ·····</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
         </message>
     </context>
 </TS>

@@ -439,6 +439,8 @@ def audit_script(stage,text):
         require("PASS: FD transfer, early response, cancellation, late response" in text,"missing portal responses")
     elif stage=="script:native-install":
         exact_lines(text,["PASS staged native application desktop and seven executables"])
+    elif stage=="script:crash-viewer":
+        exact_lines(text,["PASS private report menu, keyboard and rejected content"])
     elif stage=="script:privacy":
         exact_lines(text,["PASS blocked synthetic credentials without echo",
                           "PASS local report exact schema and rejection",
@@ -870,7 +872,7 @@ def owner_frame(folder):
     raise ValueError("OWNER: no captured expanded /usr/bin/passwd row showing both warnings; fullText alone is insufficient")
 
 
-PARTS={"HOVER_ACTIONS":"MetadataTip.qml", "HOVER_PREVIEW":"FileDelegate.qml", "FILE_MANAGER_NARROW":"StorageDialog.qml", "FILE_MANAGER":"StorageDialog.qml", "NO_BUS":"FileView.qml", "HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
+PARTS={"CRASH_REPORTS":"CrashReportsDialog.qml", "HOVER_ACTIONS":"MetadataTip.qml", "HOVER_PREVIEW":"FileDelegate.qml", "FILE_MANAGER_NARROW":"StorageDialog.qml", "FILE_MANAGER":"StorageDialog.qml", "NO_BUS":"FileView.qml", "HANDLER_FALLBACK":"ApplicationChooser.qml", "HANDLERS":"ApplicationChooser.qml", "EXTENSIONS":"PropertiesDialog.qml", "PROPERTIES":"PropertiesDialog.qml", "ACL":"AclEditorDialog.qml",
        "DEFAULT":"AclEditorDialog.qml","GALLERY":"GalleryView.qml","REPORT":"CopyReportDialog.qml",
        "BRANCH":"SearchDialog.qml","SEARCH":"SearchDialog.qml","PLACES":"BookmarkEditor.qml","PICKER":"FilePicker.qml","TREE_DIALOGS":"FilePicker.qml"}
 
@@ -1045,6 +1047,7 @@ def commands(out,binary,cases,selected,base):
         "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
         "script:open-portal":["bash","scripts/test-portal.sh"],
         "script:native-install":["bash","qa/portal/install.sh",str(binary),str(out/"native-install")],
+        "script:crash-viewer":PY+["qa/privacy/viewer.py","--binary",binary,"--output",out/"reports"],
         "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],

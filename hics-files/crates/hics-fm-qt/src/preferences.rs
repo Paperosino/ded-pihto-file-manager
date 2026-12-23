@@ -39,6 +39,16 @@ mod qobject {
         #[qproperty(QString, rename_presets_json, cxx_name = "renamePresetsJson", READ, NOTIFY)]
         type PreferencesModel = super::PreferencesModelRust;
         #[qinvokable]
+        #[cxx_name = "readCrashReports"]
+        fn read_crash_reports(self: Pin<&mut PreferencesModel>);
+        #[qsignal]
+        #[cxx_name = "crashReportsReady"]
+        fn crash_reports_ready(
+            self: Pin<&mut PreferencesModel>,
+            rust_report: QString,
+            native_report: QString,
+        );
+        #[qinvokable]
         #[cxx_name = "windowGeometry"]
         fn window_geometry(self: &PreferencesModel) -> QString;
         #[qinvokable]
@@ -131,6 +141,7 @@ use toml_edit::{DocumentMut, value};
 
 /// Projection of one application-owned preference store, shared by all panels.
 pub struct PreferencesModelRust {
+    reading_reports: bool,
     bindings_json: QString,
     rename_presets_json: QString,
     size_units: QString,
@@ -155,6 +166,7 @@ pub struct PreferencesModelRust {
 impl Default for PreferencesModelRust {
     fn default() -> Self {
         Self {
+            reading_reports: false,
             bindings_json: QString::from("{}"),
             rename_presets_json: QString::from("[]"),
             size_units: QString::default(),
@@ -234,7 +246,56 @@ fn remember_zoom(
     store.remember_if_changed(key, &state)
 }
 
+type Reader = fn(bool) -> io::Result<String>;
+static READER: std::sync::OnceLock<Reader> = std::sync::OnceLock::new();
+
+/// Register the application's validated, read-only crash viewer before starting Qt.
+///
+/// # Errors
+/// A second registration cannot replace an active reader.
+pub fn install_report_reader(reader: fn(bool) -> io::Result<String>) -> io::Result<()> {
+    READER.set(reader).map_err(|_| io::ErrorKind::AlreadyExists.into())
+}
+
+fn report_text(native: bool) -> String {
+    match READER.get().map(|read| read(native)) {
+        Some(Ok(text)) => text.trim_end().to_owned(),
+        Some(Err(e)) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        _ => "!".into(),
+    }
+}
+
 impl qobject::PreferencesModel {
+    fn read_crash_reports(mut self: Pin<&mut Self>) {
+        if self.reading_reports {
+            return;
+        }
+        let Some(runtime) = crate::runtime_handle() else {
+            self.crash_reports_ready(QString::from("!"), QString::from("!"));
+            return;
+        };
+        self.as_mut().rust_mut().reading_reports = true;
+        let qt = self.qt_thread();
+        runtime.spawn(async move {
+            let (rust, native) =
+                tokio::task::spawn_blocking(|| (report_text(false), report_text(true)))
+                    .await
+                    .unwrap_or_else(|_| ("!".to_owned(), "!".to_owned()));
+            if qt
+                .queue(move |mut model| {
+                    crate::require_gui_thread();
+                    model.as_mut().rust_mut().reading_reports = false;
+                    model.crash_reports_ready(
+                        QString::from(rust.as_str()),
+                        QString::from(native.as_str()),
+                    );
+                })
+                .is_err()
+            {
+                tracing::debug!("crash viewer closed before delivery");
+            }
+        });
+    }
     fn window_geometry(&self) -> QString {
         QString::from(serde_json::json!(crate::view_store::window_geometry()).to_string().as_str())
     }

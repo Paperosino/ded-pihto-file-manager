@@ -1852,6 +1852,10 @@
             <translation>Link creation complete</translation>
         </message>
         <message>
+            <source>Show crash reports</source>
+            <translation>Show crash reports</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Gallery</translation>
         </message>
@@ -7578,6 +7582,41 @@ Details: %2</translation>
             <comment>other</comment>
             <extracomment>Fractional duration, CLDR other. %1 is a localized decimal number.</extracomment>
             <translation>All items: about %1 seconds left</translation>
+        </message>
+    </context>
+    <context>
+        <name>CrashReportsDialog</name>
+        <message>
+            <source>Reading…</source>
+            <translation>Reading…</translation>
+        </message>
+        <message>
+            <source>Cannot safely display this report.</source>
+            <translation>Cannot safely display this report.</translation>
+        </message>
+        <message>
+            <source>No report saved.</source>
+            <translation>No report saved.</translation>
+        </message>
+        <message>
+            <source>Crash reports</source>
+            <translation>Crash reports</translation>
+        </message>
+        <message>
+            <source>Reports stay on this device. Nothing is sent. Review the data before sharing it yourself.</source>
+            <translation>Reports stay on this device. Nothing is sent. Review the data before sharing it yourself.</translation>
+        </message>
+        <message>
+            <source>Last Rust panic</source>
+            <translation>Last Rust panic</translation>
+        </message>
+        <message>
+            <source>Last native crash</source>
+            <translation>Last native crash</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Close</translation>
         </message>
     </context>
 </TS>

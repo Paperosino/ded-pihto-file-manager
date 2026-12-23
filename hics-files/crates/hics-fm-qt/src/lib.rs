@@ -27,6 +27,7 @@ mod paste_job;
 pub use places::places_json;
 mod places;
 mod preferences;
+pub use preferences::install_report_reader;
 mod preview;
 mod properties_registry;
 pub use preview::preview_isolation;

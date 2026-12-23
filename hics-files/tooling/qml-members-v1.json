@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -375,6 +375,13 @@
       "property summary var Readonly",
       "property undoArmed bool"
     ],
+    "CrashReportsDialog": [
+      "1 describe(string) string",
+      "base Dialog",
+      "property loading bool",
+      "property nativeRecord string",
+      "property rustRecord string"
+    ],
     "DesktopRouter": [
       "1 acceptRequest(var) var",
       "1 drain() var",
@@ -632,6 +639,7 @@
       "1 outsideRenameMayRestore() var",
       "1 pasteIntoSelectedFolder() var",
       "1 projectionContainsUri(var) var",
+      "1 queueImage() var",
       "1 recordColumnsLocation() var",
       "1 reloadColumnWidths() var",
       "1 remapRenameAdvance(var,var) var",
@@ -732,6 +740,7 @@
       "property iconSize int Readonly",
       "property icons bool Readonly",
       "property iconsActive bool Readonly",
+      "property imagesPending bool",
       "property inlineRenameUri string Readonly",
       "property lastPlainClick string",
       "property lastPlainTime double",
@@ -896,6 +905,7 @@
       "0 newTabUriRequested(string,bool) var",
       "0 propertiesRequested(int) var",
       "0 quickViewRequested(int) var",
+      "0 stageImage() var",
       "1 beginPublication(var) var",
       "1 changeZoom(var) var",
       "1 choose(var,var) var",

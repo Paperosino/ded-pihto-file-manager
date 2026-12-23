@@ -53,6 +53,85 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         QCoreApplication::sendEvent(target->window(), &release);
         return delivered;
     };
+    if (phase == "reports-menu" || phase == "reports-keys") {
+        const bool keyboard = phase == "reports-keys";
+        auto* dialog = root->findChild<QObject*>("crashReportsDialog");
+        auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier, const QString& text = {}) {
+            QKeyEvent down(QEvent::KeyPress, code, modifiers, text);
+            QKeyEvent up(QEvent::KeyRelease, code, modifiers, text);
+            QCoreApplication::sendEvent(window, &down);
+            QCoreApplication::sendEvent(window, &up);
+        };
+        if (!dialog || !QDir::homePath().startsWith("/var/tmp/dpfm/") ||
+            !QFile::exists(QDir::homePath()+"/../preferences-fixture")) {
+            fail("missing crash viewer or private profile"); return;
+        }
+        if (!preferences->property("ready").toBool() || !root->property("fontsReady").toBool() ||
+            model->property("count").toInt() != 3 || !frameReady()) return;
+        if (stage == 0) {
+            view->forceActiveFocus();
+            if (keyboard) key(Qt::Key_K, Qt::ControlModifier);
+            else if (!pointer(root->findChild<QQuickItem*>("selectionButton"))) {
+                fail("cannot open selection menu"); return;
+            }
+            stage = 1;
+        } else if (stage == 1) {
+            if (keyboard) {
+                auto* field = root->findChild<QQuickItem*>("commandQuery");
+                if (!field || !field->hasActiveFocus()) return;
+                for (auto c : QStringLiteral("crash reports"))
+                    key(c.toUpper().unicode(), Qt::NoModifier, QString(c));
+                stage = 2;
+            } else {
+                auto* item = root->findChild<QQuickItem*>("showCrashReportsAction");
+                if (!item || !item->isVisible()) return;
+                if (!pointer(item)) { fail("report menu item not clickable"); return; }
+                stage = 3;
+            }
+        } else if (stage == 2) {
+            key(Qt::Key_Return);
+            stage = 3;
+        } else if (stage == 3) {
+            if (!dialog->property("opened").toBool() || dialog->property("loading").toBool()) return;
+            stage = 4;
+        } else if (stage == 4) {
+            for (const auto& name : {"rustCrashReport", "nativeCrashReport"}) {
+                auto* field = root->findChild<QQuickItem*>(name);
+                const auto expected = qEnvironmentVariable(name);
+                if (!field || !field->isVisible() || expected.isEmpty() || field->property("value").toString()!=expected) {
+                    fail(name); return;
+                }
+                bool painted = false;
+                for (auto* child : field->childItems()) {
+                    if (child->isVisible() && child->property("text").toString() == expected &&
+                        child->width() > 0 && child->height() >= child->property("contentHeight").toDouble())
+                        painted = true;
+                }
+                if (!painted) { fail("missing report text"); return; }
+            }
+            stage = 5;
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) { fail("report frame"); return; }
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this] {
+                const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT"));
+                m_copyJobGrab.clear();
+                if (!saved) { finishSmoke(862); return; }
+                stage = 6;
+            });
+        } else if (stage == 6) {
+            if (keyboard) key(Qt::Key_Escape);
+            else if (!pointer(root->findChild<QQuickItem*>("closeCrashReports"))) {
+                fail("cannot dismiss report"); return;
+            }
+            stage = 7;
+        } else if (stage == 7 && !dialog->property("visible").toBool()) {
+            if (!dialog->property("rustRecord").toString().isEmpty() ||
+                !dialog->property("nativeRecord").toString().isEmpty()) return;
+            std::fprintf(stderr, "PASS private reports %s\n", qPrintable(phase));
+            finishSmoke(0);
+        }
+        return;
+    }
     if (stage == 0) {
         if (!QDir::homePath().startsWith("/var/tmp/dpfm/") || !QFile::exists(QDir::homePath() + "/../preferences-fixture")) {
             fail("not a private preferences fixture"); return;

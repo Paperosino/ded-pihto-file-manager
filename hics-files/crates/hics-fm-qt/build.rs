@@ -82,6 +82,7 @@ fn track_blob_sources() {
 /// Compile the preview decoder with the same native C++ toolchain, outside the UI process.
 fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/smoke_result.h");
+    println!("cargo:rerun-if-changed=cpp/smoke_preferences.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_places.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_batch_rename.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_extensions.inc");

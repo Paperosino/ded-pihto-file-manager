@@ -1865,6 +1865,10 @@
             <translation>Создание ссылок завершено</translation>
         </message>
         <message>
+            <source>Show crash reports</source>
+            <translation>Показать отчёты о сбоях</translation>
+        </message>
+        <message>
             <source>Gallery</source>
             <translation>Галерея</translation>
         </message>
@@ -7624,6 +7628,41 @@ Details: %2</source>
             <comment>other</comment>
             <extracomment>Fractional duration, CLDR other. %1 is a localized decimal number.</extracomment>
             <translation>До завершения — примерно %1 секунды</translation>
+        </message>
+    </context>
+    <context>
+        <name>CrashReportsDialog</name>
+        <message>
+            <source>Reading…</source>
+            <translation>Чтение…</translation>
+        </message>
+        <message>
+            <source>Cannot safely display this report.</source>
+            <translation>Не удалось безопасно показать отчёт.</translation>
+        </message>
+        <message>
+            <source>No report saved.</source>
+            <translation>Сохранённого отчёта нет.</translation>
+        </message>
+        <message>
+            <source>Crash reports</source>
+            <translation>Отчёты о сбоях</translation>
+        </message>
+        <message>
+            <source>Reports stay on this device. Nothing is sent. Review the data before sharing it yourself.</source>
+            <translation>Отчёты хранятся на этом устройстве. Приложение ничего не отправляет. Проверьте данные, прежде чем делиться ими.</translation>
+        </message>
+        <message>
+            <source>Last Rust panic</source>
+            <translation>Последний сбой Rust</translation>
+        </message>
+        <message>
+            <source>Last native crash</source>
+            <translation>Последний сбой нативного кода</translation>
+        </message>
+        <message>
+            <source>Close</source>
+            <translation>Закрыть</translation>
         </message>
     </context>
 </TS>

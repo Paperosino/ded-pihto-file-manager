@@ -65,6 +65,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(crash::show(io::stdout().lock(), native)?);
     }
     crash::install();
+    hics_fm_qt::install_report_reader(|native| {
+        let mut bytes = Vec::new();
+        crash::show(&mut bytes, native)?;
+        String::from_utf8(bytes).map_err(|_| io::ErrorKind::InvalidData.into())
+    })?;
     if argument.as_deref() == Some(std::ffi::OsStr::new("--places")) {
         if args.next().as_deref() != Some(std::ffi::OsStr::new("--json")) || args.next().is_some() {
             return Err("usage: hics-fm-app --places --json".into());

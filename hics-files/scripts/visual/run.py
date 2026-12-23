@@ -14,6 +14,7 @@ CASES = {s: [s] for s in """VIEWS TREE COLUMNS GALLERY VIEW_MENU SPLIT HEADER FI
 SELECTION_CONTEXT QUICKVIEW PROPERTIES PERMISSIONS MKDIR RENAME MOVE PICKER TRASH MIME
 PATTERN PALETTE FOCUS MODALFOCUS ACTIVATE RESTORE""".split()}
 CASES.update(QUICKVIEW_OVERSIZED=["QUICKVIEW","OVERSIZED"], QUICKVIEW_RESTRICTED=["QUICKVIEW","RESTRICTED","NARROW"])
+CASES.update(CRASH_REPORTS=[])
 CASES.update(THEME_FOCUS=["ROW_FOCUS", "THEME_FOCUS"], NAV=["NAV"], INPUT=["INPUT"])
 CASES.update(ARCHIVE_FOLDER=["ARCHIVE_FOLDER"], TYPEAHEAD=["TYPEAHEAD"])
 DROP_CASES = {f"DROP_{name}": str(i) for i, name in enumerate(
@@ -137,6 +138,9 @@ def main():
         elif name == "CREATE":
             probe = "create-file-smoke.py"
             extra = ["--output", case / "create", "--locale", args.locale, "--case", "keyboard"]
+        elif name == "CRASH_REPORTS":
+            probe = "../qa/privacy/viewer.py"
+            extra = ["--output",case / "reports","--locale",args.locale]
         elif name == "PREFERENCES":
             probe = "preferences-smoke.py"
             extra = ["--output", case / "prefs", "--language", args.locale]

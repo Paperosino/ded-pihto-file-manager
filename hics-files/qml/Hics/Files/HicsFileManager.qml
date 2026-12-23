@@ -8,6 +8,8 @@ import Hics.Native
 ApplicationWindow {
     id: window
     property var storageDialogRef: storageDialog
+    // Compatibility counter for the primary pane. FileView owns frame delivery.
+    property int thumbnailBatchRevision: 0
     property real inputIntentRevision: 0
     function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).
@@ -1614,6 +1616,7 @@ ApplicationWindow {
     onSelectionStatusModelChanged: Qt.callLater(() => { if (window.selectionStatusModel) window.selectionStatusModel.refreshVolumeSpace() })
     FolderModel {
         id: primaryFolder
+        onThumbnailsBatchChanged: window.thumbnailBatchRevision += 1
         objectName: "folderModel"
         onJournalCheckpointed: (success, cycle, drained) => {
             if (!drained && searchDialog.systemSleeping)
@@ -1827,7 +1830,7 @@ ApplicationWindow {
                         id: selectionMenu
                         property string pendingPanel: ""
                         function showPanel(panel) {
-                            if (panel === "createTar") registry.dispatch(panel)
+                            if (panel === "createTar" || panel === "crashReports") registry.dispatch(panel)
                             else if (panel === "keyboardEdit") keyEditor.open()
                             else commandPalette.showFor(window.activeFileView, panel === "help")
                         }
@@ -1845,6 +1848,7 @@ ApplicationWindow {
                         HicsMenuItem { objectName: "commandPaletteAction"; text: qsTr("Command palette…"); onTriggered: selectionMenu.launch("commands") }
                         HicsMenuItem { objectName: "shortcutHelpAction"; text: qsTr("Keyboard shortcuts"); onTriggered: selectionMenu.launch("help") }
                         HicsMenuItem { objectName: "editShortcutAction"; text: qsTr("Edit shortcuts"); onTriggered: selectionMenu.launch("keyboardEdit") }
+                        HicsMenuItem { objectName: "showCrashReportsAction"; text: qsTr("Show crash reports"); onTriggered: selectionMenu.launch("crashReports") }
                         objectName: "selectionMenu"
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
@@ -3631,6 +3635,7 @@ ApplicationWindow {
             action("scrollDown", qsTr("Page down"), "arrow_downward", ["PgDown"], rowReason, () => scrollPage(1)),
             action("renamePlace", qsTr("Rename bookmark"), "edit", [], placePane?.currentRow()?.bookmarkId?.length ? "" : qsTr("Select a bookmark first"), () => placePane.rename(placePane.currentRow())),
             action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()),
+            action("crashReports", qsTr("Show crash reports"), "info", [], "", () => Qt.callLater(() => crashReports.open())),
             action("keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(() => keyEditor.open())),
             action("vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit", [], "", () => window.toggleVim()),
             action("help", qsTr("Keyboard shortcuts"), "info", ["F1", "Ctrl+?"], "", () => Qt.callLater(() => commandPalette.showFor(window.activeFileView, true))),
@@ -3785,6 +3790,7 @@ ApplicationWindow {
         onActivated: registry.dispatch("palette")
     }
     readonly property var bindingNames: {"copyOther": "copyOther", "fullscreen": "fullscreen", "help": "help", "palette": "palette.open", "address": "address", "addBookmark": "addBookmark", "split": "split", "filter": "filter", "search": "search", "refresh": "refresh", "places": "places", "sort": "sort", "icons": "icons", "list": "list", "columns": "columns", "tree": "tree", "gallery": "gallery", "openWith": "openWith", "showTerminal": "view.terminal", "batchRename": "batchRename", "rename": "view.rename", "newTab": "newTab", "closeTab": "closeTab", "nextTab": "nextTab", "previousTab": "previousTab", "pattern": "pattern", "focusNext": "focusNext", "focusPrevious": "focusPrevious", "newFile": "view.new_file", "newFolder": "view.new_folder"}
+    CrashReportsDialog { id: crashReports }
     KeyEditor {
         id: keyEditor
         entries: registry.actions

@@ -55,6 +55,7 @@ BookmarkEditor 1.0 BookmarkEditor.qml
 BatchRenameDialog 1.0 BatchRenameDialog.qml
 SearchDialog 1.0 SearchDialog.qml
 CommandPalette 1.0 CommandPalette.qml
+CrashReportsDialog 1.0 CrashReportsDialog.qml
 KeyEditor 1.0 KeyEditor.qml
 StorageDialog 1.0 StorageDialog.qml
 HicsFileManager 1.0 HicsFileManager.qml

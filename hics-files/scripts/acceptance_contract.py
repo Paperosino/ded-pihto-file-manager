@@ -371,6 +371,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-NAV-108": ("gui:FILE_MANAGER","gui:STORAGE","rust:hics-fm-qt:file_manager::tests::bounded_dispatch"),
         "REQ-TEST-112": ("script:privacy","gui:STORAGE"),
         "REQ-TEST-171": ("script:privacy","rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload","rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"),
+        "REQ-TEST-173": ("script:privacy","script:crash-viewer","gui:CRASH_REPORTS"),
         "REQ-TEST-172": ("script:privacy","gui:VIEWS"),
         "REQ-KBD-031": ("script:arrow-repeat","gui:VIEWS","gui:COLUMNS","gui:TREE","gui:GALLERY"),
         "REQ-SEL-917": ("script:preview-clipboard","gui:QUICKVIEW","gui:QUICKVIEW_NARROW"),
