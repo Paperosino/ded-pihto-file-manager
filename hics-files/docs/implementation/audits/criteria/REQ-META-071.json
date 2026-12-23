@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-META-071",
+  "spec": "| REQ-META-071 | Молчаливое восстановление xattr из БД MUST NOT выполняться. | MUST | тест: удалить xattr, перечитать → `detached`, xattr не создан |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Удаление xattr",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Пометка detached без восстановления",
+      "observed": "После исчезновения комментария обнаружена пометка detached, атрибут не создан.",
+      "check": "script:metadata-patches + script:own-metadata",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata"
+      ]
+    },
+    {
+      "condition": "Относительная правка",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Не воссоздавать удалённые поля из старых данных",
+      "observed": "После удаления user.hics.fields попытка field-update отклонена, проверены журнал, кэш и все атрибуты.",
+      "check": "script:metadata-patches + script:own-metadata",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata"
+      ]
+    }
+  ]
+}

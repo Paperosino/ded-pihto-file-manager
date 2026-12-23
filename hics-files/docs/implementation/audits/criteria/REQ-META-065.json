@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-META-065",
+  "spec": "| REQ-META-065 | После записи MUST выполняться контрольное перечитывание; расхождение → конфликт, не «успех». | MUST | тест с параллельным писателем |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Контроль публикации",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Расхождение при перечитывании вызывает Conflict",
+      "observed": "Второй поток изменил значение перед verify. Получен конфликт, внешнее значение не затёрто.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected"
+      ]
+    }
+  ]
+}

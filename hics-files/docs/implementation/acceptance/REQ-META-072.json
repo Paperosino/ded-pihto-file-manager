@@ -1,0 +1,67 @@
+{
+  "id": "REQ-META-072",
+  "schema": 2,
+  "sources": "e9d2c51f363ab4720f0a62f0c9e7377b8217205e3c60ecac5108f0e9e4798917",
+  "requirement": "7400f07bf9eb04747ae0420223641c0999df37a5268b7c56c5624616515af317",
+  "matrix": "df11fa4b7d61127df825b9173e917cd9b39fc0668fd789d982c06bdf4b29e322",
+  "spec": "0db987391ce1e26a3ae8b120fccef4a0840328e79066a55d5a39fdf0f5d52fd3",
+  "status": "PASS",
+  "mode": "development",
+  "base": "af79da3ac6d4d520f20dbc531d0f9096a435c8e0",
+  "binary": "e5b682f0b2d766ef81bb79577c8dcba2ad99518a16f6293bfe96a2a82a54fe17",
+  "cli": "5dfab5601c1c76efc0ccf8e467e7a9a39c3fcfdc20a72dfafa34e3e7486834af",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7452c006090b02804ea2b221583a557abf6b9407a0f94442348f42fd77a47c92"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "c8ac3c52f3ed57f2621df63079cc69ac5dbb6c3e9077cd4014bbc13cfcfd4724",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "88bec12d5bc31aadade10eb89085f622030ff13642090b75c162652c0a386f47",
+      "cacheKey": "194ea291d07b73634f196b491ecb4ba4792dce2e27ff0bd9ea9231868b4ac4d5",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c766063f5f9e24dd0a6dc0fb183bbf5bb6ca9ce3b263ee276cb4b26ade333ab0",
+      "cacheKey": "e0e16afa4e870a445a82dd5a8a414d141be7109877ae6be3ef5377b483ef973a",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c62c4df0f0a94b84a47fa4ec3dd3d6b01cb1a597cacf52aa579ec688463cc0cf",
+      "cacheKey": "ba84f9cbaa7ec0f274feb592664565d487b899bd9fb253e7754373b40c2f6e00",
+      "reused": false
+    },
+    "rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "19197f6e66b3ba9d701f4fa7cb04fb552900e4e18edebdf8d9b490e3bafe9b71",
+      "cacheKey": "de165dd01b92e650f7911909fbeb89b4b379e56c0db46d4a4ea6ecc8bb8ad0da",
+      "reused": false
+    },
+    "script:metadata-patches": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0bf41de1d9dd721c23215d2b393be63551f63791cba71b94f7fcefa2c6d0f93d"
+    },
+    "script:own-metadata": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "82d3e6f5a5b14b83a1b2084deff5b2b408d41d73c39714f8af086504adbb68e8"
+    }
+  },
+  "frames": {}
+}

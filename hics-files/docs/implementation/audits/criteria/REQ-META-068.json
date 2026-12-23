@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-META-068",
+  "spec": "| REQ-META-068 | Все собственные метаданные MUST дублироваться в SQLite-кэш. | MUST | тест: записать тег, удалить БД, перечитать — тег есть (из xattr) |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Дублирование метаданных",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "SQLite содержит значения переносимых полей",
+      "observed": "После каждой из 13 команд значение в SQLite совпало с эталоном и xattr.",
+      "check": "script:metadata-patches + script:own-metadata",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata"
+      ]
+    },
+    {
+      "condition": "Потеря кэша",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Восстановление из атрибутов",
+      "observed": "После удаления базы повторное чтение восстановило исходную карту значений.",
+      "check": "script:metadata-patches + script:own-metadata",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata"
+      ]
+    }
+  ]
+}

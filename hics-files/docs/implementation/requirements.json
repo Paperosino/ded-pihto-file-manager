@@ -11594,7 +11594,13 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. file.rs chooses XATTR_CREATE or XATTR_REPLACE after rereading the precondition."
       ],
       "verification_evidence": [
-        "cargo test -p hics-fm-meta writer_before_or_after_publication_is_detected — Create first, replace existing and reject a stale create. See docs/implementation/OWN_METADATA.md."
+        "cargo test -p hics-fm-meta writer_before_or_after_publication_is_detected — Create first, replace existing and reject a stale create. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-064.json",
+        "docs/implementation/acceptance/REQ-META-064.json"
       ]
     },
     {
@@ -11607,7 +11613,13 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. After writing, read the owned descriptor again and compare values. A failed check is a post-write error."
       ],
       "verification_evidence": [
-        "cargo test -p hics-fm-meta writer_before_or_after_publication_is_detected — A second thread replaces the value between publication and verification. Conflict detected, external value retained. See docs/implementation/OWN_METADATA.md."
+        "cargo test -p hics-fm-meta writer_before_or_after_publication_is_detected — A second thread replaces the value between publication and verification. Conflict detected, external value retained. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-065.json",
+        "docs/implementation/acceptance/REQ-META-065.json"
       ]
     },
     {
@@ -11639,7 +11651,13 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Independent XDG decimal scale 0..10. Bad foreign values are reported and clamped without modifying the attribute."
       ],
       "verification_evidence": [
-        "cargo test -p hics-fm-meta foreign_ratings_are_bounded_without_wrapping and scripts/test-own-metadata.py — Checked 131073 signed integer inputs plus external 998, CLI warning and unchanged raw bytes. See docs/implementation/OWN_METADATA.md."
+        "cargo test -p hics-fm-meta foreign_ratings_are_bounded_without_wrapping and scripts/test-own-metadata.py — Checked 131073 signed integer inputs plus external 998, CLI warning and unchanged raw bytes. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::tests::foreign_ratings_are_bounded_without_wrapping",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-067.json",
+        "docs/implementation/acceptance/REQ-META-067.json"
       ]
     },
     {
@@ -11652,7 +11670,12 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. All seven supported own attributes are mirrored by device, inode and key in private SQLite."
       ],
       "verification_evidence": [
-        "scripts/test-own-metadata.py — Compared indexed values with file bytes, deleted database, verified complete reconstruction. See docs/implementation/OWN_METADATA.md."
+        "scripts/test-own-metadata.py — Compared indexed values with file bytes, deleted database, verified complete reconstruction. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-068.json",
+        "docs/implementation/acceptance/REQ-META-068.json"
       ]
     },
     {
@@ -11678,7 +11701,12 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. A live attribute overrides cached values even if timestamps match."
       ],
       "verification_evidence": [
-        "scripts/test-own-metadata.py — Out-of-process comment and XDG rating changes supersede the old indexed values. See docs/implementation/OWN_METADATA.md."
+        "scripts/test-own-metadata.py — Out-of-process comment and XDG rating changes supersede the old indexed values. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-070.json",
+        "docs/implementation/acceptance/REQ-META-070.json"
       ]
     },
     {
@@ -11691,7 +11719,12 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Missing former attributes are detached, never automatically recreated."
       ],
       "verification_evidence": [
-        "scripts/test-own-metadata.py — External removal leaves cached text visible and the attribute absent on disk. Qt properties displays the notice. See docs/implementation/OWN_METADATA.md."
+        "scripts/test-own-metadata.py — External removal leaves cached text visible and the attribute absent on disk. Qt properties displays the notice. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-071.json",
+        "docs/implementation/acceptance/REQ-META-071.json"
       ]
     },
     {
@@ -11704,7 +11737,13 @@
         "hics-fm-meta/src/own.rs, codec.rs, cache.rs and CLI --meta. Validate a JSON string map, lowercase ASCII key alphabet and length, and 8192-byte document bound before publication."
       ],
       "verification_evidence": [
-        "scripts/test-own-metadata.py — Rejected 9 KiB, uppercase key and numeric value. Rebuilt database contains the original valid JSON. See docs/implementation/OWN_METADATA.md."
+        "scripts/test-own-metadata.py — Rejected 9 KiB, uppercase key and numeric value. Rebuilt database contains the original valid JSON. See docs/implementation/OWN_METADATA.md.",
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys",
+        "scripts/test-metadata-patches.py",
+        "docs/implementation/audits/criteria/REQ-META-072.json",
+        "docs/implementation/acceptance/REQ-META-072.json"
       ]
     },
     {

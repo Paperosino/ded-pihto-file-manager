@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-META-064",
+  "spec": "| REQ-META-064 | Запись собственных xattr MUST использовать `XATTR_REPLACE` (или `XATTR_CREATE` при первой записи), а не «слепой» `setxattr`. | MUST | code review |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Первая запись и замена",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Выбор CREATE или REPLACE по наблюдавшемуся значению",
+      "observed": "Проверены ветви file::write и создание поля с последующей правкой. Повторный CREATE с устаревшим снимком возвращает Conflict.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-META-070",
+  "spec": "| REQ-META-070 | Конфликт «xattr ≠ БД» MUST разрешаться в пользу xattr. | MUST | тест: изменить xattr в обход приложения, перечитать |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Внешняя правка",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Приоритет xattr",
+      "observed": "Изменённый извне комментарий попал в индекс. Изменение рейтинга использовало внешнее значение 10.",
+      "check": "script:metadata-patches + script:own-metadata",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata"
+      ]
+    }
+  ]
+}

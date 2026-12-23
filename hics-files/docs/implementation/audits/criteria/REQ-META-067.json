@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "REQ-META-067",
+  "spec": "| REQ-META-067 | Рейтинг MUST быть целым `0..=10`; значение вне диапазона от чужой программы MUST обрезаться с записью в лог, а не падать. | MUST | fuzz-тест парсера |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Шкалы и границы",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "XDG 0…10, HICS 0…5, переполнение отклоняется",
+      "observed": "Изменения +5 и 10−3 дали 5 и 7. Выход за границы не изменил файл.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:codec::tests::foreign_ratings_are_bounded_without_wrapping",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::tests::foreign_ratings_are_bounded_without_wrapping"
+      ]
+    },
+    {
+      "condition": "Повреждённая внешняя оценка",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Ограничение диапазона с диагностикой",
+      "observed": "Генератор входов и 998 дали ограниченный результат, предупреждение в stderr проверено для 998, байты 998 сохранены.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:codec::tests::foreign_ratings_are_bounded_without_wrapping",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::tests::foreign_ratings_are_bounded_without_wrapping"
+      ]
+    }
+  ]
+}

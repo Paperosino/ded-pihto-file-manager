@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "REQ-META-072",
+  "spec": "| REQ-META-072 | Запись `user.hics.fields` MUST валидировать JSON-схему (ключи, размер) до записи. | SHOULD | unit-тест на 9 КиБ значения → отказ |",
+  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
+  "criteria": [
+    {
+      "condition": "Структура",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Уникальные ключи допустимого алфавита и только строки",
+      "observed": "Число, пробел в ключе, заглавная буква, экранированный дубль и хвост за объектом отвергнуты.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys"
+      ]
+    },
+    {
+      "condition": "Размер итогового документа",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Не более 8192 байт до публикации",
+      "observed": "Ровно 8192 принято кодеком, превышение при добавлении поля и прямой ввод 9 КиБ отвергнуты.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys"
+      ]
+    },
+    {
+      "condition": "Сохранность соседних полей",
+      "route": "hics-fm-cli --meta → own::edit → xattr / SQLite → журнал",
+      "expected": "Правки одной карты без промежуточной записи",
+      "observed": "Проверены создание, обновление, слияние, переименование и удаление. Конфликт не меняет ни xattr, ни журнал, ни SQLite.",
+      "check": "script:metadata-patches + script:own-metadata + rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys",
+      "verdict": "PASS",
+      "probes": [
+        "script:metadata-patches",
+        "script:own-metadata",
+        "rust:hics-fm-meta:codec::patch::tests::field_edits_enforce_encoded_budget_and_unique_keys"
+      ]
+    }
+  ]
+}
