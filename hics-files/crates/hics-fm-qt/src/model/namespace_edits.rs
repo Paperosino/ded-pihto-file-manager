@@ -476,7 +476,8 @@ impl qobject::FolderModel {
         }
         let Some(runtime) = crate::runtime_handle() else { return false };
         let Ok(items) = strict_tree_sources(&snapshot.to_string()) else { return false };
-        let Some(parent) = self.rust().uri.as_ref().and_then(local_path_of) else { return false };
+        let Some(folder) = self.rust().uri.clone() else { return false };
+        let Some(parent) = local_path_of(&folder) else { return false };
         let mut sources = Vec::new();
         let mut expected = Vec::new();
         for item in items {
@@ -520,10 +521,9 @@ impl qobject::FolderModel {
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;
-                model.as_mut().tar_finished(status);
-                if status == 0 {
-                    model.refresh();
-                }
+                // Navigation may have changed this model before publication.
+                let published = if status == 0 { folder.as_str() } else { "" };
+                model.as_mut().tar_finished(status, &QString::from(published));
             });
         });
         true

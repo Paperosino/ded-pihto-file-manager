@@ -1,3 +1,5 @@
+#include <QDir>
+#include <QElapsedTimer>
 #include <QAccessible>
 #include <QFile>
 #include <QGuiApplication>
@@ -64,6 +66,8 @@ static void run() {
         if (click("createTarAction"))
           ++stage;
       } else if (stage == 3) {
+        auto *dialog = w->findChild<QObject*>("tarDialog");
+        if (!dialog || !dialog->property("opened").toBool()) return;
         auto *body = findItem(w->contentItem(), "tarOptions");
         if (!body)
           return;
@@ -74,6 +78,13 @@ static void run() {
         checkOptions(body, bounds);
         if (!w->grabWindow().save(qEnvironmentVariable("D") + "/dialog.png"))
           std::exit(15);
+        if (mode == "cancel") {
+          auto *cancel = findItem(body, "tarCancel");
+          if (!cancel || !cancel->hasActiveFocus()) std::exit(28);
+          QTest::keyClick(w, Qt::Key_Escape);
+          ++stage;
+          return;
+        }
         if (mode == "replace") {
           if (!QFile::rename("a.txt", "original"))
             std::exit(16);
@@ -82,8 +93,8 @@ static void run() {
               other.write("replacement") != 11)
             std::exit(17);
         }
-        if (mode == "conflict") {
-          QFile other("a.txt.tar");
+        if (mode == "conflict" || mode == "part") {
+          QFile other(mode == "part" ? "a.txt.tar.part" : "a.txt.tar");
           if (!other.open(QFile::NewOnly | QFile::WriteOnly) ||
               other.write("keep") != 4)
             std::exit(18);
@@ -91,6 +102,10 @@ static void run() {
         if (click("tarConfirm"))
           ++stage;
       } else {
+        if (qEnvironmentVariableIsSet("TAR_BUS")) {
+          #include "notice.inc"
+          return;
+        }
         auto *notice = findItem(w->contentItem(), "tarNotice");
         if (!notice)
           return;

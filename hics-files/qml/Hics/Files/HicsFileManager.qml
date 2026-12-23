@@ -677,6 +677,11 @@ ApplicationWindow {
     property var pendingReportView: null
     // Replace the route and its payload together. A late action must never
     // operate on the next receipt in the shared undo stack.
+    function refreshPublishedFolder(directory) {
+        primaryFolder.refreshDirectory(directory)
+        if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
+        if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
+    }
     property var completionTarget: null
     property var pendingMoveNotice: null
     function moveCommitted(directory, receipt) {
@@ -714,6 +719,12 @@ ApplicationWindow {
             window.completionTarget = null
             if (!route || (!route.folder && !route.extractionOp) || job.busy || batchRenameModel.busy
                     || window.nonTrashModalOpen || placesDrawer.visible || window.activeFileView.contextMenuShowing) return
+            if (route.tar) {
+                if (undo || window.otherModalOpen || tarDialog.running || pasteJob.busy) return
+                activation.presentDesktopRequest(window, "")
+                window.activeFileView.navigateTo(route.folder)
+                return
+            }
             if (route.archive) {
                 if (window.otherModalOpen || pasteJob.busy || extraction.running) return
                 if (undo) extraction.undo(route.extractionOp)
@@ -856,8 +867,16 @@ ApplicationWindow {
         property string filename: ""
         property bool running: false
         property string notice: ""
+        function dismissNotice() {
+            notice = ""
+            if (window.completionTarget?.tar) {
+                window.completionTarget = null
+                desktopProgress.invalidateCompletion()
+            }
+        }
         function prepare() {
             if (running || !window.folder) return
+            dismissNotice()
             const snapshot = window.activeFileView.selectionSourcesJson()
             const names = JSON.parse(window.folder.sourceNamesJson(snapshot) || "[]")
             if (!names.length) {
@@ -867,7 +886,6 @@ ApplicationWindow {
             owner = window.folder
             sources = snapshot
             filename = names[0] + ".tar"
-            notice = ""
             open()
         }
         parent: Overlay.overlay
@@ -913,18 +931,23 @@ ApplicationWindow {
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
-                ToolbarButton { id: tarCancel; text: qsTr("Cancel"); onClicked: tarDialog.reject() }
+                ToolbarButton { id: tarCancel; objectName: "tarCancel"; text: qsTr("Cancel"); onClicked: tarDialog.reject() }
                 ToolbarButton { objectName: "tarConfirm"; text: qsTr("Create"); symbol: "check"; onClicked: tarDialog.accept() }
             }
         }
         Connections {
             target: tarDialog.owner
-            function onTarFinished(status) {
+            function onTarFinished(status, folder) {
                 tarDialog.running = false
                 tarDialog.notice = status === 0 ? qsTr("TAR archive created.")
                     : status === 2 ? qsTr("Archive or temporary file already exists.")
                     : status === 3 ? qsTr("Archive creation cancelled.")
                     : qsTr("Could not confirm archive creation. Check the selection and destination.")
+                if (status === 0 && folder) {
+                    window.refreshPublishedFolder(folder)
+                    window.completionTarget = {tar: true, folder: folder}
+                    desktopProgress.complete(window.title, tarDialog.notice, qsTr("Open folder"), "", false)
+                }
             }
         }
     }
@@ -954,11 +977,7 @@ ApplicationWindow {
                                          qsTranslate("ExtractionPanel", "Undo"), reportJob.canUndo)
             }
         }
-        onDirectoryChanged: directory => {
-            primaryFolder.refreshDirectory(directory)
-            if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
-            if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
-        }
+        onDirectoryChanged: directory => window.refreshPublishedFolder(directory)
         onReportRequested: { window.pendingCopyReport = true; copyDialog.close() }
         onClosed: window.openPendingCopyReport()
     }
@@ -1133,11 +1152,7 @@ ApplicationWindow {
                 trashErrorBanner.show(qsTr("Another copy operation is already running."))
         }
         onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory, sources)
-        onDirectoryChanged: directory => {
-            primaryFolder.refreshDirectory(directory)
-            if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
-            if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
-        }
+        onDirectoryChanged: directory => window.refreshPublishedFolder(directory)
     }
     Connections {
         target: fileClipboardReader
@@ -1795,16 +1810,21 @@ ApplicationWindow {
                     HicsMenu {
                         id: selectionMenu
                         property string pendingPanel: ""
+                        function showPanel(panel) {
+                            if (panel === "createTar") registry.dispatch(panel)
+                            else if (panel === "keyboardEdit") keyEditor.open()
+                            else commandPalette.showFor(window.activeFileView, panel === "help")
+                        }
                         function launch(panel) {
                             if (visible) {
                                 pendingPanel = panel
                                 close()
-                            } else Qt.callLater(() => panel === "keyboardEdit" ? keyEditor.open() : commandPalette.showFor(window.activeFileView, panel === "help"))
+                            } else Qt.callLater(() => showPanel(panel))
                         }
                         onClosed: {
                             const panel = pendingPanel
                             pendingPanel = ""
-                            if (panel) Qt.callLater(() => panel === "keyboardEdit" ? keyEditor.open() : commandPalette.showFor(window.activeFileView, panel === "help"))
+                            if (panel) Qt.callLater(() => showPanel(panel))
                         }
                         HicsMenuItem { objectName: "commandPaletteAction"; text: qsTr("Command palette…"); onTriggered: selectionMenu.launch("commands") }
                         HicsMenuItem { objectName: "shortcutHelpAction"; text: qsTr("Keyboard shortcuts"); onTriggered: selectionMenu.launch("help") }
@@ -1826,7 +1846,7 @@ ApplicationWindow {
                             symbol: "folder_zip"
                             enabled: !tarDialog.running && !extraction.running && !!window.folder && !window.folder.volumeReadOnly
                                 && !window.folder.busy && window.activeFileView.selectionCount > 0
-                            onTriggered: registry.dispatch("createTar")
+                            onTriggered: selectionMenu.launch("createTar")
                         }
                         HicsMenuItem {
                             objectName: "extractHereAction"
@@ -2515,10 +2535,11 @@ ApplicationWindow {
                 Accessible.role: Accessible.AlertMessage
             }
             ToolbarButton {
+                objectName: "tarNoticeClose"
                 text: tarDialog.running ? qsTr("Cancel") : qsTr("Close")
                 onClicked: {
                     if (tarDialog.running && tarDialog.owner) tarDialog.owner.stopArchive()
-                    else tarDialog.notice = ""
+                    else tarDialog.dismissNotice()
                 }
             }
         }
@@ -3265,11 +3286,7 @@ ApplicationWindow {
             undoConflict.path = path
             undoConflict.open()
         }
-        onDirectoryChanged: directory => {
-            primaryFolder.refreshDirectory(directory)
-            if (view.activeDirectoryModel !== primaryFolder) view.activeDirectoryModel.refreshDirectory(directory)
-            if (secondaryLoader.item) secondaryLoader.item.fileView.activeDirectoryModel.refreshDirectory(directory)
-        }
+        onDirectoryChanged: directory => window.refreshPublishedFolder(directory)
     }
     Shortcut {
         sequences: window.keysFor("pattern", ["Ctrl+Shift+S"])

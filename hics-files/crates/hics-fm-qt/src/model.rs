@@ -199,7 +199,7 @@ pub(crate) mod qobject {
         fn extraction_update(self: Pin<&mut FolderModel>, report: &QString);
         #[qsignal]
         #[cxx_name = "tarFinished"]
-        fn tar_finished(self: Pin<&mut FolderModel>, status: i32);
+        fn tar_finished(self: Pin<&mut FolderModel>, status: i32, published_folder: &QString);
         /// Move the current selection to the freedesktop trash (REQ-OPS-060).
         #[qinvokable]
         #[cxx_name = "trashSelection"]

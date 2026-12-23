@@ -256,6 +256,10 @@ def audit_script(stage,text):
         require("Traceback" not in text and "hics-fm-qml:" not in text,"extraction notification diagnostic")
     elif stage=="script:archive-extract":
         exact_lines(text,["PASS graphical extraction "+mode for mode in ("damaged","cancel","navigation")])
+    elif stage=="script:tar-notice":
+        exact_lines(text,["PASS TAR notification "+case for case in (
+            "open","escaped","multiple","directory","expired","blocked","dismiss","conflict","part","replace","cancel","nonempty")])
+        require("Traceback" not in text and "hics-fm-qml:" not in text,"TAR notice diagnostic")
     elif stage=="script:archive-create":
         exact_lines(text,["PASS graphical TAR "+mode for mode in ("normal","conflict","replace")])
     elif stage=="script:archive-interrupt":
@@ -864,6 +868,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-temporary":["bash","qa/archive-extract/temporary.sh",binary,out/"temporary"],
         "script:extraction-notice":["bash","qa/archive-extract/notice.sh",binary,out/"extraction-notice"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
+        "script:tar-notice":["bash","qa/archive-create/notice.sh",binary,out/"tar-notice"],
         "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],
         "script:archive-interrupt":PY+["qa/archive-undo/interrupt.py",binary.with_name("hics-fm-cli")],
         "script:archive-full":["bash","qa/archive-undo/full.sh",binary.with_name("hics-fm-cli"),out/"archive-full"],
