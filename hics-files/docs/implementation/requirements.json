@@ -555,9 +555,22 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 330,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-A11Y-033.json",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ],
+      "remaining": "Остальные экраны требуют проверки на 200 %."
     },
     {
       "id": "REQ-A11Y-034",
@@ -4911,14 +4924,23 @@
         "scripts/qml_inventory.py",
         "scripts/display_contracts.py",
         "qml/Hics/Files/MenuOption.qml",
-        "qml/Hics/Files/MenuPlate.qml"
+        "qml/Hics/Files/MenuPlate.qml",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-074.json",
         "script:display-contracts",
-        "script:presentation"
+        "script:presentation",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
       ],
-      "remaining": "54 из 61 файлов отличаются от qmlformat."
+      "remaining": "54 файла из 62 отличаются от qmlformat."
     },
     {
       "id": "REQ-ENG-075",
@@ -5032,14 +5054,23 @@
         "scripts/qml_inventory.py",
         "scripts/display_contracts.py",
         "qml/Hics/Files/MenuOption.qml",
-        "qml/Hics/Files/MenuPlate.qml"
+        "qml/Hics/Files/MenuPlate.qml",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-081.json",
         "script:display-contracts",
-        "script:presentation"
+        "script:presentation",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
       ],
-      "remaining": "232 объявления var нуждаются в проверке конкретных типов, включая числовые роли FileDelegate."
+      "remaining": "Осталось проверить типы 232 объявлений var."
     },
     {
       "id": "REQ-ENG-082",
@@ -10924,9 +10955,22 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 925,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-093.json",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ],
+      "remaining": "Нет полной карты остальных сценариев палитры."
     },
     {
       "id": "REQ-KBD-094",
@@ -20716,14 +20760,21 @@
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
         "qa/privacy/run.py",
-        "crates/hics-fm-app/src/main.rs"
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-141.json",
         "script:privacy",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
       ],
-      "remaining": "Нет пользовательского интерфейса осознанного согласия и отзыва. Отправка отсутствует."
+      "remaining": "В диалоге объяснён локальный режим, нет отдельного явного согласия на первом запуске и в настройках. Передача не реализована."
     },
     {
       "id": "REQ-SEC-142",
@@ -24146,13 +24197,21 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/HicsFileManager.qml"
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-990.json",
-        "script:interaction-map"
+        "script:interaction-map",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
       ],
-      "remaining": "Добавить парные проверки эффектов остальных действий §3.7."
+      "remaining": "Для остальных действий §3.7 нет полного парного прогона."
     },
     {
       "id": "REQ-SEL-991",
@@ -26325,13 +26384,22 @@
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
         "scripts/acceptance_contract.py",
-        "scripts/test-acceptance.py"
+        "scripts/test-acceptance.py",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
         "script:archive-legacy",
         "script:privacy",
-        "script:ci-reports"
+        "script:ci-reports",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
       ],
       "remaining": "Проверить остальные артефакты, журналы и пиксели."
     },
@@ -26659,14 +26727,21 @@
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
         "qa/privacy/run.py",
-        "crates/hics-fm-app/src/main.rs"
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-170.json",
         "script:privacy",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
       ],
-      "remaining": "Нет пользовательского интерфейса осознанного согласия и отзыва. Отправка отсутствует."
+      "remaining": "В диалоге объяснён локальный режим, нет отдельного явного согласия на первом запуске и в настройках. Передача не реализована."
     },
     {
       "id": "REQ-TEST-171",
@@ -26705,18 +26780,25 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1637,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-173.json",
         "script:privacy",
-        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
-      ],
-      "remaining": "Просмотр доступен через CLI. Кнопка в интерфейсе перед отправкой не реализована."
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS",
+        "docs/implementation/acceptance/REQ-TEST-173.json"
+      ]
     },
     {
       "id": "REQ-TEST-174",
@@ -29640,9 +29722,22 @@
       "source": "docs/spec/00-vision.md",
       "line": 187,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/CrashReportsDialog.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/viewer.py",
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-004.json",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ],
+      "remaining": "Нет проверки всех действий мышью и клавиатурой."
     },
     {
       "id": "REQ-UX-005",

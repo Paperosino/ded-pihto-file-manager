@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ENG-081",
   "spec": "| REQ-ENG-081 | `property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`. | MUST NOT | `var` отключает проверки и ускоряет только на вид | `qmllint`, ревью |",
-  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "build": "c1e276a91b94f554b2234caf473995ba7854b3d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
   "criteria": [
     {
       "condition": "Все свойства новых типов явно типизированы",
       "route": "script:display-contracts → script:presentation",
       "expected": "Все свойства новых типов явно типизированы",
-      "observed": "В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
+      "observed": "Ранее на d89a0da0. В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
       "check": "script:display-contracts",
       "probes": [
         "script:display-contracts",
@@ -18,10 +18,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Новый диалог отформатирован qmlformat с отступом 4 и не содержит property var.",
+      "expected": "Новый диалог отформатирован qmlformat с отступом 4 и не содержит property var.",
+      "observed": "Разбор Qt DOM и сравнение с qmlformat. Нет локальных отличий в CrashReportsDialog.qml.",
+      "route": "script:crash-viewer → gui:CRASH_REPORTS",
+      "check": "script:crash-viewer",
+      "probes": [
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "`property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`.",
       "verdict": "NOT RUN",
-      "reason": "232 объявления var нуждаются в проверке конкретных типов, включая числовые роли FileDelegate."
+      "reason": "Осталось проверить типы 232 объявлений var."
     }
   ],
-  "criteria_change": "Прежняя проверка сохранена в истории. Повторный аудит по полному тексту ТЗ, строгий бюджет вместо исключений и немедленная остановка при вводе-выводе вместо одной трассировки."
+  "criteria_change": "Просмотр локальных отчётов в интерфейсе, прежние ограничения сохранены."
 }

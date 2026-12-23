@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ENG-074",
   "spec": "| REQ-ENG-074 | Отступ MUST быть 4 пробела; форматирование MUST выполняться `qmlformat`. | MUST | диффы без шума | job `qmlformat --check` |",
-  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "build": "c1e276a91b94f554b2234caf473995ba7854b3d5",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
   "criteria": [
     {
       "condition": "Новые файлы идентичны выводу qmlformat с отступом 4",
       "route": "script:display-contracts → script:presentation",
       "expected": "Новые файлы идентичны выводу qmlformat с отступом 4",
-      "observed": "В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
+      "observed": "Ранее на d89a0da0. В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
       "check": "script:display-contracts",
       "probes": [
         "script:display-contracts",
@@ -18,9 +18,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Новый диалог отформатирован qmlformat с отступом 4 и не содержит property var.",
+      "expected": "Новый диалог отформатирован qmlformat с отступом 4 и не содержит property var.",
+      "observed": "Разбор Qt DOM и сравнение с qmlformat. Нет локальных отличий в CrashReportsDialog.qml.",
+      "route": "script:crash-viewer → gui:CRASH_REPORTS",
+      "check": "script:crash-viewer",
+      "probes": [
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Отступ MUST быть 4 пробела; форматирование MUST выполняться `qmlformat`.",
       "verdict": "NOT RUN",
-      "reason": "54 из 61 файлов отличаются от qmlformat."
+      "reason": "54 файла из 62 отличаются от qmlformat."
     }
-  ]
+  ],
+  "criteria_change": "Просмотр локальных отчётов в интерфейсе, прежние ограничения сохранены."
 }
