@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-171",
+  "spec": "| REQ-TEST-171 | Схема телеметрии MUST NOT содержать путей, имён файлов и иных персональных данных. | MUST NOT |",
+  "build": "f7c4ec5d33d017351be03a13572229ca81667592",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Только разрешённые поля без персональных данных",
+      "route": "Сохранение локального диагностического события",
+      "expected": "Только разрешённые поля без персональных данных",
+      "observed": "В записи только schema, version, site_hash и uptime_s. Проверено отсутствие сообщения паники и отказ неизвестному полю.",
+      "check": "script:privacy",
+      "verdict": "PASS",
+      "probes": [
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
+      ]
+    }
+  ]
+}

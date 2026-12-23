@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-112",
+  "spec": "| REQ-TEST-112 | SEC-12 MUST быть автоматическим grep-тестом по артефактам прогона, а не ручной проверкой. | MUST |",
+  "build": "f7c4ec5d33d017351be03a13572229ca81667592",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Сканировать лог и диагностический вывод после ввода пароля",
+      "route": "SEC-12 → SMB → диагностика",
+      "expected": "Сканировать лог и диагностический вывод после ввода пароля",
+      "observed": "Проверка stdout и stderr до любых сообщений об ошибке. Контрольные пароль и токен на границе блоков заблокированы.",
+      "check": "script:privacy",
+      "verdict": "PASS",
+      "probes": [
+        "script:privacy",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::accepts_only_supported_addresses_without_credentials"
+      ]
+    }
+  ]
+}

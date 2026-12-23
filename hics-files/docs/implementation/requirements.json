@@ -19237,9 +19237,17 @@
       "source": "docs/spec/20-security.md",
       "line": 199,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/crash.rs",
+        "qa/privacy/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-141.json",
+        "script:privacy",
+        "gui:VIEWS"
+      ],
+      "remaining": "Нет интерфейса с описанием opt-in и отзывом разрешения."
     },
     {
       "id": "REQ-SEC-142",
@@ -24445,18 +24453,36 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1212,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/crash.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-111.json",
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
+      ],
+      "remaining": "Проверить побочные эффекты по всем остальным сценариям SEC."
     },
     {
       "id": "REQ-TEST-112",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1213,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "ci/check_artifacts.py",
+        "scripts/storage_fixture.py",
+        "qml/Hics/Files/StorageDialog.qml",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-qt/src/storage.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-112.json",
+        "script:privacy",
+        "gui:STORAGE",
+        "rust:hics-fm-storage:tests::accepts_only_supported_addresses_without_credentials"
+      ]
     },
     {
       "id": "REQ-TEST-113",
@@ -24476,9 +24502,17 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1215,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/privacy/run.py",
+        "scripts/storage_fixture.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-114.json",
+        "script:privacy",
+        "gui:STORAGE"
+      ],
+      "remaining": "Проверить оставшиеся сценарии SEC и изоляцию привилегированных стендов."
     },
     {
       "id": "REQ-TEST-120",
@@ -24596,9 +24630,16 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1473,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "ci/check_artifacts.py",
+        "ci/check-artifacts.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-134.json",
+        "script:privacy"
+      ],
+      "remaining": "Проверить исполнение удалённых job и остальные логи. Проверка сырых байтов не распознаёт текст внутри растров."
     },
     {
       "id": "REQ-TEST-135",
@@ -24778,45 +24819,84 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1634,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/crash.rs",
+        "qa/privacy/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-170.json",
+        "script:privacy",
+        "gui:VIEWS"
+      ],
+      "remaining": "Нет механизма явного согласия и отзыва для будущего транспорта."
     },
     {
       "id": "REQ-TEST-171",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1635,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-171.json",
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
+      ]
     },
     {
       "id": "REQ-TEST-172",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1636,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qa/privacy/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-172.json",
+        "script:privacy",
+        "gui:VIEWS"
+      ]
     },
     {
       "id": "REQ-TEST-173",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1637,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-173.json",
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
+      ],
+      "remaining": "Не реализована кнопка просмотра отправляемой записи. Отправки нет."
     },
     {
       "id": "REQ-TEST-174",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1638,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-174.json",
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields",
+        "script:privacy"
+      ],
+      "remaining": "Нативные аварии Qt и фатальные сигналы не охвачены перехватчиком Rust."
     },
     {
       "id": "REQ-TEST-181",

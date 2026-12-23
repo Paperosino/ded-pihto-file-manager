@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-174",
+  "spec": "| REQ-TEST-174 | Краш-репорт MUST сохраняться локально даже при выключенной телеметрии, чтобы пользователь мог приложить его к багу. | SHOULD |",
+  "build": "f7c4ec5d33d017351be03a13572229ca81667592",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Локальная приватная запись без сети",
+      "route": "Дочерний процесс с Rust panic",
+      "expected": "Локальная приватная запись без сети",
+      "observed": "Отчёт 0600, приватный каталог, чтение проверяет владельца, тип и количество ссылок.",
+      "check": "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields",
+        "script:privacy"
+      ]
+    },
+    {
+      "condition": "Нативные аварии Qt и фатальные сигналы не охвачены перехватчиком Rust.",
+      "verdict": "NOT RUN",
+      "reason": "Нативные аварии Qt и фатальные сигналы не охвачены перехватчиком Rust."
+    }
+  ]
+}

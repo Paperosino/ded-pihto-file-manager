@@ -1,0 +1,116 @@
+{
+  "id": "REQ-TEST-172",
+  "schema": 2,
+  "sources": "96d6f9b3e33d2e401af3e74cce0a94bcf624bc1c7979d5f1a212f2873addcf5a",
+  "requirement": "a8f3cb605e3bb241c570b3c34a702b45ee196425bd4fbaeb602f5eb4a06a52c2",
+  "matrix": "fc6ba91176463d3224af20beff2b32559640a8255fccd117acf22dff6111b8fc",
+  "spec": "9615564e429376bb67d5c95eeccc1181a036b4bb5f9902d7c4bb9120307f075a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "516557266a510b18a0db28f1272d935c1aec5f33",
+  "binary": "7bf2774f7da3f74dbeabe78fb05567cf25d1d9befe7da2e4e7ea43e4cfe4b22f",
+  "cli": "25fff21ffdd98624b3f32aeef178e2cc0d55d4e3dbad5f57ad5436ea5177026d",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dc9708631fc3bbb2eb3962984bb7d35d33aa62f9eaeba2be0c9510381e471502"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "6562a1369c51a6941f51a24c48721c94b1ee89fad3f621b37e8a317659926d52",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0696a83b209b1ca339d71a75018f6a4dd9a97195b2e83ac7f1e8d237679c35d4",
+      "cacheKey": "00fa2abfb4722bfd81c1d76e02044fe52b02dc9a0edeebe03a8dddabdbf0cdb5",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9e9be505e09203c6bf1dc25ee59ea5753d5c473f1f4217f1c9e43b98583ddc80",
+      "cacheKey": "2b5d993762e87916bab21a53c23bc2c340f95e4e01ec43be7d9575100dfe45ba",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "807be0e8e39ff4fcc48c4b10cec81e280c9e19e80863b80f1764d525caebf002",
+      "cacheKey": "4863d4294369ee75d0aeb2f01cd21151822c7ddae20a9422b7cff952be72fc35",
+      "reused": false
+    },
+    "script:privacy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f02daf4a75c5a06eb20dc5294885500cb52f5e69ab34de2dbe1955c57aa4496f"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
+      "cacheKey": "3433b3e34e4a372d7473951b80f9760dd5d83665459fe08a6c74e70eea113351",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "450e967f6af7a4b776fd1cf2e45fc5f764a362231df91426ce5008bc5101cb80",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "fd80d2715c12c59795f33c883f96be3823a823ee949638934fd5f43947e88111",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
+      "cacheKey": "498f36692b58475a3580e833239b2956d5d2098ec5db8ca7edb65fceea97dcae",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "23e7898c42677e97d863cc8b6f4f81fb6aefcc0995415e2776727dd6549b528a",
+      "cacheKey": "175b5e4142ae836e4f3d4e111a0493db148ae0b87aaee34088b8f52576c024ae",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "17c98596bc4fe8dd160ced4769a09ded258458ea7fa1a20c8b1288a67f65478b"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fc0065266655fa6951c8b59236dfb1174821fcdbc1997bb3091022094a913f81"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "196b7bb7c30264ec63f55cd7cf641e3ad32b703732625129934dc260609f835d"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/748611-6.png",
+      "png": "0f5d2cef9bd2387d5e17417d4ed6645af8b50d76936c13549f84e8b5e4efd920",
+      "observation": "В сетке выделен file2.txt, подпись и тип внутри рамки. Счётчик один из трёх и размер 11 Б видны."
+    }
+  }
+}

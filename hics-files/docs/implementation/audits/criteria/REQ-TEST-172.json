@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-172",
+  "spec": "| REQ-TEST-172 | Тест MUST проверять, что при `telemetry.enabled=false` не происходит ни одного сетевого соединения. | MUST |",
+  "build": "f7c4ec5d33d017351be03a13572229ca81667592",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Нет попыток подключения к IP-адресам",
+      "route": "Запуск и смена вида с telemetry.enabled=false",
+      "expected": "Нет попыток подключения к IP-адресам",
+      "observed": "strace -f охватывает дочерние потоки, connect и send*. Оба сценария содержат события connect, IPv4/IPv6 назначений нет.",
+      "check": "script:privacy",
+      "verdict": "PASS",
+      "probes": [
+        "script:privacy",
+        "gui:VIEWS"
+      ]
+    }
+  ]
+}
