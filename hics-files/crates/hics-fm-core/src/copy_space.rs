@@ -245,12 +245,8 @@ mod tests {
 
 /// Whether the batch must stop before starting another element (REQ-OPS-952).
 ///
-/// The figure measured at the start is a forecast: another program can fill the disk while
-/// the copy runs, and continuing past that point guarantees a failure for every remaining
-/// element. The check is therefore repeated while the batch runs, but not for every element
-/// of every copy — measuring costs a syscall and a batch of small files would spend more
-/// time measuring than writing. Every `interval`-th element is re-measured, and an element
-/// larger than what is left stops the batch immediately.
+/// The initial forecast may already be stale. The caller supplies a fresh measurement
+/// before each element, including small files and positions between old checkpoints.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BatchSpace {
     /// There is room; carry on.
@@ -263,23 +259,18 @@ pub enum BatchSpace {
 
 /// Decide whether one more element may start.
 ///
-/// `index` is the zero-based position in the batch, `next_needed` the space this element
-/// needs, and `available` what the filesystem reports now.
+/// Position and interval remain for API compatibility. Neither can override the
+/// current measurement or turn an unknown result into permission to proceed.
 #[must_use]
 pub fn batch_space(
-    index: usize,
-    interval: usize,
+    _index: usize,
+    _interval: usize,
     next_needed: u128,
     available: Option<u128>,
 ) -> BatchSpace {
     let Some(free) = available else { return BatchSpace::Unknown };
-    // The element itself must fit; this is checked at every position, not on the interval,
-    // because a single large file is exactly the case where the forecast goes wrong.
     if next_needed > free {
         return BatchSpace::Stop;
-    }
-    if interval == 0 || index % interval != 0 {
-        return BatchSpace::Room;
     }
     BatchSpace::Room
 }
@@ -318,6 +309,19 @@ mod batch_tests {
     fn an_unmeasured_disk_is_unknown_not_room() {
         assert_eq!(batch_space(0, 10, 1, None), BatchSpace::Unknown);
         assert_ne!(batch_space(0, 10, 1, None), BatchSpace::Room);
+    }
+
+    #[test]
+    fn position_and_interval_never_override_current_free_space() {
+        for (index, interval) in [(0, 0), (1, 10), (10, 10), (usize::MAX, usize::MAX)] {
+            for (free, expected) in [
+                (None, BatchSpace::Unknown),
+                (Some(0), BatchSpace::Stop),
+                (Some(1), BatchSpace::Room),
+            ] {
+                assert_eq!(batch_space(index, interval, 1, free), expected);
+            }
+        }
     }
 
     /// A zero interval must not panic on a modulo by zero.
