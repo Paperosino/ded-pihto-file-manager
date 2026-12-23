@@ -73,6 +73,13 @@ def main():
     if source.with_name(cli.name).exists():
         subprocess.run(["cp", "--reflink=auto", "--", source.with_name(cli.name), cli], check=True)
         (plugins / cli.name).symlink_to(cli)
+    # The release app resolves its preview workers next to current_exe.
+    workers = []
+    if any("QUICKVIEW" in CASES[name] for name in args.cases):
+        for name in ("hics-fm-preview", "hics-fm-media"):
+            worker = source.with_name(name)
+            if worker.is_file():
+                workers.append(Path(shutil.copy2(worker, out)))
     status = {}
     manifest = dict(binary=digest, locale=args.locale, cases=status)
     for name in args.cases:
@@ -166,6 +173,8 @@ def main():
             raise SystemExit("binary changed during capture")
     app.unlink()
     cli.unlink(missing_ok=True)
+    for worker in workers:
+        worker.unlink()
     return int(any(status.values()))
 
 
