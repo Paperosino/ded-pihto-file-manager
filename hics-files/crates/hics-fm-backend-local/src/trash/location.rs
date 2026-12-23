@@ -726,3 +726,52 @@ pub fn mount_point_of(path: &Path) -> Option<PathBuf> {
     }
     best
 }
+
+/// Only an access refusal on the home layout authorizes delegation. Never
+/// reinterpret a bad owner, link, malformed layout or a failed move as a retry.
+pub(super) fn home_blocked(original: &Path) -> bool {
+    use rustix::fs::{Access, AtFlags, accessat};
+    let Some(home) = home_trash() else { return false };
+    if !original
+        .parent()
+        .and_then(mount_facts)
+        .zip(mount_facts(&home))
+        .is_some_and(|(a, b)| a.same_filesystem(&b))
+    {
+        return false;
+    }
+    for path in [&home, &home.join("files"), &home.join("info")] {
+        match open_private_dir(path) {
+            Ok(dir) => {
+                if private_dir_meta(&dir, path).is_err() {
+                    return false;
+                }
+                match accessat(&dir, c".", Access::WRITE_OK | Access::EXEC_OK, AtFlags::empty()) {
+                    Err(rustix::io::Errno::ACCESS | rustix::io::Errno::ROFS) => return true,
+                    Err(_) => return false,
+                    Ok(()) => {},
+                }
+            },
+            Err(VfsError::NotFound { .. }) => {
+                if path == &home {
+                    return home.parent().and_then(|p| open_private_dir(p).ok()).is_some_and(
+                        |dir| {
+                            matches!(
+                                accessat(
+                                    &dir,
+                                    c".",
+                                    Access::WRITE_OK | Access::EXEC_OK,
+                                    AtFlags::empty()
+                                ),
+                                Err(rustix::io::Errno::ACCESS | rustix::io::Errno::ROFS)
+                            )
+                        },
+                    );
+                }
+            },
+            Err(VfsError::PermissionDenied { .. }) => return true,
+            Err(_) => return false,
+        }
+    }
+    false
+}

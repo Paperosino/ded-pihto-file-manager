@@ -1,3 +1,5 @@
+#[path = "mutations/portal.rs"]
+mod portal;
 use super::*;
 impl qobject::FolderModel {
     /// Move every selected object to the freedesktop trash.
@@ -126,16 +128,23 @@ impl qobject::FolderModel {
                 let source = source.clone();
                 let mut context = OpContext::new(DirGeneration(generation));
                 context.cancellation = cancellation.child_token();
-                let outcome = match crate::operations::engine().await {
-                    Ok(engine) => {
-                        engine
-                            .execute(hics_fm_ops::Mutation::Trash { source, expected }, context)
-                            .await
+                match portal::trash(source, expected, context).await {
+                    Ok(portal::ResultKind::Refused) => {
+                        failures.push(format!(
+                            "{}: {}",
+                            path.display(),
+                            message("trash_portal_denied", &[])
+                        ));
                     },
-                    Err(error) => Err(error),
-                };
-                match outcome {
-                    Ok(_) => {
+                    Ok(portal::ResultKind::Unconfirmed) => {
+                        failures.push(format!(
+                            "{}: {}",
+                            path.display(),
+                            message("trash_portal_uncertain", &[])
+                        ));
+                        break;
+                    },
+                    Ok(portal::ResultKind::Done) => {
                         done = done.saturating_add(i32::try_from(group.len()).unwrap_or(i32::MAX));
                         removed.extend(
                             group.into_iter().map(|(uri, _, identity)| (uri.to_string(), identity)),

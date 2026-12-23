@@ -4767,6 +4767,14 @@ Last observed location: %2
             <translation>The immutable flag prevents removing this object.</translation>
         </message>
         <message>
+            <source>The system Trash is unavailable or refused this file. The original was kept.</source>
+            <translation>The system Trash is unavailable or refused this file. The original was kept.</translation>
+        </message>
+        <message>
+            <source>The system Trash did not confirm the result. Check the original folder and Trash before retrying.</source>
+            <translation>The system Trash did not confirm the result. Check the original folder and Trash before retrying.</translation>
+        </message>
+        <message>
             <source>Cannot open this item. A symbolic link forms a loop.</source>
             <translation>Cannot open this item. A symbolic link forms a loop.</translation>
         </message>

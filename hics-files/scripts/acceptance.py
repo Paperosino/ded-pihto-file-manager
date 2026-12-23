@@ -267,6 +267,11 @@ def audit_script(stage,text):
         exact_lines(text,["PASS FileTransfer copy","PASS FileTransfer replay",
                           "PASS FileTransfer collision","PASS FileTransfer undo",
                           "PASS FileTransfer directory","PASS FileTransfer limit"])
+    elif stage=="script:portal-trash":
+        exact_lines(text,["PASS portal TrashFile "+case for case in (
+            "real","local","deny","unknown","malformed","lost","unchanged","replacement",
+            "symlink","directory","readonly","absent")])
+        require("Traceback" not in text,"portal trash failure")
     elif stage=="script:flatpak":
         exact_lines(text,["PASS Flatpak installed exact binary",
                           "PASS chooser empty menu cancel remote multiple nul",
@@ -850,6 +855,7 @@ def commands(out,binary,cases,selected,base):
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
         "script:portal-paste":["bash","qa/file-transfer/paste.sh",str(binary),str(out/"portal-paste")],
         "script:file-transfer":["bash","qa/file-transfer/run.sh",str(binary),str(out/"file-transfer")],
+        "script:portal-trash":["bash","qa/portal/trash.sh",str(binary),str(out/"portal-trash")],
         "script:flatpak":PY+["qa/portal/flatpak.py",str(binary),str(out/"flatpak")],
         "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
         "script:open-portal":["bash","scripts/test-portal.sh"],

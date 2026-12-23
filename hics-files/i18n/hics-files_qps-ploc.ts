@@ -4799,6 +4799,14 @@ Last observed location: %2
             <translation>Ĥíĉš Fíĺéš: Ţĥé ímmúţáƀĺé ƒĺáĝ ṕŕéṽéńţš ŕémóṽíńĝ ţĥíš óƀĵéĉţ.·················</translation>
         </message>
         <message>
+            <source>The system Trash is unavailable or refused this file. The original was kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šýšţém Ţŕášĥ íš úńáṽáíĺáƀĺé óŕ ŕéƒúšéđ ţĥíš ƒíĺé. Ţĥé óŕíĝíńáĺ ŵáš ķéṕţ.··························</translation>
+        </message>
+        <message>
+            <source>The system Trash did not confirm the result. Check the original folder and Trash before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé šýšţém Ţŕášĥ đíđ ńóţ ĉóńƒíŕm ţĥé ŕéšúĺţ. Ĉĥéĉķ ţĥé óŕíĝíńáĺ ƒóĺđéŕ áńđ Ţŕášĥ ƀéƒóŕé ŕéţŕýíńĝ.·································</translation>
+        </message>
+        <message>
             <source>Cannot open this item. A symbolic link forms a loop.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ óṕéń ţĥíš íţém. Á šýmƀóĺíĉ ĺíńķ ƒóŕmš á ĺóóṕ.··················</translation>
         </message>

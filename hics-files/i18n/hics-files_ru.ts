@@ -4799,6 +4799,14 @@ Last observed location: %2
             <translation>Удаление невозможно. Для объекта установлен атрибут неизменяемости.</translation>
         </message>
         <message>
+            <source>The system Trash is unavailable or refused this file. The original was kept.</source>
+            <translation>Системная корзина недоступна или отклонила файл. Оригинал сохранён.</translation>
+        </message>
+        <message>
+            <source>The system Trash did not confirm the result. Check the original folder and Trash before retrying.</source>
+            <translation>Системная корзина не подтвердила результат. Перед повтором проверьте исходную папку и корзину.</translation>
+        </message>
+        <message>
             <source>Cannot open this item. A symbolic link forms a loop.</source>
             <translation>Не удалось открыть объект. Обнаружена циклическая ссылка.</translation>
         </message>

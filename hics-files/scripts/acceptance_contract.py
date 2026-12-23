@@ -330,6 +330,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-SEL-090": ("script:portal-paste","script:file-transfer","gui:DROP_COPY",
                         "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode"),
         "REQ-SEL-094": ("script:portal-paste","script:file-transfer","script:chooser","gui:DROP_COPY"),
+        "REQ-INT-005": ("script:portal-trash","script:drop-routing","gui:TRASH"),
         "REQ-INT-001": ("script:chooser","script:flatpak","gui:PROPERTIES"),
         "REQ-INT-192": ("script:file-transfer","script:chooser","script:portal-paste","gui:PROPERTIES"),
         "REQ-INT-004": ("script:chooser","script:open-portal","gui:PALETTE",

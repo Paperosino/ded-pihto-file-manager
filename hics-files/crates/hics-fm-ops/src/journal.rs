@@ -130,6 +130,7 @@ pub(crate) fn storage_action(action: &str) -> bool {
             | "download"
             | "importJpeg"
             | "sendCamera"
+            | "portalTrash"
     )
 }
 

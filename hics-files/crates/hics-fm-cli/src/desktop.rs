@@ -84,3 +84,29 @@ async fn paths(key: &str) -> Result<Vec<String>, zbus::Error> {
         .await?;
     reply.body().deserialize()
 }
+
+/// Only forward inherited read/write regular descriptors. No pathname argument.
+/// The desktop portal inspects the caller's namespace, unavailable for the
+/// non-dumpable GUI. The parent owns admission, the journal and reconciliation.
+pub(super) fn trash_fd() -> Result<u32, Box<dyn Error>> {
+    use rustix::fs::{OFlags, fcntl_getfl};
+    use std::os::fd::AsFd;
+    let input = std::io::stdin();
+    let file = std::fs::File::from(input.as_fd().try_clone_to_owned()?);
+    if !file.metadata()?.is_file() || !fcntl_getfl(&file)?.contains(OFlags::RDWR) {
+        return Err(Usage("expected a writable file descriptor").into());
+    }
+    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+        let Ok(bus) = zbus::Connection::session().await else { return Ok(0) };
+        let reply = bus
+            .call_method(
+                Some("org.freedesktop.portal.Desktop"),
+                "/org/freedesktop/portal/desktop",
+                Some("org.freedesktop.portal.Trash"),
+                "TrashFile",
+                &(zbus::zvariant::Fd::from(&file),),
+            )
+            .await?;
+        Ok(reply.body().deserialize::<u32>()?)
+    })
+}

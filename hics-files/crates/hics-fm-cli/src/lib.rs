@@ -50,6 +50,13 @@ pub fn run_cli() -> ExitCode {
     }
     let mut op = env::args_os().skip(1);
     if let Some(command) = op.next() {
+        if command == "--portal-trash-fd" && op.next().is_none() {
+            return match desktop::trash_fd() {
+                Ok(1) => ExitCode::SUCCESS,
+                Ok(0) => ExitCode::from(42),
+                _ => ExitCode::from(43),
+            };
+        }
         if command == "--receive-file-transfer" {
             return if op.next().is_none() && desktop::receive_transfer().is_ok() {
                 ExitCode::SUCCESS
