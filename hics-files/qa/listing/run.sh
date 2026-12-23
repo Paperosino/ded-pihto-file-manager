@@ -4,7 +4,7 @@ umask 077
 app=$(realpath "$1")
 out=$(realpath -m "$2")
 mkdir "$out"
-mkdir "$out"/{home,run,config,data,state,cache}
+mkdir "$out/home"
 g++ -shared -fPIC -o "$out/probe.so" qa/listing/delivery.cpp $(pkg-config --cflags --libs Qt6Quick)
 python3 -B - "$out/home" <<'PY'
 from pathlib import Path
@@ -18,9 +18,10 @@ PY
 run_listing() {
     local mode=$1
     shift
-    timeout 60 "$@" HOME="$out/home" FRAME="$out/$mode.png" XDG_RUNTIME_DIR="$out/run" \
- XDG_CONFIG_HOME="$out/config" XDG_CACHE_HOME="$out/cache" XDG_DATA_HOME="$out/data" \
- XDG_STATE_HOME="$out/state" TMPDIR="$out/run" PATH=/usr/bin LANG=ru_RU.UTF-8 \
+    mkdir -p "$out/$mode"/{run,config,data,state,cache}
+    timeout 60 "$@" HOME="$out/home" FRAME="$out/$mode.png" XDG_RUNTIME_DIR="$out/$mode/run" \
+ XDG_CONFIG_HOME="$out/$mode/config" XDG_CACHE_HOME="$out/$mode/cache" XDG_DATA_HOME="$out/$mode/data" \
+ XDG_STATE_HOME="$out/$mode/state" TMPDIR="$out/$mode/run" PATH=/usr/bin LANG=ru_RU.UTF-8 \
  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD="$out/probe.so" "$app"
 }
 # Timing is measured outside ptrace. Exercise the synchronous fallback separately
