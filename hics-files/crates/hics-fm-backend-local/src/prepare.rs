@@ -33,16 +33,18 @@ pub enum PreparedOpen {
     File(PreparedFile),
 }
 
-pub(crate) fn open(uri: &Uri) -> Result<PreparedOpen, VfsError> {
+pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsError> {
     let fail = |error| VfsError::from_io(error, uri);
     // O_PATH obtains metadata without opening a FIFO/device for I/O.
     let path = OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_PATH | libc::O_CLOEXEC)
+        .custom_flags(
+            libc::O_PATH | libc::O_CLOEXEC | if external_file { libc::O_NOFOLLOW } else { 0 },
+        )
         .open(OsStr::from_bytes(uri.local_bytes()))
         .map_err(fail)?;
     let metadata = path.metadata().map_err(fail)?;
-    if metadata.is_dir() {
+    if metadata.is_dir() && !external_file {
         let descriptor = format!("/proc/self/fd/{}", path.as_raw_fd());
         let directory = OpenOptions::new()
             .read(true)
@@ -56,21 +58,20 @@ pub(crate) fn open(uri: &Uri) -> Result<PreparedOpen, VfsError> {
     }
     // Reopen the pinned object, not the original (replaceable) pathname.
     let descriptor = format!("/proc/self/fd/{}", path.as_raw_fd());
-    let (file, writable) = match OpenOptions::new()
-        .read(true)
-        .write(true)
-        .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
-        .open(&descriptor)
-    {
-        Ok(file) => (file, true),
-        Err(_) => (
-            OpenOptions::new()
-                .read(true)
-                .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
-                .open(&descriptor)
-                .map_err(fail)?,
-            false,
-        ),
+    let open_pinned = |write| {
+        OpenOptions::new()
+            .read(true)
+            .write(write)
+            .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
+            .open(&descriptor)
+    };
+    let (file, writable) = if external_file {
+        (open_pinned(false).map_err(fail)?, false)
+    } else {
+        match open_pinned(true) {
+            Ok(file) => (file, true),
+            Err(_) => (open_pinned(false).map_err(fail)?, false),
+        }
     };
     let resolved = std::fs::read_link(&descriptor).map_err(fail)?;
     let mut prefix = [0; 4096];

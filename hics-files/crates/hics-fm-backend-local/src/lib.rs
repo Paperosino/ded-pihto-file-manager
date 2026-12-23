@@ -1093,7 +1093,20 @@ impl LocalBackend {
         Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send + Sync>,
     > {
         let uri = uri.clone();
-        blocking::run(context, move || prepare::open(&uri))
+        blocking::run(context, move || prepare::open(&uri, false))
+    }
+
+    /// FileChooser grants read access to a regular file. Reject a directory or
+    /// substituted leaf symlink and never try a writable descriptor.
+    pub fn prepare_external_file(
+        &self,
+        uri: &Uri,
+        context: OpContext,
+    ) -> std::pin::Pin<
+        Box<dyn std::future::Future<Output = Result<PreparedOpen, VfsError>> + Send + Sync>,
+    > {
+        let uri = uri.clone();
+        blocking::run(context, move || prepare::open(&uri, true))
     }
 }
 

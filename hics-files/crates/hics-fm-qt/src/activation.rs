@@ -286,11 +286,15 @@ impl qobject::FileActivation {
         self.as_mut().set_preparing(true);
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = LocalBackend.prepare_open(&uri, context).await;
+            let result = if external {
+                LocalBackend.prepare_external_file(&uri, context).await
+            } else {
+                LocalBackend.prepare_open(&uri, context).await
+            };
             // Keep the accepted file, not a pathname that could be replaced
             // while the application chooser or portal is waiting.
             let opened = match &result {
-                Ok(PreparedOpen::File(f)) => f.file.try_clone().ok(),
+                Ok(PreparedOpen::File(f)) if !external => f.file.try_clone().ok(),
                 _ => None,
             };
             let choices = if !external
@@ -325,7 +329,11 @@ impl qobject::FileActivation {
                         }
                     },
                     Ok(PreparedOpen::File(file)) => {
-                        model.as_mut().rust_mut().recent = Some((uri, opened));
+                        // A chooser URI may be a temporary grant. Never persist it
+                        // or write our local open-count xattr through that grant.
+                        if !external {
+                            model.as_mut().rust_mut().recent = Some((uri, opened));
+                        }
                         if let Some(choices) = choices {
                             if !ask && !preferred {
                                 model.as_mut().start_portal(

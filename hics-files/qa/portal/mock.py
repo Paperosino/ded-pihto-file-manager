@@ -1,5 +1,6 @@
 """Private bus. A selected file must reach OpenURI as an FD, never as a path."""
 import os
+import fcntl
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +19,15 @@ folder = base/'selected'
 folder.mkdir()
 doc = folder/'a b.txt'
 doc.write_bytes(b'portal proof')
+source = doc
+attributes = os.listxattr(source)
+documents = None
+if os.environ['PORTAL_MODE'] == 'documents':
+    from documents import Documents
+    documents = Documents()
+    original = folder
+    doc = documents.export(doc)
+    folder = documents.export(folder)
 loop = GLib.MainLoop()
 chooser = 'org.freedesktop.portal.FileChooser'
 opener = 'org.freedesktop.portal.OpenURI'
@@ -45,10 +55,12 @@ def receive(conn, message):
     if interface == chooser:
         n = len(calls)
         calls.append(token)
-        if not value or options['multiple'] or not options['modal'] or bool(options['directory']) != (n == 5):
+        if not value or options['multiple'] or not options['modal'] or bool(options['directory']) != (n == 12):
             raise RuntimeError('incorrect chooser options')
         uris = [[], ['file://remote.invalid/path'], [doc.as_uri(),doc.as_uri()],
-                ['file:///bad%00name'], [doc.as_uri()], [folder.as_uri()]][n]
+                ['file:///bad%00name'], ['file:////host/path'], ['file:///a/%2E/b'],
+                ['file:///a/%2E%2e/b'], ['file:///a%2fb'], ['file:///a?x'], ['file:///a#x'],
+                ['file:///'+'a'*16384], [doc.as_uri()], [folder.as_uri()]][n]
         if n == 0:
             code = 1
         else:
@@ -56,7 +68,9 @@ def receive(conn, message):
         (base/f'done{n}').touch()
     else:
         with os.fdopen(value.take(),'rb') as stream:
-            if len(calls)!=5 or not options['ask'] or stream.read()!=b'portal proof' or not os.path.samestat(os.fstat(stream.fileno()),doc.stat()):
+            if options.get("writable", False) or (fcntl.fcntl(stream, fcntl.F_GETFL) & os.O_ACCMODE) != os.O_RDONLY:
+                raise RuntimeError("unexpected write access")
+            if len(calls)!=12 or not options['ask'] or stream.read()!=b'portal proof' or not os.path.samestat(os.fstat(stream.fileno()),(exported if documents else doc).stat()):
                 raise RuntimeError('wrong document')
         (base/'fd').touch()
     signal = ll.SignalMessage(path,'org.freedesktop.portal.Request','Response')
@@ -67,13 +81,27 @@ def receive(conn, message):
 bus.add_message_filter(receive)
 env = dict(os.environ,PORTAL_CASE=str(base),LD_PRELOAD=str(base.parent/'driver.so'))
 cmd = [sys.argv[1]]
-if env['PORTAL_MODE'] == 'isolated':
+if env['PORTAL_MODE'] != 'native':
+    mounts = ['--ro-bind',str(folder),str(folder)]
+    if documents:
+        hidden = base/'empty'
+        hidden.mkdir()
+        mounts = ['--ro-bind',str(hidden),str(original),'--ro-bind',str(documents.root),str(base/'run/doc')]
     cmd = ['bwrap','--die-with-parent','--unshare-net','--ro-bind','/','/',
            '--dev-bind','/dev/null','/dev/null','--bind',str(base),str(base),
-           '--ro-bind',str(folder),str(folder),'--setenv','FLATPAK_ID','org.hics.Files',
+           *mounts,'--setenv','FLATPAK_ID','org.hics.Files',
            '--setenv','LD_PRELOAD',env.pop('LD_PRELOAD'),'--',*cmd]
+if documents:
+    # URI visible to the client after remapping the per-app FUSE subtree.
+    exported = doc
+    doc = base/'run/doc'/doc.relative_to(documents.root)
+    folder = base/'run/doc'/folder.relative_to(documents.root)
+    cmd[1:1] = ['--setenv','GRANTED_FILE',str(doc),'--setenv','GRANTED_FOLDER',str(folder)]
 with subprocess.Popen(cmd,env=env,cwd=base/'home') as proc:
     def poll():
+        if documents and (base/'revoke').exists() and not (base/'revoked').exists():
+            documents.revoke()
+            (base/'revoked').touch()
         if proc.poll() is None:
             return True
         loop.quit()
@@ -81,7 +109,14 @@ with subprocess.Popen(cmd,env=env,cwd=base/'home') as proc:
     GLib.timeout_add(60,poll)
     GLib.timeout_add_seconds(25,lambda: (proc.kill(),False)[1])
     loop.run()
-    if proc.returncode or len(calls)!=6 or not (base/'fd').exists():
+    if proc.returncode or len(calls)!=13 or not (base/'fd').exists():
         raise SystemExit(f'portal failure status={proc.returncode} calls={len(calls)}')
+if os.listxattr(source) != attributes:
+    raise RuntimeError('external file attributes changed')
 print('PASS chooser empty menu cancel remote multiple nul')
 print('PASS chooser document descriptor and folder navigation')
+
+if documents:
+    if not (base/'revoked').exists() or (original/'a b.txt').read_bytes() != b'portal proof':
+        raise RuntimeError('missing revocation or original modified')
+    print('PASS Documents sandbox denied reopen after revoke')

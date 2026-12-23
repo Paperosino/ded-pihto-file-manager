@@ -260,9 +260,11 @@ def audit_script(stage,text):
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
     elif stage=="script:chooser":
-        exact_lines(text,["PASS chooser profile native","PASS chooser profile isolated"])
+        exact_lines(text,["PASS chooser profile native","PASS chooser profile isolated",
+                          "PASS chooser profile documents","PASS Documents real file directory read grant and revoke",
+                          "PASS Documents sandbox denied reopen after revoke"])
         for marker in ("PASS chooser empty menu cancel remote multiple nul", "PASS chooser document descriptor and folder navigation"):
-            require(text.splitlines().count(marker)==2,"missing chooser exercise")
+            require(text.splitlines().count(marker)==3,"missing chooser exercise")
     elif stage=="script:open-portal":
         require("PASS: FD transfer, early response, cancellation, late response" in text,"missing portal responses")
     elif stage=="script:native-install":

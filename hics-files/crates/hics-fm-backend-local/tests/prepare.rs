@@ -106,3 +106,39 @@ async fn activation_cancel_and_deadline_prevent_work() -> Result<(), Box<dyn std
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn external_grant_is_read_only_and_pinned() -> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("selected");
+    fs::write(&path, b"granted")?;
+    let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+    let PreparedOpen::File(grant) = LocalBackend.prepare_external_file(&uri, context()).await?
+    else {
+        return Err("expected regular file".into());
+    };
+    assert!(!grant.writable, "external grant advertised writable");
+    assert_eq!(
+        grant.file.write_at(b"x", 0).err().and_then(|e| e.raw_os_error()),
+        Some(libc::EBADF),
+        "write reached selected object"
+    );
+    fs::rename(&path, dir.path().join("old"))?;
+    fs::write(&path, b"changed")?;
+    let mut bytes = [0; 7];
+    grant.file.read_exact_at(&mut bytes, 0)?;
+    assert_eq!(&bytes, b"granted", "replacement changed descriptor");
+    fs::remove_file(&path)?;
+    symlink("old", &path)?;
+    for item in [path.as_path(), dir.path()] {
+        let target = Uri::from_absolute_bytes(item.as_os_str().as_bytes())?;
+        assert!(
+            matches!(
+                LocalBackend.prepare_external_file(&target, context()).await,
+                Err(VfsError::Unsupported { .. })
+            ),
+            "external selection accepted a directory or link"
+        );
+    }
+    Ok(())
+}

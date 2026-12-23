@@ -127,14 +127,22 @@ void PortalClient::portal_response(uint response, const QVariantMap& results) {
     if (!m_busy) return;
     if (m_choosing && response == 0) {
         const auto value = results.value(QStringLiteral("uris"));
+        if (value.metaType().id() != QMetaType::QStringList) {
+            fail(tr("Could not open the file in the application"));
+            return;
+        }
         const auto uris = value.toStringList();
         const auto raw = uris.value(0);
+        if (uris.size() != 1 || raw.size() > 16384 ||
+            !raw.startsWith("file:///", Qt::CaseInsensitive) || raw.startsWith("file:////", Qt::CaseInsensitive)) {
+            fail(tr("Could not open the file in the application"));
+            return;
+        }
         const QUrl url(raw, QUrl::StrictMode);
-        if (value.metaType().id() != QMetaType::QStringList || uris.size() != 1 ||
-            raw.size() > 16384 || !url.isValid() || !url.isLocalFile() || !url.authority().isEmpty() ||
+        if (!url.isValid() || !url.isLocalFile() || !url.authority().isEmpty() ||
             url.hasQuery() || url.hasFragment() || !url.path().startsWith('/') ||
             raw.contains("%00") || raw.contains("%2f", Qt::CaseInsensitive) ||
-            url.path().split('/').contains("..")) {
+            url.path().split('/').contains("..") || url.path().split('/').contains(".")) {
             fail(tr("Could not open the file in the application"));
             return;
         }

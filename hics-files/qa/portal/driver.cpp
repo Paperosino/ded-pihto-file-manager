@@ -38,10 +38,20 @@ static void drive() {
                     Q_ARG(QVariant,QVariant(code))) || !ok.toBool()) QCoreApplication::exit(11);
             };
             auto root = qEnvironmentVariable("PORTAL_CASE");
+            if (qEnvironmentVariable("PORTAL_MODE") == "documents" &&
+                QFile::exists(root+"/selected/a b.txt")) { QCoreApplication::exit(24); return; }
             auto error = activation->property("portalError").toString();
+            if (step == 15) {
+                if (!QFile::exists(root+"/revoked")) return;
+                QFile selected(qEnvironmentVariable("GRANTED_FILE"));
+                QFile nested(qEnvironmentVariable("GRANTED_FOLDER")+"/a b.txt");
+                QCoreApplication::exit(selected.open(QIODevice::ReadOnly) ||
+                                       nested.open(QIODevice::ReadOnly) ? 26 : 0);
+                return;
+            }
             if (step > 1 && !QFile::exists(root+"/done"+QString::number(step-2))) return;
             fprintf(stderr,"portal step %d count %d error %d\n",step,model->property("count").toInt(),!error.isEmpty());
-            if (step < 7 && model->property("count").toInt() != 0) { QCoreApplication::exit(12); return; }
+            if (step < 14 && model->property("count").toInt() != 0) { QCoreApplication::exit(12); return; }
             switch(step) {
             case 0: if(!QFile::exists(root+"/ready")) {QFile marker(root+"/ready"); if(!marker.open(QIODevice::WriteOnly)) QCoreApplication::exit(18);return;} if(!click("openMenuButton")) return; break;
             case 1:
@@ -51,16 +61,24 @@ static void drive() {
             case 2:
                 if (!error.isEmpty()) { QCoreApplication::exit(13); return; }
                 dispatch("externalFile"); break;
-            case 3: case 4: case 5:
+            case 3: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 12:
                 if (error.isEmpty()) { QCoreApplication::exit(14); return; }
                 dispatch("externalFile"); break;
-            case 6:
+            case 13:
                 if (!error.isEmpty() || !QFile::exists(root+"/fd")) { QCoreApplication::exit(15); return; }
                 dispatch("externalFolder"); break;
-            case 7:
+            case 14:
                 if (!error.isEmpty() || model->property("count").toInt()!=1 ||
                     !view->property("activeLocation").toString().endsWith("/selected")) {
                     QCoreApplication::exit(16); return;
+                }
+                if (qEnvironmentVariable("PORTAL_MODE") == "documents") {
+                    QFile nested(qEnvironmentVariable("GRANTED_FOLDER")+"/a b.txt");
+                    QFile request(root+"/revoke");
+                    if (!nested.open(QIODevice::ReadOnly) || nested.readAll()!="portal proof" ||
+                        !request.open(QIODevice::WriteOnly)) { QCoreApplication::exit(25); return; }
+                    ++step;
+                    return;
                 }
                 QCoreApplication::exit(); return;
             }
