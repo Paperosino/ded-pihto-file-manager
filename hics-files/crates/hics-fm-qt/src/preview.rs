@@ -14,6 +14,7 @@ mod qobject {
     extern "RustQt" {
         #[qobject]
         #[qml_element]
+        #[qproperty(bool, batch_images, cxx_name = "batchImages")]
         #[qproperty(bool, busy)]
         #[qproperty(QString, kind)]
         #[qproperty(QString, text)]
@@ -43,6 +44,15 @@ mod qobject {
         fn inspect_cached(self: Pin<&mut PreviewModel>, uri: &QString);
         #[qinvokable]
         fn cancel(self: Pin<&mut PreviewModel>);
+        #[qsignal]
+        #[cxx_name = "imageStaged"]
+        fn image_staged(self: Pin<&mut PreviewModel>);
+        #[qinvokable]
+        #[cxx_name = "hasStagedImage"]
+        fn has_staged_image(self: &PreviewModel) -> bool;
+        #[qinvokable]
+        #[cxx_name = "publishStagedImage"]
+        fn publish_staged_image(self: Pin<&mut PreviewModel>);
         #[qinvokable]
         #[cxx_name = "mediaFailed"]
         fn media_failed(self: Pin<&mut PreviewModel>, source: &QString);
@@ -107,6 +117,8 @@ impl Drop for TextureTicket {
 
 #[derive(Default)]
 pub struct PreviewModelRust {
+    batch_images: bool,
+    staged_image: Option<QString>,
     texture: Option<TextureTicket>,
     lease: Option<schedule::Lease>,
     busy: bool,
@@ -137,7 +149,29 @@ enum PreviewMode {
 }
 
 impl qobject::PreviewModel {
+    pub fn has_staged_image(&self) -> bool {
+        self.rust().staged_image.is_some()
+    }
+
+    pub fn publish_staged_image(mut self: Pin<&mut Self>) {
+        let staged = self.as_mut().rust_mut().staged_image.take();
+        if let Some(source) = staged {
+            self.as_mut().set_image_source(source);
+            self.set_kind(QString::from("image"));
+        }
+    }
+
+    fn deliver_image(mut self: Pin<&mut Self>, source: QString) {
+        self.as_mut().rust_mut().staged_image = Some(source);
+        if *self.batch_images() {
+            self.image_staged();
+        } else {
+            self.publish_staged_image();
+        }
+    }
+
     pub fn cancel(mut self: Pin<&mut Self>) {
+        self.as_mut().rust_mut().staged_image = None;
         self.rust().cancellation.cancel();
         self.as_mut().rust_mut().lease = None;
         self.as_mut().set_busy(false);
@@ -295,14 +329,10 @@ impl qobject::PreviewModel {
                 match result {
                     Ok(Prepared::EnlargedThumbnail(data)) => {
                         model.as_mut().set_truncated(true);
-                        model.as_mut().set_image_source(QString::from(&data));
-                        model.as_mut().set_kind(QString::from("image"));
-                        crate::model::note_thumbnail_ready();
+                        model.as_mut().deliver_image(QString::from(&data));
                     },
                     Ok(Prepared::Image(data)) => {
-                        model.as_mut().set_image_source(QString::from(&data));
-                        model.as_mut().set_kind(QString::from("image"));
-                        crate::model::note_thumbnail_ready();
+                        model.as_mut().deliver_image(QString::from(&data));
                     },
                     Ok(Prepared::Text { text, truncated }) => {
                         model.as_mut().set_text(QString::from(&text));

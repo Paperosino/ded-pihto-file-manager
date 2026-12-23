@@ -741,7 +741,7 @@ pub(crate) mod qobject {
         #[inherit]
         fn reorder_rows(self: Pin<&mut FolderModel>, identities: &[u64]) -> bool;
         #[inherit]
-        fn clear_rows(self: Pin<&mut FolderModel>);
+        fn clear_rows(self: Pin<&mut FolderModel>, directory_changed: bool);
         #[inherit]
         fn update_rows(self: Pin<&mut FolderModel>, updates: &[RowInsertion]) -> bool;
         #[inherit]
@@ -1072,7 +1072,6 @@ mod selection;
 mod tabs;
 #[path = "model/thumbnail_batch.rs"]
 mod thumbnail_batch;
-pub(crate) use thumbnail_batch::note_thumbnail_ready;
 #[path = "model/tree.rs"]
 mod tree;
 #[path = "model/type_ahead.rs"]

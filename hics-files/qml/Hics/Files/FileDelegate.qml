@@ -300,7 +300,11 @@ Rectangle {
                         }
                         Component.onCompleted: { initialized = true; settle.start() }
                         Component.onDestruction: if (cached) cached.cancel()
-                        PreviewModel { id: cached }
+                        PreviewModel {
+                            id: cached
+                            batchImages: true
+                            onImageStaged: row.controller.queueImage(cached)
+                        }
                         Timer {
                             id: settle
                             interval: 80

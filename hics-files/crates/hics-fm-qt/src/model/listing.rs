@@ -71,15 +71,19 @@ impl qobject::FolderModel {
         let changed_folder = !self.rust().loading_projection
             && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
         self.as_mut().rust_mut().uri = Some(uri.clone());
-        self.as_mut().rust_mut().entries = Arc::new(Vec::new());
+        // Avoid walking the previous folder's entire index on the UI thread
+        // before beginResetModel. Keep it owned until the listing task runs.
+        let retired = {
+            let mut state = self.as_mut().rust_mut();
+            (std::mem::take(&mut state.entries), std::mem::take(&mut state.row_by_id))
+        };
         self.as_mut().rust_mut().visible.clear();
-        self.as_mut().rust_mut().row_by_id.clear();
         self.as_mut().set_selected_count(0);
         self.as_mut().set_total_count(0);
         self.as_mut().set_archive_truncated(false);
         self.as_mut().set_archive_ambiguous(false);
         self.as_mut().set_archive_encoding(0);
-        self.as_mut().clear_rows();
+        self.as_mut().clear_rows(changed_folder);
         self.as_mut().set_busy(true);
         if changed_folder || self.rust().tabs.switching {
             // The old rows are already gone. Reapplying a filter here would
@@ -112,8 +116,19 @@ impl qobject::FolderModel {
         };
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         let collapsed = self.rust().collapsed_groups.clone();
+        let cancellation = context.cancellation.clone();
         runtime.spawn(async move {
             use hics_fm_vfs::view_cache;
+            if retired.0.len() > 1024 {
+                if tokio::task::spawn_blocking(move || drop(retired)).await.is_err() {
+                    tracing::warn!("directory snapshot cleanup failed");
+                }
+            } else {
+                drop(retired);
+            }
+            if cancellation.is_cancelled() {
+                return;
+            }
             let order = format!("{sort:?}");
             let ticket = view_cache::generation();
             let cached = if changed_folder && !uri.is_archive() {
@@ -135,7 +150,11 @@ impl qobject::FolderModel {
             match result {
                 Ok(entries) => {
                     let mut iter = entries.into_iter();
+                    let mut next_delivery = None;
                     loop {
+                        if cancellation.is_cancelled() {
+                            return;
+                        }
                         let batch: Vec<_> = iter.by_ref().take(1024).collect();
                         if batch.is_empty() {
                             break;
@@ -149,8 +168,32 @@ impl qobject::FolderModel {
                             .collect::<Result<Vec<_>, _>>()
                         {
                             Ok(rows) => rows,
-                            Err(_) => return,
+                            Err(_) => {
+                                if qt_thread
+                                    .queue(move |mut model| {
+                                        if model.rust().generation == generation {
+                                            model
+                                                .as_mut()
+                                                .set_error(internal_state("directory_row_invalid"));
+                                            model.as_mut().set_busy(false);
+                                        }
+                                    })
+                                    .is_err()
+                                {
+                                    return;
+                                }
+                                return;
+                            },
                         };
+                        // Prepare the next batch during the quiet period. Start the
+                        // interval at GUI acknowledgement so stalls cannot cause bursts.
+                        if let Some(deadline) = next_delivery {
+                            tokio::select! {
+                                biased;
+                                _ = cancellation.cancelled() => return,
+                                _ = tokio::time::sleep_until(deadline) => {}
+                            }
+                        }
                         let (ack, received) = tokio::sync::oneshot::channel();
                         if qt_thread
                             .queue(move |mut model| {
@@ -220,9 +263,14 @@ impl qobject::FolderModel {
                         {
                             return;
                         }
-                        if received.await.is_err() {
-                            return;
+                        tokio::select! {
+                            biased;
+                            _ = cancellation.cancelled() => return,
+                            result = received => if result.is_err() { return; }
                         }
+                        next_delivery = Some(
+                            tokio::time::Instant::now() + std::time::Duration::from_millis(16),
+                        );
                     }
                     let _ = qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();

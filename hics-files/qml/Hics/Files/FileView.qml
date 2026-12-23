@@ -32,6 +32,30 @@ FocusScope {
     }
     property real paneFrameRadius: 0
     required property var directoryModel
+    // Each pane owns its delivery queue. A reused delegate cancels its staged
+    // texture before requesting another, so a late frame cannot revive it.
+    property var pendingImages: new Set()
+    function queueImage(preview) {
+        pendingImages.add(preview)
+        if (root.Window.window) root.Window.window.update()
+    }
+    Connections {
+        target: root.Window.window
+        function onAfterAnimating() {
+            if (!root.pendingImages.size) return
+            const live = Array.from(root.pendingImages).filter(item => item && item.hasStagedImage())
+            root.pendingImages = new Set(live)
+            if (live.length) root.directoryModel.flushThumbnailBatch()
+        }
+    }
+    Connections {
+        target: root.directoryModel
+        function onThumbnailsBatchChanged() {
+            const ready = root.pendingImages
+            root.pendingImages = new Set()
+            ready.forEach(item => { if (item) item.publishStagedImage() })
+        }
+    }
     readonly property bool columnsActive: mode === "columns"
     readonly property var activeDirectoryModel: columnsActive && loader.item
         ? (loader.item.activeDirectoryModel || directoryModel) : directoryModel
@@ -2311,6 +2335,7 @@ FocusScope {
     Component {
         id: galleryViewComponent
         GalleryView {
+            onStageImage: preview => root.queueImage(preview)
             interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
             renameEditingUri: root.newFolderEditing && root.renamingEntry ? root.renameTargetUri : ""
             renameActionHeight: creationEditor.actionBlockHeight

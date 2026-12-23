@@ -495,8 +495,16 @@ bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::S
     if (!removed.empty() || !inserted.empty()) emit countChanged();
     return true;
 }
-void FolderModelShim::clear_rows() {
+void FolderModelShim::clear_rows(bool directoryChanged) {
     requireGuiThread(this);
+    if (directoryChanged) {
+        const bool hadRows = !m_rows.isEmpty();
+        beginResetModel();
+        m_rows.clear();
+        endResetModel();
+        if (hadRows) emit countChanged();
+        return;
+    }
     if (m_rows.isEmpty()) return;
     beginRemoveRows({},0,count()-1);
     m_rows.clear();

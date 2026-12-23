@@ -1,14 +1,6 @@
 use super::*;
 use std::pin::Pin;
 
-static THUMBNAIL_BATCH_PENDING: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
-
-/// Mark that at least one thumbnail became available since the last frame.
-pub(crate) fn note_thumbnail_ready() {
-    THUMBNAIL_BATCH_PENDING.store(true, std::sync::atomic::Ordering::Release);
-}
-
 impl qobject::FolderModel {
     pub fn set_thumbnail_paused(self: Pin<&mut Self>, paused: bool) {
         crate::preview::set_thumbnail_paused(paused);
@@ -16,9 +8,8 @@ impl qobject::FolderModel {
 
     /// One coalesced model notification per rendered frame (REQ-THM-029).
     pub fn flush_thumbnail_batch(self: Pin<&mut Self>) {
-        if THUMBNAIL_BATCH_PENDING.swap(false, std::sync::atomic::Ordering::AcqRel) {
-            self.thumbnails_batch_changed();
-        }
+        // The owning FileView drains only its own live delegates in this signal.
+        self.thumbnails_batch_changed();
     }
 }
 

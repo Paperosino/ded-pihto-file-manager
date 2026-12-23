@@ -8,8 +8,6 @@ import Hics.Native
 ApplicationWindow {
     id: window
     property var storageDialogRef: storageDialog
-    onAfterAnimating: primaryFolder.flushThumbnailBatch()
-    property int thumbnailBatchRevision: 0
     property real inputIntentRevision: 0
     function observeUserInput() { ++inputIntentRevision }
     /// Whether a second panel is open (REQ-VIEW-060).
@@ -1616,7 +1614,6 @@ ApplicationWindow {
     FolderModel {
         id: primaryFolder
         objectName: "folderModel"
-        onThumbnailsBatchChanged: window.thumbnailBatchRevision += 1
         onJournalCheckpointed: (success, cycle, drained) => {
             if (!drained && searchDialog.systemSleeping)
                 console.warn("Background workers did not drain before sleep")

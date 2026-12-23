@@ -38,6 +38,7 @@ jobs:
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/archive_boundary.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/rust_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/model_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/model"
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/run.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/listing-delivery"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/network_pressure.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/pressure"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/directory_bench.py
           python3 -B scripts/display_contracts.py

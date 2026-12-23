@@ -68,6 +68,10 @@ def audit_script(stage,text):
         exact_lines(text,["PASS runtime contracts"])
     elif stage=="script:directory-bench":
         exact_lines(text,["PASS seven Criterion distributions"])
+    elif stage=="script:listing-delivery":
+        require(text.splitlines().count("PASS synchronous navigation resets, spaced batches and cancelled listing")==2
+                and re.search(r"^MEASURE listing statx gui=0 workers=[1-9]\d*$",text,re.M),
+                "missing navigation timing or fallback trace")
     elif stage=="script:model-contracts":
         exact_lines(text,["PASS model syscall guard with injected read","PASS model data 100 reads without I/O","PASS no dataChanged after cancellation",
                           "PASS fatal Qt model tester"])
@@ -924,6 +928,7 @@ def commands(out,binary,cases,selected,base):
         "script:rust-contracts":PY+["scripts/rust_contracts.py",binary],
         "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
         "script:directory-bench":PY+["scripts/directory_bench.py"],
+        "script:listing-delivery":["bash","qa/listing/run.sh",binary,out/"listing-delivery"],
         "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],
         "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],

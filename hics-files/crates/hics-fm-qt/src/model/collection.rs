@@ -188,30 +188,39 @@ async fn collect_once(
             LocalBackend.list(uri, options, context.child())
         })?
     };
-    let mut entries = Vec::new();
-    let mut complete = false;
-    let mut first = mounted;
-    loop {
-        let next = if first {
-            first = false;
-            tokio::time::timeout(hics_fm_vfs::mounts::FIRST_BATCH, stream.next())
-                .await
-                .map_err(|_| VfsError::Timeout)?
-        } else {
-            stream.next().await
-        };
-        let Some(batch) = next else { break };
-        let batch = batch?;
-        complete |= batch.complete;
-        entries.extend(batch.entries);
+    // A failed batch still owns a producer. Join it just as on EOF.
+    let result = async {
+        let mut entries = Vec::new();
+        let mut first = mounted;
+        loop {
+            context.check()?;
+            let next = if first {
+                first = false;
+                tokio::time::timeout(hics_fm_vfs::mounts::FIRST_BATCH, stream.next())
+                    .await
+                    .map_err(|_| VfsError::Timeout)?
+            } else {
+                stream.next().await
+            };
+            let batch = next.ok_or(VfsError::Cancelled)??;
+            entries.extend(batch.entries);
+            if batch.complete {
+                return Ok::<_, VfsError>(entries);
+            }
+        }
     }
-    stream.close().await.map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    if !complete {
-        return Err(VfsError::Cancelled);
-    }
+    .await;
+    let closed = stream.close().await;
+    let mut entries = result?;
+    closed?;
+    context.check()?;
     // Bound concurrent MIME/sniff workers across all cached columns and windows.
     static MIME_WORKERS: std::sync::LazyLock<tokio::sync::Semaphore> =
         std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(8));
+    // Slow network MIME reads must not occupy local permits or local workers.
+    static REMOTE_MIME: std::sync::LazyLock<tokio::sync::Semaphore> =
+        std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(4));
+    let workers = if mounted { &REMOTE_MIME } else { &MIME_WORKERS };
     let wait_deadline = async {
         match context.deadline {
             Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
@@ -222,40 +231,49 @@ async fn collect_once(
         biased;
         _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
         _ = wait_deadline => return Err(VfsError::Timeout),
-        permit = MIME_WORKERS.acquire() => permit.map_err(|_| VfsError::Cancelled)?,
+        permit = workers.acquire() => permit.map_err(|_| VfsError::Cancelled)?,
     };
     let uri = uri.clone();
-    tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        context.check()?;
-        let values = if uri.is_archive() {
-            if let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref()) {
-                let mode = crate::view_store::archive_encoding(&first.key, None);
-                for e in &mut entries {
-                    hics_fm_backend_archive::select_encoding(e, mode);
+    crate::network_runtime::listing(mounted, || {
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            context.check()?;
+            let values = if uri.is_archive() {
+                if let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref()) {
+                    let mode = crate::view_store::archive_encoding(&first.key, None);
+                    for e in &mut entries {
+                        hics_fm_backend_archive::select_encoding(e, mode);
+                    }
                 }
-            }
-            for entry in &entries {
-                context.check()?;
-                entry.resolve_uri(&uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-            }
-            Default::default()
-        } else {
-            crate::row::collect_mimes(&uri, &entries, &context)?
-        };
-        crate::row::prepare_groups(sort.group, &uri, &mut entries, &context, mounted, |entry| {
-            let key = entry.resolve_uri(&uri).ok()?;
-            crate::row::group_mime(values.get(key.as_str())?, entry)
-        })?;
-        entries.sort_by(|a, b| compare_entries(sort, a, b));
-        context.check()?;
-        let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);
-        context.check()?;
-        let previous = std::mem::replace(&mut *cache, values);
-        drop(cache);
-        // Destruction of a large snapshot must not block readers of the next one.
-        drop(previous);
-        Ok(entries)
+                for entry in &entries {
+                    context.check()?;
+                    entry.resolve_uri(&uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+                }
+                Default::default()
+            } else {
+                crate::row::collect_mimes(&uri, &entries, &context)?
+            };
+            crate::row::prepare_groups(
+                sort.group,
+                &uri,
+                &mut entries,
+                &context,
+                mounted,
+                |entry| {
+                    let key = entry.resolve_uri(&uri).ok()?;
+                    crate::row::group_mime(values.get(key.as_str())?, entry)
+                },
+            )?;
+            entries.sort_by(|a, b| compare_entries(sort, a, b));
+            context.check()?;
+            let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+            context.check()?;
+            let previous = std::mem::replace(&mut *cache, values);
+            drop(cache);
+            // Destruction of a large snapshot must not block readers of the next one.
+            drop(previous);
+            Ok(entries)
+        })
     })
     .await
     .map_err(|error| VfsError::InvalidInput(error.to_string()))?

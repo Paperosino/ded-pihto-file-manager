@@ -45,7 +45,7 @@ public:
     int rowCount(const QModelIndex& parent = {}) const override { return parent.isValid() ? 0 : count(); }
     QVariant data(const QModelIndex&, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
-    void clear_rows();
+    void clear_rows(bool directoryChanged);
     bool reorder_rows(::rust::Slice<const uint64_t> identities);
     bool update_rows(::rust::Slice<const RowInsertion> updates);
     bool patch_rows(::rust::Slice<const int32_t> removed, ::rust::Slice<const RowInsertion> inserted);
