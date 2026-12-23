@@ -1274,3 +1274,18 @@ mod listing_contract {
         stream.close().await
     }
 }
+
+/// Reject supported statx protection bits before destructive mutation.
+pub fn check_mutation_flags(attributes: u64, mask: u64, uri: &Uri) -> Result<(), VfsError> {
+    if immutable(attributes, mask) {
+        return Err(VfsError::Immutable { uri: uri.clone() });
+    }
+    if attributes & mask & libc::STATX_ATTR_APPEND as u64 != 0 {
+        return Err(VfsError::AppendOnly { uri: uri.clone() });
+    }
+    Ok(())
+}
+
+fn immutable(attributes: u64, mask: u64) -> bool {
+    attributes & mask & libc::STATX_ATTR_IMMUTABLE as u64 != 0
+}

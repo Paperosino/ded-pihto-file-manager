@@ -43,17 +43,63 @@ fn open(path: &Path, flags: OFlags) -> Result<File> {
     if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
         return Err("absolute path required".into());
     }
-    Ok(fs::openat2(
-        fs::CWD,
-        path,
-        flags
-            | OFlags::CLOEXEC
-            | if flags.contains(OFlags::PATH) { OFlags::empty() } else { OFlags::NONBLOCK },
+    let root = File::from(fs::open(
+        "/",
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
         Mode::empty(),
-        ResolveFlags::NO_SYMLINKS | ResolveFlags::NO_MAGICLINKS,
-    )?
+    )?);
+    let rel = path.strip_prefix("/")?;
+    beneath(
+        &root,
+        if rel.as_os_str().is_empty() { OsStr::new(".") } else { rel.as_os_str() },
+        flags,
+        Mode::empty(),
+    )
+}
+
+fn retry<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::Result<T> {
+    for _ in 0..3 {
+        match call() {
+            Err(rustix::io::Errno::AGAIN) => continue,
+            other => return other,
+        }
+    }
+    call()
+}
+
+fn beneath(dir: &File, name: &OsStr, flags: OFlags, mode: Mode) -> Result<File> {
+    let flags = flags
+        | OFlags::CLOEXEC
+        | if flags.contains(OFlags::PATH) { OFlags::empty() } else { OFlags::NONBLOCK };
+    Ok(retry(|| {
+        fs::openat2(
+            dir,
+            name,
+            flags,
+            mode,
+            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
+        )
+    })?
     .into())
 }
+
+fn protection(file: &File, uri: &hics_fm_core::Uri) -> Result<()> {
+    let st = fs::statx(
+        file,
+        "",
+        AtFlags::EMPTY_PATH | AtFlags::STATX_FORCE_SYNC,
+        fs::StatxFlags::BASIC_STATS,
+    )
+    .map_err(|e| hics_fm_vfs::VfsError::from_io(e.into(), uri))?;
+    Ok(hics_fm_vfs::check_mutation_flags(
+        st.stx_attributes.bits(),
+        st.stx_attributes_mask.bits(),
+        uri,
+    )?)
+}
+
+#[cfg(test)]
+mod safeguards;
 fn key(f: &File) -> io::Result<(u64, u64)> {
     let m = f.metadata()?;
     Ok((m.dev(), m.ino()))
@@ -320,6 +366,17 @@ fn transaction(
     ctx: &OpContext,
     expected: Option<&[hics_fm_vfs::LocalIdentity]>,
 ) -> Result<()> {
+    guarded(target, edit, ctx, expected, protection)
+}
+
+fn guarded(
+    target: &Path,
+    edit: Edit<'_>,
+    ctx: &OpContext,
+    expected: Option<&[hics_fm_vfs::LocalIdentity]>,
+    mut check: impl FnMut(&File, &hics_fm_core::Uri) -> Result<()>,
+) -> Result<()> {
+    let uri = hics_fm_core::Uri::from_absolute_bytes(target.as_os_str().as_encoded_bytes())?;
     ctx.check()?;
     let name = target.file_name().ok_or("missing archive name")?;
     let parent = target.parent().ok_or("missing parent")?;
@@ -338,12 +395,21 @@ fn transaction(
     let mut old = if matches!(edit, Edit::Create(_)) {
         None
     } else {
-        let file = File::from(fs::openat(
-            &dir,
-            name,
-            OFlags::RDWR | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
-            Mode::empty(),
-        )?);
+        let pin = beneath(&dir, name, OFlags::PATH, Mode::empty())?;
+        if !pin.metadata()?.is_file() {
+            return Err("expected regular archive".into());
+        }
+        check(&pin, &uri)?;
+        let file = match beneath(&dir, name, OFlags::RDWR, Mode::empty()) {
+            Ok(file) => file,
+            Err(e) => {
+                check(&pin, &uri)?;
+                return Err(e);
+            },
+        };
+        if key(&pin)? != key(&file)? {
+            return Err("archive changed".into());
+        }
         let m = file.metadata()?;
         if !m.is_file() || m.nlink() != 1 || m.uid() != dir.metadata()?.uid() {
             return Err("expected single-link archive owned by directory owner".into());
@@ -352,12 +418,12 @@ fn transaction(
     };
     let mut part_name = name.to_owned();
     part_name.push(".part");
-    let mut file = File::from(fs::openat(
+    let mut file = beneath(
         &dir,
         &part_name,
         OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC | OFlags::NOFOLLOW,
         Mode::from_raw_mode(0o600),
-    )?);
+    )?;
     let mut part = Part { dir: &dir, name: part_name, id: key(&file)?, published: false };
     let owner = file.metadata()?.uid();
     if old.as_ref().is_some_and(|(_, m)| m.uid() != owner) {
@@ -383,8 +449,9 @@ fn transaction(
     file.rewind()?;
     index::load(&mut file, Some(ctx))?;
     file.sync_all()?;
-    let flags = if let Some((source, m)) = old {
-        if stamp(&source.metadata()?) != stamp(&m) || !matches(&dir, name, key(&source)?) {
+    let flags = if let Some((source, m)) = &old {
+        check(source, &uri)?;
+        if stamp(&source.metadata()?) != stamp(m) || !matches(&dir, name, key(source)?) {
             return Err("archive changed".into());
         }
         RenameFlags::empty()
@@ -397,7 +464,12 @@ fn transaction(
         return Err("destination changed".into());
     }
     ctx.check()?;
-    fs::renameat_with(&dir, &part.name, &dir, name, flags)?;
+    if let Err(e) = fs::renameat_with(&dir, &part.name, &dir, name, flags) {
+        if let (rustix::io::Errno::PERM, Some((source, _))) = (e, &old) {
+            check(source, &uri)?;
+        }
+        return Err(hics_fm_vfs::VfsError::from_io(e.into(), &uri).into());
+    }
     part.published = true;
     dir.sync_all().map_err(|_| "published, directory sync failed")?;
     Ok(())

@@ -15,19 +15,7 @@ pub(crate) fn denied(error: io::Error, pin: &File, uri: &Uri) -> VfsError {
     VfsError::from_io(error, uri)
 }
 
-pub(crate) fn preflight(attributes: u64, mask: u64, uri: &Uri) -> Result<(), VfsError> {
-    if immutable(attributes, mask) {
-        return Err(VfsError::Immutable { uri: uri.clone() });
-    }
-    if attributes & mask & libc::STATX_ATTR_APPEND as u64 != 0 {
-        return Err(VfsError::AppendOnly { uri: uri.clone() });
-    }
-    Ok(())
-}
-
-fn immutable(attributes: u64, mask: u64) -> bool {
-    attributes & mask & libc::STATX_ATTR_IMMUTABLE as u64 != 0
-}
+pub(crate) use hics_fm_vfs::check_mutation_flags as preflight;
 
 /// Remove a single non-directory whose identity was observed by the listing.
 /// Call on a blocking worker. Linux provides no atomic compare-and-unlink:
@@ -165,8 +153,12 @@ mod tests {
     #[test]
     fn immutable_requires_both_support_and_attribute() {
         let flag = libc::STATX_ATTR_IMMUTABLE as u64;
-        assert!(immutable(flag, flag), "supported and set immutable bit ignored");
-        assert!(!immutable(flag, 0), "clear immutable bit treated as set");
-        assert!(!immutable(0, flag), "unsupported immutable bit treated as authoritative");
+        let uri = Uri::from_absolute_bytes(b"/example").expect("absolute fixture");
+        assert!(
+            matches!(preflight(flag, flag, &uri), Err(VfsError::Immutable { .. })),
+            "supported flag ignored"
+        );
+        assert!(preflight(flag, 0, &uri).is_ok(), "unsupported flag");
+        assert!(preflight(0, flag, &uri).is_ok(), "clear flag");
     }
 }
