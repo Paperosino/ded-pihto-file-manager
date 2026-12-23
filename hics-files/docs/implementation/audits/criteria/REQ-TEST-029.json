@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-029",
+  "spec": "| REQ-TEST-029 | Мутационное тестирование (`cargo-mutants`) MUST прогоняться по `-core` в nightly; целевой процент убитых мутантов — ≥ 60 % `[ТРЕБУЕТ ЗАМЕРА]`. | MAY |",
+  "build": "acbdd80865cf2eb0dc493361594b213c1422bc90",
+  "review": "Самопроверка §32. Локальные измерения 957c41e2, 06cd663e и 417409f7 и отрицательные пробы политики. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Ночной cargo-mutants по core",
+      "route": "Измерения Rust → протокол качества → проверка политики",
+      "expected": "Успешная база, измерена доля пойманных, ориентир 60%",
+      "observed": "Часть 17/28, поймано 100, пропущено 1, результат 99.01%. Незавершённый отчёт отклонён.",
+      "check": "script:quality",
+      "verdict": "PASS",
+      "probes": [
+        "script:quality",
+        "rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space"
+      ]
+    }
+  ]
+}

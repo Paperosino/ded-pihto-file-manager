@@ -24278,9 +24278,22 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 293,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Ночной cargo-mutants по core",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-029.json",
+        "docs/implementation/acceptance/REQ-TEST-029.json"
+      ]
     },
     {
       "id": "REQ-TEST-030",
@@ -25252,18 +25265,42 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1504,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Маркировка и отделение карантина",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-140.json",
+        "docs/implementation/acceptance/REQ-TEST-140.json"
+      ]
     },
     {
       "id": "REQ-TEST-141",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1505,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Запрет подмены первой попытки",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-141.json",
+        "docs/implementation/acceptance/REQ-TEST-141.json"
+      ]
     },
     {
       "id": "REQ-TEST-142",
@@ -25283,9 +25320,21 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1507,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Автоматическая доля нестабильных тестов и недельная публикация",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-143.json",
+        "docs/implementation/acceptance/REQ-TEST-143.json"
+      ]
     },
     {
       "id": "REQ-TEST-144",
@@ -25301,54 +25350,127 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1532,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Минимум core при 1.0 и неизменность между релизами",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-150.json",
+        "docs/implementation/acceptance/REQ-TEST-150.json"
+      ]
     },
     {
       "id": "REQ-TEST-151",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1533,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Исходы ветвей core и ops и строки остальных пакетов",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-151.json",
+        "docs/implementation/acceptance/REQ-TEST-151.json"
+      ]
     },
     {
       "id": "REQ-TEST-152",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1534,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Исключение генерации, тестов и FFI-заглушек",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-152.json",
+        "docs/implementation/acceptance/REQ-TEST-152.json"
+      ]
     },
     {
       "id": "REQ-TEST-153",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1535,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Обоснование непокрытых ветвей",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-153.json",
+        "docs/implementation/acceptance/REQ-TEST-153.json"
+      ]
     },
     {
       "id": "REQ-TEST-154",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1536,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Порог снижения в PR",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-154.json",
+        "docs/implementation/acceptance/REQ-TEST-154.json"
+      ]
     },
     {
       "id": "REQ-TEST-155",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1537,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_coverage.py — Совместный отчёт о покрытии и обнаруженных мутациях",
+        "scripts/quality_health.py",
+        "scripts/quality_report.py",
+        "docs/implementation/TEST_QUALITY.md",
+        "../.github/workflows/files-quality.yml"
+      ],
+      "verification_evidence": [
+        "script:quality",
+        "rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space",
+        "scripts/test-quality.py",
+        "docs/qa/quality-20261223.json",
+        "docs/implementation/audits/criteria/REQ-TEST-155.json",
+        "docs/implementation/acceptance/REQ-TEST-155.json"
+      ]
     },
     {
       "id": "REQ-TEST-160",
