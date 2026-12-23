@@ -1,0 +1,136 @@
+{
+  "id": "REQ-INT-192",
+  "schema": 2,
+  "sources": "c1557c27d0cb94f23df689fe5a690e1a754c7ccb3b57d935f1683b4d15717e24",
+  "requirement": "0fa7fa0a200f6a39adef03d2cd51a9024423a9c6e0223146cb665dacfd8d88f0",
+  "matrix": "c535da7a11746bf9d4911d7159aa28c5dd1b149ae6d65b71dde677afb4a4ae94",
+  "spec": "8a089a369fc082b1215735aef4df09e703bcecefa604083260a6aa5547237763",
+  "status": "PASS",
+  "mode": "development",
+  "base": "96091a8f65b7d27cb44f68fe8fa5099f84b12383",
+  "binary": "be439048fc77f1d15a8399e7fe852038ed1c12fdaf4cffb6e530d7c7ff59226a",
+  "cli": "a07d3cbe7d8a80612b1e10d8d08cc4799424cbcddb7f45f58b7c503285e22cfb",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ac64c6c8f3df4b0c9dbc396b15be6d9e4bf62228dfd9f40fbd7aff9cdb4a7880"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "7687232eaaf5e3d1f58cc412967c25febf81bba7b142a1f0288f238faebcdf63",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "de631eb41b57ef7bf16e6b00f7c9ca0416ac54c4b1b4535c922c01a8b4880947",
+      "cacheKey": "82d63a4ba13415e3ef6d52030adf76b23e759f8ad198b674213673919945bece",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "612f0ca9e7eb2e9315c994eded1b2809b139c91bbc7483e23128bfeb26367974",
+      "cacheKey": "d98ee49f21921d85aa68fe7f9f432cb35b54e198087a5b2e73eb1b4984dec433",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6d1ab14537f589700ca67917a5584116c2fc5038cc0aabf75bc03f3f5b867e0d",
+      "cacheKey": "dc045f7c65f48554a64dc056743a79760769f8a5c99835642c4dcde801770474",
+      "reused": false
+    },
+    "script:chooser": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c2c2e7896294b72d936e41f5015cdf68c117624d4dd0006dc009600506dce919"
+    },
+    "script:file-transfer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9ede935f05edbfd8d9ee95ad1e70b8d71d74cb883d73ecf22eebf42ef66eb9c6"
+    },
+    "script:portal-paste": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "75dbfe6e641c167a1c89591ab8c8206f10f7d7518d691dbfc3cf1a3bcc2b6989"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
+      "cacheKey": "e7e7fec52819e77e5f9164e1753e95ba254608ce4bb6e0a4e851a5297acd3cb7",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "69ccf71680716cf34a02732be7c0431094fa2ac07042dc35ef0cd29b2531d509",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "d0f6839bc7303a4322a899586fd711b68eac27161fd647a105329a0ae21bb9a8",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
+      "cacheKey": "aa272d016f555e72244b9291c339cb26b47fbe69aae2b2d0a9f4228ddfab7528",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aa9d30466d79640bc194720db36b032c625450c5957b96127244b877aae41a84",
+      "cacheKey": "21e832dc57df6d0eb011b47669016eb7ea4576ef87eccd83736627fe64e27c89",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b65647b982ce61a8c8707cc74ecc0abaff4d8ae276f43a55d7d12177e0185898"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1871993371a3b246dce5953f8d09a99eb53eeb3e4a616816d0e31cb8fa6d7c07"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7685c220b42bec28eadc5a6a36ffeff448b76041adc86625f743a76abc94392c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6d9c864515ddd985ab5b3bd41eef1c18c3f8e71d3fd600b614959d637c7d45bd"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/1036643-20.png",
+      "png": "bd53df4aa44b85d74bcb3af02acd9c723de762bf84c5a9f8b4081704b625ef87",
+      "observation": "Выделены три строки, имена выровнены с размерами, внизу счётчик 3 из 3."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/1037171-17.png",
+      "png": "03c1c94ba9a5d17a839febc518e54daf497db94543affadd2790e993bb46a962",
+      "observation": "Секция хранения под правами, край прокрутки отсекает верхний ряд, закрытие доступно."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1037245-6.png",
+      "png": "ba183de634987c41d99dfac380d1162978b02b8fccca2c5555a4a0ed9e8acb56",
+      "observation": "Средний файл выделен в сетке, имя и тип внутри рамки. Размер значков показан справа внизу."
+    }
+  }
+}

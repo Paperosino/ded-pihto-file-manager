@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-SEL-094",
   "spec": "| REQ-SEL-094 | В sandbox MUST использоваться `xdg-document-portal`, а не обход ограничений. | MUST |",
-  "build": "93523a97f784ad4dd9e7e75cc51bc3759cc66d1a",
+  "build": "ee3f649be0d12786011c79d8962c7b95262df29e",
   "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
   "criteria": [
     {
@@ -52,6 +52,18 @@
       "verdict": "PASS",
       "probes": [
         "script:chooser"
+      ]
+    },
+    {
+      "condition": "Безопасный импорт ключа FileTransfer из внешнего буфера Wayland",
+      "route": "Weston → Ctrl+V, кнопка и выбранный каталог → CopyJob → общий отчёт копирования",
+      "expected": "Копируется только документ, при ошибке нет перехода на URI или удаления источника",
+      "observed": "Проверены четыре успешных маршрута и восемь отказов с контролем файлов и сообщений",
+      "check": "script:portal-paste",
+      "verdict": "PASS",
+      "probes": [
+        "script:portal-paste",
+        "gui:COPY"
       ]
     }
   ],

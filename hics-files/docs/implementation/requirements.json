@@ -8351,17 +8351,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1137,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/portal_client.cpp",
         "qml/Hics/Files/HicsFileManager.qml",
-        "crates/hics-fm-qt/src/activation.rs"
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/cpp/clipboard_reader.cpp",
+        "crates/hics-fm-qt/src/paste_job.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-192.json",
-        "script:chooser"
-      ],
-      "remaining": "Открытие, копирование и свойства через настоящий document portal с проверкой жизненного цикла доступа"
+        "script:chooser",
+        "script:portal-paste",
+        "script:file-transfer",
+        "gui:PROPERTIES",
+        "gui:COPY"
+      ]
     },
     {
       "id": "REQ-KBD-001",
@@ -21038,7 +21043,10 @@
         "qml/Hics/Files/FileDrop.qml",
         "crates/hics-fm-qt/src/portal_transfer.rs",
         "crates/hics-fm-backend-local/src/prepare.rs",
-        "crates/hics-fm-cli/src/desktop.rs"
+        "crates/hics-fm-cli/src/desktop.rs",
+        "crates/hics-fm-qt/cpp/clipboard_reader.cpp",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-090.json",
@@ -21050,7 +21058,9 @@
         "gui:DROP_READONLY",
         "gui:DROP_BUSY",
         "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode",
-        "script:chooser"
+        "script:chooser",
+        "script:portal-paste",
+        "gui:COPY"
       ]
     },
     {
@@ -21111,7 +21121,9 @@
         "qml/Hics/Files/FileDrop.qml",
         "crates/hics-fm-qt/src/portal_transfer.rs",
         "crates/hics-fm-backend-local/src/prepare.rs",
-        "crates/hics-fm-cli/src/desktop.rs"
+        "crates/hics-fm-cli/src/desktop.rs",
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-094.json",
@@ -21123,7 +21135,9 @@
         "gui:DROP_READONLY",
         "gui:DROP_BUSY",
         "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode",
-        "script:chooser"
+        "script:chooser",
+        "script:portal-paste",
+        "gui:COPY"
       ]
     },
     {

@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-INT-192",
   "spec": "| REQ-INT-192 | Пути вида `/run/user/<uid>/doc/<id>` (document portal) и `fd`-based доступ обрабатываются как первоклассные: открытие, копирование, показ свойств | MUST | §7.3 | открыть файл из portal-пути, скопировать его |",
-  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "build": "ee3f649be0d12786011c79d8962c7b95262df29e",
   "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
   "criteria": [
     {
@@ -18,8 +18,28 @@
     },
     {
       "condition": "Открытие, копирование и свойства через настоящий document portal с проверкой жизненного цикла доступа",
-      "verdict": "NOT RUN",
-      "reason": "Открытие, копирование и свойства через настоящий document portal с проверкой жизненного цикла доступа"
+      "verdict": "PASS",
+      "route": "Documents FUSE → FileChooser → Alt+Return → отзыв и FileTransfer → CopyJob",
+      "expected": "Открытие по fd, свойства и копирование через выданный путь, отказ после отзыва",
+      "observed": "При скрытом оригинале проверены имя a b.txt и размер 12 байт в диалоге, содержимое копии и отказ повторного открытия",
+      "check": "script:chooser",
+      "probes": [
+        "script:chooser",
+        "script:file-transfer",
+        "gui:PROPERTIES"
+      ]
+    },
+    {
+      "condition": "Безопасный импорт ключа FileTransfer из внешнего буфера Wayland",
+      "route": "Weston → Ctrl+V, кнопка и выбранный каталог → CopyJob → общий отчёт копирования",
+      "expected": "Копируется только документ, при ошибке нет перехода на URI или удаления источника",
+      "observed": "Проверены четыре успешных маршрута и восемь отказов с контролем файлов и сообщений",
+      "check": "script:portal-paste",
+      "verdict": "PASS",
+      "probes": [
+        "script:portal-paste",
+        "gui:COPY"
+      ]
     }
   ]
 }
