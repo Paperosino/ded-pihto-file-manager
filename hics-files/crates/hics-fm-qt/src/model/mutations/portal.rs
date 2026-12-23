@@ -36,7 +36,13 @@ pub(super) async fn trash(
         return Err(VfsError::SourceChanged { uri: source }.into());
     }
     // Once dispatched the request may have committed even if the caller cancelled.
-    let response = tokio::time::timeout(Duration::from_secs(10), delegate(file)).await;
+    let response = tokio::select! {
+        response = tokio::time::timeout(Duration::from_secs(10), delegate(file)) => response,
+        () = context.cancellation.cancelled() => {
+            attempt.finish(StorageOutcome::Cancelled).await?;
+            return Ok(ResultKind::Unconfirmed);
+        }
+    };
     let code = response
         .as_ref()
         .ok()

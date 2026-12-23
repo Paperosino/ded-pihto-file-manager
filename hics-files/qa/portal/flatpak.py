@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory(dir=base, prefix="install-") as scratch:
     try:
         subprocess.run(["bash", qa/"package-test.sh", binary, qa], env=env, cwd=root, check=True)
     finally:
-        for name in ("menu.png", "properties.png", "copy.png", "stalled.png"):
+        for name in ("menu.png", "properties.png", "copy.png", "stalled.png", "empty.png", "hidden.png"):
             frame = root/"home/.var/app/org.hics.Files/data/markers"/name
             if frame.is_file() and not frame.is_symlink():
                 frame.replace(base/name)

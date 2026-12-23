@@ -270,10 +270,11 @@ def audit_script(stage,text):
     elif stage=="script:portal-trash":
         exact_lines(text,["PASS portal TrashFile "+case for case in (
             "real","local","deny","unknown","malformed","lost","unchanged","replacement",
-            "symlink","directory","readonly","absent")])
+            "symlink","directory","readonly","absent","cancel","cancel-moved","cancel-batch","timeout")])
         require("Traceback" not in text,"portal trash failure")
     elif stage=="script:flatpak":
         exact_lines(text,["PASS Flatpak installed exact binary",
+                          "PASS Flatpak TrashFile empty","PASS Flatpak TrashFile hidden",
                           "PASS chooser empty menu cancel remote multiple nul",
                           "PASS chooser document descriptor and folder navigation",
                           "PASS Documents real file directory read grant and revoke",

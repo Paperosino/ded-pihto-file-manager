@@ -25,6 +25,9 @@ else:
     src.write_bytes(proof)
 if mode == 'readonly':
     src.chmod(0o400)
+second = root/'home/zzz.txt'
+if mode == 'cancel-batch':
+    second.write_bytes(b'second')
 identity = src.lstat()
 trash = root/'data/Trash'
 for child in ('files','info'):
@@ -33,18 +36,23 @@ if mode != 'local':
     (trash/'info').chmod(0o500)
 calls = []
 class Receiver(dbus.service.Object):
-    @dbus.service.method('org.freedesktop.portal.Trash', in_signature='h', out_signature='s' if mode=='malformed' else 'u')
-    def TrashFile(self, handle):
+    @dbus.service.method('org.freedesktop.portal.Trash', in_signature='h', async_callbacks=('respond','reject'), out_signature='s' if mode=='malformed' else 'u')
+    def TrashFile(self, handle, respond, reject):
         with os.fdopen(handle.take(),'rb') as stream:
             if not os.path.samestat(identity,os.fstat(stream.fileno())) or stream.read()!=proof:
                 raise RuntimeError('wrong descriptor')
         calls.append(True)
+        if mode.startswith('cancel') or mode == 'timeout':
+            if mode == 'cancel-moved':
+                src.rename(old)
+            (root/'dispatched').touch()
+            return
         if mode in ('lost','replacement'):
             src.rename(old)
             if mode == 'lost':
                 raise dbus.exceptions.DBusException('no confirmation')
             src.write_bytes(b'replacement')
-        return {'deny':0, 'malformed':'1', 'unknown':7}.get(mode,1)
+        respond({'deny':0, 'malformed':'1', 'unknown':7}.get(mode,1))
 
 bus = dbus.SessionBus()
 if mode not in ('real','absent'):
@@ -52,7 +60,7 @@ if mode not in ('real','absent'):
     receiver = Receiver(name, '/org/freedesktop/portal/desktop')
 env = dict(os.environ, HOME=str(root/'home'), XDG_DATA_HOME=str(root/'data'),
            XDG_STATE_HOME=str(root/'state'), QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software',
-           CASE=mode, FRAME=str(root/'frame.png'), LD_PRELOAD=str(root.parent/'driver.so'))
+           CASE=mode, DISPATCHED=str(root/"dispatched"), FRAME=str(root/'frame.png'), LD_PRELOAD=str(root.parent/'driver.so'))
 if mode == 'absent':
     env['DBUS_SESSION_BUS_ADDRESS']='unix:path='+str(root/'no-bus')
 loop = GLib.MainLoop()
@@ -83,14 +91,20 @@ if mode in ('real','local'):
         raise RuntimeError('wrong trash object')
     if not (dest/'info'/(payload.name+'.trashinfo')).is_file() or 'trash result 0 ' not in text:
         raise RuntimeError('missing trash pair or stale row')
-elif mode in ('lost','replacement'):
+elif mode in ('lost','replacement','cancel-moved'):
     if old.read_bytes()!=proof or (mode=='replacement' and src.read_bytes()!=b'replacement'):
         raise RuntimeError('replayed or removed replacement')
 elif not os.path.samestat(identity,src.lstat()) or (src/'child' if mode=='directory' else src).read_bytes()!=proof:
     raise RuntimeError('source changed')
 if mode == 'lost' and 'trash result 0 ' not in text:
     raise RuntimeError('stale row after unconfirmed operation')
-mocked = mode in ('deny','unknown','malformed','lost','unchanged','replacement')
+if mode == 'cancel-batch' and second.read_bytes()!=b'second':
+    raise RuntimeError('continued after cancellation')
+if mode.startswith('cancel') or mode == 'timeout':
+    outcome = 'timeout' if mode=='timeout' else 'cancelled'
+    if events[-1].get('reason')!='storage.'+outcome+'_unconfirmed':
+        raise RuntimeError('wrong pending outcome')
+mocked = mode.startswith('cancel') or mode == 'timeout' or mode in ('deny','unknown','malformed','lost','unchanged','replacement')
 if len(calls)!=int(mocked):
     raise RuntimeError('unexpected TrashFile count')
 if mocked or mode in ('real','absent'):

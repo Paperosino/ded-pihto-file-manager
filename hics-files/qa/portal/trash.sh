@@ -7,7 +7,7 @@ umask 077
 mkdir "$base"
 cd "$base"
 g++ -std=c++17 -shared -fPIC "$qa/trash.cpp" -o driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
-for mode in real local deny unknown malformed lost unchanged replacement symlink directory readonly absent; do
+for mode in real local deny unknown malformed lost unchanged replacement symlink directory readonly absent cancel cancel-moved cancel-batch timeout; do
     mkdir -p "$mode"/{service,run,config,cache,data,state,home}
     (
         cd "$mode"
