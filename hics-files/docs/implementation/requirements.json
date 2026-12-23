@@ -16815,7 +16815,7 @@
         "script:desktop-progress",
         "gui:COPY"
       ],
-      "remaining": "Во время смены каталога прямые сигналы Qt показали разрывы 126 и 145 мс. Нужно обеспечить не более 117 мс и в фоне при сохранении лимита 10 Гц."
+      "remaining": "Фоновая навигация. Число сигналов и максимальный интервал в мс [('214', '150'), ('212', '139')]. Нужна стабильная доставка до 117 мс."
     },
     {
       "id": "REQ-OPS-134",
@@ -17504,7 +17504,7 @@
         "script:model-contracts",
         "gui:VIEWS"
       ],
-      "remaining": "stat_all остаётся для точной идентичности и колонок. Нужна отдельная ленивая загрузка с сохранением гарантий выбора."
+      "remaining": "В Qt по-прежнему stat_all. Необходимо ленивое заполнение с сохранением идентичности."
     },
     {
       "id": "REQ-PERF-013",
@@ -17639,7 +17639,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Отделить первый содержательный кадр от конца загрузки, порог 100 мс."
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. navigation_ms=158.10. Полная загрузка за 368.37 мс."
     },
     {
       "id": "REQ-PERF-174",
@@ -17661,7 +17661,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить прирост не выше 60 МиБ."
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. rss_delta_kib=168856.00"
     },
     {
       "id": "REQ-PERF-175",
@@ -17683,7 +17683,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить бюджет 16,7 мс при настоящей прокрутке."
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. scroll_p99_ms=18.67"
     },
     {
       "id": "REQ-PERF-176",
@@ -17703,7 +17703,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Порог 400 мс, уточнить момент execve."
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. startup_ms=3037.68, interactive_ms=3117.43"
     },
     {
       "id": "REQ-PERF-177",
@@ -17723,7 +17723,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить вкладку и отдельное окно в пределах 120 мс."
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. empty_tab_ms=29.98, large_tab_ms=348.06"
     },
     {
       "id": "REQ-PERF-201",
@@ -28384,9 +28384,17 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1585,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/view-perf/probe.cpp",
+        "scripts/test-thumbnail-grid.py",
+        "qml/Hics/Files/FileView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-THM-093.json",
+        "script:thumbnail-grid"
+      ],
+      "remaining": "Нужен отдельный замер p99 при 100 видимых готовых изображениях на эталонном стенде."
     },
     {
       "id": "REQ-THM-094",
@@ -29373,7 +29381,7 @@
         "script:model-contracts",
         "gui:VIEWS"
       ],
-      "remaining": "Остальные мутации, включая выделение и роли, не покрыты целиком."
+      "remaining": "Остальные мутации, включая роли и выделение, проверены не полностью."
     },
     {
       "id": "REQ-UI-105",
@@ -29425,13 +29433,15 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-app/src/main.rs",
-        "qml/Hics/Files/HicsFileManager.qml"
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qa/listing/first.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-002.json",
         "script:listing-delivery"
       ],
-      "remaining": "В run_session до Qt выполняются очистка моста, проверка архивных монтирований и запуск наблюдения за важными местами. Полный запрет раннего I/O не выполнен."
+      "remaining": "Наблюдение за важными местами стартует до кадра. Требуется полная трасса обращений к ФС и сети."
     },
     {
       "id": "REQ-UX-003",
