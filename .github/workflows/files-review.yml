@@ -24,3 +24,6 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: python3 -B hics-files/scripts/review_policy.py
       - run: python3 -B hics-files/scripts/test-integration-policy.py
+      - run: python3 -B hics-files/scripts/test-quality.py
+      - if: github.event_name == 'pull_request'
+        run: python3 -B hics-files/scripts/quality_report.py

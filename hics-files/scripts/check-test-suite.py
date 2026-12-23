@@ -21,6 +21,8 @@ import subprocess
 import sys
 import time
 import tomllib
+import os
+import quality_health
 import qml_contracts
 
 from test_level import parse_test_results, summarize
@@ -827,6 +829,8 @@ def report_slow_suites(stdout: str, stderr: str) -> None:
 
 def measure_suite() -> tuple[int, float] | None:
     """Measure prebuild separately; retain all cargo-test wall time in the budget."""
+    if "--ci" in sys.argv:
+        quality_health.first_attempt(os.environ)
     command = ["cargo", "test", "--workspace", "--locked", "--offline"]
     started = time.monotonic()
     build = subprocess.run(
@@ -849,6 +853,7 @@ def measure_suite() -> tuple[int, float] | None:
         print(failure_excerpt(result.stdout))
         return None
     try:
+        quality_health.gate(result.stdout, quality_health.roster())
         passed, skipped, failed = summarize(result.stdout)
     except ValueError as error:
         print(f"FAIL REQ-TEST-002 {error}")

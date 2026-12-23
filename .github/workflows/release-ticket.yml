@@ -70,3 +70,5 @@ jobs:
           [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
           gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
             python3 -B hics-files/scripts/release_ticket.py --commit "$CANDIDATE"
+          gh issue view "$ISSUE" --repo "$GITHUB_REPOSITORY" --json body --jq .body |
+            python3 -B hics-files/scripts/quality_report.py --release "$CANDIDATE"

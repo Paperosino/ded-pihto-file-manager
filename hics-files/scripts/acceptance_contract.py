@@ -512,6 +512,11 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-140", "REQ-ENG-141", "REQ-ENG-183", "REQ-ENG-184", "REQ-ENG-185",
                "REQ-ENG-192", "REQ-ENG-193", "REQ-ENG-194", "REQ-ENG-195", "REQ-TEST-160"}:
         names.add("script:task-gate")
+    if key in {"REQ-TEST-029", "REQ-TEST-140", "REQ-TEST-141", "REQ-TEST-143", "REQ-TEST-150",
+               "REQ-TEST-151", "REQ-TEST-152", "REQ-TEST-153", "REQ-TEST-154", "REQ-TEST-155"}:
+        names.add("script:quality")
+        if key in {"REQ-TEST-029", "REQ-TEST-155"}:
+            names.add("rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space")
     if key in {"REQ-ENG-120", "REQ-ENG-123", "REQ-ENG-125", "REQ-ENG-128", "REQ-ENG-130",
                "REQ-ENG-131", "REQ-ENG-132", "REQ-ENG-142", "REQ-ENG-187", "REQ-SEC-124"}:
         names.add("script:integration-policy")

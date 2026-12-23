@@ -1,0 +1,65 @@
+name: HICS Files nightly test quality
+on:
+  schedule:
+    - cron: '10 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: files-quality
+  cancel-in-progress: false
+jobs:
+  quality:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, linux, x64, hics-network]
+    timeout-minutes: 330
+    defaults:
+      run:
+        working-directory: hics-files
+    env:
+      TMPDIR: /var/tmp/dpfm/tmp
+      CARGO_TARGET_DIR: /var/tmp/dpfm/target-base
+      QUALITY_TARGET: /var/tmp/dpfm/target-quality-coverage
+      CARGO_BUILD_JOBS: 3
+      OUT: /var/tmp/dpfm/quality-${{ github.run_id }}
+      HISTORY: /var/tmp/dpfm/quality-history-${{ github.repository_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require original workflow and dedicated tools
+        run: |
+          set -eu
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          mkdir -p "$TMPDIR" "$HISTORY"
+          mkdir -m700 "$OUT"
+          cargo mutants --version
+          rustup run nightly-2026-07-01 rustc --version
+          python3 -c 'import tree_sitter,tree_sitter_rust'
+          python3 -B scripts/test-quality.py
+          echo "HICS_FM_TEST_SECOND_FS=$(git rev-parse --show-toplevel)" >> "$GITHUB_ENV"
+      - name: Measure stability separately from blocking tests
+        id: stability
+        run: |
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/quality_health.py "$HISTORY" "$OUT"
+      - name: Measure Rust coverage and rotate core mutations
+        if: success() || steps.stability.outcome == 'failure'
+        run: |
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/quality_report.py --output "$OUT/report"
+      - name: Publish rolling report
+        if: always() && steps.stability.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.run_id }}
+          if-no-files-found: error
+          retention-days: 35
+          path: |
+            ${{ env.OUT }}/weekly.md
+            ${{ env.OUT }}/history.json
+            ${{ env.OUT }}/report/quality.json
+            ${{ env.OUT }}/report/quality.md
+      - name: Remove this run's instrumented profiles
+        if: always() && steps.stability.outcome != 'skipped'
+        run: |
+          test "$OUT" = "/var/tmp/dpfm/quality-$GITHUB_RUN_ID"
+          python3 -c 'import os,shutil; shutil.rmtree(os.environ["OUT"])'

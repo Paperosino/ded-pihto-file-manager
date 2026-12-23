@@ -41,3 +41,6 @@ flame-after: https://...
 приложите regression и обе ссылки, для каждой новой зависимости dependency_review.
 После правок заново запросите одобрения. Формат и команда получения HICS-Review
 описаны в hics-files/docs/implementation/INTEGRATION_POLICY.md. -->
+
+<!-- Добавьте один блок hics-coverage с current, previous и reason по образцу
+hics-files/docs/implementation/TEST_QUALITY.md. Прикрепите исходные отчёты обоих SHA. -->

@@ -1,0 +1,307 @@
+{
+  "commit": "417409f7dd731316c519a9c2110278161d4e4519",
+  "metrics": {
+    "hics-fm-api/lines": [
+      375,
+      395
+    ],
+    "hics-fm-app/lines": [
+      76,
+      314
+    ],
+    "hics-fm-backend-archive/lines": [
+      1830,
+      3167
+    ],
+    "hics-fm-backend-gvfs/lines": [
+      139,
+      380
+    ],
+    "hics-fm-backend-local/lines": [
+      6752,
+      7884
+    ],
+    "hics-fm-cli/lines": [
+      14,
+      1580
+    ],
+    "hics-fm-core/branches": [
+      1593,
+      2016
+    ],
+    "hics-fm-core/lines": [
+      5328,
+      5662
+    ],
+    "hics-fm-meta/lines": [
+      847,
+      1182
+    ],
+    "hics-fm-ops/branches": [
+      1134,
+      1640
+    ],
+    "hics-fm-ops/lines": [
+      4500,
+      5107
+    ],
+    "hics-fm-qt/lines": [
+      6635,
+      18857
+    ],
+    "hics-fm-search/lines": [
+      2175,
+      2685
+    ],
+    "hics-fm-storage/lines": [
+      1621,
+      6384
+    ],
+    "hics-fm-unicode/lines": [
+      16,
+      16
+    ],
+    "hics-fm-vfs/lines": [
+      1551,
+      1749
+    ]
+  },
+  "mutation": {
+    "caught": 100,
+    "missed": 1,
+    "timeout": 0,
+    "unviable": 11
+  },
+  "shard": "17/28",
+  "before_stem_test": {
+    "commit": "06cd663e2b20fe3c48aeed9628b1675383ca709b",
+    "metrics": {
+      "hics-fm-api/lines": [
+        375,
+        395
+      ],
+      "hics-fm-app/lines": [
+        76,
+        314
+      ],
+      "hics-fm-backend-archive/lines": [
+        1830,
+        3167
+      ],
+      "hics-fm-backend-gvfs/lines": [
+        139,
+        380
+      ],
+      "hics-fm-backend-local/lines": [
+        6752,
+        7884
+      ],
+      "hics-fm-cli/lines": [
+        14,
+        1580
+      ],
+      "hics-fm-core/branches": [
+        1593,
+        2016
+      ],
+      "hics-fm-core/lines": [
+        5328,
+        5662
+      ],
+      "hics-fm-meta/lines": [
+        847,
+        1182
+      ],
+      "hics-fm-ops/branches": [
+        1134,
+        1640
+      ],
+      "hics-fm-ops/lines": [
+        4500,
+        5107
+      ],
+      "hics-fm-qt/lines": [
+        6636,
+        18857
+      ],
+      "hics-fm-search/lines": [
+        2175,
+        2685
+      ],
+      "hics-fm-storage/lines": [
+        1621,
+        6384
+      ],
+      "hics-fm-unicode/lines": [
+        16,
+        16
+      ],
+      "hics-fm-vfs/lines": [
+        1551,
+        1749
+      ]
+    },
+    "mutation": {
+      "caught": 95,
+      "missed": 3,
+      "timeout": 3,
+      "unviable": 11
+    },
+    "shard": "17/28",
+    "before_elision_fix": {
+      "metrics": {
+        "hics-fm-api/lines": [
+          375,
+          395
+        ],
+        "hics-fm-app/lines": [
+          76,
+          314
+        ],
+        "hics-fm-backend-archive/lines": [
+          1830,
+          3167
+        ],
+        "hics-fm-backend-gvfs/lines": [
+          139,
+          380
+        ],
+        "hics-fm-backend-local/lines": [
+          6758,
+          7884
+        ],
+        "hics-fm-cli/lines": [
+          14,
+          1580
+        ],
+        "hics-fm-core/branches": [
+          1590,
+          2020
+        ],
+        "hics-fm-core/lines": [
+          5329,
+          5675
+        ],
+        "hics-fm-meta/lines": [
+          847,
+          1182
+        ],
+        "hics-fm-ops/branches": [
+          1134,
+          1640
+        ],
+        "hics-fm-ops/lines": [
+          4500,
+          5107
+        ],
+        "hics-fm-qt/lines": [
+          6635,
+          18857
+        ],
+        "hics-fm-search/lines": [
+          2175,
+          2685
+        ],
+        "hics-fm-storage/lines": [
+          1621,
+          6384
+        ],
+        "hics-fm-unicode/lines": [
+          16,
+          16
+        ],
+        "hics-fm-vfs/lines": [
+          1551,
+          1749
+        ]
+      },
+      "version": "0.1.0",
+      "commit": "957c41e2751d7c85354c0cd0c47e9a4bb30b3729",
+      "mutation": {
+        "caught": 75,
+        "missed": 23,
+        "timeout": 6,
+        "unviable": 8
+      },
+      "shard": "17/28",
+      "stability": {
+        "total": 1448,
+        "flaky": [],
+        "failed": [],
+        "run": "2026-12-23T10:51:07.835494+00:00",
+        "commit": "957c41e2751d7c85354c0cd0c47e9a4bb30b3729"
+      },
+      "missed": [
+        "crates/hics-fm-core/src/name_text.rs:240:22: replace match guard escaped_char(c) with false in log_name",
+        "crates/hics-fm-core/src/selection.rs:111:34: replace || with && in Selection::select_range",
+        "crates/hics-fm-core/src/selection.rs:111:70: replace == with != in Selection::select_range",
+        "crates/hics-fm-core/src/selection.rs:119:39: delete ! in Selection::reconcile",
+        "crates/hics-fm-core/src/selection.rs:122:41: delete ! in Selection::reconcile",
+        "crates/hics-fm-core/src/selection.rs:142:9: replace Selection::is_empty -> bool with true",
+        "crates/hics-fm-core/src/truncate.rs:37:67: replace && with || in cluster_boundaries",
+        "crates/hics-fm-core/src/truncate.rs:47:26: replace + with * in cluster_boundaries",
+        "crates/hics-fm-core/src/truncate.rs:73:37: replace - with + in truncate_to_width",
+        "crates/hics-fm-core/src/truncate.rs:73:37: replace - with / in truncate_to_width",
+        "crates/hics-fm-core/src/truncate.rs:116:37: replace - with + in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:116:37: replace - with / in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:117:16: replace < with == in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:117:16: replace < with > in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:117:16: replace < with <= in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:123:41: replace <= with > in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:123:33: replace + with - in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:123:33: replace + with * in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:127:28: replace >= with < in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:128:18: replace += with -= in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:128:18: replace += with *= in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:132:17: replace <= with > in elide_middle",
+        "crates/hics-fm-core/src/truncate.rs:186:32: replace > with == in elide_name"
+      ],
+      "copy_space": {
+        "before_957c41e2": {
+          "caught": 25,
+          "missed": 3,
+          "timeout": 0,
+          "unviable": 2
+        },
+        "full_core_under_load": {
+          "caught": 22,
+          "missed": 0,
+          "timeout": 1,
+          "unviable": 2
+        },
+        "timeout_diagnostic": {
+          "caught": 1,
+          "missed": 0,
+          "timeout": 0,
+          "unviable": 0
+        },
+        "module_tests": {
+          "caught": 23,
+          "missed": 0,
+          "timeout": 0,
+          "unviable": 2
+        }
+      },
+      "first_eight_after_regressions": {
+        "caught": 8,
+        "missed": 0,
+        "timeout": 0,
+        "unviable": 0
+      }
+    },
+    "timeout_diagnostic": {
+      "caught": 3,
+      "missed": 0,
+      "timeout": 0,
+      "unviable": 0
+    },
+    "missed": [
+      "crates/hics-fm-core/src/truncate.rs:106:26: replace | with ^ in elide_middle",
+      "crates/hics-fm-core/src/truncate.rs:169:32: replace > with == in elide_name",
+      "crates/hics-fm-core/src/truncate.rs:169:32: replace > with >= in elide_name"
+    ]
+  },
+  "missed": [
+    "crates/hics-fm-core/src/truncate.rs:106:26: replace | with ^ in elide_middle"
+  ]
+}
