@@ -92,7 +92,7 @@ try:
         def uri(name):
             return 'file://' + quote_from_bytes(os.fsencode(home) + b'/' + name, safe='/')
 
-        env = base | dict(HICS_FM_TEST_FILENAME_PENDING_POINTER='1' if a.pending_pointer else '0', HOME=str(home), XDG_RUNTIME_DIR=str(runtime), TMPDIR=str(temporary),
+        env = base | dict(CUDA_CACHE_PATH=str(case / 'cuda-cache'), HICS_FM_TEST_FILENAME_PENDING_POINTER='1' if a.pending_pointer else '0', HOME=str(home), XDG_RUNTIME_DIR=str(runtime), TMPDIR=str(temporary),
             XDG_CONFIG_HOME=str(case / 'config'), XDG_DATA_HOME=str(case / 'data'),
             XDG_STATE_HOME=str(case / 'state'), XDG_CACHE_HOME=str(case / 'cache'),
             DBUS_SESSION_BUS_ADDRESS='unix:path=' + str(case / 'absent-bus'),

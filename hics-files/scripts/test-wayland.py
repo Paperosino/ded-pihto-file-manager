@@ -153,7 +153,7 @@ try:
         args = [sys.executable, '-B', str(ROOT / 'scripts/gui-foreign-paste-smoke.py'),
                 '--weston-prefix', str(WESTON_PREFIX), '--binary', str(binary),
                 '--peer-binary', str(peer_bin), '--qt-wayland-runtime', str(QT_RUNTIME),
-                '--trigger', trigger, '--output', str(weston_out)]
+                '--trigger', trigger, '--raw-uri', '--protocol-log', '--output', str(weston_out)]
         if cut:
             args.append('--cut')
         code = run(args, output / (name + '.log'), env, timeout=180)
@@ -161,6 +161,7 @@ try:
         session_text = (weston_out / 'session.log').read_text(errors='replace')
         fixture_check(marker in session_text, invariant=f'{name} product marker')
         data = check_result_json(weston_out / 'result.json')
+        fixture_check(data.get('rawUriReceived') is True, invariant=f'{name} raw URI transport')
         fixture_check(data.get('peerUsesStockQt') is True, invariant=f'{name} independent stock peer')
         fixture_check(data.get('qtWaylandRuntime', {}).get('api') == 'hics_wayland_clipboard_receive_v2', invariant=f'{name} validated runtime')
         print(f'PASS wayland weston app foreign paste {trigger} {"cut" if cut else "copy"}', flush=True)

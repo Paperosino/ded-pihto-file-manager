@@ -23,6 +23,7 @@ parser.add_argument("--profile", choices=["nautilus","dolphin","thunar"])
 parser.add_argument("--peer-binary", type=Path, required=True)
 parser.add_argument("--trigger", choices=["context", "keyboard"], required=True)
 parser.add_argument("--qt-wayland-runtime", type=Path, help="Private exact-version runtime prefix with lib/ and manifest.json; never installs system Qt")
+parser.add_argument("--raw-uri", action="store_true", help="Bus-less wire URI fixture, without portal synthesis")
 parser.add_argument("--protocol-log", action="store_true", help="Record only this private session's protocol")
 args = parser.parse_args()
 prefix = args.weston_prefix.resolve(strict=True)
@@ -84,6 +85,10 @@ if args.expect_unsupported:
     if qt_runtime:
         parser.error("unsupported gate requires stock Qt")
     environment["HICS_TEST_UNSUPPORTED_PASTE"] = "1"
+if args.raw_uri:
+    environment["HICS_PEER_RAW_URI"] = "1"
+    if not args.protocol_log:
+        parser.error("raw URI acceptance requires protocol evidence")
 if args.protocol_log:
     environment["WAYLAND_DEBUG"] = "1"
 def sha(path):
@@ -117,6 +122,11 @@ try:
     assert marker in log, log[-5000:]
     assert "PASS foreign GUI prelude actual own Cut exact source and visible cut state" in log, log[-5000:]
     assert "PASS foreign GUI real compositor owner loss cleared own Cut before Paste" in log, log[-5000:]
+    if args.raw_uri:
+        wire = log.split("PASS foreign GUI real compositor owner loss cleared own Cut before Paste", 1)[-1]
+        fixture_check(any(" -> wl_data_offer" in line and '.receive("text/uri-list",' in line
+                          for line in wire.splitlines()), invariant="client receives actual URI offer")
+        result["rawUriReceived"] = True
     result["actualOwnCutOwnerLoss"] = True
     fixture_check('"hicsClipboardExtension":false' in log, invariant="peer did not attest stock Qt")
     fixture_check('"pointerEntered":true' in log, invariant="peer did not receive native pointer Enter")
