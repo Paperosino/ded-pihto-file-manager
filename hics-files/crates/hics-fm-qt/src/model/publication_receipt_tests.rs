@@ -68,7 +68,7 @@ fn rename_migration_is_not_create_authority_and_newer_intent_wins()
     let other = Uri::parse("file:///a/other")?;
     let id = identity(7);
     let mut context = hics_fm_core::SelectionContext::default();
-    context.navigate("file:///a".into());
+    context.navigate("file:///a");
     context.select_all(&[(old.to_string(), id)]);
     let revision = context.revision();
     let token = context.begin_rename();
@@ -81,7 +81,7 @@ fn rename_migration_is_not_create_authority_and_newer_intent_wins()
         !publication_selection_admitted(&context, &new, &id, true, revision),
         "rename token authorized creation"
     );
-    context.move_lead(other.to_string());
+    context.move_lead(&other.to_string());
     assert!(
         !publication_selection_admitted(&context, &new, &id, false, revision),
         "stale rename receipt overrode newer intent"
@@ -91,7 +91,7 @@ fn rename_migration_is_not_create_authority_and_newer_intent_wins()
         !publication_selection_admitted(&context, &new, &id, false, revision),
         "creation ignored selection revision"
     );
-    context.navigate("file:///b".into());
+    context.navigate("file:///b");
     context.finish_rename(&token, &old, &new, false);
     assert!(
         !publication_selection_admitted(&context, &new, &id, false, revision),
@@ -109,7 +109,7 @@ fn mkdir_admission_is_cancelled_even_by_external_selection_reconciliation()
     let uri = Uri::parse("file:///a/new")?;
     let id = identity(7);
     let mut context = hics_fm_core::SelectionContext::default();
-    context.navigate("file:///a".into());
+    context.navigate("file:///a");
     context.select_all(&[("file:///a/existing".into(), identity(8))]);
     let revision = context.revision();
     assert!(

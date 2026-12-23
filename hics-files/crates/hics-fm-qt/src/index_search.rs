@@ -252,7 +252,7 @@ impl qobject::SearchModel {
             })
             .await;
             if !ok && !token.is_cancelled() {
-                eprintln!("hics-fm: background indexing unavailable");
+                tracing::warn!(target: "hics_files", component = "index_search", "hics-fm: background indexing unavailable");
             }
         });
     }

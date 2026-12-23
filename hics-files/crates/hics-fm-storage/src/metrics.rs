@@ -69,6 +69,7 @@ struct Counts {
     window: Option<usize>,
 }
 #[derive(Clone, Default)]
+// LOCK: Cloned probes update counters together and take a coherent sample.
 pub(crate) struct Sample(Arc<Mutex<Counts>>);
 tokio::task_local! {static CURRENT:Sample;}
 impl Sample {

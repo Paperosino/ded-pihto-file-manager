@@ -212,6 +212,7 @@ impl VerifiedSourceIdentity {
 /// Shared handle that stays empty until a stream's `finish` succeeds and verifies its member.
 #[derive(Clone, Debug, Default)]
 pub struct StreamEvidence {
+    // LOCK: The producer publishes one verified identity for the consumer of the same stream.
     verified: std::sync::Arc<std::sync::Mutex<Option<VerifiedSourceIdentity>>>,
 }
 impl StreamEvidence {

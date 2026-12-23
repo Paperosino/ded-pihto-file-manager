@@ -72,7 +72,7 @@ impl Drop for Cleanup {
         if let (Some(req), Ok(runtime)) = (self.0.take(), tokio::runtime::Handle::try_current()) {
             runtime.spawn(async move {
                 if remove(req).await.is_err() {
-                    eprintln!("DAV upload cleanup not confirmed");
+                    tracing::warn!(target: "hics_files", component = "upload", "DAV upload cleanup not confirmed");
                 }
             });
         }

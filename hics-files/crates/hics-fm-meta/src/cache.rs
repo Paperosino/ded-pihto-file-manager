@@ -8,6 +8,7 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(crate) fn open(dir: &Path) -> Result<Connection> {
     if !dir.is_absolute() {
         return Err(Error::Invalid("absolute cache directory required"));

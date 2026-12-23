@@ -21,6 +21,17 @@ fn main() -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    // Never install a subscriber for dependency targets or noisy debug events.
+    use tracing_subscriber::{filter::Targets, layer::SubscriberExt};
+    let targets = Targets::new().with_target("hics_files", tracing::Level::WARN);
+    let diagnostics = tracing_subscriber::fmt::layer().without_time().with_writer(io::stderr);
+    if tracing::subscriber::set_global_default(
+        tracing_subscriber::registry().with(diagnostics).with(targets),
+    )
+    .is_err()
+    {
+        return ExitCode::FAILURE;
+    }
     if let Some(ok) =
         hics_fm_qt::archive_process().or_else(hics_fm_qt::document_process).or_else(|| {
             hics_fm_qt::index_process(hics_fm_qt::SearchPaths::from_environment().ok().as_ref())
@@ -31,7 +42,7 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(io::stderr().lock(), "hics-fm-app: {error}");
+            tracing::error!(target: "hics_files", component = "startup", %error, "hics-fm-app");
             ExitCode::FAILURE
         },
     }
@@ -135,7 +146,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         .enable_all()
         .build()?;
     let storage = hics_fm_qt::StoragePaths::from_environment()?;
-    hics_fm_qt::install_trash_data_home(storage.data_root().to_owned())?;
+    hics_fm_qt::install_trash_data_home(storage.data_root())?;
     storage.install()?;
     let smoke = std::env::args_os().any(|a| a == "--smoke-test");
     let _desktop = if !smoke || std::env::var_os("HICS_FM_TEST_MANAGER").is_some() {
@@ -186,23 +197,18 @@ fn run_session(
         tokio::task::spawn_blocking(|| {
             hics_fm_qt::cleanup_standalone_bridge();
             if let Err(e) = hics_fm_qt::sweep_archive_mounts() {
-                eprintln!("archive mount cleanup: {e}");
+                tracing::warn!(target: "hics_files", component = "main", detail = %e, "archive mount cleanup");
             }
         })
         .await
     })?;
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
-        eprintln!(
-            "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved: {}",
-            hics_fm_qt::view_state_startup_diagnostic()
-        );
+        tracing::warn!(target: "hics_files", component = "main", diagnostic = %hics_fm_qt::view_state_startup_diagnostic(), "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved");
     }
     let places_watch = match runtime.block_on(hics_fm_qt::start_important_places_watch()) {
         Ok(watch) => Some(watch),
         Err(error) => {
-            eprintln!(
-                "hics-fm: XDG directory observation unavailable; existing preferences kept: {error}"
-            );
+            tracing::warn!(target: "hics_files", component = "main", detail = %error, "hics-fm: XDG directory observation unavailable; existing preferences kept");
             None
         },
     };
@@ -274,11 +280,11 @@ fn run_gui(
     // allowed for controlled probes, but an X11 QPA and an X11-only session are refused.
     if let Ok(platform) = std::env::var("QT_QPA_PLATFORM") {
         if platform.split(':').any(|part| part == "xcb" || part.starts_with("xcb-")) {
-            eprintln!("HICS Files requires Wayland; the X11 QPA is not supported");
+            tracing::warn!(target: "hics_files", component = "main", "HICS Files requires Wayland; the X11 QPA is not supported");
             return Err("X11 platform is not supported".into());
         }
     } else if std::env::var_os("WAYLAND_DISPLAY").is_none() {
-        eprintln!("HICS Files requires a Wayland session");
+        tracing::warn!(target: "hics_files", component = "main", "HICS Files requires a Wayland session");
         return Err("Wayland session required".into());
     }
     let mut app = QGuiApplication::new();

@@ -38,6 +38,7 @@ fn valid(name: &str) -> Result<()> {
     }
     Ok(())
 }
+#[must_use = "handle the opened resource or propagate the failure"]
 fn open(path: &Path, flags: OFlags) -> Result<File> {
     if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
         return Err("absolute path required".into());

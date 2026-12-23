@@ -228,6 +228,7 @@ struct Tree {
     rebuild: bool,
     job: Option<Job<Scan>>,
 }
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(super) async fn open(
     root: Uri,
     context: OpContext,

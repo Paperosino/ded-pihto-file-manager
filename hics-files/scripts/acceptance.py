@@ -62,6 +62,8 @@ def audit_script(stage,text):
     elif stage=="script:display-contracts":
         exact_lines(text,["PASS HICS style bindings and token defaults",
                           "PASS display 1.0","PASS display 1.5","PASS display 2.0"])
+    elif stage=="script:rust-contracts":
+        exact_lines(text,["PASS Rust interface contracts","PASS structured startup error"])
     elif stage=="script:runtime-contracts":
         exact_lines(text,["PASS runtime contracts"])
     elif stage=="script:directory-bench":
@@ -915,6 +917,7 @@ def commands(out,binary,cases,selected,base):
         "script:vfs-example":["cargo","test","--locked","--offline","-p","hics-fm-vfs","--example","registry"],
         "script:icon-layer":PY+["scripts/display_contracts.py","--layer"],
         "script:display-contracts":PY+["scripts/display_contracts.py"],
+        "script:rust-contracts":PY+["scripts/rust_contracts.py",binary],
         "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
         "script:directory-bench":PY+["scripts/directory_bench.py"],
         "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],

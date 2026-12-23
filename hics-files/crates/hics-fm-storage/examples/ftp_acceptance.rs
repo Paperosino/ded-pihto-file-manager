@@ -16,7 +16,7 @@ async fn run() -> Result {
     }
     let url = format!("ftp://127.0.0.1:{port}/");
     let (mut browser, listing) =
-        Browser::connect(&url, "anonymous".into(), Zeroizing::new(String::new())).await?;
+        Browser::connect(&url, "anonymous", Zeroizing::new(String::new())).await?;
     assert_eq!(listing["items"][0]["label"], "test.txt");
     let folder = format!("file://{}", root.display());
     browser.download(0, &folder).await?;

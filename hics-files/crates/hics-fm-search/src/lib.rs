@@ -277,6 +277,7 @@ fn indexing_allowed(root: &Path) -> std::io::Result<bool> {
 // to the checkpoint writer. Non-indexed queries need no marker history.
 struct WalkCache<'a> {
     path: &'a Path,
+    // LOCK: Walk callbacks push paths while drain takes the entire pending batch atomically.
     markers: std::sync::Arc<std::sync::Mutex<Vec<Vec<u8>>>>,
 }
 impl<'a> WalkCache<'a> {
@@ -834,10 +835,10 @@ pub fn index_usage(paths: &SearchPaths) -> Result<String> {
 fn lower_priority() {
     let (cpu, io) = hics_fm_backend_local::linux::lower_worker_priority();
     if let Err(error) = cpu {
-        eprintln!("hics-fm: failed to lower search CPU priority: {error}");
+        tracing::warn!(target: "hics_files", component = "lib", detail = %error, "hics-fm: failed to lower search CPU priority");
     }
     if let Err(error) = io {
-        eprintln!("hics-fm: failed to set idle search I/O: {error}");
+        tracing::warn!(target: "hics_files", component = "lib", detail = %error, "hics-fm: failed to set idle search I/O");
     }
 }
 /// Search names on a blocking worker without consulting host settings or

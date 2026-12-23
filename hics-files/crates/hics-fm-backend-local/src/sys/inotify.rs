@@ -8,6 +8,7 @@ use std::{
 };
 
 /// Create a nonblocking observer.
+#[must_use = "handle the opened resource or propagate the failure"]
 pub fn open() -> io::Result<OwnedFd> {
     // SAFETY: no pointers; successful descriptor is transferred exactly once.
     let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };

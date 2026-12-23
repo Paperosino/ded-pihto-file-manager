@@ -254,7 +254,7 @@ mod tests {
             _parent: None,
             _transport: lease.ssh()?,
             known: vec![original.clone()],
-            choice: Some(CertificateChoice::new(fingerprint.clone(), false)),
+            choice: Some(CertificateChoice::new(&fingerprint, false)),
             seen: Arc::default(),
         };
         assert!(
@@ -277,7 +277,7 @@ mod tests {
             "first contact accepted an SSH key without confirmation"
         );
         assert_eq!(prompt.fingerprint(), Some(fingerprint.as_str()), "first contact fingerprint");
-        handler.choice = Some(CertificateChoice::new(fingerprint, false));
+        handler.choice = Some(CertificateChoice::new(&fingerprint, false));
         assert!(
             handler.check_server_key(&replacement).await?,
             "the explicitly confirmed first-use fingerprint was rejected"

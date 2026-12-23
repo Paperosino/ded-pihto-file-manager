@@ -4,6 +4,7 @@
 use hics_fm_vfs::VfsError;
 use std::sync::{Arc, Mutex};
 
+// LOCK: Task and worker share a single take-once failure slot per request.
 type Last = Arc<Mutex<Option<(crate::StorageError, VfsError)>>>;
 tokio::task_local! {static LAST: Last;}
 

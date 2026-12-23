@@ -18,16 +18,16 @@ fn shift_without_anchor_replaces_then_uses_display_order() {
 fn inverse_and_new_folder_do_not_adopt_invisible_items() {
     let rows = [("z".to_owned(), 3), ("a".into(), 1), ("b".into(), 2)];
     let mut selection = SelectionContext::default();
-    selection.navigate("file:///original".into());
+    selection.navigate("file:///original");
     selection.select(&rows[0], 0, &rows);
     selection.invert(&rows[..2]);
     assert_eq!(selection.len(), 1, "invert must not add hidden b");
     assert!(selection.contains("a", &1), "only a is visible and was unselected");
     for i in 0..16 {
-        selection.navigate(format!("file:///other-{i}"));
+        selection.navigate(&format!("file:///other-{i}"));
         assert!(selection.is_empty(), "new folder {i} inherited a stale selection");
     }
-    selection.navigate("file:///original".into());
+    selection.navigate("file:///original");
     assert!(
         selection.contains("a", &1),
         "the sixteenth previous folder must retain the selected receipt"

@@ -861,7 +861,7 @@ fn import_document(runtime: &mut RuntimeStore, document: &JsonObject) -> io::Res
     // the same identity and do not create a shadow store outside the LRU budget.
     for (path, record) in canonical_records(document)? {
         let state = parse_state(&opaque::encode(&record)?)?;
-        runtime.views.import(path, state, override_bits(&record)?);
+        runtime.views.import(&path, state, override_bits(&record)?);
     }
     Ok(())
 }
@@ -917,7 +917,7 @@ pub fn request_save() {
     runtime.spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(2)).await;
         if let Err(error) = write_generation(generation).await {
-            eprintln!("hics view-state save failed: {error}");
+            tracing::warn!(target: "hics_files", component = "view_store", detail = %error, "hics view-state save failed");
         }
     });
 }

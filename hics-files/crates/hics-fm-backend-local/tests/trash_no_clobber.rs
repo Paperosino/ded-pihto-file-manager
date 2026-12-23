@@ -1,3 +1,7 @@
+//! A preoccupied path does not exercise a race inside trash(). The source check
+//! additionally enforces renameat2(RENAME_NOREPLACE) at publication because an
+//! intervening writer could otherwise lose its object to a plain rename.
+//!
 //! No-clobber and crash-window guarantees for the freedesktop trash (spec 1.0).
 //!
 //! Each test is a deterministic simulation of a race — no threads and no timing: the
@@ -448,12 +452,7 @@ fn trash_source_gate_excludes_fixtures_but_keeps_the_entire_move() -> TestResult
 
 #[test]
 fn the_move_into_files_uses_rename_noreplace() -> TestResult {
-    // The atomic no-clobber move itself cannot be raced deterministically from outside one
-    // `trash()` call, so the guarantee is pinned at its source: the move must go through
-    // `renameat2(RENAME_NOREPLACE)`. A plain `rename` is exactly the old data-loss bug
-    // (a foreign object appearing between the name search and the move would be
-    // destroyed), so its absence is asserted on the shipped trash() body, excluding
-    // independent cfg(test) fixtures later in the file.
+    // See the module contract for why the publication primitive matters.
     let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;
     // All three public entry points share the actual mutation body. Keep checking that
     // body after the checked API split, rather than only the delegating wrapper.

@@ -983,7 +983,7 @@ fn trash_requires_host_data_root() -> TestResult {
     assert_eq!(trash::home_trash(), None);
     assert!(trash::trash(&file).is_err(), "trash accepted an implicit profile");
     assert_eq!(fs::read(&file)?, b"original");
-    assert!(trash::install_data_home("relative".into()).is_err(), "accepted relative root");
+    assert!(trash::install_data_home("relative").is_err(), "accepted relative root");
     assert!(trash::install_data_home(data.join("..")).is_err(), "accepted parent traversal");
     trash::install_data_home(data.clone())?;
     trash::install_data_home(data.clone())?;

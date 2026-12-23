@@ -9,12 +9,13 @@ impl OperationEngine {
     /// publication, metadata and durability for stream copies. Existing single-backend
     /// callers use [`OperationEngine::open`] and keep their local→local behavior.
     pub async fn open_with_providers(
-        path: PathBuf,
+        path: impl AsRef<std::path::Path>,
         backend: Arc<dyn VfsBackend>,
         sources: Arc<BackendRegistry>,
         stream_destination: Option<Arc<dyn StreamDestination>>,
         limits: Limits,
     ) -> Result<Self, OperationError> {
+        let path = path.as_ref().to_path_buf();
         let journal = tokio::task::spawn_blocking(move || {
             if !path.is_absolute() {
                 return Err(JournalError::Invalid("journal path must be absolute"));
@@ -33,6 +34,7 @@ impl OperationEngine {
             backend,
             sources,
             stream_destination,
+            // LOCK: Recovery and execution must serialize writes to this journal.
             journal: Arc::new(Mutex::new(journal)),
             queue: Arc::new(Semaphore::new(64)),
             running: Arc::new(Semaphore::new(RUNNING as usize)),
@@ -46,7 +48,7 @@ impl OperationEngine {
     /// stays paused while unresolved history exists; clean journals admit ordinary
     /// work. Correlated restore acquires the exclusive running permit in either case.
     pub async fn open_for_recovery(
-        path: PathBuf,
+        path: impl AsRef<std::path::Path>,
         backend: Arc<dyn VfsBackend>,
         limits: Limits,
     ) -> Result<Self, OperationError> {
@@ -62,12 +64,13 @@ impl OperationEngine {
     /// Recovery admission retaining the same typed source/destination providers as the
     /// ordinary engine. Recovery never turns an archive source into a local path.
     pub async fn open_for_recovery_with_providers(
-        path: PathBuf,
+        path: impl AsRef<std::path::Path>,
         backend: Arc<dyn VfsBackend>,
         sources: Arc<BackendRegistry>,
         stream_destination: Option<Arc<dyn StreamDestination>>,
         limits: Limits,
     ) -> Result<Self, OperationError> {
+        let path = path.as_ref().to_path_buf();
         let journal = tokio::task::spawn_blocking(move || Journal::open_existing(&path, limits))
             .await
             .map_err(|error| OperationError::Worker(error.to_string()))??;
@@ -80,6 +83,7 @@ impl OperationEngine {
             backend,
             sources,
             stream_destination,
+            // LOCK: Recovery and execution must serialize writes to this journal.
             journal: Arc::new(Mutex::new(journal)),
             queue: Arc::new(Semaphore::new(64)),
             running: Arc::new(Semaphore::new(RUNNING as usize)),

@@ -578,6 +578,7 @@ impl qobject::CopyJob {
         self.as_mut().set_busy(true);
         // Keep report rows and Undo identities on the worker. A presentation
         // tick must never clone the accumulated data under the shared lock.
+        // LOCK: The producer replaces one latest report while the timer samples it. A FIFO would retain stale reports.
         let latest_report: Arc<Mutex<Option<Arc<Report>>>> = Arc::new(Mutex::new(None));
         let finished = Arc::new(AtomicBool::new(false));
         let timer_latest = latest_report.clone();

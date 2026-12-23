@@ -56,7 +56,7 @@ impl qobject::FolderModel {
             .selection_context
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .move_lead(uri);
+            .move_lead(&uri);
         self.as_mut().sync_selection_context();
     }
     pub fn tree_anchor_range(mut self: Pin<&mut Self>, path: &QString) {
@@ -66,7 +66,7 @@ impl qobject::FolderModel {
                 .selection_context
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .anchor_if_absent(uri);
+                .anchor_if_absent(&uri);
             self.as_mut().sync_selection_context();
         }
     }

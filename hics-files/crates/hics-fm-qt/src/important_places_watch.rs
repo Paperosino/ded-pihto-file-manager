@@ -48,6 +48,7 @@ pub(crate) struct Observation {
 impl Observation {
     // Runs on the blocking pool. Every existing ancestor observes the next path
     // component, including the nearest existing parent when .config is absent.
+    #[must_use = "handle the opened resource or propagate the failure"]
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
         if !path.is_absolute()
             || path.as_os_str().as_bytes().len() > 4096
@@ -196,7 +197,7 @@ async fn start_with(
             let dirty = match observation.drain() {
                 Ok(dirty) => dirty,
                 Err(error) => {
-                    eprintln!("hics user-directories observer stopped: {error}");
+                    tracing::warn!(target: "hics_files", component = "important_places_watch", detail = %error, "hics user-directories observer stopped");
                     return;
                 },
             };
@@ -207,18 +208,18 @@ async fn start_with(
                 match policy {
                     Ok(places) => {
                         if let Err(error) = publish(places) {
-                            eprintln!("hics user-directories update failed: {error}");
+                            tracing::warn!(target: "hics_files", component = "important_places_watch", detail = %error, "hics user-directories update failed");
                         }
                     },
-                    Err(error) => eprintln!(
-                        "hics user-directories read failed; retaining last policy: {error}"
-                    ),
+                    Err(error) => {
+                        tracing::warn!(target: "hics_files", component = "important_places_watch", detail = %error, "hics user-directories read failed; retaining last policy")
+                    },
                 }
                 tokio::select! {
                     biased;
                     _ = token.cancelled() => return,
                     changed = observation.changed() => {
-                        if let Err(error) = changed { eprintln!("hics user-directories observer stopped: {error}"); return; }
+                        if let Err(error) = changed { tracing::warn!(target: "hics_files", component = "important_places_watch", detail = %error, "hics user-directories observer stopped"); return; }
                     }
                 }
             }
@@ -232,7 +233,7 @@ async fn start_with(
                     policy = new_policy;
                 },
                 Err(error) => {
-                    eprintln!("hics user-directories observer stopped: {error}");
+                    tracing::warn!(target: "hics_files", component = "important_places_watch", detail = %error, "hics user-directories observer stopped");
                     return;
                 },
             }
@@ -385,6 +386,7 @@ mod tests {
             &ViewState { zoom: 77, ..ViewState::default() },
         );
         let snapshot = views.snapshot();
+        // LOCK: Test owner and observer mutate the same live policy snapshot.
         let state = Arc::new(Mutex::new(super::super::RuntimeStore {
             views,
             protected: BTreeSet::new(),

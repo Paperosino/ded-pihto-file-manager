@@ -21,12 +21,16 @@ pub struct StoragePaths {
 impl StoragePaths {
     /// Runtime may be absent. Temporary exports then remain disabled.
     pub fn new(
-        config: PathBuf,
-        cache: PathBuf,
-        data: PathBuf,
-        state: PathBuf,
+        config: impl AsRef<std::path::Path>,
+        cache: impl AsRef<std::path::Path>,
+        data: impl AsRef<std::path::Path>,
+        state: impl AsRef<std::path::Path>,
         runtime: Option<PathBuf>,
     ) -> Result<Self> {
+        let config = config.as_ref().to_path_buf();
+        let cache = cache.as_ref().to_path_buf();
+        let data = data.as_ref().to_path_buf();
+        let state = state.as_ref().to_path_buf();
         for root in [&config, &cache, &data, &state].into_iter().chain(runtime.iter()) {
             if !root.is_absolute() || root.components().any(|c| c == Component::ParentDir) {
                 return Err(StorageError::Profile);

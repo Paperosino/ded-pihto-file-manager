@@ -500,8 +500,8 @@ fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> 
 /// Bound the caller's wait including admission. A blocked kernel call retains its
 /// slot until it actually exits. Cancellation never unmounts the user's volume.
 pub async fn request(
-    action: String,
-    input: String,
+    action: &str,
+    input: &str,
     cancel: Cancellable,
     slots: &'static tokio::sync::Semaphore,
 ) -> Result<Value> {
@@ -511,12 +511,13 @@ pub async fn request(
 /// Optional interactive channel for a user-initiated GVfs mount. GOA accounts
 /// keep their own authorization and are never forwarded to the password fields.
 pub async fn request_interactive(
-    action: String,
-    input: String,
+    action: &str,
+    input: &str,
     cancel: Cancellable,
     slots: &'static tokio::sync::Semaphore,
     prompt: Option<tokio::sync::mpsc::Sender<mount_prompt::Challenge>>,
 ) -> Result<Value> {
+    let (action, input) = (action.to_owned(), input.to_owned());
     let row = if action == "open" { serde_json::from_str::<Value>(&input).ok() } else { None };
     let admission = if action == "connect" || row.as_ref().is_some_and(|v| v["network"] == true) {
         Some(Admission::acquire(row.as_ref().and_then(|v| v["uri"].as_str()).unwrap_or(&input))?)

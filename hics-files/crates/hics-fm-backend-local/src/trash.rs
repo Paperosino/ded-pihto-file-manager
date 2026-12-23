@@ -1,3 +1,7 @@
+//! The Trash specification treats an object without a corresponding info file
+//! as an emergency. Conversely, a crash may leave metadata with no object to
+//! restore. Report both cases without guessing destinations or deleting records.
+//!
 //! freedesktop.org Trash specification 1.0
 //! (<https://specifications.freedesktop.org/trash/1.0/>) for the local backend.
 //!
@@ -171,6 +175,7 @@ fn rename_noreplace(from_dir: &File, from: &OsStr, to_dir: &File, to: &OsStr) ->
 ///
 /// The descriptor pins the directory itself, so renaming its pathname cannot redirect
 /// the operation.
+#[must_use = "check the directory descriptor before accessing its children"]
 fn open_directory(path: &Path) -> Result<File, VfsError> {
     OpenOptions::new()
         .read(true)
@@ -478,12 +483,7 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
         let name = OsString::from_vec(object_name.to_vec());
         let object_path = files_dir.join(&name);
 
-        // Spec: “If an info file corresponding to a file/directory in $trash/files is not
-        // available, this is an emergency case, and MUST be clearly presented as such to
-        // the user or to the system administrator.” The mirror case — an info file whose
-        // object is gone — leaves nothing to restore; it is a crash window of [`trash`]
-        // and is reported as well. Neither case is repaired here: an object is never
-        // guessed and an info is never deleted.
+        // See module documentation on unmatched objects and info files.
         match files
             .as_ref()
             .ok_or(rustix::io::Errno::NOENT)

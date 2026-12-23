@@ -58,6 +58,7 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
     let _connection = crate::connection::ConnectionId::start(if row["nfs"] == true {
         "nfs"

@@ -33,6 +33,7 @@ pub enum PreparedOpen {
     File(PreparedFile),
 }
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsError> {
     let fail = |error| VfsError::from_io(error, uri);
     // O_PATH obtains metadata without opening a FIFO/device for I/O.

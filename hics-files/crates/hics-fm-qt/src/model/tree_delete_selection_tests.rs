@@ -141,7 +141,7 @@ fn partial_failure_keeps_failed_receipt_and_preserves_surviving_lead() {
     {
         let mut context = selection(&intent.owner);
         context.select_all(&order[..2]);
-        context.move_lead(order[0].0.clone());
+        context.move_lead(&order[0].0);
         intent.lead = Some(order[0].0.clone());
         intent.revision = context.revision();
     }
@@ -156,7 +156,7 @@ fn removing_another_selected_row_keeps_focus_on_the_surviving_lead() {
     {
         let mut context = selection(&intent.owner);
         context.select_all(&order[..2]);
-        context.move_lead(order[0].0.clone());
+        context.move_lead(&order[0].0);
         intent.lead = Some(order[0].0.clone());
         intent.revision = context.revision();
     }
@@ -184,7 +184,7 @@ fn removing_the_lead_with_other_selected_rows_focuses_a_surviving_row() {
     {
         let mut context = selection(&intent.owner);
         context.select(&order[0], 1, &order);
-        context.move_lead(order[1].0.clone());
+        context.move_lead(&order[1].0);
         intent.lead = Some(order[1].0.clone());
         intent.revision = context.revision();
     }
@@ -212,7 +212,7 @@ fn removing_the_lead_prefers_next_surviving_selected_row_over_earlier_selected_r
     {
         let mut context = selection(&intent.owner);
         context.select_all(&order);
-        context.move_lead(order[1].0.clone());
+        context.move_lead(&order[1].0);
         intent.lead = Some(order[1].0.clone());
         intent.revision = context.revision();
     }

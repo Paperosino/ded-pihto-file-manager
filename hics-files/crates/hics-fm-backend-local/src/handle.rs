@@ -14,6 +14,7 @@ use std::{
 
 struct LocalFile(Arc<File>, Uri);
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(uri: Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
     blocking::run(cx, move || {
         let file = OpenOptions::new()

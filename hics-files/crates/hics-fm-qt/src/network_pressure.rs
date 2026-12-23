@@ -60,9 +60,7 @@ impl NetworkPressure {
         if !pending {
             return Err(io::Error::other("network saturation lost"));
         }
-        eprintln!(
-            "PASS network saturation: 8 reads, queued sentinel, 2 connection permits, drained"
-        );
+        tracing::warn!(target: "hics_files", component = "network_pressure", "PASS network saturation: 8 reads, queued sentinel, 2 connection permits, drained");
         Ok(())
     }
 }

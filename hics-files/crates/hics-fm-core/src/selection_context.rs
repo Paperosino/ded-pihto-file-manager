@@ -121,21 +121,21 @@ impl<I: Clone + Eq> SelectionContext<I> {
     /// Up to sixteen departed scopes retain receipts, anchor and lead; scroll is a UI concern.
     /// A different scope invalidates observations and previews. Representation changes must
     /// not call this method, and revisiting the already active scope is a no-op.
-    pub fn navigate(&mut self, uri: String) {
-        if self.scope.as_ref() == Some(&uri) {
+    pub fn navigate(&mut self, uri: &str) {
+        if self.scope.as_deref() == Some(uri) {
             return;
         }
         self.epoch = self.epoch.saturating_add(1);
         self.observations.clear();
         self.preview = None;
-        if let Some(previous) = self.scope.replace(uri.clone()) {
+        if let Some(previous) = self.scope.replace(uri.to_owned()) {
             self.recent.retain(|(key, _)| key != &previous);
             self.recent.push_back((previous, self.current.clone()));
         }
         self.current = self
             .recent
             .iter()
-            .position(|(key, _)| key == &uri)
+            .position(|(key, _)| key == uri)
             .and_then(|index| self.recent.remove(index))
             .map(|(_, state)| state)
             .unwrap_or_default();
@@ -206,19 +206,19 @@ impl<I: Clone + Eq> SelectionContext<I> {
     /// Move the logical cursor for an explicit user navigation intent, retaining all
     /// frozen selected receipts and the range anchor. The caller validates visibility;
     /// representation fallback cursors must not overwrite an off-projection lead.
-    pub fn move_lead(&mut self, uri: String) {
-        if self.current.lead.as_ref() == Some(&uri) {
+    pub fn move_lead(&mut self, uri: &str) {
+        if self.current.lead.as_deref() == Some(uri) {
             return;
         }
-        self.current.lead = Some(uri);
+        self.current.lead = Some(uri.to_owned());
         self.revision = self.revision.saturating_add(1);
         self.current.lead_admitted = self.revision;
     }
     /// Establish a keyboard range anchor without selecting its URI or moving the lead.
-    pub fn anchor_if_absent(&mut self, uri: String) {
+    pub fn anchor_if_absent(&mut self, uri: &str) {
         let before = self.current.clone();
         if self.current.anchor.is_none() {
-            self.current.anchor = Some(uri);
+            self.current.anchor = Some(uri.to_owned());
         }
         self.changed(before);
     }
@@ -512,25 +512,25 @@ mod tests {
     #[test]
     fn navigation_memory_and_projection_handoff_are_separate() {
         let mut context = SelectionContext::default();
-        context.navigate("file:///a".into());
+        context.navigate("file:///a");
         context.select_all(&[item("file:///a/x", 5)]);
         let revision = context.revision();
         assert!(context.contains("file:///a/x", &5), "identity 5 not selected at a/x");
         assert_eq!(context.revision(), revision);
-        context.navigate("file:///b".into());
+        context.navigate("file:///b");
         assert!(context.is_empty(), "stale selection survived reconciliation");
-        context.navigate("file:///a".into());
+        context.navigate("file:///a");
         assert!(context.contains("file:///a/x", &5), "identity 5 lost at a/x");
         for index in 0..18 {
-            context.navigate(format!("file:///other{index}"));
+            context.navigate(&format!("file:///other{index}"));
         }
-        context.navigate("file:///a".into());
+        context.navigate("file:///a");
         assert!(context.is_empty(), "explicit clear left selected entries");
     }
     #[test]
     fn stale_observations_cannot_prune_other_models_new_selection_or_navigation() {
         let mut context = SelectionContext::default();
-        context.navigate("file:///a".into());
+        context.navigate("file:///a");
         let old = context.begin_observation("file:///a");
         context.select_all(&[item("file:///a/x", 1)]);
         context.finish_observation(&old, &[], true);
@@ -541,7 +541,7 @@ mod tests {
         assert_eq!(context.len(), 1);
         context.finish_observation(&new, &[item("file:///a/x", 1)], true);
         let old = context.begin_observation("file:///a");
-        context.navigate("file:///b".into());
+        context.navigate("file:///b");
         context.select_all(&[item("file:///b/y", 2)]);
         context.finish_observation(&old, &[], true);
         assert!(context.contains("file:///b/y", &2), "identity 2 lost at b/y");
@@ -676,7 +676,7 @@ mod tests {
         let token = context.begin_rename();
         context.clear();
         context.select_all(&[root, item("file:///a/old%FF/replaced", 4)]);
-        context.move_lead("file:///elsewhere/new-intent".into());
+        context.move_lead("file:///elsewhere/new-intent");
         rename(&mut context, &token, true)?;
         assert!(context.contains("file:///a/new%FE", &1), "renamed root missing at new FE URI");
         assert_eq!(context.receipt("file:///a/new%FE/removed"), None);
@@ -754,7 +754,7 @@ mod tests {
             "old FF child incorrectly migrated"
         );
         let token = context.begin_rename();
-        context.navigate("file:///other".into());
+        context.navigate("file:///other");
         context.select_all(&[item("file:///a/old%FF", 3)]);
         rename(&mut context, &token, true)?;
         assert!(
@@ -775,7 +775,7 @@ mod tests {
         let before = context.current.items.clone();
         let anchor = context.current.anchor.clone();
         let revision = context.revision();
-        context.move_lead(c.0.clone());
+        context.move_lead(&c.0);
         assert_eq!(context.current.items, before);
         assert_eq!(context.current.anchor, anchor);
         assert_eq!(context.lead(), Some(c.0.as_str()));
@@ -784,7 +784,7 @@ mod tests {
             "selection revision did not advance beyond {revision}"
         );
         let revision = context.revision();
-        context.move_lead(c.0.clone());
+        context.move_lead(&c.0);
         assert_eq!(context.revision(), revision);
         context.select(&b, 2, &order);
         assert_eq!(context.len(), 2);
@@ -802,18 +802,18 @@ mod tests {
         let mut context = SelectionContext::default();
         context.select_all(&[item("file:///a/old", 1)]);
         let observation = context.begin_observation("file:///a");
-        context.move_lead("file:///a/new".into());
+        context.move_lead("file:///a/new");
         let lead_stamp = context.current.lead_admitted;
-        context.move_lead("file:///a/new".into());
+        context.move_lead("file:///a/new");
         assert_eq!(context.current.lead_admitted, lead_stamp);
         context.finish_observation(&observation, &[], true);
         assert!(context.is_empty(), "an old receipt is pruned independently of the newer cursor");
         assert_eq!(context.lead(), Some("file:///a/new"));
         assert_eq!(context.current.anchor, None);
         let next = context.begin_observation("file:///a");
-        context.anchor_if_absent("file:///a/new".into());
+        context.anchor_if_absent("file:///a/new");
         let anchor_stamp = context.current.anchor_admitted;
-        context.anchor_if_absent("file:///a/new".into());
+        context.anchor_if_absent("file:///a/new");
         assert_eq!(context.current.anchor_admitted, anchor_stamp);
         context.finish_observation(&next, &[], true);
         assert_eq!(

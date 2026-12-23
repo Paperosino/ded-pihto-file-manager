@@ -29,7 +29,7 @@ fn report_full(directory: &'static str) {
     static INCIDENTS: LazyLock<std::sync::Mutex<hics_fm_core::IncidentLog>> =
         LazyLock::new(Default::default);
     if INCIDENTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).should_log(directory) {
-        eprintln!("Thumbnail cache {directory}: ENOSPC");
+        tracing::warn!(target: "hics_files", component = "thumbnail_runtime", detail = %directory, "Thumbnail cache : ENOSPC");
     }
 }
 
@@ -631,7 +631,7 @@ fn prepare_at(
     });
     #[cfg(debug_assertions)]
     if std::env::var("HICS_FM_TEST_THUMB_URI").as_deref() == Ok(uri.as_str()) {
-        eprintln!("thumbnail admission foreign_or_shared={blocked} private={recent}");
+        tracing::warn!(target: "hics_files", component = "thumbnail_runtime", foreign_or_shared = blocked, private = recent, "thumbnail admission foreign_or_shared={blocked} private={recent}");
     }
     if blocked || recent {
         check_current(file, uri, before, cancel, deadline)?;
@@ -640,7 +640,7 @@ fn prepare_at(
     check_current(file, uri, before, cancel, deadline)?;
     #[cfg(debug_assertions)]
     if std::env::var("HICS_FM_TEST_THUMB_URI").as_deref() == Ok(uri.as_str()) {
-        eprintln!("thumbnail probe source generation");
+        tracing::warn!(target: "hics_files", component = "thumbnail_runtime", "thumbnail probe source generation");
     }
     if !super::schedule::permits_source(&meta.mime_type) {
         return Err("unsupported");

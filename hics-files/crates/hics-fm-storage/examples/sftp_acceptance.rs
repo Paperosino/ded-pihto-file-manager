@@ -539,8 +539,7 @@ async fn exercise() -> TestResult {
         server.abort();
         return Ok(());
     }
-    let login =
-        |pass: &str| Browser::connect(&url, "fixture".into(), Zeroizing::new(pass.to_string()));
+    let login = |pass: &str| Browser::connect(&url, "fixture", Zeroizing::new(pass.to_string()));
     assert_eq!(
         login("local-fixture").await.err().map(hics_fm_storage::StorageError::code),
         Some("hostKey")
@@ -550,7 +549,7 @@ async fn exercise() -> TestResult {
     let confirm = |choice| {
         Browser::login_with_certificate(
             &url,
-            "fixture".into(),
+            "fixture",
             Zeroizing::new("local-fixture".into()),
             false,
             false,
@@ -563,14 +562,14 @@ async fn exercise() -> TestResult {
     );
     assert_eq!(challenge.fingerprint(), Some(digest.as_str()));
     assert_eq!(
-        confirm(CertificateChoice::new("SHA256:wrong".into(), false))
+        confirm(CertificateChoice::new("SHA256:wrong", false))
             .await
             .err()
             .map(hics_fm_storage::StorageError::code),
         Some("hostKey")
     );
     assert_eq!(PASSWORDS.load(SeqCst), 0);
-    let (_, quota) = confirm(CertificateChoice::new(digest, false)).await?;
+    let (_, quota) = confirm(CertificateChoice::new(&digest, false)).await?;
     assert_eq!(quota["available"], "81920");
     assert_eq!(quota["used"], "286720");
     SPACE.store(false, SeqCst);
@@ -643,7 +642,7 @@ async fn exercise() -> TestResult {
     let absent = format!("{url}missing/");
     let (result, cause) = hics_fm_storage::protocol::diagnosed(Browser::connect(
         &absent,
-        "fixture".into(),
+        "fixture",
         Zeroizing::new("local-fixture".to_owned()),
     ))
     .await;
@@ -657,11 +656,8 @@ async fn exercise() -> TestResult {
         let url = url.clone();
         let token = leave.clone();
         async move {
-            let login = Browser::connect(
-                &url,
-                "fixture".into(),
-                Zeroizing::new("local-fixture".to_owned()),
-            );
+            let login =
+                Browser::connect(&url, "fixture", Zeroizing::new("local-fixture".to_owned()));
             tokio::select! {
                 _ = token.cancelled() => (),
                 _ = login => panic!("READDIR finished before cancellation"),
@@ -741,7 +737,7 @@ async fn exercise() -> TestResult {
     );
     drop(browser);
     let use_agent =
-        || Browser::login(&url, "agent-fixture".into(), Zeroizing::new(String::new()), true, false);
+        || Browser::login(&url, "agent-fixture", Zeroizing::new(String::new()), true, false);
     assert_eq!(use_agent().await.err().map(hics_fm_storage::StorageError::code), Some("agent"));
     agent.add_identity(&identity, &[]).await?;
     let (_, listing) = use_agent().await?;
@@ -919,8 +915,7 @@ fn main() -> TestResult {
 
 async fn bridge_case(url: &str) -> TestResult {
     use std::os::unix::fs::MetadataExt;
-    let login =
-        || Browser::connect(url, "fixture".into(), Zeroizing::new("local-fixture".to_owned()));
+    let login = || Browser::connect(url, "fixture", Zeroizing::new("local-fixture".to_owned()));
     use hics_fm_storage::native::bridge::cleanup;
     cleanup();
     let mode = std::env::var("HICS_BRIDGE_CASE")?;

@@ -487,11 +487,11 @@ impl Drop for Journal {
 impl Journal {
     /// Open an existing parent directory and an owner-only, no-follow journal file.
     /// Takes an exclusive nonblocking advisory lock for this descriptor's lifetime.
+    #[must_use = "handle the opened resource or propagate the failure"]
     pub fn open(path: &Path, limits: Limits) -> Result<Self, JournalError> {
         Self::open_mode(path, limits, true, true)
     }
-    /// Open an existing journal without creating a missing file or parent.
-    /// Retains exclusive lock/ownership checks; inspection never appends implicitly.
+    /// Inspect an existing journal under exclusive ownership checks without creating or appending.
     pub fn open_existing(path: &Path, limits: Limits) -> Result<Self, JournalError> {
         Self::open_mode(path, limits, false, true)
     }

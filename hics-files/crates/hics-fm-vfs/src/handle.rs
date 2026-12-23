@@ -25,10 +25,12 @@ pub trait ReadSource: Send + Sync + 'static {
 /// fn expose(h: &FileHandle) { let _ = h.downcast::<std::fs::File>(); }
 /// ```
 #[derive(Clone)]
+// LOCK: Handle clones arbitrate one take of the non-cloneable reader.
 pub struct FileHandle(Arc<Mutex<Option<Box<dyn ReadSource>>>>);
 impl FileHandle {
     /// Wrap a backend's private implementation.
     pub fn new(source: impl ReadSource) -> Self {
+        // LOCK: Handle clones arbitrate one take of the non-cloneable reader.
         Self(Arc::new(Mutex::new(Some(Box::new(source)))))
     }
 

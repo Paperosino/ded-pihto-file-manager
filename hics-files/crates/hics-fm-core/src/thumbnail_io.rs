@@ -59,6 +59,7 @@ pub(super) struct CacheDir {
 impl CacheDir {
     /// Reject every symlink in the path, including ancestors. Only the cache root
     /// itself and requested child directories are chmod'ed; never HOME or /tmp.
+    #[must_use = "handle the opened resource or propagate the failure"]
     pub(super) fn open(base: &Path, children: &[&OsStr], create: bool) -> io::Result<Option<Self>> {
         let components: Vec<_> = base.components().collect();
         if !components.iter().any(|part| matches!(part, Component::Normal(_))) {

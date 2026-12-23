@@ -338,7 +338,8 @@ impl ViewStore {
 
     /// Import an existing observation without changing its recorded LRU age.
     /// Install the protected set first; imported override bits win over inference.
-    pub fn import(&mut self, path: String, state: ViewState, bits: Option<Overrides>) {
+    pub fn import(&mut self, path: &str, state: ViewState, bits: Option<Overrides>) {
+        let path = path.to_owned();
         self.clock = self.clock.max(state.used);
         let bits = bits.unwrap_or_else(|| state.overrides_against(&self.global));
         if bits.is_empty() {
@@ -928,7 +929,7 @@ mod bounded_lru_tests {
         let mut restored = ViewStore::new(2);
         assert!(restored.set_important_paths([]), "an empty important list is valid");
         for (path, state, bits) in before {
-            restored.import(path, state, Some(bits));
+            restored.import(&path, state, Some(bits));
         }
         for candidate in [&mut store, &mut restored] {
             candidate.remember(&key("/new"), &ViewState::default());
@@ -952,7 +953,7 @@ mod bounded_lru_tests {
             "two important places are accepted"
         );
         for (path, used) in [("/home", 1), ("/external/Documents", 2), ("/a", 10), ("/b", 20)] {
-            store.import(path.into(), ViewState { used, ..ViewState::default() }, None);
+            store.import(path, ViewState { used, ..ViewState::default() }, None);
         }
         assert_eq!(store.paths(), vec!["/b", "/external/Documents", "/home"]);
         let ages = store.snapshot();
@@ -977,8 +978,8 @@ mod bounded_lru_tests {
     #[test]
     fn maximum_persisted_clock_rebases_without_losing_recency() {
         let mut store = ViewStore::new(2);
-        store.import("/old".into(), ViewState { used: u64::MAX, ..ViewState::default() }, None);
-        store.import("/touched".into(), ViewState { used: 1, ..ViewState::default() }, None);
+        store.import("/old", ViewState { used: u64::MAX, ..ViewState::default() }, None);
+        store.import("/touched", ViewState { used: 1, ..ViewState::default() }, None);
         let _ = store.resolve(&key("/touched"));
         store.remember(&key("/new"), &ViewState::default());
         assert!(

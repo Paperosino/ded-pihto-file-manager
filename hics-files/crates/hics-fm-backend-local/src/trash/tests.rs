@@ -1,3 +1,7 @@
+//! The Trash specification treats an object without a corresponding info file
+//! as an emergency. Conversely, a crash may leave metadata with no object to
+//! restore. Report both cases without guessing destinations or deleting records.
+//!
 use super::*;
 
 /// The spec fragment quoted for each rule the tests pin, so a failing assertion

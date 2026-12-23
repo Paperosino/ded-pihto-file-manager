@@ -21,6 +21,7 @@ pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
     Ok((parent, name))
 }
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(crate) fn open(parent: &[u8], uri: &Uri) -> Result<File, VfsError> {
     if !parent.starts_with(b"/") {
         return Err(VfsError::InvalidInput("absolute namespace parent required".into()));

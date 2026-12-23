@@ -11,7 +11,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let url = format!("sftp://127.0.0.1:{port}{}/files/", root.display());
     let result =
-        Browser::login(&url, std::env::var("USER")?, Zeroizing::new(String::new()), true, false)
+        Browser::login(&url, &std::env::var("USER")?, Zeroizing::new(String::new()), true, false)
             .await;
     if let Some(code) = std::env::args().nth(1) {
         assert_eq!(result.err().map(hics_fm_storage::StorageError::code), Some(code.as_str()));

@@ -13,7 +13,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         format!("davs://127.0.0.1:{port}/docs/")
     };
     let start = std::time::Instant::now();
-    let result = Browser::connect(&address, String::new(), Zeroizing::new(String::new())).await;
+    let result = Browser::connect(&address, "", Zeroizing::new(String::new())).await;
     let slow = std::env::var("HICS_BENCH_PROFILE").as_deref() == Ok("slow");
     if let Ok((browser, _)) = &result {
         assert_eq!(browser.operation_seconds(20), if slow { 40 } else { 20 });

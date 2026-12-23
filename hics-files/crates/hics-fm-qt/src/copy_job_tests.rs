@@ -1,5 +1,4 @@
-//! Tests for the copy job.
-//! Additional scenarios live in copy_link_tests.rs and copy_decision_tests.rs.
+//! Copy job tests. See also copy_link_tests.rs and copy_decision_tests.rs.
 use super::*;
 use std::{
     error::Error,
@@ -228,6 +227,7 @@ fn complete_archive_keeps_all_raw_uris_and_details_beyond_preview_limit()
 }
 struct PreflightGate {
     blocked: Uri,
+    // LOCK: Test callbacks record one ordered history for the final assertion.
     calls: Arc<std::sync::Mutex<Vec<Uri>>>,
     active: Arc<AtomicBool>,
     release: Arc<tokio::sync::Notify>,

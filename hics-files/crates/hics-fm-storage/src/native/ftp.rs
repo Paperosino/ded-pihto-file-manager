@@ -22,6 +22,7 @@ pub(super) struct Login {
     pub pasv: AtomicBool,
 }
 
+// LOCK: Cancellation takes the active sockets exactly once while the worker replaces them.
 type Sockets = Arc<Mutex<Option<Vec<TcpStream>>>>;
 struct Close(Sockets);
 impl Drop for Close {
@@ -102,6 +103,7 @@ impl Login {
         let user = self.user.clone();
         let password = self.password.0.clone();
         let pasv = self.pasv.load(Ordering::Relaxed);
+        // LOCK: Cancellation takes the active sockets exactly once while the worker replaces them.
         let sockets = Arc::new(Mutex::new(Some(Vec::new())));
         let _close = Close(sockets.clone());
         let lease = self.lease.clone();

@@ -219,20 +219,23 @@ impl Archive {
         self.truncated
     }
     /// Index the selected container without extracting its members to disk.
+    #[must_use = "handle the opened resource or propagate the failure"]
     pub fn open(address: Address) -> Result<Self> {
         Self::open_with_chunk(address, DEFAULT_CHUNK)
     }
     /// Use a bounded archive.io_chunk_bytes override for the compressed stream.
     pub fn open_with_chunk(address: Address, chunk: usize) -> Result<Self> {
         let mut view = Self::open_container(address, chunk, None, true)?;
-        for i in 0..view.address.chain.len() {
-            let bytes = view.read_path(&view.address.chain[i].clone())?;
+        let chain = std::mem::take(&mut view.address.chain);
+        for member in &chain {
+            let bytes = view.read_path(member)?;
             view.input = Box::new(bytes);
             let (records, boundary, truncated) = browse_index(&mut *view.input, None)?;
             view.records = records;
             view.boundary = boundary;
             view.truncated |= truncated;
         }
+        view.address.chain = chain;
         view.check()?;
         Ok(view)
     }

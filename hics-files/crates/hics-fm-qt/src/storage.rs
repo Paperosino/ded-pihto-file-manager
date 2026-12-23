@@ -419,8 +419,8 @@ impl qobject::StorageModel {
                         Ok(listing)
                     }
                     Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{
-                        let choice=hics_fm_storage::native::CertificateChoice::new(fingerprint,implicit);
-                        let login=hics_fm_storage::native::Browser::login_with_certificate(&url,user,pass,agent,remember,choice.clone()).await;
+                        let choice=hics_fm_storage::native::CertificateChoice::new(&fingerprint,implicit);
+                        let login=hics_fm_storage::native::Browser::login_with_certificate(&url,&user,pass,agent,remember,choice.clone()).await;
                         if let (Err(StorageError::FtpTls|StorageError::HostKey),Some(hash))=(&login,choice.fingerprint()){
                             return Ok(serde_json::json!({"fingerprint":hash}));
                         }
@@ -697,7 +697,7 @@ impl qobject::StorageModel {
                 #[cfg(feature="gvfs")]
                 if action=="gvfsOpen" {return gvfs::open(&input).await}
                 let interactive=(action=="connect").then_some(tx);
-                hics_fm_storage::request_interactive(action,input,work,slots,interactive).await
+                hics_fm_storage::request_interactive(&action,&input,work,slots,interactive).await
             };
             let diagnosed=hics_fm_storage::protocol::diagnosed(operation);
             tokio::pin!(diagnosed);

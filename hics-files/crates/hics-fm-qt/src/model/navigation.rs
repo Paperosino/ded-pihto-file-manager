@@ -99,6 +99,7 @@ impl qobject::FolderModel {
         .iter()
         .any(|suffix| lower.ends_with(suffix))
     }
+    #[must_use = "check whether the requested location was accepted"]
     pub fn open_picker_archive(mut self: Pin<&mut Self>, path: &QString, enter: bool) -> bool {
         let text = path.to_string();
         let parsed = Uri::parse(&text).ok().and_then(|uri| {
@@ -177,7 +178,12 @@ impl qobject::FolderModel {
         let (Ok(original), Some(runtime)) =
             (canonical_location_uri(&location.to_string()), crate::runtime_handle())
         else {
-            self.open_directory(location);
+            if !self.as_mut().open_directory(location) {
+                debug_assert!(
+                    !self.error().is_empty(),
+                    "rejected restore must explain the failure"
+                );
+            }
             return;
         };
         // This entry point is used only for the initial pane. A navigation
@@ -345,10 +351,11 @@ impl qobject::FolderModel {
             .selection_context
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .navigate(uri.to_string());
+            .navigate(&uri.to_string());
         self.as_mut().sync_selection_context();
         true
     }
+    #[must_use = "check whether the requested location was accepted"]
     pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
         let parsed = if text.starts_with("file://") || text.starts_with("archive://") {

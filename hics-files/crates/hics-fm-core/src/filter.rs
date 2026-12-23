@@ -1,3 +1,7 @@
+//! Plain and fuzzy modes parse fields and negation. Glob and regex treat the whole
+//! input (including e.g. `size:>10QQ`) as a name pattern. Malformed queries keep
+//! the previous projection and report the byte span including quotes (REQ-SEARCH-002).
+//!
 //! Directory filter: narrow the visible list without touching the source
 //! (docs/spec/09-search-and-index.md §4).
 //!
@@ -221,15 +225,7 @@ impl DirFilter {
         // parsed query intact. A later refinement must request a full pass instead.
         self.refinement_valid = false;
         let matcher = Matcher::compile(self.mode, &self.needle, self.case_sensitive)?;
-        // Field and negation syntax is read from the same needle, but only in the plain
-        // and fuzzy modes: glob and regex treat the whole needle as a pattern, so
-        // `size:>10QQ` there is a name to find, not a query to parse. This matches the
-        // condition under which the terms are actually consulted below.
-        //
-        // A malformed query is reported with its byte span (REQ-SEARCH-002) instead of
-        // being silently dropped: dropping it rendered the raw text, hiding characters
-        // such as the quotes from `"отчёт`, and the UI had nothing to highlight. The
-        // previous projection stays in place, as for every other unusable pattern.
+        // Keep the parser and the matcher on the same mode predicate.
         let mut query = if Self::query_applies(self.mode) {
             crate::parse_query(&self.needle, self.mode)
                 .map_err(|error| FilterError::QueryParse { code: error.code, span: error.span })?

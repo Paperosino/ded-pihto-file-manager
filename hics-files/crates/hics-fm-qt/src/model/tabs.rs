@@ -2,6 +2,7 @@
 //! Only the active tab owns a listing, watcher and projection job.
 use super::*;
 
+// LOCK: Keep the same mutable selection owner when moving or restoring a tab.
 type Owner = Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>;
 
 #[derive(Default)]
@@ -26,6 +27,7 @@ impl Parked {
             self.owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         Self {
             history: self.history.clone(),
+            // LOCK: Keep the same mutable selection owner when moving or restoring a tab.
             owner: Arc::new(std::sync::Mutex::new(selection)),
             view: self.view.clone(),
         }

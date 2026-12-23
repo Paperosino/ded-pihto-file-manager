@@ -11,6 +11,7 @@ use std::{
 pub(super) const INPUT: u64 = 8 * 1024 * 1024;
 pub(super) const OUTPUT: usize = 1024 * 1024;
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(root: &File, relative: &Path, expected: &Metadata) -> Option<File> {
     open_checked(root, relative, expected).ok().flatten()
 }

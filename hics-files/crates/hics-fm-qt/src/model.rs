@@ -839,6 +839,7 @@ struct TypeAheadRequest {
     serial: u64,
 }
 type TreeReceipt = (String, hics_fm_vfs::LocalIdentity);
+// LOCK: Tabs and views must commit changes to anchor and selection in the same epoch.
 type TreeSelectionOwner =
     Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>;
 
@@ -905,7 +906,7 @@ impl TreeDeleteSelectionIntent {
             self.lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead));
         if !lead_removed {
             if let Some(lead) = &self.lead {
-                context.move_lead(lead.clone());
+                context.move_lead(lead);
             }
         } else if context.is_empty() {
             context.clear();
@@ -931,7 +932,7 @@ impl TreeDeleteSelectionIntent {
                         .map(|(uri, _)| uri.clone())
                 });
             if let Some(uri) = next_lead {
-                context.move_lead(uri);
+                context.move_lead(&uri);
             }
         }
     }
@@ -1023,8 +1024,7 @@ pub struct FolderModelRust {
     filter_candidate_count: i32,
     /// Derived local EntryId projection only; all commands mutate selection_context.
     selection: Selection,
-    selection_context:
-        Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>,
+    selection_context: TreeSelectionOwner,
     selection_revision: QString,
     pattern_cancel: CancellationToken,
     retained_selection_count: i32,

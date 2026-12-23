@@ -64,6 +64,7 @@ impl qobject::FolderModel {
         let qt = self.qt_thread();
         let password = zeroize::Zeroizing::new(password.to_string());
         let job = async move {
+            // LOCK: Extraction and its progress callback must see one coherent report.
             let report = Arc::new(std::sync::Mutex::new(Report::default()));
             let token = ctx.cancellation.clone();
             let mut destination_uri = None;

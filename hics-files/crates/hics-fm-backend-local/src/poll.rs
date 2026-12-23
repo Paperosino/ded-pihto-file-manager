@@ -46,6 +46,7 @@ struct PollSubscription {
     policy: PollPolicy,
     next_due: Instant,
 }
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(crate) async fn open(
     target: Uri,
     context: OpContext,

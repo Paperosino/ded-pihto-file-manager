@@ -23,6 +23,7 @@ impl Drop for Actions {
 }
 
 /// Spawn an absolute program, passing only the supplied environment. Caller reaps the PID.
+#[must_use = "observe the child id or propagate the launch error"]
 pub fn spawn_desktop(argv: &[OsString], env: &[OsString], cwd: Option<&Path>) -> io::Result<i32> {
     if !argv.first().is_some_and(|p| Path::new(p).is_absolute())
         || cwd.is_some_and(|p| !p.is_absolute())

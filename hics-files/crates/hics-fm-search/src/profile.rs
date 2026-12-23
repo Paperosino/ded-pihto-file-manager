@@ -10,7 +10,12 @@ pub struct SearchPaths {
 
 impl SearchPaths {
     /// Select trusted host directories. Never resolve a relative path against cwd.
-    pub fn new(config: PathBuf, cache: PathBuf) -> Result<Self> {
+    pub fn new(
+        config: impl AsRef<std::path::Path>,
+        cache: impl AsRef<std::path::Path>,
+    ) -> Result<Self> {
+        let config = config.as_ref().to_path_buf();
+        let cache = cache.as_ref().to_path_buf();
         for root in [&config, &cache] {
             if !root.is_absolute()
                 || root.components().any(|c| c == std::path::Component::ParentDir)
@@ -77,7 +82,7 @@ mod tests {
         let tmp = tempfile::tempdir()?;
         let root = tmp.path();
         for bad in ["relative", "/tmpdir/../escape"] {
-            assert!(SearchPaths::new(root.into(), bad.into()).is_err(), "accepted {bad}");
+            assert!(SearchPaths::new(root, bad).is_err(), "accepted {bad}");
         }
         let profile = |name: &str| {
             SearchPaths::new(root.join(name).join("config"), root.join(name).join("cache"))

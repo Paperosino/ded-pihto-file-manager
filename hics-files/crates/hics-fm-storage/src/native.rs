@@ -285,7 +285,7 @@ impl Browser {
     /// Establish a verified connection and return its initial directory.
     pub async fn connect(
         text: &str,
-        user: String,
+        user: &str,
         password: Zeroizing<String>,
     ) -> Result<(Self, Value)> {
         Self::login(text, user, password, false, false).await
@@ -293,7 +293,7 @@ impl Browser {
     /// SSH agent use and Secret Service storage are independent explicit choices.
     pub async fn login(
         text: &str,
-        user: String,
+        user: &str,
         password: Zeroizing<String>,
         agent: bool,
         remember: bool,
@@ -311,13 +311,14 @@ impl Browser {
     /// Start a session with an explicit FTPS session or SSH host key decision.
     pub async fn login_with_certificate(
         text: &str,
-        user: String,
+        user: &str,
         mut password: Zeroizing<String>,
         agent: bool,
         remember: bool,
         choice: CertificateChoice,
     ) -> Result<(Self, Value)> {
         let url = endpoint(text)?;
+        let user = user.to_owned();
         let lease = crate::admission::HostLease::reserve(&url)?;
         let connection_id = crate::connection::ConnectionId::start(url.scheme());
         if agent && (url.scheme() != "sftp" || remember || !password.is_empty()) {
@@ -868,6 +869,7 @@ struct SftpLogin {
 }
 #[cfg(feature = "native-sftp")]
 impl SftpLogin {
+    #[must_use = "handle the opened resource or propagate the failure"]
     async fn open(&self, url: &Url) -> Result<(client::Handle<KnownHost>, Arc<SftpSession>)> {
         self.open_with_choice(url, None).await
     }

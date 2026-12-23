@@ -12,6 +12,7 @@ rust-version = "1.85"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 hics-fm-test-fs = { version = "0.1", path = "crates/hics-fm-test-fs" }
 hics-fm-ops = { version = "0.1", path = "crates/hics-fm-ops" }
 hics-fm-core = { version = "0.1", path = "crates/hics-fm-core" }
@@ -30,6 +31,7 @@ cxx-qt-lib = { version = "~0.7.3", features = ["qt_gui", "qt_qml"] }
 cxx-qt-build = { version = "~0.7.3", features = ["link_qt_object_files"] }
 
 [workspace.lints.rust]
+unused_must_use = "deny"
 async_fn_in_trait = "deny"
 missing_docs = "deny"
 unsafe_op_in_unsafe_fn = "deny"

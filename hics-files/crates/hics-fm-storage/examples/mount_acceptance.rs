@@ -109,7 +109,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let result = if mode.starts_with("mtp")
             || matches!(mode.as_str(), "fuse" | "frozen" | "gone" | "stale")
         {
-            let operation = request("open".into(), row.to_string(), token.clone(), &SLOTS);
+            let input=row.to_string();
+let operation = request("open", &input, token.clone(), &SLOTS);
             if mode == "frozen" {
                 let id = row["id"]
                     .as_str()
@@ -144,7 +145,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     cancel(&signal);
                 });
             }
-            request("connect".into(), "nfs://127.0.0.1/".into(), token.clone(), &SLOTS).await
+            request("connect", "nfs://127.0.0.1/", token.clone(), &SLOTS).await
         };
         match mode.as_str() {
             "cancel" => {

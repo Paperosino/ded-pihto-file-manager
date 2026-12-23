@@ -200,6 +200,7 @@ argv=[{selection="path"}]
 
 /// Session-owned failure counters. Rescanning does not unblock a crashed extension.
 #[derive(Clone, Default)]
+// LOCK: Host clones share failure counts. Concurrent increments must not lose failures.
 pub struct ActionHost(std::sync::Arc<std::sync::Mutex<BTreeMap<String, u8>>>);
 
 impl ActionHost {

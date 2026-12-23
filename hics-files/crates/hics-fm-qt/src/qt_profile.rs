@@ -16,7 +16,8 @@ pub struct QtProfile {
 
 impl QtProfile {
     /// Use trusted, absolute base directories, before adding hics-fm.
-    pub fn new(search: SearchPaths, state: PathBuf) -> io::Result<Self> {
+    pub fn new(search: SearchPaths, state: impl AsRef<std::path::Path>) -> io::Result<Self> {
+        let state = state.as_ref().to_path_buf();
         if !state.is_absolute() || state.components().any(|c| c == std::path::Component::ParentDir)
         {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid state directory"));
@@ -82,10 +83,7 @@ mod tests {
         let tmp = tempfile::tempdir()?;
         let root = tmp.path();
         let paths = SearchPaths::new(root.join("config"), root.join("cache"))?;
-        assert!(
-            QtProfile::new(paths.clone(), "relative".into()).is_err(),
-            "accepted relative state"
-        );
+        assert!(QtProfile::new(paths.clone(), "relative").is_err(), "accepted relative state");
         let profile = QtProfile::new(paths.clone(), root.join("state"))?;
         let other = QtProfile::new(paths, root.join("other"))?;
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;

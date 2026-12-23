@@ -440,7 +440,7 @@ impl qobject::PlacesModel {
                     },
                     Err(error) => {
                         // Technical diagnostic excludes URI/labels from untrusted configuration.
-                        eprintln!("hics places request failed: {:?}", error.kind());
+                        tracing::warn!(target: "hics_files", component = "places", cause = ?error.kind(), "hics places request failed");
                         if mutating {
                             model.as_mut().rust_mut().mutation_error = true;
                         }

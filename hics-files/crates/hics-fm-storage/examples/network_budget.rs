@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let early = std::sync::Arc::new(std::sync::OnceLock::new());
     let callback = early.clone();
     let (mut browser, view) = hics_fm_storage::native::observe_listing(
-        Browser::login(&url, user.into(), secret, ssh, false),
+        Browser::login(&url, user, secret, ssh, false),
         move |rows| {
             assert!(callback.set((start.elapsed(), rows)).is_ok(), "duplicate preliminary batch");
         },

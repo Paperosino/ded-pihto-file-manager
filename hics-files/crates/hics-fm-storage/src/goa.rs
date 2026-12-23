@@ -126,7 +126,8 @@ async fn call<T: Send + 'static>(
 }
 
 /// One timer per active account, shared by tabs and tied to folder lifetime.
-pub async fn watch(folder: std::path::PathBuf, token: CancellationToken) {
+pub async fn watch(folder: impl AsRef<std::path::Path>, token: CancellationToken) {
+    let folder = folder.as_ref().to_path_buf();
     if !cloud_mount(folder.as_os_str().as_bytes()) {
         return;
     }

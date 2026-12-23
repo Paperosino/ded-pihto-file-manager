@@ -21,7 +21,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let occupied = Path::parse(format!("{prefix}/b.txt"))?;
     let url = format!("s3://{endpoint}/fixture/{prefix}/");
     let original = bucket.put(&origin, "alpha".into()).await?;
-    let (mut browser, view) = Browser::connect(&url, "fixture".into(), secret.clone()).await?;
+    let (mut browser, view) = Browser::connect(&url, "fixture", secret.clone()).await?;
     assert_eq!(view["items"][0]["label"], "a.txt");
     let other = bucket.put(&occupied, "bravo".into()).await?;
     assert_eq!(
@@ -52,7 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     drop(browser);
     let body: Vec<u8> = (0..=250_u8).cycle().take(17 * 1024 * 1024 + 7).collect();
     bucket.put(&origin, body.clone().into()).await?;
-    let (mut large, _) = Browser::connect(&url, "fixture".into(), secret).await?;
+    let (mut large, _) = Browser::connect(&url, "fixture", secret).await?;
     let temp = tempfile::tempdir_in("/var/tmp/dpfm")?;
     large.download(0, &format!("file://{}", temp.path().display())).await?;
     assert!(std::fs::read(temp.path().join("a.txt"))? == body);

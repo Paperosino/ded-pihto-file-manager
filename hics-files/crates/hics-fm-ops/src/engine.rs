@@ -9,7 +9,6 @@ use std::{
     collections::BTreeMap,
     future::Future,
     os::unix::fs::DirBuilderExt,
-    path::PathBuf,
     sync::{
         Arc, Mutex as StdMutex, Weak,
         atomic::{AtomicBool, Ordering},
@@ -237,6 +236,7 @@ struct Inner {
     backend: Arc<dyn VfsBackend>,
     sources: Arc<BackendRegistry>,
     stream_destination: Option<Arc<dyn StreamDestination>>,
+    // LOCK: All engines sharing a journal serialize append and state transitions.
     journal: Arc<Mutex<Journal>>,
     queue: Arc<Semaphore>,
     running: Arc<Semaphore>,
@@ -278,8 +278,9 @@ impl OperationEngine {
 
     /// Create private state parents and open/replay the journal off-thread.
     /// Pending/torn history prevents namespace changes; no recovery cleanup is performed.
+    #[must_use = "handle the opened resource or propagate the failure"]
     pub async fn open(
-        path: PathBuf,
+        path: impl AsRef<std::path::Path>,
         backend: Arc<dyn VfsBackend>,
         limits: Limits,
     ) -> Result<Self, OperationError> {
@@ -294,11 +295,12 @@ impl OperationEngine {
 
     /// Open with an isolated job owner supplied by the embedding host.
     pub async fn open_with_spawner(
-        path: PathBuf,
+        path: impl AsRef<std::path::Path>,
         backend: Arc<dyn VfsBackend>,
         limits: Limits,
         spawner: Arc<dyn hics_fm_vfs::spawner::Spawner>,
     ) -> Result<Self, OperationError> {
+        let path = path.as_ref().to_path_buf();
         let journal = tokio::task::spawn_blocking(move || {
             if !path.is_absolute() {
                 return Err(JournalError::Invalid("journal path must be absolute"));
@@ -317,6 +319,7 @@ impl OperationEngine {
             backend,
             sources: Arc::new(BackendRegistry::default()),
             stream_destination: None,
+            // LOCK: All engines sharing a journal serialize append and state transitions.
             journal: Arc::new(Mutex::new(journal)),
             queue: Arc::new(Semaphore::new(64)),
             running: Arc::new(Semaphore::new(RUNNING as usize)),
@@ -567,6 +570,7 @@ impl OperationEngine {
                     let lock = registry
                         .get(&key)
                         .and_then(Weak::upgrade)
+                        // LOCK: Concurrent operations on this directory must share its exclusive transaction gate.
                         .unwrap_or_else(|| Arc::new(Mutex::new(())));
                     registry.insert(key, Arc::downgrade(&lock));
                     lock

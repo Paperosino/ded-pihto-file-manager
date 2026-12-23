@@ -157,7 +157,7 @@ impl Drop for Guard {
                     tokio::time::timeout(Duration::from_secs(10), pending.remove()).await,
                     Ok(Ok(()))
                 ) {
-                    eprintln!("SFTP upload cleanup not confirmed");
+                    tracing::warn!(target: "hics_files", component = "send_sftp", "SFTP upload cleanup not confirmed");
                 }
             });
         }

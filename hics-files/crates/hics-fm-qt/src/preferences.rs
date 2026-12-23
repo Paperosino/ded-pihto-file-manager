@@ -473,7 +473,7 @@ impl qobject::PreferencesModel {
                 self.as_mut().rust_mut().details = QString::default();
             },
             Err(error) => {
-                eprintln!("hics preferences {}: {}", error.code, error.details);
+                tracing::warn!(target: "hics_files", component = "preferences", code = %error.code, "hics preferences {}:", error.code);
                 // Failed saves retain the committed policy. Invalid loads use the documented default.
                 if loading {
                     self.as_mut().rust_mut().scroll_limit = 1200;

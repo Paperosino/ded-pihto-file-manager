@@ -4,7 +4,8 @@ static DATA_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// Select the trusted absolute host data directory before using home trash.
 /// Rebinding a live backend to a different namespace is not supported.
-pub fn install_data_home(path: PathBuf) -> Result<(), VfsError> {
+pub fn install_data_home(path: impl AsRef<std::path::Path>) -> Result<(), VfsError> {
+    let path = path.as_ref().to_path_buf();
     if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
         return Err(invalid("invalid trash data directory"));
     }

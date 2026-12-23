@@ -159,6 +159,7 @@ impl Writer {
 impl Reader {
     /// A second channel shares the authenticated SSH transport. A server
     /// which only allows one session still has the ordinary serial reader.
+    #[must_use = "handle the opened resource or propagate the failure"]
     pub(super) async fn open(
         connection: &client::Handle<KnownHost>,
         path: &str,

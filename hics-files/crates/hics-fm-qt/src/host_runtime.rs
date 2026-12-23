@@ -100,7 +100,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let ambient = second.enter();
         assert!(runtime_handle().is_none(), "ambient runtime leaked before binding");
-        let profile = SearchPaths::new("/config".into(), "/cache".into())?;
+        let profile = SearchPaths::new("/config", "/cache")?;
         let task = with_search_profile(&first, Some(profile.clone()), |host| {
             assert_eq!(search_paths().as_ref(), Some(&profile));
             require_gui_thread();

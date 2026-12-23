@@ -87,7 +87,7 @@ mod tests {
         assert!(
             matches!(
                 crate::search(
-                    &crate::SearchPaths::new("/config".into(), "/cache".into())?,
+                    &crate::SearchPaths::new("/config", "/cache")?,
                     "no-scheme",
                     "text",
                     true,

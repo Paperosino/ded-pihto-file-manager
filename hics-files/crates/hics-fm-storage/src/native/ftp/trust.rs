@@ -20,8 +20,8 @@ pub struct CertificateChoice {
 }
 impl CertificateChoice {
     /// Accept only this SHA-256 leaf fingerprint, or use system trust when empty.
-    pub fn new(accepted: String, implicit: bool) -> Self {
-        Self { implicit, accepted, ..Self::default() }
+    pub fn new(accepted: &str, implicit: bool) -> Self {
+        Self { implicit, accepted: accepted.to_owned(), ..Self::default() }
     }
     #[cfg(feature = "native-sftp")]
     pub(crate) fn confirm_ssh(&self, fingerprint: String) -> bool {

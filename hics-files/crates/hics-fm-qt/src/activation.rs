@@ -148,13 +148,13 @@ impl qobject::FileActivation {
                     )
                     .is_err()
                     {
-                        eprintln!("hics-fm: cannot record local open count");
+                        tracing::warn!(target: "hics_files", component = "activation", "hics-fm: cannot record local open count");
                     }
                 }
                 if hics_fm_search::history_enabled(&uri)
                     && hics_fm_search::record_recent(&uri).is_err()
                 {
-                    eprintln!("hics-fm: cannot update desktop history");
+                    tracing::warn!(target: "hics_files", component = "activation", "hics-fm: cannot update desktop history");
                 }
             });
         }

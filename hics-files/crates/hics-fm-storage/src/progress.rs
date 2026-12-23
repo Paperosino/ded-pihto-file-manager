@@ -51,6 +51,7 @@ impl State {
     }
 }
 #[derive(Clone)]
+// LOCK: Concurrent transfers update correlated byte counts and timing in one transaction.
 pub(crate) struct Meter(Arc<Mutex<State>>, Option<crate::metrics::Sample>);
 tokio::task_local! {static ACTIVE:Meter;}
 impl Meter {
@@ -74,6 +75,7 @@ pub(crate) fn record(done: u64, total: Option<u64>) {
 /// Sample only while this operation is live. Dropping the owner stops updates.
 pub async fn observe<T>(work: impl Future<Output = T>, mut update: impl FnMut(Sample)) -> T {
     let meter =
+        // LOCK: Concurrent transfers update correlated byte counts and timing in one transaction.
         Meter(Arc::new(Mutex::new(State::new(Instant::now()))), crate::metrics::Sample::current());
     let future = ACTIVE.scope(meter.clone(), work);
     tokio::pin!(future);

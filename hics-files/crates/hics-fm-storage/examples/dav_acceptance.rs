@@ -17,7 +17,7 @@ async fn exercise() -> TestResult {
         if cloud { ("/remote.php/dav/files/fixture", "fixture") } else { ("", "") };
     let url = format!("davs://127.0.0.1:{port}{prefix}/docs/");
     let password = Zeroizing::new(std::env::var("HICS_DAV_TEST_PASS")?);
-    let (mut browser, view) = Browser::connect(&url, user.into(), password).await?;
+    let (mut browser, view) = Browser::connect(&url, user, password).await?;
     assert_eq!(view["items"].as_array().ok_or("listing")?.len(), 0);
     let source = format!("file://{}/source", root.display());
     let listing = browser.create("upload", -1, &source, "result.bin", None).await?;

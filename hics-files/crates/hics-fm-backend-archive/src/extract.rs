@@ -237,6 +237,7 @@ const RESOLVE: ResolveFlags = ResolveFlags::BENEATH
     .union(ResolveFlags::NO_MAGICLINKS)
     .union(ResolveFlags::NO_SYMLINKS)
     .union(ResolveFlags::NO_XDEV);
+#[must_use = "check the directory descriptor before accessing its children"]
 fn open_directory(root: &File, path: &[u8]) -> Result<File> {
     Ok(fs::openat2(
         root,

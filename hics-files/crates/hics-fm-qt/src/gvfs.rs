@@ -73,6 +73,7 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
     });
 }
 
+#[must_use = "handle the opened resource or propagate the failure"]
 pub(super) async fn open(input: &str) -> Result<Value, StorageError> {
     let row: Value = serde_json::from_str(input).map_err(|_| StorageError::Invalid)?;
     let id = row["id"].as_str().ok_or(StorageError::Invalid)?;
