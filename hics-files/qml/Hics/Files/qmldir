@@ -60,3 +60,5 @@ StorageDialog 1.0 StorageDialog.qml
 HicsFileManager 1.0 HicsFileManager.qml
 PropertyColumnDialog 1.0 PropertyColumnDialog.qml
 DurationText 1.0 DurationText.qml
+MenuOption 1.0 MenuOption.qml
+MenuPlate 1.0 MenuPlate.qml

@@ -8,7 +8,7 @@ import Hics.Files 1.0
 // surface (shell/components/controls/Menu.qml). A choice remains one menu entry,
 // rather than a nested button with a second focus/activation path.
 MenuItem {
-    id: control
+    id: menuControl
     property string actionId: ""
     property var commands: ({})
     readonly property var command: commands[actionId] || null
@@ -27,12 +27,12 @@ MenuItem {
     autoExclusive: choice
     indicator: null
     arrow: MaterialIcon {
-        visible: control.subMenu !== null
-        symbol: control.mirrored ? "chevron_left" : "chevron_right"
-        color: control.foreground
+        visible: menuControl.subMenu !== null
+        symbol: menuControl.mirrored ? "chevron_left" : "chevron_right"
+        color: menuControl.foreground
         font.pixelSize: Theme.iconSizes[1]
-        x: control.mirrored ? control.horizontalPadding : control.width - width - control.horizontalPadding
-        y: (control.height - height) / 2
+        x: menuControl.mirrored ? menuControl.horizontalPadding : menuControl.width - width - menuControl.horizontalPadding
+        y: (menuControl.height - height) / 2
     }
     rightPadding: horizontalPadding + (subMenu && !mirrored ? Theme.iconSizes[1] + spacing : 0)
     leftPadding: horizontalPadding + (subMenu && mirrored ? Theme.iconSizes[1] + spacing : 0)
@@ -51,23 +51,23 @@ MenuItem {
     Accessible.checkable: checkable
     Accessible.checked: checked
 
-    TextMetrics { id: labelMetrics; text: control.text; font: control.font }
+    TextMetrics { id: labelMetrics; text: menuControl.text; font: menuControl.font }
 
     contentItem: RowLayout {
-        spacing: control.spacing
+        spacing: menuControl.spacing
         MaterialIcon {
-            symbol: control.symbol
+            symbol: menuControl.symbol
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
             font.pixelSize: Theme.iconSizes[1]
-            color: !control.enabled || control.checked ? control.foreground : Theme.onSurfaceVariant
+            color: !menuControl.enabled || menuControl.checked ? menuControl.foreground : Theme.onSurfaceVariant
         }
         Text {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            text: control.text
-            font: control.font
-            color: control.foreground
+            text: menuControl.text
+            font: menuControl.font
+            color: menuControl.foreground
             textFormat: Text.PlainText
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             verticalAlignment: Text.AlignVCenter
@@ -75,73 +75,25 @@ MenuItem {
         Text {
             id: keys
             visible: text.length > 0
-            text: control.shortcutLabel
+            text: menuControl.shortcutLabel
             textFormat: Text.PlainText
-            font: control.font
-            color: control.foreground
+            font: menuControl.font
+            color: menuControl.foreground
         }
         MaterialIcon {
-            visible: !control.subMenu && !control.shortcutLabel
+            visible: !menuControl.subMenu && !menuControl.shortcutLabel
             symbol: "check"
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
             font.pixelSize: Theme.iconSizes[1]
-            color: control.foreground
-            opacity: control.checked ? 1 : 0
+            color: menuControl.foreground
+            opacity: menuControl.checked ? 1 : 0
         }
     }
 
-    background: Rectangle {
-        id: rowBackground
-        color: control.checked ? Theme.tertiaryContainer : "transparent"
-        radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium : Theme.radiusXS
-        topLeftRadius: control.down ? Theme.radiusSmall
-            : control.firstChoice || control.checked ? Theme.radiusMedium : Theme.radiusXS
-        topRightRadius: topLeftRadius
-        bottomLeftRadius: control.down ? Theme.radiusSmall
-            : control.lastChoice || control.checked ? Theme.radiusMedium : Theme.radiusXS
-        bottomRightRadius: bottomLeftRadius
-        Rectangle {
-            objectName: "menuItemStateLayer"
-            anchors.fill: parent
-            radius: parent.radius
-            topLeftRadius: rowBackground.topLeftRadius
-            topRightRadius: rowBackground.topRightRadius
-            bottomLeftRadius: rowBackground.bottomLeftRadius
-            bottomRightRadius: rowBackground.bottomRightRadius
-            color: control.checked ? Theme.onTertiaryContainer : Theme.onSurface
-            opacity: !control.enabled ? 0 : control.down ? 0.1 : control.highlighted || control.hovered ? 0.08 : 0
-            Behavior on opacity {
-                enabled: Motion.effectsEnabled
-                NumberAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
-            }
-        }
-        // An inset ring has the same surface on both sides of its stroke; the
-        // selected foreground keeps its contrast against the tertiary fill.
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: Theme.spaceXS
-            radius: Math.max(0, parent.radius - Theme.spaceXS)
-            topLeftRadius: Math.max(0, rowBackground.topLeftRadius - Theme.spaceXS)
-            topRightRadius: Math.max(0, rowBackground.topRightRadius - Theme.spaceXS)
-            bottomLeftRadius: Math.max(0, rowBackground.bottomLeftRadius - Theme.spaceXS)
-            bottomRightRadius: Math.max(0, rowBackground.bottomRightRadius - Theme.spaceXS)
-            color: "transparent"
-            visible: control.enabled && control.activeFocus
-            border.width: Theme.focusStrokeWidth
-            border.color: control.checked ? Theme.onTertiaryContainer : Theme.focusRingColor
-        }
-        Behavior on topLeftRadius {
-            enabled: Motion.effectsEnabled
-            NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
-        }
-        Behavior on bottomLeftRadius {
-            enabled: Motion.effectsEnabled
-            NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
-        }
-        Behavior on radius {
-            enabled: Motion.effectsEnabled
-            NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
-        }
+    background: MenuPlate {
+        control: menuControl
+        firstChoice: menuControl.firstChoice
+        lastChoice: menuControl.lastChoice
     }
 }

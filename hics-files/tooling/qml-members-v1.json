@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -462,8 +462,10 @@
       "property modifiedText string Required",
       "property name string Required",
       "property nameHex string Required",
+      "property overTools alias Readonly",
       "property overTools bool Readonly",
       "property peek bool",
+      "property renameAnchorUri alias Readonly",
       "property renameAnchorUri string Readonly",
       "property renameNameSlot Item Readonly",
       "property size var Required",
@@ -1226,6 +1228,17 @@
     "MaterialIcon": [
       "base Text",
       "property symbol string Required"
+    ],
+    "MenuOption": [
+      "base MenuItem",
+      "property actionId string",
+      "property symbol string"
+    ],
+    "MenuPlate": [
+      "base Rectangle",
+      "property control MenuItem Required",
+      "property firstChoice bool",
+      "property lastChoice bool"
     ],
     "MetadataTip": [
       "base ToolTip",

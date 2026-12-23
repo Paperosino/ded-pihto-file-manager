@@ -210,7 +210,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let delegates = Command::new("python3")
         .current_dir("../..")
-        .args(["-B", "scripts/delegate_budget.py"])
+        .args(["-B", "scripts/delegate_budget.py", "--strict"])
         .output()?;
     if !delegates.status.success() {
         return Err(

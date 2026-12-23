@@ -37,7 +37,7 @@ MenuControl {
     overlap: 1
     // Qt creates this delegate for native submenu entries as well as Actions.
     property string actionId: ""
-    delegate: HicsMenuItem {
+    delegate: MenuOption {
         actionId: subMenu ? subMenu.actionId : ""
         objectName: subMenu ? subMenu.objectName.replace(/Menu$/, "") + "Action" : ""
         symbol: subMenu ? "tune" : ""
@@ -80,7 +80,7 @@ MenuControl {
             readonly property var row: hovered ? menuList.itemAt(point.position.x + menuList.contentX,
                 point.position.y + menuList.contentY) : null
         }
-        ToolTip.text: hint.row && hint.row.disabledReason || ""
+        ToolTip.text: hint.row && !hint.row.enabled && (hint.row.disabledReason || hint.row.Accessible.description) || ""
         ToolTip.visible: control.visible && hint.hovered && ToolTip.text.length > 0
         // Keep wheel input inside a constrained popup, including over menu items.
         WheelHandler {
@@ -129,6 +129,8 @@ MenuControl {
     }
     padding: Theme.spaceM
     font.family: Theme.fontFamily
+    font.pointSize: Theme.menuTextPointSize
+    font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
     palette.window: Theme.surfaceContainerHigh
     palette.windowText: Theme.mOnSurface
     palette.text: Theme.mOnSurface

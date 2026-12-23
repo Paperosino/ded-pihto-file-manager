@@ -41,6 +41,8 @@
 <file alias="Motion.qml">Hics/Files/Motion.qml</file>
 <file alias="BlobPopup.qml">Hics/Files/BlobPopup.qml</file>
 <file alias="HicsMenu.qml">Hics/Files/HicsMenu.qml</file>
+<file alias="MenuOption.qml">Hics/Files/MenuOption.qml</file>
+<file alias="MenuPlate.qml">Hics/Files/MenuPlate.qml</file>
 <file alias="HicsMenuItem.qml">Hics/Files/HicsMenuItem.qml</file>
 <file alias="TextPasteMenu.qml">Hics/Files/TextPasteMenu.qml</file>
 <file alias="TextPasteStatus.qml">Hics/Files/TextPasteStatus.qml</file>

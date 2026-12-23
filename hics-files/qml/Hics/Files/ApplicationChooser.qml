@@ -86,7 +86,7 @@ Dialog {
                     id: actions
                     Repeater {
                         model: handler.modelData.actions
-                        delegate: HicsMenuItem {
+                        delegate: MenuOption {
                             required property int index
                             required property string modelData
                             objectName: "desktopAction-" + index

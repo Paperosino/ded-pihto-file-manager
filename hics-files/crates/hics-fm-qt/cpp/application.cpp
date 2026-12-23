@@ -1,3 +1,6 @@
+#ifdef HICS_MODEL_TESTER
+#include "model_io_guard.h"
+#endif
 #include <unistd.h>
 #include "desktop_progress.h"
 #include <QFontDatabase>
@@ -744,6 +747,21 @@ bool projection_patch_contract() {
         const auto roles = cache.roleNames().keys();
         int reads = 0;
         // Non-dumpable processes hide string arguments from strace. Mark by invalid fd.
+#ifdef HICS_MODEL_TESTER
+        const auto mode = qgetenv("HICS_FM_MODEL_GUARD");
+        const bool guarded = !mode.isEmpty();
+        const bool inject = mode == "inject";
+        if (guarded) {
+            std::fprintf(stderr, "HICS_ROLE_GUARD_START\n");
+            std::fflush(stderr);
+            guardModelReads();
+            if (inject) {
+                char byte;
+                const auto result = ::read(-1, &byte, 1);
+                std::_Exit(result == -1 ? 89 : 90);
+            }
+        } else
+#endif
         if (::write(-32101, "", 0) != -1) return false;
         for (int i = 0; i < cache.rowCount(); ++i) {
             const auto idx = cache.index(i, 0);
@@ -754,6 +772,9 @@ bool projection_patch_contract() {
             if (!cache.data(idx, Qt::DisplayRole).isValid()) return false;
             ++reads;
         }
+#ifdef HICS_MODEL_TESTER
+        if (guarded) std::_Exit(reads == 100 ? 0 : 91);
+#endif
         if (::write(-32102, "", 0) != -1) return false;
         std::fprintf(stderr, "HICS_ROLE_END %d\n", reads);
     }

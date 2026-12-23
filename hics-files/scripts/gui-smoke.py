@@ -1003,6 +1003,14 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
             for old, new in zip(("file2.txt", "file10.txt"), order):
                 (home / old).rename(home / new)
         command = [str(args.binary.resolve()), "--smoke-test"]
+        if environment.get("HICS_FM_TEST_DATA_IO") == "1":
+            import signal
+            for mode, expected in (("read", 0), ("inject", -signal.SIGSYS)):
+                guarded = subprocess.run(command, env=dict(environment, HICS_FM_MODEL_GUARD=mode),
+                                         capture_output=True, timeout=20)
+                if guarded.returncode != expected or b"HICS_ROLE_GUARD_START" not in guarded.stderr:
+                    raise RuntimeError(f"model guard {mode}: {guarded.returncode} {guarded.stderr[-500:]}")
+            print("PASS model syscall guard with injected read")
         if environment.get("HICS_FM_TEST_HANDLERS")=="1" or environment.get("HICS_FM_TEST_HOVER")=="1":
             import handler_fixture
             handler_fixture.install(private,environment)

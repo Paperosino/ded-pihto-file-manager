@@ -50,6 +50,16 @@ def members(root):
     for name, defs in root["propertyDefs"].items():
         prop = defs[0]
         flags = [key[2:] for key in ("isReadonly","isRequired","isDefaultMember","isList") if prop[key]]
+        # Keep the declaration and expose the underlying public type when
+        # the readonly alias has an unambiguous explicitly typed target.
+        if prop["typeName"] == "alias" and prop["isReadonly"]:
+            code = root["bindings"][name][0]["value"]["code"].strip()
+            owner, _, field = code.partition(".")
+            targets = [node for node in objects(root) if node.get("idStr") == owner]
+            if len(targets) == 1 and field in targets[0]["propertyDefs"]:
+                target = targets[0]["propertyDefs"][field][0]
+                if target["typeName"] != "alias" and not target["isList"]:
+                    result.append(" ".join(["property", name, target["typeName"], *flags]))
         result.append(" ".join(["property", name, prop["typeName"], *flags]))
     for name, methods in root["methods"].items():
         for method in methods:
@@ -89,7 +99,7 @@ def inspect_object(key, obj, roots):
         props = {**base.get("propertyDefs", {}), **child["propertyDefs"]}
         required = {name for name, defs in props.items() if defs[0]["isRequired"]}
         # Menu's presentation delegate is driven by the action, not a row model.
-        if child["name"] == "HicsMenuItem" and obj["name"] == "MenuControl":
+        if child["name"] in ("HicsMenuItem", "MenuOption") and obj["name"] == "MenuControl":
             require(not re.search(r"\b(modelData|index|model)\b", str([i["value"].get("code","")
                     for b in child["bindings"].values() for i in b])), "menu relies on row context")
             continue
@@ -108,7 +118,7 @@ def snapshot():
     for key,parts in components.items():
         for obj in objects(parts):
             inspect_object(key, obj, roots)
-    return dict(version="1.1.0",types={name:members(o) for name,o in roots.items()})
+    return dict(version="1.2.0",types={name:members(o) for name,o in roots.items()})
 
 
 def mnemonic(text):

@@ -2058,7 +2058,7 @@ ApplicationWindow {
                                 title: qsTr("Selection scrolling")
                                 Repeater {
                                     model: [400, 800, 1200, 1600, 2000]
-                                    delegate: HicsMenuItem {
+                                    delegate: MenuOption {
                                         required property int modelData
                                         //: %1 is a pixel measurement. Keep the unit separate.
                                         text: qsTr("%1 px/s").arg(modelData)
@@ -2076,7 +2076,7 @@ ApplicationWindow {
                                 title: qsTr("Open folders on drag")
                                 Repeater {
                                     model: [600, 700, 800, 900]
-                                    delegate: HicsMenuItem {
+                                    delegate: MenuOption {
                                         required property int modelData
                                         //: %1 is a delay in milliseconds. Keep the unit separate.
                                         text: qsTr("%1 ms").arg(modelData)
@@ -2137,7 +2137,7 @@ ApplicationWindow {
                                     title: qsTr("Color scheme")
                                     Repeater {
                                         model: [qsTr("System"), qsTr("Light"), qsTr("Dark")]
-                                        delegate: HicsMenuItem {
+                                        delegate: MenuOption {
                                             required property int index
                                             required property string modelData
                                             objectName: "colorScheme" + index
@@ -2191,7 +2191,7 @@ ApplicationWindow {
                                     enabled: hicsPreferences.ready && !hicsPreferences.busy
                                     Repeater {
                                         model: [100, 125, 150, 175, 200]
-                                        delegate: HicsMenuItem {
+                                        delegate: MenuOption {
                                             required property int modelData
                                             objectName: "uiScale-" + modelData
                                             //: %1 is a percentage without the percent sign.

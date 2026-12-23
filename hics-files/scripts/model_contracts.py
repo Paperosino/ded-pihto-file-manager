@@ -31,6 +31,8 @@ def probe(binary, output):
         path=Path(temp)/"events"
         log=run("roles",dict(HICS_FM_SMOKE_HIDDEN="1", HICS_FM_TEST_DATA_IO="1"),
             ("strace","-qq","-ff","-s","72","-e","trace=%file,%desc,%network,io_uring_enter","-o",path))
+        require("PASS model syscall guard with injected read" in log,"missing model guard")
+        print("PASS model syscall guard with injected read")
         require("HICS_ROLE_END 100" in log,"role inventory changed")
         intervals=[]
         for trace in path.parent.glob("events.*"):

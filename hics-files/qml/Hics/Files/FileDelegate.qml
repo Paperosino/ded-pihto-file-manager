@@ -11,7 +11,7 @@ Rectangle {
         const revision = controller.filterRevision
         return controller.activeDirectoryModel?.highlightedName(text) ?? ""
     }
-    readonly property string renameAnchorUri: entryUri
+    readonly property alias renameAnchorUri: row.entryUri
     readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
     required property string entryUri
     readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
@@ -44,14 +44,18 @@ Rectangle {
     required property var modified
     width: controller.icons ? controller.cellWidth - 8 : controller.detailsContentWidth
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
-    radius: Theme.radiusSmall
-    color: isSelected ? Theme.primaryContainer : pointer.hovered ? Theme.surfaceContainer : "transparent"
-    // REQ-KBD-019/020: the focused row is marked without hovering, and the ring is 2 px so
-    // it survives a 200 % scale. `cursorRow` exists from the moment rows do (REQ-SEL-022),
-    // which `currentIndex` alone does not until the user navigates; using it here is what
-    // makes the indicator visible on a freshly opened folder.
-    border.width: controller.cursorRow === index && controller.activeFocus ? Theme.focusStrokeWidth : 0
-    border.color: Theme.focusRingColor
+    color: "transparent"
+    // Idle rows need no highlight geometry, palette dependencies or border.
+    Loader {
+        anchors.fill: parent
+        active: row.isSelected || pointer.hovered || row.Accessible.focused
+        sourceComponent: Rectangle {
+            radius: Theme.radiusSmall
+            color: row.isSelected ? Theme.primaryContainer : pointer.hovered ? Theme.surfaceContainer : "transparent"
+            border.width: row.Accessible.focused ? Theme.focusStrokeWidth : 0
+            border.color: Theme.focusRingColor
+        }
+    }
     SelectionMark { selected: row.isSelected; horizontal: row.controller.icons }
     Item {
         visible: !row.controller.icons
@@ -428,8 +432,7 @@ Rectangle {
     readonly property bool canHover: pointer.hovered && visible && !suspended &&
         !controller.newFolderEditing && !controller.externalModalOpen && !controller.contextMenuShowing &&
         !controller.switching && !dragEntry.active && !controller.activeDirectoryModel.busy
-    readonly property bool overTools: strip.status === Loader.Ready && pointer.point.position.x >= strip.x &&
-        pointer.point.position.x < strip.x + strip.width
+    readonly property alias overTools: pointer.insideTools
     function dismissHover() {
         suspended = true
         peek = false
@@ -455,6 +458,8 @@ Rectangle {
     }
     HoverHandler {
         id: pointer
+        readonly property bool insideTools: hovered && strip.status === Loader.Ready
+            && point.position.x >= strip.x && point.position.x < strip.x + strip.width
         onHoveredChanged: if (hovered) row.suspended = false
         property point previous: Qt.point(-1, -1)
         onPointChanged: {

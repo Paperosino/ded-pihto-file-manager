@@ -191,13 +191,17 @@ def main():
                           'readonly property alias reference: row.uri; '
                           'readonly property string copy: row.uri }')
         require(delegate_bindings({},parse(sample)[0])==['copy'],'alias versus expression')
+    from qml_inventory import inspect
+    for component in ('MenuOption', 'MenuPlate'):
+        require(inspect(Path('qml/Hics/Files') / (component + '.qml')) == (0, 0, 0, 0),
+                component + ': structural regression')
     rows={'sample':[str(i) for i in range(LIMIT)]}
     verify(rows,{})
     rows['sample'].append('overflow')
     rejects(verify,rows,{})
     require(reactive({'width':[{'value':{'code':'root.width'}}],
                       'enabled':[{'value':{'code':'true'}}]})==['width'],'binding classification')
-    sp.run([sys.executable,'-B','scripts/delegate_budget.py'],check=True)
+    sp.run([sys.executable,'-B','scripts/delegate_budget.py','--strict'],check=True)
     for ratio in ('1','1.5','2'):
         sp.run([sys.executable,'-B',__file__,ratio],check=True,timeout=35,
                env=dict(os.environ,QT_QPA_PLATFORM='offscreen',QT_QUICK_BACKEND='software',

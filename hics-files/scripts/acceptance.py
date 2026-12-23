@@ -67,7 +67,7 @@ def audit_script(stage,text):
     elif stage=="script:directory-bench":
         exact_lines(text,["PASS seven Criterion distributions"])
     elif stage=="script:model-contracts":
-        exact_lines(text,["PASS model data 100 reads without I/O","PASS no dataChanged after cancellation",
+        exact_lines(text,["PASS model syscall guard with injected read","PASS model data 100 reads without I/O","PASS no dataChanged after cancellation",
                           "PASS fatal Qt model tester"])
     elif stage=="script:quality-routes":
         exact_lines(text,["PASS "+key for key in ("ENG-094","ENG-095","ENG-101","ENG-182",
