@@ -54,6 +54,11 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:integration-policy":
+        exact_lines(text, ["PASS "+key for key in
+                          ("ENG-120", "ENG-123", "ENG-125", "ENG-128", "ENG-130",
+                           "ENG-131", "ENG-132", "ENG-142", "ENG-187", "SEC-124")])
+        require("Traceback" not in text, "integration policy exception")
     elif stage=="script:milestone-gate":
         exact_lines(text, ["PASS "+key for key in
                           ("PLAN-001", "PLAN-002", "PLAN-004", "PLAN-005", "PLAN-007",
@@ -862,6 +867,7 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:integration-policy":PY+["scripts/test-integration-policy.py"],
         "script:milestone-gate":PY+["scripts/test-milestone-gate.py","--output",out/"milestones"],
         "script:task-gate":PY+["scripts/test-task-gate.py"],
         "script:release-policy":PY+["qa/release/acceptance.py"],

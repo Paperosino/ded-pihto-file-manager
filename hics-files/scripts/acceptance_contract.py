@@ -512,6 +512,11 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-140", "REQ-ENG-141", "REQ-ENG-183", "REQ-ENG-184", "REQ-ENG-185",
                "REQ-ENG-192", "REQ-ENG-193", "REQ-ENG-194", "REQ-ENG-195", "REQ-TEST-160"}:
         names.add("script:task-gate")
+    if key in {"REQ-ENG-120", "REQ-ENG-123", "REQ-ENG-125", "REQ-ENG-128", "REQ-ENG-130",
+               "REQ-ENG-131", "REQ-ENG-132", "REQ-ENG-142", "REQ-ENG-187", "REQ-SEC-124"}:
+        names.add("script:integration-policy")
+        if key in {"REQ-ENG-120", "REQ-ENG-187"}:
+            names.add("script:release-policy")
     if key in {"REQ-PLAN-001", "REQ-PLAN-002", "REQ-PLAN-004", "REQ-PLAN-005", "REQ-PLAN-007",
                "REQ-RISK-001", "REQ-RISK-002", "REQ-RISK-003", "REQ-RISK-005", "REQ-TEST-164"}:
         names.update({"script:milestone-gate", "script:task-gate"})

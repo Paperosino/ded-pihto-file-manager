@@ -192,6 +192,9 @@ if __name__=="__main__":
             _,new,ref,old = line.split()
             try:
                 protect(ref,old,new)
+                if ref == "refs/heads/main" and old.strip("0") and old != new:
+                    from integration_policy import linear
+                    linear(old,new)
                 if ref.startswith("refs/heads/release/") and new.strip("0"):
                     series = ref.removeprefix("refs/heads/release/")
                     require(re.fullmatch(rf"{NUM}\.{NUM}", series), "invalid release series")

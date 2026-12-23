@@ -36,3 +36,8 @@ flame-after: https://...
 <!-- Вставьте заполненный блок hics-task из hics-files/docs/implementation/TASK_GATE.md.
 Укажите номер открытой задачи, решение по поставке, оценку риска и доказательства.
 Для закрытия этапа нужна метка stage-close и секция stage. -->
+
+<!-- Для каждого коммита заполните scope_by_commit. Для изменения поведения
+приложите regression и обе ссылки, для каждой новой зависимости dependency_review.
+После правок заново запросите одобрения. Формат и команда получения HICS-Review
+описаны в hics-files/docs/implementation/INTEGRATION_POLICY.md. -->

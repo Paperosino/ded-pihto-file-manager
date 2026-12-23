@@ -1,0 +1,27 @@
+name: HICS Files independent review
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, review_requested, review_request_removed]
+    paths:
+      - 'hics-files/**'
+      - '.github/workflows/files-integration.yml'
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+      - name: Validate reviews with trusted base code only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HICS_UNSAFE_REVIEWERS: ${{ vars.HICS_UNSAFE_REVIEWERS }}
+        run: python3 -B hics-files/scripts/integration_policy.py
