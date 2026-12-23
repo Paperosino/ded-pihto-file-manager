@@ -115,8 +115,11 @@ mod tests {
         let last = temp.path().join("second");
         std::fs::rename(&last, temp.path().join("retained"))?;
         std::fs::write(&last, b"new")?;
-        assert!(pin_selection(sources, target, &mut context).await.is_err());
-        assert!(context.portal_sources.is_none());
+        assert!(
+            pin_selection(sources, target, &mut context).await.is_err(),
+            "replaced document was accepted"
+        );
+        assert!(context.portal_sources.is_none(), "partial grant set escaped on failure");
         assert_eq!(std::fs::read(last)?, b"new");
         Ok(())
     }

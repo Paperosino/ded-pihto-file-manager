@@ -161,15 +161,27 @@ mod tests {
             });
         }
         let valid = encode(&items[..32])?;
-        assert!(decode(&valid).is_err());
+        assert!(decode(&valid).is_err(), "external transfer accepted a document path");
         assert_eq!(decode_selection(&valid, true)?, items[..32]);
-        assert!(decode_selection(&encode(&items)?, true).is_err());
+        assert!(
+            decode_selection(&encode(&items)?, true).is_err(),
+            "accepted more than 32 portal documents"
+        );
         let mut pair = vec![items[0].clone(), items[0].clone()];
-        assert!(decode_selection(&encode(&pair)?, true).is_err());
+        assert!(
+            decode_selection(&encode(&pair)?, true).is_err(),
+            "accepted duplicate portal documents"
+        );
         pair[1].uri = Uri::parse("file:///ordinary").map_err(|e| e.to_string())?;
-        assert!(decode_selection(&encode(&pair)?, true).is_err());
+        assert!(
+            decode_selection(&encode(&pair)?, true).is_err(),
+            "mixed local and document sources"
+        );
         items[0].expected = None;
-        assert!(decode_selection(&encode(&items[..1])?, true).is_err());
+        assert!(
+            decode_selection(&encode(&items[..1])?, true).is_err(),
+            "accepted document without an observed identity"
+        );
         Ok(())
     }
     #[test]
