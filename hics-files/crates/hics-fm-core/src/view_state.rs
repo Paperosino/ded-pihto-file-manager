@@ -577,14 +577,20 @@ mod tests {
             ..ViewState::default()
         };
         let parent = key("/home/group");
-        assert!(store.remember_if_changed(&parent, &view));
+        assert!(store.remember_if_changed(&parent, &view), "folding must dirty the parent view");
         assert_eq!(store.resolve(&parent).collapsed_groups, view.collapsed_groups);
         let child = store.resolve(&key("/home/group/child"));
         assert_eq!(child.group_field, 2);
-        assert!(child.collapsed_groups.is_empty());
+        assert!(child.collapsed_groups.is_empty(), "descendants must not inherit hidden groups");
         view.collapsed_groups.clear();
-        assert!(store.remember_if_changed(&parent, &view));
-        assert!(store.resolve(&parent).collapsed_groups.is_empty());
+        assert!(
+            store.remember_if_changed(&parent, &view),
+            "expanding the last group must dirty the view"
+        );
+        assert!(
+            store.resolve(&parent).collapsed_groups.is_empty(),
+            "expanded groups must stay visible on reopen"
+        );
     }
     #[test]
     fn a_new_folder_inherits_its_nearest_ancestor() {

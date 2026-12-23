@@ -190,7 +190,10 @@ fn metadata_group_criteria_round_trip() -> io::Result<()> {
         rows[0].1.collapsed_groups = vec!["tag:work".into(), "mime:image/png".into()];
         assert_eq!(parse(&encode(&rows)?)?[0].1.collapsed_groups, rows[0].1.collapsed_groups);
         rows[0].1.collapsed_groups = vec!["x".into(); 257];
-        assert!(parse(&encode(&rows)?)?[0].1.collapsed_groups.is_empty());
+        assert!(
+            parse(&encode(&rows)?)?[0].1.collapsed_groups.is_empty(),
+            "over-budget group keys must be discarded"
+        );
         assert_eq!(parse(&encode(&rows)?)?[0].1.group_field, group);
     }
     Ok(())
