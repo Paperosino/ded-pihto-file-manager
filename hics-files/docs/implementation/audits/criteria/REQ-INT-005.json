@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-INT-005",
   "spec": "| REQ-INT-005 | `org.freedesktop.portal.Trash` MUST использоваться, если прямая запись в `~/.local/share/Trash` недоступна. | SHOULD |",
-  "build": "c809d54d4e0872205e212e0a4a52a39cd65e0593",
+  "build": "53159b380e74ebc426d4766483c67124269171d6",
   "review": "Самопроверка §32. Реальная корзина сервиса и отдельная имитация неблагоприятных ответов. Проверены оригинал, новая запись, журнал и отказы.",
   "criteria": [
     {
@@ -41,6 +41,32 @@
       "probes": [
         "script:portal-trash",
         "script:drop-routing",
+        "gui:TRASH"
+      ]
+    },
+    {
+      "condition": "Прерывание ожидания ответа",
+      "route": "Delete → получение fd сервисом → кнопка отмены",
+      "expected": "Нет повтора или обещания отката",
+      "observed": "Прерывание в пределах секунды, перечитывание обеих развязок, второй файл остался на месте. Таймаут без отмены отличим в журнале.",
+      "check": "script:portal-trash",
+      "verdict": "PASS",
+      "probes": [
+        "script:portal-trash",
+        "script:flatpak",
+        "gui:TRASH"
+      ]
+    },
+    {
+      "condition": "Корзина в изолированном пакете",
+      "route": "Flatpak → Delete → TrashFile",
+      "expected": "Сохранить оригинал в корзине службы",
+      "observed": "Проверены inode, данные, исходный путь, разные состояния пустой папки и скрытого файла.",
+      "check": "script:flatpak",
+      "verdict": "PASS",
+      "probes": [
+        "script:portal-trash",
+        "script:flatpak",
         "gui:TRASH"
       ]
     }

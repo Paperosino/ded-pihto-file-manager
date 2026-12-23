@@ -7284,7 +7284,10 @@
         "qa/portal/trash.cpp",
         "script:portal-trash",
         "script:drop-routing",
-        "gui:TRASH"
+        "gui:TRASH",
+        "script:flatpak",
+        "qa/portal/package-test.sh",
+        "qa/portal/flatpak.py"
       ]
     },
     {

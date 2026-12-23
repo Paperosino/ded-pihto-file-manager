@@ -1,14 +1,14 @@
 {
   "id": "REQ-INT-005",
   "schema": 2,
-  "sources": "ca4fef051167d02fd9c37b08544a377f0c03771464be5e373738f2d3a3ca0d59",
-  "requirement": "3f9ae23b6c6b11532124081ce6ac18db3a89150a4e5de11f6b98ed4875b0a891",
-  "matrix": "9ced0d4bea164503d2990d3c9275e9ea20436e717b25f53ea1c3956fefab35b6",
+  "sources": "07a716cbb2d972193d8eacde33b1ad7f22ff3de15fd327adbc5d992019e48b2d",
+  "requirement": "6439b2852552017046a57985a1a012ede00538a01a74bae06c3e9c371c95f3d6",
+  "matrix": "a514161729a311b0ea82e31c11f0496e4f902db78d71ba88d65d7fc0be770ca0",
   "spec": "1a7740222fb19853764ed2688b8f07aacee6bde4ce59c1066e0e818c3edfbb8f",
   "status": "PASS",
   "mode": "development",
-  "base": "91dc0cb84c190f1627842213966eeaa6d38eaa47",
-  "binary": "e2c49970587cbe03c21f0c01d04fb511b9b842741e9224f5e4aff2e124246f4c",
+  "base": "71a37e0d5ee6a52b760afcf67a8549d751d6f5eb",
+  "binary": "9e6970f95a1722407ba778846ae17aa09528109fba70ba4e185dbe415b1da116",
   "cli": "f184640e9a115dfe6cca26dd0055dc80736720cbba5206ee7e2faa214ff59c7b",
   "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
   "steps": {
@@ -21,79 +21,84 @@
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "97db55693457e007804971dcfb78f87a50192075b51f7f8d8a5dd6dd389505cb",
+      "cacheKey": "c6a9496d1837516180a1e7c38cea0e8b9cc764f2816685154e95e9347949f614",
       "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "449c585c148e3d652663ad5008ccf8e922bd0de5285787367b0510b165b6d968",
-      "cacheKey": "5fc2308c5b3b67667499a860b0cc6d0ddca4881b36ea661906b035e42bef23de",
+      "log": "c0bcbb1e5111471ae99ee4475b413efd5f0ebff06517a913f83c0e43b7856110",
+      "cacheKey": "cbca1d4f99803b93a29b7daec3c46cc6fd64023e9ada20b63d2b1db83ddc5ba7",
       "reused": true
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "66cabfb1e3fccde6ad70ef737656f0eba31daf2be6c474472948777c95ffb4db",
-      "cacheKey": "70ba0a2c76a057a7196312377423786c959c6dca2497db4124e4956050981d6b",
-      "reused": false
+      "log": "3f1208f32c61a58cc461f05e1162a49e1536905a2160f4b9e75c1d090cefe65d",
+      "cacheKey": "0601fd0f00b0451cf56c1fbae62fa66d6e3e3a9869ef412600ad6187e23087e2",
+      "reused": true
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "6d1ab14537f589700ca67917a5584116c2fc5038cc0aabf75bc03f3f5b867e0d",
-      "cacheKey": "73edc134141784387047f538a2c3b9d02dbab367cac3ddf80e9bdcd48de5c4ed",
-      "reused": false
+      "log": "fd2d11c6d2f1e5b102e556ef4d6ea1917f4f5de2ac76896bb4021f6f4c370b33",
+      "cacheKey": "9c97345b9fdfef73c0ba8d12e4510eaf24f03be618520321e64df9a362b9e124",
+      "reused": true
     },
     "script:drop-routing": {
       "exit": 0,
       "status": "PASS",
       "log": "b74aa287e0240c7a8c9d50519f1f0c84283616392bf25ff31f22deedfb6465fa"
     },
+    "script:flatpak": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fa962a853b723e4bcaadaf02c6f924ad4273ce8129cc7a7364dd1ee92d3d1b90"
+    },
     "script:portal-trash": {
       "exit": 0,
       "status": "PASS",
-      "log": "104c7dfe4860bf2699f3f01d300c52122b5b684da1109f90aefda0ced330ae7f"
+      "log": "6e6f076d238600244245623e979741887d1609e3c4870791d2d2dee28fd69af8"
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
       "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
-      "cacheKey": "850e7e14236ad643c201ffda382b79778dd282b07dcc39fb8c5806ae1ea39a34",
+      "cacheKey": "04db7fd612fc9d12ad7d7fe5bda1456caa7ff92a8f98308bb546a3a8eca465f5",
       "reused": true
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "bb51cd0560f4620ed4658ab515fd34433e604921f066318edb2d39d4146f21d3",
+      "cacheKey": "39970412875e9c018c1328311d8701290aedfb0a45d4f5c72ef6a9cbf2fd820e",
       "reused": true
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
-      "cacheKey": "4119ea06c4395d900457283e6bd37572ac0da672159067a3c2a395edacea117a",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "4514db253d6798b05cf2c5d5c7450f926f3d8c08f5d3b125a6c82de96ab62ded",
       "reused": true
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
       "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
-      "cacheKey": "a8558dc829e7acb978cd53619c9464036903e1938f998ac0551f760020e9eecc",
+      "cacheKey": "757eb0eb2a61fe589fe0eaef90b58fc94cd36d3731309c9ddbcc0f91a6cf900f",
       "reused": true
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
       "log": "2a1569ef65bab85b3c1334f59bfe9d3cd67dcecc126428ccf440ca6d35b54b3a",
-      "cacheKey": "b94a716cbda20916eb1faaa12306edf892e296a2d224f5757b0aab6239fc6237",
-      "reused": true
+      "cacheKey": "73e23f23a5c88ab9298656fbd10db1b3880b97c119b95360df1aa78c36941a93",
+      "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "4d82b9f6adb8db184c8b6d15eefe7c41a51c0edd868f504896955bae1c6ba8e0"
+      "log": "47dc33b20d387b5434e473cda485b1f68ffc1e74071b044a96d49210a66961eb"
     },
     "audit": {
       "exit": 0,
@@ -108,19 +113,19 @@
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "4d7804af12ee5dd1bdaaaee0c630dfaf7094397a867ce51313dd2226adf1bf59"
+      "log": "99f4e32dee48997007305f1be1700f59af41b05a2df1152f0afe50a7a6eb73c1"
     }
   },
   "frames": {
     "TRASH": {
-      "path": "TRASH/frames/1222958-24.png",
-      "png": "ea8cdc1a00d0b7897e1d9c5ab951dd0b5811762df2bcd010399f7d918422a25f",
-      "observation": "Подтверждение очистки над затемнённой корзиной, предупреждение и кнопки внутри поверхности. Удаление выделено красным."
+      "path": "TRASH/frames/1277539-24.png",
+      "png": "c29c2ecf910058e13b185c3cb024512b0149c78de0f6148144c3ef9d72f38aad",
+      "observation": "Подтверждение очистки расположено внутри окна корзины. Предупреждение видно целиком, кнопки отмены и очистки разделены."
     },
     "VIEWS": {
-      "path": "VIEWS/frames/1223059-6.png",
-      "png": "d5efc1198088413a54cc5997a3c2ed08523813ba3a882c2193c5674b2abeae3a",
-      "observation": "В сетке видны три объекта, средний выделен. Имя и тип не выходят за фокусную рамку."
+      "path": "VIEWS/frames/1277642-6.png",
+      "png": "5772a816c2c0231c2c0387a2d953fb3b0c524c4b9a84e32a83ec96856c92cb97",
+      "observation": "В сетке выделен file2.txt. Имя и тип внутри рамки, соседние значки и сообщение о размере не перекрыты."
     }
   }
 }
