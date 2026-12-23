@@ -1301,6 +1301,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>External documents can only be copied.</source>
+            <translation>Внешние документы можно только копировать.</translation>
+        </message>
+        <message>
             <source>Choose external folder…</source>
             <translation>Выбрать внешнюю папку…</translation>
         </message>
@@ -6387,6 +6391,10 @@ Details: %2</source>
     </context>
     <context>
         <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>The clipboard document transfer key is invalid.</source>
+            <translation>Ключ передачи документов в буфере обмена недействителен.</translation>
+        </message>
         <message>
             <source>External file paste requires a runtime with native clipboard support.</source>
             <translation>Вставка файлов из других приложений требует поддержки системного буфера обмена.</translation>

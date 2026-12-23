@@ -139,3 +139,6 @@ if documents:
         raise RuntimeError('missing revocation or original modified')
     documents.remove_exports()
     print('PASS Documents sandbox denied reopen after revoke')
+    if not (base/'properties.png').is_file():
+        raise RuntimeError('missing document properties frame')
+    print('PASS Documents visible file properties')

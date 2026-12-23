@@ -20,10 +20,12 @@
 namespace hics {
 namespace {
 constexpr size_t byteLimit = 4 * 1024 * 1024;
+constexpr auto transferMime = "application/vnd.portal.filetransfer";
 constexpr const char* formats[] = {"text/uri-list", "x-special/gnome-copied-files", "application/x-kde-cutselection", "text/plain"};
 struct ReadJob {
     std::array<int, 4> fds;
-    explicit ReadJob(std::array<int, 4> descriptors) : fds(descriptors) {}
+    bool portal;
+    ReadJob(std::array<int, 4> descriptors, bool transfer) : fds(descriptors), portal(transfer) {}
     ReadJob(const ReadJob&) = delete;
     ~ReadJob() { for (int fd : fds) if (fd >= 0) ::close(fd); }
 };
@@ -46,6 +48,10 @@ ClipboardReadResult decodeParts(const std::array<QByteArray,4>& parts, uint8_t p
 ClipboardReadResult receive(ReadJob& job, const std::atomic_bool& cancel, std::chrono::steady_clock::time_point deadline) {
     ClipboardReadResult result;
     auto fail = [&](const char* message) { result.error = QString::fromUtf8(message);return result; };
+    auto invalidTransfer = [&] {
+        result.error = WaylandClipboardReader::tr("The clipboard document transfer key is invalid.");
+        return result;
+    };
     std::array<QByteArray,4> parts;
     uint8_t present = 0;
     std::array<pollfd, 4> polling{};
@@ -84,12 +90,21 @@ ClipboardReadResult receive(ReadJob& job, const std::atomic_bool& cancel, std::c
             if (!count) {
                 ::close(job.fds[i]);job.fds[i] = -1;item.fd = -1;--remaining;continue;
             }
+            if (job.portal && static_cast<size_t>(count) > 256 - total)
+                return invalidTransfer();
             if (static_cast<size_t>(count) > byteLimit - total) return fail("Clipboard data exceeds the 4 MiB limit.");
             total += static_cast<size_t>(count);
             parts[i].append(reinterpret_cast<const char*>(bytes.data()),static_cast<qsizetype>(count));
         }
     }
     if (cancel.load()) return fail("Clipboard read cancelled.");
+    if (job.portal) {
+        if (present != 1 || parts[0].isEmpty()) return invalidTransfer();
+        for (const auto c : parts[0])
+            if (c < '!' || c > '~') return invalidTransfer();
+        result.transferKey = QString::fromLatin1(parts[0]);
+        return result;
+    }
     return decodeParts(parts, present);
 }
 }
@@ -104,14 +119,15 @@ ClipboardPipeReader::ClipboardPipeReader(QObject* parent) : QObject(parent) {
         m_cancel.reset();
         if (token->load()) emit failed(tr("Clipboard reading was cancelled because the data or destination changed."));
         else if (!result.error.isEmpty()) emit failed(result.error);
+        else if (!result.transferKey.isEmpty()) emit portalReady(result.transferKey);
         else emit ready(result.uris, result.cut);
     });
 }
 ClipboardPipeReader::~ClipboardPipeReader() { cancel(); }
 void ClipboardPipeReader::cancel() { if (m_cancel) m_cancel->store(true); }
-std::shared_ptr<const std::atomic_bool> ClipboardPipeReader::start(std::array<int, 4> descriptors, int timeoutMs) {
+std::shared_ptr<const std::atomic_bool> ClipboardPipeReader::start(std::array<int, 4> descriptors, int timeoutMs, bool portal) {
     Q_ASSERT(QThread::currentThread() == thread());
-    auto job = std::make_shared<ReadJob>(descriptors);
+    auto job = std::make_shared<ReadJob>(descriptors, portal);
     if (m_busy || timeoutMs < 1 || timeoutMs > 5000) return {};
     cancel();
     m_cancel = std::make_shared<std::atomic_bool>(false);
@@ -158,6 +174,7 @@ WaylandClipboardReader::WaylandClipboardReader(QObject* parent) : QObject(parent
         if (remaining <= 0) { finish({},false,tr("The clipboard source timed out."));return; }
         receiveOffer(static_cast<int>(remaining));
     });
+    connect(&m_reader,&ClipboardPipeReader::portalReady,this,[this](const QString& key) { finish({},false,{},key); });
     connect(&m_reader,&ClipboardPipeReader::ready,this,[this](const QStringList& uris,bool cut) { finish(uris,cut,{}); });
     connect(&m_reader,&ClipboardPipeReader::failed,this,[this](const QString& error) { finish({},false,error); });
     connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, [this] { cancel();m_state->updateSeat(); });
@@ -196,7 +213,7 @@ void WaylandClipboardReader::checkCopy() {
 bool WaylandClipboardReader::offersFiles() const {
     // Inspect advertised types only. Payload reads remain asynchronous and user initiated.
     const auto* mime = QGuiApplication::clipboard()->mimeData();
-    return mime && (mime->hasFormat("text/uri-list") || mime->hasFormat("x-special/gnome-copied-files"));
+    return mime && (mime->hasFormat(transferMime) || mime->hasFormat("text/uri-list") || mime->hasFormat("x-special/gnome-copied-files"));
 }
 void WaylandClipboardReader::clipboardChanged() {
     emit offersFilesChanged();
@@ -204,7 +221,7 @@ void WaylandClipboardReader::clipboardChanged() {
     // The barrier exists to collect these updates. Once capture starts, any change cancels it.
     if (!m_waitingCopy && !m_barrier.busy()) cancel();
 }
-void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QString& error) {
+void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QString& error, const QString& key) {
     if (!m_request) return;
     const auto token = m_request;
     if ((!m_foreignMime.isNull() && QGuiApplication::clipboard()->mimeData() != m_foreignMime.data())
@@ -231,7 +248,8 @@ void WaylandClipboardReader::finish(const QStringList& uris, bool cut, const QSt
             emit readReceiptChanged();
             if (!guard || m_readEpoch != token) return;
         }
-        emit ready(uris,cut);
+        if (!key.isEmpty()) emit portalReady(key);
+        else emit ready(uris,cut);
     }
 }
 bool WaylandClipboardReader::consumeCutReceipt(const QString& receipt) {
@@ -304,14 +322,15 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
     // Metadata only. No QMimeData::data()/retrieveData in the GUI thread.
     const auto types = m_foreignMime->formats();
     // Never downgrade a portal token to a parallel path/text representation.
-    if (types.contains(QStringLiteral("application/vnd.portal.filetransfer")) ||
-        types.contains(QStringLiteral("application/vnd.portal.files"))) {
+    const bool portal = types.contains(QString::fromLatin1(transferMime));
+    if (!portal && types.contains(QStringLiteral("application/vnd.portal.files"))) {
         finish({},false,tr("Document portal transfer is unavailable."));return;
     }
     std::array<int, 4> readFds{-1,-1,-1,-1}, writeFds{-1,-1,-1,-1};
     const bool structured = types.contains(QString::fromLatin1(formats[0])) || types.contains(QString::fromLatin1(formats[1]));
     for (size_t i = 0; i < readFds.size(); ++i) {
-        const auto type = i == 3 && types.contains(QStringLiteral("text/plain;charset=utf-8")) ? QStringLiteral("text/plain;charset=utf-8") : QString::fromLatin1(formats[i]);
+        if (portal && i != 0) continue;
+        const auto type = portal ? QString::fromLatin1(transferMime) : i == 3 && types.contains(QStringLiteral("text/plain;charset=utf-8")) ? QStringLiteral("text/plain;charset=utf-8") : QString::fromLatin1(formats[i]);
         if ((i == 3 && structured) || !types.contains(type)) continue;
         int fds[2];
         if (::pipe2(fds, O_CLOEXEC) < 0) {
@@ -323,7 +342,7 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
     }
     // Start draining before any source can write, including Qt's own synchronous sender.
     QPointer<WaylandClipboardReader> guard(this);
-    const auto token = m_reader.start(readFds,timeoutMs);
+    const auto token = m_reader.start(readFds,timeoutMs,portal);
     if (!guard || !token) {
         for (int fd : writeFds) if (fd >= 0) ::close(fd);
         if (guard) finish({},false,tr("Could not start reading the clipboard."));
@@ -335,7 +354,7 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
     }
     for (size_t i = 0; i < writeFds.size(); ++i) {
         if (writeFds[i] < 0) continue;
-        const auto* type = i == 3 && types.contains(QStringLiteral("text/plain;charset=utf-8")) ? "text/plain;charset=utf-8" : formats[i];
+        const auto* type = portal ? transferMime : i == 3 && types.contains(QStringLiteral("text/plain;charset=utf-8")) ? "text/plain;charset=utf-8" : formats[i];
         const bool accepted = receive(m_foreignMime.data(), type, writeFds[i]);
         ::close(writeFds[i]);writeFds[i] = -1;
         if (!accepted) {

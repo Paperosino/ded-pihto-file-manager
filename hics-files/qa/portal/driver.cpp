@@ -41,6 +41,27 @@ static void drive() {
             if (qEnvironmentVariable("PORTAL_MODE") == "documents" &&
                 QFile::exists(root+"/selected/a b.txt")) { QCoreApplication::exit(24); return; }
             auto error = activation->property("portalError").toString();
+            if (step == 16) {
+                auto dialog = w->findChild<QObject*>("propertiesDialog");
+                auto name = w->findChild<QQuickItem*>("propertiesDisplayName");
+                auto size = w->findChild<QQuickItem*>("propertiesSizeField");
+                if (!dialog || !dialog->property("visible").toBool() ||
+                    !name || !name->isVisible() || !size || !size->isVisible()) return;
+                if (name->property("text").toString() != "a b.txt" ||
+                    size->property("value").toString().simplified().section(' ',0,0) != "12") return;
+                if (!w->grabWindow().save(root+"/properties.png")) { QCoreApplication::exit(27); return; }
+                QTest::keyClick(w,Qt::Key_Escape);
+                step = 17;
+                return;
+            }
+            if (step == 17) {
+                auto dialog = w->findChild<QObject*>("propertiesDialog");
+                if (dialog && dialog->property("visible").toBool()) return;
+                QFile request(root+"/revoke");
+                if (!request.open(QIODevice::WriteOnly)) { QCoreApplication::exit(28); return; }
+                step = 15;
+                return;
+            }
             if (step == 15) {
                 if (!QFile::exists(root+"/revoked")) return;
                 QFile selected(qEnvironmentVariable("GRANTED_FILE"));
@@ -74,10 +95,13 @@ static void drive() {
                 }
                 if (qEnvironmentVariable("PORTAL_MODE") == "documents") {
                     QFile nested(qEnvironmentVariable("GRANTED_FOLDER")+"/a b.txt");
-                    QFile request(root+"/revoke");
-                    if (!nested.open(QIODevice::ReadOnly) || nested.readAll()!="portal proof" ||
-                        !request.open(QIODevice::WriteOnly)) { QCoreApplication::exit(25); return; }
-                    ++step;
+                    if (!nested.open(QIODevice::ReadOnly) || nested.readAll()!="portal proof") {
+                        QCoreApplication::exit(25); return;
+                    }
+                    view->forceActiveFocus();
+                    QTest::keyClick(w,Qt::Key_A,Qt::ControlModifier);
+                    QTest::keyClick(w,Qt::Key_Return,Qt::AltModifier);
+                    step = 16;
                     return;
                 }
                 QCoreApplication::exit(); return;

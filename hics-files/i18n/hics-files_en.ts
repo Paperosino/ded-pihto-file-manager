@@ -1288,6 +1288,10 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>External documents can only be copied.</source>
+            <translation>External documents can only be copied.</translation>
+        </message>
+        <message>
             <source>Choose external folder…</source>
             <translation>Choose external folder…</translation>
         </message>
@@ -6345,6 +6349,10 @@ Details: %2</translation>
     </context>
     <context>
         <name>hics::WaylandClipboardReader</name>
+        <message>
+            <source>The clipboard document transfer key is invalid.</source>
+            <translation>The clipboard document transfer key is invalid.</translation>
+        </message>
         <message>
             <source>External file paste requires a runtime with native clipboard support.</source>
             <translation>External file paste requires a runtime with native clipboard support.</translation>

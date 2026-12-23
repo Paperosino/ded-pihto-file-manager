@@ -1118,6 +1118,25 @@ ApplicationWindow {
     }
     Connections {
         target: fileClipboardReader
+        function onPortalReady(key) {
+            if (!window.pasteView) return
+            if (window.pasteView.activeLocation !== window.pasteLocation ||
+                window.pasteView !== window.activeFileView || window.anyModalOpen) {
+                window.cancelPasteRead()
+                return
+            }
+            if (window.pasteMode && window.pasteMode !== "copy") {
+                window.cancelPasteRead()
+                trashErrorBanner.show(qsTr("External documents can only be copied."))
+                return
+            }
+            const capture = pasteJob.takePortalTarget()
+            window.pasteCutReceipt = ""
+            window.pasteView = null
+            const target = capture ? JSON.parse(capture)[0].uri : ""
+            if (!target || !copyDialog.startPortal(key, target, capture))
+                trashErrorBanner.show(qsTr("The destination is unavailable."))
+        }
         function onReady(uris, cut) {
             if (!window.pasteView) return
             if (window.pasteView.activeLocation !== window.pasteLocation) { window.cancelPasteRead(); return }

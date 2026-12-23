@@ -259,6 +259,10 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:portal-paste":
+        exact_lines(text,["PASS native portal paste "+case for case in (
+            "keyboard","button","copy","folder","move","link","legacy","stock","empty","oversize","nul","space")])
+        require("hics-fm-qml:" not in text and "Traceback" not in text,"portal paste diagnostics")
     elif stage=="script:file-transfer":
         exact_lines(text,["PASS FileTransfer copy","PASS FileTransfer replay",
                           "PASS FileTransfer collision","PASS FileTransfer undo",
@@ -266,7 +270,7 @@ def audit_script(stage,text):
     elif stage=="script:chooser":
         exact_lines(text,["PASS chooser profile native","PASS chooser profile isolated",
                           "PASS chooser profile documents","PASS Documents real file directory read grant and revoke",
-                          "PASS Documents sandbox denied reopen after revoke"])
+                          "PASS Documents visible file properties","PASS Documents sandbox denied reopen after revoke"])
         for marker in ("PASS chooser empty menu cancel remote multiple nul", "PASS chooser document descriptor and folder navigation"):
             require(text.splitlines().count(marker)==3,"missing chooser exercise")
     elif stage=="script:open-portal":
@@ -832,6 +836,7 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:portal-paste":["bash","qa/file-transfer/paste.sh",str(binary),str(out/"portal-paste")],
         "script:file-transfer":["bash","qa/file-transfer/run.sh",str(binary),str(out/"file-transfer")],
         "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
         "script:open-portal":["bash","scripts/test-portal.sh"],

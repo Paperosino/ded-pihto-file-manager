@@ -42,6 +42,9 @@ mod qobject {
         #[qinvokable]
         fn begin(self: Pin<&mut PasteJob>, target: &QString);
         #[qinvokable]
+        #[cxx_name = "takePortalTarget"]
+        fn take_portal_target(self: Pin<&mut PasteJob>) -> QString;
+        #[qinvokable]
         fn accept(self: Pin<&mut PasteJob>, uris: &QString, cut: bool);
         #[qinvokable]
         #[cxx_name = "resolveMove"]
@@ -384,6 +387,15 @@ impl qobject::PasteJob {
                 }
             });
         });
+    }
+    pub fn take_portal_target(mut self: Pin<&mut Self>) -> QString {
+        if *self.busy() || !*self.prepared() || self.rust().cancellation.is_cancelled() {
+            return QString::default();
+        }
+        let target = self.as_mut().rust_mut().target.take();
+        self.as_mut().set_prepared(false);
+        let Some(target) = target else { return QString::default() };
+        QString::from(&copy_sources::encode(&[target]).unwrap_or_default())
     }
     pub fn accept(self: Pin<&mut Self>, uris: &QString, cut: bool) {
         self.accept_inner(uris, cut, false);

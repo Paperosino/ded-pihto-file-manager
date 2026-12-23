@@ -16,7 +16,7 @@ struct wl_callback;
 
 namespace hics {
 struct ClipboardIntent;
-struct ClipboardReadResult { QStringList uris; bool cut = false; QString error; };
+struct ClipboardReadResult { QStringList uris; bool cut = false; QString error; QString transferKey; };
 // Owns at most four pipe read ends. Workers never access Qt objects or foreign QMimeData.
 class ClipboardPipeReader final : public QObject {
     Q_OBJECT
@@ -25,7 +25,7 @@ public:
     ~ClipboardPipeReader() override;
     bool busy() const { return m_busy; }
     // Always consumes all supplied FDs, including on refusal. Order: URI, GNOME, KDE, text.
-    std::shared_ptr<const std::atomic_bool> start(std::array<int, 4> descriptors, int timeoutMs = 5000);
+    std::shared_ptr<const std::atomic_bool> start(std::array<int, 4> descriptors, int timeoutMs = 5000, bool portal = false);
     bool isCurrent(const std::shared_ptr<const std::atomic_bool>& token) const {
         return m_busy && token && token == m_cancel && !token->load();
     }
@@ -34,6 +34,7 @@ public:
 signals:
     void busyChanged();
     void ready(const QStringList& uris, bool cut);
+    void portalReady(const QString& key);
     void failed(const QString& error);
 private:
     QFutureWatcher<ClipboardReadResult> m_worker;
@@ -61,6 +62,7 @@ signals:
     void offersFilesChanged();
     void readReceiptChanged();
     void ready(const QStringList& uris, bool cut);
+    void portalReady(const QString& key);
     void failed(const QString& error);
 private:
     QString m_lastReadReceipt;
@@ -84,7 +86,7 @@ private:
     void checkCopy();
     void startBarrier();
     void receiveOffer(int timeoutMs);
-    void finish(const QStringList& uris, bool cut, const QString& error);
+    void finish(const QStringList& uris, bool cut, const QString& error, const QString& key = {});
     void clipboardChanged();
 };
 }
