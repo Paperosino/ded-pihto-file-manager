@@ -2,7 +2,7 @@
  "version": 1,
  "id": "REQ-OPS-041",
  "spec": "| REQ-OPS-041 | Перемещение между ФС MUST выполняться как «копирование → проверка → удаление источника», с удалением источника только после успешной проверки. | MUST |",
- "build": "working tree 2026-12-18 with purge engine/UI and ACL/empty-directory fixes; no block commit yet",
+ "build": "4ab396b0c2580709929e2d42e0c93835501f30e9",
  "review": "Самопроверка: backend descriptor purge, engine reviewed correlation/journal, real RecoveryDialog route, three cross-FS GUI runs (file/empty/directory) on btrfs -> ext4/fuse2fs; source kept on refusal/unknown. All three GUI runs PASS.",
  "criteria": [
   {
@@ -73,6 +73,18 @@
    "basis": "",
    "probes": [
     "rust:hics-fm-ops:engine::retirement::tests::purge_requires_review_commits_history_and_blocks_restore",
+    "gui:RECOVERY"
+   ]
+  },
+  {
+   "condition": "Переход к проверке сохранённого источника из уведомления межтомного Move",
+   "route": "Move picker → частичный исход → приватная шина → Журнал операций",
+   "expected": "Только открытие соответствующей записи без автоматического восстановления или удаления",
+   "observed": "Проверена запись 51. Три типа источника × открытие, восстановление, очистка. Закрытие, истечение, модальное окно и отказ hardlink не открывают журнал.",
+   "check": "script:review-notice",
+   "verdict": "PASS",
+   "probes": [
+    "script:review-notice",
     "gui:RECOVERY"
    ]
   }

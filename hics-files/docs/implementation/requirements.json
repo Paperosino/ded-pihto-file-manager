@@ -7768,7 +7768,11 @@
         "script:archive-edit",
         "qa/archive-create/notice.py",
         "qa/archive-create/notice.inc",
-        "qa/archive-create/notice.sh"
+        "qa/archive-create/notice.sh",
+        "script:review-notice",
+        "gui:RECOVERY",
+        "qa/review-notice/run.sh",
+        "qa/review-notice/receiver.py"
       ],
       "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Остаются операции без общей квитанции и другие форматы создания архивов. Восстановление проверено для открытия папки, частичная распаковка — для отката."
     },
@@ -15139,7 +15143,11 @@
         "docs/implementation/acceptance/REQ-OPS-041.json",
         "Real distinct-FS GUI runs: scripts/gui-crossfs-move.py --kind file|empty|directory --purge on btrfs -> ext4/fuse2fs all PASS; purge_source/Purged/op.commit observed; source and retained payload removed; destination kept.",
         "cargo test -p hics-fm-ops purge_requires_review_commits_history_and_blocks_restore PASS; backend replacement/anchor purge tests PASS; copy_metadata minimal ACL inheritance regression PASS.",
-        "scripts/acceptance.py --requirements REQ-OPS-041 --mode development ran requirements/format/clippy/workspace/build, all five rust probes and RECOVERY visual stages."
+        "scripts/acceptance.py --requirements REQ-OPS-041 --mode development ran requirements/format/clippy/workspace/build, all five rust probes and RECOVERY visual stages.",
+        "script:review-notice",
+        "gui:RECOVERY",
+        "qa/review-notice/run.sh",
+        "qa/review-notice/receiver.py"
       ],
       "previous_evidence": {
         "status": "met",
