@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import re
 import subprocess
 import sys
 
@@ -46,6 +47,9 @@ runtime = output / "run"
 runtime.mkdir(mode=0o700)
 (output / "tmp").mkdir(mode=0o700)
 environment = dict(
+    # This fixture deliberately has no session bus. Exercise raw URIs on stock Qt.
+    HICS_PEER_RAW_URI="1", CUDA_CACHE_PATH=str(output / "cache" / "cuda"),
+    QT_FFMPEG_DECODING_HW_DEVICE_TYPES=",", QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=",",
     PATH="/usr/bin:/bin", LANG="C.UTF-8", HOME=str(home), TMPDIR=str(output / "tmp"),
     XDG_RUNTIME_DIR=str(runtime), XDG_CONFIG_HOME=str(output / "config"),
     XDG_DATA_HOME=str(output / "data"), XDG_CACHE_HOME=str(output / "cache"),
@@ -100,6 +104,9 @@ try:
     log = (output / "session.log").read_text()
     assert status == 0, f"Private session exited {status}; see {output / 'session.log'}"
     assert "PASS: native Wayland pending Copy -> sync -> owned snapshot" in log, log[-4000:]
+    if peer and args.protocol_log:
+        requests = re.findall(r'-> wl_data_offer#\d+\.receive\("text/uri-list",', log)
+        fixture_check(len(requests), '>=', 2, invariant="missing both raw URI receives")
     if peer:
         assert "PASS: independent native Wayland peer -> exact raw URI cut/copy receive cycles" in log, log[-4000:]
         assert "PASS: independent stock Wayland peer -> second exact raw URI copy after own publication lost" in log, log[-4000:]

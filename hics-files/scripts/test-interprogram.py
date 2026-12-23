@@ -9,7 +9,7 @@ p.add_argument('--output', type=Path, required=True)
 p.add_argument('--weston-prefix', type=Path, default=Path('/var/tmp/dpfm/native-input-runtime/weston/usr'))
 p.add_argument('--qt-wayland-runtime', type=Path, default=Path('/var/tmp/dpfm/v61/qt/runtime'))
 p.add_argument('--module', type=Path, default=Path('/var/tmp/dpfm/native-background-input/native-input.so'))
-p.add_argument('--peer', type=Path, default=Path('/var/tmp/dpfm/native-v2-tools/native-clipboard-peer'))
+p.add_argument('--peer', type=Path)
 a = p.parse_args()
 out = a.output.resolve()
 if not str(out).startswith('/var/tmp/dpfm/') or out.exists():
@@ -22,7 +22,12 @@ subprocess.run([sys.executable, '-B', str(root/'scripts/native-background-input-
                 '--binary', str(a.binary), '--module', str(a.module),
                 '--weston-prefix', str(a.weston_prefix), '--qt-wayland-runtime', str(a.qt_wayland_runtime),
                 '--output', str(out/'native'), '--drop', 'external'], check=True)
-subprocess.run([sys.executable, '-B', str(root/'scripts/native-clipboard-smoke.py'),
+if a.peer is None:
+    a.peer = out/'native-clipboard-peer'
+    flags = subprocess.check_output(['pkg-config','--cflags','--libs','Qt6Gui','wayland-client'], text=True)
+    subprocess.run(['c++','-std=c++23','-fPIC',str(root/'scripts/native-clipboard-peer.cpp'),
+                    '-o',str(a.peer),*flags.split()], check=True)
+subprocess.run([sys.executable, '-B', str(root/'scripts/native-clipboard-smoke.py'), '--protocol-log',
                 '--binary', str(a.binary), '--output', str(out/'clipboard'),
                 '--peer-binary', str(a.peer), '--weston-prefix', str(a.weston_prefix),
                 '--qt-wayland-runtime', str(a.qt_wayland_runtime)], check=True)

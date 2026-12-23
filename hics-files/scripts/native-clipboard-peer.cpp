@@ -16,6 +16,18 @@
 #include <cstdio>
 #include <unistd.h>
 
+// Stock Qt may synthesize a document portal offer for a list of local
+// QUrls. The bus-less raw-byte transport fixture has no transferable files.
+// Leave formats() and data() intact for the Wayland producer. Suppress the
+// hasUrls() shortcut only in the raw fixture. The protocol log must show
+// both text/uri-list receives. Portal scenarios use the default QMimeData.
+class WireMimeData final : public QMimeData {
+public:
+    bool hasFormat(const QString& type) const override {
+        return type != QStringLiteral("text/uri-list") && QMimeData::hasFormat(type);
+    }
+};
+
 static void reply(const QJsonObject& value) {
     const auto bytes = QJsonDocument(value).toJson(QJsonDocument::Compact);
     std::fwrite(bytes.constData(), 1, bytes.size(), stdout);
@@ -99,7 +111,8 @@ int main(int argc, char** argv) {
                     {"owns", mode == QClipboard::Selection ? app.clipboard()->ownsSelection() : app.clipboard()->ownsClipboard()}});
             }
             else if (op == "publish") {
-                auto* mime = new QMimeData;
+                QMimeData* mime = qEnvironmentVariableIsSet("HICS_PEER_RAW_URI")
+                    ? static_cast<QMimeData*>(new WireMimeData) : new QMimeData;
                 const auto formats = command.value("formats").toObject();
                 const auto profile = qEnvironmentVariable("HICS_TEST_OFFER_PROFILE");
                 for (auto it = formats.begin(); it != formats.end(); ++it) {
