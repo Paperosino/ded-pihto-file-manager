@@ -47,6 +47,7 @@ Rectangle {
     color: "transparent"
     // Idle rows need no highlight geometry, palette dependencies or border.
     Loader {
+        asynchronous: true
         anchors.fill: parent
         active: row.isSelected || pointer.hovered || row.Accessible.focused
         sourceComponent: Rectangle {
