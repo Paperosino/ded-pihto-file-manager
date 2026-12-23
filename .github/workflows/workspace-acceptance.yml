@@ -68,6 +68,16 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push && "$HICS_VISUAL_MODE" == development ]]; then
             cache=(--cache-dir "$HOME/.cache/hics-acceptance/$GITHUB_REPOSITORY/$RUNNER_NAME")
           fi
+          if git diff --name-only "$base" HEAD -- docs/implementation/acceptance/ |
+             grep -E 'REQ-(ENG-00[12]|ENG-055|ENG-158|PLAN-006|TEST-023|TEST-125)\.json$' >/dev/null; then
+            rustup toolchain install nightly-2026-12-23 --profile minimal
+            tools=/var/tmp/dpfm/tools/public-api-0.53.0
+            if [[ ! -x "$tools/bin/cargo-public-api" ]]; then
+              CARGO_TARGET_DIR="$tools/target" cargo +nightly-2026-12-23 install --locked \
+                --root "$tools" cargo-public-api --version 0.53.0
+            fi
+            export PATH="$tools/bin:$PATH"
+          fi
           python3 -B scripts/acceptance.py --ci --base "$base" --output "$root/run" "${cache[@]}"
       - name: Check artifacts for secrets
         id: privacy1

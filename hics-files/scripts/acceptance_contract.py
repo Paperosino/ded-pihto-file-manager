@@ -84,6 +84,26 @@ def sources(snapshot, root):
             if mode not in ("100644", "100755") or (snapshot.ref == "" and third != "0"):
                 raise ValueError(f"unsupported index entry {name}")
             records[name] = [int(mode),second if snapshot.ref == "" else third]
+    # Earlier receipts predate the freeze. Once introduced, the actual policy
+    # inputs (including the workflow outside this workspace) invalidate reuse.
+    if "tests/golden/hics-fm-api.txt" in records:
+        for path in ("docs/qa/required-platforms.json", "docs/qa/contract-review.json",
+                     "docs/qa/defects/contract-floor.md", "docs/spec/00-vision.md",
+                     "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml"):
+            if snapshot.ref is None:
+                file = root/path
+                if file.is_symlink():
+                    raise ValueError(f"unverified symlink {path}")
+                if file.is_file():
+                    records[path] = [100644,git("hash-object","--",path).decode().strip()]
+            else:
+                entry = (git("ls-files", "--stage", "--", path) if snapshot.ref == ""
+                         else git("ls-tree", snapshot.ref, "--", path))
+                if entry:
+                    mode, second, third = entry.split(b"\t",1)[0].decode().split()
+                    if mode != "100644" or (snapshot.ref == "" and third != "0"):
+                        raise ValueError(f"unsupported contract input {path}")
+                    records[path] = [100644,second if snapshot.ref == "" else third]
     return records
 
 
