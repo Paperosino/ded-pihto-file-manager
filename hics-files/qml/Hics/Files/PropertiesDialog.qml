@@ -10,6 +10,7 @@ Dialog {
 
     // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
     readonly property string accessibleName: qsTr("Properties")
+    readonly property alias annotationDialog: annotationEditor
     readonly property alias aclDialog: aclEditor
     property Item returnFocusItem
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
@@ -1043,10 +1044,24 @@ Dialog {
             anchors.left: parent.left
             anchors.leftMargin: Theme.space2XL
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, closeButton.x - x - Theme.spaceS))
+            width: Math.min(implicitWidth, Math.max(0, (editMetadata.visible ? editMetadata.x : closeButton.x) - x - Theme.spaceS))
             enabled: !metadata.busy && !metadata.error.length
             text: qsTr("Extensions")
             onClicked: extensions.open()
+        }
+        ToolbarButton {
+            id: editMetadata
+            objectName: "editMetadata"
+            anchors.right: closeButton.left
+            anchors.rightMargin: Theme.spaceS
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !!dialog.own.revision
+            enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving && !metadata.typeDetecting && metadata.annotationStatus !== 1
+            TextMetrics { id: editLabel; font: editMetadata.font; text: editMetadata.text }
+            compact: editLabel.advanceWidth + closeButton.implicitWidth + showExtensions.implicitWidth + Theme.space4XL * 3 > parent.width
+            symbol: "edit"
+            text: qsTr("Edit metadata")
+            onClicked: annotationEditor.open()
         }
         ToolbarButton {
             id: closeButton
@@ -1072,6 +1087,7 @@ Dialog {
     onClosed: {
         octalPaste.invalidateScope();
         extensions.close();
+        annotationEditor.close();
         aclEditor.close();
         metadata.cancel();
         if (returnFocusItem)
@@ -1083,6 +1099,13 @@ Dialog {
         id: metadata
 
         objectName: "propertiesModel"
+    }
+    AnnotationDialog {
+        id: annotationEditor
+        objectName: "annotationEditor"
+        metadata: metadata
+        values: dialog.annotations
+        trigger: editMetadata
     }
     AclEditorDialog {
         id: aclEditor

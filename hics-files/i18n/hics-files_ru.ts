@@ -2782,6 +2782,10 @@
             <translation>Данные с %1 · %2</translation>
         </message>
         <message>
+            <source>Edit metadata</source>
+            <translation>Изменить метаданные</translation>
+        </message>
+        <message>
             <source>Working…</source>
             <translation>Выполняется…</translation>
         </message>
@@ -7372,6 +7376,129 @@ Details: %2</source>
         <message>
             <source>Partial results were kept. Undo moves the staging folder to Trash.</source>
             <translation>Частичный результат сохранён. Отмена операции переместит временную папку в корзину.</translation>
+        </message>
+    </context>
+    <context>
+        <name>AnnotationDialog</name>
+        <message>
+            <source>Edit metadata</source>
+            <translation>Изменить метаданные</translation>
+        </message>
+        <message>
+            <source>Tags</source>
+            <translation>Метки</translation>
+        </message>
+        <message>
+            <source>Fields</source>
+            <translation>Поля</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Рейтинг</translation>
+        </message>
+        <message>
+            <source>Comments</source>
+            <translation>Комментарии</translation>
+        </message>
+        <message>
+            <source>Add</source>
+            <translation>Добавить</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Удалить</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Переименовать</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Создать</translation>
+        </message>
+        <message>
+            <source>Update</source>
+            <translation>Обновить</translation>
+        </message>
+        <message>
+            <source>HICS (0–5)</source>
+            <translation>HICS (0–5)</translation>
+        </message>
+        <message>
+            <source>XDG (0–10)</source>
+            <translation>XDG (0–10)</translation>
+        </message>
+        <message>
+            <source>HICS</source>
+            <translation>HICS</translation>
+        </message>
+        <message>
+            <source>Append to HICS</source>
+            <translation>Дополнить HICS</translation>
+        </message>
+        <message>
+            <source>XDG</source>
+            <translation>XDG</translation>
+        </message>
+        <message>
+            <source>Append to XDG</source>
+            <translation>Дополнить XDG</translation>
+        </message>
+        <message>
+            <source>Check the value, limits and existing names.</source>
+            <translation>Проверьте значение, ограничения и занятые имена.</translation>
+        </message>
+        <message>
+            <source>The file changed. Reopen its properties.</source>
+            <translation>Файл изменился. Откройте его свойства заново.</translation>
+        </message>
+        <message>
+            <source>Cannot save metadata. Check storage and the operation journal.</source>
+            <translation>Не удалось сохранить метаданные. Проверьте хранилище и журнал операций.</translation>
+        </message>
+        <message>
+            <source>Check the file and journal before retrying.</source>
+            <translation>Перед повтором проверьте файл и журнал.</translation>
+        </message>
+        <message>
+            <source>Permission denied.</source>
+            <translation>Доступ запрещён.</translation>
+        </message>
+        <message>
+            <source>Tag</source>
+            <translation>Метка</translation>
+        </message>
+        <message>
+            <source>Field key</source>
+            <translation>Ключ поля</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Комментарий</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>Новое имя</translation>
+        </message>
+        <message>
+            <source>Value</source>
+            <translation>Значение</translation>
+        </message>
+        <message>
+            <source>Keys use a–z, digits, dot, hyphen or underscore. Up to 64 characters.</source>
+            <translation>Для ключа допустимы a–z, цифры, точка, дефис и подчёркивание. До 64 символов.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Saving…</source>
+            <translation>Сохранение…</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Применить</translation>
         </message>
     </context>
 </TS>

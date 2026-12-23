@@ -68,6 +68,12 @@ def audit_script(stage,text):
         exact_lines(text,["PASS descriptor root policy"])
     elif stage=="script:vfs-guidance":
         exact_lines(text,[f"PASS {lang} 19 VFS codes and 20 errno messages" for lang in ("ru","en")])
+    elif stage=="script:annotation-editor":
+        exact_lines(text,["PASS annotation editor "+action for action in (
+            "tag-add","tag-remove","tag-move","field-create","field-update","field-rename","field-remove",
+            "rating","xdg-rating","comment","comment-append","xdg-comment","xdg-comment-append",
+            "narrow","pseudo","conflict","swap","duplicate","cancel")])
+        require("Traceback" not in text and "hics-fm-qml:" not in text,"annotation editor diagnostic")
     elif stage=="script:metadata-patches":
         exact_lines(text,["PASS metadata "+action for action in (
             "tags-set","tags-add","tag-move","tags-remove","field-create","field-update","fields-merge",
@@ -840,6 +846,7 @@ def commands(out,binary,cases,selected,base):
         "script:release-policy":PY+["qa/release/acceptance.py"],
         "script:root-policy":PY+["scripts/check-root-policy.py"],
         "script:vfs-guidance":PY+["scripts/test-vfs-guidance.py"],
+        "script:annotation-editor":PY+["scripts/test-annotation-editor.py",binary,out/"annotation-editor"],
         "script:metadata-patches":PY+["scripts/test-metadata-patches.py",binary.with_name("hics-fm-cli")],
         "script:own-metadata":PY+["scripts/test-own-metadata.py",binary.with_name("hics-fm-cli")],
         "script:tag-rename":PY+["scripts/test-tag-rename.py",binary.with_name("hics-fm-cli")],

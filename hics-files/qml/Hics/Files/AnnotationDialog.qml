@@ -1,0 +1,264 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Hics.Files 1.0
+import Hics.Native
+
+Dialog {
+    id: editor
+    required property var metadata
+    required property var values
+    required property Item trigger
+    readonly property string accessibleName: qsTr("Edit metadata")
+    property int group: 0
+    property int choice: 0
+    property bool submitted: false
+    readonly property bool pending: metadata.annotationStatus === 1
+    readonly property var categories: [qsTr("Tags"), qsTr("Fields"), qsTr("Rating"), qsTr("Comments")]
+    readonly property var actions: [
+        [["tag-add", qsTr("Add")], ["tag-remove", qsTr("Remove")], ["tag-move", qsTr("Rename")]],
+        [["field-create", qsTr("Create")], ["field-update", qsTr("Update")],
+         ["field-rename", qsTr("Rename")], ["field-remove", qsTr("Remove")]],
+        [["rating", qsTr("HICS (0–5)")], ["xdg-rating", qsTr("XDG (0–10)")]],
+        [["comment", qsTr("HICS")], ["comment-append", qsTr("Append to HICS")],
+         ["xdg-comment", qsTr("XDG")], ["xdg-comment-append", qsTr("Append to XDG")]]
+    ]
+    readonly property string action: actions[group][choice]?.[0] || ""
+    readonly property bool pair: action === "tag-move" || (group === 1 && action !== "field-remove")
+    readonly property bool rename: action === "field-rename" || action === "tag-move"
+    readonly property string current: {
+        if (group === 0) return (values.tags || []).join(", ")
+        if (group === 1) return Object.entries(values.fields || {}).map(([key, text]) => key + " = " + text).join("\n")
+        return String(values[action.replace("-append", "")] ?? "")
+    }
+    readonly property string issue: {
+        if (!submitted && metadata.annotationStatus !== 4 && metadata.annotationStatus !== 6) return ""
+        switch (metadata.annotationStatus) {
+        case 3: return qsTr("Check the value, limits and existing names.")
+        case 4: return qsTr("The file changed. Reopen its properties.")
+        case 5: return qsTr("Cannot save metadata. Check storage and the operation journal.")
+        case 6: return qsTr("Check the file and journal before retrying.")
+        case 7: return qsTr("Permission denied.")
+        default: return ""
+        }
+    }
+
+    function reveal(item) {
+        if (!opened || !item.visible) return
+        const viewport = scroll.contentItem
+        const y = item.mapToItem(viewport.contentItem, 0, 0).y
+        const bottom = y + item.height + Theme.spaceS
+        if (bottom > viewport.contentY + viewport.height)
+            viewport.contentY = Math.max(0, Math.min(viewport.contentHeight, bottom) - viewport.height)
+        else if (y < viewport.contentY)
+            viewport.contentY = Math.max(0, y - Theme.spaceS)
+    }
+    function choose(category, index) {
+        firstPaste.invalidateScope()
+        secondPaste.invalidateScope()
+        submitted = false
+        choice = 0
+        group = category
+        choice = index
+        first.clear()
+        second.clear()
+        if (group === 2 || (group === 3 && !action.endsWith("-append"))) first.text = current
+    }
+    function submit() {
+        if (!save.enabled) return
+        submitted = true
+        metadata.editAnnotation(action, pair ? JSON.stringify([first.text, second.text]) : first.text)
+    }
+    Connections {
+        target: editor.metadata
+        function onAnnotationStatusChanged() {
+            if (editor.metadata.annotationStatus === 2 && editor.visible) editor.close()
+        }
+        function onRequestedUriChanged() { editor.close() }
+    }
+    FilenamePastePolicy { id: firstPaste; target: first; plainText: true; blocked: editor.pending }
+    FilenamePastePolicy { id: secondPaste; target: second; plainText: true; blocked: editor.pending }
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.scaled(620), parent.width - Theme.space2XL)
+    height: Math.min(Theme.scaled(510), parent.height - Theme.space2XL)
+    padding: Theme.spaceL
+    modal: true
+    closePolicy: Popup.CloseOnEscape
+    font.family: Theme.fontFamily
+    onAboutToShow: choose(0, 0)
+    onOpened: first.forceActiveFocus()
+    onClosed: {
+        firstPaste.invalidateScope()
+        secondPaste.invalidateScope()
+        first.clear()
+        second.clear()
+        if (trigger.visible) trigger.forceActiveFocus()
+    }
+    background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusDialog
+        border.color: Theme.outline
+        border.width: 1
+    }
+    header: Label {
+        text: editor.accessibleName
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontHeadline
+        color: Theme.mOnSurface
+        padding: Theme.spaceL
+        bottomPadding: Theme.spaceS
+        wrapMode: Text.Wrap
+    }
+
+    component Input: TextField {
+        id: field
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.scaled(Theme.touchTargetSize)
+        font.pixelSize: Theme.fontLarger
+        onActiveFocusChanged: if (activeFocus) Qt.callLater(editor.reveal, field)
+        padding: Theme.small
+        font.family: Theme.fontFamily
+        color: Theme.mOnSurface
+        selectedTextColor: Theme.onSurface
+        selectionColor: Theme.primaryContainer
+        selectByMouse: true
+        placeholderTextColor: Theme.mOnSurfaceVariant
+        Accessible.name: placeholderText
+        enabled: !editor.pending
+        background: Rectangle {
+            color: Theme.surfaceContainer
+            radius: Theme.radiusSmall
+            border.width: field.activeFocus ? Theme.focusStrokeWidth : 1
+            border.color: field.activeFocus ? Theme.focusRingColor : Theme.outline
+        }
+    }
+    contentItem: ScrollView {
+        id: scroll
+        objectName: "annotationScroll"
+        clip: true
+        contentWidth: availableWidth
+        onContentHeightChanged: if (editor.issue.length) Qt.callLater(editor.reveal, feedback)
+        ColumnLayout {
+            width: scroll.availableWidth
+            spacing: Theme.spaceS
+            Label {
+                font.pixelSize: Theme.fontNormal
+                Layout.fillWidth: true
+                color: Theme.mOnSurfaceVariant
+                textFormat: Text.PlainText
+                elide: Text.ElideMiddle
+                text: editor.metadata.displayName
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.spaceS
+                Repeater {
+                    model: editor.categories
+                    delegate: ToolbarButton {
+                        required property int index
+                        required property string modelData
+                        objectName: "annotationGroup" + index
+                        font.pixelSize: Theme.fontNormal
+                        text: modelData
+                        checked: editor.group === index
+                        enabled: !editor.pending
+                        width: Math.min(implicitWidth, scroll.availableWidth)
+                        onClicked: if (!checked) editor.choose(index, 0)
+                    }
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.spaceS
+                Repeater {
+                    model: editor.actions[editor.group]
+                    delegate: ToolbarButton {
+                        required property int index
+                        required property var modelData
+                        objectName: "annotationAction" + index
+                        font.pixelSize: Theme.fontNormal
+                        text: modelData[1]
+                        checked: editor.choice === index
+                        enabled: !editor.pending
+                        width: Math.min(implicitWidth, scroll.availableWidth)
+                        onClicked: if (!checked) editor.choose(editor.group, index)
+                    }
+                }
+            }
+            Label {
+                font.pixelSize: Theme.fontNormal
+                Layout.fillWidth: true
+                visible: text.length > 0
+                text: editor.current
+                textFormat: Text.PlainText
+                wrapMode: Text.WrapAnywhere
+                maximumLineCount: 3
+                elide: Text.ElideRight
+                color: Theme.mOnSurfaceVariant
+            }
+            Input {
+                id: first
+                objectName: "annotationFirst"
+                ContextMenu.menu: TextPasteMenu { editor: first; policy: firstPaste }
+                placeholderText: [qsTr("Tag"), qsTr("Field key"), qsTr("Rating"), qsTr("Comment")][editor.group]
+                Keys.onReturnPressed: if (second.visible) second.forceActiveFocus()
+            }
+            TextPasteStatus { policy: firstPaste }
+            Input {
+                id: second
+                objectName: "annotationSecond"
+                ContextMenu.menu: TextPasteMenu { editor: second; policy: secondPaste }
+                visible: editor.pair
+                placeholderText: editor.rename ? qsTr("New name") : qsTr("Value")
+            }
+            TextPasteStatus { policy: secondPaste }
+            Label {
+                font.pixelSize: Theme.fontNormal
+                Layout.fillWidth: true
+                visible: editor.group === 1 && !editor.issue.length
+                color: Theme.mOnSurfaceVariant
+                text: qsTr("Keys use a–z, digits, dot, hyphen or underscore. Up to 64 characters.")
+                wrapMode: Text.Wrap
+            }
+            Label {
+                font.pixelSize: Theme.fontNormal
+                Layout.fillWidth: true
+                visible: text.length > 0
+                id: feedback
+                objectName: "annotationIssue"
+                onTextChanged: if (text.length) Qt.callLater(editor.reveal, feedback)
+                onHeightChanged: if (text.length) Qt.callLater(editor.reveal, feedback)
+                text: editor.issue
+                wrapMode: Text.Wrap
+                color: Theme.mOnErrorContainer
+                padding: Theme.spaceS
+                background: Rectangle { color: Theme.mErrorContainer; radius: Theme.radiusSmall }
+            }
+        }
+    }
+    footer: RowLayout {
+        Item { Layout.fillWidth: true }
+        ToolbarButton {
+            Layout.bottomMargin: Theme.spaceM
+            objectName: "annotationCancel"
+            text: qsTr("Cancel")
+            enabled: !editor.pending
+            onClicked: editor.close()
+        }
+        ToolbarButton {
+            id: save
+            objectName: "annotationSave"
+            Layout.rightMargin: Theme.spaceL
+            Layout.bottomMargin: Theme.spaceM
+            text: editor.pending ? qsTr("Saving…") : qsTr("Apply")
+            symbol: "check"
+            destructive: true
+            enabled: !editor.pending && editor.metadata.annotationStatus !== 6 && editor.metadata.annotationStatus !== 4
+                     && first.text.length > 0 && (!editor.pair || second.text.length > 0)
+            onClicked: editor.submit()
+        }
+    }
+}

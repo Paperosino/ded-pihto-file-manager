@@ -504,7 +504,8 @@ def plan(key, matrix, paths, strict=True):
     cases={n[4:] for n in names if n.startswith("gui:")}
     if key in {"REQ-META-064","REQ-META-065","REQ-META-067","REQ-META-068",
                "REQ-META-070","REQ-META-071","REQ-META-072"}:
-        names.update(("script:metadata-patches","script:own-metadata"))
+        names.update(("script:metadata-patches","script:own-metadata","script:annotation-editor"))
+        cases.add("PROPERTIES")
     if key == "REQ-META-073":
         cases.add("HANDLERS")
     if key in OWNER:

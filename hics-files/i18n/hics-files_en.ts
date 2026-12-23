@@ -2755,6 +2755,10 @@
             <translation>Data at %1 · %2</translation>
         </message>
         <message>
+            <source>Edit metadata</source>
+            <translation>Edit metadata</translation>
+        </message>
+        <message>
             <source>Working…</source>
             <translation>Working…</translation>
         </message>
@@ -7327,6 +7331,129 @@ Details: %2</translation>
         <message>
             <source>Partial results were kept. Undo moves the staging folder to Trash.</source>
             <translation>Partial results were kept. Undo moves the staging folder to Trash.</translation>
+        </message>
+    </context>
+    <context>
+        <name>AnnotationDialog</name>
+        <message>
+            <source>Edit metadata</source>
+            <translation>Edit metadata</translation>
+        </message>
+        <message>
+            <source>Tags</source>
+            <translation>Tags</translation>
+        </message>
+        <message>
+            <source>Fields</source>
+            <translation>Fields</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Rating</translation>
+        </message>
+        <message>
+            <source>Comments</source>
+            <translation>Comments</translation>
+        </message>
+        <message>
+            <source>Add</source>
+            <translation>Add</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Remove</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Rename</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Create</translation>
+        </message>
+        <message>
+            <source>Update</source>
+            <translation>Update</translation>
+        </message>
+        <message>
+            <source>HICS (0–5)</source>
+            <translation>HICS (0–5)</translation>
+        </message>
+        <message>
+            <source>XDG (0–10)</source>
+            <translation>XDG (0–10)</translation>
+        </message>
+        <message>
+            <source>HICS</source>
+            <translation>HICS</translation>
+        </message>
+        <message>
+            <source>Append to HICS</source>
+            <translation>Append to HICS</translation>
+        </message>
+        <message>
+            <source>XDG</source>
+            <translation>XDG</translation>
+        </message>
+        <message>
+            <source>Append to XDG</source>
+            <translation>Append to XDG</translation>
+        </message>
+        <message>
+            <source>Check the value, limits and existing names.</source>
+            <translation>Check the value, limits and existing names.</translation>
+        </message>
+        <message>
+            <source>The file changed. Reopen its properties.</source>
+            <translation>The file changed. Reopen its properties.</translation>
+        </message>
+        <message>
+            <source>Cannot save metadata. Check storage and the operation journal.</source>
+            <translation>Cannot save metadata. Check storage and the operation journal.</translation>
+        </message>
+        <message>
+            <source>Check the file and journal before retrying.</source>
+            <translation>Check the file and journal before retrying.</translation>
+        </message>
+        <message>
+            <source>Permission denied.</source>
+            <translation>Permission denied.</translation>
+        </message>
+        <message>
+            <source>Tag</source>
+            <translation>Tag</translation>
+        </message>
+        <message>
+            <source>Field key</source>
+            <translation>Field key</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Comment</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>New name</translation>
+        </message>
+        <message>
+            <source>Value</source>
+            <translation>Value</translation>
+        </message>
+        <message>
+            <source>Keys use a–z, digits, dot, hyphen or underscore. Up to 64 characters.</source>
+            <translation>Keys use a–z, digits, dot, hyphen or underscore. Up to 64 characters.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Saving…</source>
+            <translation>Saving…</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Apply</translation>
         </message>
     </context>
 </TS>

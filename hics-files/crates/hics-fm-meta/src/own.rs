@@ -43,7 +43,7 @@ pub fn names(path: &Path) -> Result<Value> {
 }
 /// Read and index known fields. Does not follow a leaf symlink.
 pub fn metadata(dir: &Path, path: &Path) -> Result<Value> {
-    access(dir, path, None, None, |_| Ok(()))
+    access(dir, path, None, None, None, |_| Ok(()))
 }
 
 /// Run admission against the pinned file after validation, before publication.
@@ -54,20 +54,37 @@ pub fn edit(
     change: (&str, &str),
     admit: impl FnOnce(&Metadata) -> Result<()>,
 ) -> Result<Value> {
-    access(dir, path, Some(change), None, admit)
+    access(dir, path, Some(change), None, None, admit)
 }
 /// Read for an existing selection. Reject a replacement before indexing its metadata.
 pub fn inspect(dir: &Path, path: &Path, identity: (u32, u32, u64)) -> Result<Value> {
-    match access(dir, path, None, Some(identity), |_| Ok(())) {
-        Err(Error::Conflict) => access(dir, path, None, Some(identity), |_| Ok(())),
+    match access(dir, path, None, Some(identity), None, |_| Ok(())) {
+        Err(Error::Conflict) => access(dir, path, None, Some(identity), None, |_| Ok(())),
         result => result,
     }
 }
+/// Apply an edit only to the same selection and attribute snapshot returned by inspect.
+pub fn edit_inspected(
+    dir: &Path,
+    path: &Path,
+    change: (&str, &str),
+    identity: (u32, u32, u64),
+    snapshot: &Value,
+    admit: impl FnOnce(&Metadata) -> Result<()>,
+) -> Result<Value> {
+    access(dir, path, Some(change), Some(identity), Some(snapshot), admit)
+}
+
+fn revision(meta: &Metadata) -> Value {
+    json!(format!("{}:{}:{}", meta.ctime(), meta.ctime_nsec(), meta.size()))
+}
+
 fn access(
     dir: &Path,
     path: &Path,
     change: Option<(&str, &str)>,
     expected: Option<(u32, u32, u64)>,
+    snapshot: Option<&Value>,
     admit: impl FnOnce(&Metadata) -> Result<()>,
 ) -> Result<Value> {
     let file = file::pin(path)?;
@@ -114,6 +131,14 @@ fn access(
             if let Some((action, value)) = edit {
                 if missing && (name == "tags" || name != action) {
                     return Err(Error::Invalid("detached metadata requires review before editing"));
+                }
+                if let Some(previous) = snapshot {
+                    let displayed = raw.as_deref().map(|text| codec::display(name, text).0);
+                    if previous["revision"] != revision(&before)
+                        || previous["values"].get(name) != displayed.as_ref()
+                    {
+                        return Err(Error::Conflict);
+                    }
                 }
                 let next = codec::patch::apply(action, value, raw.as_deref())?;
                 pending = Some((key, attr, next.clone(), readable));
@@ -188,8 +213,12 @@ fn access(
             (true, false) => "database-only",
             (false, _) => "xattr",
         };
-        Ok(json!({"values":values,"detached":detached,"warnings":warnings,
-            "storage":storage,"local_fields":local_fields,"portable":!local&&detached.is_empty()}))
+        let mut report = json!({"values":values,"detached":detached,"warnings":warnings,
+            "storage":storage,"local_fields":local_fields,"portable":!local&&detached.is_empty()});
+        if expected.is_some() {
+            report["revision"] = revision(&after);
+        }
+        Ok(report)
     })();
     result.map_err(|e| if written { Error::Written(Box::new(e)) } else { e })
 }

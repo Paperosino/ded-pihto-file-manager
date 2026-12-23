@@ -17,6 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::sync::{Mutex, Semaphore};
+mod annotations;
 mod move_undo;
 mod providers;
 mod storage;

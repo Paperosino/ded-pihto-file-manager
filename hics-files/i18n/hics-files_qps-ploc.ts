@@ -2782,6 +2782,10 @@
             <translation>Ĥíĉš Fíĺéš: Đáţá áţ %1 · %2·····</translation>
         </message>
         <message>
+            <source>Edit metadata</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ méţáđáţá····</translation>
+        </message>
+        <message>
             <source>Working…</source>
             <translation>Ĥíĉš Fíĺéš: Ŵóŕķíńĝ…··</translation>
         </message>
@@ -7372,6 +7376,129 @@ Details: %2</source>
         <message>
             <source>Partial results were kept. Undo moves the staging folder to Trash.</source>
             <translation>Ĥíĉš Fíĺéš: Ṕáŕţíáĺ ŕéšúĺţš ŵéŕé ķéṕţ. Úńđó móṽéš ţĥé šţáĝíńĝ ƒóĺđéŕ ţó Ţŕášĥ.·······················</translation>
+        </message>
+    </context>
+    <context>
+        <name>AnnotationDialog</name>
+        <message>
+            <source>Edit metadata</source>
+            <translation>Ĥíĉš Fíĺéš: Éđíţ méţáđáţá····</translation>
+        </message>
+        <message>
+            <source>Tags</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáĝš·</translation>
+        </message>
+        <message>
+            <source>Fields</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíéĺđš··</translation>
+        </message>
+        <message>
+            <source>Rating</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕáţíńĝ··</translation>
+        </message>
+        <message>
+            <source>Comments</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómméńţš··</translation>
+        </message>
+        <message>
+            <source>Add</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ·</translation>
+        </message>
+        <message>
+            <source>Remove</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé··</translation>
+        </message>
+        <message>
+            <source>Rename</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéńámé··</translation>
+        </message>
+        <message>
+            <source>Create</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé··</translation>
+        </message>
+        <message>
+            <source>Update</source>
+            <translation>Ĥíĉš Fíĺéš: Úṕđáţé··</translation>
+        </message>
+        <message>
+            <source>HICS (0–5)</source>
+            <translation>Ĥíĉš Fíĺéš: ĤÍĈŠ (0–5)···</translation>
+        </message>
+        <message>
+            <source>XDG (0–10)</source>
+            <translation>Ĥíĉš Fíĺéš: ẊĐĜ (0–10)···</translation>
+        </message>
+        <message>
+            <source>HICS</source>
+            <translation>Ĥíĉš Fíĺéš: ĤÍĈŠ·</translation>
+        </message>
+        <message>
+            <source>Append to HICS</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕéńđ ţó ĤÍĈŠ····</translation>
+        </message>
+        <message>
+            <source>XDG</source>
+            <translation>Ĥíĉš Fíĺéš: ẊĐĜ·</translation>
+        </message>
+        <message>
+            <source>Append to XDG</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕéńđ ţó ẊĐĜ····</translation>
+        </message>
+        <message>
+            <source>Check the value, limits and existing names.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ṽáĺúé, ĺímíţš áńđ éẋíšţíńĝ ńáméš.···············</translation>
+        </message>
+        <message>
+            <source>The file changed. Reopen its properties.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé ĉĥáńĝéđ. Ŕéóṕéń íţš ṕŕóṕéŕţíéš.··············</translation>
+        </message>
+        <message>
+            <source>Cannot save metadata. Check storage and the operation journal.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ šáṽé méţáđáţá. Ĉĥéĉķ šţóŕáĝé áńđ ţĥé óṕéŕáţíóń ĵóúŕńáĺ.·····················</translation>
+        </message>
+        <message>
+            <source>Check the file and journal before retrying.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥéĉķ ţĥé ƒíĺé áńđ ĵóúŕńáĺ ƀéƒóŕé ŕéţŕýíńĝ.···············</translation>
+        </message>
+        <message>
+            <source>Permission denied.</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕéŕmíššíóń đéńíéđ.······</translation>
+        </message>
+        <message>
+            <source>Tag</source>
+            <translation>Ĥíĉš Fíĺéš: Ţáĝ·</translation>
+        </message>
+        <message>
+            <source>Field key</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíéĺđ ķéý···</translation>
+        </message>
+        <message>
+            <source>Comment</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉómméńţ··</translation>
+        </message>
+        <message>
+            <source>New name</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéŵ ńámé··</translation>
+        </message>
+        <message>
+            <source>Value</source>
+            <translation>Ĥíĉš Fíĺéš: Ṽáĺúé·</translation>
+        </message>
+        <message>
+            <source>Keys use a–z, digits, dot, hyphen or underscore. Up to 64 characters.</source>
+            <translation>Ĥíĉš Fíĺéš: Ķéýš úšé á–ž, đíĝíţš, đóţ, ĥýṕĥéń óŕ úńđéŕšĉóŕé. Úṕ ţó 64 ĉĥáŕáĉţéŕš.························</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Saving…</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽíńĝ…··</translation>
+        </message>
+        <message>
+            <source>Apply</source>
+            <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
         </message>
     </context>
 </TS>

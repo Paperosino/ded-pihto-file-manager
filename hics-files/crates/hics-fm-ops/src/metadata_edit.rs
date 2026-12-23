@@ -51,7 +51,11 @@ impl MetadataRefusal {
 #[must_use]
 pub struct MetadataEdit {
     journal: Journal,
-    op: OpId,
+    intent: Intent,
+}
+
+pub(crate) struct Intent {
+    pub(crate) op: OpId,
     observed: ObjectIdentity,
 }
 
@@ -75,10 +79,42 @@ impl MetadataEdit {
 
     /// Take ownership of the clean writer, avoiding a full replay per inode.
     pub fn resume(batch: MetadataBatch, uri: &Uri, meta: &Metadata) -> Result<Self, JournalError> {
+        let mut journal = batch.0;
+        let intent = Intent::begin(&mut journal, uri, meta)?;
+        Ok(Self { journal, intent })
+    }
+
+    /// Stable identifier for completion or manual review.
+    pub fn id(&self) -> OpId {
+        self.intent.op
+    }
+
+    /// The caller verified the pinned file and committed the local index.
+    pub fn commit(self) -> Result<(), JournalError> {
+        self.commit_next().map(drop)
+    }
+
+    /// Only a durable commit may hand the writer to the next step.
+    pub fn commit_next(mut self) -> Result<MetadataBatch, JournalError> {
+        self.intent.commit(&mut self.journal)?;
+        Ok(MetadataBatch(self.journal))
+    }
+
+    /// Only for a known refusal before publication. Unknown outcomes require review.
+    pub fn refused(mut self, cause: MetadataRefusal) -> Result<(), JournalError> {
+        self.intent.refuse(&mut self.journal, cause)
+    }
+}
+
+impl Intent {
+    pub(crate) fn begin(
+        journal: &mut Journal,
+        uri: &Uri,
+        meta: &Metadata,
+    ) -> Result<Self, JournalError> {
         if !(meta.is_file() || meta.is_dir()) || !uri.is_local() {
             return Err(JournalError::Invalid("invalid annotation request"));
         }
-        let mut journal = batch.0;
         let observed = ObjectIdentity {
             device_major: libc::major(meta.dev()),
             device_minor: libc::minor(meta.dev()),
@@ -111,22 +147,11 @@ impl MetadataEdit {
             .len();
         journal.reserve(op, 3, bytes + 4096)?;
         journal.append(begin)?;
-        Ok(Self { journal, op, observed })
+        Ok(Self { op, observed })
     }
 
-    /// Stable identifier for completion or manual review.
-    pub fn id(&self) -> OpId {
-        self.op
-    }
-
-    /// The caller verified the pinned file and committed the local index.
-    pub fn commit(self) -> Result<(), JournalError> {
-        self.commit_next().map(drop)
-    }
-
-    /// Only a durable commit may hand the writer to the next step.
-    pub fn commit_next(mut self) -> Result<MetadataBatch, JournalError> {
-        self.journal.append(Event::new(
+    pub(crate) fn commit(self, journal: &mut Journal) -> Result<(), JournalError> {
+        journal.append(Event::new(
             self.op,
             EventKind::StepDone {
                 observed: Some(self.observed),
@@ -136,15 +161,18 @@ impl MetadataEdit {
                 unsafe_direct: false,
             },
         )?)?;
-        self.journal.append(Event::new(
+        journal.append(Event::new(
             self.op,
             EventKind::Commit { items: 1, bytes: 0, warnings: None },
         )?)?;
-        Ok(MetadataBatch(self.journal))
+        Ok(())
     }
 
-    /// Only for a known refusal before publication. Unknown outcomes require review.
-    pub fn refused(mut self, cause: MetadataRefusal) -> Result<(), JournalError> {
-        self.journal.append(Event::new(self.op, EventKind::Abort { reason: cause.code().into() })?)
+    pub(crate) fn refuse(
+        self,
+        journal: &mut Journal,
+        cause: MetadataRefusal,
+    ) -> Result<(), JournalError> {
+        journal.append(Event::new(self.op, EventKind::Abort { reason: cause.code().into() })?)
     }
 }

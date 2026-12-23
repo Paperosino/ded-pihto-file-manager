@@ -8140,13 +8140,24 @@ void SmokeProbe::check() {
             m_propertiesStage = 1;
             connect(metadata, SIGNAL(busyChanged()), this, SLOT(check()));
             connect(dialog, SIGNAL(opened()), this, SLOT(check()));
-            view->setProperty("currentIndex", 1);
+
             const QString invalid("invalid-uri"), name("invalid");
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, invalid), Q_ARG(QString, name));
             if (metadata->property("error").toString() != QCoreApplication::translate("hics", "Cannot show properties for this address.")) { finishSmoke(41); return; }
             auto* projection = qobject_cast<QAbstractItemModel*>(model);
             const int uriRole = projection->roleNames().key("entryUri");
-            const QString previousUri = projection->data(projection->index(2, 0), uriRole).toString();
+            int selected = 1, previous = 2;
+            if (qEnvironmentVariableIsSet("HICS_FM_TEST_ANNOTATION")) {
+                selected = previous = -1;
+                for (int row = 0; row < projection->rowCount(); ++row) {
+                    const auto name = QUrl(projection->data(projection->index(row, 0), uriRole).toString()).fileName();
+                    if (name == "file2.txt") selected = row;
+                    if (name == "file10.txt") previous = row;
+                }
+                if (selected < 0 || previous < 0) { finishSmoke(957); return; }
+            }
+            view->setProperty("currentIndex", selected);
+            const QString previousUri = projection->data(projection->index(previous, 0), uriRole).toString();
             const QString previousName("file10.txt");
             QMetaObject::invokeMethod(metadata, "inspect", Q_ARG(QString, previousUri), Q_ARG(QString, previousName));
             auto* button = root->findChild<QQuickItem*>("propertiesButton");
@@ -8160,6 +8171,7 @@ void SmokeProbe::check() {
             return;
         }
         if (metadata->property("busy").toBool() || !dialog->property("opened").toBool()) return;
+#include "smoke_annotations.inc"
 #include "smoke_extensions.inc"
         if (m_propertiesStage == 4
             && qEnvironmentVariableIntValue("HICS_FM_TEST_ACL_DEFAULT") == 1

@@ -12,6 +12,7 @@
 <file alias="PropertyField.qml">Hics/Files/PropertyField.qml</file>
 <file alias="PropertySection.qml">Hics/Files/PropertySection.qml</file>
 <file alias="PropertiesDialog.qml">Hics/Files/PropertiesDialog.qml</file>
+        <file alias="AnnotationDialog.qml">Hics/Files/AnnotationDialog.qml</file>
         <file alias="AclEditorDialog.qml">Hics/Files/AclEditorDialog.qml</file>
 <file alias="FileView.qml">Hics/Files/FileView.qml</file>
 <file alias="EmptyState.qml">Hics/Files/EmptyState.qml</file>

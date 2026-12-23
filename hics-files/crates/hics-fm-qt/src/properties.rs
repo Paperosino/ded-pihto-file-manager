@@ -75,8 +75,12 @@ mod qobject {
         #[qproperty(bool, mode_editable, cxx_name = "modeEditable")]
         // REQ-META-048: why the last change failed, already localized; empty otherwise.
         #[qproperty(QString, mode_error, cxx_name = "modeError")]
+        #[qproperty(i32, annotation_status, cxx_name = "annotationStatus")]
         #[qproperty(bool, saving)]
         type PropertiesModel = super::PropertiesModelRust;
+        #[qinvokable]
+        #[cxx_name = "editAnnotation"]
+        fn edit_annotation(self: Pin<&mut PropertiesModel>, action: &QString, value: &QString);
         #[qinvokable]
         #[cxx_name = "extensionRequest"]
         fn extension_request(self: Pin<&mut PropertiesModel>, index: i32);
@@ -113,6 +117,7 @@ mod qobject {
     impl cxx_qt::Threading for DetailColumns {}
     impl cxx_qt::Threading for PropertiesModel {}
 }
+mod annotations;
 #[path = "detail_columns.rs"]
 mod details;
 mod extensions;
@@ -185,6 +190,7 @@ pub struct PropertiesModelRust {
     special_bits: bool,
     mode_editable: bool,
     mode_error: QString,
+    annotation_status: i32,
     saving: bool,
     /// The URI the dialog describes. A change is addressed by this and never by the name
     /// shown, so a row whose display name was lossy still edits the right entry.
@@ -368,6 +374,7 @@ impl qobject::PropertiesModel {
         self.as_mut().set_acl_default(QString::default());
         self.as_mut().set_acl_default_text(QString::default());
         self.as_mut().set_acl_available(false);
+        self.as_mut().set_annotation_status(0);
         self.as_mut().set_acl_saving(false);
         self.as_mut().set_acl_error(QString::default());
         self.as_mut().set_links(QString::default());
