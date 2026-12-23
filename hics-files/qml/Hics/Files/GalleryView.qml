@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // Offscreen or pooled delegates cancel work; the shared helper pool remains bounded.
 FocusScope {
     id: gallery
+    ArrowRepeat { id: arrowRepeat }
     property string renameEditingUri: ""
     property bool interactionEnabled: true
     readonly property real cardWidth: Math.max(Theme.touchTargetSize, Theme.scaled(104))
@@ -158,6 +159,7 @@ FocusScope {
     }
     function handleKey(event) {
         if (!interactionEnabled) return false
+        if (arrowRepeat.consume(event)) return true
         const row = currentIndex < 0 ? 0 : currentIndex
         const modifiers = (event.modifiers & Qt.ControlModifier ? 1 : 0) | (event.modifiers & Qt.ShiftModifier ? 2 : 0)
         if (panMode && zoom > 1) {
@@ -184,7 +186,7 @@ FocusScope {
         case Qt.Key_PageUp: moveCursor(row - 10, modifiers); return true
         case Qt.Key_PageDown: moveCursor(row + 10, modifiers); return true
         case Qt.Key_Space: if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) return false; if (entryUri) quickViewRequested(currentIndex); return true
-        case Qt.Key_Return: case Qt.Key_Enter: if (entryUri) { if (event.modifiers & Qt.AltModifier) propertiesRequested(currentIndex); else activationRequested(currentIndex) }; return true
+        case Qt.Key_Return: case Qt.Key_Enter: if (!event.isAutoRepeat && entryUri) { if (event.modifiers & Qt.AltModifier) propertiesRequested(currentIndex); else activationRequested(currentIndex) }; return true
         case Qt.Key_Menu: if (entryUri) { const p = mapToItem(null, width / 2, height / 2); contextMenuRequested(currentIndex, p.x, p.y) }; return true
         case Qt.Key_Plus: case Qt.Key_Equal: changeZoom(1.25); return true
         case Qt.Key_Minus: changeZoom(0.8); return true

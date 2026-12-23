@@ -38,6 +38,7 @@ MoveDialog 1.0 MoveDialog.qml
 FilterBar 1.0 FilterBar.qml
 QuickView 1.0 QuickView.qml
 ListHeader 1.0 ListHeader.qml
+ArrowRepeat 1.0 ArrowRepeat.qml
 FolderTree 1.0 FolderTree.qml
 HeaderCell 1.0 HeaderCell.qml
 AccessibilityHost 1.0 AccessibilityHost.qml

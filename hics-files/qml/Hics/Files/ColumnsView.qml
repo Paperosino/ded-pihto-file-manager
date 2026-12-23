@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // existing FolderModel. This component owns only the bounded chain and its viewport.
 FocusScope {
     id: columns
+    ArrowRepeat { id: arrowRepeat }
     property string renameEditingUri: ""
     readonly property Item renameViewport: {
         // itemAtIndex() alone is not observable when the delegate appears later.
@@ -1159,6 +1160,7 @@ FocusScope {
     }
     function handleKey(event) {
         if (!interactionEnabled || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
+        if (arrowRepeat.consume(event)) return true
         switch (event.key) {
         case Qt.Key_Up: moveCursor(-1, 0, event.modifiers); break
         case Qt.Key_Down: moveCursor(1, 0, event.modifiers); break

@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // must never be sent to the root FolderModel's destructive operations.
 ListView {
     id: treeView
+    ArrowRepeat { id: arrowRepeat }
     property string renameEditingUri: ""
     objectName: "treeViewport"
     required property var directoryModel
@@ -240,6 +241,7 @@ ListView {
     }
     function handleKey(event) {
         if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false
+        if (arrowRepeat.consume(event)) return true
         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
             if (!event.isAutoRepeat) keyboardContext()
             return true

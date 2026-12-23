@@ -47,6 +47,7 @@
 <file alias="FilterBar.qml">Hics/Files/FilterBar.qml</file>
 <file alias="QuickView.qml">Hics/Files/QuickView.qml</file>
 <file alias="ListHeader.qml">Hics/Files/ListHeader.qml</file>
+<file alias="ArrowRepeat.qml">Hics/Files/ArrowRepeat.qml</file>
 <file alias="FolderTree.qml">Hics/Files/FolderTree.qml</file>
 <file alias="ColumnsView.qml">Hics/Files/ColumnsView.qml</file>
 <file alias="GalleryView.qml">Hics/Files/GalleryView.qml</file>

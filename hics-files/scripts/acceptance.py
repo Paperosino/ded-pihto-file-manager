@@ -259,6 +259,9 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:arrow-repeat":
+        exact_lines(text,["PASS repeat cadence acceleration reversal modifiers idle",
+                          "PASS repeat list 100 rows Home End bounds burst fresh reverse"])
     elif stage=="script:interaction-map":
         exact_lines(text,["PASS interaction map rows=43 commands=53","PASS touch selection button and file row",
                           *[f"PASS {channel} selection 1 5 3 7 0 31 0" for channel in ("mouse","keyboard","registry")]])
@@ -811,6 +814,7 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],
         "script:case-rename":["bash","qa/interaction/case.sh",str(binary),str(out/"case-rename")],

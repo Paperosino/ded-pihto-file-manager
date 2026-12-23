@@ -6,6 +6,7 @@ import Hics.Files 1.0
 import Hics.Native
 FocusScope {
     id: root
+    ArrowRepeat { id: arrowRepeat }
     property int hoverEpoch: 0
     property Item hoverPreviewOwner: null
     property string lastPlainClick: ""
@@ -2796,6 +2797,10 @@ FocusScope {
         if (event.key === root.windowKey("typeAheadNextKey")) {
             if (!typeInput.text.length || typeInput.inputMethodComposing) return
             root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
+            event.accepted = true
+            return
+        }
+        if (arrowRepeat.consume(event)) {
             event.accepted = true
             return
         }
