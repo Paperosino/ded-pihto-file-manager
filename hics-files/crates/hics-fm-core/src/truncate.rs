@@ -292,6 +292,12 @@ mod name_tests {
     }
 
     #[test]
+    fn exact_stem_budget_keeps_the_last_fitting_cluster_only() {
+        assert_eq!(elide_name("abcdef.txt", 8.0, by_chars), "abc….txt");
+        assert_eq!(elide_name("abcdef.txt", 7.5, by_chars), "ab….txt");
+    }
+
+    #[test]
     fn an_extension_is_split_only_when_it_is_one() {
         assert_eq!(split_extension("archive.tar.gz"), ("archive.tar", ".gz"));
         assert_eq!(split_extension("notes.txt"), ("notes", ".txt"));
