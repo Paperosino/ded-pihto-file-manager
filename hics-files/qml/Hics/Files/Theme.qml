@@ -47,6 +47,23 @@ QtObject {
     readonly property list<real> slowSpatialCurve: [0.39, 1.29, 0.35, 0.98, 1, 1]
 
     // --- Spacing / padding / rounding scales (HICS tokens.hpp) --------------------
+    // Hairlines follow the physical grid. Keep decorative and input geometry separate.
+    readonly property int hairlineInset: 1
+    readonly property int rowGap: 2
+    readonly property int rowIconInset: 6
+    readonly property int dialogInset: scaled(24)
+    readonly property int radiusProgress: 2
+    readonly property int radiusAnchor: 20
+    readonly property int radiusMembrane: 24
+    readonly property int fontBodyMedium: scaled(14)
+    readonly property int fontBodyLarge: scaled(16)
+    readonly property int fontDialogTitle: scaled(22)
+    readonly property int iconMedium: scaled(20)
+    readonly property int iconStandard: scaled(24)
+    readonly property int iconLarge: scaled(32)
+    readonly property int iconHero: scaled(64)
+    // User decision time is independent of motion preferences.
+    readonly property int undoWindowMs: 10000
     readonly property int spaceXS: scaled(4)
     readonly property int spaceS: scaled(8)
     readonly property int spaceM: scaled(12)

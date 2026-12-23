@@ -3311,6 +3311,34 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "split probe: the panels did not start together\n");
                 finishSmoke(634); return;
             }
+            // The second pane exists only after the loader has populated it.
+            // Verify both boundaries with real shortcut events (REQ-KBD-094).
+            auto* left = root->findChild<QQuickItem*>("folderView");
+            auto* right = root->findChild<QQuickItem*>("folderViewSecondary");
+            auto* splitWindow = qobject_cast<QQuickWindow*>(root);
+            if (!left || !right || !splitWindow) { finishSmoke(630); return; }
+            auto advance = [&](Qt::KeyboardModifiers modifiers) {
+                QKeyEvent press(QEvent::KeyPress, Qt::Key_F6, modifiers);
+                QCoreApplication::sendEvent(splitWindow, &press);
+                QKeyEvent release(QEvent::KeyRelease, Qt::Key_F6, modifiers);
+                QCoreApplication::sendEvent(splitWindow, &release);
+            };
+            left->forceActiveFocus();
+            advance(Qt::NoModifier);
+            if (!right->hasActiveFocus()) {
+                qWarning() << "F6 missed secondary pane" << splitWindow->activeFocusItem();
+                finishSmoke(630); return;
+            }
+            advance(Qt::NoModifier);
+            if (right->hasActiveFocus() || !splitWindow->activeFocusItem()) {
+                qWarning() << "F6 trapped in secondary pane";
+                finishSmoke(630); return;
+            }
+            advance(Qt::ShiftModifier);
+            if (!right->hasActiveFocus()) { finishSmoke(630); return; }
+            advance(Qt::ShiftModifier);
+            if (!left->hasActiveFocus()) { finishSmoke(630); return; }
+            qInfo() << "PASS split F6 and Shift+F6 leave both panes";
             QMetaObject::invokeMethod(second, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
             if (primary->property("selectedCount").toInt() != 0) {
                 std::fprintf(stderr, "split probe: selecting in one panel changed the other\n");

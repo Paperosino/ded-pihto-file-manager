@@ -59,7 +59,11 @@ def members(root):
 
 
 def compatible(old, new):
-    require(new["version"] == old["version"], "version changed within frozen series")
+    before, after = (tuple(map(int, x["version"].split("."))) for x in (old, new))
+    require(len(before) == len(after) == 3 and before[0] == after[0] == 1 and before <= after,
+            "incompatible QML surface version")
+    if old["types"] != new["types"]:
+        require(after[1] > before[1], "new QML members require a minor bump")
     for name, entries in old["types"].items():
         current = new["types"].get(name, [])
         missing = set(entries) - set(current)
@@ -104,7 +108,7 @@ def snapshot():
     for key,parts in components.items():
         for obj in objects(parts):
             inspect_object(key, obj, roots)
-    return dict(version="1.0.0",types={name:members(o) for name,o in roots.items()})
+    return dict(version="1.1.0",types={name:members(o) for name,o in roots.items()})
 
 
 def mnemonic(text):

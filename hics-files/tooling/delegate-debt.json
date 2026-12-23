@@ -24,40 +24,6 @@
     "spacing",
     "text"
   ],
-  "ColumnsView/ListView/Rectangle/2": [
-    "Accessible.focused",
-    "Accessible.name",
-    "Accessible.selected",
-    "border.color",
-    "border.width",
-    "color",
-    "cutPending",
-    "height",
-    "objectName",
-    "radius",
-    "renameAnchorUri",
-    "renameNameSlot",
-    "width"
-  ],
-  "FilePicker/ListView/Rectangle/1": [
-    "Accessible.name",
-    "Accessible.selected",
-    "border.color",
-    "border.width",
-    "canEnter",
-    "color",
-    "enabled",
-    "entryUri",
-    "height",
-    "isDirectory",
-    "isSelected",
-    "name",
-    "objectName",
-    "radius",
-    "remote",
-    "visible",
-    "width"
-  ],
   "FileView/ListView/FileDelegate/1": [
     "Accessible.description",
     "Accessible.focused",
@@ -96,21 +62,6 @@
     "radius",
     "renameAnchorUri",
     "renameNameSlot",
-    "width"
-  ],
-  "GalleryView/ListView/Rectangle/1": [
-    "Accessible.name",
-    "Accessible.selected",
-    "border.color",
-    "border.width",
-    "color",
-    "cutPending",
-    "height",
-    "inViewport",
-    "radius",
-    "renameAnchorUri",
-    "renameNameSlot",
-    "thumbnailAdmitted",
     "width"
   ],
   "HicsFileManager/Repeater/HicsMenuItem/1": [
@@ -243,24 +194,5 @@
     "shortcutLabel",
     "spacing",
     "symbol"
-  ],
-  "PropertiesDialog/Repeater/Rectangle/3": [
-    "Accessible.checked",
-    "Accessible.name",
-    "Layout.alignment",
-    "Layout.column",
-    "Layout.preferredHeight",
-    "Layout.preferredWidth",
-    "Layout.row",
-    "bitAction",
-    "bitClass",
-    "border.color",
-    "border.width",
-    "color",
-    "enabled",
-    "granted",
-    "objectName",
-    "opacity",
-    "radius"
   ]
 }

@@ -179,7 +179,7 @@ Item {
                     // the Type label where the rows put their text.
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.rightMargin: 1
+                    anchors.rightMargin: Theme.hairlineInset
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     verticalAlignment: Text.AlignVCenter

@@ -124,7 +124,7 @@ Item {
         anchors.topMargin: Theme.spaceM
         anchors.bottomMargin: Theme.spaceM
         spacing: Theme.spaceS
-        MaterialIcon { symbol: "search"; color: Theme.primary; font.pixelSize: Theme.scaled(18) }
+        MaterialIcon { symbol: "search"; color: Theme.primary; font.pixelSize: Theme.fontLarge }
         Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0

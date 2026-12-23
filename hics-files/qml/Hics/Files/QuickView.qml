@@ -335,7 +335,7 @@ Dialog {
                     Layout.alignment: Qt.AlignHCenter
                     symbol: "audiotrack"
                     color: Theme.primary
-                    font.pixelSize: Theme.scaled(64)
+                    font.pixelSize: Theme.iconHero
                 }
                 Label {
                     Layout.fillWidth: true

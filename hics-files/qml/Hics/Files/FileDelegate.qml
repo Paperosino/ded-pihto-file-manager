@@ -74,7 +74,7 @@ Rectangle {
             x: parent.rtl ? parent.width - width : 0
             width: row.controller.rowIconWidth
             color: Theme.primary
-            font.pixelSize: Math.min(24, row.controller.rowHeight - 6)
+            font.pixelSize: Math.min(Theme.iconStandard, row.controller.rowHeight - Theme.rowIconInset)
         }
         // REQ-I18N-031/032: the name is cut at a grapheme-cluster boundary using the real
         // font's advance widths, so an accent or emoji is never split and `WWWW` is not
@@ -259,7 +259,7 @@ Rectangle {
         visible: row.controller.icons
         anchors.fill: parent
         anchors.margins: Theme.small
-        spacing: 4
+        spacing: Theme.spaceXS
         Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillHeight: true

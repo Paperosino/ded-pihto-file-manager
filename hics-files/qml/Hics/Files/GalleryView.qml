@@ -558,7 +558,7 @@ FocusScope {
             ScrollBar.horizontal: ScrollBar {}
             delegate: Rectangle {
                 id: card
-                readonly property string renameAnchorUri: entryUri
+                readonly property alias renameAnchorUri: card.entryUri
                 readonly property Item renameNameSlot: ribbonName
                 required property int index
                 required property string name
@@ -605,7 +605,7 @@ FocusScope {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceS
-                    MaterialIcon { objectName: "galleryRibbonIcon"; Layout.alignment: Qt.AlignHCenter; opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: Theme.scaled(32) }
+                    MaterialIcon { objectName: "galleryRibbonIcon"; Layout.alignment: Qt.AlignHCenter; opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1; symbol: card.iconSymbol; color: Theme.primary; font.pixelSize: Theme.iconLarge }
                     Label { id: ribbonName; objectName: "cutVisualName"; Layout.fillWidth: true; text: card.name; opacity: gallery.renameEditingUri === card.entryUri ? 0 : card.cutPending ? 0.55 : 1; textFormat: Text.PlainText; elide: Text.ElideMiddle; horizontalAlignment: Text.AlignHCenter; color: Theme.mOnSurface }
                 }
                 TapHandler { enabled: gallery.interactionEnabled; acceptedButtons: Qt.LeftButton; onTapped: {

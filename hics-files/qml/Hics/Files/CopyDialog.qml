@@ -13,7 +13,7 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(720, parent ? parent.width - 32 : 720)
-    padding: Theme.scaled(24)
+    padding: Theme.dialogInset
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     property Item returnFocusItem
@@ -200,8 +200,8 @@ Dialog {
             }
         }
     }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.color: Theme.outline; border.width: 1 }
-    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.scaled(24); color: Theme.mOnSurface; padding: Theme.scaled(24); bottomPadding: Theme.scaled(12) }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusDialog; border.color: Theme.outline; border.width: 1 }
+    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.iconStandard; color: Theme.mOnSurface; padding: Theme.dialogInset; bottomPadding: Theme.padM }
     contentItem: ScrollView {
         id: scroll
         objectName: "copyScroll"
@@ -541,9 +541,9 @@ Dialog {
                 Accessible.role: Accessible.StaticText
             }
             Rectangle {
-                Layout.fillWidth: true; height: 4; radius: 2; color: Theme.surfaceContainer
+                Layout.fillWidth: true; height: 4; radius: Theme.radiusProgress; color: Theme.surfaceContainer
                 visible: job.busy
-                Rectangle { height: parent.height; radius: 2; color: Theme.primary; width: parent.width * dialog.fraction
+                Rectangle { height: parent.height; radius: Theme.radiusProgress; color: Theme.primary; width: parent.width * dialog.fraction
                     objectName: "copyBatchFill"
                     x: Qt.application.layoutDirection === Qt.RightToLeft ? parent.width - width : 0
                 }
@@ -641,7 +641,7 @@ Dialog {
                 objectName: "copyTransferBar"
                 Layout.fillWidth: true
                 height: 4
-                radius: 2
+                radius: Theme.radiusProgress
                 color: Theme.surfaceContainer
                 visible: job.busy && dialog.report.phase === 2 && dialog.report.currentStage === "data" && Number(dialog.report.currentTotalBytes) > 0
                 Rectangle {
@@ -754,7 +754,7 @@ Dialog {
             columnSpacing: Theme.small
             rowSpacing: Theme.small
             width: Math.min(implicitWidth, parent.width - Theme.scaled(48))
-            anchors.right: parent.right; anchors.rightMargin: Theme.scaled(24); anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right; anchors.rightMargin: Theme.dialogInset; anchors.verticalCenter: parent.verticalCenter
             ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
             ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
             ToolbarButton { id: minimizeAction; objectName: "copyMinimize"; visible: job.busy; Layout.fillWidth: true; text: qsTr("Minimize"); symbol: "expand_more"; onClicked: dialog.close() }

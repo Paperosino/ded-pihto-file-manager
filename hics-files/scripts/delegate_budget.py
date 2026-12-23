@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import sys
 from presentation_contracts import QML, objects, parse, require
+from style_contracts import check_modules
 
 LIMIT = 12
 DEBT = Path("tooling/delegate-debt.json")
@@ -22,8 +23,18 @@ def reactive(bindings):
     return sorted(keys)
 
 
+def delegate_bindings(base, row):
+    # A QML alias is another name for storage, never an expression evaluator.
+    # Only skip definitions identified as aliases by Qt, not lookalike RHS text.
+    props = {**base.get("propertyDefs", {}), **row["propertyDefs"]}
+    merged = {**base.get("bindings", {}), **row["bindings"]}
+    return reactive({key: group for key, group in merged.items()
+                     if key not in props or not props[key][0]["isAlias"]})
+
+
 def inspect():
     modules = {p.stem:parse(p) for p in sorted(QML.glob("*.qml"))}
+    check_modules(modules)
     rows = {}
     for module, parts in modules.items():
         for parent in objects(parts):
@@ -38,7 +49,7 @@ def inspect():
                 while f"{key}/{number}" in rows:
                     number += 1
                 key = f"{key}/{number}"
-                rows[key] = reactive({**base.get("bindings", {}), **row["bindings"]})
+                rows[key] = delegate_bindings(base, row)
                 for node in objects([row,base] if base else [row]):
                     for handler in node["bindings"].get("Component.onCompleted", []):
                         code = handler["value"]["code"].strip()

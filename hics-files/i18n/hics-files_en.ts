@@ -3124,7 +3124,7 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         </message>
         <message>
             <source>%1: %2</source>
-            <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
+            <extracomment>%1 is the permission class and %2 the action.</extracomment>
             <translation>%1: %2</translation>
         </message>
         <message>

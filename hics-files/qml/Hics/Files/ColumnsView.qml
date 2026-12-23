@@ -892,7 +892,7 @@ FocusScope {
                 }
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 2
+                    anchors.margins: Theme.rowGap
                     spacing: 0
                     RowLayout {
                         id: columnHeader
@@ -940,7 +940,7 @@ FocusScope {
                                 if (card.active) columns.viewportShrunk(files, previous)
                             }
                             anchors.fill: parent
-                            anchors.margins: 2
+                            anchors.margins: Theme.rowGap
                             clip: true
                             reuseItems: true
                             cacheBuffer: Math.max(0, height)
@@ -1008,7 +1008,7 @@ FocusScope {
                             onMovementEnded: card.savePosition()
                             delegate: Rectangle {
                                 id: row
-                                readonly property string renameAnchorUri: entryUri
+                                readonly property alias renameAnchorUri: row.entryUri
                                 readonly property Item renameNameSlot: columnName
                                 required property int index
                                 required property string name
@@ -1037,7 +1037,7 @@ FocusScope {
                                     spacing: Theme.spaceS
                                     LayoutMirroring.enabled: false
                                     LayoutMirroring.childrenInherit: false
-                                    MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: Theme.scaled(18) }
+                                    MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: Theme.fontLarge }
                                     Label {
                                         Layout.fillWidth: true
                                         id: columnName
@@ -1051,7 +1051,7 @@ FocusScope {
                                         font.pixelSize: Theme.fontNormal
                                     }
                                     Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
-                                    MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.scaled(18) }
+                                    MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontLarge }
                                 }
                                 HoverHandler { id: hover }
                                 TapHandler {
@@ -1124,7 +1124,7 @@ FocusScope {
                     // stays narrow and the header buttons above remain clickable.
                     width: Math.max(Theme.touchTargetSize, Theme.scaled(5))
                     anchors.top: parent.top
-                    anchors.topMargin: columnHeader.y + columnHeader.height + 2
+                    anchors.topMargin: columnHeader.y + columnHeader.height + Theme.rowGap
                     anchors.bottom: parent.bottom
                     anchors.right: parent.right
                     color: "transparent"

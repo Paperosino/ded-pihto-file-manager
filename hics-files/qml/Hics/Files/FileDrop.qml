@@ -292,7 +292,7 @@ DropArea {
         color: target.reason ? Theme.errorContainer : Theme.primaryContainer
         MaterialIcon {
             anchors.centerIn: parent
-            font.pixelSize: 16
+            font.pixelSize: Theme.fontBodyLarge
             symbol: target.reason ? "block" : target.pending ? "schedule"
                 : target.mode === "move" ? "arrow_forward" : target.mode === "link" ? "link" : "add"
             color: target.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer

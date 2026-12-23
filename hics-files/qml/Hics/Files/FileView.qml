@@ -945,7 +945,7 @@ FocusScope {
         id: rowIconMetrics
         text: "folder"
         font.family: Theme.symbolFamily
-        font.pixelSize: Math.min(24, rowHeight - 6)
+        font.pixelSize: Math.min(Theme.iconStandard, rowHeight - Theme.rowIconInset)
     }
     readonly property int rowIconWidth: Math.ceil(rowIconMetrics.advanceWidth)
     // Preserve every requested column on narrow panes; only the viewport shrinks.
@@ -2489,7 +2489,7 @@ FocusScope {
             cacheBuffer: Math.max(0, height)
             keyNavigationEnabled: false
             focus: false
-            spacing: 2
+            spacing: Theme.rowGap
             model: root.directoryModel
             boundsBehavior: Flickable.StopAtBounds
             contentWidth: root.detailsContentWidth

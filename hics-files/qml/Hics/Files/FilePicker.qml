@@ -126,7 +126,7 @@ Dialog {
     focus: true
     // Embedded consumers can share the window shortcut guard without knowing its panels.
     Binding {
-        readonly property var host: dialog.ApplicationWindow.window
+        readonly property Window host: dialog.ApplicationWindow.window
         target: host && "pickerOpen" in host ? host : null
         property: "pickerOpen"
         value: true
@@ -261,7 +261,7 @@ Dialog {
                 id: moveFolderList
                 objectName: dialog.controlPrefix + "FolderList"
                 model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : picker
-                spacing: 2
+                spacing: Theme.rowGap
                 activeFocusOnTab: true
                 enabled: visible
                 keyNavigationEnabled: true
@@ -274,45 +274,53 @@ Dialog {
                 Keys.onEnterPressed: dialog.activate(currentIndex, false)
                 Keys.onSpacePressed: dialog.activate(currentIndex, true)
                 Keys.onEscapePressed: event => { event.accepted = true; dialog.reject() }
+                // One focus outline follows the cursor, independently of selection.
+                highlightMoveDuration: 0
+                highlightResizeDuration: 0
+                highlight: Rectangle {
+                    z: 2
+                    visible: moveFolderList.activeFocus && !!moveFolderList.currentItem && moveFolderList.currentItem.visible
+                    color: "transparent"
+                    radius: Theme.radiusSmall
+                    border.width: Theme.focusStrokeWidth
+                    border.color: Theme.focusRingColor
+                    Accessible.ignored: true
+                }
                 delegate: Rectangle {
                     id: folderRow
                     required property int index
                     required property var model
-                    readonly property bool remote: !!dialog && dialog.network
-                    readonly property string name: remote ? model.modelData.label : model.name
-                    readonly property string entryUri: remote ? "" : model.entryUri
-                    readonly property bool canEnter: !!dialog && !remote && !dialog.localOnly && !isDirectory && enabled
-                        && picker.archiveCandidate(entryUri)
+                    readonly property bool canEnter: !!dialog && !dialog.network && !dialog.localOnly && !isDirectory && enabled
+                        && picker.archiveCandidate(model.entryUri)
                     function enterArchive() {
                         if (!canEnter) return
                         moveFolderList.forceActiveFocus()
-                        dialog.navigate(entryUri, true)
+                        dialog.navigate(model.entryUri, true)
                     }
-                    readonly property bool isDirectory: remote ? model.modelData.folder : model.isDirectory
-                    readonly property bool isSelected: remote ? dialog.remoteRows.includes(index) : model.isSelected
+                    readonly property bool isDirectory: dialog.network ? model.modelData.folder : model.isDirectory
+                    readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(index) : model.isSelected
                     objectName: dialog.controlPrefix + "Row" + index
                     visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
-                    enabled: !!dialog && dialog.settled && (remote ? !!dialog.currentUri : (folderRow.isDirectory || picker.isFileRow(index)))
+                    enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (folderRow.isDirectory || picker.isFileRow(index)))
                     Accessible.selected: isSelected
                     Accessible.onPressAction: dialog.activate(index, true)
                     height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
                     width: ListView.view.width
                     radius: Theme.radiusSmall
                     color: isSelected ? Theme.primaryContainer : folderHover.hovered ? Theme.surfaceContainer : "transparent"
-                    border.width: moveFolderList.activeFocus && moveFolderList.currentIndex === folderRow.index ? Theme.focusStrokeWidth : 0
-                    border.color: Theme.focusRingColor
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: folderRow.name
+                    Accessible.name: rowLabel.text
                     HoverHandler { id: folderHover }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.spaceM
                         anchors.rightMargin: Theme.spaceM
                         spacing: Theme.spaceS
-                        MaterialIcon { symbol: folderRow.isDirectory ? "folder" : "description"; color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary; font.pixelSize: Theme.scaled(20) }
+                        MaterialIcon { symbol: folderRow.isDirectory ? "folder" : "description"; color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary; font.pixelSize: Theme.iconMedium }
                         Label {
                             Layout.fillWidth: true
-                            text: folderRow.name
+                            id: rowLabel
+                            text: dialog.network ? folderRow.model.modelData.label : folderRow.model.name
                             textFormat: Text.PlainText
                             color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.mOnSurface
                             elide: Text.ElideMiddle

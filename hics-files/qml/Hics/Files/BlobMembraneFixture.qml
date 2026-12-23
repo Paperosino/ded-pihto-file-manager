@@ -27,7 +27,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.surface
-        radius: 12
+        radius: Theme.radiusMedium
     }
 
     Column {
@@ -63,7 +63,7 @@ Item {
         width: 288
         height: 64
         group: membrane.group
-        radius: 24
+        radius: Theme.radiusMembrane
     }
 
     Repeater {
@@ -79,7 +79,7 @@ Item {
             width: 96
             height: 48
             group: membrane.group
-            radius: 24
+            radius: Theme.radiusMembrane
         }
     }
 

@@ -34,6 +34,7 @@ jobs:
           python3 -B scripts/presentation_contracts.py
           python3 -B scripts/quality_routes.py
           python3 -B scripts/display_contracts.py
+          python3 -B scripts/display_contracts.py --layer
       - name: Require original workflow and dedicated tools
         run: |
           set -eu

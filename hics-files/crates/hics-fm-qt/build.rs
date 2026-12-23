@@ -199,6 +199,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for input in [
         "scripts/delegate_budget.py",
+        "scripts/style_contracts.py",
         "scripts/presentation_contracts.py",
         "tooling/delegate-debt.json",
         "scripts/check-interaction-map.py",

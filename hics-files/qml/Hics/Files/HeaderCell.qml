@@ -75,7 +75,7 @@ Item {
             // An arrow always points at the direction values move: down for descending.
             symbol: cell.descending ? "arrow_downward" : "arrow_upward"
             color: Theme.primary
-            font.pixelSize: Theme.scaled(14)
+            font.pixelSize: Theme.fontBodyMedium
         }
     }
     Rectangle {

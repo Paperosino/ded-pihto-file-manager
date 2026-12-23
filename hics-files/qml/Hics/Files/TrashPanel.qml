@@ -101,7 +101,7 @@ Dialog {
             anchors.rightMargin: Theme.spaceXL
             anchors.topMargin: Theme.space2XL
             spacing: Theme.spaceM
-            MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: Theme.scaled(24) }
+            MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: Theme.iconStandard }
             Label {
                 text: qsTr("Trash")
                 font.pixelSize: Theme.fontLarge
@@ -192,7 +192,7 @@ Dialog {
                         spacing: Theme.spaceM
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 2
+                            spacing: Theme.rowGap
                             Label {
                                 text: row.modelData.name
                                 // The name comes from the filesystem and may contain markup

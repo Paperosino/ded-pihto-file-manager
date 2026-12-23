@@ -106,7 +106,7 @@ Rectangle {
 
     PauseAnimation {
         id: lifetime
-        duration: 10000
+        duration: Theme.undoWindowMs
         onFinished: bar.offered = false
     }
     onPausedChanged: {

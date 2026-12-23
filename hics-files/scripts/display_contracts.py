@@ -7,8 +7,8 @@ import tempfile
 import time
 import xml.etree.ElementTree as ET
 
-from delegate_budget import LIMIT, reactive, verify
-from presentation_contracts import QML, require, rejects
+from delegate_budget import LIMIT, delegate_bindings, reactive, verify
+from presentation_contracts import QML, parse, require, rejects
 
 SCENE = b"""
 import QtQuick
@@ -20,6 +20,7 @@ Window {
     color: "white"
     property string glyph: "folder"
     property int extent: 32
+    property bool cached: icon.layer.enabled
     property int textureWidth: icon.layer.textureSize.width
     property bool ready: picture.status === Image.Ready
     property bool admitted: true
@@ -111,11 +112,24 @@ def render(scale, folder):
         stripe=[y for y in range(int(74*scale),frame.height())
                 if frame.pixelColor(int(128*scale),y).name()!='#ffffff']
         require(stripe==list(range(int(77*scale),int(78*scale))),f'underline: {stripe}')
+    accelerated = os.environ.get('HICS_TEST_ICON_LAYER') == '1'
+    if accelerated:
+        wait('cached')
     first=shape('red')
     window.setProperty('glyph','close')
+    if accelerated:
+        require(not window.property('cached'),'old symbol retained')
+        wait('cached')
     require(shape('red')!=first,'stale icon')
     ctx.setContextProperty('hicsPalette',{'colours':{'primary':'#0000ff'}})
+    if accelerated:
+        require(not window.property('cached'),'old palette retained')
+        wait('cached')
+        shape('blue')
     window.setProperty('extent',48)
+    if accelerated:
+        require(not window.property('cached'),'old size retained')
+        wait('cached')
     wait('ready')
     require(len(shape('blue'))>len(first)//2,'palette replacement')
     window.setProperty('admitted',False)
@@ -131,6 +145,11 @@ def render(scale, folder):
     ctx.setContextProperty("probeRatio",1.0)
     (folder/"MovingImage.qml").write_text(source)
     moving=SCENE.replace(b"ViewportImage {",b"MovingImage {")
+    if accelerated:
+        icon=(QML/"MaterialIcon.qml").read_text()
+        require(icon.count("glyph.Screen.devicePixelRatio")==1,"icon screen dependency")
+        (folder/"MovingIcon.qml").write_text(icon.replace("glyph.Screen.devicePixelRatio","probeRatio"))
+        moving=moving.replace(b"MaterialIcon {",b"MovingIcon {")
     engine.loadData(moving,QUrl.fromLocalFile(str(folder/"Moving.qml")))
     require(len(engine.rootObjects())==2,str(issues))
     window.close()
@@ -139,20 +158,39 @@ def render(scale, folder):
     for size,ratio in ((32,2.0),(300,1.0)):
         window.setProperty('extent',size)
         wait('ready')
+        if accelerated:
+            wait('cached')
         ctx.setContextProperty('probeRatio',ratio)
+        if accelerated:
+            require(not window.property('cached'),'old density retained')
+            require(window.property('textureWidth')==size*ratio,'old icon texture size')
         require(window.property('released'),'screen change retained previous pixels')
         wait('ready')
         require(window.property('edge')==min(256,size*ratio),'wrong replacement size')
+    if accelerated:
+        wait('cached')
+        print('PASS accelerated icon invalidation')
     require(not issues,str(issues))
     window.close()
     print('PASS display',scale)
 
 
 def main():
+    if sys.argv[1:] == ['--layer']:
+        sp.run([sys.executable,'-B',__file__,'1'],check=True,timeout=45,
+               env=dict(os.environ,QT_QPA_PLATFORM='offscreen',QT_QUICK_BACKEND='rhi',
+                        QSG_RHI_BACKEND='opengl',QT_SCALE_FACTOR='1',HICS_TEST_ICON_LAYER='1'))
+        return
     if len(sys.argv)>1:
         with tempfile.TemporaryDirectory() as work:
             render(float(sys.argv[1]),Path(work))
         return
+    with tempfile.TemporaryDirectory() as work:
+        sample = Path(work)/'Alias.qml'
+        sample.write_text('import QtQuick\nItem { id: row; required property string uri; '
+                          'readonly property alias reference: row.uri; '
+                          'readonly property string copy: row.uri }')
+        require(delegate_bindings({},parse(sample)[0])==['copy'],'alias versus expression')
     rows={'sample':[str(i) for i in range(LIMIT)]}
     verify(rows,{})
     rows['sample'].append('overflow')

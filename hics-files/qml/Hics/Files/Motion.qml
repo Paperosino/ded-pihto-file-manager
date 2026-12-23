@@ -18,7 +18,7 @@ QtObject {
     readonly property bool reduced: Theme.reducedMotion
     // Indeterminate progress rotation: one turn per second (below the 3 Hz flash limit),
     // collapsed to 0 under reduced motion and owned by the Motion contract.
-    readonly property int spinnerDuration: motion.reduced ? 0 : 1000
+    readonly property int spinnerDuration: Theme.extraLargeDuration
 
     /// Duration for a passport, already reduced-motion aware.
     function duration(passport) {

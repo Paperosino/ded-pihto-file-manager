@@ -338,7 +338,7 @@ ListView {
         SelectionMark { selected: treeRow.selected }
         Rectangle {
             anchors.fill: parent
-            anchors.margins: 1
+            anchors.margins: Theme.hairlineInset
             visible: treeRow.current && treeView.activeFocus
             radius: Theme.radiusSmall
             color: "transparent"
@@ -376,7 +376,7 @@ ListView {
                     visible: treeRow.modelData.directory
                     symbol: treeRow.modelData.loading ? "progress_activity" : treeRow.modelData.expanded ? "expand_more" : "chevron_right"
                     color: treeRow.modelData.failed ? Theme.error : Theme.mOnSurfaceVariant
-                    font.pixelSize: Theme.scaled(18)
+                    font.pixelSize: Theme.fontLarge
                     RotationAnimator on rotation {
                         running: treeRow.modelData.loading && !Motion.reduced
                         from: 0
@@ -400,7 +400,7 @@ ListView {
                     MaterialIcon {
                         symbol: treeRow.modelData.directory ? "folder" : "draft"
                         color: Theme.primary
-                        font.pixelSize: Theme.scaled(18)
+                        font.pixelSize: Theme.fontLarge
                         Canvas {
                             objectName: "folderHoldProgress"
                             anchors.centerIn: parent

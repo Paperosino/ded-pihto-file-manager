@@ -107,7 +107,7 @@ Popup {
             y: anchorTopLeft.y - root.topPadding
             width: root.anchorItem ? root.anchorItem.width : 0
             height: root.anchorItem ? root.anchorItem.height : 0
-            radius: root.anchorItem ? Math.min(root.anchorItem.height / 2, 20) : 0
+            radius: root.anchorItem ? Math.min(root.anchorItem.height / 2, Theme.radiusAnchor) : 0
             // The popup background item is clipped to the popup; widen the island so a
             // sibling anchor placed outside the plate still contributes its rectangle.
             clip: false

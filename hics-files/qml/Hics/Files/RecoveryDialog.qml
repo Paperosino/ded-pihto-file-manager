@@ -62,7 +62,7 @@ Dialog {
     anchors.centerIn: parent
     width: Math.min(700, parent ? parent.width - 32 : 700)
     height: Math.min(640, parent ? parent.height - 32 : 640)
-    padding: Theme.scaled(24)
+    padding: Theme.dialogInset
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     font.family: Theme.fontFamily
@@ -110,8 +110,8 @@ Dialog {
             if (!recovery.busy && dialog.requestedOperation) Qt.callLater(dialog.revealRequested)
         }
     }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outline }
-    header: Label { text: qsTr("Operation journal"); font.pixelSize: Theme.scaled(22); color: Theme.mOnSurface; padding: Theme.scaled(24); bottomPadding: Theme.scaled(12) }
+    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusDialog; border.width: 1; border.color: Theme.outline }
+    header: Label { text: qsTr("Operation journal"); font.pixelSize: Theme.fontDialogTitle; color: Theme.mOnSurface; padding: Theme.dialogInset; bottomPadding: Theme.padM }
     signal sourceRestored(string operationId)
     RecoveryModel {
         id: recovery
@@ -176,8 +176,8 @@ Dialog {
                         id: row
                         required property var modelData
                         Layout.fillWidth: true
-                        padding: 12
-                        background: Rectangle { color: Theme.surfaceContainer; radius: 12 }
+                        padding: Theme.padM
+                        background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
                         ColumnLayout {
                             width: parent.width
                             Label {
@@ -271,8 +271,8 @@ Dialog {
                         required property var modelData
                         objectName: "copyWarningRow"
                         Layout.fillWidth: true
-                        padding: 12
-                        background: Rectangle { color: Theme.surfaceContainer; radius: 12 }
+                        padding: Theme.padM
+                        background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
                         ColumnLayout {
                             width: parent.width
                             Label { Layout.fillWidth: true; text: warningRow.modelData.kind === "directory_metadata" ? qsTr("Folder metadata saved with warnings") : warningRow.modelData.kind === "copy_symlink" ? qsTr("Link copied with warnings") : qsTr("Copied with warnings"); font.bold: true; wrapMode: Text.Wrap; color: Theme.mOnSurface }
@@ -289,7 +289,7 @@ Dialog {
     footer: Item {
         implicitHeight: Theme.scaled(64)
         RowLayout {
-            anchors.fill: parent; anchors.margins: 12
+            anchors.fill: parent; anchors.margins: Theme.padM
             ToolbarButton { text: qsTr("Refresh"); enabled: !recovery.busy; onClicked: { dialog.confirmId = ""; recovery.refresh() } }
             Item { Layout.fillWidth: true }
             ToolbarButton { id: closeButton; text: qsTr("Close"); onClicked: dialog.close() }

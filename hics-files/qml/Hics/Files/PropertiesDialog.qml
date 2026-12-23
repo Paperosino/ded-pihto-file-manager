@@ -430,9 +430,19 @@ Dialog {
                         // cell is assigned explicitly rather than flowed, so a missing or repeated
                         // cell is a layout error the probe sees instead of a silent shuffle.
                         GridLayout {
+                            id: permissionGrid
                             columnSpacing: Theme.small
                             columns: 4
                             rowSpacing: Theme.small
+
+                            enabled: !metadata.saving
+                            opacity: metadata.saving ? 0.6 : 1
+                            function permissionName(bit: int): string {
+                                const action = [qsTr("read"), qsTr("write"), qsTr("execute")][(8 - bit) % 3]
+                                const owner = [qsTr("Owner"), qsTr("Group"), qsTr("Others")][Math.floor((8 - bit) / 3)]
+                                //: %1 is the permission class and %2 the action.
+                                return qsTr("%1: %2").arg(owner).arg(action)
+                            }
 
                             Repeater {
                                 model: [
@@ -498,32 +508,27 @@ Dialog {
                                 delegate: Rectangle {
                                     id: permissionBit
 
-                                    readonly property string bitAction: [qsTr("read"), qsTr("write"), qsTr("execute")][(8 - permissionBit.modelData) % 3]
-                                    readonly property string bitClass: [qsTr("Owner"), qsTr("Group"), qsTr("Others")][Math.floor((8 - permissionBit.modelData) / 3)]
                                     readonly property bool granted: (metadata.mode & (1 << permissionBit.modelData)) !== 0
                                     required property int modelData
 
                                     Accessible.checkable: true
                                     Accessible.checked: permissionBit.granted
-                                    //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
-                                    Accessible.name: qsTr("%1: %2").arg(permissionBit.bitClass).arg(permissionBit.bitAction)
+                                    Accessible.name: permissionGrid.permissionName(permissionBit.modelData)
                                     // A screen reader hears the bit as a checkbox with its current
                                     // state; the keyboard reaches it through `activeFocusOnTab` and
                                     // the space key. Neither path can produce a special bit, because
                                     // only the nine `rwx` bits exist here.
                                     Accessible.role: Accessible.CheckBox
-                                    Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+                                    Layout.alignment: Qt.AlignCenter
                                     Layout.column: (8 - permissionBit.modelData) % 3 + 1
                                     Layout.preferredHeight: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
                                     Layout.preferredWidth: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
                                     Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
                                     activeFocusOnTab: true
-                                    enabled: !metadata.saving
                                     border.color: Theme.focusRingColor
                                     border.width: permissionBit.activeFocus ? Theme.focusStrokeWidth : permissionBitMouse.hovered ? Theme.focusStrokeWidth : 0
                                     color: permissionBit.granted ? Theme.primaryContainer : Theme.surfaceContainer
                                     objectName: "permissionBit" + permissionBit.modelData
-                                    opacity: metadata.saving ? 0.6 : 1
                                     radius: Theme.radiusSmall
 
                                     Accessible.onPressAction: metadata.togglePermission(permissionBit.modelData)

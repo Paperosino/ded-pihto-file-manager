@@ -1370,6 +1370,7 @@ argv=[{literal="60"}]
         print("PASS: actual saved complete report accessible after copy dialog close/reset, private mode and schema")
     if os.environ.get("HICS_FM_SMOKE_SPLIT") == "1":
         fixture_check("PASS: a second panel opens independently", "in", result.stderr)
+        fixture_check("PASS split F6 and Shift+F6 leave both panes", "in", result.stderr)
         payloads = {"file2.txt": b"second file", "file10.txt": b"#!/bin/sh\n"}
         children = list((home / "folder").iterdir())
         expect_equal(len(children), 1, case="split destination count")
