@@ -76,7 +76,7 @@ fn policy() -> io::Result<File> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
-pub(super) fn transcode(source: File, len: u64, out: &mut impl Write) -> io::Result<()> {
+pub(super) fn spawn_decoder(source: File, len: u64) -> io::Result<std::process::Child> {
     let mut header = [0; 36];
     source.read_exact_at(&mut header, 0)?;
     if &header[..8] != b"MSCF\0\0\0\0"
@@ -86,7 +86,7 @@ pub(super) fn transcode(source: File, len: u64, out: &mut impl Write) -> io::Res
         return Err(io::ErrorKind::InvalidData.into());
     }
     // bwrap consumes the filter from descriptor 2 before setpriv runs.
-    let mut child = Command::new("/usr/bin/bwrap")
+    Command::new("/usr/bin/bwrap")
         .env_clear()
         .args([
             "--unshare-all",
@@ -109,8 +109,19 @@ pub(super) fn transcode(source: File, len: u64, out: &mut impl Write) -> io::Res
             "--ro-bind",
             "/usr/bin/setpriv",
             "/usr/bin/setpriv",
+            "--ro-bind",
+            "/usr/bin/prlimit",
+            "/usr/bin/prlimit",
             "--seccomp",
             "2",
+            "/usr/bin/prlimit",
+            "--cpu=10",
+            "--core=0",
+            "--fsize=67108864",
+            "--as=536870912",
+            "--nofile=64",
+            "--nproc=1",
+            "--",
             "/usr/bin/setpriv",
             "--no-new-privs",
             "--landlock-access",
@@ -129,14 +140,5 @@ pub(super) fn transcode(source: File, len: u64, out: &mut impl Write) -> io::Res
         .stdin(source)
         .stdout(Stdio::piped())
         .stderr(policy()?)
-        .spawn()?;
-    let result = io::copy(&mut child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?, out);
-    if result.is_err() {
-        let _ = child.kill();
-    }
-    let status = child.wait()?;
-    if result? < 1024 || !status.success() {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    Ok(())
+        .spawn()
 }

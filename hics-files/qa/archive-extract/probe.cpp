@@ -112,6 +112,7 @@ static void run() {
             auto *button = findItem(panel, "archiveUnlock");
             if (!button || !button->isEnabled() || button->width() < 1)
               return;
+            save("masked");
             if (click("archiveUnlock")) ++stage;
             return;
           }
@@ -124,8 +125,19 @@ static void run() {
               !field->property("text").toString().isEmpty())
             std::exit(51);
           save(stage == 3 ? "challenge" : "retry");
-          for (char key : QByteArray(stage == 3 ? "wrong" : "example"))
+          if (field->property("canUndo").toBool())
+            std::exit(53);
+          QTest::keyClick(w, Qt::Key_Z, Qt::ControlModifier);
+          if (!field->property("text").toString().isEmpty())
+            std::exit(54);
+          const QByteArray input(stage == 3 ? "kzvwx" : "qxzkmpv");
+          for (char key : input)
             QTest::keyClick(w, key);
+          const auto display = field->property("displayText").toString();
+          if (display.size() != input.size() ||
+              display != QString(input.size(), field->property("passwordCharacter").toString().at(0)) ||
+              field->property("passwordMaskDelay").toInt() != 0)
+            std::exit(55);
           if (stage == 3)
             QTest::keyClick(w, Qt::Key_Return);
 

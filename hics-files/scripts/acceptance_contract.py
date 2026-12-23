@@ -513,6 +513,8 @@ def plan(key, matrix, paths, strict=True):
         "REQ-INT-080": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-082": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-083": ("script:desktop-progress","gui:COPY"),
+        "REQ-SEC-047": ("script:archive-boundary","script:archive-decode","script:archive-large","script:cab"),
+        "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
         "REQ-ARCV-056": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
         "REQ-ARCV-052": ("script:archive-create","script:tar-notice","script:archive-edit","gui:VIEWS"),

@@ -1,8 +1,10 @@
-//! Run the archive decoders outside the GUI. Only a pinned container and an anonymous disk file are
+//! Run the archive decoders outside the GUI. Only a pinned container and an output pipe are
 //! passed. No filesystem paths from the container are opened.
 use super::{Result, invalid};
 use std::fs::File;
-use std::io::{self, Seek, Write};
+use std::io::{self, Read, Seek, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::FileTypeExt;
 use std::os::{fd::AsFd, unix::fs::FileExt};
 use std::process::{Command, Stdio};
 
@@ -56,22 +58,22 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
     use rustix::process::{Resource, Rlimit, setrlimit};
     let source = File::from(io::stdin().as_fd().try_clone_to_owned()?);
     let file = File::from(io::stdout().as_fd().try_clone_to_owned()?);
-    if !file.metadata()?.is_file() || file.metadata()?.len() != 0 || !source.metadata()?.is_file() {
+    if !file.metadata()?.file_type().is_fifo() || !source.metadata()?.is_file() {
         return Err("invalid snapshot descriptors".into());
     }
     let len = source.metadata()?.len();
-    let budget =
-        MAX.min(available(&file)?).min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO));
     for (resource, n) in [
         (Resource::Core, 0),
-        (Resource::Cpu, 300),
+        (Resource::Cpu, 10),
         (Resource::As, 512 << 20),
-        (Resource::Fsize, budget),
+        (Resource::Fsize, 64 << 20),
+        (Resource::Nofile, 64),
+        (Resource::Nproc, 1),
     ] {
         let n = rustix::process::getrlimit(resource).current.unwrap_or(n).min(n);
         setrlimit(resource, Rlimit { current: Some(n), maximum: Some(n) })?;
     }
-    let mut out = io::BufWriter::with_capacity(256 * 1024, Disk { file, until_check: 0 });
+    let mut out = io::BufWriter::with_capacity(256 * 1024, file);
     decode_to(source, len, &mut out)?;
     out.flush()?;
     Ok(())
@@ -84,9 +86,6 @@ fn decode_to(
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut magic = [0; 4];
     source.read_exact_at(&mut magic, 0)?;
-    if magic == *b"MSCF" {
-        return Ok(super::cab::transcode(source, len, out)?);
-    }
     #[cfg(feature = "archive-rar")]
     if magic == *b"Rar!" {
         return decode_rar(source, len, out);
@@ -169,39 +168,120 @@ impl Write for Member<'_> {
     }
 }
 
-pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<File> {
-    let mut target = tempfile::tempfile_in("/var/tmp")?;
-    if rustix::fs::fstatfs(&target).map_err(io::Error::from)?.f_type == libc::TMPFS_MAGIC
-        || available(&target)? == 0
-    {
-        return invalid("archive snapshot requires disk space in /var/tmp");
+// Keep the output descriptor in the parent. RLIMIT_FSIZE applies to files,
+// not the pipe, so it cannot truncate a valid snapshot above 64 MiB.
+fn collect(
+    child: &mut std::process::Child,
+    target: &mut Disk,
+    mut remaining: u64,
+    cx: Option<&super::OpContext>,
+) -> Result<()> {
+    use rustix::event::{PollFd, PollFlags, Timespec, poll};
+    let mut pipe = child.stdout.take().ok_or_else(|| io::Error::from(io::ErrorKind::BrokenPipe))?;
+    let mut buffer = vec![0; 256 * 1024];
+    let tick = Timespec { tv_sec: 0, tv_nsec: 40_000_000 };
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(context) = cx {
+            context.check()?;
+        }
+        if start.elapsed() >= std::time::Duration::from_secs(120) {
+            return invalid("archive worker timeout");
+        }
+        match poll(&mut [PollFd::new(&pipe, PollFlags::IN)], Some(&tick)) {
+            Ok(0) | Err(rustix::io::Errno::INTR) => continue,
+            Err(error) => return Err(error.into()),
+            Ok(_) => {},
+        }
+        let count = pipe.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        remaining = remaining
+            .checked_sub(count as u64)
+            .ok_or_else(|| io::Error::from(io::ErrorKind::FileTooLarge))?;
+        target.write_all(&buffer[..count])?;
     }
-    let mut child = Command::new("/proc/self/exe")
-        .arg(FLAG)
-        .env_clear()
-        .stdin(file.try_clone()?)
-        .stdout(target.try_clone()?)
-        .stderr(Stdio::null())
-        .spawn()?;
-    let status = loop {
-        if let Some(cx) = cx {
-            if let Err(error) = cx.check() {
-                let _ = child.kill();
-                child.wait()?;
-                return Err(error.into());
-            }
-        } else {
-            break child.wait()?;
-        }
+    loop {
         if let Some(status) = child.try_wait()? {
-            break status;
+            return if status.success() {
+                Ok(())
+            } else {
+                invalid(
+                    "invalid, unsupported or oversized compressed archive, or insufficient disk space",
+                )
+            };
         }
-        std::thread::park_timeout(std::time::Duration::from_millis(40));
+        if let Some(context) = cx {
+            context.check()?;
+        }
+        if start.elapsed() >= std::time::Duration::from_secs(120) {
+            return invalid("archive worker timeout");
+        }
+        std::thread::park_timeout(std::time::Duration::from_millis(5));
+    }
+}
+
+pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<File> {
+    let mut disk = private_disk()?;
+    let len = file.metadata()?.len();
+    let budget = MAX
+        .min(available(&disk.file)?)
+        .min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO))
+        .min(rustix::process::getrlimit(rustix::process::Resource::Fsize).current.unwrap_or(MAX));
+    // Reopen the pinned inode read-only with a private offset, even if the
+    // caller owns a writable temporary file.
+    let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+    let mut magic = [0; 4];
+    input.read_exact_at(&mut magic, 0)?;
+    let cab = magic == *b"MSCF";
+    let mut child = if cab {
+        super::cab::spawn_decoder(input, len)?
+    } else {
+        // Pin the running binary before exec. FD 2 is read-only and carries
+        // no application logs. No path to the archive enters the namespace.
+        Command::new("/usr/bin/bwrap")
+            .env_clear()
+            .args([
+                "--unshare-all",
+                "--die-with-parent",
+                "--new-session",
+                "--cap-drop",
+                "ALL",
+                "--ro-bind",
+                "/usr/lib",
+                "/usr/lib",
+                "--symlink",
+                "usr/lib",
+                "/lib",
+                "--symlink",
+                "usr/lib",
+                "/lib64",
+                "--ro-bind",
+                "/proc/self/fd/2",
+                "/decoder",
+                "--remount-ro",
+                "/",
+                "/decoder",
+                FLAG,
+            ])
+            .stdin(input)
+            .stdout(Stdio::piped())
+            .stderr(File::open("/proc/self/exe")?)
+            .spawn()?
     };
-    if !status.success() {
-        return invalid(
-            "invalid, unsupported or oversized compressed archive, or insufficient disk space",
-        );
+    if let Err(error) = collect(&mut child, &mut disk, budget, cx) {
+        if let Err(kill) = child.kill() {
+            if kill.kind() != io::ErrorKind::InvalidInput {
+                return Err(kill.into());
+            }
+        }
+        child.wait()?;
+        return Err(error);
+    }
+    let mut target = disk.file;
+    if cab && target.metadata()?.len() < 1024 {
+        return invalid("short CAB response");
     }
     target.rewind()?;
     let mut reply = [0; 16];

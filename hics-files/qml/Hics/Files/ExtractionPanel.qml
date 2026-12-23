@@ -21,7 +21,7 @@ ColumnLayout {
     function submitPassword() {
         if (!challenge || !password.length || cooldown.running) return
         const started = owner.startExtraction(pendingSource, pendingTemp, password.text)
-        password.clear()
+        password.text = ""
         report = {phase: started ? "running" : "failed"}
     }
     signal finished(string folder, string operation, string description)
@@ -33,7 +33,7 @@ ColumnLayout {
     }
     function dismiss() {
         retireNotice()
-        password.clear()
+        password.text = ""
         pendingSource = ""
         report = ({})
     }
@@ -144,7 +144,10 @@ ColumnLayout {
             passwordMaskDelay: 0
             placeholderText: qsTr("Archive password")
             ContextMenu.menu: TextPasteMenu { editor: password; policy: passwordPaste }
-            onVisibleChanged: if (!visible && passwordPaste) passwordPaste.invalidateScope()
+            onVisibleChanged: if (!visible) {
+                if (passwordPaste) passwordPaste.invalidateScope()
+                password.text = ""
+            }
             onAccepted: panel.submitPassword()
             Keys.onEscapePressed: panel.dismiss()
             Layout.fillWidth: true
