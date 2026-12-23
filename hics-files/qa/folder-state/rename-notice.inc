@@ -9,8 +9,8 @@ if (mode.startsWith("rename-")) {
     check(dialog && model && foreign);
     const bool away = mode.contains("away");
     const bool blocked = mode.contains("blocked");
-    const bool retired = mode.endsWith("expired") || mode.endsWith("closed");
-    const bool undo = mode.endsWith("undo") && !blocked;
+    const bool retired = mode.contains("retired-") || mode.endsWith("expired") || mode.endsWith("closed");
+    const bool undo = !mode.contains("retired-") && mode.endsWith("undo") && !blocked;
     auto ready = [&] {
         QFile signal(dir+"/ready");
         check(signal.open(QIODevice::WriteOnly | QIODevice::NewOnly));

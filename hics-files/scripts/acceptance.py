@@ -171,12 +171,15 @@ def audit_script(stage,text):
     elif stage=="script:slow-copy":
         exact_lines(text,["INJECT destination fstatfs 12ms","PASS monotonic progress on slow destination",
                           "PASS confirmed Undo removed 401 targets and preserved all originals"])
+    elif stage=="script:desktop-progress":
+        exact_lines(text,["PASS desktop progress stable","PASS desktop progress handoff"])
+        require("Traceback" not in text, "D-Bus probe failure")
     elif stage=="script:completion":
         exact_lines(text,["PASS notification action open","PASS notification action undo","PASS confirmed Undo removed 1024 targets and preserved all originals",
                           "PASS refused Undo after destination replacement"])
         for route, cases in {
             "rename": ("open", "undo", "away-open", "away-undo", "blocked-open", "blocked-undo",
-                       "expired", "closed", "replay-open", "replay-undo"),
+                       "expired", "closed", "retired-open", "retired-undo", "replay-open", "replay-undo"),
             "move": ("open", "undo", "multi", "multi-undo", "multi-redo"),
             "cut": ("open", "undo", "multi", "multi-undo", "multi-redo"),
         }.items():
@@ -827,6 +830,7 @@ def commands(out,binary,cases,selected,base):
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],
         "script:slow-copy":["bash","qa/folder-state/layout.sh",binary,out/"slow-copy","slow"],
+        "script:desktop-progress":PY+["scripts/test-desktop-progress.py",binary],
         "script:completion":["bash","qa/folder-state/layout.sh",binary,out/"completion","notifications"],
         "script:termination":["bash","scripts/check-session-termination.sh",binary,out/"termination"],
         "script:long-pause":PY+["scripts/test-long-copy.py","--binary",binary,"--output",out/"long-pause.png","--mode","pause"],

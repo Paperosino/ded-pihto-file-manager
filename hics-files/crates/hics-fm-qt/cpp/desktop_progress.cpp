@@ -24,6 +24,20 @@ void closeProgress(const QString& owner, uint id)
 namespace hics {
 DesktopProgress::DesktopProgress(QObject* parent) : QObject(parent)
 {
+    // A daemon can relinquish its name without disconnecting. Its numeric IDs
+    // and action authority must not survive the handoff, even during lookup.
+    auto* watcher = new QDBusServiceWatcher(service, QDBusConnection::sessionBus(),
+        QDBusServiceWatcher::WatchForOwnerChange, this);
+    connect(watcher, &QDBusServiceWatcher::serviceOwnerChanged, this,
+        [this](const QString&, const QString& previous, const QString&) {
+            if (previous.isEmpty()) return;
+            invalidateCompletion();
+            ++generation;
+            closeProgress(owner, id);
+            owner.clear();
+            id = 0;
+            // Keep the dock and cadence alive. The next tick resolves the new owner.
+        });
     timer.setSingleShot(true);
     timer.setTimerType(Qt::PreciseTimer);
     connect(&timer, &QTimer::timeout, this, &DesktopProgress::publish);
@@ -178,14 +192,13 @@ void DesktopProgress::notify()
         pending = false;
         reply->deleteLater();
         QDBusPendingReply<uint> result = *reply;
-        if (result.isError()) {
-            owner.clear();
-            id = 0;
+        if (epoch != generation || !running) {
+            if (!result.isError()) closeProgress(recipient, result.value());
             return;
         }
-        // IDs belong to one daemon process. Never send an old ID to a new owner.
-        if (epoch != generation || !running) {
-            closeProgress(recipient, result.value());
+        if (result.isError() || !result.value()) {
+            owner.clear();
+            id = 0;
             return;
         }
         id = result.value();

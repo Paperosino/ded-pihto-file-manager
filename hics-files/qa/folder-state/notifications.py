@@ -43,7 +43,10 @@ class Service(dbus.service.Object):
     @dbus.service.method(SERVICE, in_signature="u", out_signature="")
     def CloseNotification(self, number):
         if mutation and number == 73:
-            (base/"consumed").touch()
+            marker = "consumed"
+            if "retired-" in action:
+                marker = "retired" if self is service else "wrong-owner"
+            (base/marker).touch()
 
     @dbus.service.signal(SERVICE, signature="uu")
     def NotificationClosed(self, number, reason):
@@ -55,6 +58,13 @@ class Service(dbus.service.Object):
                 return True
             command = "undo" if action.endswith(("undo","redo")) else "open"
             other = "open" if command == "undo" else "undo"
+            if "retired-" in action:
+                # The old peer remains connected and can still emit valid-looking actions.
+                bus.release_name(SERVICE)
+                self.new_bus = dbus.SessionBus(private=True)
+                self.successor = Service(dbus.service.BusName(SERVICE, self.new_bus, do_not_queue=True),
+                                         "/org/freedesktop/Notifications")
+                self.successor.ActionInvoked(73, command)
             self.ActionInvoked(74, other)
             self.ActionInvoked(73, "unknown")
             if action.endswith(("closed", "expired")):
@@ -97,7 +107,9 @@ elif mutation:
     original = {"first": b"first data", "second": b"other data"}
     renamed = {"first-1": b"first data", "second-2": b"other data"}
     actual = {p.name: p.read_bytes() for p in (base/"home/A").iterdir()}
-    expected = original if action.endswith("undo") and "blocked" not in action else renamed
+    expected = original if action.endswith("undo") and "blocked" not in action and "retired-" not in action else renamed
     if actual != expected:
         raise SystemExit(f"{action}: expected {expected}, found {actual}")
+if "retired-" in action and (not (base/"retired").exists() or (base/"wrong-owner").exists()):
+    raise SystemExit("notification not retired on original peer")
 print("PASS notification action", action)

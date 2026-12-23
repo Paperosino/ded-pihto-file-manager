@@ -19,7 +19,7 @@ if [[ ${3:-} == sleep ]];then
     modes=(sleep)
     bash qa/folder-state/probe-sleep.sh "$d/monitor"
 fi
-if [[ ${3:-} == notifications ]];then modes=(open undo replaced move-{open,undo,multi,multi-undo,multi-redo} cut-{open,undo,multi,multi-undo,multi-redo} rename-{open,undo,away-open,away-undo,blocked-open,blocked-undo,expired,closed,replay-open,replay-undo});fi
+if [[ ${3:-} == notifications ]];then modes=(open undo replaced move-{open,undo,multi,multi-undo,multi-redo} cut-{open,undo,multi,multi-undo,multi-redo} rename-{open,undo,away-open,away-undo,blocked-open,blocked-undo,expired,closed,retired-open,retired-undo,replay-open,replay-undo});fi
 if [[ ${3:-} == slow ]];then
     modes=(undo)
     g++ -shared -fPIC -o "$d/slow.so" qa/folder-state/slow-statfs.cpp -ldl
