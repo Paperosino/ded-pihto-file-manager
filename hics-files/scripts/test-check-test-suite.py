@@ -34,6 +34,13 @@ class AuditTests(unittest.TestCase):
             audit.report_slow_suites(result(), log)
         self.assertIn("ambiguous target count", stream.getvalue())
         self.assertNotIn("a-123", stream.getvalue())
+        self.assertIn("2 names, 1 durations", stream.getvalue())
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            audit.report_slow_suites("private payload\n" + "".join(
+                result().replace("0.00", f"{i}.12") for i in range(7)), log)
+        self.assertEqual(stream.getvalue().splitlines()[1:],
+                         [f"INFO libtest {i}.12 s (unattributed)" for i in range(6,1,-1)])
 
     def test_native_smoke_exit_context(self):
         path = Path("smoke_sample.inc")

@@ -16,11 +16,15 @@ def summarize(pairs):
     if len(pairs) < 4 or len(pairs) % 2:
         raise ValueError("need at least two balanced pairs of runs")
     deltas = []
-    for pair in pairs:
+    for index, pair in enumerate(pairs):
+        expected = ["before", "after"] if index % 2 == 0 else ["after", "before"]
+        if pair.get("order") != expected:
+            raise ValueError("unbalanced execution order")
         values = []
         for name in ("before", "after"):
             empty, full = pair[name]
-            if (empty["rows"] != 0 or full["rows"] != 100000 or not full["recycled"]
+            if (any(type(row["rss_kib"]) is not int for row in (empty, full))
+                    or empty["rows"] != 0 or full["rows"] != 100000 or full["recycled"] is not True
                     or not 0 < empty["rss_kib"] < full["rss_kib"]):
                 raise ValueError("incomplete directory observation")
             values.append(full["rss_kib"] - empty["rss_kib"])
@@ -56,8 +60,9 @@ def main():
         for binary in binaries.values():
             run(binary, probe, empty, 0, 0)
         for i in range(4):
-            pair = {}
-            for name in (list(binaries) if i % 2 == 0 else list(reversed(binaries))):
+            order = list(binaries) if i % 2 == 0 else list(reversed(binaries))
+            pair = {"order": order}
+            for name in order:
                 binary = binaries[name]
                 pair[name] = [run(binary, probe, empty, 0, 0), run(binary, probe, full, 100000, 5)]
             pairs.append(pair)

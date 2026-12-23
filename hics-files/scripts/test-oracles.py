@@ -13,18 +13,57 @@ import work_guard as guard
 
 class Oracles(unittest.TestCase):
     def test_navigation_uses_the_first_content_swap(self):
-        rows = [dict(rows=n, navigation=i==2, recycled=i==3)
+        rows = [dict(rows=n, navigation=i==2, recycled=i==3, swap_ms=99, ready_ms=110,
+                     rss_kib=10000+n, final_kib=20000, tab_ms=120, frames=300,
+                     scroll_ms=5010, low=0, high=1300, p99_ms=16.71)
                 for i,n in enumerate([0,10000,10000,100000])]
         report = dict(profile="offscreen-software", quick=True, samples=rows,
-                      values=dict(navigation_ms=85))
+                      values=dict(navigation_ms=85,startup_ms=99,interactive_ms=110,
+                                  empty_tab_ms=120,large_tab_ms=120,rss_delta_kib=100000,
+                                  scroll_p99_ms=16.71),
+                      limits=dict(navigation_ms=100,startup_ms=400,interactive_ms=400,
+                                  empty_tab_ms=120,large_tab_ms=120,rss_delta_kib=61440,
+                                  scroll_p99_ms=16.7),
+                      exceeded=["rss_delta_kib","scroll_p99_ms"])
         nav = rows[2]
         nav.update(first_content_ms=85, tab_ms=320)
         cli.audit_script("script:view-perf",json.dumps(report))
-        for bad in (dict(first_content_ms=0),dict(tab_ms=80),
+        full = report | dict(quick=False, samples=[rows[0]]*30 + rows[1:3]*30
+                             + [rows[-1] | dict(scroll_ms=600000)])
+        cli.view_perf_oracle.validate(full, quick=False)
+        full["samples"][30] = rows[1] | dict(tab_ms=900)
+        cli.view_perf_oracle.validate(full, quick=False)
+        full["samples"].pop(30)
+        with self.assertRaises(ValueError):
+            cli.view_perf_oracle.validate(full, quick=False)
+        for field in ("values","limits"):
+            for key, value in report[field].items():
+                with self.subTest(field=field,key=key), self.assertRaises(ValueError):
+                    cli.audit_script("script:view-perf",json.dumps(
+                        report | {field: report[field] | {key: value+1}}))
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:view-perf",json.dumps(report | {"exceeded":[]}))
+        for bad in (dict(swap_ms=float("nan")),dict(first_content_ms=0),dict(tab_ms=80),
                     dict(navigation=False),dict(first_content_ms=320)):
             rows[2] = nav | bad
             with self.assertRaises(ValueError):
                 cli.audit_script("script:view-perf",json.dumps(report))
+
+    def test_dense_grid_excludes_idle_frames(self):
+        sample = dict(rows=5000, recycled=True, low=0, high=4999, loadedPages=150,
+                      framesWith100Ready=100, visibleTiles=105, maxReadyVisible=110, scroll_ms=60000,
+                      warm_kib=10000, peak_sample_kib=12000, final_kib=11000,
+                      move100_ms=[10]*98+[25,40], move100_p99_ms=25, p99_ms=10)
+
+        def audit(row):
+            cli.audit_script("script:thumbnail-dense", json.dumps(row)
+                             + "\nPASS grid 5000 cached images after warmup")
+
+        audit(sample)
+        for bad in (dict(move100_ms=[]), dict(move100_p99_ms=10),
+                    dict(visibleTiles=99), dict(maxReadyVisible=99), dict(framesWith100Ready=99)):
+            with self.assertRaises(ValueError):
+                audit(sample | bad)
 
     def setUp(self):
         tmp=tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR","/var/tmp"))

@@ -11,7 +11,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(binary, probe, home, count, seconds, target=None, grid=None):
+def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False):
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
@@ -20,6 +20,8 @@ def run(binary, probe, home, count, seconds, target=None, grid=None):
             env[f"XDG_{name}_HOME"] = f"{tmp}/{name}"
         env["XDG_CACHE_HOME"] = str(home.parent / "cache")
         if grid:
+            if dense:
+                env["BENCH_DENSE_GRID"] = "1"
             env["BENCH_GRID"] = str(grid)
         if target:
             env["BENCH_TARGET"] = target.as_uri()

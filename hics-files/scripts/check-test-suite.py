@@ -820,7 +820,11 @@ def report_slow_suites(stdout: str, stderr: str) -> None:
             targets.append("doc-" + match[1])
     times = re.findall(r"^test result: ok\. .*; finished in (\d+\.\d+)s$", stdout, re.M)
     if not targets or len(times) != len(targets):
-        print("INFO libtest timings unavailable: ambiguous target count")
+        print(f"INFO libtest ambiguous target count: {len(targets)} names, {len(times)} durations")
+        # A custom harness may omit the summary. Never shift later times
+        # onto the wrong target or print captured test payloads.
+        for seconds in sorted(map(float, times), reverse=True)[:5]:
+            print(f"INFO libtest {seconds:.2f} s (unattributed)")
         return
     ranked = sorted(zip(map(float, times), targets), reverse=True)
     for seconds, name in ranked[:5]:

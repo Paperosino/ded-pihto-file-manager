@@ -36,7 +36,7 @@ class Observer final : public QObject {
     qint64 start = qgetenv("BENCH_START").toLongLong(), first = 0, ready = 0, tab = 0;
     qint64 scrolling = 0, last = 0;
     // A fixed histogram avoids growing the observer's own RSS during long runs.
-    std::array<int,10001> bins{};
+    std::array<int,19001> bins{};
     std::array<int,10> minuteRss{};
     int minutes = 0;
     int frames = 0, warmed = 0, moves = 0;
@@ -45,6 +45,9 @@ class Observer final : public QObject {
     QHash<QObject*,int> seen;
     bool recycled = false;
     const bool grid = qEnvironmentVariableIsSet("BENCH_GRID");
+    const bool dense = qEnvironmentVariableIsSet("BENCH_DENSE_GRID");
+    qint64 movedAt = 0;
+    QJsonArray denseSwaps;
     bool switched = false;
     int hits = 0, maxReady = 0, hundredFrames = 0;
     // Render-thread handoff. Do not query QML from the queued swap callback
@@ -94,6 +97,7 @@ class Observer final : public QObject {
         if (!view) {
             if (grid && !switched && window->isActive() && window->findChild<QQuickItem*>("listViewport")) {
                 switched = true;
+                if (dense) window->resize(2560, 1440);
                 QTest::keyClick(window.data(), Qt::Key_1, Qt::ControlModifier);
                 window->update();
                 return;
@@ -150,7 +154,11 @@ class Observer final : public QObject {
                 last = 0;
             }
             if (last && t > last && scrolling) {
-                ++bins[qMin<qint64>(10000,(t-last+9999)/10000)];
+                // 10 µs buckets through 100 ms, then 100 µs through 1 s.
+                const qint64 delta = t-last;
+                const auto bin = delta <= 100000000 ? (delta+9999)/10000
+                    : 10000 + (delta-100000000+99999)/100000;
+                ++bins[qMin<qint64>(19000,bin)];
                 ++frames;
             }
             last = t;
@@ -163,7 +171,13 @@ class Observer final : public QObject {
                 finish(t);
                 return;
             }
+            bool readyForMove = false;
             if (grid) {
+                // Ignore queued swaps that predate the actual displacement.
+                if (movedAt && t > movedAt) {
+                    denseSwaps.append((t-movedAt)/1e6);
+                    movedAt = 0;
+                }
                 if (t < nextMove) { window->update(); return; }
                 // Dwell on each page long enough to exercise actual cache lookups.
                 nextMove = t + 300000000;
@@ -182,18 +196,25 @@ class Observer final : public QObject {
                 }
                 if (scrolling) {
                     maxReady = qMax(maxReady, loaded);
-                    if (loaded >= 100) ++hundredFrames;
+                    if (loaded >= 100) { ++hundredFrames; readyForMove = true; }
                 }
                 if (loaded > 0) {
-                    if (scrolling && !hits) window->grabWindow().save(qEnvironmentVariable("BENCH_GRID"));
+                    if (scrolling && (dense ? (readyForMove && hundredFrames == 1) : !hits)) {
+                        if (!window->grabWindow().save(qEnvironmentVariable("BENCH_GRID")))
+                            qFatal("cannot capture cache frame");
+                    }
                     if (scrolling) ++hits;
                 }
             }
             const double range = view->property("contentHeight").toDouble()-view->height();
             const int steps = grid ? 160 : 1000;
             const auto step = (++moves)%(2*steps);
+            const auto prior = view->property("contentY").toDouble();
+            const auto issued = now();
             view->setProperty("contentY", view->property("originY").toDouble() +
                               range * qMin(step,2*steps-step)/steps);
+            if (dense && scrolling && readyForMove && prior != view->property("contentY").toDouble())
+                movedAt = issued;
         }
         window->update();
     }
@@ -201,12 +222,13 @@ class Observer final : public QObject {
     void finish(qint64 t) {
         int threshold = (frames*99+99)/100;
         int bucket = 0;
-        while (bucket < 10000 && (threshold -= bins[bucket]) > 0) ++bucket;
+        while (bucket < 19000 && (threshold -= bins[bucket]) > 0) ++bucket;
         QJsonObject report{{"rows",rows},{"navigation",!target.isEmpty()},{"swap_ms",(first-start)/1e6},{"ready_ms",(ready-start)/1e6},
             {"tab_ms",tab ? (t-tab)/1e6 : 0},{"rss_kib",initial},{"final_kib",rss()},
             {"peak_sample_kib",peak},{"recycled",recycled},{"low",minIndex},{"high",maxIndex},
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
-            {"p99_ms",bucket/100.}};
+            {"p99_ms",bucket <= 10000 ? bucket/100. : 100. + (bucket-10000)/10.},
+            {"p99_saturated",bucket == 19000}};
         if (!target.isEmpty()) {
             if (firstContent <= tab || firstContent > t) qFatal("no synchronized navigation frame");
             report.insert("first_content_ms", (firstContent-tab)/1e6);
@@ -215,6 +237,7 @@ class Observer final : public QObject {
         for (int i=0; i<minutes; ++i) samples.append(minuteRss[i]);
         report.insert("minute_rss_kib",samples);
         if (grid) {
+            if (dense) report.insert("move100_ms",denseSwaps);
             report.insert("loadedPages",hits);
             report.insert("maxReadyVisible",maxReady);
             report.insert("framesWith100Ready",hundredFrames);

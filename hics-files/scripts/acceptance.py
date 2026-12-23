@@ -3,6 +3,7 @@
 import argparse
 import acceptance_cache as cachelib
 import json
+import view_perf_oracle
 import os
 from pathlib import Path
 import re
@@ -224,11 +225,21 @@ def audit_script(stage,text):
                 and lines[-1]=="PASS parallel texture budget", "incomplete provider checks")
         sample = re.fullmatch(r"requestTexture calls=8192 max_ns=(\d+)",lines[2])
         require(sample and 0 < int(sample[1]) <= 1000000, "texture callback exceeded 1 ms")
-    elif stage=="script:thumbnail-grid":
+    elif stage=="script:view-memory":
+        require(re.search(r"^Ran 3 tests in [0-9.]+s$",text,re.M) and text.rstrip().endswith("OK"),
+                "missing paired memory tests")
+    elif stage in ("script:thumbnail-grid","script:thumbnail-dense"):
         rows = text.splitlines()
         require(len(rows) == 2 and rows[-1] == "PASS grid 5000 cached images after warmup",
                 "missing live grid traversal")
         sample = json.loads(rows[0])
+        if stage=="script:thumbnail-dense":
+            times=sample.get("move100_ms", [])
+            require(100 <= len(times) <= sample["framesWith100Ready"] <= sample["loadedPages"]
+                    and sample.get("visibleTiles",0) >= 100
+                    and sample["maxReadyVisible"] >= 100 and all(map(view_perf_oracle.positive,times))
+                    and sorted(times)[(len(times)*99-1)//100] == sample.get("move100_p99_ms"),
+                    "missing or inconsistent dense grid timings")
         require(sample["rows"] == 5000 and sample["recycled"] and sample["low"] == 0
                 and sample["high"] == 4999 and sample["loadedPages"] >= 100
                 and sample["scroll_ms"] >= 60000 and sample["warm_kib"] > 0
@@ -272,15 +283,7 @@ def audit_script(stage,text):
                 and min(r["minute_rss_kib"])>0 and 0<r["final_kib"]<=r["warm_kib"],
                 "incomplete recycling or increased RSS after ten minutes")
     elif stage=="script:view-perf":
-        report=json.loads(text)
-        require(report["profile"]=="offscreen-software" and report["quick"] is True
-                and [r["rows"] for r in report["samples"]]==[0,10000,10000,100000]
-                and report["samples"][-1]["recycled"],"missing directory measurements")
-        nav=report["samples"][2]
-        require([r["navigation"] for r in report["samples"]]==[False,False,True,False]
-                and 0 < nav.get("first_content_ms",0) <= nav["tab_ms"]
-                and report["values"]["navigation_ms"]==nav["first_content_ms"],
-                "missing or inconsistent first navigation frame")
+        view_perf_oracle.validate(json.loads(text), quick=True)
     elif stage=="script:copy-perf":
         exact_lines(text,["PASS F01 median threshold and verified profiles"])
     elif stage=="script:grouped-copy":
@@ -991,6 +994,8 @@ def commands(out,binary,cases,selected,base):
         "script:file-inspection":["bash","qa/file-inspection/run.sh",binary,out/"file-inspection"],
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
         "script:preview-textures":PY+["qa/preview-textures/acceptance.py"],
+        "script:view-memory":PY+["scripts/test-view-memory.py"],
+        "script:thumbnail-dense":PY+["scripts/test-thumbnail-grid.py",binary,"--dense"],
         "script:thumbnail-grid":PY+["scripts/test-thumbnail-grid.py",binary],
         "script:thumbnail-notifications":PY+["qa/thumbnail-render/acceptance.py","--binary",binary,
             "--work",str(out/"thumbnail-notifications/work"),
