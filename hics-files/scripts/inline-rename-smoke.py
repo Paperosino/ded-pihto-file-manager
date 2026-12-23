@@ -82,7 +82,7 @@ try:
         # paint through the rest of the shelf in the fixed 1100x760 scene.
         from PySide6.QtGui import QImage
         frame = QImage(str(case / 'frame.hidden.png'))
-        assert (frame.width(), frame.height()) == (1100, 760)
+        assert (frame.width(), frame.height()) == (1100, 760), (mode, frame.width(), frame.height())
         top = 176 if mode == 'details' else 132
         colors = {frame.pixel(x, y) for x in range(525, 1070) for y in range(top+2, top+58)}
         assert len(colors) == 1, (mode, 'detached editor background', len(colors))
