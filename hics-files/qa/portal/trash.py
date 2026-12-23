@@ -52,7 +52,7 @@ if mode not in ('real','absent'):
     receiver = Receiver(name, '/org/freedesktop/portal/desktop')
 env = dict(os.environ, HOME=str(root/'home'), XDG_DATA_HOME=str(root/'data'),
            XDG_STATE_HOME=str(root/'state'), QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software',
-           FRAME=str(root/'frame.png'), LD_PRELOAD=str(root.parent/'driver.so'))
+           CASE=mode, FRAME=str(root/'frame.png'), LD_PRELOAD=str(root.parent/'driver.so'))
 if mode == 'absent':
     env['DBUS_SESSION_BUS_ADDRESS']='unix:path='+str(root/'no-bus')
 loop = GLib.MainLoop()
@@ -88,6 +88,8 @@ elif mode in ('lost','replacement'):
         raise RuntimeError('replayed or removed replacement')
 elif not os.path.samestat(identity,src.lstat()) or (src/'child' if mode=='directory' else src).read_bytes()!=proof:
     raise RuntimeError('source changed')
+if mode == 'lost' and 'trash result 0 ' not in text:
+    raise RuntimeError('stale row after unconfirmed operation')
 mocked = mode in ('deny','unknown','malformed','lost','unchanged','replacement')
 if len(calls)!=int(mocked):
     raise RuntimeError('unexpected TrashFile count')

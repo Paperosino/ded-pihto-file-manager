@@ -102,6 +102,7 @@ impl qobject::FolderModel {
             let mut processed = 0i32;
             let mut failures: Vec<String> = Vec::new();
             let mut removed = Vec::new();
+            let mut source_may_have_changed = false;
             let groups = if tree {
                 tree_trash_groups(sources)
             } else {
@@ -137,6 +138,7 @@ impl qobject::FolderModel {
                         ));
                     },
                     Ok(portal::ResultKind::Unconfirmed) => {
+                        source_may_have_changed = true;
                         failures.push(format!(
                             "{}: {}",
                             path.display(),
@@ -230,7 +232,7 @@ impl qobject::FolderModel {
                     model.as_mut().set_trash_error(QString::from(&summary));
                 }
                 // Re-read the directory only if the user is still looking at it.
-                if model.rust().generation == generation && done > 0 {
+                if model.rust().generation == generation && (done > 0 || source_may_have_changed) {
                     model.as_mut().refresh();
                 } else {
                     // A rejected or cancelled delete can still have pending watch hints.

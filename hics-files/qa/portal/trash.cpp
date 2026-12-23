@@ -31,6 +31,8 @@ static void driveTrash() {
             auto label = w->findChild<QQuickItem*>("trashErrorLabel");
             const auto reason = label && label->isVisible() ? label->property("text").toString() : QString();
             if (reason.isEmpty() && model->property("count").toInt() != 0) return;
+            if (qEnvironmentVariable("CASE") == "lost" &&
+                (reason.isEmpty() || model->property("count").toInt() != 0)) return;
             if (!w->grabWindow().save(qEnvironmentVariable("FRAME"))) { QCoreApplication::exit(13); return; }
             fprintf(stderr,"trash result %d %s\n",model->property("count").toInt(),qPrintable(reason));
             QCoreApplication::quit();
