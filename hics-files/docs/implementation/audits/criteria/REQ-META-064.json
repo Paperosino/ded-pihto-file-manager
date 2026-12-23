@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-META-064",
   "spec": "| REQ-META-064 | Запись собственных xattr MUST использовать `XATTR_REPLACE` (или `XATTR_CREATE` при первой записи), а не «слепой» `setxattr`. | MUST | code review |",
-  "build": "8b61f5bba0a57c3f29401630272abd0c669644aa",
+  "build": "7db137157d639bb06a7c5c2e0f58df5a0b544f1a",
   "review": "Самопроверка §32. Реальный CLI и прямая сверка xattr, журнала и SQLite вне процесса. Ограничение — конкурентная запись после контрольного чтения остаётся возможной.",
   "criteria": [
     {
@@ -16,6 +16,19 @@
         "script:metadata-patches",
         "script:own-metadata",
         "rust:hics-fm-meta:file::tests::writer_before_or_after_publication_is_detected"
+      ]
+    },
+    {
+      "condition": "Пользовательские правки в свойствах проходят через общий механизм метаданных",
+      "route": "Свойства → Изменить метаданные → Применить",
+      "expected": "Одна запись журнала на действие, отказ при изменении файла, подмене или конфликте",
+      "observed": "Реальный ввод и независимая проверка 13 изменений, отмены, отказов и видимости полей в узком окне. Неопределённый результат останавливает новые записи.",
+      "check": "script:annotation-editor",
+      "verdict": "PASS",
+      "probes": [
+        "script:annotation-editor",
+        "gui:PROPERTIES",
+        "rust:hics-fm-ops:engine::annotations::tests::uncertain_annotation_pauses_new_edits_but_known_refusal_does_not"
       ]
     }
   ]

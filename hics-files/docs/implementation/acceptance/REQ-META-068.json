@@ -1,15 +1,15 @@
 {
   "id": "REQ-META-068",
   "schema": 2,
-  "sources": "e9d2c51f363ab4720f0a62f0c9e7377b8217205e3c60ecac5108f0e9e4798917",
-  "requirement": "7c8f4ae81e3c47bd0434ffcd67504bb4a89c83516c7bb2b03f6b118813ac7a4d",
-  "matrix": "c781e3cfa395a5a6c558959ad8fa0538868d7606e12d75a2b6086b45d0632343",
+  "sources": "0affe50c25b6c91ac9cd3ee1b0a3b8176240d9e899f2e9986f3afa11962631a3",
+  "requirement": "ec2d540be9f32c3a614595d35b631561a174eab20d0a333c2a77732e9d9e60e4",
+  "matrix": "aea1efa04d8e6cc8e21ea08dae6928cd1229df2b7e426c143de743d1b9ef036b",
   "spec": "593e959b144ff3e512143e8427f3dae30a70a3e1615eb426a0328fa2c578361f",
   "status": "PASS",
   "mode": "development",
-  "base": "af79da3ac6d4d520f20dbc531d0f9096a435c8e0",
-  "binary": "e5b682f0b2d766ef81bb79577c8dcba2ad99518a16f6293bfe96a2a82a54fe17",
-  "cli": "5dfab5601c1c76efc0ccf8e467e7a9a39c3fcfdc20a72dfafa34e3e7486834af",
+  "base": "f1ba7207f795ad5bc4865bc0abd627f04a3bc85a",
+  "binary": "11bd54685a4f6ebf53057fe253d1d03e49a3a0f6c9fdc753681d1f4a3d787357",
+  "cli": "09abb9ddcfffee805a5db0bf8765ea64213d9d06e07bf1bfe8e16001d08b83d8",
   "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
   "steps": {
     "requirements": {
@@ -21,29 +21,41 @@
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "c8ac3c52f3ed57f2621df63079cc69ac5dbb6c3e9077cd4014bbc13cfcfd4724",
+      "cacheKey": "7c6626f598e1ca158e16f6527d56efabc9ad851383cc84e450a1f3b50e4855b2",
       "reused": false
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "88bec12d5bc31aadade10eb89085f622030ff13642090b75c162652c0a386f47",
-      "cacheKey": "194ea291d07b73634f196b491ecb4ba4792dce2e27ff0bd9ea9231868b4ac4d5",
+      "log": "12f2b59d2d04c77ca16e4ca103a931377936c0460468e44200cfac0b3c7c769b",
+      "cacheKey": "1c7d9fdfbdf513c2c557dae885bbe022986d44639c5fa95bc147c7f82566a8d2",
       "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "c766063f5f9e24dd0a6dc0fb183bbf5bb6ca9ce3b263ee276cb4b26ade333ab0",
-      "cacheKey": "e0e16afa4e870a445a82dd5a8a414d141be7109877ae6be3ef5377b483ef973a",
+      "log": "9f993da535b85e661f42bf3ba3d2a8f02600d04d5ef23b259c762540659cf075",
+      "cacheKey": "ae8dca61008fb52766caa6a506136a68385265a906ab4dfde4b36ed3faef9383",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "c62c4df0f0a94b84a47fa4ec3dd3d6b01cb1a597cacf52aa579ec688463cc0cf",
-      "cacheKey": "ba84f9cbaa7ec0f274feb592664565d487b899bd9fb253e7754373b40c2f6e00",
+      "log": "f7ba54924564c0a005f580928ce0395b3115ac38e613e9194820a21c585d53f2",
+      "cacheKey": "16facb966250b064f6291734263e1abb448718fb4578b80ad4c7320ad780efa1",
       "reused": false
+    },
+    "rust:hics-fm-ops:engine::annotations::tests::uncertain_annotation_pauses_new_edits_but_known_refusal_does_not": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3f9e6f8b48e627ba18d873b224288ba29dee7875af77c604e2aaa1a8c9d4fe04",
+      "cacheKey": "bcc79ab2e831796ecab00b2fb2447cb003258c62ed676b663d1372b8f4314de8",
+      "reused": false
+    },
+    "script:annotation-editor": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "33e08bf6cac2429c3aed9634bcb420225df81196f7db341a52eecf4e19cf505e"
     },
     "script:metadata-patches": {
       "exit": 0,
@@ -54,7 +66,73 @@
       "exit": 0,
       "status": "PASS",
       "log": "82d3e6f5a5b14b83a1b2084deff5b2b408d41d73c39714f8af086504adbb68e8"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7e171f93fb1d12a8102b078ac23d0fdafd71a1c6526a4394e0f99947e494f940",
+      "cacheKey": "c1bde1bc5c24a309f9dbaffb236d386a698b5c014d59d3264089b896eea11124",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f972a45bce663871e714eb8729aaed30e7a41ae72e61197d1ba575b1897b5532",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "365363ee7537b33a9f75ba0102d1d3ef0ef9da4c33158dfe1bd1e17fefdb5f13",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "836d9fed5ec0cc784b7f0ef37e7fc18911cf378203570d6926576b9e762bed2f",
+      "cacheKey": "7b4f714a5dafc0a324f0ee3c4eaa06da9af8c4c15915f7a000a058d6013a944a",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f5fd32906a403b7d83589df3b8fd863ec4cd0b497ce9e0b5e0d0588bbaa1c2cb",
+      "cacheKey": "cdb1f2327c8440d89a61bbc0adfafae83e323ad5e13e509dd4d21e969a54f481",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "27584fbc5f161f286f0b48666319c4f119ff874d522467b120855299a9b338f3"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2d2adcbea5b863c0d5d1885a8d8b51a5ce9c53546f14ec1df83552614e42e252"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8cb434eb945ac9e291fcb20c472512b4ed8502213fca52f7a70c2a74578dcb5"
     }
   },
-  "frames": {}
+  "frames": {
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/1614092-19.png",
+      "png": "ea5fd1cf063bf7f89e31959b564705ee862674134fcb7b618cd6d51f47aa07f5",
+      "observation": "Светлая тема. Кнопка метаданных находится между расширениями и закрытием, не задевает соседние кнопки. В 38 дополнительных кадрах проверены рамки фокуса, перенос действий и видимость сообщения об ошибке в 640×480."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1614222-5.png",
+      "png": "64bf97a4a7a48a8203e49746f837b71dac4d1f4d06973a8f426eb07cfc83e49d",
+      "observation": "В сетке выделение file2.txt охватывает значок и обе строки, соседние подписи и строка состояния не перекрыты."
+    }
+  }
 }
