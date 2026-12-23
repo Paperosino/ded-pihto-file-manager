@@ -32,7 +32,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: python -m pip install --only-binary=:all: PySide6-Essentials==6.12.1
+      - run: |
+          python -m pip install --only-binary=:all: PySide6-Essentials==6.12.1
       - name: Check expanded strings in Qt Quick
         run: TMPDIR="$RUNNER_TEMP" python -B scripts/test-pseudo-controls.py
   status:
