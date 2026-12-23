@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-VIEW-091",
   "spec": "| REQ-VIEW-091 | Внутри группы MUST применяться обычная сортировка как вторичный ключ. | MUST |",
-  "build": "4d4258b4a1148d6ea88e515e359e4365b4a019c8",
-  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей.",
   "criteria": [
+    {
+      "condition": "Вторичный порядок",
+      "route": "Список → сортировка → группировка",
+      "expected": "Внутри тега сортировать по имени",
+      "observed": "Два элемента work следуют в порядке a, b при разных наборах меток",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "rust:hics-fm-qt:row::mime_worker_tests::portable_group_projection_and_refresh",
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types"
+      ]
+    },
     {
       "condition": "Обычная сортировка внутри группы",
       "expected": "Размеры по возрастанию и убыванию без перемещения групп",

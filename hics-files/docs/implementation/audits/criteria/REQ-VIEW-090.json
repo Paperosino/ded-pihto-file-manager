@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-VIEW-090",
   "spec": "| REQ-VIEW-090 | Группировка MUST быть независима от сортировки (`GroupSpec::By(field)` и `SameAsSort`). | MUST |",
-  "build": "4d4258b4a1148d6ea88e515e359e4365b4a019c8",
-  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей.",
   "criteria": [
+    {
+      "condition": "Новые поля группировки",
+      "route": "Список → сортировка → группировка",
+      "expected": "Запомнить выбор независимо от сортировки",
+      "observed": "Критерии 8 и 9 прочитаны обратно, MIME восстановлен после перезапуска",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "script:group-views",
+        "rust:hics-fm-qt:view_store::tests::metadata_group_criteria_round_trip"
+      ]
+    },
     {
       "condition": "Независимый критерий и следование сортировке",
       "expected": "Выбор расширения сохраняется при смене направления, режим 1 следует полю",

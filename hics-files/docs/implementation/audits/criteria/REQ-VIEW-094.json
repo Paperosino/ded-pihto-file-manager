@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-094",
+  "spec": "| REQ-VIEW-094 | Критерии: тип, дата (по дням/месяцам/годам), размер (диапазоны), первая буква, тег. | MUST |",
+  "criteria": [
+    {
+      "condition": "Дата, размер и первая буква",
+      "route": "Список → сортировка → группировка",
+      "expected": "Применять границы дат UTC, размеры и первую букву",
+      "observed": "Сверены календарные границы, сортировка и группы",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts",
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:row::grouping::tests::initials_and_decimal_size_ranges"
+      ]
+    },
+    {
+      "condition": "Тип и тег",
+      "route": "Список → сортировка → группировка",
+      "expected": "Различать MIME и расширение, не дублировать строки при нескольких тегах",
+      "observed": "Проверены text/plain, image/png, разные регистры Work и work, запись без тега, обновление и замена inode",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "script:group-views",
+        "rust:hics-fm-qt:row::mime_worker_tests::portable_group_projection_and_refresh",
+        "rust:hics-fm-qt:view_store::tests::metadata_group_criteria_round_trip"
+      ]
+    }
+  ],
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей."
+}

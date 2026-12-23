@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-080",
+  "spec": "| REQ-VIEW-080 | Natural sort MUST быть дефолтом: `file.2.txt` < `file.10.txt`. | MUST |",
+  "criteria": [
+    {
+      "condition": "Естественный порядок",
+      "route": "Список → сортировка → группировка",
+      "expected": "Сравнивать целые числовые группы",
+      "observed": "Проверены file.2.txt перед file.10.txt и порядок в локали ru_RU",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "script:sort-locales",
+        "rust:hics-fm-core:sort::tests::dotted_numeric_segments_compare_as_numbers"
+      ]
+    }
+  ],
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей."
+}

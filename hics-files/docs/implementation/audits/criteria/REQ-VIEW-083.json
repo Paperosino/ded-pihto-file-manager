@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-083",
+  "spec": "| REQ-VIEW-083 | Сортировка MUST быть стабильной (равные ключи → по `EntryId`). | MUST |",
+  "criteria": [
+    {
+      "condition": "Стабильный порядок",
+      "route": "Список → сортировка → группировка",
+      "expected": "При равных значениях сравнить идентификаторы",
+      "observed": "Равные и неизвестные значения проверены в обоих направлениях",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "rust:hics-fm-core:sort::metadata_sort_tests::numeric_unknown_and_equal_keys_keep_total_order_in_both_directions"
+      ]
+    }
+  ],
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей."
+}

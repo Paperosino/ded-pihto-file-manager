@@ -30165,11 +30165,18 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "row.rs compare_names and QCollator numeric mode use natural order for locale sorting"
+        "row.rs compare_names and QCollator numeric mode use natural order for locale sorting",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "scripts/test-file-locales.sh observed file2.txt before file10.txt in the locale mode",
-        "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+        "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md",
+        "docs/implementation/audits/criteria/REQ-VIEW-080.json",
+        "gui:DISPLAY_LIGHT",
+        "script:sort-locales",
+        "rust:hics-fm-core:sort::tests::dotted_numeric_segments_compare_as_numbers"
       ]
     },
     {
@@ -30182,12 +30189,19 @@
         "Folder grouping defaults on and is toggleable. Sort retains selected identities and remaps the current row.",
         "crates/hics-fm-core/src/sort.rs: EntrySort.directories_first defaults true and groups independently of direction",
         "crates/hics-fm-qt/src/model.rs: setFoldersFirst uses existing cancellable worker permutation; mixDirectories publishes only after success",
-        "qml/Hics/Files/HicsFileManager.qml: checked menu option Папки сначала"
+        "qml/Hics/Files/HicsFileManager.qml: checked menu option Папки сначала",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "SORT exercises grouping both ways, ascending and descending, persistent index and cursor. GALLERY checks sort identity. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
         "Core optional_directory_grouping_is_independent_of_all_primary_fields checks Name/Size/Modified and both directions",
-        "2026-11-27 both full GUI smoke PASS: default checked state, menu signal action route, mixed name order, both directions, restoring grouping, persistent index/selection/current identity and hidden projection"
+        "2026-11-27 both full GUI smoke PASS: default checked state, menu signal action route, mixed name order, both directions, restoring grouping, persistent index/selection/current identity and hidden projection",
+        "docs/implementation/audits/criteria/REQ-VIEW-081.json",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "rust:hics-fm-core:sort::metadata_sort_tests::optional_directory_grouping_is_independent_of_all_primary_fields"
       ]
     },
     {
@@ -30197,11 +30211,17 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "LC_COLLATE category selects byte or locale comparison with a stable raw tie breaker"
+        "LC_COLLATE category selects byte or locale comparison with a stable raw tie breaker",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "scripts/test-file-locales.sh C, POSIX, ru_RU.UTF-8 and canonically equivalent names in both input orders",
-        "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md"
+        "docs/implementation/TRASH_AND_VIEW_ACCEPTANCE.md",
+        "docs/implementation/audits/criteria/REQ-VIEW-082.json",
+        "gui:DISPLAY_LIGHT",
+        "script:sort-locales"
       ]
     },
     {
@@ -30213,12 +30233,18 @@
       "implementation_evidence": [
         "EntrySort resolves complete key ties by ascending EntryId independently of both key directions.",
         "[Historical] crates/hics-fm-core/src/sort.rs: EntrySort uses ascending EntryId tie-break independent of direction; unknown metadata is last",
-        "[Historical] crates/hics-fm-qt/src/model.rs: one comparator for initial listing, visible projection and worker sorting"
+        "[Historical] crates/hics-fm-qt/src/model.rs: one comparator for initial listing, visible projection and worker sorting",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "Core sort tests exercise equal keys and reversed directions. HEADER distinguishes equal sizes by secondary timestamp. See docs/implementation/VIEW_SORT_INPUT_ACCEPTANCE.md.",
         "[Historical] Core metadata_sort_tests checks equal keys, unknown values, directory grouping, u64::MAX and nanosecond precision",
-        "[Historical] GUI metadata sort assertions preserve persistent model indexes and selected object identity"
+        "[Historical] GUI metadata sort assertions preserve persistent model indexes and selected object identity",
+        "docs/implementation/audits/criteria/REQ-VIEW-083.json",
+        "gui:DISPLAY_LIGHT",
+        "rust:hics-fm-core:sort::metadata_sort_tests::numeric_unknown_and_equal_keys_keep_total_order_in_both_directions"
       ]
     },
     {
@@ -30228,10 +30254,17 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "Shift-click on another header adds a secondary sort key without replacing the primary."
+        "Shift-click on another header adds a secondary sort key without replacing the primary.",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
-        "VIEWMODES captures the initial sort and verifies secondary size sorting, primary and cursor identity. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
+        "VIEWMODES captures the initial sort and verifies secondary size sorting, primary and cursor identity. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md.",
+        "docs/implementation/audits/criteria/REQ-VIEW-084.json",
+        "gui:DISPLAY_LIGHT",
+        "script:sort-locales",
+        "rust:hics-fm-core:sort::metadata_sort_tests::secondary_only_breaks_primary_ties_and_id_is_always_ascending"
       ]
     },
     {
@@ -30248,14 +30281,21 @@
         "qml/Hics/Files/HicsFileManager.qml: ID cursor capture/restore and sorting UI",
         "2026-11-27: EntrySort adds Size/Modified ordering with optional keys and nanosecond Timestamp; model sortBy loads missing metadata asynchronously before existing ID permutation",
         "2026-11-27: hics-fm-vfs stat_batch provides completion-driven bounded fallback scheduling; model metadata enrichment chunks at 1024 and eight concurrent requests",
-        "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping"
+        "2026-11-27: optional directories-first policy shared by initial listing, hidden projection and worker sort; selection/cursor preserved when changing grouping",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "SORT exercises grouping both ways, ascending and descending, persistent index and cursor. GALLERY checks sort identity. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
         "HICS_FM_SMOKE_SORT=1 combined GUI: ascending/descending cursor+ID+selection, Qt persistent index, modelReset=0, hidden sorting, mouse cancel and cancel/navigation PASS 2026-11-27",
         "private cache reorder permutation/persistent index/SelectedRole/duplicate rejection PASS 2026-11-27",
         "cargo test --workspace --locked: NameSort grouping/numeric/non-UTF-8 comparator policy test PASS 2026-11-27",
-        "2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name"
+        "2026-11-27: both full GUI smoke PASS including Size/Modified both directions, 100 ns timestamp difference, retained selection/cursor/persistent index and return to Name",
+        "docs/implementation/audits/criteria/REQ-VIEW-085.json",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "script:sort-locales"
       ]
     },
     {
@@ -30268,7 +30308,9 @@
         "crates/hics-fm-qt/src/row/grouping.rs",
         "crates/hics-fm-qt/src/model/ordering.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FOLDER_GROUPS.md"
+        "docs/implementation/FOLDER_GROUPS.md",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-090.json",
@@ -30276,7 +30318,9 @@
         "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
         "gui:DISPLAY_LIGHT",
         "gui:DISPLAY_DARK",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:group-views",
+        "rust:hics-fm-qt:view_store::tests::metadata_group_criteria_round_trip"
       ]
     },
     {
@@ -30289,7 +30333,9 @@
         "crates/hics-fm-qt/src/row/grouping.rs",
         "crates/hics-fm-qt/src/model/ordering.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FOLDER_GROUPS.md"
+        "docs/implementation/FOLDER_GROUPS.md",
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-091.json",
@@ -30297,7 +30343,8 @@
         "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
         "gui:DISPLAY_LIGHT",
         "gui:DISPLAY_DARK",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "rust:hics-fm-qt:row::mime_worker_tests::portable_group_projection_and_refresh"
       ]
     },
     {
@@ -30309,13 +30356,15 @@
       "implementation_evidence": [
         "crates/hics-fm-qt/src/row/grouping.rs",
         "qml/Hics/Files/FileView.qml",
-        "docs/implementation/FOLDER_GROUPS.md"
+        "docs/implementation/FOLDER_GROUPS.md",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-092.json",
         "script:group-views",
         "gui:VIEWS",
-        "rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts"
+        "rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts",
+        "gui:DISPLAY_LIGHT"
       ]
     },
     {
@@ -30332,9 +30381,23 @@
       "source": "docs/spec/12-views.md",
       "line": 283,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/row.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-094.json",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "script:group-views",
+        "rust:hics-fm-qt:row::mime_worker_tests::portable_group_projection_and_refresh",
+        "rust:hics-fm-qt:view_store::tests::metadata_group_criteria_round_trip",
+        "rust:hics-fm-qt:row::grouping::tests::calendar_boundaries_and_filtered_counts",
+        "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types",
+        "rust:hics-fm-qt:row::grouping::tests::initials_and_decimal_size_ranges"
+      ]
     },
     {
       "id": "REQ-VIEW-101",

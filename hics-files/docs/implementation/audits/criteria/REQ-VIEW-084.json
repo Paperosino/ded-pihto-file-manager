@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-084",
+  "spec": "| REQ-VIEW-084 | Мульти-ключ MUST поддерживаться (`Shift+клик` по заголовку). | MUST |",
+  "criteria": [
+    {
+      "condition": "Составная сортировка",
+      "route": "Список → сортировка → группировка",
+      "expected": "Shift на размере сохраняет основной ключ",
+      "observed": "VIEWMODES сверяет поле и идентичность строки после Shift",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "script:sort-locales",
+        "rust:hics-fm-core:sort::metadata_sort_tests::secondary_only_breaks_primary_ties_and_id_is_always_ascending"
+      ]
+    }
+  ],
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей."
+}

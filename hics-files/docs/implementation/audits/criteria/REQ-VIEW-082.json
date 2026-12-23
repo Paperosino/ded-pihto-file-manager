@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-082",
+  "spec": "| REQ-VIEW-082 | Collation MUST поддерживать режим «по локали» (ICU) и «по байтам» (быстрый). | SHOULD |",
+  "criteria": [
+    {
+      "condition": "Режим сравнения имён",
+      "route": "Список → сортировка → группировка",
+      "expected": "Различать локаль и побайтовый режим",
+      "observed": "Отдельные процессы C, POSIX и ru_RU, обратный порядок создания",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "script:sort-locales"
+      ]
+    }
+  ],
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей."
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-081",
+  "spec": "| REQ-VIEW-081 | «Папки сначала» MUST быть опцией (дефолт — включено). | MUST |",
+  "criteria": [
+    {
+      "condition": "Папки сначала",
+      "route": "Список → сортировка → группировка",
+      "expected": "Смена направления не отменяет опцию",
+      "observed": "Проверены включение, отключение и восстановление порядка в SORT",
+      "check": "gui:DISPLAY_LIGHT",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "rust:hics-fm-core:sort::metadata_sort_tests::optional_directory_grouping_is_independent_of_all_primary_fields"
+      ]
+    }
+  ],
+  "build": "66bbda830be0060c4ad594f518ea3086c147537b",
+  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверена группировка локальных записей."
+}
