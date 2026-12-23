@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Клавиатура](KEYBOARD_VIEW_ACCEPTANCE.md) — 6f6266a6. 1565 met, 46 partial, 267 unassessed. Девять исторических статусов перепроверены.
+
 [Команды и буфер](INTERACTION_ROUTES.md) — a7d9347c. 1564 met, 46 partial, 268 unassessed.
 
 [Сворачивание групп](METADATA_GROUPS.md) — VIEW-093, eafb56ee. 1561 met, 39 partial, 278 unassessed.

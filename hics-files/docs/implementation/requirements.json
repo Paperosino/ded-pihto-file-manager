@@ -8797,6 +8797,9 @@
         "[Historical] PropertiesDialog.qml and CopyDialog.qml restore returnFocusItem"
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-021.json",
+        "gui:THEME_FOCUS",
+        "gui:NAV",
         "ROW_FOCUS + THEME_FOCUS changes primary in an isolated scheme, waits for the real palette watcher and checks live focus and border. ACTIVE_PANE checks navigation. See docs/implementation/TRASH_SEARCH_INPUT_ACCEPTANCE.md.",
         "[Historical] /tmp/hics-accept-menu.log: Tree modal round-trip completes; no theme-switch focus assertion",
         "[Historical] /tmp/hics-accept-stress.log: Columns reacquisition stage8 times out after branch truncation; this is a failure, not a pass"
@@ -8837,6 +8840,8 @@
         "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-022.json",
+        "gui:FOCUS",
         "FOCUS walks both directions with and without the filter and disabled targets, and checks suppression under the selection menu. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
         "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
       ]
@@ -8854,6 +8859,8 @@
         "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-023.json",
+        "gui:FOCUS",
         "FOCUS checks selectedText against location, discarded draft, mouse cancellation and Escape from the open filter. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
         "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
       ]
@@ -8871,6 +8878,8 @@
         "crates/hics-fm-qt/src/model.rs: openDirectory reports input acceptance"
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-024.json",
+        "gui:FOCUS",
         "FOCUS checks selectedText against location, discarded draft, mouse cancellation and Escape from the open filter. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
         "HICS_FM_SMOKE_FOCUS=1 combined with all nine existing GUI probes: normal and narrow/reduced-motion PASS; synthetic Qt/offscreen events"
       ]
@@ -8904,6 +8913,9 @@
         "Existing FolderModel.goUp handles the parent URI without disk access in QML"
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-026.json",
+        "gui:NAV",
+        "gui:TYPEAHEAD",
         "NAV goes to the parent. TYPEAHEAD edits the active query instead. See docs/implementation/KEYBOARD_VIEW_ACCEPTANCE.md.",
         "2026-11-27 combined normal/narrow GUI PASS: empty child directory → parent via Backspace, repeat-only event does not navigate, address End/Backspace edits text without changing location",
         "Existing type-ahead Backspace/preedit assertions remain PASS"
@@ -8919,6 +8931,9 @@
         "History shortcuts dispatch navigateHistory and do not call goUp."
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-027.json",
+        "gui:COLUMNS",
+        "gui:NAV",
         "COLUMNS checks Alt+Left/Right separately from structural Backspace. NAV checks canBack and canForward. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
       ]
     },
@@ -8932,6 +8947,10 @@
         "Home and End target projection boundaries in list, grid, columns, gallery and tree."
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-028.json",
+        "script:arrow-repeat",
+        "gui:VIEWS",
+        "gui:DISPLAY_LIGHT",
         "SELECTION_HANDOFF with a distant final entry and COLUMNS_STRESS exercise the displayed order. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
       ]
     },
@@ -8945,6 +8964,9 @@
         "FileView.qml Enter/Return suppress autorepeat. HicsFileManager.qml rejects busy activation. activation.rs cancels stale descriptor preparation."
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-029.json",
+        "gui:ACTIVATE",
+        "gui:GALLERY",
         "application.cpp ACTIVATE delivers Return, autorepeat and a second Return, verifies the folder and one Back. See docs/implementation/MOVE_AND_RENAME_ACCEPTANCE.md."
       ]
     },
@@ -8958,6 +8980,10 @@
         "Cursor movement uses the loaded projection, cached receipt order and view indexes. New directory listings are requested only for navigation into another location."
       ],
       "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-030.json",
+        "script:arrow-repeat",
+        "gui:INPUT",
+        "gui:VIEWS",
         "Reviewed moveCursor, select_row and move_selection_cursor paths. INPUT, VIEWS and distant End selection exercise projection navigation. See docs/implementation/PATTERN_SELECTION_ACCEPTANCE.md."
       ]
     },
@@ -8966,9 +8992,22 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 284,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/ArrowRepeat.qml",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/GalleryView.qml",
+        "qml/Hics/Files/ColumnsView.qml",
+        "qml/Hics/Files/FolderTree.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-031.json",
+        "script:arrow-repeat",
+        "gui:VIEWS",
+        "gui:COLUMNS",
+        "gui:TREE",
+        "gui:GALLERY"
+      ]
     },
     {
       "id": "REQ-KBD-032",

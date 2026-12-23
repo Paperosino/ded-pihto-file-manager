@@ -1,0 +1,116 @@
+{
+  "id": "REQ-KBD-022",
+  "schema": 2,
+  "sources": "33647f8cc482cabd27df9bc063ff969469cb119138b85e95c570b387db49671d",
+  "requirement": "c7fec9266b4c1ee74ac8299dd2373af339e68452cec12f64a157ace0ba98d362",
+  "matrix": "29aba65f0e0fc064ad047bf399ee32cf890571cfd3341da0a56bd8db57b2b39f",
+  "spec": "d0b007cd299a7ebf0de1362d9bd21c1c857d2af9e681f77941f92524e9acfba8",
+  "status": "PASS",
+  "mode": "development",
+  "base": "bdb34095ac25f0e1c10d3986bf5aa0f2e6de2031",
+  "binary": "937472799a2246905feb9cdec652ae29af2e4d30c95b14a8d994d9198bb7a0a5",
+  "cli": "25fff21ffdd98624b3f32aeef178e2cc0d55d4e3dbad5f57ad5436ea5177026d",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4c53241e5365d5dd862b0754a089835fdcbf74f3020a28cf6dab1dfa577c9ec4"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "bfb409dd8aa4b7b68afd7771b4bc160a9f588597f5feb3eb5dd3edd5b753b30a",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "afc75c3b6cd88ff19e2e7f9b6c7ac0c380b43ce5ec86486aa73f8cbf88dda4f8",
+      "cacheKey": "75c663e575ea5616bbd3f01e2c528b6d51d2e242d91178d6b116ced7561ca999",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f1b707d4fa0237ae898cbb008e9e045f8a23a2dcd7855baa2290706ebeb0adb9",
+      "cacheKey": "b7b5eb1c7bcbdf28aeb6bac7351728dd4efa1203fe92b02a303bc7b34bcd9245",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b8c565bec09d1cd104e35a2ea03c31558ec19aa97bfc3cd3992879bc10fc8882",
+      "cacheKey": "6445c7fd4ab6f357ab7b26c0fff01a57425bfc17944dbdabfbd6697eadcbcb3e",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
+      "cacheKey": "2753b7f232494dacad26a3c73bcc3d01e48c58f07cb64f919a9e6e7ae0b63297",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "9f27883626888d15d1ae7c33f8031e8ac65381eac6d0d2021faa67ac2f9f9700",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d5ced845dbaac5507a1fd12a336e3a9479aa1d26215c24c42fb13aa5c434b00",
+      "cacheKey": "08ca98dc54c761c5e88cf47fc7f88025038241f60385862e42593e98c119c737",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
+      "cacheKey": "b237fe24e20ace02ffbd2d7fd124903f713cdcd3f367d8e9ecdc02440650817e",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "23e7898c42677e97d863cc8b6f4f81fb6aefcc0995415e2776727dd6549b528a",
+      "cacheKey": "436f8402d53a979ce27897d1ad768be190e57e100c982f32efbea2664e82894b",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f3bbab2a7d970d5d7d0b07cd1d7d7eb22d9f3944f34e06a744b30dc0c7cf273b"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "07098291abfe5e67a975a914272e9afcb94a592b1261592bc6bc903c70fe032d"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cd9b8e897e9ba0c78b2f28e6c6478454764b208713bd4dba63b79055e4f2c4b0"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1462a5b343af9a2473dd02240c0eb8c96912347b93cc12cac12df832f7d81108"
+    }
+  },
+  "frames": {
+    "FOCUS": {
+      "path": "FOCUS/frames/686174-13.png",
+      "png": "ed599a4f479e5d5a8d3fb30a1a54670d9d785cf05cc1ca0f1eacd74c51f68093",
+      "observation": "Контур на первой строке без заливки, счётчик выбора нулевой."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/687207-6.png",
+      "png": "973d75fac6fdd25b387238af977ff140b667902fc19e155222e74c500852d6fa",
+      "observation": "В сетке выделен file2.txt, подпись и тип внутри контура, размер значков виден справа."
+    }
+  }
+}
