@@ -1,0 +1,272 @@
+pub mod hics_fm_api
+pub struct hics_fm_api::DirSession<'a>
+impl hics_fm_api::DirSession<'_>
+pub fn hics_fm_api::DirSession<'_>::cancel(&self)
+pub async fn hics_fm_api::DirSession<'_>::close(self) -> core::result::Result<(), hics_fm_vfs::VfsError>
+pub async fn hics_fm_api::DirSession<'_>::next(&mut self) -> core::option::Option<core::result::Result<hics_fm_vfs::DirectoryBatch, hics_fm_vfs::VfsError>>
+impl<'a> core::marker::Forget for hics_fm_api::DirSession<'a>
+impl<'a> core::marker::Freeze for hics_fm_api::DirSession<'a>
+impl<'a> core::marker::Move for hics_fm_api::DirSession<'a>
+impl<'a> core::marker::Send for hics_fm_api::DirSession<'a>
+impl<'a> core::marker::Sync for hics_fm_api::DirSession<'a>
+impl<'a> core::marker::Unpin for hics_fm_api::DirSession<'a>
+impl<'a> core::marker::UnsafeUnpin for hics_fm_api::DirSession<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for hics_fm_api::DirSession<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for hics_fm_api::DirSession<'a>
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Initialized, zerocopy::pointer::invariant::Initialized> for hics_fm_api::DirSession<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Uninit, zerocopy::pointer::invariant::Uninit> for hics_fm_api::DirSession<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<T, U> core::convert::Into<U> for hics_fm_api::DirSession<'a> where U: core::convert::From<T>
+pub fn hics_fm_api::DirSession<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for hics_fm_api::DirSession<'a> where U: core::convert::Into<T>
+pub type hics_fm_api::DirSession<'a>::Error = never
+pub fn hics_fm_api::DirSession<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for hics_fm_api::DirSession<'a> where U: core::convert::TryFrom<T>
+pub type hics_fm_api::DirSession<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn hics_fm_api::DirSession<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for hics_fm_api::DirSession<'a> where T: 'static + ?core::marker::Sized
+pub fn hics_fm_api::DirSession<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for hics_fm_api::DirSession<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::DirSession<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for hics_fm_api::DirSession<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::DirSession<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for hics_fm_api::DirSession<'a>
+pub fn hics_fm_api::DirSession<'a>::from(T) -> T
+impl<T> crossbeam_epoch::atomic::Pointable for hics_fm_api::DirSession<'a>
+pub type hics_fm_api::DirSession<'a>::Init = T
+pub const hics_fm_api::DirSession<'a>::ALIGN: usize
+pub unsafe fn hics_fm_api::DirSession<'a>::deref<'a>(usize) -> &'a T
+pub unsafe fn hics_fm_api::DirSession<'a>::deref_mut<'a>(usize) -> &'a mut T
+pub unsafe fn hics_fm_api::DirSession<'a>::drop(usize)
+pub unsafe fn hics_fm_api::DirSession<'a>::init(<T as crossbeam_epoch::atomic::Pointable>::Init) -> usize
+impl<T> downcast_rs::Downcast for hics_fm_api::DirSession<'a> where T: core::any::Any
+pub fn hics_fm_api::DirSession<'a>::as_any(&self) -> &(dyn core::any::Any + 'static)
+pub fn hics_fm_api::DirSession<'a>::as_any_mut(&mut self) -> &mut (dyn core::any::Any + 'static)
+pub fn hics_fm_api::DirSession<'a>::into_any(alloc::boxed::Box<T>) -> alloc::boxed::Box<dyn core::any::Any>
+pub fn hics_fm_api::DirSession<'a>::into_any_rc(alloc::rcs::rc::Rc<T>) -> alloc::rcs::rc::Rc<dyn core::any::Any>
+impl<T> downcast_rs::DowncastSync for hics_fm_api::DirSession<'a> where T: core::any::Any + core::marker::Send + core::marker::Sync
+pub fn hics_fm_api::DirSession<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
+impl<T> either::into_either::IntoEither for hics_fm_api::DirSession<'a>
+impl<T> tantivy::collector::Fruit for hics_fm_api::DirSession<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> typenum::type_operators::Same for hics_fm_api::DirSession<'a>
+pub type hics_fm_api::DirSession<'a>::Output = T
+impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::DirSession<'a> where T: ?core::marker::Sized
+impl<V, T> ppv_lite86::types::VZip<V> for hics_fm_api::DirSession<'a> where V: ppv_lite86::types::MultiLane<T>
+pub fn hics_fm_api::DirSession<'a>::vzip(self) -> V
+pub struct hics_fm_api::FileManager<'host>
+impl<'host> hics_fm_api::FileManager<'host>
+pub fn hics_fm_api::FileManager<'host>::new(&'host tokio::runtime::runtime::Runtime, &'host hics_fm_vfs::registry::BackendRegistry, &'host hics_fm_ops::engine::OperationEngine) -> Self
+pub fn hics_fm_api::FileManager<'host>::open_dir(&self, &hics_fm_core::uri::Uri, hics_fm_vfs::ListOptions) -> core::result::Result<hics_fm_api::DirSession<'_>, hics_fm_vfs::VfsError>
+pub fn hics_fm_api::FileManager<'host>::operate(&self, hics_fm_ops::engine::Mutation) -> core::result::Result<hics_fm_api::JobHandle<'_>, hics_fm_ops::engine::OperationError>
+pub fn hics_fm_api::FileManager<'host>::search(&self, &hics_fm_core::uri::Uri, &str) -> core::result::Result<hics_fm_api::SearchSession<'_>, hics_fm_search::error::SearchError>
+pub async fn hics_fm_api::FileManager<'host>::stat(&self, &hics_fm_core::uri::Uri) -> core::result::Result<hics_fm_vfs::metadata::StatxLike, hics_fm_vfs::VfsError>
+pub async fn hics_fm_api::FileManager<'host>::watch(&self, &hics_fm_core::uri::Uri, hics_fm_vfs::watch::WatchMode) -> core::result::Result<hics_fm_api::WatchHandle<'_>, hics_fm_vfs::VfsError>
+impl<'host> core::marker::Forget for hics_fm_api::FileManager<'host>
+impl<'host> !core::marker::Freeze for hics_fm_api::FileManager<'host>
+impl<'host> core::marker::Move for hics_fm_api::FileManager<'host>
+impl<'host> core::marker::Send for hics_fm_api::FileManager<'host>
+impl<'host> core::marker::Sync for hics_fm_api::FileManager<'host>
+impl<'host> core::marker::Unpin for hics_fm_api::FileManager<'host>
+impl<'host> core::marker::UnsafeUnpin for hics_fm_api::FileManager<'host>
+impl<'host> !core::panic::unwind_safe::RefUnwindSafe for hics_fm_api::FileManager<'host>
+impl<'host> !core::panic::unwind_safe::UnwindSafe for hics_fm_api::FileManager<'host>
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Initialized, zerocopy::pointer::invariant::Initialized> for hics_fm_api::FileManager<'host> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Uninit, zerocopy::pointer::invariant::Uninit> for hics_fm_api::FileManager<'host> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<T, U> core::convert::Into<U> for hics_fm_api::FileManager<'host> where U: core::convert::From<T>
+pub fn hics_fm_api::FileManager<'host>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for hics_fm_api::FileManager<'host> where U: core::convert::Into<T>
+pub type hics_fm_api::FileManager<'host>::Error = never
+pub fn hics_fm_api::FileManager<'host>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for hics_fm_api::FileManager<'host> where U: core::convert::TryFrom<T>
+pub type hics_fm_api::FileManager<'host>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn hics_fm_api::FileManager<'host>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for hics_fm_api::FileManager<'host> where T: 'static + ?core::marker::Sized
+pub fn hics_fm_api::FileManager<'host>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for hics_fm_api::FileManager<'host> where T: ?core::marker::Sized
+pub fn hics_fm_api::FileManager<'host>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for hics_fm_api::FileManager<'host> where T: ?core::marker::Sized
+pub fn hics_fm_api::FileManager<'host>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for hics_fm_api::FileManager<'host>
+pub fn hics_fm_api::FileManager<'host>::from(T) -> T
+impl<T> crossbeam_epoch::atomic::Pointable for hics_fm_api::FileManager<'host>
+pub type hics_fm_api::FileManager<'host>::Init = T
+pub const hics_fm_api::FileManager<'host>::ALIGN: usize
+pub unsafe fn hics_fm_api::FileManager<'host>::deref<'a>(usize) -> &'a T
+pub unsafe fn hics_fm_api::FileManager<'host>::deref_mut<'a>(usize) -> &'a mut T
+pub unsafe fn hics_fm_api::FileManager<'host>::drop(usize)
+pub unsafe fn hics_fm_api::FileManager<'host>::init(<T as crossbeam_epoch::atomic::Pointable>::Init) -> usize
+impl<T> downcast_rs::Downcast for hics_fm_api::FileManager<'host> where T: core::any::Any
+pub fn hics_fm_api::FileManager<'host>::as_any(&self) -> &(dyn core::any::Any + 'static)
+pub fn hics_fm_api::FileManager<'host>::as_any_mut(&mut self) -> &mut (dyn core::any::Any + 'static)
+pub fn hics_fm_api::FileManager<'host>::into_any(alloc::boxed::Box<T>) -> alloc::boxed::Box<dyn core::any::Any>
+pub fn hics_fm_api::FileManager<'host>::into_any_rc(alloc::rcs::rc::Rc<T>) -> alloc::rcs::rc::Rc<dyn core::any::Any>
+impl<T> downcast_rs::DowncastSync for hics_fm_api::FileManager<'host> where T: core::any::Any + core::marker::Send + core::marker::Sync
+pub fn hics_fm_api::FileManager<'host>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
+impl<T> either::into_either::IntoEither for hics_fm_api::FileManager<'host>
+impl<T> tantivy::collector::Fruit for hics_fm_api::FileManager<'host> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> typenum::type_operators::Same for hics_fm_api::FileManager<'host>
+pub type hics_fm_api::FileManager<'host>::Output = T
+impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::FileManager<'host> where T: ?core::marker::Sized
+impl<V, T> ppv_lite86::types::VZip<V> for hics_fm_api::FileManager<'host> where V: ppv_lite86::types::MultiLane<T>
+pub fn hics_fm_api::FileManager<'host>::vzip(self) -> V
+pub struct hics_fm_api::JobHandle<'a>
+impl hics_fm_api::JobHandle<'_>
+pub fn hics_fm_api::JobHandle<'_>::cancel(&self)
+pub async fn hics_fm_api::JobHandle<'_>::finish(self) -> core::result::Result<hics_fm_ops::engine::Receipt, hics_fm_ops::engine::OperationError>
+impl core::ops::drop::Drop for hics_fm_api::JobHandle<'_>
+pub fn hics_fm_api::JobHandle<'_>::drop(&mut self)
+impl<'a> core::marker::Forget for hics_fm_api::JobHandle<'a>
+impl<'a> core::marker::Freeze for hics_fm_api::JobHandle<'a>
+impl<'a> core::marker::Move for hics_fm_api::JobHandle<'a>
+impl<'a> core::marker::Send for hics_fm_api::JobHandle<'a>
+impl<'a> core::marker::Sync for hics_fm_api::JobHandle<'a>
+impl<'a> core::marker::Unpin for hics_fm_api::JobHandle<'a>
+impl<'a> core::marker::UnsafeUnpin for hics_fm_api::JobHandle<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for hics_fm_api::JobHandle<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for hics_fm_api::JobHandle<'a>
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Initialized, zerocopy::pointer::invariant::Initialized> for hics_fm_api::JobHandle<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Uninit, zerocopy::pointer::invariant::Uninit> for hics_fm_api::JobHandle<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<T, U> core::convert::Into<U> for hics_fm_api::JobHandle<'a> where U: core::convert::From<T>
+pub fn hics_fm_api::JobHandle<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for hics_fm_api::JobHandle<'a> where U: core::convert::Into<T>
+pub type hics_fm_api::JobHandle<'a>::Error = never
+pub fn hics_fm_api::JobHandle<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for hics_fm_api::JobHandle<'a> where U: core::convert::TryFrom<T>
+pub type hics_fm_api::JobHandle<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn hics_fm_api::JobHandle<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for hics_fm_api::JobHandle<'a> where T: 'static + ?core::marker::Sized
+pub fn hics_fm_api::JobHandle<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for hics_fm_api::JobHandle<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::JobHandle<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for hics_fm_api::JobHandle<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::JobHandle<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for hics_fm_api::JobHandle<'a>
+pub fn hics_fm_api::JobHandle<'a>::from(T) -> T
+impl<T> crossbeam_epoch::atomic::Pointable for hics_fm_api::JobHandle<'a>
+pub type hics_fm_api::JobHandle<'a>::Init = T
+pub const hics_fm_api::JobHandle<'a>::ALIGN: usize
+pub unsafe fn hics_fm_api::JobHandle<'a>::deref<'a>(usize) -> &'a T
+pub unsafe fn hics_fm_api::JobHandle<'a>::deref_mut<'a>(usize) -> &'a mut T
+pub unsafe fn hics_fm_api::JobHandle<'a>::drop(usize)
+pub unsafe fn hics_fm_api::JobHandle<'a>::init(<T as crossbeam_epoch::atomic::Pointable>::Init) -> usize
+impl<T> downcast_rs::Downcast for hics_fm_api::JobHandle<'a> where T: core::any::Any
+pub fn hics_fm_api::JobHandle<'a>::as_any(&self) -> &(dyn core::any::Any + 'static)
+pub fn hics_fm_api::JobHandle<'a>::as_any_mut(&mut self) -> &mut (dyn core::any::Any + 'static)
+pub fn hics_fm_api::JobHandle<'a>::into_any(alloc::boxed::Box<T>) -> alloc::boxed::Box<dyn core::any::Any>
+pub fn hics_fm_api::JobHandle<'a>::into_any_rc(alloc::rcs::rc::Rc<T>) -> alloc::rcs::rc::Rc<dyn core::any::Any>
+impl<T> downcast_rs::DowncastSync for hics_fm_api::JobHandle<'a> where T: core::any::Any + core::marker::Send + core::marker::Sync
+pub fn hics_fm_api::JobHandle<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
+impl<T> either::into_either::IntoEither for hics_fm_api::JobHandle<'a>
+impl<T> tantivy::collector::Fruit for hics_fm_api::JobHandle<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> typenum::type_operators::Same for hics_fm_api::JobHandle<'a>
+pub type hics_fm_api::JobHandle<'a>::Output = T
+impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::JobHandle<'a> where T: ?core::marker::Sized
+impl<V, T> ppv_lite86::types::VZip<V> for hics_fm_api::JobHandle<'a> where V: ppv_lite86::types::MultiLane<T>
+pub fn hics_fm_api::JobHandle<'a>::vzip(self) -> V
+pub struct hics_fm_api::SearchSession<'a>
+impl hics_fm_api::SearchSession<'_>
+pub fn hics_fm_api::SearchSession<'_>::cancel(&self)
+pub async fn hics_fm_api::SearchSession<'_>::finish(self) -> core::result::Result<alloc::string::String, hics_fm_search::error::SearchError>
+impl core::ops::drop::Drop for hics_fm_api::SearchSession<'_>
+pub fn hics_fm_api::SearchSession<'_>::drop(&mut self)
+impl<'a> core::marker::Forget for hics_fm_api::SearchSession<'a>
+impl<'a> core::marker::Freeze for hics_fm_api::SearchSession<'a>
+impl<'a> core::marker::Move for hics_fm_api::SearchSession<'a>
+impl<'a> core::marker::Send for hics_fm_api::SearchSession<'a>
+impl<'a> core::marker::Sync for hics_fm_api::SearchSession<'a>
+impl<'a> core::marker::Unpin for hics_fm_api::SearchSession<'a>
+impl<'a> core::marker::UnsafeUnpin for hics_fm_api::SearchSession<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for hics_fm_api::SearchSession<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for hics_fm_api::SearchSession<'a>
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Initialized, zerocopy::pointer::invariant::Initialized> for hics_fm_api::SearchSession<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Uninit, zerocopy::pointer::invariant::Uninit> for hics_fm_api::SearchSession<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<T, U> core::convert::Into<U> for hics_fm_api::SearchSession<'a> where U: core::convert::From<T>
+pub fn hics_fm_api::SearchSession<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for hics_fm_api::SearchSession<'a> where U: core::convert::Into<T>
+pub type hics_fm_api::SearchSession<'a>::Error = never
+pub fn hics_fm_api::SearchSession<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for hics_fm_api::SearchSession<'a> where U: core::convert::TryFrom<T>
+pub type hics_fm_api::SearchSession<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn hics_fm_api::SearchSession<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for hics_fm_api::SearchSession<'a> where T: 'static + ?core::marker::Sized
+pub fn hics_fm_api::SearchSession<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for hics_fm_api::SearchSession<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::SearchSession<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for hics_fm_api::SearchSession<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::SearchSession<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for hics_fm_api::SearchSession<'a>
+pub fn hics_fm_api::SearchSession<'a>::from(T) -> T
+impl<T> crossbeam_epoch::atomic::Pointable for hics_fm_api::SearchSession<'a>
+pub type hics_fm_api::SearchSession<'a>::Init = T
+pub const hics_fm_api::SearchSession<'a>::ALIGN: usize
+pub unsafe fn hics_fm_api::SearchSession<'a>::deref<'a>(usize) -> &'a T
+pub unsafe fn hics_fm_api::SearchSession<'a>::deref_mut<'a>(usize) -> &'a mut T
+pub unsafe fn hics_fm_api::SearchSession<'a>::drop(usize)
+pub unsafe fn hics_fm_api::SearchSession<'a>::init(<T as crossbeam_epoch::atomic::Pointable>::Init) -> usize
+impl<T> downcast_rs::Downcast for hics_fm_api::SearchSession<'a> where T: core::any::Any
+pub fn hics_fm_api::SearchSession<'a>::as_any(&self) -> &(dyn core::any::Any + 'static)
+pub fn hics_fm_api::SearchSession<'a>::as_any_mut(&mut self) -> &mut (dyn core::any::Any + 'static)
+pub fn hics_fm_api::SearchSession<'a>::into_any(alloc::boxed::Box<T>) -> alloc::boxed::Box<dyn core::any::Any>
+pub fn hics_fm_api::SearchSession<'a>::into_any_rc(alloc::rcs::rc::Rc<T>) -> alloc::rcs::rc::Rc<dyn core::any::Any>
+impl<T> downcast_rs::DowncastSync for hics_fm_api::SearchSession<'a> where T: core::any::Any + core::marker::Send + core::marker::Sync
+pub fn hics_fm_api::SearchSession<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
+impl<T> either::into_either::IntoEither for hics_fm_api::SearchSession<'a>
+impl<T> tantivy::collector::Fruit for hics_fm_api::SearchSession<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> typenum::type_operators::Same for hics_fm_api::SearchSession<'a>
+pub type hics_fm_api::SearchSession<'a>::Output = T
+impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::SearchSession<'a> where T: ?core::marker::Sized
+impl<V, T> ppv_lite86::types::VZip<V> for hics_fm_api::SearchSession<'a> where V: ppv_lite86::types::MultiLane<T>
+pub fn hics_fm_api::SearchSession<'a>::vzip(self) -> V
+pub struct hics_fm_api::WatchHandle<'a>
+impl hics_fm_api::WatchHandle<'_>
+pub fn hics_fm_api::WatchHandle<'_>::cancel(&mut self)
+pub async fn hics_fm_api::WatchHandle<'_>::next_event(&mut self) -> core::option::Option<core::result::Result<hics_fm_vfs::watch::WatchEvent, hics_fm_vfs::VfsError>>
+impl core::ops::drop::Drop for hics_fm_api::WatchHandle<'_>
+pub fn hics_fm_api::WatchHandle<'_>::drop(&mut self)
+impl<'a> core::marker::Forget for hics_fm_api::WatchHandle<'a>
+impl<'a> core::marker::Freeze for hics_fm_api::WatchHandle<'a>
+impl<'a> core::marker::Move for hics_fm_api::WatchHandle<'a>
+impl<'a> core::marker::Send for hics_fm_api::WatchHandle<'a>
+impl<'a> core::marker::Sync for hics_fm_api::WatchHandle<'a>
+impl<'a> core::marker::Unpin for hics_fm_api::WatchHandle<'a>
+impl<'a> core::marker::UnsafeUnpin for hics_fm_api::WatchHandle<'a>
+impl<'a> !core::panic::unwind_safe::RefUnwindSafe for hics_fm_api::WatchHandle<'a>
+impl<'a> !core::panic::unwind_safe::UnwindSafe for hics_fm_api::WatchHandle<'a>
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Initialized, zerocopy::pointer::invariant::Initialized> for hics_fm_api::WatchHandle<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<ST, DT> zerocopy::pointer::invariant::CastableFrom<ST, zerocopy::pointer::invariant::Uninit, zerocopy::pointer::invariant::Uninit> for hics_fm_api::WatchHandle<'a> where ST: ?core::marker::Sized, DT: ?core::marker::Sized
+impl<T, U> core::convert::Into<U> for hics_fm_api::WatchHandle<'a> where U: core::convert::From<T>
+pub fn hics_fm_api::WatchHandle<'a>::into(self) -> U
+impl<T, U> core::convert::TryFrom<U> for hics_fm_api::WatchHandle<'a> where U: core::convert::Into<T>
+pub type hics_fm_api::WatchHandle<'a>::Error = never
+pub fn hics_fm_api::WatchHandle<'a>::try_from(U) -> core::result::Result<T, never>
+impl<T, U> core::convert::TryInto<U> for hics_fm_api::WatchHandle<'a> where U: core::convert::TryFrom<T>
+pub type hics_fm_api::WatchHandle<'a>::Error = <U as core::convert::TryFrom<T>>::Error
+pub fn hics_fm_api::WatchHandle<'a>::try_into(self) -> core::result::Result<U, <U as core::convert::TryFrom<T>>::Error>
+impl<T> core::any::Any for hics_fm_api::WatchHandle<'a> where T: 'static + ?core::marker::Sized
+pub fn hics_fm_api::WatchHandle<'a>::type_id(&self) -> core::any::TypeId
+impl<T> core::borrow::Borrow<T> for hics_fm_api::WatchHandle<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::WatchHandle<'a>::borrow(&self) -> &T
+impl<T> core::borrow::BorrowMut<T> for hics_fm_api::WatchHandle<'a> where T: ?core::marker::Sized
+pub fn hics_fm_api::WatchHandle<'a>::borrow_mut(&mut self) -> &mut T
+impl<T> core::convert::From<T> for hics_fm_api::WatchHandle<'a>
+pub fn hics_fm_api::WatchHandle<'a>::from(T) -> T
+impl<T> crossbeam_epoch::atomic::Pointable for hics_fm_api::WatchHandle<'a>
+pub type hics_fm_api::WatchHandle<'a>::Init = T
+pub const hics_fm_api::WatchHandle<'a>::ALIGN: usize
+pub unsafe fn hics_fm_api::WatchHandle<'a>::deref<'a>(usize) -> &'a T
+pub unsafe fn hics_fm_api::WatchHandle<'a>::deref_mut<'a>(usize) -> &'a mut T
+pub unsafe fn hics_fm_api::WatchHandle<'a>::drop(usize)
+pub unsafe fn hics_fm_api::WatchHandle<'a>::init(<T as crossbeam_epoch::atomic::Pointable>::Init) -> usize
+impl<T> downcast_rs::Downcast for hics_fm_api::WatchHandle<'a> where T: core::any::Any
+pub fn hics_fm_api::WatchHandle<'a>::as_any(&self) -> &(dyn core::any::Any + 'static)
+pub fn hics_fm_api::WatchHandle<'a>::as_any_mut(&mut self) -> &mut (dyn core::any::Any + 'static)
+pub fn hics_fm_api::WatchHandle<'a>::into_any(alloc::boxed::Box<T>) -> alloc::boxed::Box<dyn core::any::Any>
+pub fn hics_fm_api::WatchHandle<'a>::into_any_rc(alloc::rcs::rc::Rc<T>) -> alloc::rcs::rc::Rc<dyn core::any::Any>
+impl<T> downcast_rs::DowncastSync for hics_fm_api::WatchHandle<'a> where T: core::any::Any + core::marker::Send + core::marker::Sync
+pub fn hics_fm_api::WatchHandle<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
+impl<T> either::into_either::IntoEither for hics_fm_api::WatchHandle<'a>
+impl<T> tantivy::collector::Fruit for hics_fm_api::WatchHandle<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> typenum::type_operators::Same for hics_fm_api::WatchHandle<'a>
+pub type hics_fm_api::WatchHandle<'a>::Output = T
+impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::WatchHandle<'a> where T: ?core::marker::Sized
+impl<V, T> ppv_lite86::types::VZip<V> for hics_fm_api::WatchHandle<'a> where V: ppv_lite86::types::MultiLane<T>
+pub fn hics_fm_api::WatchHandle<'a>::vzip(self) -> V

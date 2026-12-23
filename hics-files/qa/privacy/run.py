@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import re
 import shlex
+import signal
+import tomllib
 import subprocess as sp
 import sys
 
@@ -42,6 +44,21 @@ if not reject.returncode or reject.stdout or b'fixture-secret-check' in reject.s
 report.unlink()
 sp.run([checker,base],check=True)
 print('PASS local report exact schema and rejection',flush=True)
+# Invalid QPA triggers a real Qt abort before the event loop, in an isolated profile.
+config = base/'config/hics-fm'
+config.mkdir(parents=True)
+(config/'config.toml').write_text("version = 1\n[telemetry]\nenabled = false\n")
+failed = sp.run([binary, "--smoke-test"], capture_output=True, timeout=30,
+                env=dict(env, XDG_CONFIG_HOME=str(config.parent), XDG_RUNTIME_DIR=str(base),
+                         QT_FORCE_STDERR_LOGGING="1", QT_QPA_PLATFORM="hics-missing-crash-probe"))
+if failed.returncode != -signal.SIGABRT or b"hics-missing-crash-probe" not in failed.stderr:
+    raise SystemExit(f'expected Qt abort, got {failed.returncode}')
+native = report.with_name('last-native.json')
+version = tomllib.loads(Path('Cargo.toml').read_text())['workspace']['package']['version']
+if native.stat().st_mode & 0o777 != 0o600 or json.loads(native.read_bytes()) != {
+        "schema": 1, "version": version, "signal": "SIGABRT"}:
+    raise SystemExit("invalid native report")
+print("PASS private Qt abort report with telemetry disabled", flush=True)
 # Positive controls keep the observer honest even on AF_UNIX-only desktops.
 ip = re.compile(rb'sin6?_family=AF_INET6?')
 if not all(ip.search(s) for s in (b'{sin_family=AF_INET,',b'{sin6_family=AF_INET6,')):

@@ -88,9 +88,7 @@ pub fn auto_fit_width(measured: f64, padding: f64) -> u16 {
     }
     // Around 128 screen widths: any sane measurement fits far below this.
     const LIMIT: f64 = 16_384.0;
-    // The guard rejects negative/nonfinite inputs and the cap fits in u16.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let width = wanted.min(LIMIT) as u16;
+    let width = num_traits::ToPrimitive::to_u16(&wanted.min(LIMIT)).unwrap_or(MIN_COLUMN_WIDTH);
     width.max(MIN_COLUMN_WIDTH)
 }
 
@@ -860,6 +858,8 @@ mod width_tests {
 
     #[test]
     fn auto_fit_handles_a_silly_measurement_without_wrapping() {
+        assert_eq!(auto_fit_width(100.01, 0.0), 101);
+        assert_eq!(auto_fit_width(65536.0, 0.0), 16384);
         // A NaN or an enormous value must not produce a tiny column through an overflow.
         assert_eq!(auto_fit_width(f64::NAN, 8.0), MIN_COLUMN_WIDTH);
         assert!(

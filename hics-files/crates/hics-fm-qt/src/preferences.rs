@@ -616,7 +616,7 @@ pub(crate) fn thumbnail_budget(path: Option<&Path>) -> u64 {
                 .or_else(|| doc.get("thumbs")?.get("cache_limit_mib"))?
                 .as_integer()
         });
-    hics_fm_meta::thumbs::budget(value)
+    hics_fm_meta::thumbnail_budget(value)
 }
 
 /// Called on a preview worker on a cache miss. Never open the user's file in tests.

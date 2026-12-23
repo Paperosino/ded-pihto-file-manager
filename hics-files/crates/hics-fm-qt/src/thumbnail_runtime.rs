@@ -472,7 +472,7 @@ fn prepare_at(
         if let (Some((_, root)), Some(cache)) = (roots, &private) {
             let path = cache.path_for(SizeClass::Large, uri.as_str());
             if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
-                if let Err(e) = hics_fm_meta::thumbs::touch(root, name) {
+                if let Err(e) = hics_fm_meta::touch_thumbnail(root, name) {
                     if matches!(e,hics_fm_meta::Error::Io(ref err) if err.raw_os_error()==Some(libc::ENOSPC))
                     {
                         report_full("private/index");
@@ -669,7 +669,7 @@ fn prepare_at(
             if matches!(error, "helper_failed" | "timeout") {
                 if let Some((_guard, session)) = admit() {
                     let usage = roots
-                        .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
+                        .and_then(|(_, root)| hics_fm_meta::thumbnail_recency(root).ok())
                         .unwrap_or_default();
                     let session = session.with_usage(usage);
                     cache_result(
@@ -694,7 +694,7 @@ fn prepare_at(
         if matches!(prepared, Err("unsupported" | "decode_failed")) {
             if let Some((_guard, session)) = admit() {
                 let usage = roots
-                    .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
+                    .and_then(|(_, root)| hics_fm_meta::thumbnail_recency(root).ok())
                     .unwrap_or_default();
                 let session = session.with_usage(usage);
                 cache_result(
@@ -753,7 +753,7 @@ fn prepare_at(
         if let Some((_guard, session)) = admit() {
             let _ = session.clear_failure(uri.as_str());
             let usage = roots
-                .and_then(|(_, root)| hics_fm_meta::thumbs::recency(root).ok())
+                .and_then(|(_, root)| hics_fm_meta::thumbnail_recency(root).ok())
                 .unwrap_or_default();
             let session = session.with_usage(usage);
             if let (Some(encoded), Some((width, height))) = (l2_bytes, dimensions(png)) {

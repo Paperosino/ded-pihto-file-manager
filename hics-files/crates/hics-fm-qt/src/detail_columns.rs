@@ -1,6 +1,6 @@
 //! Only visible optional cells own a request. Never run NSS on the GUI thread.
 use super::*;
-use hics_fm_meta::columns::{PropertyId, Provider, Value};
+use hics_fm_meta::{PropertyId, Provider, Value};
 
 struct Unix;
 impl Provider for Unix {

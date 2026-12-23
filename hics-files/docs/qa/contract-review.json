@@ -1,0 +1,9 @@
+{
+  "scope": [],
+  "precedence": "strictest",
+  "protected": {"04":"no-relaxation","05":"no-relaxation","19":"no-relaxation","20":"no-relaxation"},
+  "conflicts": [
+    {"ids":["REQ-ENG-065","REQ-ASY-010"],"resolution":"strictest","defect":"docs/qa/defects/contract-floor.md"},
+    {"ids":["REQ-UX-024","REQ-TEST-120","REQ-TEST-125"],"resolution":"strictest","defect":"docs/qa/defects/contract-floor.md"}
+  ]
+}

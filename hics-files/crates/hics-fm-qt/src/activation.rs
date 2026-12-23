@@ -142,7 +142,7 @@ impl qobject::FileActivation {
         {
             runtime.spawn_blocking(move || {
                 if let (Some(file), Some(profile)) = (file, crate::qt_profile::current()) {
-                    if hics_fm_meta::opened::record(
+                    if hics_fm_meta::record_open(
                         &profile.search.cache_root().join("hics-fm"),
                         &file,
                     )

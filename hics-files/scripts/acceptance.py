@@ -54,6 +54,10 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:release-contracts":
+        exact_lines(text, ["PASS "+key for key in
+                          ("ENG-001","ENG-002","TEST-125","TEST-023","ENG-055","ENG-158","PLAN-006")])
+        require("Traceback" not in text and "FAILED" not in text,"contract checks failed")
     elif stage=="script:supply":
         exact_lines(text, ["PASS "+key for key in
                           ("ENG-063","ENG-117","ENG-122","ENG-143","ENG-144","ENG-148",
@@ -378,6 +382,7 @@ def audit_script(stage,text):
     elif stage=="script:privacy":
         exact_lines(text,["PASS blocked synthetic credentials without echo",
                           "PASS local report exact schema and rejection",
+                          "PASS private Qt abort report with telemetry disabled",
                           "PASS no IP destinations default","PASS no IP destinations disabled"])
     elif stage=="script:arrow-repeat":
         exact_lines(text,["PASS repeat cadence acceleration reversal modifiers idle",
@@ -876,6 +881,7 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:release-contracts":PY+["scripts/test-release-contracts.py"],
         "script:supply":PY+["scripts/test-supply.py"],
         "script:quality":PY+["scripts/test-quality.py"],
         "script:integration-policy":PY+["scripts/test-integration-policy.py"],

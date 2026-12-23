@@ -512,6 +512,16 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-140", "REQ-ENG-141", "REQ-ENG-183", "REQ-ENG-184", "REQ-ENG-185",
                "REQ-ENG-192", "REQ-ENG-193", "REQ-ENG-194", "REQ-ENG-195", "REQ-TEST-160"}:
         names.add("script:task-gate")
+    if key in {"REQ-ENG-001","REQ-ENG-002","REQ-ENG-055","REQ-ENG-158",
+               "REQ-PLAN-006","REQ-TEST-023","REQ-TEST-125"}:
+        names.add("script:release-contracts")
+    if key == "REQ-TEST-174":
+        names.update({"script:privacy", "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
+                      "rust:hics-fm-app:crash::fatal::tests::native_failure_retains_signal_and_private_report"})
+    if key == "REQ-ENG-028":
+        names.add("rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping")
+    if key == "REQ-ENG-059":
+        names.add("rust:hics-fm-meta:tests::root_facade_preserves_the_public_contract")
     if key == "REQ-ENG-064":
         names.add("rust:hics-fm-backend-local:blocking::mutation_tests::synchronous_filesystem_steps_leave_the_runtime_thread")
     if key in {"REQ-ENG-063","REQ-ENG-117","REQ-ENG-122","REQ-ENG-143","REQ-ENG-144",

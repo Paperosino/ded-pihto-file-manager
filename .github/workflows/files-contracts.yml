@@ -1,0 +1,46 @@
+name: HICS Files release contracts
+on:
+  pull_request:
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  public-api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Require independent review of contract changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$BASE" HEAD -- hics-files/tests/golden hics-files/docs/spec hics-files/docs/qa/required-platforms.json hics-files/docs/qa/contract-review.json; then
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" |
+              jq -e --arg head "$HEAD_SHA" --arg author "$AUTHOR" '
+                add | map(select(.commit_id == $head and .user.login != $author and
+                  (.author_association | IN("MEMBER","OWNER","COLLABORATOR")) and .state != "COMMENTED"))
+                | group_by(.user.login) | map(max_by(.id).state) |
+                index("APPROVED") != null and index("CHANGES_REQUESTED") == null'
+          fi
+      - name: Check frozen API against PR base
+        working-directory: hics-files
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libacl1-dev libarchive-dev libseccomp-dev
+          rustup toolchain install nightly-2026-12-23 --profile minimal
+          cargo +nightly-2026-12-23 install cargo-public-api --version 0.53.0 --locked
+          cargo fetch --locked
+          python3 -B scripts/release_contracts.py "$BASE"
