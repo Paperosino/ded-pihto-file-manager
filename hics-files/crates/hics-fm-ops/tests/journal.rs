@@ -61,11 +61,20 @@ fn boundaries_roundtrip_and_preserve_pending_and_aborted_operations()
     assert!(fs::read(&path)?.starts_with(&prefix), "journal rewrote existing prefix at {path:?}");
     let expected = journal.events().to_vec();
     drop(journal);
-    let loaded = Journal::open(&path, Limits::default())?;
+    let mut loaded = Journal::open(&path, Limits::default())?;
     assert_eq!(loaded.events(), expected);
     assert_eq!(loaded.state(done), Some(State::Committed));
     assert_eq!(loaded.state(pending), Some(State::Pending));
     assert_eq!(loaded.state(aborted), Some(State::Aborted));
+    let before = fs::read(&path)?;
+    for id in [done, pending, aborted] {
+        assert!(
+            loaded.append(begin(id)?).is_err(),
+            "reused operation ID {id:?} admitted after restart"
+        );
+        assert_eq!(loaded.events(), expected);
+        assert_eq!(fs::read(&path)?, before);
+    }
     for line in fs::read_to_string(&path)?.lines() {
         let event: serde_json::Value = serde_json::from_str(line)?;
         assert_eq!(event["op"].as_str().map(str::len), Some(26));

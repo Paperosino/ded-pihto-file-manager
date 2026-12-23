@@ -61,6 +61,9 @@ async fn nested_raw_links_metadata_and_journal_are_preserved()
         engine.copy_tree(&plan, uri(&target)?, id(root.path()).await?, policy(), context()).await?;
     assert_eq!(receipts.len(), plan.steps.len());
     assert_eq!(std::fs::read(target.join("a"))?, b"payload");
+    let first = std::fs::metadata(target.join("a"))?;
+    let alias = std::fs::metadata(target.join("sub/b"))?;
+    assert_eq!((first.dev(), first.ino(), first.nlink()), (alias.dev(), alias.ino(), 2));
     assert_eq!(std::fs::read(target.join(std::ffi::OsStr::from_bytes(b"raw-\xff\n")))?, b"raw");
     assert_eq!(std::fs::read_link(target.join("sub/broken"))?, Path::new("../missing"));
     assert_eq!(

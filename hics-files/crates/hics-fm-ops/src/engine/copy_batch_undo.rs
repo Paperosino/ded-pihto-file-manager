@@ -115,10 +115,19 @@ mod tests {
         let root = tempfile::tempdir()?;
         let created = root.path().join("created");
         let source = root.path().join("source");
-        fs::write(&created, b"copy batch undo target")?;
+
         fs::write(&source, b"original source")?;
         let backend = Arc::new(LocalBackend);
         let target_uri = uri(&created)?;
+        backend
+            .copy_file(
+                &uri(&source)?,
+                &target_uri,
+                hics_fm_vfs::CopyFileOptions::private_data(),
+                context(),
+            )
+            .await?;
+        assert_eq!(fs::read(&created)?, b"original source");
         let identity = backend
             .stat(&target_uri, Follow::NoFollow, StatSync::Refresh, context())
             .await?
@@ -140,10 +149,20 @@ mod tests {
             engine.latest_copy_batch().await?.is_some(),
             "a completed copy batch must expose one undo record"
         );
+        assert!(engine.drain(std::time::Duration::from_secs(2)).await, "journal did not drain");
+        drop(engine);
+        let engine = OperationEngine::open(
+            root.path().join("state/journal.jsonl"),
+            Arc::new(LocalBackend),
+            Limits::default(),
+        )
+        .await?;
+        assert_eq!(engine.latest_copy_batch().await?.ok_or("lost undo after restart")?.0, op);
         let receipts = engine.undo_copy_batch(op, context()).await?;
         assert_eq!(receipts.len(), 1, "one target must be removed per recorded entry");
         hics_fm_test_fs::assert_absent!(&created, "copy batch undo must delete the created target");
-        assert!(source.exists(), "copy batch undo must not remove the original source");
+        assert_eq!(fs::read(source)?, b"original source");
+        assert!(engine.undo_copy_batch(op, context()).await.is_err(), "replayed undo succeeded");
         assert!(
             engine.latest_copy_batch().await?.is_none(),
             "copy batch undo must not be offered twice"

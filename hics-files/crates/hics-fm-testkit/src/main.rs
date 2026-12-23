@@ -186,6 +186,11 @@ async fn run(seed: u64) -> Result<()> {
     }
     tree.check(source.path())?;
     source.close()?;
+    if verify {
+        for (tool, data) in tools.into_iter().zip(&samples) {
+            report[tool] = json!({"runs": 1, "samples_ns": data});
+        }
+    }
     if !verify {
         for (tool, mut data) in tools.into_iter().zip(samples) {
             data.sort_unstable();

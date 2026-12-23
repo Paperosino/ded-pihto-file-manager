@@ -104,6 +104,17 @@ def audit_script(stage,text):
         exact_lines(text,["PASS VFS-095","test streaming_dirents_retain_only_bounded_batches ... ok"])
         rss = re.search(r"synthetic 5000000 dirents: peak RSS growth (\d+) KiB",text)
         require(rss and int(rss[1])<=8192, "listing exceeded RSS limit or measurement missing")
+    elif stage=="script:operation-inventory":
+        spec=(ROOT/"docs/spec/07-file-operations.md").read_text().split("### 7.2.",1)[1].split("### 7.3.",1)[0]
+        names=re.findall(r"^\| `(\w+)` \|",spec,re.M)
+        require(len(set(names))==16 and re.findall(r"^EXECUTED (\w+)$",text,re.M)==names,
+                "incomplete §7.2 operation inventory")
+        exact_lines(text,["COVERAGE §7.2 16"])
+        timing=re.findall(r"^MEASURE seed=87 vfs_ns (\d+) cp_ns (\d+)$",text,re.M)
+        require(len(timing)==1 and not re.search(r"^FAIL ",text,re.M),"missing measurement or failed operation")
+        vfs,cp=map(int,timing[0])
+        require(min(vfs,cp)>0 and (vfs>120_000_000 or 2*vfs>3*cp)==("BUDGET MISS copy_5k_small " in text),
+                "incorrect copy budget classification")
     elif stage=="script:host-docs":
         exact_lines(text,["PASS SDK type examples 5 9","PASS SDK visibility and documentation lints",
                           "PASS search warning fields"])
@@ -976,6 +987,7 @@ def commands(out,binary,cases,selected,base):
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],
         "script:presentation":PY+["scripts/presentation_contracts.py"],
         "script:listing-nightly":PY+["scripts/check-listing-nightly.py"],
+        "script:operation-inventory":PY+["qa/operation-contract/run.py","--inventory"],
         "script:host-docs":PY+["scripts/test-host-docs.py"],
         "script:release-contracts":PY+["scripts/test-release-contracts.py"],
         "script:supply":PY+["scripts/test-supply.py"],

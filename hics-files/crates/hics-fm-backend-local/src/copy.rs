@@ -804,6 +804,7 @@ mod tests {
     }
 
     mod cancel_tests;
+    mod operation_contract;
     mod transfer_tests;
     #[test]
     fn fallback_transfers_exact_multichunk_data_and_reports_short_read() -> TestResult {

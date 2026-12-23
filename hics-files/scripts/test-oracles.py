@@ -12,6 +12,21 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_inventory_rejects_missing_case_and_unreported_overrun(self):
+        names = """copy_5k_small copy_large_sparse copy_hardlinks copy_xattr_acl copy_symlink
+            copy_into_self copy_enospc move_cross_fs move_rename_atomic kill_mid_copy
+            resume_after_crash undo_copy trash_roundtrip conflict_race cancel_at_10_50_90 fuzz_paths""".split()
+        rows = ["EXECUTED "+name for name in names]
+        rows.extend(["MEASURE seed=87 vfs_ns 120000000 cp_ns 80000000","COVERAGE §7.2 16"])
+        text = "\n".join(rows)
+        cli.audit_script("script:operation-inventory",text)
+        for line in rows:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:operation-inventory",text.replace(line,""))
+        for bad in ["120000001 cp_ns 80000000","120000000 cp_ns 79999999"]:
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:operation-inventory",text.replace("120000000 cp_ns 80000000",bad))
+
     def test_navigation_uses_the_first_content_swap(self):
         rows = [dict(rows=n, navigation=i==2, recycled=i==3, swap_ms=99, ready_ms=110,
                      rss_kib=10000+n, final_kib=20000, tab_ms=120, frames=300,

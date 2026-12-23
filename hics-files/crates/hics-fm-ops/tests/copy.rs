@@ -744,6 +744,20 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
         target,
         "cancelled copy must not leave a published destination"
     );
+    assert_drain(&engine).await?;
+    drop(engine);
+    let rows = self::events(&folder.path().join("journal"))?;
+    let op = rows
+        .iter()
+        .find(|row| matches!(row.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. }))
+        .ok_or("cancelled copy missing Begin")?
+        .op;
+    let copy_rows: Vec<_> = rows.iter().filter(|row| row.op == op).collect();
+    assert_eq!(copy_rows.len(), 2, "unexpected entries for cancelled copy: {copy_rows:?}");
+    assert!(
+        matches!(copy_rows[1].kind, EventKind::Abort { .. }),
+        "cancel was not journalled: {copy_rows:?}"
+    );
     Ok(())
 }
 

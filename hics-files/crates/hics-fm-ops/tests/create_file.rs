@@ -96,7 +96,9 @@ async fn create_file_commits_truthful_kind_policy_identity_and_no_directory_rece
         "file creation lacks one-item commit"
     );
     drop(engine);
-    assert_eq!(Journal::open(&journal, Limits::default())?.unresolved().count(), 0);
+    let reopened = Journal::open(&journal, Limits::default())?;
+    assert_eq!(reopened.unresolved().count(), 0);
+    assert_eq!(reopened.events(), rows, "restart lost creation identity or intent");
     Ok(())
 }
 #[derive(Clone, Copy)]
