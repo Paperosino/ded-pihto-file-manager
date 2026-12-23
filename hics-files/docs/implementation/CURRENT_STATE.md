@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Портал и установка](PORTAL_AND_INSTALL.md) — d92ff27b. 1571 met, 55 partial, 252 unassessed.
+
 [Приватная диагностика](PRIVATE_REPORTS.md) — fff2cee9 и f7c4ec5d. 1568 met, 53 partial, 257 unassessed.
 [Клавиатура](KEYBOARD_VIEW_ACCEPTANCE.md) — 6f6266a6. 1565 met, 46 partial, 267 unassessed. Девять исторических статусов перепроверены.
 

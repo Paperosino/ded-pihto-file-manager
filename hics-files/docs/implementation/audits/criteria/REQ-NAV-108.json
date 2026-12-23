@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-NAV-108",
+  "spec": "| REQ-NAV-108 | Навигация по любому URI схеме, поддерживаемой бэкендом, из адресной строки и CLI | MUST | VFS-требование | открыть `sftp://…` из строки и из `hics-fm --open` |",
+  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Распознать адреса поддерживаемых схем и направить в соответствующий backend",
+      "route": "CLI --open и --select → FileManager1, адресная строка → StorageDialog",
+      "expected": "Распознать адреса поддерживаемых схем и направить в соответствующий backend",
+      "observed": "Проверены передача 16 схем на границе IPC, FTP loopback, архив и маршрутизация адресной строки. Наличие учётной записи для каждого провайдера не предполагается.",
+      "check": "gui:FILE_MANAGER",
+      "verdict": "PASS",
+      "probes": [
+        "gui:FILE_MANAGER",
+        "gui:STORAGE",
+        "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
+        "gui:PICKER"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-INT-004",
+  "spec": "| REQ-INT-004 | `org.freedesktop.portal.FileChooser` MUST использоваться для «открыть снаружи», если приложение в sandbox. | SHOULD |",
+  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Запрос FileChooser, затем передача файла через OpenURI либо переход в каталог",
+      "route": "Пустой каталог → меню открытия → внешний файл или каталог",
+      "expected": "Запрос FileChooser, затем передача файла через OpenURI либо переход в каталог",
+      "observed": "В двух профилях mock получил дескриптор выбранного inode и точные данные. Отмена, NUL, несколько URI и удалённый ответ не приводят к открытию.",
+      "check": "script:chooser",
+      "verdict": "PASS",
+      "probes": [
+        "script:chooser",
+        "script:open-portal",
+        "gui:PALETTE"
+      ]
+    }
+  ]
+}

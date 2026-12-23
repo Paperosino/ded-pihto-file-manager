@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "REQ-INT-005",
+  "spec": "| REQ-INT-005 | `org.freedesktop.portal.Trash` MUST использоваться, если прямая запись в `~/.local/share/Trash` недоступна. | SHOULD |",
+  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "review": "Самопроверка §32. Портал TrashFile не подключён к журналу, тест с недоступной корзиной не проводился.",
+  "criteria": [
+    {
+      "condition": "| REQ-INT-005 | `org.freedesktop.portal.Trash` MUST использоваться, если прямая запись в `~/.local/share/Trash` недоступна. | SHOULD |",
+      "verdict": "NOT RUN",
+      "reason": "Портал TrashFile не подключён к журналу, тест с недоступной корзиной не проводился."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-UX-027",
+  "spec": "| REQ-UX-027 | Поставка — **нативный пакет** (Arch `PKGBUILD` + `install.sh`-совместимая установка); Flatpak MUST NOT быть обязательным сценарием. | MUST |",
+  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Нативная поставка Arch и установка без Flatpak",
+      "route": "CMake → install.sh → DESTDIR/usr → запуск",
+      "expected": "Нативная поставка Arch и установка без Flatpak",
+      "observed": "Проверены семь программ, desktop entry, диагностика и запуск представлений из временного корня.",
+      "check": "script:native-install",
+      "verdict": "PASS",
+      "probes": [
+        "script:native-install",
+        "gui:VIEWS"
+      ]
+    }
+  ]
+}
