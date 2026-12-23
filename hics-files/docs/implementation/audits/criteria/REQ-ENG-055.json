@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-055",
+  "spec": "| REQ-ENG-055 | Изменение публичного API MUST быть видно в PR как дифф `cargo public-api`. | MUST | случайные breaking changes | job `public-api` (diff против `main`) |",
+  "build": "fd2ff3b2f45750330f8167a47188c377765acd91",
+  "review": "Самопроверка §32. Локальные проверки с отрицательными контролями. Удалённое исполнение CI не заявлено.",
+  "criteria": [
+    {
+      "condition": "Сравнение публичного API хоста",
+      "route": "Проверка условий выпуска и CI",
+      "expected": "В PR есть diff cargo public-api",
+      "observed": "На двух сборках 272 строки совпали. Добавление и удаление дают diff и отказ. Сверена привязка к базе Git.",
+      "check": "script:release-contracts",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-contracts"
+      ]
+    }
+  ]
+}

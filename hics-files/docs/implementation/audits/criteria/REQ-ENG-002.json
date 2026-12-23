@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-002",
+  "spec": "| REQ-ENG-002 | Правило этого документа MUST NOT ослаблять ни один `MUST`/`MUST NOT` из [04](04-architecture.md), [05](05-async-runtime.md), [19](19-performance.md), [20](20-security.md). | MUST NOT |",
+  "build": "fd2ff3b2f45750330f8167a47188c377765acd91",
+  "review": "Самопроверка §32. Локальные проверки с отрицательными контролями. Удалённое исполнение CI не заявлено.",
+  "criteria": [
+    {
+      "condition": "Защита глав 04, 05, 19, 20",
+      "route": "Проверка условий выпуска и CI",
+      "expected": "Запрет ослабления обязательных условий",
+      "observed": "Пробы подмены решения каждой из четырёх глав отклонены. Смысловую проверку выполняет ревьюер.",
+      "check": "script:release-contracts",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-contracts"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-PLAN-006",
+  "spec": "| REQ-PLAN-006 | API-заморозка MUST произойти не позже M7. | MUST |",
+  "build": "fd2ff3b2f45750330f8167a47188c377765acd91",
+  "review": "Самопроверка §32. Локальные проверки с отрицательными контролями. Удалённое исполнение CI не заявлено.",
+  "criteria": [
+    {
+      "condition": "Фиксация API хоста до M7",
+      "route": "Проверка условий выпуска и CI",
+      "expected": "Действующий снимок и запрет изменений",
+      "observed": "Закреплён базовый контракт hics-fm-api. Пробы удаления и добавления блокируют изменение.",
+      "check": "script:release-contracts",
+      "verdict": "PASS",
+      "probes": [
+        "script:release-contracts"
+      ]
+    }
+  ]
+}

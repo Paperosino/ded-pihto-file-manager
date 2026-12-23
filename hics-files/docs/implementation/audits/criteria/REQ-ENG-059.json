@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-059",
+  "spec": "| REQ-ENG-059 | Модуль SHOULD экспортировать через `pub use` плоский фасад; внутренняя раскладка файлов — деталь реализации. | SHOULD | путь импорта не должен меняться при рефакторинге | ревью |",
+  "build": "fd2ff3b2f45750330f8167a47188c377765acd91",
+  "review": "Самопроверка §32. Локальные проверки с отрицательными контролями. Удалённое исполнение CI не заявлено.",
+  "criteria": [
+    {
+      "condition": "Плоский фасад модулей метаданных",
+      "route": "Публичные импорты hics-fm-meta",
+      "expected": "Потребители импортируют публичные имена из корня",
+      "observed": "Qt использует корневые пути. Типы Plan и Value совместимы со старыми путями, бюджет совпадает.",
+      "check": "rust:hics-fm-meta:tests::root_facade_preserves_the_public_contract",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-meta:tests::root_facade_preserves_the_public_contract"
+      ]
+    }
+  ]
+}

@@ -3617,18 +3617,40 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 60,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "docs/qa/contract-review.json",
+        "docs/qa/defects/contract-floor.md",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-ENG-001.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-ENG-001.json"
+      ]
     },
     {
       "id": "REQ-ENG-002",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 61,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "docs/qa/contract-review.json",
+        "docs/qa/defects/contract-floor.md",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-ENG-002.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-ENG-002.json"
+      ]
     },
     {
       "id": "REQ-ENG-003",
@@ -4043,9 +4065,18 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 443,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "Cargo.toml",
+        "crates/hics-fm-core/src/view_state.rs",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "crates/hics-fm-core/src/view_state.rs",
+        "docs/implementation/audits/criteria/REQ-ENG-028.json",
+        "rust:hics-fm-core:view_state::width_tests::auto_fit_handles_a_silly_measurement_without_wrapping",
+        "docs/implementation/acceptance/REQ-ENG-028.json"
+      ]
     },
     {
       "id": "REQ-ENG-029",
@@ -4380,9 +4411,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 557,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "tests/golden/hics-fm-api.txt",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-ENG-055.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-ENG-055.json"
+      ]
     },
     {
       "id": "REQ-ENG-056",
@@ -4424,9 +4465,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 566,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-meta/src/lib.rs",
+        "crates/hics-fm-qt/src/detail_columns.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "crates/hics-fm-meta/src/lib.rs",
+        "docs/implementation/audits/criteria/REQ-ENG-059.json",
+        "rust:hics-fm-meta:tests::root_facade_preserves_the_public_contract",
+        "docs/implementation/acceptance/REQ-ENG-059.json"
+      ]
     },
     {
       "id": "REQ-ENG-060",
@@ -5738,9 +5789,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1213,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "tests/golden/hics-fm-api.txt",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-ENG-158.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-ENG-158.json"
+      ]
     },
     {
       "id": "REQ-ENG-159",
@@ -17315,9 +17376,19 @@
       "source": "docs/spec/25-roadmap.md",
       "line": 243,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "tests/golden/hics-fm-api.txt",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-PLAN-006.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-PLAN-006.json"
+      ]
     },
     {
       "id": "REQ-PLAN-007",
@@ -24346,9 +24417,19 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 287,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "tests/golden/hics-fm-api.txt",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-TEST-023.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-TEST-023.json"
+      ]
     },
     {
       "id": "REQ-TEST-024",
@@ -25312,9 +25393,19 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1274,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/release_contracts.py",
+        "../.github/workflows/files-contracts.yml",
+        "docs/qa/required-platforms.json",
+        "docs/implementation/RELEASE_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "scripts/test-release-contracts.py",
+        "docs/implementation/audits/criteria/REQ-TEST-125.json",
+        "script:release-contracts",
+        "docs/implementation/acceptance/REQ-TEST-125.json"
+      ]
     },
     {
       "id": "REQ-TEST-130",
@@ -25760,18 +25851,22 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1638,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
-        "crates/hics-fm-app/src/main.rs"
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-backend-local/src/sys/fatal.rs",
+        "docs/implementation/RELEASE_CONTRACTS.md"
       ],
       "verification_evidence": [
+        "qa/privacy/run.py",
         "docs/implementation/audits/criteria/REQ-TEST-174.json",
+        "script:privacy",
         "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
         "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields",
-        "script:privacy"
-      ],
-      "remaining": "Нативные аварии Qt и фатальные сигналы не охвачены перехватчиком Rust."
+        "rust:hics-fm-backend-local:sys::fatal::tests::native_failure_retains_signal_and_private_report",
+        "docs/implementation/acceptance/REQ-TEST-174.json"
+      ]
     },
     {
       "id": "REQ-TEST-181",
