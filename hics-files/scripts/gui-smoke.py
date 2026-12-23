@@ -603,6 +603,8 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
         HOME=str(home),
         XDG_CONFIG_HOME=str(private / "config"),
         XDG_CACHE_HOME=str(private / "cache"),
+        # CUDA may create ~/.nv/ComputeCache during Qt multimedia startup.
+        CUDA_CACHE_PATH=str(private / "compute-cache"),
         XDG_DATA_HOME=str(private / "data"),
         XDG_STATE_HOME=str(private / "state"),
         QT_QPA_PLATFORM="offscreen",
