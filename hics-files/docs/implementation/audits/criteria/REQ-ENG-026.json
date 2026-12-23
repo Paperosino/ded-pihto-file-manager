@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-026",
   "spec": "| REQ-ENG-026 | `String` MUST NOT использоваться там, где достаточно `&str` (параметры) или `SmolStr`/байтового типа (хранение имён). | MUST NOT | аллокация на каждый элемент каталога | ревью + бенчмарк листинга |",
-  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
-  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
   "criteria": [
     {
       "condition": "Данные для проверки типа",
@@ -18,9 +18,22 @@
       ]
     },
     {
-      "condition": "Не проверены все места хранения имён и параметры строк за пределами проекции.",
+      "condition": "Выбор принимает заимствованные URI",
+      "route": "script:rust-contracts → rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
+      "expected": "Выбор принимает заимствованные URI",
+      "observed": "Неизменившийся курсор и повторный переход не требуют копирования на входе.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "`String` MUST NOT использоваться там, где достаточно `&str` (параметры) или `SmolStr`/байтового типа (хранение имён).",
       "verdict": "NOT RUN",
-      "reason": "Не проверены все места хранения имён и параметры строк за пределами проекции."
+      "reason": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
     }
-  ]
+  ],
+  "criteria_change": "Расширен аудит интерфейсов по исходным файлам всех пакетов. Сохранены ограничения по внутренним строкам, времени жизни и путям вызова из runtime."
 }

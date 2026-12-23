@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-051",
+  "spec": "| REQ-ENG-051 | Функции, чей результат нельзя игнорировать (`open`, `spawn`, `write_all`), MUST быть `#[must_use]`. | MUST | игнорирование результата — тихая ошибка | `clippy::must_use_candidate` отключён, значит ревью + пример в doc |",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "criteria": [
+    {
+      "condition": "Результат открытия или запуска нельзя молча проигнорировать",
+      "route": "script:rust-contracts → rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination → gui:VIEWS",
+      "expected": "Результат открытия или запуска нельзя молча проигнорировать",
+      "observed": "Проверены 24 возвращающих значение объявления. Контроль без must_use отклонён. Для Result и Future включён deny unused_must_use во всех пакетах, в том числе для стандартного write_all.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

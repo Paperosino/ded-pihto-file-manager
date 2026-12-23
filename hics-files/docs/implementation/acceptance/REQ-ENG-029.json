@@ -1,0 +1,126 @@
+{
+  "id": "REQ-ENG-029",
+  "schema": 2,
+  "sources": "3ad1c66cca26530f2b2162b28f54d7a332ee4c41514571cb6cc221dd406e5540",
+  "requirement": "c9e114039e6faa2c6cbb85ad930e46a2cf0041dc5cabb212de1b65013bf36c79",
+  "matrix": "c2165513438f72d44e3644a84fb9bb069385ae23ef00c024055af25dbf920737",
+  "spec": "1135c3faaf7f6209ffba428079a9f0a0edaff1f007bb3a6e46bdffb00bdc1792",
+  "status": "PASS",
+  "mode": "development",
+  "base": "13f59fa6705f6b19608e0d932950a66620fb65e2",
+  "binary": "e68b3bff417c2c94d07f7bad74b91acc45b423946d6f953c0029d713495624b1",
+  "cli": "cee16495167a3b6f40ca5bd90941f6b30a9dc2efc0f5261afb2f2581e8e91657",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "27fdb7cc561426988790ce1973813ef075a5f17fd4a5f1391875954f8f530ebd"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e860839f33845a759474d3b3bc66c35d37c00c3513a8f5b86c38dd71bf82b057",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e9a3be859692d74503ce8e31e0fdcb938d7e079c284a4bd6770f3661ef83bfc7",
+      "cacheKey": "dc80aa6ed2179f854f483cf9c179d2b7cc2ca65432f6bb1b8369934620e9b3e0",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a11593c05f6f1e81555e22133431694967ceb11ea222d18185f2157fd1ebc6ef",
+      "cacheKey": "fe80f59754f203ccbb745b0744a97b0be1dbc4949b2e1fa8d847db631d78418e",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "176b19b94732d57a90c67ff6177e902c682a65213680e05b3bb8766e03da3a1b",
+      "cacheKey": "182b81408d7a12ecf3fa7d579d70724330f272431af92256efcd3ed4b06a01f7",
+      "reused": false
+    },
+    "script:cli-history": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "017ba3dc8b1b4c89f5d81ce0cbd683e1bcf61437b56a67e1c9e9a285753af5be"
+    },
+    "script:rust-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "366bd2178032d4126d7cc4da4786acc3c82bd6dc1707473b1c3e42f654d5acd6"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e9921071df91e1c194a8cc4885afd598eaa6830fa178193d3c88edb41ae708d2",
+      "cacheKey": "067a49ea805f67c95e372ae4486e84cf2c09982789abadbe37f146d68578afb6",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "85e1a9eb9b1979e5fba42566a4e2594dd575cc50407ece66e06822a6f62592b3",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "43c33141bd7245107ea8b827f104912fab86f41c6e0cedcd323a3b0c09f634f0",
+      "cacheKey": "d49e4bf7f9f4d9d5069b0209c752fcac2f92ef5e06e87d1c1d03ec56a1e6728e",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "41dc485247f659f07555162ed9753d4c0d65cfe8d49f6edb3d6ac8781f5c63b3",
+      "cacheKey": "f3f349bddbe863c280d5ed0282e0ac34b35045068aac5d0cd2b3be690fd452ea",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97c4afe723d00b896ae9d99d94adc854d1601dab3ab89eb3fb2262956b40855e",
+      "cacheKey": "b3ef7cb56025fff82bd4ce7acc53dae6854becb450704d8652a20ec186756e01",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d640af10199e691cf769fb789dc6bc7b4629c31737ee9cac818f66b8fb71bec7"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9887316e03607d283b01c9a422bf6857ef05661dacee11aaa7f035b2d1095e48"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "281f446a26d686a566ca886fbcd2fbbb7a9d43cc1fa08c40f747c607d541a105"
+    }
+  },
+  "frames": {
+    "PREFERENCES": {
+      "path": "PREFERENCES/frames/67792-19.png",
+      "png": "c3490b4d5555b7ba64cdb7a92d21386c3276d6d590a255c67741dd903f1335fd",
+      "observation": "Фокус на двухстрочной подписи Десятичные (SI). Строка ошибки чтения настроек и действие Повторить не пересекаются."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/67865-6.png",
+      "png": "5ae7203243946374c52c08110c90911cad95325a6ee50eba24425da3ea948065",
+      "observation": "Центральная плитка file2.txt выделена вместе с подписью типа. Подсказка 32 px справа внизу свободна от наложений."
+    }
+  }
+}

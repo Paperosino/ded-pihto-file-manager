@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-099",
+  "spec": "| REQ-ENG-099 | Комментарий длиннее 5 строк SHOULD быть перенесён в doc-комментарий модуля или в документ ТЗ со ссылкой. | SHOULD | длинные пояснения в теле функции устаревают | ревью |",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "criteria": [
+    {
+      "condition": "Длинные пояснения в документации модулей",
+      "route": "script:rust-contracts → rust:hics-fm-core:filter::query_error_span_tests::a_pattern_mode_treats_range_syntax_as_literal_text",
+      "expected": "Длинные пояснения в документации модулей",
+      "observed": "Три развёрнутых комментария перенесены в документацию. Проверены также файлы тестов. Отрицательная серия из шести строк обнаружена.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-core:filter::query_error_span_tests::a_pattern_mode_treats_range_syntax_as_literal_text"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

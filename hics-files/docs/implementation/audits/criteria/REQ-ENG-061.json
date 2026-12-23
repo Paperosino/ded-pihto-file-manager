@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-061",
   "spec": "| REQ-ENG-061 | `block_on` MUST NOT использоваться в коде, достижимом из UI-потока или из runtime-потока. | MUST NOT | дедлок event loop ([05](05-async-runtime.md) REQ-ASY-024) | `clippy::disallowed_methods` на `Handle::block_on`, `Runtime::block_on` |",
-  "build": "798e39fd98db2df9afe06d929822432d69641652",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
   "criteria": [
     {
       "condition": "Очереди Qt принадлежат актуальному runtime",
@@ -17,9 +17,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Инвентаризация переходов к синхронному ожиданию",
+      "route": "script:rust-contracts → script:runtime-contracts",
+      "expected": "Инвентаризация переходов к синхронному ожиданию",
+      "observed": "Найдены 33 прямых вызова block_on, включая CLI и запуск приложения.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "script:runtime-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "`block_on` MUST NOT использоваться в коде, достижимом из UI-потока или из runtime-потока.",
       "verdict": "NOT RUN",
-      "reason": "Не доказана недостижимость blocking_step из runtime. Проверить границы block_on при запуске и остановке."
+      "reason": "Не доказана недостижимость blocking_step из runtime и GUI для всех вызывающих сторон."
     }
-  ]
+  ],
+  "criteria_change": "Расширен аудит интерфейсов по исходным файлам всех пакетов. Сохранены ограничения по внутренним строкам, времени жизни и путям вызова из runtime."
 }

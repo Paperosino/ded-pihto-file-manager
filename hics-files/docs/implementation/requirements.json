@@ -4074,27 +4074,42 @@
       "level": "MUST NOT",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/row.rs",
-        "crates/hics-fm-qt/src/model/collection.rs",
-        "scripts/compare-view-memory.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-core/src/selection_context.rs",
+        "crates/hics-fm-core/src/view_state.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-026.json",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
-        "script:view-perf"
+        "script:rust-contracts",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor"
       ],
-      "remaining": "Не проверены все места хранения имён и параметры строк за пределами проекции."
+      "remaining": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
     },
     {
       "id": "REQ-ENG-027",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 442,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-vfs/src/handle.rs",
+        "crates/hics-fm-vfs/src/copy.rs",
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-storage/src/progress.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-027.json",
+        "script:rust-contracts",
+        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
+        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-ENG-027.json"
+      ]
     },
     {
       "id": "REQ-ENG-028",
@@ -4119,9 +4134,23 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 444,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/src/places.rs",
+        "crates/hics-fm-storage/src/native/transfer/upload.rs",
+        "crates/hics-fm-search/src/durable.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-029.json",
+        "script:rust-contracts",
+        "script:cli-history",
+        "gui:PREFERENCES",
+        "docs/implementation/acceptance/REQ-ENG-029.json"
+      ]
     },
     {
       "id": "REQ-ENG-030",
@@ -4359,27 +4388,65 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 543,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-backend-archive/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-046.json",
+        "script:rust-contracts",
+        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination"
+      ],
+      "remaining": "Осталось 857 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     },
     {
       "id": "REQ-ENG-047",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 544,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-vfs/src/handle.rs",
+        "crates/hics-fm-ops/src/engine.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-047.json",
+        "script:rust-contracts",
+        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
+        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination"
+      ],
+      "remaining": "Для 242 упоминаний динамических типов не подтверждена необходимость диспетчеризации внутри слоёв."
     },
     {
       "id": "REQ-ENG-048",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 545,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-core/src/selection_context.rs",
+        "crates/hics-fm-core/src/view_state.rs",
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-search/src/profile.rs",
+        "crates/hics-fm-storage/src/profile.rs",
+        "crates/hics-fm-storage/src/native.rs",
+        "crates/hics-fm-qt/src/qt_profile.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-048.json",
+        "script:rust-contracts",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
+        "rust:hics-fm-core:view_state::bounded_lru_tests::export_import_preserves_age_and_does_not_visit_every_entry",
+        "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-ENG-048.json"
+      ]
     },
     {
       "id": "REQ-ENG-049",
@@ -4399,18 +4466,40 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 552,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-vfs/src/copy.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-050.json",
+        "script:rust-contracts",
+        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once"
+      ],
+      "remaining": "Нужна миграция исчерпывающих match и конструкторов с учётом совместимости."
     },
     {
       "id": "REQ-ENG-051",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 553,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-backend-local/src/sys/launch.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-backend-archive/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-051.json",
+        "script:rust-contracts",
+        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-ENG-051.json"
+      ]
     },
     {
       "id": "REQ-ENG-052",
@@ -4527,9 +4616,18 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 567,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-ops/src/journal.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-060.json",
+        "script:rust-contracts"
+      ],
+      "remaining": "Разрешить реэкспорты и тестовые зависимости, затем разорвать подтверждённые циклы."
     },
     {
       "id": "REQ-ENG-061",
@@ -4538,14 +4636,17 @@
       "level": "MUST NOT",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/host_runtime.rs",
-        "crates/hics-fm-app/src/main.rs"
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-vfs/src/pause.rs",
+        "crates/hics-fm-backend-local/src/copy_stream.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-061.json",
-        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding"
+        "script:rust-contracts",
+        "script:runtime-contracts"
       ],
-      "remaining": "Не доказана недостижимость blocking_step из runtime. Проверить границы block_on при запуске и остановке."
+      "remaining": "Не доказана недостижимость blocking_step из runtime и GUI для всех вызывающих сторон."
     },
     {
       "id": "REQ-ENG-062",
@@ -5162,18 +5263,38 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 838,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-core/src/filter.rs",
+        "crates/hics-fm-backend-local/src/trash.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-099.json",
+        "script:rust-contracts",
+        "rust:hics-fm-core:filter::query_error_span_tests::a_pattern_mode_treats_range_syntax_as_literal_text",
+        "docs/implementation/acceptance/REQ-ENG-099.json"
+      ]
     },
     {
       "id": "REQ-ENG-100",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 873,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/rust_contracts.py",
+        "qa/rust-contracts/src/main.rs",
+        "crates/hics-fm-core/src/filter.rs",
+        "crates/hics-fm-core/src/selection_context.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-100.json",
+        "script:rust-contracts",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor"
+      ],
+      "remaining": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
     },
     {
       "id": "REQ-ENG-101",

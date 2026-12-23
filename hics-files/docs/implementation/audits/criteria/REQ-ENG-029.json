@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-029",
+  "spec": "| REQ-ENG-029 | `dbg!`, `println!`, `eprintln!` MUST NOT в коде приложения; только `tracing` с полями. Исключение — `hics-fm-cli`, где stdout является контрактом. | MUST NOT | вывод в stdout ломает JSON-режим и производительность | `clippy::print_stdout`/`print_stderr` (deny в lib-крейтах) |",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "criteria": [
+    {
+      "condition": "Диагностика приложения через tracing, без dbg, println и eprintln",
+      "route": "script:rust-contracts → script:cli-history → gui:PREFERENCES",
+      "expected": "Диагностика приложения через tracing, без dbg, println и eprintln",
+      "observed": "В рабочем коде использованы события с полями и фильтром цели. Проба запуска проверяет stderr и пустой stdout. Макрос в контрольном примере отклонён.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "script:cli-history",
+        "gui:PREFERENCES"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

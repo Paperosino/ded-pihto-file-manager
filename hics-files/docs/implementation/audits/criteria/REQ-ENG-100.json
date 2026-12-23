@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-100",
+  "spec": "| REQ-ENG-100 | Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`. | MUST | юнит-тест рядом виден при правке; интеграционный не тянет приватные детали | `cargo nextest list` |",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "criteria": [
+    {
+      "condition": "Различение вложенных тестов и подключаемых файлов",
+      "route": "script:rust-contracts → rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
+      "expected": "Различение вложенных тестов и подключаемых файлов",
+      "observed": "Обнаружены 216 встроенных и 35 внешних модулей под тестовыми атрибутами.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`.",
+      "verdict": "NOT RUN",
+      "reason": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
+    }
+  ]
+}

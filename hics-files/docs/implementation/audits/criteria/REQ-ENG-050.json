@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-050",
+  "spec": "| REQ-ENG-050 | Публичные `enum` и структуры конфигурации MUST быть `#[non_exhaustive]`. | MUST | добавление варианта не должно ломать SemVer | `clippy::exhaustive_enums`, `exhaustive_structs` |",
+  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "criteria": [
+    {
+      "condition": "Обнаружение закрытых перечислений и настроек",
+      "route": "script:rust-contracts → rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
+      "expected": "Обнаружение закрытых перечислений и настроек",
+      "observed": "Инвентаризация показывает 65 объявлений enum и 10 кандидатов настроек без атрибута.",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Публичные `enum` и структуры конфигурации MUST быть `#[non_exhaustive]`.",
+      "verdict": "NOT RUN",
+      "reason": "Нужна миграция исчерпывающих match и конструкторов с учётом совместимости."
+    }
+  ]
+}
