@@ -164,11 +164,13 @@ class Acceptance(unittest.TestCase):
                     (folder/"frames/1.png").write_bytes(b"fixture")
                     (folder/"probe.log").write_text(case)
                     (folder/"final.png").write_bytes(b"final")
-                cli.save(out/"visual/run.json",dict(binary="app",locale=locale,cases=dict.fromkeys(ran,0)))
+                from visual.direction import sources
+                cli.save(out/"visual/run.json",dict(binary="app",locale=locale,cases=dict.fromkeys(ran,0),qml=sources()))
                 return 0
             cache.capture(out,cases,pair,locale,["--cases",*cases],out/"log",{},run)
             cache.commit()
             self.assertEqual(cli.read(out/"visual/run.json")["cases"],dict.fromkeys(cases,0))
+            self.assertNotIn("qml",cli.read(out/"visual/run.json"))
             self.assertEqual((out/"visual/ACL/final.png").read_bytes(),b"final")
             return ran
         self.assertEqual(capture(1,["ACL"]),["ACL"])

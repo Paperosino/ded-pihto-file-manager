@@ -150,7 +150,8 @@ class Cache:
             if code:
                 return code
             manifest=json.loads((visual/"run.json").read_text())
-            if manifest!=dict(binary=build,locale=locale,cases=dict.fromkeys(missing,0)):
+            from visual.direction import sources
+            if manifest!=dict(binary=build,locale=locale,cases=dict.fromkeys(missing,0),qml=sources()):
                 raise ValueError("incomplete fresh capture")
             self.pending.extend((keys[c],visual/c) for c in missing)
         else:
