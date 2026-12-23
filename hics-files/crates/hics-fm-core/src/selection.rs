@@ -313,13 +313,13 @@ mod interaction_tests {
         assert_eq!(selection.anchor(), Some(EntryId(3)));
         selection.select_range(EntryId(1), &order);
         assert_eq!(selection.anchor(), Some(EntryId(3)));
-        assert!(!selection.is_empty());
+        assert!(!selection.is_empty(), "visible range lost after anchor replacement");
         selection.reconcile(&[EntryId(3)].into());
         assert_eq!(selection.lead(), None);
         assert_eq!(selection.anchor(), Some(EntryId(3)));
         selection.reconcile(&std::collections::BTreeSet::new());
         assert_eq!(selection.anchor(), None);
-        assert!(selection.is_empty());
+        assert!(selection.is_empty(), "removed identities survived reconciliation");
     }
 
     /// A removed row never promotes a neighbour into the selection.

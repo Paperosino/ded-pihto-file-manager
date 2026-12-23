@@ -42,15 +42,16 @@ expires = {today + dt.timedelta(days=3)}
     reject("TEST-141",health.first_attempt,{"GITHUB_RUN_ATTEMPT":"2"})
     print("PASS TEST-141")
     a = health.parse("test a ... ok\ntest b ... FAILED\ntest c ... FAILED")
-    assert health.parse("test child ... FAILED\ntest child ... ok") == {"child":False}
+    child = health.parse("test child ... FAILED\ntest child ... ok")
+    assert child == {"child":False}, f"quality fixture {child!r}"
     b = dict(a,b=True)
     s = health.classify([a,b,b])
-    assert s == dict(total=3,flaky=["b"],failed=["c"])
+    assert s == dict(total=3,flaky=["b"],failed=["c"]), f"quality fixture {s!r}"
     reject("TEST-143",health.classify,[a,b])
     reject("TEST-143",health.classify,[a,b,{"a":True}])
     correct = dict(total=100,flaky=[])
-    assert "1/1903" in health.weekly([s,s]+[correct]*19)
-    assert "OVER BUDGET" in health.weekly([s])
+    assert "1/1903" in health.weekly([s,s]+[correct]*19), f"quality fixture {health.weekly([s,s]+[correct]*19)!r}"
+    assert "OVER BUDGET" in health.weekly([s]), f"quality fixture {health.weekly([s])!r}"
     print("PASS TEST-143")
 
 
@@ -63,18 +64,18 @@ def coverage(tmp):
             f"SF:{path.parent}/generated/cxx.rs","DA:4,1"]
     raw = [str(path)+":\n","  1|  1.04k|fn keep() {}\n","  |  Branch (1:1): [True: 1, False: 0]\n",
            "  |  Branch (1:2): [Folded, False: 0]\n","  |  Branch (2:1): [Folded - Ignored]\n"]
-    assert cov.counts(cov.source_records(raw),tmp,lambda _:set())["hics-fm-core/branches"] == [1,3]
+    assert cov.counts(cov.source_records(raw),tmp,lambda _:set())["hics-fm-core/branches"] == [1,3], f"quality fixture {raw!r}"
     with path.open("a") as source:
         source.write("#[cfg(test)]\nmod boundaries;\n")
     data.extend([f"SF:{path.with_name('boundaries.rs')}", "DA:5,1"])
     metrics = cov.counts(data,tmp,lambda path:{2,3})
-    assert metrics == {"hics-fm-core/lines":[1,1],"hics-fm-core/branches":[1,2]}
+    assert metrics == {"hics-fm-core/lines":[1,1],"hics-fm-core/branches":[1,2]}, f"quality fixture {metrics!r}"
     try:
         import tree_sitter_rust
     except ImportError:
         pass
     else:
-        assert cov.counts(data,tmp)==metrics
+        assert cov.counts(data,tmp)==metrics, f"quality fixture {data!r}"
     reasons = (cov.ROOT/"docs/qa/coverage-exclusions.md").read_text()
     cov.exclusions(reasons)
     for name in ("generated","cfg(test)","ffi-stubs"):
@@ -115,7 +116,7 @@ def coverage(tmp):
     source.write_text(json.dumps(raw | dict(caught=0,missed=1)))
     reject("TEST-155",cov.mutants,source)
     text = cov.summary(previous,result)
-    assert key in text and "Core caught 1" in text
+    assert key in text and "Core caught 1" in text, f"quality fixture {text!r}"
     card = dict(current=dict(metrics=current,commit="head",mutation=result),
                 previous=dict(metrics=previous,commit="base"))
     body = "\x60\x60\x60hics-coverage\n"+json.dumps(card)+"\n\x60\x60\x60"
@@ -131,8 +132,8 @@ def coverage(tmp):
     cov.validate(measured["metrics"])
     for run in (measured, measured["before_stem_test"], measured["before_stem_test"]["before_elision_fix"]):
         mutation = run["mutation"]
-        assert sum(mutation.values()) == 112 and mutation["missed"] == len(run["missed"])
-        assert "Core caught " + str(mutation["caught"]) in cov.summary(run["metrics"],mutation)
+        assert sum(mutation.values()) == 112 and mutation["missed"] == len(run["missed"]), f"quality fixture {mutation!r}"
+        assert "Core caught " + str(mutation["caught"]) in cov.summary(run["metrics"],mutation), f"quality fixture {mutation!r}"
     print("PASS TEST-155")
 
 
