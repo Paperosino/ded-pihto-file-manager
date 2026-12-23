@@ -35,5 +35,8 @@ class Documents:
             self.api.RevokePermissions(key, APP, ['read'])
             if entry.exists():
                 raise RuntimeError('revoked document still accessible')
-            self.api.Delete(key)
         print('PASS Documents real file directory read grant and revoke')
+
+    def remove_exports(self):
+        for key, _ in self.entries:
+            self.api.Delete(key)

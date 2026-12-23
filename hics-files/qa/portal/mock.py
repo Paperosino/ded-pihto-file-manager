@@ -78,7 +78,16 @@ def receive(conn, message):
     conn.send_message(signal)
     conn.send_message(reply)
     return ll.HANDLER_RESULT_HANDLED
-bus.add_message_filter(receive)
+def checked_receive(conn, message):
+    # Do not let exceptions escape into libdbus and strand the GLib loop.
+    try:
+        return receive(conn, message)
+    except Exception as error:
+        print(f'portal assertion failed: {error}', file=sys.stderr)
+        loop.quit()
+        return ll.HANDLER_RESULT_HANDLED
+
+bus.add_message_filter(checked_receive)
 env = dict(os.environ,PORTAL_CASE=str(base),LD_PRELOAD=str(base.parent/'driver.so'))
 cmd = [sys.argv[1]]
 if env['PORTAL_MODE'] != 'native':
@@ -107,8 +116,17 @@ with subprocess.Popen(cmd,env=env,cwd=base/'home') as proc:
         loop.quit()
         return False
     GLib.timeout_add(60,poll)
-    GLib.timeout_add_seconds(25,lambda: (proc.kill(),False)[1])
-    loop.run()
+    def timeout():
+        loop.quit()
+        return False
+
+    GLib.timeout_add_seconds(25,timeout)
+    try:
+        loop.run()
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)
     if proc.returncode or len(calls)!=13 or not (base/'fd').exists():
         raise SystemExit(f'portal failure status={proc.returncode} calls={len(calls)}')
 if os.listxattr(source) != attributes:
@@ -119,4 +137,5 @@ print('PASS chooser document descriptor and folder navigation')
 if documents:
     if not (base/'revoked').exists() or (original/'a b.txt').read_bytes() != b'portal proof':
         raise RuntimeError('missing revocation or original modified')
+    documents.remove_exports()
     print('PASS Documents sandbox denied reopen after revoke')
