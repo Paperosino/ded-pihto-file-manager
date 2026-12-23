@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-123",
+  "spec": "| REQ-ENG-123 | `summary` MUST быть в повелительном наклонении и описывать результат, а не процесс: `fix(vfs): keep dirfd open across batch`, а не `fixing bug`. | MUST | история читается как список изменений | `commitlint` (правило `subject-case` не спасает — ревью) |",
+  "build": "4a7923ffc0818943b6c1fa4cd2763256e37fcab3",
+  "review": "Самопроверка §32. Проверен локальный контракт на отдельной истории Git и фикстурах ответов API. Настройки сервера и достоверность внешних логов вне этого протокола.",
+  "criteria": [
+    {
+      "condition": "Заголовок называет результат в повелительном наклонении",
+      "route": "История Git → карточка PR → проверка интеграции",
+      "expected": "Проверить глагол и наличие предмета, запросить проверку смысла",
+      "observed": "Принят return correct count, отклонён fixing bug. Смысл подтверждает независимый рецензент.",
+      "check": "script:integration-policy",
+      "verdict": "PASS",
+      "probes": [
+        "script:integration-policy"
+      ]
+    }
+  ]
+}

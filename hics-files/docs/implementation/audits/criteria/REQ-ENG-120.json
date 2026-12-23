@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-120",
+  "spec": "| REQ-ENG-120 | Merge в `main` MUST выполняться rebase + fast-forward (без merge-коммитов). | MUST | линейная история и рабочий `bisect` | настройка проекта + `git log --merges` |",
+  "build": "4a7923ffc0818943b6c1fa4cd2763256e37fcab3",
+  "review": "Самопроверка §32. Проверен локальный контракт на отдельной истории Git и фикстурах ответов API. Настройки сервера и достоверность внешних логов вне этого протокола.",
+  "criteria": [
+    {
+      "condition": "Обновление main только поверх актуальной базы",
+      "route": "История Git → карточка PR → проверка интеграции",
+      "expected": "Проверить предка и отсутствие слияний внутри диапазона",
+      "observed": "Реальный pre-push принял прямое продвижение и отклонил возврат. Отдельная история с merge отвергнута.",
+      "check": "script:integration-policy",
+      "verdict": "PASS",
+      "probes": [
+        "script:integration-policy",
+        "script:release-policy"
+      ]
+    }
+  ]
+}

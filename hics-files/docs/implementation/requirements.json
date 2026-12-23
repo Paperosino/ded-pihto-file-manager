@@ -5103,9 +5103,20 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 969,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Обновление main только поверх актуальной базы",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "script:release-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-120.json",
+        "docs/implementation/acceptance/REQ-ENG-120.json"
+      ]
     },
     {
       "id": "REQ-ENG-121",
@@ -5134,9 +5145,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 987,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Заголовок называет результат в повелительном наклонении",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-123.json",
+        "docs/implementation/acceptance/REQ-ENG-123.json"
+      ]
     },
     {
       "id": "REQ-ENG-124",
@@ -5156,9 +5177,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 989,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — В каждом коммите обосновать все изменённые пути и исключить случайное форматирование",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-125.json",
+        "docs/implementation/acceptance/REQ-ENG-125.json"
+      ]
     },
     {
       "id": "REQ-ENG-126",
@@ -5191,9 +5222,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1032,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — При изменении поведения тест должен поймать дефект на базе",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-128.json",
+        "docs/implementation/acceptance/REQ-ENG-128.json"
+      ]
     },
     {
       "id": "REQ-ENG-129",
@@ -5213,27 +5254,57 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1047,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Для ядра два разных участника, для представления один",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-130.json",
+        "docs/implementation/acceptance/REQ-ENG-130.json"
+      ]
     },
     {
       "id": "REQ-ENG-131",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1048,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Исключить самостоятельное одобрение автора",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-131.json",
+        "docs/implementation/acceptance/REQ-ENG-131.json"
+      ]
     },
     {
       "id": "REQ-ENG-132",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1049,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Персональный ответ за рабочий день или явное переназначение",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-132.json",
+        "docs/implementation/acceptance/REQ-ENG-132.json"
+      ]
     },
     {
       "id": "REQ-ENG-133",
@@ -5367,9 +5438,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1131,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Новые прямые зависимости обосновываются по девяти критериям раздела 9.1",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-142.json",
+        "docs/implementation/acceptance/REQ-ENG-142.json"
+      ]
     },
     {
       "id": "REQ-ENG-143",
@@ -5958,9 +6039,20 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1412,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Исправление релиза попадает в main за рабочий день",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "script:release-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-ENG-187.json",
+        "docs/implementation/acceptance/REQ-ENG-187.json"
+      ]
     },
     {
       "id": "REQ-ENG-188",
@@ -19665,9 +19757,19 @@
       "source": "docs/spec/20-security.md",
       "line": 191,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/integration_policy.py — Ревью назначения, поддержки, лицензии, размера и unsafe для новой зависимости",
+        "scripts/release_policy.py",
+        "docs/implementation/INTEGRATION_POLICY.md",
+        "../.github/workflows/files-integration.yml"
+      ],
+      "verification_evidence": [
+        "script:integration-policy",
+        "scripts/test-integration-policy.py",
+        "docs/implementation/audits/criteria/REQ-SEC-124.json",
+        "docs/implementation/acceptance/REQ-SEC-124.json"
+      ]
     },
     {
       "id": "REQ-SEC-125",
