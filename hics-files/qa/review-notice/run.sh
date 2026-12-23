@@ -15,3 +15,4 @@ for kind in file empty directory; do
 done
 for mode in dismiss expired blocked; do probe file "$mode" "$mode"; done
 probe directory denied denied --deny-hardlink
+probe file history open --history

@@ -260,7 +260,7 @@ def audit_script(stage,text):
         exact_lines(text,["PASS review notice "+kind+" "+action
                           for kind in ("file","empty","directory") for action in ("open","restore","purge")]
                     +["PASS review notice file "+mode for mode in ("dismiss","expired","blocked")]
-                    +["PASS review notice directory denied"])
+                    +["PASS review notice directory denied","PASS review notice file history"])
         require("Traceback" not in text and "hics-fm-qml:" not in text,"review notice diagnostic")
     elif stage=="script:tar-notice":
         exact_lines(text,["PASS TAR notification "+case for case in (

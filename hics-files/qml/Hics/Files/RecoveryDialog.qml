@@ -67,12 +67,21 @@ Dialog {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     font.family: Theme.fontFamily
     property string requestedOperation: ""
+    property bool locatingReview: false
     function openReview(op) {
         requestedOperation = op || ""
         open()
     }
     function revealRequested() {
-        if (!opened || !requestedOperation || recovery.busy) return
+        if (!opened || !locatingReview || recovery.busy) return
+        // History is oldest first. A new move can be beyond the first page.
+        // Redirect at most once, without overriding later manual navigation.
+        if (recovery.retainedOffset === 0 && retainedHistory.truncated
+                && !retainedHistory.items.some(entry => entry.op === requestedOperation)) {
+            recovery.loadRetainedPage(50 * Math.floor((retainedHistory.total - 1) / 50))
+            return
+        }
+        locatingReview = false
         for (let i = 0; i < retainedRows.count; ++i) {
             const row = retainedRows.itemAt(i)
             if (!row?.requested) continue
@@ -84,12 +93,14 @@ Dialog {
     }
     onOpened: {
         confirmId = ""
+        locatingReview = !!requestedOperation
         if (requestedOperation) recovery.loadRetainedPage(0)
         else recovery.refresh()
         closeButton.forceActiveFocus()
         Qt.callLater(revealRequested)
     }
     onClosed: {
+        locatingReview = false
         requestedOperation = ""
         if (returnFocusItem) returnFocusItem.forceActiveFocus()
     }

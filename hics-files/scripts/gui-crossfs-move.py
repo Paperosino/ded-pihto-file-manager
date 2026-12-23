@@ -23,7 +23,10 @@ parser.add_argument('--restore', action='store_true', help='Use the real two-ste
 parser.add_argument('--purge', action='store_true', help='Review and permanently purge the retained payload through the real recovery UI')
 parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
 parser.add_argument('--notice', choices=['open', 'dismiss', 'blocked', 'expired', 'denied'])
+parser.add_argument('--history', action='store_true', help='Seed fifty reviewed records before a fresh move')
 args = parser.parse_args()
+if args.history and args.notice != 'open':
+    parser.error('history needs an open notification')
 if args.notice and ((args.notice == 'denied') != args.deny_hardlink or
                     (args.notice != 'open' and (args.restore or args.purge))):
     parser.error('inconsistent notification scenario')
@@ -92,6 +95,21 @@ try:
         HICS_FM_SMOKE_CROSSFS_MOVE='1', HICS_FM_SMOKE_VERBOSE='1', HICS_FM_SMOKE_OUTPUT=str(output/'frame.png'), HICS_FM_EXPECTED_ROWS='2',
         HICS_FM_TEST_CROSSFS_SOURCE=source.as_uri(), HICS_FM_TEST_CROSSFS_TARGET=destination.as_uri(), HICS_FM_TEST_CROSSFS_KIND=args.kind,
         HICS_FM_TEST_CROSSFS_RESTORE='1' if args.restore else '0', HICS_FM_TEST_CROSSFS_PURGE='1' if args.purge else '0')
+    history = []
+    if args.history:
+        journal = private/'state/hics-fm/undo.jsonl'
+        journal.parent.mkdir(parents=True, mode=0o700)
+        for i in range(50):
+            common = dict(op=f"{i+1:026d}", ts="2025-01-01T00:00:00.000Z")
+            observed = dict(device_major=0, device_minor=1, inode=i+1, birth=[1, 0])
+            history.extend([
+                dict(**common, v=2, k="op.begin", retirement="retained_source", observed=observed,
+                     kind="rename", source=(home/f"old-{i}").as_uri(),
+                     target=(home/f".hics-retained-{i}"/"payload").as_uri()),
+                dict(**common, v=1, k="op.reviewed"),
+            ])
+        journal.touch(mode=0o600, exist_ok=False)
+        journal.write_text("".join(json.dumps(event)+"\n" for event in history))
     command = [str(binary),'--smoke-test']
     if args.deny_hardlink:
         env['HICS_TEST_DENY_HARDLINK']='1'
@@ -115,6 +133,9 @@ try:
     expect_equal(decoy.read_bytes(), b'decoy must stay', case=args.output.name)
     target = destination/source.name
     events = [json.loads(line) for line in (private/'state/hics-fm/undo.jsonl').read_text().splitlines()]
+    if args.history:
+        fixture_check(events[:len(history)] == history, invariant="old history must survive the move")
+        events = events[len(history):]
     if args.deny_hardlink:
         assert "fixture EOPNOTSUPP on hardlink" in log, log[-1200:]
         fixture_check((source/'body').read_bytes() == expected == (source/'alias').read_bytes())
