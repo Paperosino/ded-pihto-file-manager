@@ -19,6 +19,13 @@
 //! cache lookup needs no syscall and costs microseconds.
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Copy)]
+struct Suffix<'a> {
+    rank: (u32, usize, bool),
+    mime: &'a str,
+    tied: bool,
+}
+
 /// A parsed view over one `mime.cache` file.
 #[derive(Debug)]
 pub struct MimeCache {
@@ -319,32 +326,47 @@ impl MimeCache {
     /// character, a child count and the offset of its first child; children are also
     /// consecutive. A **leaf** is a child whose character is `0`, and its following two
     /// words are the MIME type offset and the weight. The walk therefore reads the name
-    /// backwards from its last character, keeping the deepest leaf it passed.
+    /// backwards from its last character, preferring weight, then the deepest leaf.
     #[must_use]
     pub fn by_suffix(&self, name: &str) -> Option<String> {
-        self.suffix_lowered(&name.to_lowercase())
+        self.suffix_choice(name, &name.to_lowercase(), None).map(|v| v.0.to_owned())
     }
 
-    fn suffix_lowered(&self, lowered: &str) -> Option<String> {
+    // Only consult the content hint within the winning weight and length.
+    // Keep borrowed candidates so enumeration does not allocate per suffix.
+    fn suffix_choice(&self, name: &str, folded: &str, hint: Option<&str>) -> Option<(&str, bool)> {
+        let normal =
+            self.walk_suffix(folded, if name == folded { None } else { Some(false) }, hint);
+        let exact = if name == folded { None } else { self.walk_suffix(name, Some(true), hint) };
+        normal.into_iter().chain(exact).max_by_key(|v| v.rank).map(|v| (v.mime, v.tied))
+    }
+
+    fn walk_suffix(
+        &self,
+        lowered: &str,
+        sensitive: Option<bool>,
+        hint: Option<&str>,
+    ) -> Option<Suffix<'_>> {
         let tree = self.suffix_tree()?;
         let root_count = word(&self.bytes, tree)? as usize;
         let first_root = word(&self.bytes, tree + 4)? as usize;
+        if root_count > self.bytes.len().saturating_sub(first_root) / 12 {
+            return None;
+        }
         let mut characters = lowered.chars().rev();
         let last = u32::from(characters.next()?);
-        // Find the root for the last character.
         let mut node = (0..root_count).find_map(|index| {
             let candidate = first_root + index * 12;
             (word(&self.bytes, candidate) == Some(last)).then_some(candidate)
         })?;
-        let mut best = self.leaf_below(node);
-        for character in characters {
-            // The walk ends where the tree ends: a node with leaf children is a complete
-            // suffix, so a missing child means "the longest match already found wins",
-            // not "no type".
+        let mut best = self.leaf_below(node, 1, sensitive, hint);
+        for (i, character) in characters.enumerate() {
             let Some(next) = self.find_child(node, u32::from(character)) else { break };
             node = next;
-            if let Some(mime) = self.leaf_below(node) {
-                best = Some(mime);
+            if let Some(candidate) = self.leaf_below(node, i + 2, sensitive, hint) {
+                if best.is_none_or(|old| candidate.rank >= old.rank) {
+                    best = Some(candidate);
+                }
             }
         }
         best
@@ -354,6 +376,9 @@ impl MimeCache {
     fn find_child(&self, node: usize, character: u32) -> Option<usize> {
         let count = word(&self.bytes, node + 4)? as usize;
         let first = word(&self.bytes, node + 8)? as usize;
+        if count > self.bytes.len().saturating_sub(first) / 12 {
+            return None;
+        }
         (0..count).find_map(|index| {
             let child = first + index * 12;
             (word(&self.bytes, child) == Some(character)).then_some(child)
@@ -364,22 +389,43 @@ impl MimeCache {
     ///
     /// A node may have several: `png` maps to both `image/png` (weight 50) and
     /// `image/apng` (weight 40), and the specification takes the heaviest.
-    fn leaf_below(&self, node: usize) -> Option<String> {
+    fn leaf_below(
+        &self,
+        node: usize,
+        length: usize,
+        sensitive: Option<bool>,
+        hint: Option<&str>,
+    ) -> Option<Suffix<'_>> {
         let count = word(&self.bytes, node + 4)? as usize;
         let first = word(&self.bytes, node + 8)? as usize;
-        let mut best: Option<(u32, String)> = None;
+        if count > self.bytes.len().saturating_sub(first) / 12 {
+            return None;
+        }
+        let mut best: Option<Suffix<'_>> = None;
         for index in 0..count {
             let child = first + index * 12;
             if word(&self.bytes, child)? != 0 {
                 continue;
             }
-            let mime = text(&self.bytes, word(&self.bytes, child + 4)? as usize)?;
-            let weight = word(&self.bytes, child + 8)? & 0xff;
-            if best.as_ref().is_none_or(|(best_weight, _)| weight > *best_weight) {
-                best = Some((weight, mime));
+            let flags = word(&self.bytes, child + 8)?;
+            let exact = flags & 0x100 != 0;
+            if sensitive.is_some_and(|want| want != exact) {
+                continue;
+            }
+            let rank = (flags & 0xff, length, exact);
+            let mime = borrowed_text(&self.bytes, word(&self.bytes, child + 4)? as usize)?;
+            match &mut best {
+                Some(prev) if prev.rank > rank => {},
+                Some(prev) if prev.rank == rank => {
+                    prev.tied |= prev.mime != mime;
+                    if hint == Some(mime) {
+                        prev.mime = mime;
+                    }
+                },
+                _ => best = Some(Suffix { rank, mime, tied: false }),
             }
         }
-        best.map(|(_, mime)| mime)
+        best
     }
 
     /// The MIME type for `name` by glob, when the suffix tree has no answer.
@@ -444,11 +490,21 @@ impl MimeCache {
     /// Literal names take precedence over suffixes, then other wildcard patterns.
     #[must_use]
     pub fn lookup(&self, name: &str) -> Option<String> {
+        self.name_match(name).map(|(mime, _)| mime)
+    }
+
+    /// Name-only result and whether the best suffix has multiple equally ranked types.
+    /// A listing can display the stable first candidate without opening the file.
+    #[must_use]
+    pub fn name_match(&self, name: &str) -> Option<(String, bool)> {
         let folded = name.to_lowercase();
-        self.literal(name, true)
-            .or_else(|| self.literal(&folded, false))
-            .or_else(|| self.suffix_lowered(&folded))
-            .or_else(|| self.by_glob(name))
+        if let Some(literal) = self.literal(name, true).or_else(|| self.literal(&folded, false)) {
+            return Some((literal, false));
+        }
+        if let Some((mime, tied)) = self.suffix_choice(name, &folded, None) {
+            return Some((mime.to_owned(), tied));
+        }
+        self.by_glob(name).map(|mime| (mime, false))
     }
 }
 
@@ -791,8 +847,20 @@ pub fn resolve(
     if let Some(elf) = content.and_then(elf::classify) {
         return elf.into();
     }
-    let by_name = lookup_name(cache, name);
-    let by_content = content.and_then(|bytes| cache.and_then(|cache| cache.by_magic(bytes)));
+    let candidate = match cache {
+        Some(db) => db.name_match(name),
+        None => lookup_name(None, name).map(|mime| (mime, false)),
+    };
+    let by_content = content.and_then(|bytes| cache.and_then(|db| db.by_magic(bytes)));
+    if let (Some((_, true)), Some(magic), Some(db)) = (&candidate, &by_content, cache) {
+        if db
+            .suffix_choice(name, &name.to_lowercase(), Some(magic))
+            .is_some_and(|(mime, _)| mime == magic)
+        {
+            return magic.clone();
+        }
+    }
+    let by_name = candidate.map(|(mime, _)| mime);
     let standard = match (by_name, by_content) {
         (Some(name_type), Some(content_type)) => {
             let narrower_content =
@@ -935,8 +1003,48 @@ mod resolve_tests {
         }
     }
 
-    /// Steps 0 and 1: a directory and a symlink have fixed types that content cannot change.
     #[test]
+    fn ambiguous_suffixes_use_matching_magic_without_replacing_unique_names() {
+        let Some(db) = cache() else { return };
+        for (name, data, expected) in [
+            ("card.ui", "<interface>", "application/x-gtk-builder"),
+            ("track.smi", "<SAMI>", "application/x-sami"),
+            ("captions.sub", "[INFORMATION]", "text/x-subviewer"),
+            ("model.3ds", "MM", "image/x-3ds"),
+            ("graph.dot", "digraph G {}", "text/vnd.graphviz"),
+            ("script.m", "% MATLAB", "text/x-matlab"),
+            ("test.vb", "Imports System", "text/x-vb"),
+            ("unit.service", "# app\n[Unit]\n", "text/x-systemd-unit"),
+            ("disk.vhd", "conectix", "application/x-vhd-disk"),
+            ("board.dts", "/dts-v1/;", "text/x-devicetree-source"),
+            ("board.gbr", "G04 test", "application/vnd.gerber"),
+            ("music.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:1", "application/vnd.apple.mpegurl"),
+            ("key.pub", "ssh-rsa fixture", "text/x-ssh-public-key"),
+            ("mesh.obj", "mtllib mesh.mtl", "model/obj"),
+            ("vpn.pcf", "[main]\nAuthType=1", "application/x-cisco-vpn-settings"),
+        ] {
+            assert_eq!(
+                resolve(Some(&db), ObjectKind::File, name, Some(data.as_bytes())),
+                expected,
+                "wrong type for {name}"
+            );
+        }
+        assert_eq!(db.by_suffix("Sample.C").as_deref(), Some("text/x-c++src"));
+        assert_eq!(db.by_suffix("Sample.c").as_deref(), Some("text/x-csrc"));
+        assert_eq!(db.by_suffix("Sample.PnG").as_deref(), Some("image/png"));
+        assert_eq!(
+            resolve(Some(&db), ObjectKind::File, "other.pub", Some(b"%PDF-1.6")),
+            db.lookup("other.pub").unwrap_or_default(),
+            "unrelated content must not resolve a tie"
+        );
+        assert_eq!(
+            resolve(Some(&db), ObjectKind::File, "other.png", Some(b"ssh-rsa fixture")),
+            "image/png"
+        );
+    }
+
+    #[test]
+    // Steps 0 and 1 take precedence over content.
     fn directories_and_symlinks_never_look_at_content() {
         for kind in [ObjectKind::Directory, ObjectKind::Symlink, ObjectKind::Special] {
             let mime = resolve(None, kind, "anything.png", Some(b"\x89PNG\r\n\x1a\n"));

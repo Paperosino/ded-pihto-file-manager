@@ -57,10 +57,21 @@ fn mime_fingerprint(entry: &DirEntry) -> MimeFingerprint {
     }
 }
 
+// Explicit Properties and drop probes can resolve a tied suffix. Enumeration
+// always uses the deterministic name candidate for recognized suffixes.
 pub(crate) fn sniff_entry(
     uri: &Uri,
     entry: &DirEntry,
     context: &OpContext,
+) -> Result<String, VfsError> {
+    detect_entry(uri, entry, context, true)
+}
+
+fn detect_entry(
+    uri: &Uri,
+    entry: &DirEntry,
+    context: &OpContext,
+    resolve_ties: bool,
 ) -> Result<String, VfsError> {
     use std::{
         io::Read,
@@ -81,7 +92,13 @@ pub(crate) fn sniff_entry(
     }
     let cache = hics_fm_core::MimeCache::shared();
     let name = entry.name.display_one_line();
-    if let Some(mime) = hics_fm_core::mime_by_name(&name) {
+    if let Some(db) = cache {
+        if let Some((mime, tied)) = db.name_match(&name) {
+            if !resolve_ties || !tied {
+                return Ok(mime);
+            }
+        }
+    } else if let Some(mime) = hics_fm_core::mime_by_name(&name) {
         return Ok(mime);
     }
     let generic = || hics_fm_core::resolve_mime(cache, hics_fm_core::ObjectKind::File, &name, None);
@@ -242,7 +259,7 @@ pub(crate) fn collect_mimes(
     let mut descriptions = std::collections::BTreeMap::new();
     for entry in entries {
         context.check()?;
-        let mime = sniff_entry(uri, entry, context)?;
+        let mime = detect_entry(uri, entry, context, false)?;
         let description = descriptions.entry(mime).or_insert_with_key(|mime| {
             let key = cxx_qt_lib::QString::from(mime.as_str());
             Arc::new(MimeDescription {
@@ -544,6 +561,21 @@ mod mime_worker_tests {
                 "kind {kind:?}"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_detection_resolves_tied_suffix_without_changing_listing()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let path = root.path().join("document.pub");
+        std::fs::write(&path, b"ssh-rsa fixture")?;
+        let entry = snapshot(&path)?;
+        let listed = detect_entry(&uri, &entry, &ctx, false)?;
+        assert_eq!(Some(listed), hics_fm_core::mime_by_name("document.pub"));
+        assert_eq!(sniff_entry(&uri, &entry, &ctx)?, "text/x-ssh-public-key");
         Ok(())
     }
 
