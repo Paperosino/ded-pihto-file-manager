@@ -171,6 +171,7 @@ impl qobject::FolderModel {
                             Err(_) => {
                                 if qt_thread
                                     .queue(move |mut model| {
+                                        crate::require_gui_thread();
                                         if model.rust().generation == generation {
                                             model
                                                 .as_mut()

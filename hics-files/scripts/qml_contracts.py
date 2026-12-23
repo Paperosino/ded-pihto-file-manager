@@ -79,7 +79,10 @@ def publication_problems(shim, listing):
         if not re.search(r"FolderModelShim::"+name+r"\([^{}]*\)\s*\{\s*requireGuiThread\(this\);", shim):
             errors.append(f"UI-040 unguarded model mutation {name}")
     if not re.search(r"take\(1024\).*?oneshot::channel\(\).*?\.queue\(.*?require_gui_thread\(\).*?"
-                     r"append_rows\(.*?ack\.send\(\(\)\).*?received\.await", listing, re.S):
+                     r"append_rows\(.*?ack\.send\(\(\)\).*?tokio::select!\s*\{[^{}]*"
+                     r"cancellation\.cancelled\(\)\s*=>\s*return,[^{}]*"
+                     r"result\s*=\s*received\s*=>\s*if\s+result\.is_err\(\)\s*\{\s*return;"
+                     r"\s*\}\s*\}\s*next_delivery\s*=\s*Some\([^;]*from_millis\(16\)", listing, re.S):
         errors.append("UI-010/041/042 listing lost queued publication or backpressure")
     return errors
 

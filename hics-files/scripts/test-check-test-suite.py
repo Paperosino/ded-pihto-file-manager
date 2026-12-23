@@ -84,7 +84,8 @@ class AuditTests(unittest.TestCase):
         shim = (q.QT / "cpp/folder_model_shim.cpp").read_text()
         listing = (q.QT / "src/model/listing.rs").read_text()
         self.assertFalse(q.publication_problems(shim, listing))
-        for token in ("received.await", "ack.send", ".queue(", "take(1024)"):
+        for token in ("result = received", "result.is_err()", "cancellation.cancelled()",
+                      "from_millis(16)", "ack.send", ".queue(", "take(1024)"):
             self.assertTrue(q.publication_problems(shim, listing.replace(token, "")),token)
         self.assertTrue(q.publication_problems(shim.replace("requireGuiThread(this);",""),listing))
 
