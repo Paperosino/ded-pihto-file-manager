@@ -2475,12 +2475,20 @@
         "crates/hics-fm-cli/src/archive_edit.rs",
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/extract.rs",
-        "crates/hics-fm-backend-archive/src/tar_index.rs"
+        "crates/hics-fm-backend-archive/src/tar_index.rs",
+        "crates/hics-fm-qt/src/model/namespace_edits.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-043.json",
         "scripts/test-archive-edit.py",
-        "script:archive-edit"
+        "script:archive-edit",
+        "script:tar-notice",
+        "script:archive-create",
+        "gui:VIEWS",
+        "qa/archive-create/notice.py",
+        "qa/archive-create/notice.inc",
+        "qa/archive-create/notice.sh"
       ]
     },
     {
@@ -2637,7 +2645,11 @@
         "docs/implementation/audits/criteria/REQ-ARCV-052.json",
         "script:archive-create",
         "script:archive-edit",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:tar-notice",
+        "qa/archive-create/notice.py",
+        "qa/archive-create/notice.inc",
+        "qa/archive-create/notice.sh"
       ]
     },
     {
@@ -7732,7 +7744,8 @@
         "crates/hics-fm-qt/cpp/desktop_progress.cpp",
         "docs/implementation/FOLDER_SESSION.md",
         "crates/hics-fm-qt/src/trash_model.rs",
-        "qml/Hics/Files/TrashPanel.qml"
+        "qml/Hics/Files/TrashPanel.qml",
+        "crates/hics-fm-qt/src/model/namespace_edits.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-081.json",
@@ -7749,9 +7762,15 @@
         "gui:VIEWS",
         "qa/archive-extract/notice.py",
         "qa/archive-extract/notice.inc",
-        "qa/archive-extract/notice.sh"
+        "qa/archive-extract/notice.sh",
+        "script:tar-notice",
+        "script:archive-create",
+        "script:archive-edit",
+        "qa/archive-create/notice.py",
+        "qa/archive-create/notice.inc",
+        "qa/archive-create/notice.sh"
       ],
-      "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Остаются создание архивов и операции без общей квитанции. Восстановление проверено для открытия папки, частичная распаковка — для отката."
+      "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Остаются операции без общей квитанции и другие форматы создания архивов. Восстановление проверено для открытия папки, частичная распаковка — для отката."
     },
     {
       "id": "REQ-INT-082",

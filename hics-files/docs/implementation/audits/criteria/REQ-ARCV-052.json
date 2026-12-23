@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-ARCV-052",
   "spec": "| REQ-ARCV-052 | Для tar-форматов MUST NOT предлагаться пароль (нет шифрования). | MUST | UI-тест: чекбокс пароля отсутствует. |",
-  "build": "2af01616955070d90596e8560000cacab8bfb73f",
+  "build": "d500ad38e74ddf6b7e85b4e3e4a01e67dea006ff",
   "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
   "criteria": [
     {
@@ -28,6 +28,20 @@
       ],
       "route": "Основное окно → представление каталога → Выбор TAR в графическом диалоге",
       "check": "script:archive-create + script:archive-edit + gui:VIEWS"
+    },
+    {
+      "condition": "Проверить диалог создания TAR в обычных и отказных сценариях",
+      "expected": "Проверить диалог создания TAR в обычных и отказных сценариях",
+      "route": "Выбор → Создать TAR → результат на диске и действие уведомления",
+      "observed": "На двенадцати запусках проверены границы содержимого, отсутствие поля пароля и флажка, русская подпись результата.",
+      "check": "script:tar-notice",
+      "probes": [
+        "script:tar-notice",
+        "script:archive-create",
+        "script:archive-edit",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
     }
   ]
 }
