@@ -1,6 +1,6 @@
 // Pointer-driven cross-FS fixture; disk/journal assertions belong to the Python driver.
 if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
-    struct CrossFsMoveState { int stage = 0, reported = -1; QElapsedTimer elapsed; QSharedPointer<QQuickItemGrabResult> grab; };
+    struct CrossFsMoveState { int stage = 0, reported = -1; QString review; QElapsedTimer elapsed, sent; QSharedPointer<QQuickItemGrabResult> grab; };
     static CrossFsMoveState cross;
     if (cross.stage != 9) {
         if (!cross.elapsed.isValid()) cross.elapsed.start();
@@ -112,6 +112,30 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
             cross.stage = 6; return;
         }
         if (cross.stage == 6) return;
+        const auto mode = qEnvironmentVariable("HICS_FM_TEST_REVIEW_NOTICE");
+        if (cross.stage == 40) {
+            if (!QFile::exists(m_output + ".sent")) { tick(); return; }
+            if (!cross.sent.isValid()) cross.sent.start();
+            auto* journal = root->findChild<QObject*>("recoveryDialog");
+            auto* recovery = root->findChild<QObject*>("recoveryModel");
+            if (!journal || !recovery) { fail("missing journal"); return; }
+            if (mode == "open") {
+                if (!journal->property("opened").toBool() || recovery->property("busy").toBool()) { tick(); return; }
+                auto* item = visualItem(window->contentItem(), QStringLiteral("retainedSourceRow"));
+                if (!item || !item->isVisible() || cross.sent.elapsed() < 400) { tick(); return; }
+                const auto rows = QJsonDocument::fromJson(recovery->property("retained").toString().toUtf8()).object().value("items").toArray();
+                if (rows.size() != 1 || rows.first().toObject().value("op").toString() != cross.review
+                    || !item->property("requested").toBool() || !journal->property("confirmId").toString().isEmpty()
+                    || !window->contentItem()->boundingRect().contains(item->mapToScene(QPointF(5,5)))
+                    || !window->grabWindow().save(m_output + ".notice.png")) {
+                    fail("wrong retained record, invisible or armed"); return;
+                }
+            } else {
+                if (cross.sent.elapsed() < 500) { tick(); return; }
+                if (journal->property("visible").toBool()) { fail("unexpected review"); return; }
+            }
+            cross.stage = 5;
+        }
         if (cross.stage == 5) {
             const bool denied = qEnvironmentVariableIntValue("HICS_TEST_DENY_HARDLINK")==1;
             if (denied && !model->property("trashError").toString().contains("жёстких ссылок")) {
@@ -124,12 +148,27 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_CROSSFS_MOVE") == 1) {
                 fail("unexpected source model projection after retention");
                 return;
             }
+            if (!mode.isEmpty() && !cross.sent.isValid()) {
+                auto* banner = root->findChild<QQuickItem*>("trashErrorBanner");
+                cross.review = banner->property("reviewOp").toString();
+                if (cross.review.isEmpty() != denied) { fail("incorrect review identity"); return; }
+                if (mode == "dismiss" && !click("closeOperationError")) { fail("cannot dismiss"); return; }
+                if (mode == "blocked") {
+                    auto* other = root->findChild<QObject*>("patternDialog");
+                    if (!other || !QMetaObject::invokeMethod(other, "open") || !other->property("visible").toBool()) {
+                        fail("modal missing"); return;
+                    }
+                }
+                QFile ready(m_output + ".ready");
+                if (!ready.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("ready marker"); return; }
+                cross.stage = 40; tick(); return;
+            }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_CROSSFS_RESTORE") == 1) {
-                if (!click("errorOperationJournal")) { fail("restore journal action unavailable"); return; }
+                if (mode.isEmpty() && !click("errorOperationJournal")) { fail("restore journal action unavailable"); return; }
                 cross.stage = 7; tick(); return;
             }
             if (qEnvironmentVariableIntValue("HICS_FM_TEST_CROSSFS_PURGE") == 1) {
-                if (!click("errorOperationJournal")) { fail("purge journal action unavailable"); return; }
+                if (mode.isEmpty() && !click("errorOperationJournal")) { fail("purge journal action unavailable"); return; }
                 cross.stage = 20; tick(); return;
             }
             // The independent driver checks the source/target bytes and exact journal

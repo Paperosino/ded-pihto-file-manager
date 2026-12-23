@@ -65,9 +65,40 @@ Dialog {
     padding: Theme.scaled(24)
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onOpened: { confirmId = ""; recovery.refresh(); closeButton.forceActiveFocus() }
-    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
     font.family: Theme.fontFamily
+    property string requestedOperation: ""
+    function openReview(op) {
+        requestedOperation = op || ""
+        open()
+    }
+    function revealRequested() {
+        if (!opened || !requestedOperation || recovery.busy) return
+        for (let i = 0; i < retainedRows.count; ++i) {
+            const row = retainedRows.itemAt(i)
+            if (!row?.requested) continue
+            const flick = recoveryScroll.contentItem
+            const y = row.mapToItem(flick.contentItem, 0, 0).y
+            flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, y - Theme.spaceM))
+            return
+        }
+    }
+    onOpened: {
+        confirmId = ""
+        if (requestedOperation) recovery.loadRetainedPage(0)
+        else recovery.refresh()
+        closeButton.forceActiveFocus()
+        Qt.callLater(revealRequested)
+    }
+    onClosed: {
+        requestedOperation = ""
+        if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    }
+    Connections {
+        target: recovery
+        function onBusyChanged() {
+            if (!recovery.busy && dialog.requestedOperation) Qt.callLater(dialog.revealRequested)
+        }
+    }
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: 28; border.width: 1; border.color: Theme.outline }
     header: Label { text: qsTr("Operation journal"); font.pixelSize: Theme.scaled(22); color: Theme.mOnSurface; padding: Theme.scaled(24); bottomPadding: Theme.scaled(12) }
     signal sourceRestored(string operationId)
@@ -182,6 +213,7 @@ Dialog {
                     color: Theme.mOnSurfaceVariant
                 }
                 Repeater {
+                    id: retainedRows
                     model: dialog.retainedHistory.items
                     delegate: Frame {
                         id: retainedRow
@@ -189,7 +221,13 @@ Dialog {
                         required property var modelData
                         Layout.fillWidth: true
                         padding: Theme.spaceM
-                        background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusMedium }
+                        readonly property bool requested: !!dialog.requestedOperation && dialog.requestedOperation === modelData.op
+                        background: Rectangle {
+                            color: Theme.surfaceContainer
+                            radius: Theme.radiusMedium
+                            border.width: retainedRow.requested ? 2 : 0
+                            border.color: Theme.primary
+                        }
                         ColumnLayout {
                             width: parent.width
                             Label { Layout.fillWidth: true; text: retainedRow.modelData.purged ? qsTr("Retained payload permanently purged; destination copy kept") : retainedRow.modelData.restored ? qsTr("Source restored; destination copy kept") : retainedRow.modelData.reviewed ? qsTr("Reviewed; retained data kept") : qsTr("Review required"); color: Theme.mOnSurface; font.bold: true; wrapMode: Text.Wrap }

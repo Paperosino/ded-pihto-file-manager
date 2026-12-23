@@ -717,8 +717,15 @@ ApplicationWindow {
             const job = copyDialog.reportJob
             const route = window.completionTarget
             window.completionTarget = null
-            if (!route || (!route.folder && !route.extractionOp) || job.busy || batchRenameModel.busy
+            if (!route || (!route.folder && !route.extractionOp && !route.review) || job.busy || batchRenameModel.busy
                     || window.nonTrashModalOpen || placesDrawer.visible || window.activeFileView.contextMenuShowing) return
+            if (route.review) {
+                if (undo || window.otherModalOpen || pasteJob.busy || !trashErrorBanner.visible
+                        || trashErrorBanner.reviewOp !== route.review) return
+                activation.presentDesktopRequest(window, "")
+                recoveryDialog.openReview(route.review)
+                return
+            }
             if (route.tar) {
                 if (undo || window.otherModalOpen || tarDialog.running || pasteJob.busy) return
                 activation.presentDesktopRequest(window, "")
@@ -803,7 +810,10 @@ ApplicationWindow {
             if (operationId.length && trashErrorBanner.reviewOp === operationId)
                 trashErrorBanner.visible = false
         }
-        onAboutToShow: returnFocusItem = window.activeFileView
+        onAboutToShow: {
+            returnFocusItem = window.activeFileView
+            trashErrorBanner.retireReviewNotice()
+        }
         returnFocusItem: window.activeFileView
         hasCopyReport: copyDialog.reportJob.hasReport
         restoringCopyReport: copyDialog.reportJob.restoringReport
@@ -2981,8 +2991,22 @@ ApplicationWindow {
             color: Theme.mErrorContainer
             radius: Theme.radiusMedium
             property string reviewOp: ""
+            function retireReviewNotice() {
+                if (window.completionTarget?.review) {
+                    window.completionTarget = null
+                    desktopProgress.invalidateCompletion()
+                }
+            }
+            onVisibleChanged: if (!visible) retireReviewNotice()
             function show(message, op) {
+                if (op !== reviewOp) retireReviewNotice()
                 reviewOp = op || ""
+                if (reviewOp && reviewOp !== "desktop" && window.completionTarget?.review !== reviewOp) {
+                    window.pendingMoveNotice = null
+                    window.completionTarget = { review: reviewOp }
+                    desktopProgress.complete(window.title, qsTranslate("RecoveryDialog", "Review required"),
+                                             qsTr("Operation journal"), "", false)
+                }
                 trashErrorLabel.text = message
                 visible = true
                 window.announceError(message)
@@ -3005,7 +3029,7 @@ ApplicationWindow {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    ToolbarButton { visible: trashErrorBanner.reviewOp !== "desktop"; objectName: "errorOperationJournal"; contentColor: Theme.mOnErrorContainer; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.open() }
+                    ToolbarButton { visible: trashErrorBanner.reviewOp !== "desktop"; objectName: "errorOperationJournal"; contentColor: Theme.mOnErrorContainer; text: qsTr("Operation journal"); symbol: "history"; onClicked: recoveryDialog.openReview(trashErrorBanner.reviewOp) }
                     Item { Layout.fillWidth: true }
                     ToolbarButton { objectName: "closeOperationError"; contentColor: Theme.mOnErrorContainer; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: trashErrorBanner.visible = false }
                 }

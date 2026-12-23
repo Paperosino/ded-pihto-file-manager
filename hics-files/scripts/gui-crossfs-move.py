@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 from urllib.parse import unquote_to_bytes
 
@@ -21,7 +22,11 @@ parser.add_argument('--deny-hardlink', action='store_true', help='Simulate EOPNO
 parser.add_argument('--restore', action='store_true', help='Use the real two-step retained source restore after the partial directory move')
 parser.add_argument('--purge', action='store_true', help='Review and permanently purge the retained payload through the real recovery UI')
 parser.add_argument('--output', type=Path, required=True, help='Fresh evidence directory')
+parser.add_argument('--notice', choices=['open', 'dismiss', 'blocked', 'expired', 'denied'])
 args = parser.parse_args()
+if args.notice and ((args.notice == 'denied') != args.deny_hardlink or
+                    (args.notice != 'open' and (args.restore or args.purge))):
+    parser.error('inconsistent notification scenario')
 if args.restore and args.purge: parser.error('choose restore or purge, not both')
 if args.deny_hardlink and (args.kind != 'directory' or args.restore or args.purge): parser.error('use directory without restore/purge for hardlink rejection')
 def verified_disk_directory(path):
@@ -94,6 +99,13 @@ try:
         subprocess.run(["cc","-shared","-fPIC","-Wall","-Wextra","-Werror",
                         str(root / "tests/deny-hardlink.c"),"-o",str(fixture)],check=True)
         env["LD_PRELOAD"] = str(fixture)
+    if args.notice:
+        (private/'run').mkdir(mode=0o700)
+        env.pop('DBUS_SESSION_BUS_ADDRESS')
+        env.update(HICS_FM_TEST_REVIEW_NOTICE=args.notice, XDG_RUNTIME_DIR=str(private/'run'))
+        if 'LD_PRELOAD' in env:
+            env['REVIEW_PRELOAD'] = env.pop('LD_PRELOAD')
+        command = ['dbus-run-session', '--', sys.executable, '-B', str(root/'qa/review-notice/receiver.py'), *command]
     with (output/'session.log').open('w') as log:
         process = subprocess.Popen(command, env=env, stdout=log, stderr=log, start_new_session=True)
         status = process.wait(timeout=75)
