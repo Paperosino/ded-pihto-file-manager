@@ -1,0 +1,155 @@
+{
+  "id": "REQ-INT-001",
+  "schema": 2,
+  "sources": "a448c14f2b30c1afcf2f2630ce88a0f2b7b41e56d8b7dbc151997809bd05edc4",
+  "requirement": "82f37a0ba2ffa9ce5af7683e82131eb988599e9021f6acbd1777ffb7e4b9b0f5",
+  "matrix": "72538d3b77645abe6e5e8c0c25a4f6b498c22a9c273e397876a814c4b6421c70",
+  "spec": "6c1f1c86c92d1d08c7fa8472debc9b1f26ddd7c5e8b6aebc4a15b8717f37a2e2",
+  "status": "PASS",
+  "mode": "development",
+  "base": "1d98dfe8e1081bce83f54f3d65e834cc912c197f",
+  "binary": "9af49ec32f3d352158c5568e22e644c18d21623d8ff9b0fe63e6dc7f1edcdd93",
+  "cli": "1a506dc30ea810d98808759ea6255618900967d6f53cd13bc9ef4c74f8666b02",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4733df8f2e0a4f6ea722a255ab38f5653ff835e418908916eec3c28c61a60896"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "18f84ec4bf9004f4c73cda16bcc15f2d7370f305d0be0c645f8c5e5c8df0c48b",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b894f16a58117b5e0939c858047f8b2f0c369efbf07c22d462dfe583d68c12d7",
+      "cacheKey": "94ad8b23d15e387e7ce07c86e8462d71a6a624f24c9d57025ca9f761b93bb972",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d7386d481d79a8d3c3ef8f9ffd572375e828da5313fd5cb4ea28cef56db05da",
+      "cacheKey": "91b440bf170ce8019e557badaf05cdcaa528d24e2677a40d17fe78c38490df5c",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c385e9c14ef647187db230821a61f12bfd7bc9b7386e46c124849abaa1d915a9",
+      "cacheKey": "8c30ae62003b59a8a08201a9c48f6e857265f55677e3183c901286e30dd408a8",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::portal_transfer::tests::stale_document_aborts_before_any_grant_is_installed": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0a7f821f7feefa01aaae3a8bec7cc8ab0b3ada5809a306ab751844a76eb9d4cf",
+      "cacheKey": "6237d62087287df36c6c9db44950c4f607442be549910a07a229dcdb5c1714c9",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_sources::tests::documents_require_internal_identity_and_a_bounded_homogeneous_selection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9ba9ec9aa1ec40c4abf1aa1e6193805222451904f4ec8afad281a4c233277f88",
+      "cacheKey": "7dbb757f2619efdebaf16d21f357a5442ac5d9496a5074555825420c70de891a",
+      "reused": false
+    },
+    "script:chooser": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "92c9d1a339ccd71fa1fa5119c16672882ba614ba10ee71a237a5e14441bfafc7"
+    },
+    "script:file-transfer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3a8d0b9f8b03dfae336e5a88e79488a678bea232c0b1905ed4e9b78cd0fccc44"
+    },
+    "script:flatpak": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "81647dd8983e6688db7f5812d569b6228b6882b93a326b6556370b30bd234a87"
+    },
+    "script:portal-paste": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9026c4827455f813496a829179c2b848521eb4a134c20f524209063c0024123f"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
+      "cacheKey": "4c88c3a8c70029a98d6427893124206a5f4816b059dd1205ccd55bff7556a433",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "d98a15b7ecd0d8b0c843aba666b54636be56e4299cc65f96955c67d99fd5e23f",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8540c7ce860846f5d5a17b9a869beb4470a3e54d021a59f31a5047dc729794cd",
+      "cacheKey": "377f51ac5666be6ef67f70208d028b704534b3cb05b49881fc22bc3e7720a7d8",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
+      "cacheKey": "fd15b52e6563171002ac1132ebbb26d5bc651c3391cb9e6fd43311306d466355",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "20b83dddcadfc0af070af4e6e29b45b5c973806272ff9880dcff126f6a350909",
+      "cacheKey": "99e5354e9d4974d064af5be2929ac2f705b0ed8b2c5d35e189d06ecd99b8b09f",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2b06a8308795318d756818e2fa0e966fbd15ea1ffd8b42e3e16801875068a011"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "50585641fe21a5e0ba58bffa61455eb9242cddd6105f98a384b7528bc7c7f66c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c1db8893deb0d394387086d05d98800d5a6b75837453ec089c5cdc966b7aa1f"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/1153684-17.png",
+      "png": "7940b284fc53d13961ca636c255ac091e6301e9321359b90c67bd1f42e58e7a1",
+      "observation": "Три выделенные строки выровнены по колонкам, внизу выбран весь набор."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/1153760-18.png",
+      "png": "c93e7f0b45a509512c1247186e2fb3e7119f71c0004069ca4fcd4347d93c732e",
+      "observation": "Права и хранение помещаются в прокручиваемом диалоге, закрытие доступно ниже области прокрутки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1153830-6.png",
+      "png": "886e14c26c99d9adc49b041787ec55e8ec5c0042cbe359e1820865f196c089eb",
+      "observation": "В сетке выделен средний файл, подпись и тип внутри рамки, размер значков виден внизу."
+    }
+  }
+}

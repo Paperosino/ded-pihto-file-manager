@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-INT-001",
   "spec": "| REQ-INT-001 | Приложение MUST работать в Flatpak/sandbox, используя `xdg-desktop-portal` для доступа вне sandbox. | MUST |",
-  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
+  "build": "0adb5fb815575737cafd6e1c056e385ea722e28c",
   "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
   "criteria": [
     {
@@ -18,8 +18,20 @@
     },
     {
       "condition": "Нужна проверка реального Flatpak с выдачей доступа вне песочницы",
-      "verdict": "NOT RUN",
-      "reason": "Нужна проверка реального Flatpak с выдачей доступа вне песочницы"
+      "verdict": "PASS",
+      "route": "Приватная установка Flatpak → FileChooser → Documents → свойства и Копировать в… → отзыв",
+      "expected": "Без доступа к исходному пути открыть выданный документ, прочитать свойства, создать независимую копию и потерять доступ к оригиналу после отзыва.",
+      "observed": "Установлен сверенный побайтно бинарник. Проверены идентичность по fd, запрет записи, имя, 12 байт и копия после отзыва. FileChooser и OpenURI моделируются, Documents настоящий.",
+      "check": "script:flatpak",
+      "probes": [
+        "script:flatpak",
+        "gui:PROPERTIES",
+        "gui:COPY",
+        "script:file-transfer",
+        "script:portal-paste",
+        "rust:hics-fm-qt:copy_sources::tests::documents_require_internal_identity_and_a_bounded_homogeneous_selection",
+        "rust:hics-fm-qt:copy_job::portal_transfer::tests::stale_document_aborts_before_any_grant_is_installed"
+      ]
     }
   ]
 }

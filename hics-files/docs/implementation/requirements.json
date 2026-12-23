@@ -7173,17 +7173,30 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 76,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/portal_client.cpp",
         "qml/Hics/Files/HicsFileManager.qml",
-        "crates/hics-fm-qt/src/activation.rs"
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/copy_sources.rs",
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/portal_transfer.rs",
+        "crates/hics-fm-backend-local/src/prepare.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-001.json",
-        "script:chooser"
-      ],
-      "remaining": "Нужна проверка реального Flatpak с выдачей доступа вне песочницы"
+        "script:chooser",
+        "script:flatpak",
+        "gui:PROPERTIES",
+        "gui:COPY",
+        "script:file-transfer",
+        "script:portal-paste",
+        "rust:hics-fm-qt:copy_sources::tests::documents_require_internal_identity_and_a_bounded_homogeneous_selection",
+        "rust:hics-fm-qt:copy_job::portal_transfer::tests::stale_document_aborts_before_any_grant_is_installed",
+        "qa/portal/flatpak.py",
+        "qa/portal/package-test.sh",
+        "qa/portal/driver.cpp"
+      ]
     },
     {
       "id": "REQ-INT-002",

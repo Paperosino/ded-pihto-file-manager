@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Установленный Flatpak и локальная копия документа](PORTAL_AND_INSTALL.md) — 059a3fe3 и 0adb5fb8. INT-001 принят. 1575 met, 51 partial, 252 unassessed. Стенд использует тестовую упаковку, реальные Documents и моделируемый FileChooser.
+
 [Создание ссылок](PASTE.md) — 1c795d18. Тип сохраняется в ходе операции и в отчёте. SEL-907 перепроверен, 1574 met, 52 partial, 252 unassessed.
 
 [Буфер FileTransfer и свойства Documents](PORTAL_AND_INSTALL.md) — ee3f649b. 1574 met, 52 partial, 252 unassessed. INT-192 принят. Проверен Weston, установленный Flatpak не проверен.
