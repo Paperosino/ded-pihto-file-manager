@@ -628,8 +628,13 @@ FocusScope {
                     objectName: "galleryRibbonThumbnail"
                     asynchronous: true
                     opacity: gallery.renameActionsCoverEntry && gallery.renameEditingUri === card.entryUri ? 0 : 1
-                    anchors.fill: parent
+                    // Reserve the label even while the thumbnail fades in.
+                    // Both children share the same top inset inside the card.
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
                     anchors.margins: Theme.spaceS
+                    height: Math.max(0, ribbonName.y - Theme.spaceXS)
                     // Give the main preview first admission to the shared worker pool.
                     active: !gallery.publishing && card.thumbnailAdmitted && !preview.busy && !gallery.directoryModel.isDirectoryRow(card.index)
                     sourceComponent: Item {

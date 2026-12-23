@@ -90,8 +90,20 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_GALLERY") == 1 && !m_galleryDone
             const auto pixels=decoded(object);
             if (!colorIs(pixels,color) || pixels.width()>256 || pixels.height()>256) continue;
             // Assert the actual Qt Quick Image consumer has decoded, too.
-            for (auto* child: visualObjects())
-                if (child!=image && child->property("source").toUrl().toString()==source && child->property("status").toInt()==1) return source;
+            for (auto* child: visualObjects()) {
+                auto* tile = qobject_cast<QQuickItem*>(child);
+                if (!tile || child==image || child->property("source").toUrl().toString()!=source
+                    || child->property("status").toInt()!=1) continue;
+                auto* loader = tile->parentItem();
+                while (loader && loader->objectName() != "galleryRibbonThumbnail")
+                    loader = loader->parentItem();
+                if (!loader || !loader->parentItem()) continue;
+                auto* label = loader->parentItem()->findChild<QQuickItem*>("cutVisualName");
+                if (!label || tile->height() <= 0 || tile->width() <= 0) continue;
+                // The old full-card image was ready but painted over the filename.
+                if (tile->mapToItem(label, QPointF(0, tile->height())).y() <= 0)
+                    return source;
+            }
         }
         return {};
     };
