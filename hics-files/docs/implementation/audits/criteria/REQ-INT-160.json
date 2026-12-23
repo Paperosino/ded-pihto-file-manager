@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-INT-160",
+  "spec": "| REQ-INT-160 | Масштаб, отступы, скругления и тайминги MUST читаться из токенов оболочки (её `Style`/`Tokens`) или повторять их значения; MUST NOT задаваться независимо «на глаз». | SHOULD |",
+  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
+  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
+  "criteria": [
+    {
+      "condition": "Согласование с HICS",
+      "route": "Qt Quick, VIEWS COLUMNS, script:display-contracts",
+      "expected": "Масштаб, отступы, скругления и тайминги MUST читаться из токенов оболочки (её `Style`/`Tokens`) или повторять их значения; MUST NOT задаваться независимо «на глаз».",
+      "observed": "Сверены 8 интервалов, 6 скруглений и 10 длительностей с Config/tokens.hpp оболочки. Проверены uiScale и значение при 150%.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:VIEWS",
+        "gui:COLUMNS",
+        "script:presentation"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

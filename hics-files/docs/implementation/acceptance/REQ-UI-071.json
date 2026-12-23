@@ -1,0 +1,141 @@
+{
+  "id": "REQ-UI-071",
+  "schema": 2,
+  "sources": "ea87e505a19706131325c5602248944ce47d1b5746d488389408741241fabae1",
+  "requirement": "8dfd55dd382f66d38d21e9993dd6fd138b363c1bcae4ea6f603b0cc21cd1546a",
+  "matrix": "dc0fa27231f1477d9a2a81dfc205b7599fb89919de158041532f6253ec4e5331",
+  "spec": "04eaeab05faa681055b0ccc43058cf8f3a185cc728b4a4dfe2acff8ef81cf389",
+  "status": "PASS",
+  "mode": "development",
+  "base": "318ef51397ccb355e3f355cf5160975427ec2c20",
+  "binary": "5be970438135a36fa403dfa11a378fdb33e11c61562f555b95e13d1572fd0690",
+  "cli": "6e3089fbab1763b21874001fb0766bd4bc90656a106c0a72c23bf33bb4385077",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "66d020095973c40c0c9d9422314bbf7f1ea14c3470e74621fc4bac593cc5afd4"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "2f26dd913240df4dd3aa3fac491bd04dbb548ff578a45723e88515db5b8c86d2",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c3d37dc6f7adc91fcd35e46f7047c3a4a61d5c3972e516277880e5400ef17817",
+      "cacheKey": "c23ae506324605533c56ff740dd5d81066b01cdb66af18a4ab7e70a6f7cb6cb1",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5adc2725d3f988952c857cc1670af20c7a051928f7bf6db3de53036bfb849a70",
+      "cacheKey": "2620f97bea2dde6c08cd05c4ab9c550867f1450caba542266770aa3227adca81",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf1df71321f593abe69cbb1daabadd08cceeb96535a7516b9e0704d1ef89024e",
+      "cacheKey": "72f1b3e0a00709d26f866a12d7d2856350a1137362ca8667e0c4fcb48a6e52d9",
+      "reused": false
+    },
+    "script:display-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "afefc9ec1b3de1d10dcbc07a16000ff2f25996b1afe7b41bfa128b55d77dbf14"
+    },
+    "script:icon-layer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1d0a77a0fe7941d16d80f527a2618ab7281a7f2982dce15cde75ec4c35af26a1"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7f278359266e7d41912224099e25f851b361f71b005e672deb8bfce3af75377c",
+      "cacheKey": "fc646647441b7fc6ce6f19cad27e2c5ce81aa802576baa1d505c7ef25baf1c0d",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "4f37cc77c960a63b01e34918be07c5982a1ea037159cf7ef7d426f2c548f1404",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "c0c52e9a7956daa909f4c9c48467d96db52eb876e84ae64977b73f37b1755c5b",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c4c2e35553c1bca15ade5222237c2a36273a531db9682d7241910a89707ac33",
+      "cacheKey": "6038d18b02868e85618e6721248960d80a58679581580e46a5d429ece810b63d",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97c4afe723d00b896ae9d99d94adc854d1601dab3ab89eb3fb2262956b40855e",
+      "cacheKey": "0c054435697b6b308ae098393dadfd9adda09fce7892b347bb0d67ca12923111",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3691638f07d9534306db18cd09a556c6bf035b03b5ae690f652b6c930228d3a"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "56606c83b97da3669d5e87db7acbbb3dc62538a7913550e2c5ed55f09291025b"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "43f9765eae826f458e678df62e4e70a57c1381e48151a650eaf35d96a62bdbcb"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d48b6a4b9e4f1a4e8483f5758841ffabe39dce2223ed255a356c704cd7330e6d"
+    },
+    "normal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "67cc2a442faac5e719a7e0b6d783ecf1c21b6eadb7e3e73415315cec26965836"
+    },
+    "reduced": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "88ba72e11ec12e29aef45e5cdfbe6483297c0b87be74a2fd167419ce9a1619c0"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3884601-6.png",
+      "png": "7f9bacb8e9d9619e90701191ac096aa2ca817a7e9303620f5c4cb5fd66a792e6",
+      "observation": "Выделен file2.txt в сетке из трёх карточек, подпись размера 32 px справа внизу."
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-UI-060",
+  "spec": "| REQ-UI-060 | Все цвета, радиусы, отступы и длительности анимаций MUST браться из `Theme`. | MUST |",
+  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
+  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
+  "criteria": [
+    {
+      "condition": "Цвета, отступы, радиусы и анимация",
+      "route": "Qt Quick, COPY GALLERY, script:display-contracts",
+      "expected": "Все цвета, радиусы, отступы и длительности анимаций MUST браться из `Theme`.",
+      "observed": "Проверены привязки поверхностей, скруглений, отступов и времени. Spinner следует extraLargeDuration, срок Undo не исчезает при reduced motion.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:COPY",
+        "gui:GALLERY",
+        "script:presentation"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

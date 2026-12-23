@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-079",
+  "spec": "| REQ-ENG-079 | Все цвета, радиусы, отступы, длительности, размеры шрифтов MUST браться из `Theme`; числовые литералы для них MUST NOT использоваться. | MUST NOT | «магические числа» не переживают смену темы и масштаба ([11](11-ui-architecture.md) REQ-UI-060) | `scripts/check-qml-magic.sh` |",
+  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
+  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
+  "criteria": [
+    {
+      "condition": "Токены шрифтов и геометрии",
+      "route": "Qt Quick, PERMISSIONS PROPERTIES, script:display-contracts",
+      "expected": "Все цвета, радиусы, отступы, длительности, размеры шрифтов MUST браться из `Theme`; числовые литералы для них MUST NOT использоваться.",
+      "observed": "Qt DOM всех компонентов проверен на числовые подстановки, включая размер шрифта и вложенные выражения. Отрицательные пробы на шесть нарушений.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:PERMISSIONS",
+        "gui:PROPERTIES",
+        "script:presentation"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-094",
+  "spec": "| REQ-KBD-094 | Тест MUST проверять отсутствие «ловушек фокуса»: из каждой области можно выйти `Tab`/`F6`/`Escape`. | MUST |",
+  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
+  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
+  "criteria": [
+    {
+      "condition": "Выход из областей клавиатурой",
+      "route": "Qt Quick, FOCUS MODALFOCUS SPLIT PICKER, gui:FOCUS",
+      "expected": "Тест MUST проверять отсутствие «ловушек фокуса»: из каждой области можно выйти `Tab`/`F6`/`Escape`.",
+      "observed": "Проверены F6 и Shift+F6 через обе панели, адрес, места и фильтр, Tab и Backtab панели инструментов. Проверено закрытие модальных поверхностей.",
+      "check": "gui:FOCUS",
+      "probes": [
+        "gui:FOCUS",
+        "gui:MODALFOCUS",
+        "gui:SPLIT",
+        "gui:PICKER"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

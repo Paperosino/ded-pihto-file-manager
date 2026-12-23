@@ -4729,9 +4729,21 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 740,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "scripts/display_contracts.py",
+        "scripts/delegate_budget.py",
+        "scripts/style_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-079.json",
+        "script:display-contracts",
+        "gui:PERMISSIONS",
+        "gui:PROPERTIES",
+        "script:presentation",
+        "docs/implementation/acceptance/REQ-ENG-079.json"
+      ]
     },
     {
       "id": "REQ-ENG-080",
@@ -4759,16 +4771,16 @@
       "level": "MUST NOT",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FilePicker.qml",
         "scripts/display_contracts.py",
         "scripts/delegate_budget.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-081.json",
         "script:display-contracts",
-        "gui:VIEWS"
+        "gui:PICKER"
       ],
-      "remaining": "Остальные var требуют классификации и проверки совместимости публичных свойств."
+      "remaining": "Уточнить остальные var, в частности публичные ссылки на модели, без изменения контрактов 1.x."
     },
     {
       "id": "REQ-ENG-082",
@@ -4816,16 +4828,16 @@
       "level": "SHOULD",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/PropertiesDialog.qml",
         "scripts/display_contracts.py",
         "scripts/delegate_budget.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-084.json",
         "script:display-contracts",
-        "gui:VIEWS"
+        "gui:PERMISSIONS"
       ],
-      "remaining": "Остались 12 превышений бюджета корневых привязок. Разгрузить модели и снять перечень долга, затем проверить вложенные компоненты."
+      "remaining": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
     },
     {
       "id": "REQ-ENG-085",
@@ -8763,9 +8775,21 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 198,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Theme.qml",
+        "scripts/display_contracts.py",
+        "scripts/delegate_budget.py",
+        "scripts/style_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-160.json",
+        "script:display-contracts",
+        "gui:VIEWS",
+        "gui:COLUMNS",
+        "script:presentation",
+        "docs/implementation/acceptance/REQ-INT-160.json"
+      ]
     },
     {
       "id": "REQ-INT-161",
@@ -10563,9 +10587,20 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 926,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/gui-smoke.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-094.json",
+        "gui:FOCUS",
+        "gui:MODALFOCUS",
+        "gui:SPLIT",
+        "gui:PICKER",
+        "docs/implementation/acceptance/REQ-KBD-094.json"
+      ]
     },
     {
       "id": "REQ-KBD-131",
@@ -25113,16 +25148,16 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FilePicker.qml",
         "scripts/display_contracts.py",
         "scripts/delegate_budget.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-072.json",
         "script:display-contracts",
-        "gui:VIEWS"
+        "gui:PICKER"
       ],
-      "remaining": "Остались 12 превышений бюджета корневых привязок. Разгрузить модели и снять перечень долга, затем проверить вложенные компоненты."
+      "remaining": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
     },
     {
       "id": "REQ-TEST-073",
@@ -28472,16 +28507,18 @@
       "level": "SHOULD",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/FilePicker.qml",
         "scripts/display_contracts.py",
         "scripts/delegate_budget.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-051.json",
         "script:display-contracts",
-        "gui:VIEWS"
+        "gui:PICKER",
+        "gui:GALLERY",
+        "gui:COLUMNS"
       ],
-      "remaining": "Остались 12 превышений бюджета корневых привязок. Разгрузить модели и снять перечень долга, затем проверить вложенные компоненты."
+      "remaining": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
     },
     {
       "id": "REQ-UI-052",
@@ -28555,9 +28592,21 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 349,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/Motion.qml",
+        "scripts/display_contracts.py",
+        "scripts/delegate_budget.py",
+        "scripts/style_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-060.json",
+        "script:display-contracts",
+        "gui:COPY",
+        "gui:GALLERY",
+        "script:presentation",
+        "docs/implementation/acceptance/REQ-UI-060.json"
+      ]
     },
     {
       "id": "REQ-UI-061",
@@ -28681,7 +28730,7 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 362,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/MaterialIcon.qml",
         "scripts/display_contracts.py",
@@ -28689,28 +28738,31 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-071.json",
+        "script:icon-layer",
         "script:display-contracts",
-        "gui:VIEWS"
-      ],
-      "remaining": "Нет общего кэша с составным ключом и аппаратной проверки переиспользования текстуры."
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-UI-071.json"
+      ]
     },
     {
       "id": "REQ-UI-072",
       "source": "docs/spec/11-ui-architecture.md",
       "line": 363,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/ViewportImage.qml",
         "scripts/display_contracts.py",
-        "scripts/delegate_budget.py"
+        "scripts/delegate_budget.py",
+        "qml/Hics/Files/MaterialIcon.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-072.json",
+        "script:icon-layer",
         "script:display-contracts",
-        "gui:GALLERY"
-      ],
-      "remaining": "Требуется проверка ускоренного слоя иконок при переносе окна между экранами."
+        "gui:GALLERY",
+        "docs/implementation/acceptance/REQ-UI-072.json"
+      ]
     },
     {
       "id": "REQ-UI-073",

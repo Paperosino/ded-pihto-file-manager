@@ -2,25 +2,26 @@
   "version": 1,
   "id": "REQ-ENG-081",
   "spec": "| REQ-ENG-081 | `property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`. | MUST NOT | `var` отключает проверки и ускоряет только на вид | `qmllint`, ревью |",
-  "build": "93ba09b9ab68d0d5eafb05456c28d6573e03ee47",
-  "review": "Самопроверка §32. Проверка исходников и программной отрисовки Qt. Перенос между физическими мониторами не моделируется полностью.",
+  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
+  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
   "criteria": [
     {
-      "condition": "Типы ссылок на список и сетку",
-      "route": "Qt DOM и отрисовка Qt Quick, VIEWS",
-      "expected": "Типы ссылок на список и сетку",
-      "observed": "Вместо var используются конкретные типы представлений.",
+      "condition": "Тип окна выбора",
+      "route": "Qt Quick, PICKER, script:display-contracts",
+      "expected": "Тип окна выбора",
+      "observed": "Внутреннее свойство host имеет тип Window, проверены создание и работа выбора.",
       "check": "script:display-contracts",
       "probes": [
         "script:display-contracts",
-        "gui:VIEWS"
+        "gui:PICKER"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "`property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`.",
       "verdict": "NOT RUN",
-      "reason": "Остальные var требуют классификации и проверки совместимости публичных свойств."
+      "reason": "Уточнить остальные var, в частности публичные ссылки на модели, без изменения контрактов 1.x."
     }
-  ]
+  ],
+  "criteria_change": "К типизации ссылок на список и сетку добавлен host окна выбора. Общее условие о var остаётся открытым."
 }
