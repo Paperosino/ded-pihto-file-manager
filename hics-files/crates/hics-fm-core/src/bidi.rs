@@ -11,17 +11,17 @@
 //! return text for display, and [`strip_isolates`] removes them from any incoming string.
 
 /// First strong isolate: direction taken from the first strong character (U+2068).
-pub const FSI: char = '\u{2068}';
+pub(crate) const FSI: char = '\u{2068}';
 /// Left-to-right isolate (U+2066).
-pub const LRI: char = '\u{2066}';
+pub(crate) const LRI: char = '\u{2066}';
 /// Right-to-left isolate (U+2067).
-pub const RLI: char = '\u{2067}';
+pub(crate) const RLI: char = '\u{2067}';
 /// Pop directional isolate: ends any of the three above (U+2069).
-pub const PDI: char = '\u{2069}';
+pub(crate) const PDI: char = '\u{2069}';
 /// Left-to-right mark (U+200E), invisible.
-pub const LRM: char = '\u{200e}';
+pub(crate) const LRM: char = '\u{200e}';
 /// Right-to-left mark (U+200F), invisible.
-pub const RLM: char = '\u{200f}';
+pub(crate) const RLM: char = '\u{200f}';
 
 /// Every character that changes the visual order without being visible.
 ///

@@ -103,8 +103,6 @@ fn stat_with_mask(
 ) -> io::Result<StatxLike> {
     let name = CString::new(bytes).map_err(io::Error::other)?;
     let mut result = MaybeUninit::<libc::statx>::uninit();
-    // SAFETY: dirfd is held open by the listing owner; name is a terminated relative component.
-    // statx writes the complete output on success; the uninitialized output is never read on failure.
     let flags = libc::AT_NO_AUTOMOUNT
         | if bytes.is_empty() { libc::AT_EMPTY_PATH } else { 0 }
         | if follow == Follow::NoFollow { libc::AT_SYMLINK_NOFOLLOW } else { 0 }
@@ -112,6 +110,9 @@ fn stat_with_mask(
             StatSync::Cached => libc::AT_STATX_DONT_SYNC,
             StatSync::Refresh => libc::AT_STATX_FORCE_SYNC,
         };
+    // SAFETY: dirfd is held open by the listing owner; name is a terminated relative component.
+    // statx writes the complete output on success; the uninitialized output is never read on failure.
+    // statx(2) is needed for sync and mount flags not exposed by std::fs::Metadata.
     let status = unsafe { libc::statx(fd, name.as_ptr(), flags, mask, result.as_mut_ptr()) };
     if status != 0 {
         return Err(io::Error::last_os_error());

@@ -321,7 +321,7 @@ pub fn validate(bindings: &[Binding]) -> Vec<Violation> {
 /// Portable text spells modifiers as `Ctrl`, `Alt`, `Shift`, `Meta` in that order and never
 /// uses the platform words `Control` or `Cmd`; a space is not a separator around `+`.
 #[must_use]
-pub fn is_portable(text: &str) -> bool {
+pub(crate) fn is_portable(text: &str) -> bool {
     if text.is_empty()
         || text.contains("Control")
         || text.contains("Cmd")

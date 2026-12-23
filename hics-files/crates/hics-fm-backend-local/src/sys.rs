@@ -14,7 +14,7 @@ pub(crate) mod copy_io;
 pub(crate) mod fatal;
 pub(crate) mod fiemap;
 pub mod inotify;
-pub mod launch;
+pub(crate) mod launch;
 pub mod linux;
 pub mod sealed;
 pub(crate) mod xattr_fd;

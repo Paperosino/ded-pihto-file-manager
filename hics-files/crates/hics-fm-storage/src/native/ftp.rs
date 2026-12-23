@@ -144,7 +144,7 @@ impl Login {
         .map_err(|_| crate::StorageError::Connection)?
     }
 
-    pub async fn list(&self, url: &Url) -> Result<(Vec<(String, bool)>, usize)> {
+    pub(crate) async fn list(&self, url: &Url) -> Result<(Vec<(String, bool)>, usize)> {
         let (rows, skipped, pasv) = self
             .run(url, |ftp, _| {
                 let mlsd = ftp.feat().is_ok_and(|features| {
@@ -185,7 +185,7 @@ impl Login {
         Ok((rows, skipped))
     }
 
-    pub async fn read<W: std::io::Write + Send + 'static>(
+    pub(crate) async fn read<W: std::io::Write + Send + 'static>(
         &self,
         row: &Entry,
         mut out: W,
@@ -214,7 +214,13 @@ impl Login {
         .await
     }
 
-    pub async fn store(&self, base: &Url, name: &str, src: std::fs::File, size: u64) -> Result<()> {
+    pub(crate) async fn store(
+        &self,
+        base: &Url,
+        name: &str,
+        src: std::fs::File,
+        size: u64,
+    ) -> Result<()> {
         let name = name.to_owned();
         let meter = crate::progress::Meter::current();
         let encrypted = base.scheme() == "ftps";

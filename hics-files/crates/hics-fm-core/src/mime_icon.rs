@@ -69,7 +69,7 @@ pub fn symbol_for(mime: &str, directory: bool) -> &'static str {
 }
 
 /// What an unrecognised file shows.
-pub const FALLBACK: &str = "draft";
+pub(crate) const FALLBACK: &str = "draft";
 
 /// The table. Groups are ordered from most specific to least, but lookup is exact, so the
 /// order documents intent rather than deciding the answer.

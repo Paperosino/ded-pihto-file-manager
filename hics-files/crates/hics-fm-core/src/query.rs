@@ -17,7 +17,7 @@ use crate::filter::MatchMode;
 
 /// Deepest nesting of parentheses accepted; beyond this the parser reports an error
 /// instead of recursing (REQ-SEARCH-003).
-pub const MAX_DEPTH: usize = 32;
+pub(crate) const MAX_DEPTH: usize = 32;
 
 /// Default result limit (spec §3.2 rule 6); a larger one needs an explicit user action.
 pub const DEFAULT_LIMIT: usize = 10_000;

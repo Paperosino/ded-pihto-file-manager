@@ -62,7 +62,7 @@ impl SizeClass {
 }
 
 /// The `Software` value this build writes (REQ-THM-003): `HICS Files <version>`.
-pub const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));
+pub(crate) const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));
 
 /// Metadata a thumbnail must carry (REQ-THM-003).
 #[derive(Clone, Debug, Eq, PartialEq)]

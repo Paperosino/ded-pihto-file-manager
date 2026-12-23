@@ -1,7 +1,7 @@
 //! Closed schema: fail the build on any unknown ABI rather than ignoring arguments.
 use std::{error::Error, fs, path::PathBuf};
 
-pub fn generate() -> Result<(), Box<dyn Error>> {
+pub(crate) fn generate() -> Result<(), Box<dyn Error>> {
     let source = "../../data/dbus/org.freedesktop.FileManager1.xml";
     println!("cargo:rerun-if-changed={source}");
     let xml = fs::read_to_string(source)?;

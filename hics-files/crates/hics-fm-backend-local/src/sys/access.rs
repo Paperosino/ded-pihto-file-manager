@@ -56,6 +56,8 @@ impl Acl {
         // An empty default ACL is valid and means remove an inherited target default ACL.
         // SAFETY: live owned ACL and writable entry pointer; ACL_FIRST_ENTRY is zero.
         let count = unsafe { acl_get_entry(acl.0.as_ptr(), 0, &mut entry) };
+        // SAFETY: acl_valid(3) borrows the live, nonempty ACL returned by acl_get_file(3).
+        // POSIX default ACL validation is not available through std::fs permissions.
         if count < 0 || (count > 0 && unsafe { acl_valid(acl.0.as_ptr()) } != 0) {
             return Err(io::Error::last_os_error());
         }

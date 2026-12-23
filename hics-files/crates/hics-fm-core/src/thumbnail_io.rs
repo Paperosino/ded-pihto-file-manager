@@ -285,30 +285,46 @@ impl CacheDir {
         struct Temporary<'a> {
             directory: &'a OwnedFd,
             name: &'a OsStr,
+            file: File,
+            published: bool,
+        }
+        impl Temporary<'_> {
+            fn verify(&self) -> io::Result<()> {
+                let expected = fs::fstat(&self.file)?;
+                let named = fs::statat(self.directory, self.name, AtFlags::SYMLINK_NOFOLLOW)?;
+                if (named.st_dev, named.st_ino, named.st_mode)
+                    != (expected.st_dev, expected.st_ino, expected.st_mode)
+                {
+                    return Err(io::Error::other("cache.replaced"));
+                }
+                Ok(())
+            }
         }
         impl Drop for Temporary<'_> {
             fn drop(&mut self) {
-                let _ = fs::unlinkat(self.directory, self.name, AtFlags::empty());
+                if !self.published && self.verify().is_ok() {
+                    // Best effort during unwinding or an existing write failure. Preserve
+                    // the primary error. As for rename, unlinkat cannot compare an inode.
+                    fs::unlinkat(self.directory, self.name, AtFlags::empty()).ok();
+                }
             }
         }
-        let _cleanup = Temporary { directory: &self.fd, name: &temporary };
-        let mut file = File::from(fd);
+        let mut pending = Temporary {
+            directory: &self.fd,
+            name: &temporary,
+            file: File::from(fd),
+            published: false,
+        };
         // Creation with EXCL never truncates an existing regular file, hardlink or
         // symlink. fchmod also defeats a restrictive/nonstandard inherited umask.
-        fs::fchmod(&file, Mode::from_raw_mode(0o600))?;
-        file.write_all(bytes)?;
-        file.sync_all()?;
+        fs::fchmod(&pending.file, Mode::from_raw_mode(0o600))?;
+        pending.file.write_all(bytes)?;
+        pending.file.sync_all()?;
         prepared(&temporary)?;
         // Detect a replacement already present at this boundary. A malicious process
         // with the same UID can still race between statat and renameat; POSIX offers
         // no conditional rename by inode. NOREPLACE always protects the destination.
-        let expected = fs::fstat(&file)?;
-        let named = fs::statat(&self.fd, &temporary, AtFlags::SYMLINK_NOFOLLOW)?;
-        if (named.st_dev, named.st_ino, named.st_mode)
-            != (expected.st_dev, expected.st_ino, expected.st_mode)
-        {
-            return Err(io::Error::other("cache.replaced"));
-        }
+        pending.verify()?;
         if let Err(error) =
             fs::renameat_with(&self.fd, &temporary, &self.fd, name, RenameFlags::NOREPLACE)
         {
@@ -323,6 +339,7 @@ impl CacheDir {
             }
             return Err(error.into());
         }
+        pending.published = true;
         fs::fsync(&self.fd)?;
         Ok(())
     }
@@ -446,12 +463,15 @@ mod tests {
         let dir = directory(root.path())?;
         let victim = root.path().join("victim");
         stdfs::write(&victim, b"secret")?;
+        let mut replaced = root.path().to_path_buf();
         let result = dir.write_observed(OsStr::new("entry"), b"cached", |temporary| {
+            replaced.push(temporary);
             stdfs::remove_file(root.path().join(temporary))?;
             symlink(&victim, root.path().join(temporary))?;
             Ok(())
         });
         assert!(result.is_err(), "substituted temporary entry published");
+        assert_eq!(stdfs::read_link(replaced)?, victim, "cleanup removed a different inode");
         hics_fm_test_fs::assert_absent!(root.path().join("entry"));
         symlink(&victim, root.path().join("entry"))?;
         assert!(
