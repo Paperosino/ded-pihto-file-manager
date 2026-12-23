@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "id": "REQ-META-142",
+  "spec": "| REQ-META-142 | Пользователь может добавить произвольный атрибут к файлу и увидеть его колонкой | SHOULD | G-12 | `user.xdg.rating=5` → колонка «Рейтинг» |",
+  "build": "e39b8ee18a25aeb92ce18d55a037837e7956369e",
+  "review": "Самопроверка §32. Один дополнительный столбец на папку, локальные файлы, PNG/GIF. Провайдер встраивается при сборке. Сортировка через заголовок не заявлена.",
+  "criteria": [
+    {
+      "condition": "Добавить произвольное поле",
+      "route": "Вид → Параметры вида → выбор свойства → строка sample.png и тесты реестра",
+      "expected": "year со значением 2026",
+      "observed": "После записи через --meta fields в строке sample.png видно 2026, в том числе после перезапуска.",
+      "check": "script:property-columns",
+      "verdict": "PASS",
+      "probes": [
+        "script:property-columns",
+        "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
+        "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder"
+      ]
+    },
+    {
+      "condition": "Показать внешний рейтинг",
+      "route": "Вид → Параметры вида → выбор свойства → строка sample.png и тесты реестра",
+      "expected": "Число 5 из user.xdg.rating",
+      "observed": "В разных колонках на одном PNG видны 5 по XDG и 4 по HICS.",
+      "check": "script:property-columns",
+      "verdict": "PASS",
+      "probes": [
+        "script:property-columns",
+        "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
+        "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder"
+      ]
+    },
+    {
+      "condition": "Вывести сторонний xattr как текст",
+      "route": "Вид → Параметры вида → выбор свойства → строка sample.png и тесты реестра",
+      "expected": "Сохранить буквальные теги и заменить разрыв строки",
+      "observed": "user.project показал <b>literal</b>�end. Внешняя сверка всех xattr не обнаружила записи.",
+      "check": "script:property-columns",
+      "verdict": "PASS",
+      "probes": [
+        "script:property-columns",
+        "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
+        "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
+        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder"
+      ]
+    },
+    {
+      "condition": "Единая приёмка и визуальная проверка режимов",
+      "route": "scripts/acceptance.py --fresh, pcfinal",
+      "expected": "workspace ≤60 с, проверенный кадр VIEWS и протокол",
+      "observed": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен.",
+      "check": "pcfinal/workspace.log",
+      "verdict": "BLOCKED",
+      "reason": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен.",
+      "probes": [
+        "gui:VIEWS"
+      ]
+    }
+  ]
+}

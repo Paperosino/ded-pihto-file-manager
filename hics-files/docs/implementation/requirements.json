@@ -12765,9 +12765,19 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1113,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-meta/src/columns.rs",
+        "crates/hics-fm-qt/src/detail_columns.rs",
+        "qml/Hics/Files/PropertyColumnDialog.qml",
+        "qml/Hics/Files/FileDelegate.qml"
+      ],
+      "verification_evidence": [
+        "scripts/test-property-columns.py",
+        "docs/implementation/audits/criteria/REQ-META-142.json",
+        "docs/implementation/sessions/20261223T065904Z.md"
+      ],
+      "remaining": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен."
     },
     {
       "id": "REQ-META-143",
@@ -12811,9 +12821,19 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 994,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-meta/src/columns.rs",
+        "crates/hics-fm-qt/src/detail_columns.rs",
+        "qml/Hics/Files/PropertyColumnDialog.qml",
+        "qml/Hics/Files/FileDelegate.qml"
+      ],
+      "verification_evidence": [
+        "scripts/test-property-columns.py",
+        "docs/implementation/audits/criteria/REQ-META-242.json",
+        "docs/implementation/sessions/20261223T065904Z.md"
+      ],
+      "remaining": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен."
     },
     {
       "id": "REQ-NAV-101",
@@ -31037,9 +31057,19 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1040,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-meta/src/columns.rs",
+        "crates/hics-fm-qt/src/detail_columns.rs",
+        "qml/Hics/Files/PropertyColumnDialog.qml",
+        "qml/Hics/Files/FileDelegate.qml"
+      ],
+      "verification_evidence": [
+        "scripts/test-property-columns.py",
+        "docs/implementation/audits/criteria/REQ-VIEW-111.json",
+        "docs/implementation/sessions/20261223T065904Z.md"
+      ],
+      "remaining": "Завершить единую приёмку с workspace ≤60 с и просмотром VIEWS. В pcfinal 1449 тестов прошли за 142,6 с, протокол не выпущен."
     },
     {
       "id": "REQ-VIEW-112",
