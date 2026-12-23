@@ -93,8 +93,22 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
             stage = 3;
         } else if (stage == 3) {
             if (!dialog->property("opened").toBool() || dialog->property("loading").toBool()) return;
+            const auto scale = qEnvironmentVariableIntValue("HICS_FM_EXPECT_REPORT_SCALE");
+            if (preferences->property("uiScale").toInt() != scale) { fail("unexpected report scale"); return; }
+            if (scale == 200) key(Qt::Key_End);
             stage = 4;
         } else if (stage == 4) {
+            if (preferences->property("uiScale").toInt() == 200) {
+                auto* viewport = root->findChild<QQuickItem*>("reportViewport");
+                auto* last = root->findChild<QQuickItem*>("nativeCrashReport");
+                auto* close = root->findChild<QQuickItem*>("closeCrashReports");
+                if (!viewport || !last || !close || close->property("font").value<QFont>().pixelSize()<28 ||
+                    viewport->property("contentY").toReal()<=0 ||
+                    last->mapToItem(viewport,QPointF(0,last->height())).y()>viewport->height()+1 ||
+                    last->mapToItem(viewport,QPointF()).y() < -1) {
+                    fail("End did not reveal the entire native report at 200 percent"); return;
+                }
+            }
             for (const auto& name : {"rustCrashReport", "nativeCrashReport"}) {
                 auto* field = root->findChild<QQuickItem*>(name);
                 const auto expected = qEnvironmentVariable(name);

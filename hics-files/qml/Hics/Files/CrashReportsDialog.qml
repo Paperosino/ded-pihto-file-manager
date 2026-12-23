@@ -47,6 +47,7 @@ Dialog {
         }
         Flickable {
             id: viewport
+            objectName: "reportViewport"
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -107,6 +108,9 @@ Dialog {
         }
         ToolbarButton {
             id: dismiss
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontBodyMedium
+            Keys.forwardTo: [viewport]
             objectName: "closeCrashReports"
             Layout.alignment: Qt.AlignRight
             text: qsTr("Close")

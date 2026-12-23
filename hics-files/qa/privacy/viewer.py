@@ -52,7 +52,8 @@ def verify(binary, out, locale=None):
                  DBUS_SESSION_BUS_ADDRESS="unix:path="+str(out/"absent"),
                  LANG="ru_RU.UTF-8" if lang=="ru" else "en_US.UTF-8",LANGUAGE=lang,
                  HICS_FM_EXPECTED_ROWS="3",HICS_FM_SMOKE_PREFERENCES="reports-"+route,
-                 HICS_FM_SMOKE_NARROW=str(int(narrow)),HICS_FM_SMOKE_OUTPUT=str(frame),
+                 HICS_FM_SMOKE_NARROW=str(int(narrow or label=="scale-200")),HICS_FM_SMOKE_OUTPUT=str(frame),
+                 HICS_FM_EXPECT_REPORT_SCALE="200" if label=="scale-200" else "100",
                  rustCrashReport=examples[0],nativeCrashReport=examples[1])
         if locale:
             for k in ("HICS_VISUAL_DIR","HICS_VISUAL_APP"):
