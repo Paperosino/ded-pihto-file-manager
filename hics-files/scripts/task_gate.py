@@ -12,6 +12,7 @@ import tomllib
 import tokenize
 import io
 
+import milestone_gate as delivery
 from release_ticket import evidence
 from review_policy import git, PREFIX, require
 
@@ -170,8 +171,16 @@ def validate(pr, registry, issues, paths, lines, today, first):
     product = any(name.startswith(tuple(PREFIX+d for d in ("crates/", "native/", "qml/")))
                   for name in paths)
     decision(card, issues, records, compare=product or "perf" in labels(pr))
-    if "stage-close" in labels(pr) | labels(task) or "stage" in card:
+    tags = labels(pr) | labels(task)
+    starting = "stage-start" in tags
+    closing = "stage-close" in tags or ("stage" in card and not starting)
+    if closing:
         milestone(card.get("stage", {}), paths, records)
+    if closing or starting:
+        delivery.stage_review(card, delivery.schedule(delivery.spec_at(pr["head"]["sha"])), proof, closing)
+    if "spike" in tags:
+        delivery.check_spike(git("merge-base", pr["base"]["sha"], pr["head"]["sha"]).strip(),
+                             pr["head"]["sha"], paths)
     return report(records)
 
 

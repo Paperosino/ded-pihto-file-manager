@@ -54,6 +54,11 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:milestone-gate":
+        exact_lines(text, ["PASS "+key for key in
+                          ("PLAN-001", "PLAN-002", "PLAN-004", "PLAN-005", "PLAN-007",
+                           "RISK-001", "RISK-002", "RISK-003", "RISK-005", "TEST-164", "release scenarios")])
+        require("Traceback" not in text, "milestone exception")
     elif stage=="script:task-gate":
         exact_lines(text, ["PASS "+key for key in ("ENG-140", "ENG-141", "ENG-183", "ENG-184",
                      "ENG-185", "ENG-192", "ENG-193", "ENG-194", "ENG-195", "TEST-160",
@@ -857,6 +862,7 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:milestone-gate":PY+["scripts/test-milestone-gate.py","--output",out/"milestones"],
         "script:task-gate":PY+["scripts/test-task-gate.py"],
         "script:release-policy":PY+["qa/release/acceptance.py"],
         "script:root-policy":PY+["scripts/check-root-policy.py"],
