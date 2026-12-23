@@ -127,6 +127,17 @@ impl Manifest {
 }
 
 /// A serializable menu entry. Only the host can grant permissions.
+///
+/// ```
+/// use hics_fm_api::unstable::actions::*;
+/// let menu = MenuEntry {
+///     plugin: "reports", name: "Reports", action: "count", title: "Count",
+///     author: "", version: "1", source: "system", api_version: "1",
+///     disabled: false, permissions: &[],
+/// };
+/// assert_eq!(serde_json::to_value(&menu)?["action"], "count");
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(serde::Serialize)]
 pub struct MenuEntry<'a> {
     /// Stable plugin identifier.
@@ -152,6 +163,16 @@ pub struct MenuEntry<'a> {
 }
 
 /// A catalog is an immutable snapshot. No enablement or consent survives a rescan.
+///
+/// ```
+/// use hics_fm_api::unstable::actions::*;
+/// use hics_fm_core::Uri;
+/// let catalog = Catalog::default();
+/// let uri = Uri::from_absolute_bytes(b"/reports")?;
+/// assert!(catalog.matching(&uri, "inode/directory").is_empty());
+/// assert!(catalog.rejected().is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Default)]
 pub struct Catalog {
     plugins: BTreeMap<String, Manifest>,
@@ -201,6 +222,15 @@ argv=[{selection="path"}]
 /// Session-owned failure counters. Rescanning does not unblock a crashed extension.
 #[derive(Clone, Default)]
 // LOCK: Host clones share failure counts. Concurrent increments must not lose failures.
+///
+/// ```
+/// use hics_fm_api::unstable::actions::*;
+/// let host = ActionHost::default();
+/// let pending_scan = host.discover();
+/// // Discard the request before polling to avoid reading the host's XDG data.
+/// drop(pending_scan);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub struct ActionHost(std::sync::Arc<std::sync::Mutex<BTreeMap<String, u8>>>);
 
 impl ActionHost {
@@ -233,6 +263,9 @@ impl ActionHost {
     }
 
     /// Reload the catalog while retaining this host's failure counters.
+    ///
+    /// # Errors
+    /// Reports scan errors or an unavailable host.
     pub async fn discover(&self) -> io::Result<Catalog> {
         let host = self.clone();
         tokio::task::spawn_blocking(move || {
@@ -247,6 +280,9 @@ impl ActionHost {
 
 impl Catalog {
     /// Scan installed manifests off the caller's event loop. System IDs take precedence.
+    ///
+    /// # Errors
+    /// Reports scan or worker failures.
     pub async fn discover() -> io::Result<Self> {
         ActionHost::default().discover().await
     }
@@ -337,6 +373,9 @@ impl Catalog {
 
     /// Enable exactly one action for this invocation. Grants are checked against
     /// the manifest again when materializing the command. No ambient permissions.
+    ///
+    /// # Errors
+    /// Rejects unknown or inapplicable actions, insufficient grants and helper failures.
     pub async fn invoke_once(
         &self,
         plugin: &str,
@@ -357,6 +396,15 @@ impl Catalog {
 
 /// Immutable view used to build arguments after checking the corresponding grants.
 /// The child receives only owned copies of the permitted fields.
+///
+/// ```
+/// use hics_fm_api::unstable::actions::*;
+/// use hics_fm_core::Uri;
+/// let uri = Uri::from_absolute_bytes(b"/notes")?;
+/// let selection: &dyn ActionSelection = &uri;
+/// assert_eq!(selection.local_path(), Some(&b"/notes"[..]));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub trait ActionSelection {
     /// Local POSIX path, if applicable.
     fn local_path(&self) -> Option<&[u8]>;

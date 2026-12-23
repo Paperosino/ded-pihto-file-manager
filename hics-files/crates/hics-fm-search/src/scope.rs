@@ -20,7 +20,7 @@ pub(super) fn resolve<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rus
     }
 }
 impl Scope {
-    pub fn select(path: &Path) -> Result<Self> {
+    pub(crate) fn select(path: &Path) -> Result<Self> {
         if !path.is_absolute() {
             return Err("absolute search root required".into());
         }
@@ -50,14 +50,14 @@ impl Scope {
         scope.verify()?;
         Ok(scope)
     }
-    pub fn exact(path: &Path) -> Result<Self> {
+    pub(crate) fn exact(path: &Path) -> Result<Self> {
         let scope = Self::select(path)?;
         if path != scope.path {
             return Err("search root redirected".into());
         }
         Ok(scope)
     }
-    pub fn verify(&self) -> Result<()> {
+    pub(crate) fn verify(&self) -> Result<()> {
         let path = fs::read_link(format!("/proc/self/fd/{}", self.file.as_raw_fd()))?;
         let current = fs::symlink_metadata(&self.path)?;
         if path != self.path
@@ -69,7 +69,7 @@ impl Scope {
         }
         Ok(())
     }
-    pub fn metadata(&self, path: &Path) -> std::io::Result<fs::Metadata> {
+    pub(crate) fn metadata(&self, path: &Path) -> std::io::Result<fs::Metadata> {
         if path == self.path {
             return self.file.metadata();
         }
@@ -89,7 +89,7 @@ impl Scope {
         })?;
         fs::File::from(fd).metadata()
     }
-    pub fn finish<T>(&self, result: Result<T>) -> Result<T> {
+    pub(crate) fn finish<T>(&self, result: Result<T>) -> Result<T> {
         let value = result?;
         self.verify()?;
         if !indexing_allowed(&self.path)? {
@@ -110,10 +110,10 @@ pub(super) struct StampReader<'a> {
 }
 
 impl<'a> StampReader<'a> {
-    pub fn new(scope: &'a Scope) -> Self {
+    pub(crate) fn new(scope: &'a Scope) -> Self {
         Self { scope, parent: None }
     }
-    pub fn read(&mut self, path: &Path) -> std::io::Result<(Stamp, bool)> {
+    pub(crate) fn read(&mut self, path: &Path) -> std::io::Result<(Stamp, bool)> {
         use std::io::ErrorKind::InvalidInput;
         if path == self.scope.path {
             return Ok((stamp(&self.scope.file.metadata()?), true));

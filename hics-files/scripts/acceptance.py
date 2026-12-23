@@ -104,6 +104,9 @@ def audit_script(stage,text):
         exact_lines(text,["PASS VFS-095","test streaming_dirents_retain_only_bounded_batches ... ok"])
         rss = re.search(r"synthetic 5000000 dirents: peak RSS growth (\d+) KiB",text)
         require(rss and int(rss[1])<=8192, "listing exceeded RSS limit or measurement missing")
+    elif stage=="script:host-docs":
+        exact_lines(text,["PASS SDK type examples 5 9","PASS SDK visibility and documentation lints",
+                          "PASS search warning fields"])
     elif stage=="script:release-contracts":
         exact_lines(text, ["PASS "+key for key in
                           ("ENG-001","ENG-002","TEST-125","TEST-023","ENG-055","ENG-158","PLAN-006")])
@@ -973,6 +976,7 @@ def commands(out,binary,cases,selected,base):
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],
         "script:presentation":PY+["scripts/presentation_contracts.py"],
         "script:listing-nightly":PY+["scripts/check-listing-nightly.py"],
+        "script:host-docs":PY+["scripts/test-host-docs.py"],
         "script:release-contracts":PY+["scripts/test-release-contracts.py"],
         "script:supply":PY+["scripts/test-supply.py"],
         "script:ci-reports":PY+["scripts/test-ci-reports.py"],

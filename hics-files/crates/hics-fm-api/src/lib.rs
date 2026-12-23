@@ -2,6 +2,13 @@
 //! Cancel handles before draining the operation engine and shutting down the host.
 //! Dropping a handle never blocks a UI thread or rolls back a committed write.
 #![forbid(unsafe_code)]
+#![deny(missing_docs, unreachable_pub)]
+#![deny(
+    clippy::let_underscore_must_use,
+    clippy::missing_errors_doc,
+    clippy::missing_panics_doc,
+    clippy::wrong_self_convention
+)]
 #[cfg(feature = "unstable")]
 mod actions;
 /// Experimental contracts. Types and signatures may change between minor versions.
@@ -29,6 +36,13 @@ use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 
 /// An isolated host binding. No runtime, journal or XDG directory is opened implicitly.
 /// Handles borrow their manager, so its dependencies outlive the session.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// let manager = FileManager::new(&rt, &backends, &engine);
+/// assert!(manager.search(&root, "").is_err());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub struct FileManager<'host> {
     runtime: &'host Runtime,
     registry: &'host BackendRegistry,
@@ -61,6 +75,9 @@ impl<'host> FileManager<'host> {
     }
 
     /// Start a bounded listing on the selected backend.
+    ///
+    /// # Errors
+    /// Returns the backend resolution or listing error.
     pub fn open_dir(&self, uri: &Uri, options: ListOptions) -> Result<DirSession<'_>, VfsError> {
         let backend = self.registry.resolve_uri(uri, None)?;
         let context = self.context();
@@ -72,6 +89,9 @@ impl<'host> FileManager<'host> {
     }
 
     /// Observe metadata without following the final symlink.
+    ///
+    /// # Errors
+    /// Reports resolution, worker or metadata failures.
     pub async fn stat(&self, uri: &Uri) -> Result<StatxLike, VfsError> {
         let backend = self.registry.resolve_uri(uri, None)?;
         let uri = uri.clone();
@@ -85,6 +105,9 @@ impl<'host> FileManager<'host> {
     }
 
     /// Register before listing. Cancelling registration also drops its eventual subscription.
+    ///
+    /// # Errors
+    /// Reports registration or worker failures.
     pub async fn watch(&self, uri: &Uri, mode: WatchMode) -> Result<WatchHandle<'_>, VfsError> {
         let backend = self.registry.resolve_uri(uri, None)?;
         let uri = uri.clone();
@@ -99,6 +122,9 @@ impl<'host> FileManager<'host> {
     }
 
     /// Submit a journalled operation. Admission and conflicts are decided by the engine.
+    ///
+    /// # Errors
+    /// Returns Busy if all admission slots are held.
     pub fn operate(&self, operation: Mutation) -> Result<JobHandle<'_>, OperationError> {
         // Bound tasks even before the runtime first polls engine admission.
         let slot = self.jobs.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
@@ -113,6 +139,9 @@ impl<'host> FileManager<'host> {
     }
 
     /// One local name search without persistent state. At most two active workers per manager.
+    ///
+    /// # Errors
+    /// Rejects empty or oversized queries and exhausted search capacity.
     pub fn search(&self, root: &Uri, query: &str) -> Result<SearchSession<'_>, SearchError> {
         if query.is_empty() || query.len() > 4096 {
             return Err(SearchError::Invalid("invalid query"));
@@ -135,6 +164,15 @@ impl<'host> FileManager<'host> {
 }
 
 /// Exclusive directory receiver. Drop signals cancellation and closes the stream.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// let mut listing: DirSession<'_> = fm.open_dir(&root, Default::default())?;
+/// assert!(rt.block_on(listing.next()).transpose()?.is_some());
+/// rt.block_on(listing.close())?;
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub struct DirSession<'a> {
     stream: DirStream,
@@ -152,6 +190,9 @@ impl DirSession<'_> {
         self.cancel.cancel();
     }
     /// Stop and wait for producer completion.
+    ///
+    /// # Errors
+    /// Reports producer shutdown failures.
     pub async fn close(self) -> Result<(), VfsError> {
         self.cancel();
         self.stream.close().await
@@ -159,6 +200,15 @@ impl DirSession<'_> {
 }
 
 /// Single subscription. No detached polling loop is created.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// use hics_fm_vfs::WatchMode;
+/// let mut watch: WatchHandle<'_> = rt.block_on(fm.watch(&root, WatchMode::Shallow))?;
+/// watch.cancel();
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub struct WatchHandle<'a> {
     source: Option<Box<dyn WatchSubscription>>,
@@ -183,6 +233,18 @@ impl Drop for WatchHandle<'_> {
 }
 
 /// A journalled job. The engine retains responsibility for any admitted mutation.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// use hics_fm_ops::Mutation;
+/// let path = tmp.path().join("reports");
+/// let target = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+/// let job: JobHandle<'_> = fm.operate(Mutation::Mkdir { target, mode: 0o700 })?;
+/// rt.block_on(job.finish())?;
+/// assert!(path.is_dir());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub struct JobHandle<'a> {
     task: AbortOnDropHandle<Result<Receipt, OperationError>>,
@@ -195,6 +257,9 @@ impl JobHandle<'_> {
         self.cancel.cancel();
     }
     /// Consume the handle and collect the actual journal outcome.
+    ///
+    /// # Errors
+    /// Reports cancellation, engine or worker failures.
     pub async fn finish(mut self) -> Result<Receipt, OperationError> {
         (&mut self.task).await.map_err(|e| OperationError::Worker(e.to_string()))?
     }
@@ -206,6 +271,15 @@ impl Drop for JobHandle<'_> {
 }
 
 /// A bounded blocking search. Late results are discarded after cancellation.
+///
+/// ```
+#[doc = include_str!("example_host.md")]
+/// # let fm = FileManager::new(&rt, &backends, &engine);
+/// let query: SearchSession<'_> = fm.search(&root, "needle")?;
+/// query.cancel();
+/// assert!(matches!(rt.block_on(query.finish()), Err(hics_fm_search::SearchError::Cancelled)));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub struct SearchSession<'a> {
     task: AbortOnDropHandle<Result<String, SearchError>>,
@@ -218,6 +292,9 @@ impl SearchSession<'_> {
         self.cancel.cancel();
     }
     /// Collect the existing search report in its canonical JSON format.
+    ///
+    /// # Errors
+    /// Reports cancellation or search worker errors.
     pub async fn finish(mut self) -> Result<String, SearchError> {
         let result = (&mut self.task).await.map_err(std::io::Error::other)?;
         if self.cancel.is_cancelled() { Err(SearchError::Cancelled) } else { result }

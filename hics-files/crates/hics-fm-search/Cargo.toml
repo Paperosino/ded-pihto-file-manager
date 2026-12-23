@@ -7,7 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-tracing.workspace = true
+tracing-core = { version = "~0.1.37", default-features = false, features = ["std"] }
 thiserror.workspace = true
 cxx.workspace = true
 gio = {version="~0.20.12", features=["v2_66"]}
@@ -26,6 +26,9 @@ serde_json.workspace = true
 serde.workspace = true
 rustix = { version = "~1.1.2", features = ["fs", "process"] }
 tempfile.workspace = true
+
+[dev-dependencies]
+tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
 
 [lints]
 workspace = true

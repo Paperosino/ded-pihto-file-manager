@@ -124,7 +124,7 @@ impl Drop for IndexLock {
         // holds the open description. Release it at the transaction boundary.
         // Only a successful acquisition constructs this guard.
         if let Err(error) = flock(&self.0, FlockOperation::Unlock) {
-            tracing::warn!(target: "hics_files", component = "durable", detail = %error, "hics-fm: index unlock failed");
+            crate::diagnostics::warn("durable", "hics-fm: index unlock failed", &error);
         }
     }
 }
@@ -705,7 +705,7 @@ fn needs_wake(slot: &fs::File, event: notify::Result<notify::Event>) -> bool {
         _ => recovery::enqueue(slot, RESCAN),
     };
     if let Err(e) = result {
-        tracing::warn!(target: "hics_files", component = "durable", detail = %e, "search pending marker unavailable");
+        crate::diagnostics::warn("durable", "search pending marker unavailable", &e);
     }
     true
 }

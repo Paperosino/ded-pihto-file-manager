@@ -443,6 +443,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
         ),
         "REQ-OBS-291": ("script:cli-history",),
+        "REQ-API-061": ("script:host-docs","script:release-contracts"),
         "REQ-API-041": ("gui:FILE_MANAGER","gui:FILE_MANAGER_NARROW",
                         "rust:hics-fm-qt:file_manager::tests::bounded_dispatch",
                         "rust:hics-fm-storage:tests::show_items_dispatches_parent_to_gvfs_mount_boundary",

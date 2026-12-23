@@ -1968,7 +1968,8 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "toml_edit 0.22.27",
- "tracing",
+ "tracing-core",
+ "tracing-subscriber",
  "zip",
 ]
 

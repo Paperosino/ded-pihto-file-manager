@@ -15,6 +15,7 @@
 #[cfg(test)]
 mod acceptance;
 mod background;
+mod diagnostics;
 mod presentation;
 mod provider;
 mod recent;
@@ -835,10 +836,10 @@ pub fn index_usage(paths: &SearchPaths) -> Result<String> {
 fn lower_priority() {
     let (cpu, io) = hics_fm_backend_local::linux::lower_worker_priority();
     if let Err(error) = cpu {
-        tracing::warn!(target: "hics_files", component = "lib", detail = %error, "hics-fm: failed to lower search CPU priority");
+        crate::diagnostics::warn("lib", "hics-fm: failed to lower search CPU priority", &error);
     }
     if let Err(error) = io {
-        tracing::warn!(target: "hics_files", component = "lib", detail = %error, "hics-fm: failed to set idle search I/O");
+        crate::diagnostics::warn("lib", "hics-fm: failed to set idle search I/O", &error);
     }
 }
 /// Search names on a blocking worker without consulting host settings or

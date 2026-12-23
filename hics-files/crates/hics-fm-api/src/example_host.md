@@ -1,0 +1,11 @@
+# use hics_fm_api::*;
+# use hics_fm_core::Uri;
+# use hics_fm_ops::{Limits, OperationEngine};
+# use hics_fm_vfs::BackendRegistry;
+# let tmp = tempfile::tempdir()?;
+# let local = std::sync::Arc::new(hics_fm_backend_local::LocalBackend);
+# let mut backends = BackendRegistry::default();
+# backends.register("file", "local", 1, local.clone())?;
+# let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+# let engine = rt.block_on(OperationEngine::open(tmp.path().join("state/log"), local, Limits::default()))?;
+# let root = Uri::from_absolute_bytes(tmp.path().as_os_str().as_encoded_bytes())?;
