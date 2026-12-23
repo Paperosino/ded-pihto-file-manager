@@ -927,7 +927,7 @@ ApplicationWindow {
             if (report.phase === 3 && !report.failed) {
                 window.pendingMoveNotice = null
                 window.completionTarget = { folder: directory }
-                desktopProgress.complete(window.title, qsTr("Copy complete"), qsTr("Open folder"),
+                desktopProgress.complete(window.title, creatingLinks ? qsTr("Link creation complete") : qsTr("Copy complete"), qsTr("Open folder"),
                                          qsTranslate("ExtractionPanel", "Undo"), reportJob.canUndo)
             }
         }

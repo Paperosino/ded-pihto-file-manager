@@ -61,6 +61,7 @@ Dialog {
     }
     property bool portalImport: false
     property bool linkMode: false
+    readonly property bool creatingLinks: linkMode || !!report.hardlinks || !!report.symbolicLinks
     property bool waitingForScan: false
     property var exceptions: []
     readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length ? conflicts[pairIndex] : -1
@@ -221,17 +222,19 @@ Dialog {
                 //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                 qsTr("Selected: %Ln", "", Number(dialog.sourcesJson.length ? JSON.parse(dialog.sourcesJson).length : 0) || 0); color: Theme.mOnSurface; wrapMode: Text.Wrap }
             Label { Layout.fillWidth: true; visible: !dialog.sourcesJson.length; text: qsTr("Could not capture the selection. Refresh the folder or select fewer items: at most 10 000 items and 4 MiB of data per run."); color: Theme.error; wrapMode: Text.Wrap }
-            Label { Layout.fillWidth: true; visible: dialog.report.phase === 0 && dialog.conflictsLeft <= 0; text: qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+            Label { Layout.fillWidth: true; visible: dialog.report.phase === 0 && dialog.conflictsLeft <= 0; text: dialog.linkMode ? qsTr("Symbolic links point to the originals. Existing items will not be overwritten.") : qsTr("Files, folders and symbolic links are copied. Existing objects are never overwritten."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             RowLayout {
                 Layout.fillWidth: true
-                visible: !dialog.report.hardlinks && dialog.report.phase !== 6 && dialog.sourcesJson.length > 2
+                visible: !dialog.report.hardlinks && (dialog.report.phase === 0 || job.busy) && dialog.sourcesJson.length > 2
                 Label {
                     objectName: "copyConflictCount"
                     Layout.fillWidth: true
                     text: dialog.conflictsLeft >= 0
                         //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
                         ? (job.busy ? qsTr("Remaining name conflicts: %n", "", dialog.conflictsLeft)
-                                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                                    //: %1 is the number of conflicting link names.
+                                    : dialog.linkMode ? qsTr("Link name conflicts: %1").arg(Format.number(dialog.conflictsLeft))
+                                    //: %n is the number of conflicting copy names.
                                     : qsTr("Name conflicts if copied now: %n", "", dialog.conflictsLeft))
                         : job.conflictRows.length ? qsTr("Conflict count unavailable") : qsTr("Checking for conflicts…")
                     color: dialog.conflictsLeft > 0 ? Theme.primary : Theme.mOnSurfaceVariant
@@ -367,10 +370,10 @@ Dialog {
                     objectName: "copyComparisonOutcome"
                     Layout.fillWidth: true
                     visible: !!dialog.pair
-                    text: !dialog.pairKeepBoth ? qsTr("The existing item will stay unchanged. This copy will be skipped.")
+                    text: !dialog.pairKeepBoth && dialog.linkMode ? qsTr("The existing item will stay unchanged. No link will be created.") : !dialog.pairKeepBoth ? qsTr("The existing item will stay unchanged. This copy will be skipped.")
                         //: %1 is the proposed filename, including its extension.
                         : dialog.pair && dialog.pair.candidate ? qsTr("Suggested name: %1").arg(Format.displayName(dialog.pair.candidate))
-                        : qsTr("A free name will be checked when copying.")
+                        : dialog.linkMode ? qsTr("A free name will be checked when creating the link.") : qsTr("A free name will be checked when copying.")
                     textFormat: Text.PlainText
                     color: Theme.primary
                     wrapMode: Text.Wrap
@@ -530,7 +533,7 @@ Dialog {
                 visible: dialog.report.phase > 0
                 id: phaseLabel
                 objectName: "copyPhaseLabel"
-                text: dialog.cancelling && job.busy ? qsTr("Cancelling…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Paused") : qsTr("Pausing… The current step is finishing.")) : ["", qsTr("Checking sources and destination…"), dialog.report.hardlinks ? qsTr("Creating hard links…") : qsTr("Copying…"), (dialog.report.errors ?? dialog.report.failed) > 0 ? qsTr("Finished with errors") : dialog.report.hardlinks ? qsTr("Finished") : qsTr("Copy finished"), dialog.report.hardlinks ? qsTr("Cancelled. Created links are kept.") : qsTr("Cancelled. Completed copies are kept."), qsTr("Operations stopped"), qsTr("Waiting for confirmation")][dialog.report.phase]
+                text: dialog.cancelling && job.busy ? qsTr("Cancelling…") : job.busy && job.pauseRequested ? (dialog.report.pauseStatus === "paused" ? qsTr("Paused") : qsTr("Pausing… The current step is finishing.")) : ["", qsTr("Checking sources and destination…"), dialog.report.hardlinks ? qsTr("Creating hard links…") : dialog.linkMode ? qsTr("Creating symbolic links…") : qsTr("Copying…"), (dialog.report.errors ?? dialog.report.failed) > 0 ? qsTr("Finished with errors") : dialog.creatingLinks ? qsTr("Finished") : qsTr("Copy finished"), dialog.creatingLinks ? qsTr("Cancelled. Created links are kept.") : qsTr("Cancelled. Completed copies are kept."), qsTr("Operations stopped"), qsTr("Waiting for confirmation")][dialog.report.phase]
                 color: (dialog.report.errors ?? dialog.report.failed) > 0 || dialog.report.phase === 5 ? Theme.error : Theme.mOnSurface
                 wrapMode: Text.Wrap
                 Accessible.role: Accessible.StaticText
@@ -583,7 +586,7 @@ Dialog {
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: job.busy && dialog.report.phase === 2
+                visible: job.busy && dialog.report.phase === 2 && !dialog.creatingLinks
                 spacing: Theme.spaceS
                 BusyIndicator {
                     visible: !dialog.report.bytesTotal
@@ -611,7 +614,7 @@ Dialog {
                 Layout.fillWidth: true
             }
             Label { objectName: "copyHumanSummary"; Layout.fillWidth: true; visible: dialog.report.phase > 0 && dialog.report.phase !== 1 && dialog.report.phase !== 6; text:
-                dialog.report.hardlinks ?
+                dialog.creatingLinks ?
                 //: %1 processed, %2 linked, %3 errors, %4 warnings.
                 qsTr("Processed %1 · Links created %2 · Errors %3 · Warnings %4").arg(Format.number(dialog.report.processed)).arg(Format.number(dialog.report.copied)).arg(Format.number(dialog.report.errors ?? dialog.report.failed)).arg(Format.number(dialog.report.warnings)) :
                 //: %1 of %Ln processed, %2 copied, %3 errors, %4 warnings, %5 additional progress detail.
@@ -754,7 +757,7 @@ Dialog {
             ToolbarButton { objectName: "copyCompletedReport"; Layout.fillWidth: true; visible: !job.busy && job.hasReport; text: qsTr("Report"); onClicked: dialog.reportRequested() }
             ToolbarButton { objectName: "copyPause"; Layout.fillWidth: true; visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2); text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause"); enabled: !dialog.cancelling; onClicked: job.requestPause(!job.pauseRequested) }
             ToolbarButton { id: minimizeAction; objectName: "copyMinimize"; visible: job.busy; Layout.fillWidth: true; text: qsTr("Minimize"); symbol: "expand_more"; onClicked: dialog.close() }
-            ToolbarButton { id: startButton; Keys.onReturnPressed: if (dialog.defaultSkip && enabled) dialog.submit(); Keys.onEnterPressed: if (dialog.defaultSkip && enabled) dialog.submit(); objectName: "copyStart"; visible: !dialog.portalImport && !job.busy && !dialog.report.hardlinks; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip || dialog.movePending ? qsTr("Skip") : dialog.linkMode ? qsTr("Link") : qsTr("Copy"); symbol: "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: dialog.submit() }
+            ToolbarButton { id: startButton; Keys.onReturnPressed: if (dialog.defaultSkip && enabled) dialog.submit(); Keys.onEnterPressed: if (dialog.defaultSkip && enabled) dialog.submit(); objectName: "copyStart"; visible: !dialog.portalImport && !job.busy && !dialog.report.hardlinks; Layout.fillWidth: true; text: dialog.report.phase === 6 ? qsTr("Continue") : dialog.defaultSkip || dialog.movePending ? qsTr("Skip") : dialog.linkMode ? qsTr("Link") : qsTr("Copy"); symbol: dialog.linkMode ? "link" : "content_copy"; enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0 && dialog.sourcesJson.length > 2; onClicked: dialog.submit() }
             ToolbarButton { objectName: "copyCancel"; Layout.fillWidth: true; text: job.busy ? qsTr("Cancel") : qsTr("Close"); enabled: !job.busy || !dialog.cancelling; onClicked: { if (job.busy) { dialog.cancelling = true; job.cancel() } else dialog.close() } }
         }
     }

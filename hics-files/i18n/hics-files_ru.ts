@@ -200,6 +200,15 @@
             <translation>Копируются файлы, папки и символические ссылки. Существующие объекты не перезаписываются.</translation>
         </message>
         <message>
+            <source>Symbolic links point to the originals. Existing items will not be overwritten.</source>
+            <translation>Символические ссылки указывают на оригиналы. Существующие объекты не будут перезаписаны.</translation>
+        </message>
+        <message>
+            <source>Link name conflicts: %1</source>
+            <extracomment>%1 is the number of conflicting link names.</extracomment>
+            <translation>Конфликты имён ссылок: %1</translation>
+        </message>
+        <message>
             <source>Hide comparison</source>
             <translation>Скрыть сравнение</translation>
         </message>
@@ -248,6 +257,10 @@
             <translation>Существующий объект останется без изменений. Эта копия не будет создана.</translation>
         </message>
         <message>
+            <source>The existing item will stay unchanged. No link will be created.</source>
+            <translation>Существующий объект не изменится. Ссылка не будет создана.</translation>
+        </message>
+        <message>
             <source>Suggested name: %1</source>
             <extracomment>%1 is the proposed filename, including its extension.</extracomment>
             <translation>Предложенное имя: %1</translation>
@@ -255,6 +268,10 @@
         <message>
             <source>A free name will be checked when copying.</source>
             <translation>Свободное имя будет проверено при копировании.</translation>
+        </message>
+        <message>
+            <source>A free name will be checked when creating the link.</source>
+            <translation>При создании ссылки будет проверено свободное имя.</translation>
         </message>
         <message>
             <source>Destination folder</source>
@@ -344,6 +361,10 @@
         <message>
             <source>Waiting for confirmation</source>
             <translation>Ожидается подтверждение</translation>
+        </message>
+        <message>
+            <source>Creating symbolic links…</source>
+            <translation>Создание символических ссылок…</translation>
         </message>
         <message>
             <source>All items: about %1 s left</source>
@@ -507,7 +528,7 @@
         </message>
         <message numerus="yes">
             <source>Name conflicts if copied now: %n</source>
-            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <extracomment>%n is the number of conflicting copy names.</extracomment>
             <translation>
                 <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
                 <numerusform>Конфликтов при копировании сейчас: %n</numerusform>
@@ -621,6 +642,14 @@
             <translation>Отчёт о копировании</translation>
         </message>
         <message>
+            <source>Link creation report</source>
+            <translation>Отчёт о создании ссылок</translation>
+        </message>
+        <message>
+            <source>Link created</source>
+            <translation>Ссылка создана</translation>
+        </message>
+        <message>
             <source>The file owner could not be preserved: the filesystem refused the ownership change.</source>
             <translation>Владельца файла не удалось сохранить: файловая система отклонила смену владельца.</translation>
         </message>
@@ -643,6 +672,19 @@
         <message>
             <source>Copy finished.</source>
             <translation>Копирование завершено.</translation>
+        </message>
+        <message>
+            <source>Cancelled. Created links are kept.</source>
+            <translation>Отменено. Созданные ссылки сохранены.</translation>
+        </message>
+        <message>
+            <source>Link creation finished.</source>
+            <translation>Создание ссылок завершено.</translation>
+        </message>
+        <message>
+            <source>Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
+            <extracomment>%1 links, %2 errors, %3 warnings, %4 unprocessed items.</extracomment>
+            <translation>Создано ссылок: %1 · Ошибок: %2 · Предупреждений: %3 · Не обработано: %4</translation>
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
@@ -738,6 +780,14 @@
         <message>
             <source>Confirm undo copy</source>
             <translation>Подтвердить отмену копирования</translation>
+        </message>
+        <message>
+            <source>Confirm link removal</source>
+            <translation>Подтвердить удаление ссылок</translation>
+        </message>
+        <message>
+            <source>Remove created links</source>
+            <translation>Удалить созданные ссылки</translation>
         </message>
         <message>
             <source>Summary</source>
@@ -1758,6 +1808,10 @@
         <message>
             <source>File operations</source>
             <translation>Файловые операции</translation>
+        </message>
+        <message>
+            <source>Link creation complete</source>
+            <translation>Создание ссылок завершено</translation>
         </message>
         <message>
             <source>Gallery</source>
@@ -3995,6 +4049,15 @@ Last observed location: %2
 Записанный payload: %1
 Последнее наблюдаемое расположение: %2
 %3</translation>
+        </message>
+        <message>
+            <source>Symbolic link created</source>
+            <translation>Символическая ссылка создана</translation>
+        </message>
+        <message>
+            <source>Symbolic link created as ⁨%1⁩</source>
+            <extracomment>%1 is the final link name. Keep the bidi isolates.</extracomment>
+            <translation>Символическая ссылка создана под именем ⁨%1⁩</translation>
         </message>
         <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>

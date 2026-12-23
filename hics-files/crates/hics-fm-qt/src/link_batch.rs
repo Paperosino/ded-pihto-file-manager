@@ -61,9 +61,12 @@ pub(super) async fn run(
     batch: BatchOptions,
     progress: &mut impl FnMut(&Report),
 ) -> Report {
+    let batch = BatchOptions { symbolic_links: true, hardlinks: false, ..batch };
     let (guard, links) = match prepare(&sources, &context).await {
         Ok(pair) => pair,
-        Err(error) => return Report { total: sources.len(), ..Report::failure(error) },
+        Err(error) => {
+            return Report { symbolic_links: true, total: sources.len(), ..Report::failure(error) };
+        },
     };
     let names: BTreeMap<_, _> =
         links.iter().zip(&sources).map(|(a, b)| (a.uri.to_string(), b.uri.to_string())).collect();

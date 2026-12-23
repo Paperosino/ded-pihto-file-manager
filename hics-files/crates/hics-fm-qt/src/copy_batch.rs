@@ -44,8 +44,13 @@ pub(super) async fn run_batch(
     batch: BatchOptions,
     progress: &mut impl FnMut(&Report),
 ) -> Report {
-    let mut report =
-        Report { hardlinks: batch.hardlinks, phase: 1, total: sources.len(), ..Report::default() };
+    let mut report = Report {
+        symbolic_links: batch.symbolic_links,
+        hardlinks: batch.hardlinks,
+        phase: 1,
+        total: sources.len(),
+        ..Report::default()
+    };
     progress(&report);
     let mut last = Instant::now();
     if context.check().is_err() {
@@ -831,6 +836,8 @@ pub(super) async fn run_batch(
                 }
                 let outcome = if batch.hardlinks {
                     detail("hardlink_done", "hardlink_renamed")
+                } else if batch.symbolic_links {
+                    detail("symlink_done", "symlink_renamed")
                 } else {
                     detail("copy_done", "copy_renamed")
                 };

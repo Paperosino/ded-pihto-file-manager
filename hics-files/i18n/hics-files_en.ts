@@ -199,6 +199,15 @@
             <translation>Files, folders and symbolic links are copied. Existing objects are never overwritten.</translation>
         </message>
         <message>
+            <source>Symbolic links point to the originals. Existing items will not be overwritten.</source>
+            <translation>Symbolic links point to the originals. Existing items will not be overwritten.</translation>
+        </message>
+        <message>
+            <source>Link name conflicts: %1</source>
+            <extracomment>%1 is the number of conflicting link names.</extracomment>
+            <translation>Link name conflicts: %1</translation>
+        </message>
+        <message>
             <source>Hide comparison</source>
             <translation>Hide comparison</translation>
         </message>
@@ -247,6 +256,10 @@
             <translation>The existing item will stay unchanged. This copy will be skipped.</translation>
         </message>
         <message>
+            <source>The existing item will stay unchanged. No link will be created.</source>
+            <translation>The existing item will stay unchanged. No link will be created.</translation>
+        </message>
+        <message>
             <source>Suggested name: %1</source>
             <extracomment>%1 is the proposed filename, including its extension.</extracomment>
             <translation>Suggested name: %1</translation>
@@ -254,6 +267,10 @@
         <message>
             <source>A free name will be checked when copying.</source>
             <translation>A free name will be checked when copying.</translation>
+        </message>
+        <message>
+            <source>A free name will be checked when creating the link.</source>
+            <translation>A free name will be checked when creating the link.</translation>
         </message>
         <message>
             <source>Destination folder</source>
@@ -343,6 +360,10 @@
         <message>
             <source>Waiting for confirmation</source>
             <translation>Waiting for confirmation</translation>
+        </message>
+        <message>
+            <source>Creating symbolic links…</source>
+            <translation>Creating symbolic links…</translation>
         </message>
         <message>
             <source>All items: about %1 s left</source>
@@ -502,7 +523,7 @@
         </message>
         <message numerus="yes">
             <source>Name conflicts if copied now: %n</source>
-            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <extracomment>%n is the number of conflicting copy names.</extracomment>
             <translation>
                 <numerusform>Name conflicts if copied now: %n</numerusform>
                 <numerusform>Name conflicts if copied now: %n</numerusform>
@@ -613,6 +634,14 @@
             <translation>Copy report</translation>
         </message>
         <message>
+            <source>Link creation report</source>
+            <translation>Link creation report</translation>
+        </message>
+        <message>
+            <source>Link created</source>
+            <translation>Link created</translation>
+        </message>
+        <message>
             <source>The file owner could not be preserved: the filesystem refused the ownership change.</source>
             <translation>The file owner could not be preserved: the filesystem refused the ownership change.</translation>
         </message>
@@ -635,6 +664,19 @@
         <message>
             <source>Copy finished.</source>
             <translation>Copy finished.</translation>
+        </message>
+        <message>
+            <source>Cancelled. Created links are kept.</source>
+            <translation>Cancelled. Created links are kept.</translation>
+        </message>
+        <message>
+            <source>Link creation finished.</source>
+            <translation>Link creation finished.</translation>
+        </message>
+        <message>
+            <source>Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
+            <extracomment>%1 links, %2 errors, %3 warnings, %4 unprocessed items.</extracomment>
+            <translation>Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</translation>
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
@@ -728,6 +770,14 @@
         <message>
             <source>Confirm undo copy</source>
             <translation>Confirm undo copy</translation>
+        </message>
+        <message>
+            <source>Confirm link removal</source>
+            <translation>Confirm link removal</translation>
+        </message>
+        <message>
+            <source>Remove created links</source>
+            <translation>Remove created links</translation>
         </message>
         <message>
             <source>Summary</source>
@@ -1745,6 +1795,10 @@
         <message>
             <source>File operations</source>
             <translation>File operations</translation>
+        </message>
+        <message>
+            <source>Link creation complete</source>
+            <translation>Link creation complete</translation>
         </message>
         <message>
             <source>Gallery</source>
@@ -3963,6 +4017,15 @@ Last observed location: %2
 Recorded payload: %1
 Last observed location: %2
 %3</translation>
+        </message>
+        <message>
+            <source>Symbolic link created</source>
+            <translation>Symbolic link created</translation>
+        </message>
+        <message>
+            <source>Symbolic link created as ⁨%1⁩</source>
+            <extracomment>%1 is the final link name. Keep the bidi isolates.</extracomment>
+            <translation>Symbolic link created as ⁨%1⁩</translation>
         </message>
         <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>

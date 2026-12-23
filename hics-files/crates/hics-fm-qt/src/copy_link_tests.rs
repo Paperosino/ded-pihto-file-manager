@@ -32,6 +32,9 @@ async fn paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_creat
         report.rows,
         report.error
     );
+    assert_eq!(report.snapshot_value(false)["symbolicLinks"], true);
+    assert_eq!(report.presentation().snapshot_value(true)["symbolicLinks"], true);
+    assert_eq!(report.snapshot_value(false)["hardlinks"], false);
     assert_eq!(report.rows[0]["uri"], uri(&file)?.to_string());
     assert_eq!(report.snapshot_value(true)["errors"], 0);
     assert_eq!(std::fs::read_link(target.join(file.file_name().ok_or("name")?))?, file);

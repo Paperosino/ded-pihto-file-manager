@@ -655,6 +655,7 @@ impl qobject::CopyJob {
                                         keep_both,
                                         exceptions: policy.exceptions.clone(),
                                         hardlinks: links == LinkMode::Hard,
+                                        ..BatchOptions::default()
                                     },
                                     &mut progress,
                                 )
@@ -671,6 +672,7 @@ impl qobject::CopyJob {
                                         keep_both,
                                         exceptions: policy.exceptions.clone(),
                                         hardlinks: links == LinkMode::Hard,
+                                        ..BatchOptions::default()
                                     },
                                     &mut progress,
                                 )
@@ -709,6 +711,9 @@ impl qobject::CopyJob {
                 },
                 Err(error) => Report::failure(error),
             };
+            // Preflight can fail before the batch is constructed. Keep its operation in the report.
+            report.symbolic_links = links == LinkMode::Symbolic;
+            report.hardlinks = links == LinkMode::Hard;
             if links == LinkMode::Portal && report.phase == 6 {
                 // A transfer key is single-use. Never retry by reopening its paths.
                 report =
@@ -865,6 +870,7 @@ fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), Stri
 #[derive(Clone)]
 struct Report {
     hardlinks: bool,
+    symbolic_links: bool,
     windows: usize,
     window_items: usize,
     phase: u8,
@@ -909,6 +915,7 @@ impl Default for Report {
     fn default() -> Self {
         Self {
             hardlinks: false,
+            symbolic_links: false,
             windows: 0,
             window_items: 0,
             phase: 0,
@@ -954,6 +961,7 @@ impl Report {
     fn presentation(&self) -> Self {
         Self {
             hardlinks: self.hardlinks,
+            symbolic_links: self.symbolic_links,
             windows: self.windows,
             window_items: self.window_items,
             phase: self.phase,
@@ -1013,7 +1021,7 @@ impl Report {
         snapshot
     }
     fn snapshot_value(&self, rows: bool) -> Value {
-        json!({"hardlinks":self.hardlinks,"copyWindows":self.windows,"windowItems":self.window_items,"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
+        json!({"symbolicLinks":self.symbolic_links,"hardlinks":self.hardlinks,"copyWindows":self.windows,"windowItems":self.window_items,"bytesTotal":self.bytes_total.map(|n|n.to_string()),"uncertainDirect":self.uncertain_direct.as_ref().map(|(uri,count)|json!({"uri":uri,"bytes":count.to_string()})),"currentIsTree":self.current_is_tree,"checkedSources":self.checked_sources,"pauseStatus":match self.pause { PauseStatus::Running=>"running",PauseStatus::Requested=>"requested",PauseStatus::Paused=>"paused" },"currentSpeedBps":self.estimate.speed_bps,"currentEtaSeconds":self.estimate.eta_seconds,"currentStalled":self.estimate.stalled,"currentBytes":self.transfer.logical_bytes.to_string(),"currentTotalBytes":self.transfer.total_bytes.map(|n|n.to_string()),"currentStage":match self.transfer.stage { CopyStage::Preparing=>"preparing",CopyStage::Data=>"data",CopyStage::Finalizing=>"finalizing" },"requiredBytes":self.required_bytes.map(|n|n.to_string()),"availableBytes":self.available_bytes.map(|n|n.to_string()),"spaceWarningKind":self.space_warning_kind,"directCopies":self.direct_copies,"copySafety":self.copy_safety,"phase":self.phase,"total":self.total,"processed":self.processed,"unprocessed":self.total.saturating_sub(self.processed),"copied":self.copied,"failed":self.failed,"skipped":self.skipped,"errors":self.failed.saturating_sub(self.skipped),"warnings":self.warnings,"bytes":self.bytes.to_string(),"current":self.current,"error":self.error,"rows":if rows { self.rows.iter().take(200).map(|row| json!({"name":row["name"],"status":row["status"],"detail":row["detail"].as_str().unwrap_or_default().chars().take(512).collect::<String>()})).collect::<Vec<_>>() } else { Vec::new() },"truncated":self.processed>200})
     }
     fn committed(
         &mut self,
@@ -1122,6 +1130,7 @@ impl ConflictPolicy {
 struct BatchOptions {
     exceptions: std::collections::BTreeSet<usize>,
     hardlinks: bool,
+    symbolic_links: bool,
     allow_low_space: bool,
     keep_both: bool,
 }

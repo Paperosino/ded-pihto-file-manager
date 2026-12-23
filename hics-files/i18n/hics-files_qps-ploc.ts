@@ -200,6 +200,15 @@
             <translation>Ĥíĉš Fíĺéš: Ƒíĺéš, ƒóĺđéŕš áńđ šýmƀóĺíĉ ĺíńķš áŕé ĉóṕíéđ. Éẋíšţíńĝ óƀĵéĉţš áŕé ńéṽéŕ óṽéŕŵŕíţţéń.·····························</translation>
         </message>
         <message>
+            <source>Symbolic links point to the originals. Existing items will not be overwritten.</source>
+            <translation>Ĥíĉš Fíĺéš: Šýmƀóĺíĉ ĺíńķš ṕóíńţ ţó ţĥé óŕíĝíńáĺš. Éẋíšţíńĝ íţémš ŵíĺĺ ńóţ ƀé óṽéŕŵŕíţţéń.···························</translation>
+        </message>
+        <message>
+            <source>Link name conflicts: %1</source>
+            <extracomment>%1 is the number of conflicting link names.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ńámé ĉóńƒĺíĉţš: %1········</translation>
+        </message>
+        <message>
             <source>Hide comparison</source>
             <translation>Ĥíĉš Fíĺéš: Ĥíđé ĉómṕáŕíšóń·····</translation>
         </message>
@@ -248,6 +257,10 @@
             <translation>Ĥíĉš Fíĺéš: Ţĥé éẋíšţíńĝ íţém ŵíĺĺ šţáý úńĉĥáńĝéđ. Ţĥíš ĉóṕý ŵíĺĺ ƀé šķíṕṕéđ.······················</translation>
         </message>
         <message>
+            <source>The existing item will stay unchanged. No link will be created.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé éẋíšţíńĝ íţém ŵíĺĺ šţáý úńĉĥáńĝéđ. Ńó ĺíńķ ŵíĺĺ ƀé ĉŕéáţéđ.······················</translation>
+        </message>
+        <message>
             <source>Suggested name: %1</source>
             <extracomment>%1 is the proposed filename, including its extension.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Šúĝĝéšţéđ ńámé: %1······</translation>
@@ -255,6 +268,10 @@
         <message>
             <source>A free name will be checked when copying.</source>
             <translation>Ĥíĉš Fíĺéš: Á ƒŕéé ńámé ŵíĺĺ ƀé ĉĥéĉķéđ ŵĥéń ĉóṕýíńĝ.··············</translation>
+        </message>
+        <message>
+            <source>A free name will be checked when creating the link.</source>
+            <translation>Ĥíĉš Fíĺéš: Á ƒŕéé ńámé ŵíĺĺ ƀé ĉĥéĉķéđ ŵĥéń ĉŕéáţíńĝ ţĥé ĺíńķ.·················</translation>
         </message>
         <message>
             <source>Destination folder</source>
@@ -344,6 +361,10 @@
         <message>
             <source>Waiting for confirmation</source>
             <translation>Ĥíĉš Fíĺéš: Ŵáíţíńĝ ƒóŕ ĉóńƒíŕmáţíóń········</translation>
+        </message>
+        <message>
+            <source>Creating symbolic links…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ šýmƀóĺíĉ ĺíńķš…········</translation>
         </message>
         <message>
             <source>All items: about %1 s left</source>
@@ -507,7 +528,7 @@
         </message>
         <message numerus="yes">
             <source>Name conflicts if copied now: %n</source>
-            <extracomment>The numerus argument counts entries in this operation or view. Use the plural forms of the target language.</extracomment>
+            <extracomment>%n is the number of conflicting copy names.</extracomment>
             <translation>
                 <numerusform>Ĥíĉš Fíĺéš: Ńámé ĉóńƒĺíĉţš íƒ ĉóṕíéđ ńóŵ: %n···········</numerusform>
                 <numerusform>Ĥíĉš Fíĺéš: Ńámé ĉóńƒĺíĉţš íƒ ĉóṕíéđ ńóŵ: %n···········</numerusform>
@@ -621,6 +642,14 @@
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ŕéṕóŕţ···</translation>
         </message>
         <message>
+            <source>Link creation report</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ĉŕéáţíóń ŕéṕóŕţ·······</translation>
+        </message>
+        <message>
+            <source>Link created</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ĉŕéáţéđ····</translation>
+        </message>
+        <message>
             <source>The file owner could not be preserved: the filesystem refused the ownership change.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé óŵńéŕ ĉóúĺđ ńóţ ƀé ṕŕéšéŕṽéđ: ţĥé ƒíĺéšýšţém ŕéƒúšéđ ţĥé óŵńéŕšĥíṕ ĉĥáńĝé.·····························</translation>
         </message>
@@ -643,6 +672,19 @@
         <message>
             <source>Copy finished.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóṕý ƒíńíšĥéđ.····</translation>
+        </message>
+        <message>
+            <source>Cancelled. Created links are kept.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺéđ. Ĉŕéáţéđ ĺíńķš áŕé ķéṕţ.···········</translation>
+        </message>
+        <message>
+            <source>Link creation finished.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ĉŕéáţíóń ƒíńíšĥéđ.········</translation>
+        </message>
+        <message>
+            <source>Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4</source>
+            <extracomment>%1 links, %2 errors, %3 warnings, %4 unprocessed items.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķš ĉŕéáţéđ: %1 · Éŕŕóŕš: %2 · Ŵáŕńíńĝš: %3 · Ńóţ ṕŕóĉéššéđ: %4······················</translation>
         </message>
         <message numerus="yes">
             <source>Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3</source>
@@ -738,6 +780,14 @@
         <message>
             <source>Confirm undo copy</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóńƒíŕm úńđó ĉóṕý·····</translation>
+        </message>
+        <message>
+            <source>Confirm link removal</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóńƒíŕm ĺíńķ ŕémóṽáĺ·······</translation>
+        </message>
+        <message>
+            <source>Remove created links</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕémóṽé ĉŕéáţéđ ĺíńķš·······</translation>
         </message>
         <message>
             <source>Summary</source>
@@ -1758,6 +1808,10 @@
         <message>
             <source>File operations</source>
             <translation>Ĥíĉš Fíĺéš: Ƒíĺé óṕéŕáţíóńš·····</translation>
+        </message>
+        <message>
+            <source>Link creation complete</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺíńķ ĉŕéáţíóń ĉómṕĺéţé·······</translation>
         </message>
         <message>
             <source>Gallery</source>
@@ -3995,6 +4049,15 @@ Last observed location: %2
 Ŕéĉóŕđéđ ṕáýĺóáđ: %1
 Ĺášţ óƀšéŕṽéđ ĺóĉáţíóń: %2
 %3·····························································</translation>
+        </message>
+        <message>
+            <source>Symbolic link created</source>
+            <translation>Ĥíĉš Fíĺéš: Šýmƀóĺíĉ ĺíńķ ĉŕéáţéđ·······</translation>
+        </message>
+        <message>
+            <source>Symbolic link created as ⁨%1⁩</source>
+            <extracomment>%1 is the final link name. Keep the bidi isolates.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šýmƀóĺíĉ ĺíńķ ĉŕéáţéđ áš ⁨%1⁩··········</translation>
         </message>
         <message>
             <source>Use a private directory for reports, not a symbolic link. The existing file is unchanged.</source>

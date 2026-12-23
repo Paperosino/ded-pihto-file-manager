@@ -99,6 +99,22 @@
            || QFileInfo(dst).isSymLink()!=(mode==3) || (mode==3 && QFileInfo(dst).symLinkTarget()!=src)) {
             fail(714); return;
         }
+        if (mode == 1 || mode == 3) {
+            auto *job = root->findChild<QObject*>("copyJob");
+            if (!job) { fail(720); return; }
+            const auto snapshot = QJsonDocument::fromJson(job->property("snapshot").toString().toUtf8()).object();
+            const auto summary = QJsonDocument::fromJson(job->property("reportSummary").toString().toUtf8()).object();
+            const auto rows = snapshot["rows"].toArray();
+            const bool link = QFileInfo(dst).isSymLink();
+            if (snapshot["symbolicLinks"] != QJsonValue(link) || summary["symbolicLinks"] != QJsonValue(link)
+                || summary["hardlinks"].toBool() || summary["copied"].toInt() != 1 || rows.size() != 1
+                || rows.first().toObject()["status"].toString() != "ok") { fail(721); return; }
+            const auto detail = rows.first().toObject()["detail"].toString();
+            if (detail.isEmpty() || (QLocale().language() == QLocale::Russian &&
+                detail != (link ? QStringLiteral("Символическая ссылка создана") : QStringLiteral("Скопировано")))) {
+                fail(722); return;
+            }
+        }
         qInfo()<<"PASS actual Qt drop"<<mode<<name;
         finishSmoke(0); return;
     }

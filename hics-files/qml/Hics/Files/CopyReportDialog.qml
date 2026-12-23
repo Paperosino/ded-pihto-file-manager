@@ -7,7 +7,8 @@ import Hics.Native
 Dialog {
     id: dialog
     objectName: "copyReportDialog"
-    readonly property string accessibleName: qsTr("Copy report")
+    readonly property bool linkReport: !!summary.symbolicLinks || !!summary.hardlinks
+    readonly property string accessibleName: linkReport ? qsTr("Link creation report") : qsTr("Copy report")
     required property var copyJob
     property Item returnFocusItem
     signal showDirectory(string directory)
@@ -30,7 +31,7 @@ Dialog {
     function statusText(row) {
         if (row.uncertain) return qsTr("Outcome not confirmed")
         switch (row.status) {
-        case "ok": return qsTr("Copied")
+        case "ok": return dialog.linkReport ? qsTr("Link created") : qsTr("Copied")
         case "warning": return qsTr("Warning")
         case "cancelled": return qsTr("Cancelled")
         case "unprocessed": return qsTr("Not processed")
@@ -82,11 +83,15 @@ Dialog {
     onAboutToHide: { searchDelay.stop(); copyJob.cancelReportPage(); reportSearchPaste.invalidateScope(); undoArmed = false }
     onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
     background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.blobLargeRadius; border.color: Theme.outline; border.width: 1 }
-    header: Label { text: qsTr("Copy report"); font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarge; padding: Theme.space2XL; bottomPadding: Theme.spaceM; color: Theme.mOnSurface }
+    header: Label { text: dialog.accessibleName; font.family: Theme.fontFamily; font.pixelSize: Theme.fontLarge; padding: Theme.space2XL; bottomPadding: Theme.spaceM; color: Theme.mOnSurface }
     contentItem: ColumnLayout {
         spacing: Theme.spaceS
-        Label { visible: !dialog.showResults; Layout.fillWidth: true; text: dialog.summary.phase === 4 ? qsTr("Job cancelled. Completed copies are kept.") : dialog.summary.phase === 5 ? qsTr("Operations stopped. The reason is listed below.") : dialog.summary.failed > 0 ? qsTr("Finished with errors.") : qsTr("Copy finished."); color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error : Theme.mOnSurface; wrapMode: Text.Wrap }
+        Label { visible: !dialog.showResults; Layout.fillWidth: true; text: dialog.summary.phase === 4 && dialog.linkReport ? qsTr("Cancelled. Created links are kept.") : dialog.summary.phase === 4 ? qsTr("Job cancelled. Completed copies are kept.") : dialog.summary.phase === 5 ? qsTr("Operations stopped. The reason is listed below.") : dialog.summary.failed > 0 ? qsTr("Finished with errors.") : dialog.linkReport ? qsTr("Link creation finished.") : qsTr("Copy finished."); color: dialog.summary.failed > 0 || dialog.summary.phase === 5 ? Theme.error : Theme.mOnSurface; wrapMode: Text.Wrap }
         Label { objectName: "copyReportSummary"; Layout.fillWidth: true; text:
+            //: %1 links, %2 errors, %3 warnings, %4 unprocessed items.
+            dialog.linkReport ? qsTr("Links created: %1 · Errors: %2 · Warnings: %3 · Not processed: %4")
+                .arg(Format.number(dialog.summary.copied)).arg(Format.number(dialog.summary.failed))
+                .arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))) :
             //: %Ln counts copies. %1, %2 and %3 count errors, warnings and skipped entries.
             qsTr("Copied: %Ln · Errors: %1 · Warnings: %2 · Not processed: %3", "", Number(dialog.summary.copied) || 0).arg(Format.number(dialog.summary.failed)).arg(Format.number(dialog.summary.warnings)).arg(Format.number(Math.max(0, dialog.summary.total - dialog.summary.processed))); color: Theme.mOnSurface; wrapMode: Text.Wrap }
 
@@ -233,7 +238,7 @@ Dialog {
             ToolbarButton { objectName: "copyReportNext"; text: qsTr("Next"); enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages; onClicked: dialog.loadPage(dialog.pageIndex + 1) }
         }
         ToolbarButton { objectName: "saveCopyReport"; visible: !dialog.showResults; text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report"); enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport; onClicked: dialog.copyJob.saveReport() }
-        ToolbarButton { objectName: "undoCopyButton"; visible: !dialog.showResults && dialog.copyJob.canUndo; text: dialog.copyJob.busy ? qsTr("Undoing…") : dialog.undoArmed ? qsTr("Confirm undo copy") : qsTr("Undo copy"); symbol: "undo"; enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy; onClicked: { if (dialog.undoArmed) { dialog.undoArmed = false; dialog.copyJob.undoCopy() } else { dialog.undoArmed = true } } }
+        ToolbarButton { objectName: "undoCopyButton"; visible: !dialog.showResults && dialog.copyJob.canUndo; text: dialog.copyJob.busy ? qsTr("Undoing…") : dialog.linkReport ? (dialog.undoArmed ? qsTr("Confirm link removal") : qsTr("Remove created links")) : dialog.undoArmed ? qsTr("Confirm undo copy") : qsTr("Undo copy"); symbol: "undo"; enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy; onClicked: { if (dialog.undoArmed) { dialog.undoArmed = false; dialog.copyJob.undoCopy() } else { dialog.undoArmed = true } } }
         ScrollView {
             id: statusScroll
             Layout.fillWidth: true
