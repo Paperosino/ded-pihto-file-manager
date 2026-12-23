@@ -1,0 +1,108 @@
+{
+  "id": "REQ-TEST-071",
+  "schema": 2,
+  "sources": "26db5a9887052523dbf1a7558e7085d14263d70a3aef340518ac0c529aece46e",
+  "requirement": "da8f579b16887517a54671997476040554b2dfc10409fa0db770aeb98124b69a",
+  "matrix": "7a8bb82b0d6e8391200b6bd1e7ae1aec57d9df2b490c87d4b0adb755c2a0c791",
+  "spec": "6f555b6df577f9a27f94ef656bd056fff51a4d5cfc01f9ae11ff394073869761",
+  "status": "PASS",
+  "mode": "development",
+  "base": "dd404ac9277b092d0defab87466112889d9717f1",
+  "binary": "6bffaf8e2f2d54305d14e87981921f2891e838540f2ef26ad696c48fc48c2650",
+  "cli": "f6ab27b2c954ba6ca6b4fa8d5744e410c85ea84b35ffd8960f856bb6974e490b",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4de3c46e705a94fcc9371abf4ef270116298c46ce60511695a2b4921e6194e3a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3e590a1b12b84df27075f5e108a4dd1634c6bed55aa69656c1730fb56c7a0aa3"
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e24027fe8d85aa626f472c7a363cae42499384a37bbf5673f018ca93bcd76911"
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5c35bb1df1caa198e16335cee725e86f245515d85440c93c5014a800b06746b"
+    },
+    "script:model-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "720bf8dac465f5635f7b1460dc07bec43ac2ca1b369deafeb47bc9d0cefec946"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7f278359266e7d41912224099e25f851b361f71b005e672deb8bfce3af75377c"
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3"
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc"
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c4c2e35553c1bca15ade5222237c2a36273a531db9682d7241910a89707ac33"
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97c4afe723d00b896ae9d99d94adc854d1601dab3ab89eb3fb2262956b40855e"
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6766005eec737497143bd7bd3302cd81452e97a4f93ef13cdaf8ee16bdfb1ea0"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d19743fe3101ac5980f730525cbfb18444701fbe1402915e6b6e3a5e00c1dfc6"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6bb701f1b2090a81ed63d9e1bf58e90564a71875ca107eee49211e1515d67e4a"
+    }
+  },
+  "frames": {
+    "PATTERN": {
+      "path": "PATTERN/frames/4030697-10.png",
+      "png": "94f2e967a0d45b6e5e2efc42cbcd02ae1585c8ad902d6522d60b94675aeb2253",
+      "observation": "Выделены folder и file10.txt, между ними file2.txt без заливки. Внизу виден счётчик 2 из 3 и объём 10 Б."
+    },
+    "TREE": {
+      "path": "TREE/frames/4030763-4.png",
+      "png": "1a33879b03110dcbe75043ea9860db93d711a9b2b0ff09e2ff76c03f145fd9ea",
+      "observation": "В кадре модели виден список с рамкой на folder. Дополнительный TREEREAL через Ctrl+4 показывает deep.txt с отступом под раскрытым nested и отдельную строку inner.txt."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/4030886-6.png",
+      "png": "438b61a58db28bf2acaff28e8c843158b0edffdc203182d2a40655d219981176",
+      "observation": "В сетке рамка охватывает file2.txt с подписью Файл. Соседние карточки не перекрыты, справа внизу размер значков 32 px."
+    }
+  }
+}

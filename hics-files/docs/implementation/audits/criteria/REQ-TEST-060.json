@@ -2,26 +2,30 @@
   "version": 1,
   "id": "REQ-TEST-060",
   "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
-  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
-  "review": "Самопроверка §32. Ожидание завершения производителя ограничено, пауза освобождает подтверждение.",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
   "criteria": [
     {
-      "condition": "Приостановленные таймеры потока и паузы",
-      "route": "Виртуальное продвижение Tokio без системной задержки",
-      "expected": "Отличаются задержанный успешный ответ и таймаут",
-      "observed": "Ожидание завершения производителя ограничено, пауза освобождает подтверждение.",
-      "check": "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout, rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget, rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
-      "verdict": "PASS",
+      "condition": "Управляемые часы в проверках debounce и сроков потока",
+      "route": "script:runtime-contracts → rust:hics-fm-qt:preview::inspector::tests::rapid_selection → rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget → rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline → rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement → rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+      "expected": "Управляемые часы в проверках debounce и сроков потока",
+      "observed": "Проверены таймеры VFS и предпросмотра, выполнена инвентаризация тестовых функций.",
+      "check": "script:runtime-contracts",
       "probes": [
-        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
         "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
-        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
-      ]
+        "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout"
+      ],
+      "verdict": "PASS"
     },
     {
-      "condition": "Не все тесты с таймерами вне VFS переведены на управляемое время.",
+      "condition": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`.",
       "verdict": "NOT RUN",
-      "reason": "Не все тесты с таймерами вне VFS переведены на управляемое время."
+      "reason": "47 кандидатов с timeout без start_paused требуют разбора реального ввода-вывода и виртуальных часов."
     }
-  ]
+  ],
+  "criteria_change": "Сохранены контроль первого пакета, общий срок и пауза. Дополнительно проверены таймер предпросмотра, тесты всего workspace и реальное время защитных ожиданий."
 }

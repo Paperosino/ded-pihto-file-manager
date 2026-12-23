@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-115",
+  "spec": "| REQ-ENG-115 | Бенчмарк MUST иметь `sample_size` и `warm_up_time`, достаточные для стабильности (≥ 30 итераций, ≥ 3 с прогрева). | MUST | шум на мелких операциях | `bench` job |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Прогрев не менее трёх секунд и не менее 30 выборок",
+      "route": "script:directory-bench",
+      "expected": "Прогрев не менее трёх секунд и не менее 30 выборок",
+      "observed": "Для семи серий проверены фактический прогрев, по 40 положительных измерений и отрицательные контроли.",
+      "check": "script:directory-bench",
+      "probes": [
+        "script:directory-bench"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

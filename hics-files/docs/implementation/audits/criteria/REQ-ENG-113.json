@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-113",
+  "spec": "| REQ-ENG-113 | Бенчмарки MUST использовать `criterion` с `Throughput::Bytes`/`Throughput::Elements` и явной группой. | MUST | без единиц измерения числа несравнимы между прогонами | ревью, `cargo bench --no-run` |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Группы Criterion с явным числом элементов",
+      "route": "script:directory-bench",
+      "expected": "Группы Criterion с явным числом элементов",
+      "observed": "Проверены две сортировки, четыре варианта переименования и чтение TMS. Для каждой группы проверено фактическое поле throughput.",
+      "check": "script:directory-bench",
+      "probes": [
+        "script:directory-bench"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

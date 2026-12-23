@@ -1678,9 +1678,22 @@
       "source": "docs/spec/04-architecture.md",
       "line": 359,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-ops/src/engine/providers.rs",
+        "crates/hics-fm-ops/src/retirement.rs",
+        "crates/hics-fm-ops/src/engine/batch.rs",
+        "crates/hics-fm-vfs/src/spawner.rs",
+        "scripts/runtime_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-005.json",
+        "script:runtime-contracts",
+        "rust:hics-fm-vfs:spawner::tests::no_task_leaks",
+        "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task",
+        "docs/implementation/acceptance/REQ-ARC-005.json"
+      ]
     },
     {
       "id": "REQ-ARC-006",
@@ -3181,9 +3194,21 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 209,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/pools.rs",
+        "crates/hics-fm-qt/src/thumbnail_schedule.rs",
+        "crates/hics-fm-qt/src/index_search.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-001.json",
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:pools::tests::bounded_pool_overrides",
+        "rust:hics-fm-qt:preview::schedule::tests::admission_limits",
+        "rust:hics-fm-qt:index_search::tests::index_shutdown_waits_for_every_reader",
+        "docs/implementation/acceptance/REQ-ASY-001.json"
+      ]
     },
     {
       "id": "REQ-ASY-010",
@@ -3256,9 +3281,16 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 211,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/blocking.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-021.json",
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation"
+      ],
+      "remaining": "Остались spawn_blocking без доказанного срока или токена, включая открытие журнала."
     },
     {
       "id": "REQ-ASY-022",
@@ -3412,18 +3444,22 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 318,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs",
+        "scripts/runtime_contracts.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-040.json",
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
         "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
         "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
-        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
-      ],
-      "remaining": "Остальные пакеты требуют инвентаризации тестов с реальными таймерами."
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "docs/implementation/acceptance/REQ-ASY-040.json"
+      ]
     },
     {
       "id": "REQ-ASY-041",
@@ -4500,9 +4536,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 575,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-061.json",
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding"
+      ],
+      "remaining": "Не доказана недостижимость blocking_step из runtime. Проверить границы block_on при запуске и остановке."
     },
     {
       "id": "REQ-ENG-062",
@@ -4565,18 +4608,47 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 580,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-ops/src/engine.rs",
+        "crates/hics-fm-ops/src/engine/providers.rs",
+        "crates/hics-fm-ops/src/retirement.rs",
+        "crates/hics-fm-ops/src/engine/batch.rs",
+        "crates/hics-fm-vfs/src/spawner.rs",
+        "scripts/runtime_contracts.py",
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "crates/hics-fm-storage/src/native/bridge.rs",
+        "crates/hics-fm-storage/src/native/camera.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-066.json",
+        "script:runtime-contracts",
+        "rust:hics-fm-vfs:spawner::tests::no_task_leaks",
+        "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task",
+        "docs/implementation/acceptance/REQ-ENG-066.json"
+      ]
     },
     {
       "id": "REQ-ENG-067",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 581,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-vfs/src/batch.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "scripts/runtime_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-067.json",
+        "script:runtime-contracts",
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+        "rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation",
+        "gui:TREE",
+        "docs/implementation/acceptance/REQ-ENG-067.json"
+      ]
     },
     {
       "id": "REQ-ENG-068",
@@ -5106,9 +5178,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 877,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs",
+        "scripts/runtime_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-104.json",
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
+        "rust:hics-fm-vfs:spawner::tests::no_task_leaks",
+        "docs/implementation/acceptance/REQ-ENG-104.json"
+      ]
     },
     {
       "id": "REQ-ENG-105",
@@ -5210,9 +5292,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 937,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/directory_bench.py",
+        "crates/hics-fm-core/benches/directory.rs",
+        "crates/hics-fm-core/Cargo.toml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-113.json",
+        "script:directory-bench",
+        "docs/implementation/acceptance/REQ-ENG-113.json"
+      ]
     },
     {
       "id": "REQ-ENG-114",
@@ -5241,9 +5331,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 939,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/directory_bench.py",
+        "crates/hics-fm-core/benches/directory.rs",
+        "crates/hics-fm-core/Cargo.toml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-115.json",
+        "script:directory-bench",
+        "docs/implementation/acceptance/REQ-ENG-115.json"
+      ]
     },
     {
       "id": "REQ-ENG-116",
@@ -24964,16 +25062,20 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+        "crates/hics-fm-qt/src/preview_inspector.rs",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs",
+        "scripts/runtime_contracts.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-060.json",
-        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
         "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
-        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
+        "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout"
       ],
-      "remaining": "Не все тесты с таймерами вне VFS переведены на управляемое время."
+      "remaining": "47 кандидатов с timeout без start_paused требуют разбора реального ввода-вывода и виртуальных часов."
     },
     {
       "id": "REQ-TEST-061",
@@ -25114,9 +25216,21 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 756,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/model_contracts.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "crates/hics-fm-qt/build.rs",
+        "crates/hics-fm-qt/cpp/smoke_selection_pattern.inc",
+        "crates/hics-fm-qt/src/model/selection.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-067.json",
+        "script:model-contracts",
+        "gui:PATTERN",
+        "docs/implementation/acceptance/REQ-TEST-067.json"
+      ]
     },
     {
       "id": "REQ-TEST-070",
@@ -25137,9 +25251,21 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 887,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/model_contracts.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "crates/hics-fm-qt/build.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-071.json",
+        "script:model-contracts",
+        "gui:PATTERN",
+        "gui:TREE",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-071.json"
+      ]
     },
     {
       "id": "REQ-TEST-072",
@@ -25220,9 +25346,19 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 893,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/model_contracts.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "crates/hics-fm-qt/build.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-077.json",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Внешняя трассировка останавливает тест после прогона. Немедленная паника внутри data() не реализована."
     },
     {
       "id": "REQ-TEST-080",

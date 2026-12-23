@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-104",
+  "spec": "| REQ-ENG-104 | Тест MUST NOT использовать `sleep` для синхронизации; ожидание — событие, канал или `tokio::time::pause`. | MUST NOT | sleep делает тесты медленными и флаки | `clippy::disallowed_methods` + ревью |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "В Rust unit и integration тестах исключено ожидание готовности через sleep",
+      "route": "script:runtime-contracts → rust:hics-fm-qt:preview::inspector::tests::rapid_selection → rust:hics-fm-vfs:spawner::tests::no_task_leaks",
+      "expected": "В Rust unit и integration тестах исключено ожидание готовности через sleep",
+      "observed": "Сканирование src и tests отклоняет подложенный sleep. Освобождение задачи проверено каналом, таймер предпросмотра виртуальный.",
+      "check": "script:runtime-contracts",
+      "probes": [
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
+        "rust:hics-fm-vfs:spawner::tests::no_task_leaks"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

@@ -2,26 +2,25 @@
   "version": 1,
   "id": "REQ-ASY-040",
   "spec": "| REQ-ASY-040 | Тесты MUST использовать `tokio::time::pause` для детерминизма таймеров. | MUST |",
-  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
-  "review": "Самопроверка §32. Виртуальные 8 с до старта не отнимают первый бюджет. Буфер после срока отклонён. Пауза завершена Timeout.",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
   "criteria": [
     {
-      "condition": "Детерминированное время VFS",
-      "route": "Сдвинуть время до создания потока, затем за общий срок и до истечения паузы",
-      "expected": "Первый пакет имеет собственный бюджет, общий срок останавливает выдачу",
-      "observed": "Виртуальные 8 с до старта не отнимают первый бюджет. Буфер после срока отклонён. Пауза завершена Timeout.",
-      "check": "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget, rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline, rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
-      "verdict": "PASS",
+      "condition": "Проверки поведения таймеров используют остановленное время Tokio",
+      "route": "script:runtime-contracts → rust:hics-fm-qt:preview::inspector::tests::rapid_selection → rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget → rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline → rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement → rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+      "expected": "Проверки поведения таймеров используют остановленное время Tokio",
+      "observed": "Из 100 быстрых выборов проходит только последний. Истечение первого и общего сроков, отмена и пауза воспроизводятся виртуальным временем. Реальные предохранители ожидания внешних событий отдельно учитывает TEST-060.",
+      "check": "script:runtime-contracts",
       "probes": [
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
         "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
         "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
-        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement"
-      ]
-    },
-    {
-      "condition": "Остальные пакеты требуют инвентаризации тестов с реальными таймерами.",
-      "verdict": "NOT RUN",
-      "reason": "Остальные пакеты требуют инвентаризации тестов с реальными таймерами."
+        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout"
+      ],
+      "verdict": "PASS"
     }
-  ]
+  ],
+  "criteria_change": "Сохранены контроль первого пакета, общий срок и пауза. Дополнительно проверены таймер предпросмотра, тесты всего workspace и реальное время защитных ожиданий."
 }

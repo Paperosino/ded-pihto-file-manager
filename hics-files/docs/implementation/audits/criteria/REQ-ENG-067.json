@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-067",
+  "spec": "| REQ-ENG-067 | `.await` в цикле по элементам каталога MUST NOT использоваться; цикл — синхронный внутри одной блокирующей задачи. | MUST NOT | переключение контекста на элемент стоит дороже самого syscall | бенчмарк листинга |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "В цикле записей дерева нет await для отдельных имён",
+      "route": "script:runtime-contracts → rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity → rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation → gui:TREE",
+      "expected": "В цикле записей дерева нет await для отдельных имён",
+      "observed": "Неизвестные типы разрешаются группами до 1024 через stat_batch NoFollow. Проверены порядок, сырые имена, ссылки, раскрытие и отрицательный контроль с await.",
+      "check": "script:runtime-contracts",
+      "probes": [
+        "script:runtime-contracts",
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+        "rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation",
+        "gui:TREE"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

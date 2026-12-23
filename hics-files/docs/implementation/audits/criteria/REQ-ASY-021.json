@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-021",
+  "spec": "| REQ-ASY-021 | Все `spawn_blocking`-задачи MUST иметь таймаут или токен отмены. | MUST |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Отменённая ожидающая задача VFS не изменяет данные",
+      "route": "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+      "expected": "Отменённая ожидающая задача VFS не изменяет данные",
+      "observed": "Удержание очереди и отмена родителя проверены до начала работы.",
+      "check": "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+      "probes": [
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Все `spawn_blocking`-задачи MUST иметь таймаут или токен отмены.",
+      "verdict": "NOT RUN",
+      "reason": "Остались spawn_blocking без доказанного срока или токена, включая открытие журнала."
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "id": "REQ-ENG-104",
+  "schema": 2,
+  "sources": "26db5a9887052523dbf1a7558e7085d14263d70a3aef340518ac0c529aece46e",
+  "requirement": "5cf5d6c001e8f2e6d0ebc0b8a0266dd42374a6b178103a39cc833345e1860ccf",
+  "matrix": "5c3c158223fe04f1152a2b3d9c219603314c1b9b075fd6b05e3067a0c9df4a88",
+  "spec": "1863fdff2d695597802200196cf342b0caa8e9ef20b80450efab6626773961ae",
+  "status": "PASS",
+  "mode": "development",
+  "base": "dd404ac9277b092d0defab87466112889d9717f1",
+  "binary": "6bffaf8e2f2d54305d14e87981921f2891e838540f2ef26ad696c48fc48c2650",
+  "cli": "f6ab27b2c954ba6ca6b4fa8d5744e410c85ea84b35ffd8960f856bb6974e490b",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4de3c46e705a94fcc9371abf4ef270116298c46ce60511695a2b4921e6194e3a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3e590a1b12b84df27075f5e108a4dd1634c6bed55aa69656c1730fb56c7a0aa3"
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e24027fe8d85aa626f472c7a363cae42499384a37bbf5673f018ca93bcd76911"
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5c35bb1df1caa198e16335cee725e86f245515d85440c93c5014a800b06746b"
+    },
+    "rust:hics-fm-qt:preview::inspector::tests::rapid_selection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93db350a3fdd1903cece4e2e0181b585ff27371bfa5d42d0942af1e88d108bcf"
+    },
+    "rust:hics-fm-vfs:spawner::tests::no_task_leaks": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "503c31b3f44865d9a6f64897b85b3588952c3c54766d069e3803da946e1c0bf7"
+    },
+    "script:runtime-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d9140fa07e733c514738822db4b92941eef1ff7a0b5e4094ae8d4b728a5b4ad9"
+    }
+  },
+  "frames": {}
+}

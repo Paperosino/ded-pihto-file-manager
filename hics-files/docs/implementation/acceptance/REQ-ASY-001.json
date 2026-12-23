@@ -1,0 +1,62 @@
+{
+  "id": "REQ-ASY-001",
+  "schema": 2,
+  "sources": "26db5a9887052523dbf1a7558e7085d14263d70a3aef340518ac0c529aece46e",
+  "requirement": "e04968e545324438d6a414f372d52196c5a7bf41ee389c5785877f1a35534295",
+  "matrix": "7fcf05d89ddb5a480b81102229e6128b20cfba9b3347ce24c28c864fca2b50f2",
+  "spec": "c503c685d25c3286e7759c135559db15f6333fd6d7a27646adf6db46514485e4",
+  "status": "PASS",
+  "mode": "development",
+  "base": "dd404ac9277b092d0defab87466112889d9717f1",
+  "binary": "6bffaf8e2f2d54305d14e87981921f2891e838540f2ef26ad696c48fc48c2650",
+  "cli": "f6ab27b2c954ba6ca6b4fa8d5744e410c85ea84b35ffd8960f856bb6974e490b",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4de3c46e705a94fcc9371abf4ef270116298c46ce60511695a2b4921e6194e3a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3e590a1b12b84df27075f5e108a4dd1634c6bed55aa69656c1730fb56c7a0aa3"
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e24027fe8d85aa626f472c7a363cae42499384a37bbf5673f018ca93bcd76911"
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5c35bb1df1caa198e16335cee725e86f245515d85440c93c5014a800b06746b"
+    },
+    "rust:hics-fm-qt:index_search::tests::index_shutdown_waits_for_every_reader": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e9c962b9af2ec06deabc60d8783507f8513036ad1d6516fb82c8910380f54983"
+    },
+    "rust:hics-fm-qt:pools::tests::bounded_pool_overrides": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "571dd6a0159be3fc72db9d3cd161b0dfdc9361fe3762d4fa2cf019a81fe514ed"
+    },
+    "rust:hics-fm-qt:preview::schedule::tests::admission_limits": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "890a3e4e0a9affedf4cf9f18c7ecc192afe62f767bc8538152b32b69890e9b85"
+    },
+    "script:runtime-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d9140fa07e733c514738822db4b92941eef1ff7a0b5e4094ae8d4b728a5b4ad9"
+    }
+  },
+  "frames": {}
+}

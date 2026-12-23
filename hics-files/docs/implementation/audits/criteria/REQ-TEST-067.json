@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-067",
+  "spec": "| REQ-TEST-067 | Тест на «зомби»-обновление после отмены MUST проверять, что модель не получила `dataChanged` для отменённого поколения. | MUST |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Отмена перед публикацией поколения исключает dataChanged",
+      "route": "script:model-contracts → gui:PATTERN",
+      "expected": "Отмена перед публикацией поколения исключает dataChanged",
+      "observed": "Ненулевой номер поколения, ноль сигналов и пустое выделение. Повторный запуск без отмены выделяет три строки и доставляет сигнал.",
+      "check": "script:model-contracts",
+      "probes": [
+        "script:model-contracts",
+        "gui:PATTERN"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

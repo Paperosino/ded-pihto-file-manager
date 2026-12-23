@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-066",
+  "spec": "| REQ-ENG-066 | `tokio::spawn` MUST NOT вызываться без сохранения `JoinHandle` или регистрации задачи в трекере. | MUST NOT | утечка задач (REQ-ASY-022) | `clippy::let_underscore_future` + тест `no_task_leaks` |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Прямые tokio::spawn сохраняют владельца, отделённые задания регистрируются",
+      "route": "script:runtime-contracts → rust:hics-fm-vfs:spawner::tests::no_task_leaks → rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task",
+      "expected": "Прямые tokio::spawn сохраняют владельца, отделённые задания регистрируются",
+      "observed": "TaskTracker удерживает задачу до закрытия канала. После Drop вызывающего журнал завершён. Отдельный прямой запуск отвергается проверкой.",
+      "check": "script:runtime-contracts",
+      "probes": [
+        "script:runtime-contracts",
+        "rust:hics-fm-vfs:spawner::tests::no_task_leaks",
+        "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

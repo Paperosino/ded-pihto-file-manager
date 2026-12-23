@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-001",
+  "spec": "| REQ-ASY-001 | Размеры пулов (blocking, thumbs, index) MUST быть конфигурируемы; дефолты MUST NOT превышать значения §3.3. | MUST |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Три ограниченных бюджета с дефолтами §3.3 и единственным писателем",
+      "route": "script:runtime-contracts → rust:hics-fm-qt:pools::tests::bounded_pool_overrides → rust:hics-fm-qt:preview::schedule::tests::admission_limits → rust:hics-fm-qt:index_search::tests::index_shutdown_waits_for_every_reader",
+      "expected": "Три ограниченных бюджета с дефолтами §3.3 и единственным писателем",
+      "observed": "Для 1, 6 и 64 CPU проверены дефолты, ошибки и независимые настройки. Читатель удерживает завершение, писатель запрашивает весь бюджет.",
+      "check": "script:runtime-contracts",
+      "probes": [
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:pools::tests::bounded_pool_overrides",
+        "rust:hics-fm-qt:preview::schedule::tests::admission_limits",
+        "rust:hics-fm-qt:index_search::tests::index_shutdown_waits_for_every_reader"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

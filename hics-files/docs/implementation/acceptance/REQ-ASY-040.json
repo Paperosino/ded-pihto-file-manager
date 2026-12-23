@@ -1,0 +1,72 @@
+{
+  "id": "REQ-ASY-040",
+  "schema": 2,
+  "sources": "26db5a9887052523dbf1a7558e7085d14263d70a3aef340518ac0c529aece46e",
+  "requirement": "523f080dbad4565d3efbd116dcc720989b86adc8b1224243b980e35843ba0325",
+  "matrix": "35d582af9c087ce20b17ec0e85b6c2b3bedc1823313120e8a4947cb5210ae521",
+  "spec": "79ab623b9722f699c0c6d27c96c7d429e8690a962fa4710f74376a228d64a71e",
+  "status": "PASS",
+  "mode": "development",
+  "base": "dd404ac9277b092d0defab87466112889d9717f1",
+  "binary": "6bffaf8e2f2d54305d14e87981921f2891e838540f2ef26ad696c48fc48c2650",
+  "cli": "f6ab27b2c954ba6ca6b4fa8d5744e410c85ea84b35ffd8960f856bb6974e490b",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4de3c46e705a94fcc9371abf4ef270116298c46ce60511695a2b4921e6194e3a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3e590a1b12b84df27075f5e108a4dd1634c6bed55aa69656c1730fb56c7a0aa3"
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e24027fe8d85aa626f472c7a363cae42499384a37bbf5673f018ca93bcd76911"
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5c35bb1df1caa198e16335cee725e86f245515d85440c93c5014a800b06746b"
+    },
+    "rust:hics-fm-qt:preview::inspector::tests::rapid_selection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "93db350a3fdd1903cece4e2e0181b585ff27371bfa5d42d0942af1e88d108bcf"
+    },
+    "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "410050c25bfe4afc3b4c9424bf2fcd12f05c3e023e79b0c44a9f5bfa82198d50"
+    },
+    "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2daf48d947888a79df26269b8eb1f7f98ed879477bf933bd5a4c83e3146dabe9"
+    },
+    "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "117bcc5c95ce901996e5d0cd9fb9616a7d1e35b861e290bf2a95103f30a33cfc"
+    },
+    "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a9598bef0112f391bc9118866bb634b7b91ee3b5768b1b6b1e90468c2b771862"
+    },
+    "script:runtime-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d9140fa07e733c514738822db4b92941eef1ff7a0b5e4094ae8d4b728a5b4ad9"
+    }
+  },
+  "frames": {}
+}

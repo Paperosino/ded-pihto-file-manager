@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-071",
+  "spec": "| REQ-TEST-071 | Модель MUST проходить `QAbstractItemModelTester` в режиме `Fatal` в каждом тесте, где она мутируется. | MUST |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Fatal QAbstractItemModelTester подключается при создании модели тестового приложения",
+      "route": "script:model-contracts → gui:PATTERN → gui:TREE → gui:VIEWS",
+      "expected": "Fatal QAbstractItemModelTester подключается при создании модели тестового приложения",
+      "observed": "В debug smoke проверены вставка, смена проекции, выделение и раскрытие. Тестер принадлежит каждому FolderModelShim, включая локальные экземпляры.",
+      "check": "script:model-contracts",
+      "probes": [
+        "script:model-contracts",
+        "gui:PATTERN",
+        "gui:TREE",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

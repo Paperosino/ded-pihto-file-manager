@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-005",
+  "spec": "| REQ-ARC-005 | Крейты L2 MUST NOT зависеть от `tokio::runtime::Handle` напрямую: только через трейт `Spawner`, передаваемый при конструировании. | MUST |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "L2 не хранит Handle и передаёт запуск через Spawner",
+      "route": "script:runtime-contracts → rust:hics-fm-vfs:spawner::tests::no_task_leaks → rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task",
+      "expected": "L2 не хранит Handle и передаёт запуск через Spawner",
+      "observed": "OperationEngine получает Spawner при создании. В ops, meta и search проверен запрет прямого Handle. Проверены ожидание заданий и завершение журнала.",
+      "check": "script:runtime-contracts",
+      "probes": [
+        "script:runtime-contracts",
+        "rust:hics-fm-vfs:spawner::tests::no_task_leaks",
+        "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

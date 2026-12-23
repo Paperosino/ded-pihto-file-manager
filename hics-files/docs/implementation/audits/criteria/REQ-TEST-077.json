@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-077",
+  "spec": "| REQ-TEST-077 | Тест MUST проверять, что `data()` не выполняет I/O: в тестовой сборке I/O из `data()` паникует. | SHOULD |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Проверка отсутствия I/O на потоке чтения модели",
+      "route": "script:model-contracts → gui:VIEWS",
+      "expected": "Проверка отсутствия I/O на потоке чтения модели",
+      "observed": "Между границами ста чтений не обнаружены файловые, сетевые и дескрипторные вызовы. Подложенный read отклоняется.",
+      "check": "script:model-contracts",
+      "probes": [
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Тест MUST проверять, что `data()` не выполняет I/O: в тестовой сборке I/O из `data()` паникует.",
+      "verdict": "NOT RUN",
+      "reason": "Внешняя трассировка останавливает тест после прогона. Немедленная паника внутри data() не реализована."
+    }
+  ]
+}

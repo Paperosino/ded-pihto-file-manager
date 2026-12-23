@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-061",
+  "spec": "| REQ-ENG-061 | `block_on` MUST NOT использоваться в коде, достижимом из UI-потока или из runtime-потока. | MUST NOT | дедлок event loop ([05](05-async-runtime.md) REQ-ASY-024) | `clippy::disallowed_methods` на `Handle::block_on`, `Runtime::block_on` |",
+  "build": "798e39fd98db2df9afe06d929822432d69641652",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "criteria": [
+    {
+      "condition": "Очереди Qt принадлежат актуальному runtime",
+      "route": "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding",
+      "expected": "Очереди Qt принадлежат актуальному runtime",
+      "observed": "Проверка повторной привязки host runtime отделена от запуска приложения.",
+      "check": "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding",
+      "probes": [
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "`block_on` MUST NOT использоваться в коде, достижимом из UI-потока или из runtime-потока.",
+      "verdict": "NOT RUN",
+      "reason": "Не доказана недостижимость blocking_step из runtime. Проверить границы block_on при запуске и остановке."
+    }
+  ]
+}
