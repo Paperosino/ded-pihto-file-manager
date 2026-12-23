@@ -13,6 +13,7 @@ set(policy_sources
     ${adapter}/filename_clipboard_reader.cpp ${adapter}/filename_clipboard_reader.h
     ${adapter}/filename_clipboard_stream.cpp ${adapter}/filename_clipboard_stream.h
     ${adapter}/clipboard_barrier.cpp ${adapter}/clipboard_barrier.h
+    ${adapter}/preview_texture.cpp ${adapter}/preview_texture.h
     ${adapter}/clipboard_intent.cpp ${adapter}/clipboard_intent.h)
 add_executable(filename-paste-probe probe.cpp ${policy_sources})
 add_executable(filename-paste-lazy-red lazy_red_probe.cpp ${policy_sources})
