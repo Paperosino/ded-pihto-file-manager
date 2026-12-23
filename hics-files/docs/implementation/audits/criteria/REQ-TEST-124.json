@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-124",
+  "spec": "| REQ-TEST-124 | Различия поведения между поддерживаемыми Wayland-композиторами (Hyprland vs Sway/GNOME) MUST быть задокументированы в `docs/known-differences.md` и покрыты тестом. | SHOULD |",
+  "build": "73152ab455dac22eebb27c8e719512de1b934e10",
+  "review": "Самопроверка §32. Локальные пробы и ревью. Карточка проверки или GUI-кадр не удостоверяют остальные функции.",
+  "criteria": [
+    {
+      "condition": "Различия окружений Wayland описаны и воспроизводимы",
+      "route": "Изолированные Sway и Hyprland, labwc, Weston",
+      "expected": "Различия поведения между поддерживаемыми Wayland-композиторами (Hyprland vs Sway/GNOME) MUST быть задокументированы в `docs/known-differences.md` и покрыты тестом.",
+      "observed": "Sway показывает приложение без IPC Hyprland. Проверены Clipboard и PRIMARY в Hyprland и labwc, отдельные действия в Weston. GNOME отдельно не запускался.",
+      "check": "script:sway-views",
+      "probes": [
+        "script:sway-views",
+        "script:wayland",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

@@ -4583,9 +4583,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 701,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/qmldir",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-068.json",
+        "script:qml-registry"
+      ],
+      "remaining": "16 именованных inline-компонентов в пяти файлах. Нужен безопасный вынос зависимостей от внешнего контекста и повторное сравнение API."
     },
     {
       "id": "REQ-ENG-069",
@@ -4846,18 +4853,34 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 757,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileDelegate.qml",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-088.json",
+        "script:delegate-reuse",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-ENG-088.json"
+      ]
     },
     {
       "id": "REQ-ENG-089",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 758,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/smoke_inline_rename.inc",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-089.json",
+        "script:delegate-reuse",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-ENG-089.json"
+      ]
     },
     {
       "id": "REQ-ENG-090",
@@ -4912,18 +4935,32 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 833,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_routes.py",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-094.json",
+        "script:quality-routes",
+        "docs/implementation/acceptance/REQ-ENG-094.json"
+      ]
     },
     {
       "id": "REQ-ENG-095",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 834,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/quality_routes.py",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-095.json",
+        "script:quality-routes",
+        "docs/implementation/acceptance/REQ-ENG-095.json"
+      ]
     },
     {
       "id": "REQ-ENG-096",
@@ -4982,9 +5019,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 874,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/presentation_contracts.py",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-101.json",
+        "script:quality-routes",
+        "script:vfs-example",
+        "docs/implementation/acceptance/REQ-ENG-101.json"
+      ]
     },
     {
       "id": "REQ-ENG-102",
@@ -6168,9 +6213,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1357,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "Justfile",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-182.json",
+        "script:quality-routes",
+        "docs/implementation/acceptance/REQ-ENG-182.json"
+      ]
     },
     {
       "id": "REQ-ENG-183",
@@ -14398,10 +14450,13 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "Admission reserves before the worker semaphore, allowing at most three concurrent or queued requests per location. Refusals use backendUnavailable."
+        "crates/hics-fm-storage/tests/admission.rs",
+        "docs/qa/ROUTES.md"
       ],
       "verification_evidence": [
-        "tests/admission.rs limits_and_release exercises three equivalent locations plus a rejected fourth, releases and readmission."
+        "docs/implementation/audits/criteria/REQ-NET-076.json",
+        "rust:hics-fm-storage:admission_rejects_excess_requests_until_permits_are_released",
+        "docs/implementation/acceptance/REQ-NET-076.json"
       ]
     },
     {
@@ -14725,10 +14780,14 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "Each profile has a single atomic snapshot file with at most 8 recent directories, 5000 items each and 20 MiB total. Removing a profile clears its file."
+        "crates/hics-fm-storage/src/places.rs",
+        "docs/qa/ROUTES.md"
       ],
       "verification_evidence": [
-        "invalidation_and_capacity covers sparse oversized files and item limits. saved_place_survives_restart_without_credentials_or_payload checks eviction and deletion."
+        "docs/implementation/audits/criteria/REQ-NET-101.json",
+        "rust:hics-fm-storage:places::tests::invalid_or_oversized_snapshots_are_discarded",
+        "rust:hics-fm-storage:places::tests::saved_place_survives_restart_without_credentials_or_payload",
+        "docs/implementation/acceptance/REQ-NET-101.json"
       ]
     },
     {
@@ -14751,10 +14810,13 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "A binary version prefix guards postcard metadata. Incompatible versions, truncated data and over-budget snapshots are removed."
+        "crates/hics-fm-storage/src/places.rs",
+        "docs/qa/ROUTES.md"
       ],
       "verification_evidence": [
-        "invalidation_and_capacity exercises an older prefix, truncated current version, malformed and oversized files with disk checks."
+        "docs/implementation/audits/criteria/REQ-NET-103.json",
+        "rust:hics-fm-storage:places::tests::invalid_or_oversized_snapshots_are_discarded",
+        "docs/implementation/acceptance/REQ-NET-103.json"
       ]
     },
     {
@@ -14907,10 +14969,13 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "A shared process counter caps admitted network operations at 64 before queueing. The GUI also uses a two-worker semaphore. Counts are application requests, not TCP packets."
+        "crates/hics-fm-storage/tests/admission.rs",
+        "docs/qa/ROUTES.md"
       ],
       "verification_evidence": [
-        "limits_and_release fills all 64 reservations, rejects the next URI and verifies release. Blocking requests retain the reservation inside the worker."
+        "docs/implementation/audits/criteria/REQ-NET-115.json",
+        "rust:hics-fm-storage:admission_rejects_excess_requests_until_permits_are_released",
+        "docs/implementation/acceptance/REQ-NET-115.json"
       ]
     },
     {
@@ -25447,18 +25512,36 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1272,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/test-file-locales.sh",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-123.json",
+        "script:quality-routes",
+        "script:sort-locales",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-123.json"
+      ]
     },
     {
       "id": "REQ-TEST-124",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1273,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/known-differences.md",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-124.json",
+        "script:sway-views",
+        "script:wayland",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-124.json"
+      ]
     },
     {
       "id": "REQ-TEST-125",
@@ -25945,18 +26028,33 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1150,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/qa/feature-steps.txt",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-181.json",
+        "script:quality-routes",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-181.json"
+      ]
     },
     {
       "id": "REQ-TEST-182",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1151,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "docs/qa/coverage.py",
+        "docs/qa/ROUTES.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-182.json",
+        "script:quality-routes",
+        "docs/implementation/acceptance/REQ-TEST-182.json"
+      ]
     },
     {
       "id": "REQ-TEST-183",
@@ -26904,7 +27002,7 @@
         "docs/implementation/audits/criteria/REQ-THM-046.json",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::schedule::tests::resumed_requests_expire_after_their_mode_budget",
         "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
       ]
     },
@@ -27402,7 +27500,7 @@
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:QUICKVIEW",
         "gui:QUICKVIEW_NARROW",
-        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::schedule::tests::resumed_requests_expire_after_their_mode_budget",
         "rust:hics-fm-qt:preview::tests::blocked_helper_is_killed_and_reaped_at_deadline"
       ]
     },
@@ -27679,7 +27777,7 @@
         "docs/implementation/audits/criteria/REQ-THM-089.json",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::schedule::tests::resume_and_deadlines",
+        "rust:hics-fm-qt:preview::schedule::tests::resumed_requests_expire_after_their_mode_budget",
         "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
       ]
     },
@@ -28986,10 +29084,13 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "BackendRegistry in hics-fm-vfs/src/registry.rs resolves normalized schemes by explicit host-supplied user preference, then priority with stable ID tie-break."
+        "crates/hics-fm-vfs/examples/registry.rs",
+        "docs/qa/ROUTES.md"
       ],
       "verification_evidence": [
-        "priority_and_override and missing_and_ambiguous_routes in cargo test --locked --offline -p hics-fm-vfs --example registry"
+        "docs/implementation/audits/criteria/REQ-VFS-007.json",
+        "script:vfs-example",
+        "docs/implementation/acceptance/REQ-VFS-007.json"
       ]
     },
     {
@@ -29760,7 +29861,7 @@
         "crates/hics-fm-backend-local/examples/cache_walk.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
         "script:cache-walk",
-        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+        "rust:hics-fm-vfs:view_cache::tests::aliases_share_attributes_and_stale_generations_cannot_repopulate_views"
       ]
     },
     {
@@ -29787,7 +29888,7 @@
         "crates/hics-fm-backend-local/examples/cache_walk.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
         "script:cache-walk",
-        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation",
+        "rust:hics-fm-vfs:view_cache::tests::aliases_share_attributes_and_stale_generations_cannot_repopulate_views",
         "rust:hics-fm-vfs:view_cache::tests::cache_lifetimes_follow_volume_class_and_overrides"
       ]
     },
@@ -29842,7 +29943,7 @@
         "crates/hics-fm-backend-local/examples/cache_walk.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
         "script:cache-walk",
-        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+        "rust:hics-fm-vfs:view_cache::tests::aliases_share_attributes_and_stale_generations_cannot_repopulate_views"
       ]
     },
     {
@@ -29916,7 +30017,7 @@
         "crates/hics-fm-backend-local/examples/cache_walk.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
         "script:cache-walk",
-        "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation"
+        "rust:hics-fm-vfs:view_cache::tests::aliases_share_attributes_and_stale_generations_cannot_repopulate_views"
       ]
     },
     {

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-NET-103",
+  "spec": "| REQ-NET-103 | Кэш MUST быть версионирован и удаляться при несовпадении версии. | SHOULD | unit-тест |",
+  "build": "73152ab455dac22eebb27c8e719512de1b934e10",
+  "review": "Самопроверка §32. Локальные пробы и ревью. Карточка проверки или GUI-кадр не удостоверяют остальные функции.",
+  "criteria": [
+    {
+      "condition": "Контроль версии офлайн-снимка",
+      "route": "Чтение старого и усечённого заголовка",
+      "expected": "Кэш MUST быть версионирован и удаляться при несовпадении версии.",
+      "observed": "Получен noSnapshot и подтверждено отсутствие файла.",
+      "check": "rust:hics-fm-storage:places::tests::invalid_or_oversized_snapshots_are_discarded",
+      "probes": [
+        "rust:hics-fm-storage:places::tests::invalid_or_oversized_snapshots_are_discarded"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

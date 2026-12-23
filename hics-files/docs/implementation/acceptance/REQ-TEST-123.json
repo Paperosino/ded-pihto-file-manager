@@ -1,0 +1,121 @@
+{
+  "id": "REQ-TEST-123",
+  "schema": 2,
+  "sources": "c94512d1b9ae92a01b8cec0fc52acda8a67bf25da2766a23a802336ba4ad35c9",
+  "requirement": "f42404d22fc29706369048162be17105859a3d7c8d1bb3e697bacb4fdd6e23e7",
+  "matrix": "733388bb776e4fe854dbc68b17803d79a916de079f48c8acae90135f527e589e",
+  "spec": "5bb78bee7c1f977cf9cc50e7dc69d62407cea2c0459de850ad723da020702dcf",
+  "status": "PASS",
+  "mode": "development",
+  "base": "c087d89db9b0f8ffb4db4b383285a03620079567",
+  "binary": "cdd3ede5c39cf01cc20f69ff6e7093d00fa71ad0b828e0a42ead02bb6aa33256",
+  "cli": "6e3089fbab1763b21874001fb0766bd4bc90656a106c0a72c23bf33bb4385077",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e5f06c360eb8ff77fbc46157d62de8444c86340760c23d9104b0d6990491ccfa"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "78044d24b22a843bca3147e742d4647e999a60cf339ff5b80073c48ef62b7b5c",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ad5db35804b304ab7c30e80fb1bdaca827d38e1f25f27f96bd71c8d63748da48",
+      "cacheKey": "6156ff1bc6f7527998119a654ed9da0bf8ad6da1331cedf61f429578a07eb583",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a6074504e7fb6a1e0e7b0811861ef80508a911662b76c89b5ee51b174f40eee8",
+      "cacheKey": "21e32669b1fed97d0a47225c2f649cd0784c2ec3bdf2b59ebbb78cd6f49b9ec2",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1dcaa7877489840365ae0f6b53a2b00f2fba170a6b0993cb63c2300ffd2bb19",
+      "cacheKey": "976173ead582b1f2ceb68f45640153b9d61ce8817d58ec9f571e44c90cb33bae",
+      "reused": false
+    },
+    "script:quality-routes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "22f2bf3a1996aa0b79c11d1ac7bbff871a05f44174aa7c6b6a8d80d2f97bb039"
+    },
+    "script:sort-locales": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "48ab1409fc647e3434b7fde63095feeb58d16205d20ae22b3fc445333bbfbd7a"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7f278359266e7d41912224099e25f851b361f71b005e672deb8bfce3af75377c",
+      "cacheKey": "45af57c9c9f2fecf7c2f2f86c4eeb9b94d817ba14dac18994815a7ec0ea0f5b0",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f450096867b15eaeefd0961ddfc8f04f7f6877dad575eda12f3310f0d3a28e87",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c2afcc36177894924eb84e48f854eb98a4f4e94b15ce11ee8ea5a5308ea1164e",
+      "cacheKey": "97b8bd6d471dd91f7c175bc54a14a2020fdf1249b065a98fd3eba64bf3fef3d2",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c4c2e35553c1bca15ade5222237c2a36273a531db9682d7241910a89707ac33",
+      "cacheKey": "2f51bbf880e74efaba16b5c6d3ef3db6df64516d07b0a488c64447ba350177f2",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97c4afe723d00b896ae9d99d94adc854d1601dab3ab89eb3fb2262956b40855e",
+      "cacheKey": "8808642888b4234fb5d52e3de9d8abd6dec505b80c8d4f10c39e3820661213e8",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6c10816442eb1254595290255c4a33a9dd1141634017d38438f5e9c479aeecf1"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e1d75600765e6800bc446304273c34568dc35fdfa327a85a1a060610584d3887"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7e7372c331b2c80afab4cdcb9004f888e043824e1f742222abb439558e9dab0"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "631b60804bd7f35e7381b607a277e816fa589b0eb1cdf4fb6104251d2db760d4"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3741151-6.png",
+      "png": "488831cbce9094a2693f84ff1790980ad6401d8e3ceb3939084dc141e497539f",
+      "observation": "В сетке рамка file2.txt охватывает имя и тип, нижний счётчик показывает один объект из трёх и 11 Б."
+    }
+  }
+}

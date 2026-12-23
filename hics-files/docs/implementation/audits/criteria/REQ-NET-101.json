@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-NET-101",
+  "spec": "| REQ-NET-101 | Кэш оффлайна MUST быть ≤ 20 МиБ на соединение и очищаться при удалении профиля. | MUST | unit-тест бюджета |",
+  "build": "73152ab455dac22eebb27c8e719512de1b934e10",
+  "review": "Самопроверка §32. Локальные пробы и ревью. Карточка проверки или GUI-кадр не удостоверяют остальные функции.",
+  "criteria": [
+    {
+      "condition": "Лимит снимка и очистка при удалении",
+      "route": "Проверка хранилища профилей и больших файлов",
+      "expected": "Кэш оффлайна MUST быть ≤ 20 МиБ на соединение и очищаться при удалении профиля.",
+      "observed": "Превышение лимита отклонено, удаление профиля очищает снимок.",
+      "check": "rust:hics-fm-storage:places::tests::invalid_or_oversized_snapshots_are_discarded",
+      "probes": [
+        "rust:hics-fm-storage:places::tests::invalid_or_oversized_snapshots_are_discarded",
+        "rust:hics-fm-storage:places::tests::saved_place_survives_restart_without_credentials_or_payload"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

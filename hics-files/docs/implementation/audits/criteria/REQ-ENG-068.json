@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-068",
+  "spec": "| REQ-ENG-068 | Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`). | MUST | QML ищет тип по имени файла; иначе `qmllint` не видит связей | `qmllint`, ревью |",
+  "build": "73152ab455dac22eebb27c8e719512de1b934e10",
+  "review": "Самопроверка §32. Локальные пробы и ревью. Карточка проверки или GUI-кадр не удостоверяют остальные функции.",
+  "criteria": [
+    {
+      "condition": "Регистрация типа по имени файла",
+      "route": "Реестр компонентов",
+      "expected": "Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`).",
+      "observed": "Имена основных типов сверены с qmldir.",
+      "check": "script:qml-registry",
+      "probes": [
+        "script:qml-registry"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Только один компонент в файле",
+      "verdict": "NOT RUN",
+      "reason": "16 именованных inline-компонентов в пяти файлах. Нужен безопасный вынос зависимостей от внешнего контекста и повторное сравнение API."
+    }
+  ]
+}
