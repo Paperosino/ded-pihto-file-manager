@@ -2,24 +2,26 @@
   "version": 1,
   "id": "REQ-ENG-068",
   "spec": "| REQ-ENG-068 | Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`). | MUST | QML ищет тип по имени файла; иначе `qmllint` не видит связей | `qmllint`, ревью |",
-  "build": "73152ab455dac22eebb27c8e719512de1b934e10",
-  "review": "Самопроверка §32. Локальные пробы и ревью. Карточка проверки или GUI-кадр не удостоверяют остальные функции.",
+  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
   "criteria": [
     {
-      "condition": "Регистрация типа по имени файла",
-      "route": "Реестр компонентов",
-      "expected": "Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`).",
-      "observed": "Имена основных типов сверены с qmldir.",
-      "check": "script:qml-registry",
+      "condition": "Отдельные зарегистрированные типы без вложенных объявлений",
+      "route": "script:display-contracts → script:presentation",
+      "expected": "Отдельные зарегистрированные типы без вложенных объявлений",
+      "observed": "В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
+      "check": "script:display-contracts",
       "probes": [
-        "script:qml-registry"
+        "script:display-contracts",
+        "script:presentation"
       ],
       "verdict": "PASS"
     },
     {
-      "condition": "Только один компонент в файле",
+      "condition": "Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`).",
       "verdict": "NOT RUN",
-      "reason": "16 именованных inline-компонентов в пяти файлах. Нужен безопасный вынос зависимостей от внешнего контекста и повторное сравнение API."
+      "reason": "В остальных компонентах Qt DOM видит 16 встроенных типов."
     }
-  ]
+  ],
+  "criteria_change": "Прежняя проверка сохранена в истории. Повторный аудит по полному тексту ТЗ, строгий бюджет вместо исключений и немедленная остановка при вводе-выводе вместо одной трассировки."
 }

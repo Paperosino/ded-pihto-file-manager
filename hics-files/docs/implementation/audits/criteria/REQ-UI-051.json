@@ -2,28 +2,26 @@
   "version": 1,
   "id": "REQ-UI-051",
   "spec": "| REQ-UI-051 | Делегат MUST NOT содержать более 12 биндингов. | SHOULD |",
-  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
-  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
+  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
   "criteria": [
     {
-      "condition": "Фокус и идентичность",
-      "route": "Qt Quick, PICKER GALLERY COLUMNS, script:display-contracts",
-      "expected": "Фокус и идентичность",
-      "observed": "Выбор файла рисует один highlight. В колонках и галерее URI получен через alias. Четыре корня теперь укладываются в бюджет.",
+      "condition": "Не более 12 реактивных привязок на корне делегата с учётом наследования",
+      "route": "script:display-contracts → script:presentation → gui:VIEWS → gui:VIEW_MENU → gui:MENU_CONTEXT → gui:HOVER_ACTIONS → gui:HANDLER_ACTION",
+      "expected": "Не более 12 реактивных привязок на корне делегата с учётом наследования",
+      "observed": "56 мест применения, ноль превышений. Для динамических пунктов исключён поиск команд, подсветка строки создаётся по состоянию. Сохранены типы URI и признака наведения.",
       "check": "script:display-contracts",
       "probes": [
         "script:display-contracts",
-        "gui:PICKER",
-        "gui:GALLERY",
-        "gui:COLUMNS"
+        "script:presentation",
+        "gui:VIEWS",
+        "gui:VIEW_MENU",
+        "gui:MENU_CONTEXT",
+        "gui:HOVER_ACTIONS",
+        "gui:HANDLER_ACTION"
       ],
       "verdict": "PASS"
-    },
-    {
-      "condition": "Делегат MUST NOT содержать более 12 биндингов.",
-      "verdict": "NOT RUN",
-      "reason": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
     }
   ],
-  "criteria_change": "Общий подсчёт корней сохранён, дополнительно проверены роли URI и фокуса. Лимит 12 не менялся."
+  "criteria_change": "Прежняя проверка сохранена в истории. Повторный аудит по полному тексту ТЗ, строгий бюджет вместо исключений и немедленная остановка при вводе-выводе вместо одной трассировки."
 }

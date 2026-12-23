@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-UI-104",
+  "spec": "| REQ-UI-104 | Батчирование MUST применяться ко всем мутациям. | MUST |",
+  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "criteria": [
+    {
+      "condition": "Единая вставка диапазона строк",
+      "route": "script:model-contracts → gui:VIEWS",
+      "expected": "Единая вставка диапазона строк",
+      "observed": "Листинг собирает до 1024 строк. В проверяемой модели пять строк добавлены одним append_rows с одной парой begin/endInsertRows. Тестер Qt активен.",
+      "check": "script:model-contracts",
+      "probes": [
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Батчирование MUST применяться ко всем мутациям.",
+      "verdict": "NOT RUN",
+      "reason": "Не подтверждены все мутации. Выделение и изменение ролей могут затрагивать несколько диапазонов по отдельности."
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-074",
+  "spec": "| REQ-ENG-074 | Отступ MUST быть 4 пробела; форматирование MUST выполняться `qmlformat`. | MUST | диффы без шума | job `qmlformat --check` |",
+  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "criteria": [
+    {
+      "condition": "Новые файлы идентичны выводу qmlformat с отступом 4",
+      "route": "script:display-contracts → script:presentation",
+      "expected": "Новые файлы идентичны выводу qmlformat с отступом 4",
+      "observed": "В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "script:presentation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Отступ MUST быть 4 пробела; форматирование MUST выполняться `qmlformat`.",
+      "verdict": "NOT RUN",
+      "reason": "54 из 61 файлов отличаются от qmlformat."
+    }
+  ]
+}

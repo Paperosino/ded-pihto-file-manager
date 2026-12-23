@@ -4657,14 +4657,17 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/qmldir",
-        "docs/qa/ROUTES.md"
+        "scripts/qml_inventory.py",
+        "scripts/display_contracts.py",
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-068.json",
-        "script:qml-registry"
+        "script:display-contracts",
+        "script:presentation"
       ],
-      "remaining": "16 именованных inline-компонентов в пяти файлах. Нужен безопасный вынос зависимостей от внешнего контекста и повторное сравнение API."
+      "remaining": "В остальных компонентах Qt DOM видит 16 встроенных типов."
     },
     {
       "id": "REQ-ENG-069",
@@ -4740,18 +4743,38 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 735,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/qml_inventory.py",
+        "scripts/display_contracts.py",
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-074.json",
+        "script:display-contracts",
+        "script:presentation"
+      ],
+      "remaining": "54 из 61 файлов отличаются от qmlformat."
     },
     {
       "id": "REQ-ENG-075",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 736,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/qml_inventory.py",
+        "scripts/display_contracts.py",
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-075.json",
+        "script:display-contracts",
+        "script:presentation"
+      ],
+      "remaining": "Найдены 23 объявления required после необязательных. Порядок всех девяти категорий ещё не доказан."
     },
     {
       "id": "REQ-ENG-076",
@@ -4843,16 +4866,17 @@
       "level": "MUST NOT",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/FilePicker.qml",
+        "scripts/qml_inventory.py",
         "scripts/display_contracts.py",
-        "scripts/delegate_budget.py"
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-081.json",
         "script:display-contracts",
-        "gui:PICKER"
+        "script:presentation"
       ],
-      "remaining": "Уточнить остальные var, в частности публичные ссылки на модели, без изменения контрактов 1.x."
+      "remaining": "232 объявления var нуждаются в проверке конкретных типов, включая числовые роли FileDelegate."
     },
     {
       "id": "REQ-ENG-082",
@@ -4898,18 +4922,31 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 753,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "qml/Hics/Files/PropertiesDialog.qml",
+        "scripts/delegate_budget.py",
         "scripts/display_contracts.py",
-        "scripts/delegate_budget.py"
+        "crates/hics-fm-qt/build.rs",
+        "tooling/delegate-debt.json",
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ApplicationChooser.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-084.json",
         "script:display-contracts",
-        "gui:PERMISSIONS"
-      ],
-      "remaining": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
+        "script:presentation",
+        "gui:VIEWS",
+        "gui:VIEW_MENU",
+        "gui:MENU_CONTEXT",
+        "gui:HOVER_ACTIONS",
+        "gui:HANDLER_ACTION",
+        "docs/implementation/acceptance/REQ-ENG-084.json"
+      ]
     },
     {
       "id": "REQ-ENG-085",
@@ -25272,18 +25309,27 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 888,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "qml/Hics/Files/FilePicker.qml",
+        "scripts/delegate_budget.py",
         "scripts/display_contracts.py",
-        "scripts/delegate_budget.py"
+        "crates/hics-fm-qt/build.rs",
+        "tooling/delegate-debt.json",
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ApplicationChooser.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-072.json",
         "script:display-contracts",
-        "gui:PICKER"
-      ],
-      "remaining": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
+        "script:presentation",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-072.json"
+      ]
     },
     {
       "id": "REQ-TEST-073",
@@ -25346,19 +25392,20 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 893,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "scripts/model_contracts.py",
-        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "crates/hics-fm-qt/cpp/application.cpp",
-        "crates/hics-fm-qt/build.rs"
+        "crates/hics-fm-qt/cpp/model_io_guard.h",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "scripts/model_contracts.py",
+        "scripts/gui-smoke.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-077.json",
         "script:model-contracts",
-        "gui:VIEWS"
-      ],
-      "remaining": "Внешняя трассировка останавливает тест после прогона. Немедленная паника внутри data() не реализована."
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-077.json"
+      ]
     },
     {
       "id": "REQ-TEST-080",
@@ -28366,9 +28413,17 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 179,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-014.json",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Следующие пакеты могут публиковаться без интервала 16 мс."
     },
     {
       "id": "REQ-UI-020",
@@ -28641,20 +28696,31 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 302,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "qml/Hics/Files/FilePicker.qml",
+        "scripts/delegate_budget.py",
         "scripts/display_contracts.py",
-        "scripts/delegate_budget.py"
+        "crates/hics-fm-qt/build.rs",
+        "tooling/delegate-debt.json",
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/MenuOption.qml",
+        "qml/Hics/Files/MenuPlate.qml",
+        "qml/Hics/Files/HicsMenu.qml",
+        "qml/Hics/Files/HicsMenuItem.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/ApplicationChooser.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-051.json",
         "script:display-contracts",
-        "gui:PICKER",
-        "gui:GALLERY",
-        "gui:COLUMNS"
-      ],
-      "remaining": "Остались восемь корней выше лимита, шесть HicsMenuItem и две проекции FileDelegate. Убрать долг без потери API и доступности, повторить --strict."
+        "script:presentation",
+        "gui:VIEWS",
+        "gui:VIEW_MENU",
+        "gui:MENU_CONTEXT",
+        "gui:HOVER_ACTIONS",
+        "gui:HANDLER_ACTION",
+        "docs/implementation/acceptance/REQ-UI-051.json"
+      ]
     },
     {
       "id": "REQ-UI-052",
@@ -29004,9 +29070,17 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 388,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-104.json",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Не подтверждены все мутации. Выделение и изменение ролей могут затрагивать несколько диапазонов по отдельности."
     },
     {
       "id": "REQ-UI-105",

@@ -2,26 +2,26 @@
   "version": 1,
   "id": "REQ-ENG-081",
   "spec": "| REQ-ENG-081 | `property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`. | MUST NOT | `var` отключает проверки и ускоряет только на вид | `qmllint`, ревью |",
-  "build": "9bc0672d6e643db3d55b6dcc7133e9a65cc5cbb9",
-  "review": "Самопроверка §32. Проверка исходников и фактического поведения. Для DPR используется синтетический сигнал, физическая смена мониторов не проверялась.",
+  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
   "criteria": [
     {
-      "condition": "Тип окна выбора",
-      "route": "Qt Quick, PICKER, script:display-contracts",
-      "expected": "Тип окна выбора",
-      "observed": "Внутреннее свойство host имеет тип Window, проверены создание и работа выбора.",
+      "condition": "Все свойства новых типов явно типизированы",
+      "route": "script:display-contracts → script:presentation",
+      "expected": "Все свойства новых типов явно типизированы",
+      "observed": "В MenuOption и MenuPlate нет встроенных типов, отклонений форматирования, var и запоздалых required. Повторяемый контроль включён в display-contracts.",
       "check": "script:display-contracts",
       "probes": [
         "script:display-contracts",
-        "gui:PICKER"
+        "script:presentation"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "`property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`.",
       "verdict": "NOT RUN",
-      "reason": "Уточнить остальные var, в частности публичные ссылки на модели, без изменения контрактов 1.x."
+      "reason": "232 объявления var нуждаются в проверке конкретных типов, включая числовые роли FileDelegate."
     }
   ],
-  "criteria_change": "К типизации ссылок на список и сетку добавлен host окна выбора. Общее условие о var остаётся открытым."
+  "criteria_change": "Прежняя проверка сохранена в истории. Повторный аудит по полному тексту ТЗ, строгий бюджет вместо исключений и немедленная остановка при вводе-выводе вместо одной трассировки."
 }
