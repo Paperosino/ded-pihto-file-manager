@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "REQ-VIEW-093",
+  "spec": "| REQ-VIEW-093 | Группы MUST сворачиваться, состояние MUST сохраняться в `ViewState`. | SHOULD |",
+  "criteria": [
+    {
+      "condition": "Сворачивание и возврат",
+      "route": "Список → группировка по MIME → стрелка в заголовке",
+      "expected": "Убрать все строки группы из видимой проекции, вернуть одну и все группы",
+      "observed": "90 → 50, видимое выделение 1 → 0. При сворачивании второй группы 0 строк. Возврат одной даёт 50, всех 90.",
+      "check": "script:group-views",
+      "verdict": "PASS",
+      "probes": [
+        "script:group-views",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "rust:hics-fm-qt:row::grouping::tests::folds_match_group_boundaries"
+      ]
+    },
+    {
+      "condition": "Сохранение в ViewState",
+      "route": "Список → группировка по MIME → стрелка в заголовке",
+      "expected": "Открыть папку во втором процессе с теми же свёрнутыми группами. Вложенная папка не наследует скрытие.",
+      "observed": "Во втором процессе видны 50 из 90. Фильтр даёт 10 и снова 50 после очистки. Добавление TXT и PNG даёт 51 видимый файл, смена критерия возвращает все 92.",
+      "check": "script:group-views",
+      "verdict": "PASS",
+      "probes": [
+        "script:group-views",
+        "rust:hics-fm-core:view_state::tests::folds_are_exact_folder_overrides",
+        "rust:hics-fm-qt:view_store::tests::metadata_group_criteria_round_trip"
+      ]
+    }
+  ],
+  "build": "6f66e1e256e549aa2b8567b410c857faf2350c6d",
+  "review": "Самопроверка §32. Сопоставлены счётчики с составом файлов на диске и независимыми ожиданиями GUI-проб. Проверка порядка и группировки в списке."
+}

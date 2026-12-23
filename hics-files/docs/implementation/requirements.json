@@ -30372,9 +30372,25 @@
       "source": "docs/spec/12-views.md",
       "line": 282,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-core/src/view_state.rs",
+        "crates/hics-fm-qt/src/model/views.rs",
+        "crates/hics-fm-qt/src/row/grouping.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "crates/hics-fm-qt/src/view_store.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VIEW-093.json",
+        "script:group-views",
+        "gui:DISPLAY_LIGHT",
+        "gui:DISPLAY_DARK",
+        "rust:hics-fm-qt:row::grouping::tests::folds_match_group_boundaries",
+        "rust:hics-fm-core:view_state::tests::folds_are_exact_folder_overrides",
+        "rust:hics-fm-qt:view_store::tests::metadata_group_criteria_round_trip"
+      ]
     },
     {
       "id": "REQ-VIEW-094",

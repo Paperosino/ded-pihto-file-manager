@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Сворачивание групп](METADATA_GROUPS.md) — VIEW-093, eafb56ee. 1561 met, 39 partial, 278 unassessed.
+
 [Группировка по метаданным](METADATA_GROUPS.md) — тег и MIME, c9caada0. 1560 met, 39 partial, 279 unassessed.
 
 [Плоский список](BRANCH_VIEW.md) — локальные пути, глубина и переход. 340b6f0e. 1559 met, 39 partial, 280 unassessed.
