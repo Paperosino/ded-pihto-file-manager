@@ -512,6 +512,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-140", "REQ-ENG-141", "REQ-ENG-183", "REQ-ENG-184", "REQ-ENG-185",
                "REQ-ENG-192", "REQ-ENG-193", "REQ-ENG-194", "REQ-ENG-195", "REQ-TEST-160"}:
         names.add("script:task-gate")
+    if key == "REQ-ENG-064":
+        names.add("rust:hics-fm-backend-local:blocking::mutation_tests::synchronous_filesystem_steps_leave_the_runtime_thread")
     if key in {"REQ-ENG-063","REQ-ENG-117","REQ-ENG-122","REQ-ENG-143","REQ-ENG-144",
                "REQ-ENG-148","REQ-ENG-151","REQ-SEC-120","REQ-SEC-121","REQ-SEC-125"}:
         names.add("script:supply")

@@ -103,13 +103,10 @@ fn write_at(
         if session == &Session::default() {
             document.remove("paneSession");
         } else {
-            document.insert(
-                "paneSession".into(),
-                serde_json::value::to_raw_value(session).map_err(invalid)?,
-            );
+            document.insert("paneSession".into(), Fragment::typed(session)?);
         }
     }
-    let encoded = serde_json::to_vec(&document).map_err(invalid)?;
+    let encoded = opaque::encode(&document)?.into_bytes();
     if encoded.len() > VIEWS_BUDGET {
         return Err(invalid("view configuration exceeds byte budget"));
     }
@@ -142,48 +139,16 @@ fn encode_with(
 ) -> io::Result<String> {
     let mut document = JsonObject::new();
     merge_document(&mut document, entries, global, overrides)?;
-    serde_json::to_string(&document).map_err(invalid)
+    opaque::encode(&document)
 }
 
 fn invalid(error: impl std::fmt::Display) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, error.to_string())
 }
 
-// Unknown values stay opaque: Value would round large integers and decimals,
-// and may interpret serde_json's private tagged object representations.
-type JsonObject = std::collections::BTreeMap<String, Box<serde_json::value::RawValue>>;
+mod opaque;
+use opaque::{Fragment, JsonObject, object, raw_object};
 type Records = std::collections::BTreeMap<String, JsonObject>;
-
-fn object(text: &str) -> io::Result<JsonObject> {
-    struct ObjectVisitor;
-    impl<'de> serde::de::Visitor<'de> for ObjectVisitor {
-        type Value = JsonObject;
-
-        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str("an object with unique keys")
-        }
-
-        fn visit_map<A: serde::de::MapAccess<'de>>(
-            self,
-            mut map: A,
-        ) -> Result<Self::Value, A::Error> {
-            let mut object = JsonObject::new();
-            while let Some((key, value)) =
-                map.next_entry::<String, Box<serde_json::value::RawValue>>()?
-            {
-                if object.insert(key, value).is_some() {
-                    return Err(serde::de::Error::custom("duplicate object key"));
-                }
-            }
-            Ok(object)
-        }
-    }
-    let mut decoder = serde_json::Deserializer::from_str(text);
-    let object =
-        serde::Deserializer::deserialize_map(&mut decoder, ObjectVisitor).map_err(invalid)?;
-    decoder.end().map_err(invalid)?;
-    Ok(object)
-}
 
 /// Missing fields are legacy defaults; present fields must have their exact type.
 /// Integer ranges are the core storage types; overrides supports bits 0..=31.
@@ -297,7 +262,7 @@ fn merge_state(
     bits: Option<u16>,
 ) -> io::Result<JsonObject> {
     old.extend(state_value(state, bits)?);
-    parse_state(&serde_json::to_string(&old).map_err(invalid)?)?;
+    parse_state(&opaque::encode(&old)?)?;
     Ok(old)
 }
 
@@ -354,11 +319,6 @@ fn canonical_records(document: &JsonObject) -> io::Result<Records> {
     Ok(result)
 }
 
-fn raw_object(value: &JsonObject) -> io::Result<Box<serde_json::value::RawValue>> {
-    serde_json::value::RawValue::from_string(serde_json::to_string(value).map_err(invalid)?)
-        .map_err(invalid)
-}
-
 fn merge_document(
     document: &mut JsonObject,
     entries: &[(String, ViewState)],
@@ -378,10 +338,7 @@ fn merge_document(
     let global = merge_state(old_global, global, None)?;
     document.insert("global".into(), raw_object(&global)?);
     document.insert("views".into(), raw_object(&views)?);
-    document.insert(
-        "version".into(),
-        serde_json::value::RawValue::from_string("1".into()).map_err(invalid)?,
-    );
+    document.insert("version".into(), Fragment::typed(&1)?);
     Ok(())
 }
 
@@ -903,7 +860,7 @@ fn import_document(runtime: &mut RuntimeStore, document: &JsonObject) -> io::Res
     // Install protection before import; canonical aliases and unknown values share
     // the same identity and do not create a shadow store outside the LRU budget.
     for (path, record) in canonical_records(document)? {
-        let state = parse_state(&serde_json::to_string(&record).map_err(invalid)?)?;
+        let state = parse_state(&opaque::encode(&record)?)?;
         runtime.views.import(path, state, override_bits(&record)?);
     }
     Ok(())
@@ -1350,20 +1307,10 @@ mod document_integrity_tests {
         let path = root.path().join("views.json");
         let mut document = JsonObject::new();
         merge_document(&mut document, &[], &ViewState::default(), &[])?;
-        document.insert(
-            "padding".into(),
-            serde_json::value::RawValue::from_string("\"\"".into()).map_err(invalid)?,
-        );
-        let overhead = serde_json::to_string(&document).map_err(invalid)?.len();
-        document.insert(
-            "padding".into(),
-            serde_json::value::RawValue::from_string(format!(
-                "\"{}\"",
-                "x".repeat(VIEWS_BUDGET - overhead)
-            ))
-            .map_err(invalid)?,
-        );
-        let source = serde_json::to_string(&document).map_err(invalid)?;
+        document.insert("padding".into(), Fragment::typed(&"")?);
+        let overhead = opaque::encode(&document)?.len();
+        document.insert("padding".into(), Fragment::typed(&"x".repeat(VIEWS_BUDGET - overhead))?);
+        let source = opaque::encode(&document)?;
         assert_eq!(source.len(), VIEWS_BUDGET);
         fs::write(&path, &source)?;
         save_at(&path, &[], &ViewState::default(), &[])?;

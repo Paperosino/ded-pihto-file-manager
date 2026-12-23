@@ -116,6 +116,29 @@ fn run_mutation_with_slots<
 #[cfg(test)]
 mod mutation_tests {
     use super::*;
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn synchronous_filesystem_steps_leave_the_runtime_thread()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let runtime = std::thread::current().id();
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let (file, writer) = run_mutation(cx.child(), |_| {
+            let file = tempfile::tempfile().map_err(|e| VfsError::Worker(e.to_string()))?;
+            file.set_len(17).map_err(|e| VfsError::Worker(e.to_string()))?;
+            Ok((file, std::thread::current().id()))
+        })
+        .await?;
+        let (size, reader) = run(cx, move || {
+            let metadata = file.metadata().map_err(|e| VfsError::Worker(e.to_string()))?;
+            Ok((metadata.len(), std::thread::current().id()))
+        })
+        .await?;
+        assert_eq!(size, 17);
+        assert_ne!(runtime, writer);
+        assert_ne!(runtime, reader);
+        Ok(())
+    }
+
     #[tokio::test]
     async fn cancellation_while_waiting_for_mutation_slot_never_runs_operation()
     -> Result<(), Box<dyn std::error::Error>> {
