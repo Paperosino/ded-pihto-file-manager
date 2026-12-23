@@ -10963,12 +10963,16 @@
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/viewer.py",
-        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-093.json",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "qa/listing/projection.cpp",
+        "script:command-palette"
       ],
       "remaining": "Нет полной карты остальных сценариев палитры."
     },
@@ -17618,13 +17622,15 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "qa/listing/delivery.cpp",
-        "qa/listing/run.sh"
+        "qa/listing/run.sh",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
         "script:listing-delivery",
         "script:model-contracts",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "qa/listing/projection.cpp"
       ],
       "remaining": "В Qt по-прежнему stat_all. Необходимо ленивое заполнение с сохранением идентичности."
     },
@@ -17700,14 +17706,17 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/compare-view-memory.py",
         "scripts/test-view-memory.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
         "script:view-perf",
-        "script:view-memory"
+        "script:view-memory",
+        "qa/listing/projection.cpp"
       ],
       "remaining": "Проверка одной оптимизации не подтверждает наличие сравнений у всех оптимизаций проекта."
     },
@@ -17756,15 +17765,17 @@
         "docs/implementation/VIEW_BUDGETS.md",
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json"
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. navigation_ms=77.31 (порог 100)"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. navigation_ms=75.57 (порог 100)"
     },
     {
       "id": "REQ-PERF-174",
@@ -17780,15 +17791,17 @@
         "docs/implementation/VIEW_BUDGETS.md",
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-174.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json"
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. rss_delta_kib=169796.00 (порог 61440)"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. rss_delta_kib=161244.00 (порог 61440)"
     },
     {
       "id": "REQ-PERF-175",
@@ -17804,15 +17817,17 @@
         "docs/implementation/VIEW_BUDGETS.md",
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-175.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json"
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. scroll_p99_ms=16.47 (порог 16.7)"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. scroll_p99_ms=13.56 (порог 16.7)"
     },
     {
       "id": "REQ-PERF-176",
@@ -17827,14 +17842,16 @@
         "scripts/view-perf.py",
         "docs/implementation/VIEW_BUDGETS.md",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-176.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400)"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. startup_ms=2507.40 (порог 400), interactive_ms=2531.71 (порог 400)"
     },
     {
       "id": "REQ-PERF-177",
@@ -17849,14 +17866,16 @@
         "scripts/view-perf.py",
         "docs/implementation/VIEW_BUDGETS.md",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-177.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf"
+        "script:view-perf",
+        "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. empty_tab_ms=26.84 (порог 120), large_tab_ms=251.04 (порог 120)"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. empty_tab_ms=23.86 (порог 120), large_tab_ms=235.12 (порог 120)"
     },
     {
       "id": "REQ-PERF-201",
@@ -24228,13 +24247,17 @@
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/viewer.py",
-        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-990.json",
         "script:interaction-map",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "qa/listing/projection.cpp",
+        "script:projection"
       ],
       "remaining": "Для остальных действий §3.7 нет полного парного прогона."
     },
@@ -28683,14 +28706,17 @@
         "scripts/test-thumbnail-grid.py",
         "qml/Hics/Files/FileView.qml",
         "scripts/view-perf.py",
-        "scripts/acceptance.py"
+        "scripts/acceptance.py",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "crates/hics-fm-qt/cpp/folder_model_shim.h"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-093.json",
         "script:thumbnail-grid",
-        "script:thumbnail-dense"
+        "script:thumbnail-dense",
+        "qa/listing/projection.cpp"
       ],
-      "remaining": "Не подтверждён бюджет непрерывной прокрутки на эталоне через frame_time. Release offscreen, 2560×1440. Полностью видны 192 миниатюр на кадре, 190 сдвигов, p99 сдвига 202.99 мс, общий p99 180.9 мс."
+      "remaining": "Не подтверждён бюджет непрерывной прокрутки на эталоне через frame_time. Release offscreen, 2560×1440. Полностью видны 192 миниатюр на кадре, 185 сдвигов, p99 сдвига 201.76 мс, общий p99 162 мс."
     },
     {
       "id": "REQ-THM-094",

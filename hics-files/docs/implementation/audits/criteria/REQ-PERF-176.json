@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-PERF-176",
   "spec": "| REQ-PERF-176 | Старт приложения до интерактивности: ≤400 мс | MUST | F-09 | замер от `execve` до первого кадра |",
-  "build": "20a3c0671f1d005412ff4682770c7aabe3a37dae",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в MODEL_DELIVERY.md.",
+  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
+  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
   "criteria": [
+    {
+      "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
+      "expected": "Измерить модель с разделяемыми описаниями в Qt Release.",
+      "observed": "startup_ms=2507.40 (порог 400), interactive_ms=2531.71 (порог 400)",
+      "route": "script:view-perf",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Тёплый запуск до первого кадра",
       "expected": "30 измерений до frameSwapped",
@@ -19,7 +30,7 @@
     {
       "condition": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
       "expected": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
-      "observed": "Release, короткая серия программного Qt. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400). Изменение сводки и лимита отвергается.",
+      "observed": "Ранее на 20a3c067. Release, короткая серия программного Qt. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400). Изменение сводки и лимита отвергается.",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -33,5 +44,5 @@
       "reason": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400)"
     }
   ],
-  "criteria_change": "Измерения Qt и повторная проверка исходных наблюдений, прежние ограничения сохранены."
+  "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."
 }

@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-PERF-012",
   "spec": "| REQ-PERF-012 | Ленивый `statx` MUST применяться для каталогов > 5 000 записей. | MUST |",
-  "build": "a9f88377b70085a7c6bbc10418f829c1e97541ec",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
+  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
   "criteria": [
+    {
+      "condition": "Проверить разделение GUI и рабочих потоков.",
+      "expected": "Проверить разделение GUI и рабочих потоков.",
+      "observed": "В потоке Qt 0 statx по строкам, в рабочих потоках 8226. Сохраняется stat_all.",
+      "route": "script:listing-delivery → script:model-contracts",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Потоковый обход VFS обходится без обязательного stat для известного типа",
       "route": "Синтетический каталог больше порога",
@@ -31,7 +43,7 @@
     },
     {
       "condition": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
-      "observed": "MEASURE listing statx gui=0 workers=8226",
+      "observed": "Ранее на a9f88377. MEASURE listing statx gui=0 workers=8226",
       "reason": "В Qt по-прежнему stat_all. Необходимо ленивое заполнение с сохранением идентичности.",
       "verdict": "FAIL",
       "probes": [
@@ -39,5 +51,5 @@
       ]
     }
   ],
-  "criteria_change": "Обновлена диагностическая серия. История предыдущего измерения сохранена с указанием исходной ревизии в Git."
+  "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."
 }
