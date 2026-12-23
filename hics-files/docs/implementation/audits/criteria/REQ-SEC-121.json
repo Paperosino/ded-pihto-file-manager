@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-121",
+  "spec": "| REQ-SEC-121 | `cargo-audit` MUST запускаться в CI на каждый PR и ежедневно по расписанию. | MUST |",
+  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
+  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Независимость запуска аудита в CI",
+      "route": "Cargo и история Git → проверка CI",
+      "expected": "Проверка по PR и ежедневно даже при отказе deny",
+      "observed": "Отдельный элемент матрицы, fail-fast выключен. Проверен анализ Cargo.lock на 013676c8 и выдача отчёта.",
+      "check": "script:supply",
+      "verdict": "PASS",
+      "probes": [
+        "script:supply"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-147",
+  "spec": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
+  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
+  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Все четыре секции должны пройти",
+      "route": "Cargo и история Git → проверка CI",
+      "expected": "Положительный код допуска для каждого PR",
+      "observed": "advisories FAILED, bans ok, licenses ok, sources ok",
+      "check": "cargo deny check advisories bans licenses sources",
+      "verdict": "FAIL",
+      "probes": [],
+      "reason": "Устранить отказы секции advisories. Пока четыре секции вместе не проходят."
+    }
+  ]
+}

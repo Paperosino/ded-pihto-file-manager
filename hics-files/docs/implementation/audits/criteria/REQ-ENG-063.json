@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-063",
+  "spec": "| REQ-ENG-063 | `async fn` в трейте MUST NOT появляться без обоснования: либо трейт синхронный и исполняется в blocking pool, либо `#[trait_variant::make]`, либо явный `Pin<Box<dyn Future>>` с комментарием. | MUST NOT | `async fn` в трейте ломает object safety и `dyn`-реестры | ревью + `cargo check` при попытке `dyn` |",
+  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
+  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Контракты трейтов",
+      "route": "Cargo и история Git → проверка CI",
+      "expected": "Явные стираемые futures либо синхронные методы",
+      "observed": "Проверены десять объявлений и пояснения в VFS. rustc принял синхронный и отверг публичный async метод.",
+      "check": "script:supply",
+      "verdict": "PASS",
+      "probes": [
+        "script:supply"
+      ]
+    }
+  ]
+}

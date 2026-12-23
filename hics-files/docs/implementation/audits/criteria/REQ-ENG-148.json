@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-148",
+  "spec": "| REQ-ENG-148 | `cargo audit` MUST запускаться на каждый PR и ежедневно по расписанию. | MUST | новые advisory появляются без наших изменений | job `audit` + nightly schedule |",
+  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
+  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Периодичность cargo audit",
+      "route": "Cargo и история Git → проверка CI",
+      "expected": "Каждый PR и ежедневный cron",
+      "observed": "Проверено расписание и фактический запуск cargo audit 0.23.0 с отрицательным результатом по графу.",
+      "check": "script:supply",
+      "verdict": "PASS",
+      "probes": [
+        "script:supply"
+      ]
+    }
+  ]
+}

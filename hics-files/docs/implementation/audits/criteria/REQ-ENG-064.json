@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-064",
+  "spec": "| REQ-ENG-064 | Трейты VFS/операций MUST быть синхронными, если их тело — syscall; `async` — только там, где есть настоящая конкурентность (сеть, D-Bus, таймеры). | MUST | иначе `async` становится ритуалом без выигрыша | ревью |",
+  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
+  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Граница системных вызовов и асинхронных запросов",
+      "route": "VFS → blocking::run_mutation и blocking::run → файловый дескриптор",
+      "expected": "Синхронные операции чтения и записи на рабочих потоках",
+      "observed": "Проверены трейты VFS и диспетчеризация. На однопоточном runtime set_len и metadata выполняются на других потоках, прочитана длина 17.",
+      "check": "rust:hics-fm-backend-local:blocking::mutation_tests::synchronous_filesystem_steps_leave_the_runtime_thread",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:blocking::mutation_tests::synchronous_filesystem_steps_leave_the_runtime_thread"
+      ]
+    }
+  ]
+}

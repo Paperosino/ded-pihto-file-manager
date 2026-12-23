@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-125",
+  "spec": "| REQ-SEC-125 | `unsafe` в зависимостях MUST учитываться в оценке (`cargo geiger`). | SHOULD |",
+  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
+  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "criteria": [
+    {
+      "condition": "Оценка unsafe в зависимостях",
+      "route": "Cargo и история Git → проверка CI",
+      "expected": "Учёт используемых конструкций и отдельных пробелов анализа",
+      "observed": "cargo-geiger 0.14.0, измерены 444, с unsafe 222. Сводка сохраняет приоритеты ручной проверки.",
+      "check": "script:supply",
+      "verdict": "PASS",
+      "probes": [
+        "script:supply"
+      ]
+    }
+  ]
+}

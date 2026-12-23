@@ -4460,18 +4460,38 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 577,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Контракты трейтов",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "Cargo.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-063.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-063.json"
+      ]
     },
     {
       "id": "REQ-ENG-064",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 578,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-backend-local/src/blocking.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "docs/implementation/SUPPLY_CHAIN.md"
+      ],
+      "verification_evidence": [
+        "rust:hics-fm-backend-local:blocking::mutation_tests::synchronous_filesystem_steps_leave_the_runtime_thread",
+        "docs/implementation/audits/criteria/REQ-ENG-064.json",
+        "docs/implementation/acceptance/REQ-ENG-064.json"
+      ]
     },
     {
       "id": "REQ-ENG-065",
@@ -5068,9 +5088,20 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 966,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Единственный ствол main",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-117.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-117.json"
+      ]
     },
     {
       "id": "REQ-ENG-118",
@@ -5136,9 +5167,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 986,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Проверка каждой ревизии в поступившей истории",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "scripts/commit_suite.py"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-122.json"
+      ],
+      "remaining": "Архив e8058128 проходит, но при обновлении serde_json в 013676c8 существовал сбой сохранения неизвестных полей. Исправление следует отдельным коммитом. Проверку всего ряда до слияния не подтверждаем."
     },
     {
       "id": "REQ-ENG-123",
@@ -5457,18 +5498,40 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1132,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Контроль дубликатов",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-143.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-143.json"
+      ]
     },
     {
       "id": "REQ-ENG-144",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1133,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Совместимые диапазоны",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-144.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-144.json"
+      ]
     },
     {
       "id": "REQ-ENG-145",
@@ -5497,27 +5560,58 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1168,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Все четыре секции должны пройти",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-147.json"
+      ],
+      "remaining": "Устранить отказы секции advisories. Пока четыре секции вместе не проходят."
     },
     {
       "id": "REQ-ENG-148",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1169,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Периодичность cargo audit",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-148.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-148.json"
+      ]
     },
     {
       "id": "REQ-ENG-149",
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1170,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Устранение либо документированное принятие RustSec",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-149.json"
+      ],
+      "remaining": "Разобрать 34 совпадения Cargo.lock c базой RustSec и предупреждения, обновить или заменить зависимости без безусловных исключений."
     },
     {
       "id": "REQ-ENG-150",
@@ -5537,9 +5631,20 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1185,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Воспроизведение Cargo.lock",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-ENG-151.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-ENG-151.json"
+      ]
     },
     {
       "id": "REQ-ENG-152",
@@ -19713,18 +19818,40 @@
       "source": "docs/spec/20-security.md",
       "line": 187,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Лицензии, дубликаты, уязвимости и источники",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-SEC-120.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-SEC-120.json"
+      ]
     },
     {
       "id": "REQ-SEC-121",
       "source": "docs/spec/20-security.md",
       "line": 188,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Независимость запуска аудита в CI",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "deny.toml"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-SEC-121.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-SEC-121.json"
+      ]
     },
     {
       "id": "REQ-SEC-122",
@@ -19776,9 +19903,20 @@
       "source": "docs/spec/20-security.md",
       "line": 192,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/supply_policy.py — Оценка unsafe в зависимостях",
+        "../.github/workflows/files-supply.yml",
+        "docs/implementation/SUPPLY_CHAIN.md",
+        "scripts/geiger_summary.py"
+      ],
+      "verification_evidence": [
+        "scripts/test-supply.py",
+        "docs/qa/dependencies-20261223.json",
+        "docs/implementation/audits/criteria/REQ-SEC-125.json",
+        "script:supply",
+        "docs/implementation/acceptance/REQ-SEC-125.json"
+      ]
     },
     {
       "id": "REQ-SEC-140",
