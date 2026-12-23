@@ -1,0 +1,126 @@
+{
+  "id": "REQ-OPS-120",
+  "schema": 2,
+  "sources": "cd263203721ff7c106b4f58054a85b30be2b0ded17b879e384b3d80428116d56",
+  "requirement": "c1493b61df621ef884717d9bb0e3b20e0a9137a2f6bde8cc41416f6b44174a76",
+  "matrix": "6c1008e90524d9664c30f8f6eba68fd63aa48bc98154d7bd94e97692b3ba4cd0",
+  "spec": "cc4f77d9c02c20053d59fd266249ea57128944d9d5c7ca0015074e70ca5db7e2",
+  "status": "PASS",
+  "mode": "development",
+  "base": "77ec4740aeb9003c0b5c4b3ac6c8393a0e3007b7",
+  "binary": "468a49c903b040c2b9be854f562f974a76146f77912d5c3903deb091cb741685",
+  "cli": "abeb654aa675abb93fbd70b49690d0f191a9de545580ac5e707e0d990bcb6813",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dc322c729924dfe896e1f7c55f57e4e3d8ddb34346e5e40be0d9be0d5743078c"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "e50b58e428e12b4ef8017eebe5d36ec72c9fea45eced61ae91d866ceeb6785ee",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8718490a891c895cd78cfaf78488927526b9d06686742aa61a548a6b4e4eecd",
+      "cacheKey": "59b3197c5d4b35495c73fc285239fa9aa7b0c9d9ffe39f88882e0dae9df523f8",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a78e789ecf6e4258427ef5a2cec2e3da5b3626e3ce82bf9ddb883852af96f0b4",
+      "cacheKey": "144bba3c032f0d4eabf246c36eb42c0ba9c3d14bc3478cb69f4b85863afde64c",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4b50942ac4280a875ee625245e802e73c2aee4d3e9b33d0873ef92311e0a38b9",
+      "cacheKey": "71055af697e41eeb6b8afe6cc3dc665566dc0863efcdf985013d653f00e68a3e",
+      "reused": false
+    },
+    "script:desktop-progress": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "024f4a0a1f3c9c0ed561482b38717c3edfbea7afe41610555542f86ce40b9f5e"
+    },
+    "script:progress": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "deeec5df885ebfc2b94ffbf4a0b092d2dd55a14f50e101746e52dcbe400c6ae6"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e9921071df91e1c194a8cc4885afd598eaa6830fa178193d3c88edb41ae708d2",
+      "cacheKey": "22c51d8d6bc2138637cd75d7e3553a453683ff8fec6197ace5e17895b96df1f1",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "e48f0a5e261b5a4ed86f067355b50ec62cfaf5672aad96bab942a2e59e4b7772",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "a764ad6d7b3f6e58dc5028e808c6bb35130abcfe3512dcc721c93841481b0f2f",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "41dc485247f659f07555162ed9753d4c0d65cfe8d49f6edb3d6ac8781f5c63b3",
+      "cacheKey": "7c529603ecb2889ba8426c9804765c215d5353f775d6f4a49bb68dc6661c70b5",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "97c4afe723d00b896ae9d99d94adc854d1601dab3ab89eb3fb2262956b40855e",
+      "cacheKey": "760f4adae8e4b8c4ad344f1f4dc9558d3882c834b725f51105819b8c504a84c8",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d98d155e5a8117527fba93ed91e27a4a992404ea163f14505f52441b8cf969d4"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dd4d20ea00dc4fd6b7507932200c1789af709378706c9fa0a603342d59ca409c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a590afe37fb30a690f4ec717c35b8c0dc4643369dfc1d1add79224e48a73a8ec"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/508728-20.png",
+      "png": "c6e8a7fdc5f0eedfbed072cf2df52228195f992132aa53e3538c4361ccb87388",
+      "observation": "Три выделенные строки, рамка на folder. Обе подписи по центру своих строк, столбцы размеров и дат разделены, итог 21 Б. Начало первого видимого сегмента пути срезано слева."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/508806-6.png",
+      "png": "26ba9c6249246cf6fb6a6b44e01968dc5bac227704c79e161e5daf7e2dedcbc7",
+      "observation": "Выделение file2.txt с рамкой не перекрывает имя и тип. Значки папки и файлов на общей линии. Метка размера 32 px над строкой состояния. В начале строки пути видна лишь последняя буква сегмента."
+    }
+  }
+}

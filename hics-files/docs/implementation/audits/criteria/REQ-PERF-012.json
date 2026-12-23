@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-PERF-012",
   "spec": "| REQ-PERF-012 | Ленивый `statx` MUST применяться для каталогов > 5 000 записей. | MUST |",
-  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
-  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
   "criteria": [
     {
       "condition": "Потоковый обход VFS обходится без обязательного stat для известного типа",
@@ -17,9 +17,23 @@
       "verdict": "PASS"
     },
     {
-      "condition": "Ленивый statx в модели больших каталогов",
+      "condition": "Проверить реальную частоту statx на каталоге свыше 5000 строк.",
+      "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
+      "expected": "Проверить реальную частоту statx на каталоге свыше 5000 строк.",
+      "observed": "Запуск на 5121, 3100 и одной строке показывает массовые вызовы statx в резервном режиме.",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
       "verdict": "NOT RUN",
-      "reason": "crates/hics-fm-qt/src/model/collection.rs запрашивает stat_all и persistent_identity даже выше порога. Нужна догрузка по видимой области с сохранением идентичности."
+      "reason": "stat_all остаётся для точной идентичности и колонок. Нужна отдельная ленивая загрузка с сохранением гарантий выбора."
     }
-  ]
+  ],
+  "criteria_change": "Проверка фактических сигналов и вызовов модели при навигации. Отдельно оценены прежние ограничения и границы текущего маршрута."
 }

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-012",
+  "spec": "| REQ-ASY-012 | После отмены MUST выполняться очистка: удаление temp-файлов, закрытие fd, запись `op.abort` в журнал. | MUST |",
+  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "criteria": [
+    {
+      "condition": "Прервать публикацию старого листинга на границе очередного пакета.",
+      "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
+      "expected": "Прервать публикацию старого листинга на границе очередного пакета.",
+      "observed": "После первой пачки переключение на каталог с единственным файлом. Прежние строки отсутствуют, новая выдача завершена.",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "После отмены MUST выполняться очистка: удаление temp-файлов, закрытие fd, запись `op.abort` в журнал.",
+      "verdict": "NOT RUN",
+      "reason": "Не проверены временные файлы и op.abort всех изменяющих операций."
+    }
+  ]
+}

@@ -3222,9 +3222,21 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 130,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-010.json",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Не проверены все длительные операции и время отмены сортировки."
     },
     {
       "id": "REQ-ASY-011",
@@ -3244,9 +3256,21 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 132,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-012.json",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Не проверены временные файлы и op.abort всех изменяющих операций."
     },
     {
       "id": "REQ-ASY-013",
@@ -3279,9 +3303,21 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 210,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-020.json",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Нет полной проверки всех runtime потоков и обязательного debug-перехвата."
     },
     {
       "id": "REQ-ASY-021",
@@ -4660,9 +4696,21 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 576,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-062.json",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Не проверены все системные вызовы проекта и принадлежность каждого фонового потока."
     },
     {
       "id": "REQ-ENG-063",
@@ -16613,20 +16661,20 @@
       "source": "docs/spec/07-file-operations.md",
       "line": 477,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-qt/src/copy_job.rs — не более одного ожидающего снимка, период 90 мс.",
-        "[Historical] docs/implementation/COPY_UI.md: async copy-to-directory UI over existing per-file engine; regular files only, bounded sequential adapter; full conflict/batch/recursion/capability requirements remain open.",
-        "[Historical] 2026-11-27: Copy To threads a bounded CopyProgress latest snapshot through OpContext children/shared engine to native chunks; pinned source size, logical coverage and nonterminal finalizing stage. Batch awaits the same operation future while sampling every 100 ms with Skip/coalesced Qt delivery. Exact decimal strings in QML; see COPY_PROGRESS.md."
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/acceptance.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
-        "phase_changes_and_late_ticks_do_not_burst tests adjacent and delayed ticks. Active transfer test and COPY_LONG exercise live updates. See docs/implementation/COPY_PROGRESS_REPORT_ACCEPTANCE.md.",
-        "[Historical] copy_job.rs three tests + gui-smoke.py HICS_FM_SMOKE_COPY_JOB: actual data/no-clobber/journal checks, pointer directory selection/start, narrow/reduced motion; no native hardware/all-operation acceptance.",
-        "[Historical] 150 workspace tests PASS: unknown/empty/u64::MAX monotonic/clamped attempt state, real dense+sparse data complete before publication followed by cancellation/no target, controlled data/finalizing notifications before actual copy Commit with >=100 ms spacing and durable result. This is not a global all-operation rate/latency acceptance claim.",
         "docs/implementation/audits/criteria/REQ-OPS-120.json",
-        "script:desktop-progress"
-      ],
-      "remaining": "Согласовать ограничение 10 Гц с OPS-133. У CopyJob таймер 90 мс, при фоновой навигации зарегистрировано 61 и 69 сигналов за 5356 и 6041 мс."
+        "script:progress",
+        "script:desktop-progress",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-OPS-120.json"
+      ]
     },
     {
       "id": "REQ-OPS-121",
@@ -16754,22 +16802,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1067,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
-        "CopyJob publishes per-file current bytes/speed and an aggregate processed/total/bytes ETA through the shared TransferEstimate/ProgressClock; UI snapshots are throttled to the documented interval.",
-        "Accepted interpretation: the normative requirement is ≤100 ms on continuous transfer; the 90 ms trailing presentation timer yields 96 ms max gap. Background navigation 380 ms and ~11/s rate are recorded limitations, not a simultaneous 10/s requirement."
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/cpp/application.cpp",
+        "scripts/acceptance.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
-        "copy_job tests paused/cancelled ETA, late rows, partial sparse files, aggregate page and report reopen; HICS_FM_SMOKE_COPY_JOB and COPY progress fixtures pass.",
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
-        "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
-        "Real 512-file clean transfer: 52 updates, max_gap=96 ms, artifact /var/tmp/dpfm/progress90-084717.",
-        "Background navigation 380 ms (/var/tmp/dpfm/progress90-nav2-085250) and the 90 ms timer are documented in the matrix and KNOWN_ISSUES; user accepted the normative interpretation.",
         "script:progress",
-        "gui:COPY",
         "script:desktop-progress",
-        "crates/hics-fm-qt/cpp/application.cpp"
-      ]
+        "gui:COPY"
+      ],
+      "remaining": "Во время смены каталога прямые сигналы Qt показали разрывы 126 и 145 мс. Нужно обеспечить не более 117 мс и в фоне при сохранении лимита 10 Гц."
     },
     {
       "id": "REQ-OPS-134",
@@ -16897,9 +16943,21 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1075,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-141.json",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "remaining": "Проверены роли и запросы метаданных листинга, остаются остальные пути ввода-вывода GUI."
     },
     {
       "id": "REQ-OPS-142",
@@ -17434,13 +17492,19 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-backend-local/src/lib.rs"
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
-        "script:listing-nightly"
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
       ],
-      "remaining": "crates/hics-fm-qt/src/model/collection.rs запрашивает stat_all и persistent_identity даже выше порога. Нужна догрузка по видимой области с сохранением идентичности."
+      "remaining": "stat_all остаётся для точной идентичности и колонок. Нужна отдельная ленивая загрузка с сохранением гарантий выбора."
     },
     {
       "id": "REQ-PERF-013",
@@ -27157,15 +27221,21 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 574,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "docs/implementation/audits/criteria/REQ-THM-029.json",
-        "crates/hics-fm-qt/src/model/thumbnail_batch.rs; crates/hics-fm-qt/src/preview.rs; qml/Hics/Files/HicsFileManager.qml"
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/model/thumbnail_batch.rs",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/FileDelegate.qml",
+        "qml/Hics/Files/GalleryView.qml"
       ],
       "verification_evidence": [
-        "docs/implementation/audits/criteria/REQ-THM-029.json"
-      ],
-      "remaining": "Реальный путь уведомлений PreviewModel.imageSource остаётся per-item и не батчируется; aux signal FolderModel.thumbnailsBatchChanged не используется для обновления миниатюр, глобальный флаг не per-model и flush только primaryFolder/afterAnimating. Нужен центральный/модельный batch-путь с данными (entry_id, class, texture_key) и его измерение вместе с per-item signal."
+        "docs/implementation/audits/criteria/REQ-THM-029.json",
+        "script:thumbnail-notifications",
+        "script:thumbnail-grid",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-THM-029.json"
+      ]
     },
     {
       "id": "REQ-THM-030",
@@ -28616,17 +28686,21 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 179,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
-        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-014.json",
+        "script:listing-delivery",
         "script:model-contracts",
-        "gui:VIEWS"
-      ],
-      "remaining": "Следующие пакеты могут публиковаться без интервала 16 мс."
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-UI-014.json"
+      ]
     },
     {
       "id": "REQ-UI-020",
@@ -28874,9 +28948,21 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 293,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UI-043.json",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-UI-043.json"
+      ]
     },
     {
       "id": "REQ-UI-050",
@@ -29276,14 +29362,18 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
-        "crates/hics-fm-qt/cpp/folder_model_shim.cpp"
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
+        "qa/listing/delivery.cpp",
+        "qa/listing/run.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-104.json",
+        "script:listing-delivery",
         "script:model-contracts",
         "gui:VIEWS"
       ],
-      "remaining": "Не подтверждены все мутации. Выделение и изменение ролей могут затрагивать несколько диапазонов по отдельности."
+      "remaining": "Остальные мутации, включая выделение и роли, не покрыты целиком."
     },
     {
       "id": "REQ-UI-105",
@@ -29332,9 +29422,16 @@
       "source": "docs/spec/00-vision.md",
       "line": 185,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-app/src/main.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-002.json",
+        "script:listing-delivery"
+      ],
+      "remaining": "В run_session до Qt выполняются очистка моста, проверка архивных монтирований и запуск наблюдения за важными местами. Полный запрет раннего I/O не выполнен."
     },
     {
       "id": "REQ-UX-003",

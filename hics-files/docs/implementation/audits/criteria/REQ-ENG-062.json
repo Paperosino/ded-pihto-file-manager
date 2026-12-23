@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-062",
+  "spec": "| REQ-ENG-062 | Любой блокирующий syscall MUST исполняться через `spawn_blocking`; синхронный `std::fs` на runtime-потоке — дефект. | MUST | голодание runtime ([05](05-async-runtime.md) REQ-ASY-020) | debug-хук «I/O в главном потоке» + ревью |",
+  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "criteria": [
+    {
+      "condition": "Вынести работу с метаданными каталога из потока интерфейса.",
+      "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
+      "expected": "Вынести работу с метаданными каталога из потока интерфейса.",
+      "observed": "Отдельные разрешения и пул для MIME на монтируемых сетевых ресурсах. В локальном резервном режиме на GUI нет statx с флагами листинга. Проба чтения 100 ролей проверяет отсутствие I/O.",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Любой блокирующий syscall MUST исполняться через `spawn_blocking`; синхронный `std::fs` на runtime-потоке — дефект.",
+      "verdict": "NOT RUN",
+      "reason": "Не проверены все системные вызовы проекта и принадлежность каждого фонового потока."
+    }
+  ]
+}

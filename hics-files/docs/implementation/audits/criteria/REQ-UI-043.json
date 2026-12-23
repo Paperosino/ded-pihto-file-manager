@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-UI-043",
+  "spec": "| REQ-UI-043 | Время между сменой каталога и `beginResetModel` MUST быть ≤ 1 кадра. | SHOULD |",
+  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "criteria": [
+    {
+      "condition": "Начать reset за один кадр при переходе между каталогами.",
+      "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
+      "expected": "Начать reset за один кадр при переходе между каталогами.",
+      "observed": "Три сигнала modelAboutToBeReset внутри openDirectory. Измерения вне ptrace от входа до сигнала меньше 16,67 мс, включая прерывание текущей выдачи.",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

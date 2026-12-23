@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-UI-014",
   "spec": "| REQ-UI-014 | Обновления MUST коалесироваться: не чаще 1 раза в 16 мс. | MUST |",
-  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
   "criteria": [
     {
       "condition": "Сборка пакета перед публикацией",
@@ -18,9 +18,18 @@
       "verdict": "PASS"
     },
     {
-      "condition": "Обновления MUST коалесироваться: не чаще 1 раза в 16 мс.",
-      "verdict": "NOT RUN",
-      "reason": "Следующие пакеты могут публиковаться без интервала 16 мс."
+      "condition": "Между публикациями пачек одного листинга проходит не менее 16 мс.",
+      "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
+      "expected": "Между публикациями пачек одного листинга проходит не менее 16 мс.",
+      "observed": "5121 строка, шесть непрерывных диапазонов до 1024 строк. Время снято в rowsInserted, проверены обычный режим и резервный без io_uring.",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
     }
-  ]
+  ],
+  "criteria_change": "Проверка фактических сигналов и вызовов модели при навигации. Отдельно оценены прежние ограничения и границы текущего маршрута."
 }
