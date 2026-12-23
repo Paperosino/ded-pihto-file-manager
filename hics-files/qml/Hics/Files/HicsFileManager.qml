@@ -1954,6 +1954,7 @@ ApplicationWindow {
                         HicsMenuItem { text: qsTr("Gallery"); symbol: "gallery_thumbnail"; choice: true; objectName: "viewMode-gallery"; checkable: true; checked: activeFileView.galleryActive; onTriggered: viewMenu.chooseMode("gallery") }
                         HicsMenuItem { text: qsTr("Tree"); symbol: "account_tree"; choice: true; lastChoice: true; objectName: "viewMode-tree"; checkable: true; checked: activeFileView.treeActive; onTriggered: viewMenu.chooseMode("tree") }
                         HicsMenu {
+                            objectName: "archiveEncodingMenu"
                             title: qsTr("Archive filename encoding")
                             enabled: !!window.selectionStatusModel?.location.startsWith("archive://") && !window.selectionStatusModel.busy
                             component EncodingItem: HicsMenuItem {

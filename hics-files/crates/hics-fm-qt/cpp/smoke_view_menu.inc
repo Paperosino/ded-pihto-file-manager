@@ -105,7 +105,21 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
     if (stage == 0) {
         if (!originalWidth) {
             originalWidth = window->width();
-            if (menu->property("count").toInt() != 6) { fail("expected five modes and native options submenu"); return; }
+            const QStringList submenus{"archiveEncodingMenu", "sizeUnitsMenu", "viewOptionsMenu"};
+            if (menu->property("count").toInt() != 5 + submenus.size()) {
+                fail("expected five modes and three submenus"); return;
+            }
+            for (int i = 0; i < submenus.size(); ++i) {
+                QQuickItem* entry = nullptr;
+                if (!QMetaObject::invokeMethod(menu, "itemAt", Q_RETURN_ARG(QQuickItem*, entry),
+                                               Q_ARG(int, 5 + i)) || !entry) {
+                    fail("missing native submenu entry"); return;
+                }
+                auto* child = entry->property("subMenu").value<QObject*>();
+                if (!child || child->objectName() != submenus[i]) {
+                    fail("wrong submenu order"); return;
+                }
+            }
             stage = 30; return;
         }
         if (!fontStressConfigured && qEnvironmentVariableIntValue("HICS_FM_SMOKE_MENU_LARGE_TEXT") == 1) {
@@ -229,7 +243,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_VIEW_MENU") == 1) {
         // Menu navigation does not wrap at the last row.
         if (arrows == 0) {
             key(Qt::Key_End);
-            if (menu->property("currentIndex").toInt()!=5) {fail("End");return;}
+            if (menu->property("currentIndex").toInt()!=menu->property("count").toInt()-1) {fail("End");return;}
             key(Qt::Key_Home);
             if (menu->property("currentIndex").toInt()!=0) {fail("Home");return;}
             const auto query = other->property("searchKeywords").toString();
