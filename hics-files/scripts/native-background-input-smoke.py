@@ -73,6 +73,8 @@ client = run / 'driver'
 if len(str(control).encode()) >= 108 or len(str(client).encode()) >= 108:
     parser.error('output path too long for Unix input sockets')
 env = dict(PATH='/usr/bin:/bin', LANG='C.UTF-8', HOME=str(home),
+           CUDA_CACHE_PATH=str(output/'cache'/'cuda'),
+           QT_FFMPEG_DECODING_HW_DEVICE_TYPES=',', QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=',',
            XDG_RUNTIME_DIR=str(run), WAYLAND_DISPLAY='private-native-background',
            XDG_CONFIG_HOME=str(output/'config'), XDG_DATA_HOME=str(output/'data'),
            XDG_CACHE_HOME=str(output/'cache'), XDG_STATE_HOME=str(output/'state'),
