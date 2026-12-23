@@ -54,6 +54,11 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:task-gate":
+        exact_lines(text, ["PASS "+key for key in ("ENG-140", "ENG-141", "ENG-183", "ENG-184",
+                     "ENG-185", "ENG-192", "ENG-193", "ENG-194", "ENG-195", "TEST-160",
+                     "board checks", "board integration")])
+        require("Traceback" not in text, "task policy exception")
     elif stage=="script:release-policy":
         exact_lines(text, [
             "PASS release freeze and provenance",
@@ -852,6 +857,7 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:task-gate":PY+["scripts/test-task-gate.py"],
         "script:release-policy":PY+["qa/release/acceptance.py"],
         "script:root-policy":PY+["scripts/check-root-policy.py"],
         "script:vfs-guidance":PY+["scripts/test-vfs-guidance.py"],

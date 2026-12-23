@@ -509,6 +509,9 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-META-142","REQ-META-242","REQ-VIEW-111"}:
         names.add("script:property-columns")
         cases.add("VIEWS")
+    if key in {"REQ-ENG-140", "REQ-ENG-141", "REQ-ENG-183", "REQ-ENG-184", "REQ-ENG-185",
+               "REQ-ENG-192", "REQ-ENG-193", "REQ-ENG-194", "REQ-ENG-195", "REQ-TEST-160"}:
+        names.add("script:task-gate")
     if key == "REQ-VIEW-202":
         names.add("script:view-recycling")
         cases.add("VIEWS")

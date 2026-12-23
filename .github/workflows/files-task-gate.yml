@@ -1,0 +1,30 @@
+name: HICS Files task and milestone
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    paths:
+      - 'hics-files/**'
+      - '.github/workflows/files-task-gate.yml'
+      - '.github/ISSUE_TEMPLATE/hics-files-task.md'
+  issues:
+    types: [opened, edited, reopened, labeled, unlabeled, assigned, unassigned, milestoned, demilestoned, closed]
+  schedule:
+    - cron: '35 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+jobs:
+  task-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -B hics-files/scripts/test-task-gate.py
+      - name: Check issue references, delivery and milestone evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B hics-files/scripts/task_gate.py
