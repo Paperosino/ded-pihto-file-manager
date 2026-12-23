@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-SEL-907",
   "spec": "| REQ-SEL-907 | «Вставить как» MUST предлагать ровно три режима: переместить, скопировать, ссылка. | MUST |",
-  "build": "9531a8bf87c4d2ceaec38e1a3f1e24a020c2a9ca",
+  "build": "1c795d18bf8b73b00a256ddfc9111d93b12f2e13",
   "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Решения не разрешают перезапись.",
   "criteria": [
     {
@@ -30,6 +30,21 @@
       ],
       "route": "Окно Qt → вставка в локальный каталог → конфликт → Enter → итог на диске",
       "check": "gui:MENU_CONTEXT + gui:PASTE_CONFLICT + rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+    },
+    {
+      "condition": "Выбранное действие сохраняется в результате и сводке операции",
+      "route": "Вставить как → Ссылка, сопоставление с Qt drop и обычной копией",
+      "expected": "Ссылка указывает на источник, тип в двух снимках согласован с диском, успешная строка отличима от копирования",
+      "observed": "Реальный тип и цель ссылки, содержимое, статус, текст результата и признаки symbolicLinks и hardlinks проверены на Qt drop. Отдельно проверены конфликт при вставке и жёсткая ссылка.",
+      "check": "gui:DROP_LINK",
+      "verdict": "PASS",
+      "probes": [
+        "gui:DROP_LINK",
+        "gui:DROP_COPY",
+        "gui:HARDLINK",
+        "gui:REPORT",
+        "script:fixed-paste"
+      ]
     }
   ]
 }

@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Создание ссылок](PASTE.md) — 1c795d18. Тип сохраняется в ходе операции и в отчёте. SEL-907 перепроверен, 1574 met, 52 partial, 252 unassessed.
+
 [Буфер FileTransfer и свойства Documents](PORTAL_AND_INSTALL.md) — ee3f649b. 1574 met, 52 partial, 252 unassessed. INT-192 принят. Проверен Weston, установленный Flatpak не проверен.
 
 [Перетаскивание через FileTransfer](PORTAL_AND_INSTALL.md) — cdf5563a, 01c06613, 93523a97. 1573 met, 53 partial, 252 unassessed.

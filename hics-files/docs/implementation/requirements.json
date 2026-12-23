@@ -21269,7 +21269,8 @@
         "crates/hics-fm-qt/src/copy_job.rs",
         "crates/hics-fm-qt/src/copy_batch.rs",
         "crates/hics-fm-qt/src/link_batch.rs",
-        "crates/hics-fm-qt/src/paste_job.rs"
+        "crates/hics-fm-qt/src/paste_job.rs",
+        "qml/Hics/Files/CopyReportDialog.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-907.json",
@@ -21278,7 +21279,12 @@
         "gui:MENU_CONTEXT",
         "gui:PASTE_CONFLICT",
         "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
-        "script:fixed-paste"
+        "script:fixed-paste",
+        "gui:DROP_LINK",
+        "gui:DROP_COPY",
+        "gui:HARDLINK",
+        "gui:REPORT",
+        "crates/hics-fm-qt/cpp/smoke_drop.inc"
       ]
     },
     {
