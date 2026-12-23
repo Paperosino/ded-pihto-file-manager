@@ -1,0 +1,121 @@
+{
+  "id": "REQ-PLAN-002",
+  "schema": 2,
+  "sources": "2960690c23e154e2c807a1417fafeba2d1cb7e89cffb436a589a2f00a3ccc0d4",
+  "requirement": "4c74acf1b9d1b6fecd1a2e60ed9791c43b5c9a8ab8ed230ad2bed152ed8a8bcb",
+  "matrix": "a78031ff9c3d693f807e246ec1712c23ab4c412a6375c128f9412ed9add83ddd",
+  "spec": "4cc8cad3e4740a8f97d876069bd4221a9c4d367a493cb445413f4b0e8cfd6f5c",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b446f57fe7c39ba6f3c29f69d61d47398d30f225",
+  "binary": "9e33f30ca21fd1d1a46f0cd6de03e7293e83b4a26e2f4569a7b9556a592ed078",
+  "cli": "9f365cd45536da3e995501e9e8c5e4be6c24e91a60f396d2180f1a44b8540d4f",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b16917cc3fbdea470dbc5c0dcbaa7ec26cec8ca157e62fc2024b610abd6d6900"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "6ecfca63a9d917690830d3908f3ce8860878fc20b6e7f332acc82bcf50fd5efc",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cd3e1fb9b48033349e411d18636954ba1c170fb57572d415fd38130aa8cb7632",
+      "cacheKey": "348d86a3ac9c3e60f6247369c32972b81420a0b2ca1341cdd343d5b934a51e21",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4986a0f3f69ebbe38cb1369e4577d2d8037f4715e53297e8c2a19db4bf673036",
+      "cacheKey": "625e18e91084299f2a0a40d5c265f859782e06e445976aa3906734bf3f783c0d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8e05c3e2a5ca241dca52c0d9d6869c6a92ebbc2cc0d41a987aef8b7e46f834da",
+      "cacheKey": "97dafe7553ccfc315f59b6cd2d58ff34c4ce814389d2bcf8d1e26c186480e1d1",
+      "reused": false
+    },
+    "script:milestone-gate": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "65ba6bb6de110ce3a96cda36499ea43a3cf73bb838a787cf7277035eba1b86bf"
+    },
+    "script:task-gate": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f614d6f541b4fd365a5febea11a31522633fda08ff40f91e92a88dc266f3499b"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aab62773b8510d21a70c7ac5ab968b9c55a3ccddc9d887828094a854416a9595",
+      "cacheKey": "c99d3347a16e4001d86f3974276651fd1fdcfbbb65e0732fd7a8c8a577c23d21",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "5af7d106fa3d03fb7cd7f795f5c861c7a8029ae98c01d238ea3a48bfd7ab62e4",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "347084689069d21100e74ee8be568dadaf7bce9368758465c355600b3eb118ad",
+      "cacheKey": "1bdf671017dcbb2f4cc3a09a4077940be6fa5fdaf6cf3b46c1c4c83dbfdf94b4",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e146c5b5ecff1e35d738d1eb492dff380f6ac01d09484244d3b6d4240f673126",
+      "cacheKey": "14356bbcc778ff105242714e91e94d38870f4203b9a73423bf53260d073c153e",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0ebf6c1aa86da8e172a15419a8623c6c47dbeb72d8bbfa00c5f28cb5e4bef257",
+      "cacheKey": "4554a4914f2796d304f5eb267ff107078bbdac15f5b1b86ec33c5eed9c171d29",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a0ffd01fed36e30b43b2fc208880b1c51566c00788b98ac9d52130a63cfe4b8"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "72c445b330e3e9d7dccb8643f182d22fc96ee02974fba2166c488b8c72d0d497"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/2273081-6.png",
+      "png": "505c2ccbc43339a7d59fe6880f052b46d35002fa8896a5350443ed585a47a2ca",
+      "observation": "В сетке светлой темы file2.txt выделен между folder и file10.txt. Имя и тип внутри рамки, счётчик показывает 1 из 3 и 11 Б. Обновление перенесено во второй ряд, снизу прокручиваемой панели видна часть Documents."
+    }
+  }
+}

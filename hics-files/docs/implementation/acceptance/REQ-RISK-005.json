@@ -1,0 +1,60 @@
+{
+  "id": "REQ-RISK-005",
+  "schema": 2,
+  "sources": "2960690c23e154e2c807a1417fafeba2d1cb7e89cffb436a589a2f00a3ccc0d4",
+  "requirement": "a03999312a3a72fd5cf45ae9dc331373f360f653dab92872c44a4456712c5a6d",
+  "matrix": "3c0a224791a9d123adcf8dbf4b5407742549b3b0513f844a31bf5fe9bb9d53e2",
+  "spec": "ada1af08196968b66951efe74a2673c38bf17015f2bf9dadfa8572e9a5f4fb02",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b446f57fe7c39ba6f3c29f69d61d47398d30f225",
+  "binary": "9e33f30ca21fd1d1a46f0cd6de03e7293e83b4a26e2f4569a7b9556a592ed078",
+  "cli": "9f365cd45536da3e995501e9e8c5e4be6c24e91a60f396d2180f1a44b8540d4f",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b16917cc3fbdea470dbc5c0dcbaa7ec26cec8ca157e62fc2024b610abd6d6900"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "6ecfca63a9d917690830d3908f3ce8860878fc20b6e7f332acc82bcf50fd5efc",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cd3e1fb9b48033349e411d18636954ba1c170fb57572d415fd38130aa8cb7632",
+      "cacheKey": "348d86a3ac9c3e60f6247369c32972b81420a0b2ca1341cdd343d5b934a51e21",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4986a0f3f69ebbe38cb1369e4577d2d8037f4715e53297e8c2a19db4bf673036",
+      "cacheKey": "625e18e91084299f2a0a40d5c265f859782e06e445976aa3906734bf3f783c0d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8e05c3e2a5ca241dca52c0d9d6869c6a92ebbc2cc0d41a987aef8b7e46f834da",
+      "cacheKey": "97dafe7553ccfc315f59b6cd2d58ff34c4ce814389d2bcf8d1e26c186480e1d1",
+      "reused": false
+    },
+    "script:milestone-gate": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "65ba6bb6de110ce3a96cda36499ea43a3cf73bb838a787cf7277035eba1b86bf"
+    },
+    "script:task-gate": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f614d6f541b4fd365a5febea11a31522633fda08ff40f91e92a88dc266f3499b"
+    }
+  },
+  "frames": {}
+}

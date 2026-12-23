@@ -17023,18 +17023,44 @@
       "source": "docs/spec/25-roadmap.md",
       "line": 237,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Каждый этап завершается работающим настольным продуктом",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "gui:VIEWS",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-PLAN-001.json",
+        "docs/implementation/acceptance/REQ-PLAN-001.json"
+      ]
     },
     {
       "id": "REQ-PLAN-002",
       "source": "docs/spec/25-roadmap.md",
       "line": 238,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Для каждого этапа определён ручной маршрут и наблюдаемый итог",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "gui:VIEWS",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-PLAN-002.json",
+        "docs/implementation/acceptance/REQ-PLAN-002.json"
+      ]
     },
     {
       "id": "REQ-PLAN-003",
@@ -17050,18 +17076,42 @@
       "source": "docs/spec/25-roadmap.md",
       "line": 240,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Риски параграфа 8 привязаны к этапам M0–M7",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-PLAN-004.json",
+        "docs/implementation/acceptance/REQ-PLAN-004.json"
+      ]
     },
     {
       "id": "REQ-PLAN-005",
       "source": "docs/spec/25-roadmap.md",
       "line": 241,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — При закрытии исключена известная потеря данных",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-PLAN-005.json",
+        "docs/implementation/acceptance/REQ-PLAN-005.json"
+      ]
     },
     {
       "id": "REQ-PLAN-006",
@@ -17077,36 +17127,84 @@
       "source": "docs/spec/25-roadmap.md",
       "line": 242,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Уникальность определений и владельцев для каждого PR",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-PLAN-007.json",
+        "docs/implementation/acceptance/REQ-PLAN-007.json"
+      ]
     },
     {
       "id": "REQ-RISK-001",
       "source": "docs/spec/26-risks.md",
       "line": 238,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — До старта этапа требовать смягчение и план Б при экспозиции от шести",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-RISK-001.json",
+        "docs/implementation/acceptance/REQ-RISK-001.json"
+      ]
     },
     {
       "id": "REQ-RISK-002",
       "source": "docs/spec/26-risks.md",
       "line": 239,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — На каждой ретроспективе проверить триггеры реестра",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-RISK-002.json",
+        "docs/implementation/acceptance/REQ-RISK-002.json"
+      ]
     },
     {
       "id": "REQ-RISK-003",
       "source": "docs/spec/26-risks.md",
       "line": 240,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Синхронно документировать пересмотр риска при изменении решения ТЗ",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-RISK-003.json",
+        "docs/implementation/acceptance/REQ-RISK-003.json"
+      ]
     },
     {
       "id": "REQ-RISK-004",
@@ -17122,9 +17220,21 @@
       "source": "docs/spec/26-risks.md",
       "line": 242,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Эксперимент завершается одностраничным выводом и правкой спецификации",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-RISK-005.json",
+        "docs/implementation/acceptance/REQ-RISK-005.json"
+      ]
     },
     {
       "id": "REQ-SEARCH-001",
@@ -25200,9 +25310,22 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1594,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/milestone_gate.py — Демонстрационные записи только с релизного бинарника",
+        "scripts/task_gate.py",
+        "docs/implementation/TASK_GATE.md",
+        "scripts/stage_demo.py",
+        "../.github/workflows/files-milestones.yml"
+      ],
+      "verification_evidence": [
+        "script:milestone-gate",
+        "script:task-gate",
+        "gui:VIEWS",
+        "scripts/test-milestone-gate.py",
+        "docs/implementation/audits/criteria/REQ-TEST-164.json",
+        "docs/implementation/acceptance/REQ-TEST-164.json"
+      ]
     },
     {
       "id": "REQ-TEST-170",

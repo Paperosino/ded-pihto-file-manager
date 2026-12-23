@@ -1,6 +1,6 @@
 # Передача разработки HICS Files
 
-[Приёмка задач и этапов](TASK_GATE.md) внедрена в репозитории. 1589 met, 51 partial и 238 unassessed. Для GitHub требуется проверка включения обязательного статуса task-gate владельцем.
+[Контроль этапов и рисков](TASK_GATE.md) принят локально. 1599 met, 51 partial и 228 unassessed. [Журнал десятки](sessions/20261223T100200Z.md). На GitHub проверить обязательность статусов task-gate и ownership-and-risks. Этапы M0–M8 требуют самостоятельной демонстрации.
 
 [Колонка свойств](OWN_METADATA.md) и [рециклинг списка](VIEW_BUDGETS.md) приняты по META-142, META-242, VIEW-111, VIEW-202.
 
