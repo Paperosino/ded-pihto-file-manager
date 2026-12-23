@@ -842,6 +842,12 @@ void SmokeProbe::measureCopySignal() {
     if (m_copySignalClock.isValid())
         m_copySignalGap = qMax(m_copySignalGap, m_copySignalClock.restart());
     else m_copySignalClock.start();
+    if (!m_copyWindowClock.isValid()) m_copyWindowClock.start();
+    const auto now = m_copyWindowClock.nsecsElapsed();
+    while (!m_copyWindow.isEmpty() && now - m_copyWindow.first() >= 1000000000)
+        m_copyWindow.removeFirst();
+    m_copyWindow.append(now);
+    m_copyPeak = qMax(m_copyPeak, m_copyWindow.size());
     ++m_copySignalCount;
 }
 
@@ -7399,6 +7405,7 @@ void SmokeProbe::check() {
             qWarning()<<"copy job stage"<<m_copyJobStage<<report;finishSmoke(255);return;
         }
         if (longCopy && m_copyJobStage == 3) {
+            std::fprintf(stderr, "MEASURE rolling second: peak=%lld\n", static_cast<long long>(m_copyPeak));
             std::fprintf(stderr, "MEASURE copy signals: updates=%d max_gap=%lld ms\n",
                          m_copySignalCount, static_cast<long long>(m_copySignalGap));
             // Measurement only: the 100 ms timer publishes a trailing refresh, but the

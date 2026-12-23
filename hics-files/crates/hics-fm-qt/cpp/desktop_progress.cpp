@@ -54,7 +54,7 @@ void DesktopProgress::retireCompletion()
     }
     completionOwner.clear();
     completionId = 0;
-    undoAvailable = false;
+    undoAvailable = openAvailable = false;
     ++completionEpoch;
 }
 
@@ -72,7 +72,7 @@ void DesktopProgress::closed(uint number, uint)
 void DesktopProgress::invoked(uint number, const QString& key)
 {
     if (!number || number != completionId ||
-        (key != "open" && !(key == "undo" && undoAvailable))) return;
+        !((key == "open" && openAvailable) || (key == "undo" && undoAvailable))) return;
     invalidateCompletion();
     Q_EMIT completionAction(key == "undo");
 }
@@ -103,13 +103,13 @@ void DesktopProgress::complete(const QString& title, const QString& body, const 
         }
         QStringList actions;
         if (canUndo) actions << "undo" << undo;
-        actions << "open" << open;
+        if (!open.isEmpty()) actions << "open" << open;
         auto msg = QDBusMessage::createMethodCall(recipient,path,service,"Notify");
         msg.setAutoStartService(false);
         msg << title << uint(0) << QStringLiteral("folder-copy") << body << QString()
             << actions << QVariantMap{{"desktop-entry",appId}} << 10000;
         auto* pendingReply = new QDBusPendingCallWatcher(channel.asyncCall(msg,1500),this);
-        connect(pendingReply,&QDBusPendingCallWatcher::finished,this,[this,epoch,recipient,canUndo](auto* notification) {
+        connect(pendingReply,&QDBusPendingCallWatcher::finished,this,[this,epoch,recipient,canUndo,canOpen=!open.isEmpty()](auto* notification) {
             notification->deleteLater();
             QDBusPendingReply<uint> answer = *notification;
             if (epoch != completionEpoch) {
@@ -119,6 +119,7 @@ void DesktopProgress::complete(const QString& title, const QString& body, const 
             if (answer.isError() || !answer.value()) { retireCompletion(); return; }
             completionId = answer.value();
             undoAvailable = canUndo;
+            openAvailable = canOpen;
         });
     });
 }

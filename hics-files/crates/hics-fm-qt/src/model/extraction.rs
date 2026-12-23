@@ -66,7 +66,7 @@ impl qobject::FolderModel {
         let job = async move {
             let report = Arc::new(std::sync::Mutex::new(Report::default()));
             let token = ctx.cancellation.clone();
-            let mut temporary_uri = None;
+            let mut destination_uri = None;
             let work = async {
                 let child = ctx.child();
                 let (plan, damaged, target) =
@@ -99,9 +99,7 @@ impl qobject::FolderModel {
                         Ok((plan, damaged, target))
                     })
                     .await??;
-                if temporary {
-                    temporary_uri = Some(target.to_string());
-                }
+                destination_uri = Some(target.to_string());
                 let total = plan.count();
                 {
                     let mut r = report.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -187,7 +185,8 @@ impl qobject::FolderModel {
                 Err(_) if token.is_cancelled() => "cancelled",
                 Err(_) => "failed",
             };
-            let update=json!({"phase":phase,"temporary":temporary_uri.filter(|_|phase=="complete"),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
+            let published = destination_uri.filter(|_| phase == "complete");
+            let update=json!({"phase":phase,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;

@@ -222,6 +222,9 @@ private:
     QElapsedTimer m_copySignalClock;
     qint64 m_copySignalGap = 0;
     int m_copySignalCount = 0;
+    QVector<qint64> m_copyWindow;
+    qsizetype m_copyPeak = 0;
+    QElapsedTimer m_copyWindowClock;
     QElapsedTimer m_bandDeadline;
     QSharedPointer<QQuickItemGrabResult> m_bandGrab;
     bool m_columnsDone = false;

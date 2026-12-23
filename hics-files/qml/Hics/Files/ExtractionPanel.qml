@@ -24,7 +24,15 @@ ColumnLayout {
         password.clear()
         report = {phase: started ? "running" : "failed"}
     }
+    signal finished(string folder, string operation, string description)
+    signal retireNotice()
+    function undo(operation) {
+        if (running || !operation || operation !== report.op || !owner.undoExtraction(operation)) return
+        retireNotice()
+        report = {phase:"undoing"}
+    }
     function dismiss() {
+        retireNotice()
         password.clear()
         pendingSource = ""
         report = ({})
@@ -37,6 +45,7 @@ ColumnLayout {
     Component.onCompleted: owner.checkFuse()
     function start(snapshot, temporary) {
         if (!available) return
+        retireNotice()
         expanded = false
         pendingSource = snapshot
         pendingTemp = !!temporary
@@ -52,12 +61,18 @@ ColumnLayout {
             } else if (!panel.running) {
                 panel.pendingSource = ""
                 panel.failures = 0
+                const r = panel.report
+                if (r.phase === "complete" && r.folder)
+                    panel.finished(r.folder, "", statusLabel.text)
+                else if (r.op && (r.phase === "failed" || r.phase === "cancelled"))
+                    panel.finished("", r.op, statusLabel.text)
             }
         }
     }
     RowLayout {
         Layout.fillWidth: true
         Label {
+            id: statusLabel
             objectName: "extractStatus"
             Layout.fillWidth: true
             wrapMode: Text.Wrap
@@ -107,9 +122,10 @@ ColumnLayout {
             visible: !panel.running && !!panel.report.op
             text: qsTr("Undo")
             symbol: "undo"
-            onClicked: if (panel.owner.undoExtraction(panel.report.op)) panel.report = {phase:"undoing"}
+            onClicked: panel.undo(panel.report.op)
         }
         ToolbarButton {
+            objectName: "extractDismiss"
             visible: !panel.running
             compact: true
             text: qsTr("Close")

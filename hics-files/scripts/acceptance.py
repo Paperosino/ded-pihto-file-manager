@@ -175,6 +175,8 @@ def audit_script(stage,text):
         exact_lines(text,["INJECT destination fstatfs 12ms","PASS monotonic progress on slow destination",
                           "PASS confirmed Undo removed 401 targets and preserved all originals"])
     elif stage=="script:desktop-progress":
+        peaks=re.findall(r"^MEASURE rolling second: peak=(\d+)$",text,re.M)
+        require(len(peaks)==2 and all(int(n)>0 for n in peaks),"missing rolling copy measurements")
         exact_lines(text,["PASS desktop progress stable","PASS desktop progress handoff"])
         require("Traceback" not in text, "D-Bus probe failure")
     elif stage=="script:restore-notice":
@@ -248,6 +250,10 @@ def audit_script(stage,text):
         exact_lines(text,["PASS weak ZIP warning, unpublished retry, verified payload"])
     elif stage=="script:archive-temporary":
         exact_lines(text,["PASS no FUSE temporary extraction and navigation"])
+    elif stage=="script:extraction-notice":
+        exact_lines(text,["PASS extraction notice "+case for case in (
+            "open","escaped","temporary","expired","blocked","damaged","discard","manual","stop","invalid")])
+        require("Traceback" not in text and "hics-fm-qml:" not in text,"extraction notification diagnostic")
     elif stage=="script:archive-extract":
         exact_lines(text,["PASS graphical extraction "+mode for mode in ("damaged","cancel","navigation")])
     elif stage=="script:archive-create":
@@ -856,6 +862,7 @@ def commands(out,binary,cases,selected,base):
         "script:archive-fixtures":[sys.executable,"-B","crates/hics-fm-testkit/fixtures/archive/corpus.py"],
         "script:archive-legacy":["bash","qa/archive-extract/legacy.sh",binary,out/"legacy"],
         "script:archive-temporary":["bash","qa/archive-extract/temporary.sh",binary,out/"temporary"],
+        "script:extraction-notice":["bash","qa/archive-extract/notice.sh",binary,out/"extraction-notice"],
         "script:archive-extract":["bash","qa/archive-extract/run.sh",str(binary),str(out/"archive-extract")],
         "script:archive-create":["bash","qa/archive-create/run.sh",str(binary),str(out/"archive-create")],
         "script:archive-interrupt":PY+["qa/archive-undo/interrupt.py",binary.with_name("hics-fm-cli")],

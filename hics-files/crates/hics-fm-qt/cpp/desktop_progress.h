@@ -40,7 +40,7 @@ private:
     uint completionId = 0;
     quint64 completionEpoch = 0;
     QString completionOwner;
-    bool undoAvailable = false;
+    bool undoAvailable = false, openAvailable = false;
 public:
     Q_INVOKABLE void complete(const QString& title, const QString& body, const QString& open,
                               const QString& undo, bool canUndo);

@@ -1,3 +1,5 @@
+#include <QElapsedTimer>
+#include <QDir>
 #include <QAccessible>
 #include <QFile>
 #include <QGuiApplication>
@@ -44,7 +46,7 @@ static void run() {
         if (m->property("selectedCount").toInt() && click("selectionButton"))
           ++stage;
       } else if (stage == 2) {
-        if (mode == "temporary") {
+        if (mode == "temporary" || mode == "notice-temporary") {
           auto *action = findItem(w->contentItem(), "extractTemporaryAction");
           if (!action || !m->property("fuseUnavailable").toBool())
             return;
@@ -63,6 +65,10 @@ static void run() {
         if (click("extractHereAction"))
           ++stage;
       } else {
+        if (mode.startsWith("notice-")) {
+            #include "notice.inc"
+            return;
+        }
         auto *panel = findItem(w->contentItem(), "extractionPanel");
         if (!panel)
           return;

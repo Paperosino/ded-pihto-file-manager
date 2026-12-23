@@ -712,8 +712,17 @@ ApplicationWindow {
             const job = copyDialog.reportJob
             const route = window.completionTarget
             window.completionTarget = null
-            if (!route || !route.folder || job.busy || batchRenameModel.busy
+            if (!route || (!route.folder && !route.extractionOp) || job.busy || batchRenameModel.busy
                     || window.nonTrashModalOpen || placesDrawer.visible || window.activeFileView.contextMenuShowing) return
+            if (route.archive) {
+                if (window.otherModalOpen || pasteJob.busy || extraction.running) return
+                if (undo) extraction.undo(route.extractionOp)
+                else if (route.folder && extraction.report.folder === route.folder) {
+                    activation.presentDesktopRequest(window, "")
+                    window.activeFileView.navigateTo(route.folder)
+                }
+                return
+            }
             if (route.restored) {
                 if (undo || trashModel.busy || trashPanel.confirming || copyDialog.visible || copyReport.visible
                         || batchRenameDialog.visible || pasteJob.busy) return
@@ -2983,6 +2992,17 @@ ApplicationWindow {
         }
         ExtractionPanel {
             id: extraction
+            onRetireNotice: {
+                if (window.completionTarget?.archive) {
+                    window.completionTarget = null
+                    desktopProgress.invalidateCompletion()
+                }
+            }
+            onFinished: (folder, operation, description) => {
+                window.completionTarget = {archive: true, folder: folder, extractionOp: operation}
+                desktopProgress.complete(window.title, description, folder ? qsTr("Open folder") : "",
+                                         qsTranslate("ExtractionPanel", "Undo"), !!operation)
+            }
             owner: primaryFolder
             onNavigate: uri => window.activeFileView.navigateTo(uri)
         }
