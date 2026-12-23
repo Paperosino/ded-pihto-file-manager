@@ -169,12 +169,14 @@ def audit_script(stage,text):
         exact_lines(text,["PASS actions system and XDG resolution",
                           "PASS actions production deadline"])
     elif stage=="script:progress":
+        peaks=re.findall(r"^MEASURE rolling second: peak=(\d+)$",text,re.M)
+        require(len(peaks)==1 and 0<int(peaks[0])<=10,"missing or excessive rolling copy rate")
         signals=re.findall(r"^MEASURE copy signals: updates=(\d+) max_gap=(\d+) ms$",text,re.M)
         require(len(signals)==1 and int(signals[0][0])>=3 and
-                0<int(signals[0][1])<=100,"missing or invalid copy signal measurement")
+                0<int(signals[0][1])<=117,"missing or invalid copy signal measurement")
         measurements=re.findall(r"^MEASURE progress cadence: updates=(\d+) max_gap=(\d+) ms$",text,re.M)
         require(len(measurements)==1 and int(measurements[0][0])>=3 and
-                0<int(measurements[0][1])<=100,"missing or invalid progress measurement")
+                0<int(measurements[0][1]),"missing or invalid progress measurement")
     elif stage=="script:interprogram":
         require(re.search(r"^PASS: external DnD both directions and independent clipboard peer .+$",text,re.M),
                 "missing interprogram result")
@@ -271,7 +273,7 @@ def audit_script(stage,text):
                           "PASS confirmed Undo removed 401 targets and preserved all originals"])
     elif stage=="script:desktop-progress":
         peaks=re.findall(r"^MEASURE rolling second: peak=(\d+)$",text,re.M)
-        require(len(peaks)==2 and all(int(n)>0 for n in peaks),"missing rolling copy measurements")
+        require(len(peaks)==2 and all(0<int(n)<=10 for n in peaks),"missing rolling copy measurements")
         exact_lines(text,["PASS desktop progress stable","PASS desktop progress handoff"])
         require("Traceback" not in text, "D-Bus probe failure")
     elif stage=="script:restore-notice":

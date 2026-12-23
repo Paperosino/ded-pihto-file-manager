@@ -8,7 +8,7 @@ import Hics.Files 1.0
 // Offscreen or pooled delegates cancel work; the shared helper pool remains bounded.
 FocusScope {
     id: gallery
-    signal stageImage(var preview)
+    signal stageImage()
     ArrowRepeat { id: arrowRepeat }
     property string renameEditingUri: ""
     property bool interactionEnabled: true
@@ -643,9 +643,15 @@ FocusScope {
                         PreviewModel {
                             id: thumb
                             batchImages: true
-                            onImageStaged: gallery.stageImage(thumb)
+                            onImageStaged: gallery.stageImage()
                             function start() { inspectThumbnail(card.entryUri) }
                             Component.onCompleted: Qt.callLater(start)
+                        }
+                        Connections {
+                            target: gallery.directoryModel
+                            function onThumbnailsBatchChanged() {
+                                if (thumb.hasStagedImage()) thumb.publishStagedImage()
+                            }
                         }
                         Connections { target: card; function onEntryUriChanged() { thumb.inspectThumbnail(card.entryUri) } }
                         Connections { target: gallery; function onThumbnailRevisionChanged() { thumb.inspectThumbnail(card.entryUri) } }

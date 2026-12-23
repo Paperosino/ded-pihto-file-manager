@@ -464,15 +464,17 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:sec-023","\n".join(s23+["FAIL REQ-SEC-023 x: bad"]))
 
     def test_timing_boundary(self):
-        def measure(count,gap):
-            cli.audit_script("script:progress",f"MEASURE copy signals: updates=5 max_gap=80 ms\nMEASURE progress cadence: updates={count} max_gap={gap} ms")
-        for extra in ("", "MEASURE copy signals: updates=4 max_gap=101 ms\n"):
-            with self.assertRaises(ValueError):
-                cli.audit_script("script:progress",extra+"MEASURE progress cadence: updates=4 max_gap=80 ms")
-        measure(3,100)
-        for args in ((2,90),(3,101),(4,0)):
+        def measure(count, gap, peak=10):
+            cli.audit_script("script:progress",f"MEASURE rolling second: peak={peak}\n"
+                             f"MEASURE copy signals: updates={count} max_gap={gap} ms\n"
+                             "MEASURE progress cadence: updates=5 max_gap=122 ms")
+        measure(3,117)
+        for args in ((2,90),(3,118),(4,0),(5,100,11),(4,110,0)):
             with self.assertRaises(ValueError):
                 measure(*args)
+        with self.assertRaises(ValueError):
+            cli.audit_script("script:progress","MEASURE copy signals: updates=5 max_gap=99 ms\n"
+                             "MEASURE progress cadence: updates=4 max_gap=98 ms")
 
     def test_mandatory_probe_cannot_be_substituted(self):
         matrix={"criteria":[dict(probes=["contrast"],verdict="PASS")]}

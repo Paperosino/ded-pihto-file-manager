@@ -303,7 +303,13 @@ Rectangle {
                         PreviewModel {
                             id: cached
                             batchImages: true
-                            onImageStaged: row.controller.queueImage(cached)
+                            onImageStaged: row.controller.queueImage()
+                        }
+                        Connections {
+                            target: row.controller.directoryModel
+                            function onThumbnailsBatchChanged() {
+                                if (cached.hasStagedImage()) cached.publishStagedImage()
+                            }
                         }
                         Timer {
                             id: settle

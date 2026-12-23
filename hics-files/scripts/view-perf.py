@@ -26,6 +26,10 @@ def run(binary, probe, home, count, seconds, target=None, grid=None):
         env["BENCH_START"] = str(time.monotonic_ns())
         result = subprocess.run([binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 timeout=seconds+120, check=True)
+        if grid:
+            errors = [line for line in result.stderr.splitlines() if b"hics-fm-qml:" in line]
+            if errors:
+                raise ValueError(f"grid QML diagnostics: {errors[:3]!r}")
         row = json.loads(result.stdout)
         if (row["rows"] != count or row["rss_kib"] <= 0 or row["final_kib"] <= 0
                 or not 0 < row["swap_ms"] <= row["ready_ms"]):

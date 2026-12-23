@@ -571,7 +571,6 @@ impl qobject::CopyJob {
         self.as_mut().rust_mut().serial = serial;
         self.as_mut().rust_mut().cancellation = context.cancellation.clone();
         let qt = self.qt_thread();
-        let updates = Arc::new(AtomicBool::new(false));
         let progress_qt = self.qt_thread();
         self.as_mut()
             .set_snapshot(QString::from(&Report { phase: 1, ..Report::default() }.encode(true)));
@@ -583,21 +582,24 @@ impl qobject::CopyJob {
         let finished = Arc::new(AtomicBool::new(false));
         let timer_latest = latest_report.clone();
         let timer_finished = finished.clone();
-        let timer_updates = updates.clone();
         let timer_qt = progress_qt.clone();
         let _timer = runtime.spawn(async move {
             let mut timer_estimate = TransferEstimate::default();
             let mut presentation_tick = 0u64;
-            // A 90 ms presentation tick keeps measured GUI delivery below the required
-            // 100 ms even with event-loop scheduling latency.
-            let mut ticker = tokio::time::interval(std::time::Duration::from_millis(90));
-            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            // Start the next interval only after Qt delivered this one. A fixed
+            // ticker otherwise catches up after stalls and exceeds ten signals
+            // in a rolling second. Never retain a backlog of snapshots.
+            let period = std::time::Duration::from_millis(100);
+            let mut deadline = tokio::time::Instant::now();
             loop {
-                ticker.tick().await;
+                tokio::time::sleep_until(deadline).await;
                 if timer_finished.load(Ordering::Acquire) {
                     break;
                 }
-                let Some(report) = timer_latest.lock().ok().and_then(|slot| slot.clone()) else {
+                let Some(report) =
+                    timer_latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+                else {
+                    deadline = tokio::time::Instant::now() + period;
                     continue;
                 };
                 let mut snapshot = report.progress_snapshot(&mut timer_estimate, Instant::now());
@@ -607,17 +609,22 @@ impl qobject::CopyJob {
                 // not produced a new byte count during this 100 ms window.
                 snapshot["presentedAt"] = json!(presentation_tick);
                 let snapshot = snapshot.to_string();
-                if timer_updates.swap(true, Ordering::AcqRel) {
-                    continue;
+                let (ack, delivered) = tokio::sync::oneshot::channel();
+                if timer_qt
+                    .queue(move |mut job| {
+                        crate::require_gui_thread();
+                        if job.rust().serial == serial && *job.busy() {
+                            job.as_mut().set_snapshot(QString::from(&snapshot));
+                            // Receiver may already be gone during runtime shutdown.
+                            let _ = ack.send(tokio::time::Instant::now());
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
                 }
-                let updates = timer_updates.clone();
-                let _ = timer_qt.queue(move |mut job| {
-                    crate::require_gui_thread();
-                    updates.store(false, Ordering::Release);
-                    if job.rust().serial == serial && *job.busy() {
-                        job.as_mut().set_snapshot(QString::from(&snapshot));
-                    }
-                });
+                let Ok(at) = delivered.await else { break };
+                deadline = at + period;
             }
         });
         let mut progress = {
