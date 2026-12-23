@@ -32,6 +32,7 @@ public:
     bool active() const { return !cutUris().isEmpty(); }
     quint64 revision() const { return m_revision; }
     Q_INVOKABLE bool isCut(const QString& uri) const { return ownsPublished(m_intent) && m_intent->cutUriSet.contains(uri); }
+    Q_INVOKABLE bool copyPreview(const QString& source);
     Q_INVOKABLE bool cancelCut();
     Q_INVOKABLE bool copyReportErrors(const QString& text);
     bool consumeCut(const std::shared_ptr<const ClipboardIntent>& receipt);

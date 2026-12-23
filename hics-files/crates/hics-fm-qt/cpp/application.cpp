@@ -3581,11 +3581,27 @@ void SmokeProbe::check() {
             if(!m_quickViewGrab->saveToFile(m_output+".preview-image.jpg")){finishSmoke(560);return;}m_quickViewGrab.clear();
             if(!root->property("lastActivationUri").toString().isEmpty()){finishSmoke(552);return;}
             qInfo()<<"PASS 12MP JPEG to captured frame ms"<<jpegTime.elapsed();
+            if (qEnvironmentVariableIsSet("HICS_FM_TEST_DELAYED_PREVIEW")) {
+                auto* copy = root->findChild<QQuickItem*>("copyPreviewImage");
+                if (!copy || !copy->isVisible() || !copy->isEnabled()
+                    || !QMetaObject::invokeMethod(copy,"click")) {finishSmoke(560);return;}
+            }
             QKeyEvent toggle(QEvent::KeyPress,Qt::Key_Space,Qt::NoModifier);QCoreApplication::sendEvent(window,&toggle);
             m_quickViewStage=5;tick();return;
         }
         if(quick->property("visible").toBool()){tick();return;}
         if(!view->hasActiveFocus()){finishSmoke(561);return;}
+        if (qEnvironmentVariableIsSet("HICS_FM_TEST_DELAYED_PREVIEW")) {
+            const auto* offer = dynamic_cast<const DeferredPreview*>(QGuiApplication::clipboard()->mimeData());
+            if (!offer || !offer->hasImage() || !offer->hasFormat("image/png")
+                || offer->hasUrls() || offer->requests()!=0) {finishSmoke(560);return;}
+            const auto png = offer->data("image/png");
+            const auto image = qvariant_cast<QImage>(offer->imageData());
+            if (offer->requests()!=2 || image.isNull() || image.sizeInBytes()<=1024*1024
+                || image.pixelColor(0,0).red()<240 || image.pixelColor(0,0).green()>10
+                || QImage::fromData(png,"PNG").size()!=image.size()) {finishSmoke(560);return;}
+            qInfo()<<"PASS deferred preview after close"<<image.sizeInBytes();
+        }
         std::fprintf(stderr,"PASS: Space previews actual text, switches to a decoded image without stale payload, second Space restores focus; no activation\n");
         m_quickViewChecked=true;
     }

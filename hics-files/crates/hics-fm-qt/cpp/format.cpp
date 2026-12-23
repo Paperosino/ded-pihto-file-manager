@@ -600,6 +600,16 @@ bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, 
 
 // QQuickDragEvent exposes proposedAction but not the actual keyboard
 // modifiers. Observe the delivered event, without consuming it or polling.
+#include <QInputDevice>
+
+bool FormatHelper::touchScreen() const
+{
+    if (m_touchSeen) return true;
+    for (const auto* device : QInputDevice::devices())
+        if (device->type() == QInputDevice::DeviceType::TouchScreen) return true;
+    return false;
+}
+
 void FormatHelper::observeDragWindow(QObject* window)
 {
     if (auto* surface = qobject_cast<QWindow*>(window)) surface->installEventFilter(this);
@@ -608,6 +618,13 @@ void FormatHelper::observeDragWindow(QObject* window)
 bool FormatHelper::eventFilter(QObject*, QEvent* event)
 {
     switch (event->type()) {
+    case QEvent::TouchEnd:
+        // Do not move the pressed target under a finger on a hot-plugged display.
+        if (!m_touchSeen) {
+            m_touchSeen = true;
+            QMetaObject::invokeMethod(this, [this] { emit touchScreenChanged(); }, Qt::QueuedConnection);
+        }
+        break;
     case QEvent::DragEnter:
     case QEvent::DragMove:
     case QEvent::Drop:

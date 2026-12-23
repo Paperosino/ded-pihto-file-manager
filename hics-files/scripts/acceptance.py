@@ -259,6 +259,21 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:interaction-map":
+        exact_lines(text,["PASS interaction map rows=43 commands=53","PASS touch selection button and file row",
+                          *[f"PASS {channel} selection 1 5 3 7 0 31 0" for channel in ("mouse","keyboard","registry")]])
+        require(text.splitlines().count("PASS live registry 43 rows")==3,"missing live interaction registry")
+        exact_lines(text,["PASS mouse executable chooser before launch","PASS keyboard executable chooser before launch",
+                          *[f"PASS {channel} five exact copied URIs" for channel in ("mouse","keyboard","registry")]])
+    elif stage=="script:preview-clipboard":
+        exact_lines(text,["PASS deferred PNG over 1 MiB exact bytes and pixels after release"])
+        sizes=re.findall(r"^PASS deferred preview after close (\d+)$",text,re.M)
+        require(len(sizes)==1 and int(sizes[0])>1024*1024,"missing delayed GUI payload")
+    elif stage=="script:case-rename":
+        exact_lines(text,["PASS case-only rename via F2","PASS exact new spelling and original contents"])
+        stages=re.findall(r"^stage (\S+) => (\S+)$",text,re.M)
+        require(len(stages)==2 and stages[0][0]=="/Sample" and stages[1][1]=="/sample"
+                and stages[0][1].startswith("/.hics-rn-") and stages[0][1]==stages[1][0],"wrong two-phase spelling change")
     elif stage=="script:sort-locales":
         exact_lines(text,["PASS byte and locale collation","PASS shift secondary sort"])
     elif stage=="script:group-views":
@@ -796,6 +811,9 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
+        "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],
+        "script:case-rename":["bash","qa/interaction/case.sh",str(binary),str(out/"case-rename")],
         "script:sort-locales":["bash","qa/group-views/sorting.sh",str(binary),str(out/"sorting")],
         "script:group-views":["bash","qa/group-views/run.sh",str(binary),str(out/"group-views")],
         "script:resume":["bash","qa/folder-state/resume.sh",binary,out/"resume"],

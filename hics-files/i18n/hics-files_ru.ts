@@ -1297,6 +1297,38 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Select a bookmark first</source>
+            <translation>Сначала выберите закладку</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Переименовать закладку</translation>
+        </message>
+        <message>
+            <source>Page down</source>
+            <translation>На страницу вниз</translation>
+        </message>
+        <message>
+            <source>Page up</source>
+            <translation>На страницу вверх</translation>
+        </message>
+        <message>
+            <source>Add range to selection</source>
+            <translation>Добавить диапазон к выделению</translation>
+        </message>
+        <message>
+            <source>Select range to current item</source>
+            <translation>Выделить диапазон до текущего объекта</translation>
+        </message>
+        <message>
+            <source>Toggle current item</source>
+            <translation>Переключить выделение объекта</translation>
+        </message>
+        <message>
+            <source>Select current item</source>
+            <translation>Выделить текущий объект</translation>
+        </message>
+        <message>
             <source>Could not save the operation journal before sleep.</source>
             <translation>Не удалось сохранить журнал операций перед переходом в спящий режим.</translation>
         </message>
@@ -3066,6 +3098,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     </context>
     <context>
         <name>QuickView</name>
+        <message>
+            <source>Copy preview image</source>
+            <translation>Скопировать изображение предпросмотра</translation>
+        </message>
+        <message>
+            <source>Could not copy preview</source>
+            <translation>Не удалось скопировать предпросмотр</translation>
+        </message>
         <message>
             <source>Image too large. Showing an enlarged thumbnail.</source>
             <translation>Изображение слишком велико. Показана увеличенная миниатюра.</translation>
@@ -6338,6 +6378,10 @@ Details: %2</source>
         <message>
             <source>External file paste requires a runtime with native clipboard support.</source>
             <translation>Вставка файлов из других приложений требует поддержки системного буфера обмена.</translation>
+        </message>
+        <message>
+            <source>Document portal transfer is unavailable.</source>
+            <translation>Передача через портал документов недоступна.</translation>
         </message>
         <message>
             <source>The clipboard is empty or has changed.</source>

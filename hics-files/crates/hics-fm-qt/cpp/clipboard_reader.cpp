@@ -303,6 +303,11 @@ void WaylandClipboardReader::receiveOffer(int timeoutMs) {
     if (!m_foreignMime) { finish({},false,tr("The clipboard is empty or has changed."));return; }
     // Metadata only. No QMimeData::data()/retrieveData in the GUI thread.
     const auto types = m_foreignMime->formats();
+    // Never downgrade a portal token to a parallel path/text representation.
+    if (types.contains(QStringLiteral("application/vnd.portal.filetransfer")) ||
+        types.contains(QStringLiteral("application/vnd.portal.files"))) {
+        finish({},false,tr("Document portal transfer is unavailable."));return;
+    }
     std::array<int, 4> readFds{-1,-1,-1,-1}, writeFds{-1,-1,-1,-1};
     const bool structured = types.contains(QString::fromLatin1(formats[0])) || types.contains(QString::fromLatin1(formats[1]));
     for (size_t i = 0; i < readFds.size(); ++i) {

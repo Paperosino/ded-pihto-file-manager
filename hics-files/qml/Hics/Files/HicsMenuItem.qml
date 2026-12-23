@@ -45,7 +45,7 @@ MenuItem {
     font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
     implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2
         + Theme.iconSizes[1] * 2 + spacing * 2 + (shortcutLabel ? keys.width + spacing : 0)
-    implicitHeight: Math.max(Theme.space4XL, contentItem.implicitHeight + topPadding + bottomPadding)
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight + topPadding + bottomPadding)
     Accessible.role: choice ? Accessible.RadioButton : Accessible.MenuItem
     Accessible.name: text
     Accessible.checkable: checkable

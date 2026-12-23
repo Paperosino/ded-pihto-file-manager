@@ -373,13 +373,31 @@ Dialog {
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
-        Label {
+        RowLayout {
             Layout.fillWidth: true
-            text: quickView.entryUri
-            color: Theme.mOnSurfaceVariant
-            elide: Text.ElideMiddle
-            font.pixelSize: Theme.fontSmall
-            textFormat: Text.PlainText
+            Label {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: copyPreview.failed ? qsTr("Could not copy preview") : quickView.entryUri
+                color: copyPreview.failed ? Theme.error : Theme.mOnSurfaceVariant
+                elide: Text.ElideMiddle
+                font.pixelSize: Theme.fontSmall
+                textFormat: Text.PlainText
+            }
+            ToolbarButton {
+                id: copyPreview
+                objectName: "copyPreviewImage"
+                property bool failed: false
+                readonly property string frame: preview.imageSource
+                onFrameChanged: failed = false
+                visible: preview.kind === "image" && !preview.busy && !quickView.directory
+                    && image.status === Image.Ready && image.source.toString() === frame
+                    && preview.requestedUri === quickView.entryUri && frame.startsWith("image://hics/")
+                text: qsTr("Copy preview image")
+                symbol: "content_copy"
+                compact: true
+                onClicked: failed = !cutLifecycle.copyPreview(frame)
+            }
         }
     }
     FontMetrics { id: externalMetrics; font: externalAction.font }

@@ -1284,6 +1284,38 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Select a bookmark first</source>
+            <translation>Select a bookmark first</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Rename bookmark</translation>
+        </message>
+        <message>
+            <source>Page down</source>
+            <translation>Page down</translation>
+        </message>
+        <message>
+            <source>Page up</source>
+            <translation>Page up</translation>
+        </message>
+        <message>
+            <source>Add range to selection</source>
+            <translation>Add range to selection</translation>
+        </message>
+        <message>
+            <source>Select range to current item</source>
+            <translation>Select range to current item</translation>
+        </message>
+        <message>
+            <source>Toggle current item</source>
+            <translation>Toggle current item</translation>
+        </message>
+        <message>
+            <source>Select current item</source>
+            <translation>Select current item</translation>
+        </message>
+        <message>
             <source>Could not save the operation journal before sleep.</source>
             <translation>Could not save the operation journal before sleep.</translation>
         </message>
@@ -3039,6 +3071,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     </context>
     <context>
         <name>QuickView</name>
+        <message>
+            <source>Copy preview image</source>
+            <translation>Copy preview image</translation>
+        </message>
+        <message>
+            <source>Could not copy preview</source>
+            <translation>Could not copy preview</translation>
+        </message>
         <message>
             <source>Image too large. Showing an enlarged thumbnail.</source>
             <translation>Image too large. Showing an enlarged thumbnail.</translation>
@@ -6296,6 +6336,10 @@ Details: %2</translation>
         <message>
             <source>External file paste requires a runtime with native clipboard support.</source>
             <translation>External file paste requires a runtime with native clipboard support.</translation>
+        </message>
+        <message>
+            <source>Document portal transfer is unavailable.</source>
+            <translation>Document portal transfer is unavailable.</translation>
         </message>
         <message>
             <source>The clipboard is empty or has changed.</source>

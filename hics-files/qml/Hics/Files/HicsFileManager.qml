@@ -1744,9 +1744,9 @@ ApplicationWindow {
                             pendingPanel = ""
                             if (panel) Qt.callLater(() => panel === "keyboardEdit" ? keyEditor.open() : commandPalette.showFor(window.activeFileView, panel === "help"))
                         }
-                        MenuItem { objectName: "commandPaletteAction"; text: qsTr("Command palette…"); onTriggered: selectionMenu.launch("commands") }
-                        MenuItem { objectName: "shortcutHelpAction"; text: qsTr("Keyboard shortcuts"); onTriggered: selectionMenu.launch("help") }
-                        MenuItem { objectName: "editShortcutAction"; text: qsTr("Edit shortcuts"); onTriggered: selectionMenu.launch("keyboardEdit") }
+                        HicsMenuItem { objectName: "commandPaletteAction"; text: qsTr("Command palette…"); onTriggered: selectionMenu.launch("commands") }
+                        HicsMenuItem { objectName: "shortcutHelpAction"; text: qsTr("Keyboard shortcuts"); onTriggered: selectionMenu.launch("help") }
+                        HicsMenuItem { objectName: "editShortcutAction"; text: qsTr("Edit shortcuts"); onTriggered: selectionMenu.launch("keyboardEdit") }
                         objectName: "selectionMenu"
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
@@ -1755,9 +1755,9 @@ ApplicationWindow {
                         palette.highlight: Theme.primaryContainer
                         palette.highlightedText: Theme.mOnSurface
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Select all"); onTriggered: registry.dispatch("all") }
-                        MenuItem { objectName: "selectPatternAction"; text: qsTr("Select by pattern…"); enabled: activeFileView.entryCount > 0 && !folder.busy; onTriggered: registry.dispatch("pattern") }
-                        MenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: registry.dispatch("invert") }
+                        HicsMenuItem { objectName: "selectAllAction"; text: qsTr("Select all"); onTriggered: registry.dispatch("all") }
+                        HicsMenuItem { objectName: "selectPatternAction"; text: qsTr("Select by pattern…"); enabled: activeFileView.entryCount > 0 && !folder.busy; onTriggered: registry.dispatch("pattern") }
+                        HicsMenuItem { objectName: "invertSelectionAction"; text: qsTr("Invert selection"); enabled: folder.count > 0 && !folder.busy; onTriggered: registry.dispatch("invert") }
                         HicsMenuItem {
                             objectName: "createTarAction"
                             text: qsTr("Create TAR archive…")
@@ -1780,7 +1780,7 @@ ApplicationWindow {
                             enabled: extraction.available && !tarDialog.running && !window.folder.busy && window.activeFileView.selectionCount === 1
                             onTriggered: registry.dispatch("extractTemporary")
                         }
-                        MenuItem { text: qsTr("Deselect"); enabled: activeFileView.retainedSelectionCount > 0; onTriggered: registry.dispatch("clear") }
+                        HicsMenuItem { objectName: "deselectAction"; text: qsTr("Deselect"); enabled: activeFileView.retainedSelectionCount > 0; onTriggered: registry.dispatch("clear") }
                     }
                 }
                 ToolbarButton {
@@ -2267,6 +2267,8 @@ ApplicationWindow {
                         onDropped: drop => {
                             drop.accepted = false
                             const model = window.activeFileView.activeDirectoryModel
+                            if (drop.formats.includes("application/vnd.portal.filetransfer")
+                                    || drop.formats.includes("application/vnd.portal.files")) return
                             const files = pasteJob.dropList(drop.getDataAsString("text/uri-list"))
                             if (!files || !model || model.busy || model.trashing
                                 || !(drop.supportedActions & Qt.CopyAction)
@@ -3468,7 +3470,31 @@ ApplicationWindow {
             const binding = window.bindingNames[code] || ""
             return { code, title, symbol, keys: binding ? window.keysFor(binding, keys) : keys, defaults: keys, binding, reason, run }
         }
+        readonly property var placePane: window.narrowPlaces ? narrowPlacesSidebar : widePlaces
+        readonly property string rowReason: busy || (activeFileView && !activeFileView.treeActive
+            && activeFileView.cursorRow >= 0 && !activeFileView.switching ? "" : selection)
+        function selectCursor(flags) {
+            const view = activeFileView
+            const row = view.cursorRow
+            if (row < 0 || view.treeActive || view.switching) return
+            view.focusContent()
+            view.currentIndex = row
+            if (flags !== 0) view.activeDirectoryModel.anchorRange(row)
+            view.activeDirectoryModel.selectRow(row, flags)
+        }
+        function scrollPage(delta) {
+            const view = activeFileView
+            view.focusContent()
+            view.moveCursor(view.cursorRow + delta * view.pageStep, Qt.NoModifier)
+        }
         readonly property var actions: [
+            action("selectOne", qsTr("Select current item"), "select_all", ["Home", "End"], rowReason, () => selectCursor(0)),
+            action("toggleItem", qsTr("Toggle current item"), "select_all", ["Ctrl+Space"], rowReason, () => selectCursor(1)),
+            action("range", qsTr("Select range to current item"), "select_all", ["Shift+Down", "Shift+Up"], rowReason, () => selectCursor(2)),
+            action("addRange", qsTr("Add range to selection"), "select_all", ["Ctrl+Shift+Down", "Ctrl+Shift+Up"], rowReason, () => selectCursor(3)),
+            action("scrollUp", qsTr("Page up"), "arrow_upward", ["PgUp"], rowReason, () => scrollPage(-1)),
+            action("scrollDown", qsTr("Page down"), "arrow_downward", ["PgDown"], rowReason, () => scrollPage(1)),
+            action("renamePlace", qsTr("Rename bookmark"), "edit", [], placePane?.currentRow()?.bookmarkId?.length ? "" : qsTr("Select a bookmark first"), () => placePane.rename(placePane.currentRow())),
             action("fullscreen", window.visibility === Window.FullScreen ? qsTr("Exit full screen") : qsTr("Full screen"), "fullscreen", window.fullscreenKeys, "", () => window.toggleFullScreen()),
             action("keyboardEdit", qsTr("Edit shortcuts"), "edit", [], "", () => Qt.callLater(() => keyEditor.open())),
             action("vim", window.vimMode ? qsTr("Disable Vim mode") : qsTr("Enable Vim mode"), "edit", [], "", () => window.toggleVim()),

@@ -666,15 +666,15 @@ Dialog {
         padding: 0
         spacing: 0
         implicitWidth: Math.max(Theme.scaled(Theme.touchTargetSize + 12), Theme.scaled(Theme.rowHeights[2] + 12))
-        implicitHeight: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
+        implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: rowLabel + ": " + bitName
         indicator: Rectangle {
             x: (bit.width - width) / 2
             y: (bit.height - height) / 2
-            implicitWidth: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
-            implicitHeight: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
+            implicitWidth: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
+            implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[2]))
             radius: Theme.radiusSmall
             color: bit.checked ? Theme.primaryContainer : Theme.surfaceContainer
             border.width: bit.activeFocus || bit.hovered ? Theme.focusStrokeWidth : 0

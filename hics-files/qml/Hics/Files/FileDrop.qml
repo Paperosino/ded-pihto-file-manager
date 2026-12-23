@@ -181,7 +181,12 @@ DropArea {
         mode = effect(allowedActions)
         event.action = Qt.CopyAction
     }
+    function portalOffer(event) {
+        return event.formats.includes("application/vnd.portal.filetransfer")
+            || event.formats.includes("application/vnd.portal.files")
+    }
     onEntered: drag => {
+        if (portalOffer(drag)) { drag.accepted = false; return }
         if (drag.formats.indexOf("application/x-hics-archive-lease") >= 0) { drag.accepted = false; return }
         invalidated = false
         offered = drag.getDataAsString("text/uri-list")
@@ -196,6 +201,7 @@ DropArea {
     onExited: { leaveTree(); clearTarget() }
     onEnabledChanged: if (!enabled) { leaveTree(); clearTarget() }
     onDropped: drop => {
+        if (portalOffer(drop)) { drop.accepted = false; leaveTree(); clearTarget(); return }
         const web = Format.webDrop(drop.getDataAsString("text/uri-list"))
         if (web.length && web === Format.webDrop(offered)) {
             drop.accepted = false

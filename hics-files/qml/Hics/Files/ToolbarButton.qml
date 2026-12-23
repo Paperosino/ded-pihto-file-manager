@@ -50,7 +50,7 @@ Button {
     }
     // REQ-A11Y-035: 44 px touch target (mouse minimum 24 px is smaller).
     implicitHeight: wrapText
-        ? Math.max(Theme.scaled(Theme.touchTargetSize), contentItem.implicitHeight + topPadding + bottomPadding)
+        ? Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), contentItem.implicitHeight + topPadding + bottomPadding)
         : Math.max(Theme.touchTargetSize, Theme.scaled(40))
     // REQ-A11Y-035: even short labels such as "Go" or "Aa" keep a 44 px touch width.
     implicitWidth: Math.max(Theme.touchTargetSize, contentItem.implicitWidth + leftPadding + rightPadding)

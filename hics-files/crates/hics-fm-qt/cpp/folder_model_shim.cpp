@@ -251,7 +251,13 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
         FilePayload result;
         try {
             constexpr qsizetype pageSize = 10000;
-            const bool deferred = snapshot.size() > pageSize;
+            // Long paths can exceed the byte budget well before the record limit.
+            qsizetype wireBytes = 0;
+            for (const auto& uri : snapshot) {
+                wireBytes += uri.toUtf8().size() + 2;
+                if (wireBytes > 1024 * 1024) break;
+            }
+            const bool deferred = snapshot.size() > pageSize || wireBytes > 1024 * 1024;
             if (deferred) snapshot.removeDuplicates();
             for (qsizetype first = 0; first < snapshot.size(); first += pageSize) {
                 const qsizetype limit = std::min(snapshot.size(),first + pageSize);

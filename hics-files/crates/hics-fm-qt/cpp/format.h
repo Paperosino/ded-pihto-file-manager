@@ -20,10 +20,12 @@
 class FormatHelper : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool touchScreen READ touchScreen NOTIFY touchScreenChanged)
     Q_PROPERTY(qint64 clockSeconds READ clockSeconds NOTIFY clockChanged)
 
 public:
     /// Offer an immutable local URI snapshot to the platform's copy-only data device.
+    bool touchScreen() const;
     Q_INVOKABLE void prepareExternalMember(const QString& uri, QJSValue ready);
     Q_INVOKABLE QString webDrop(const QString& raw) const;
     Q_INVOKABLE QString webHost(const QString& raw) const;
@@ -101,9 +103,11 @@ public:
     Q_INVOKABLE QString relativeTimeText(const QString& seconds, qint64 now = 0) const;
 
 signals:
+    void touchScreenChanged();
     void clockChanged();
 
 private:
+    bool m_touchSeen = false;
     bool eventFilter(QObject*, QEvent*) override;
     int m_dragModifiers = 0;
     QString m_sizePreference;

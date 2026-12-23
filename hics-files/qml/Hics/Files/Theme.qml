@@ -68,6 +68,7 @@ QtObject {
     // REQ-A11Y-035: pointer and touch target minima.
     readonly property int mouseTargetSize: 24
     readonly property int touchTargetSize: 44
+    readonly property int touchRowMinimum: typeof Format !== "undefined" && Format.touchScreen ? touchTargetSize : 0
 
     // --- Typography (FontSizeTokens) ---------------------------------------------
     readonly property int fontSmall: scaled(11)

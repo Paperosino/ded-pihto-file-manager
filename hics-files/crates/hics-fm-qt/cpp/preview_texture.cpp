@@ -10,6 +10,7 @@ namespace hics {
 struct PreviewFrame {
     std::uint64_t id;
     QImage pixels;
+    QByteArray png;
 };
 std::array<std::shared_ptr<const PreviewFrame>, previewSlots> previewFrames;
 std::atomic<std::uint64_t> nextPreview{1};
@@ -25,7 +26,7 @@ std::uint64_t publish_preview(const QString& source) {
         auto& slot = previewFrames[id % previewSlots];
         if (std::atomic_load(&slot)) continue;
         std::shared_ptr<const PreviewFrame> empty;
-        auto frame = std::make_shared<const PreviewFrame>(PreviewFrame{id, pixels});
+        auto frame = std::make_shared<const PreviewFrame>(PreviewFrame{id, pixels, png});
         if (std::atomic_compare_exchange_strong(&slot, &empty, frame)) return id;
     }
     return 0;
@@ -38,12 +39,24 @@ void release_preview(std::uint64_t id) {
         std::atomic_compare_exchange_strong(&slot, &previous, std::shared_ptr<const PreviewFrame>{});
 }
 
-QImage preview_pixels(const QString& key) {
+static std::shared_ptr<const PreviewFrame> lookup(const QString& key) {
     bool ok = false;
     const auto id = key.toULongLong(&ok);
     if (!ok || !id || QString::number(id) != key) return {};
     auto frame = std::atomic_load(&previewFrames[id % previewSlots]);
-    return frame && frame->id == id ? frame->pixels : QImage{};
+    return frame && frame->id == id ? frame : nullptr;
+}
+
+QImage preview_pixels(const QString& key) {
+    auto frame = lookup(key);
+    return frame ? frame->pixels : QImage{};
+}
+
+DeferredPreview* preview_offer(const QString& source) {
+    const auto prefix = QStringLiteral("image://hics/");
+    if (!source.startsWith(prefix)) return nullptr;
+    auto frame = lookup(source.mid(prefix.size()));
+    return frame ? new DeferredPreview(frame->pixels, frame->png) : nullptr;
 }
 
 } // namespace hics

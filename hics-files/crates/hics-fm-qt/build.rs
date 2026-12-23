@@ -197,6 +197,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for input in ["../../i18n", "../../qml/Hics/Files", "../../scripts/check-translations.py"] {
         println!("cargo:rerun-if-changed={input}");
     }
+    for input in [
+        "scripts/check-interaction-map.py",
+        "docs/spec/13-interaction.md",
+        "qa/interaction/actions.json",
+    ] {
+        println!("cargo:rerun-if-changed=../../{input}");
+    }
+    let interaction = Command::new("python3")
+        .current_dir("../..")
+        .args(["-B", "scripts/check-interaction-map.py"])
+        .output()?;
+    if !interaction.status.success() {
+        return Err(format!(
+            "interaction registry: {}",
+            String::from_utf8_lossy(&interaction.stderr)
+        )
+        .into());
+    }
     let translations = Command::new("python3")
         .current_dir("../..")
         .args(["-B", "scripts/check-translations.py"])

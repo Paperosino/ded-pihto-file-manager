@@ -199,6 +199,17 @@ pub fn parse_file_clipboard(
     )
 }
 fn validate(uri: &Uri) -> Result<(), FileClipboardError> {
+    // A standard Documents mount is a capability boundary. A pathname
+    // alone does not establish a grant, even when supplied as plain text.
+    let mut parts =
+        uri.local_bytes().split(|b| *b == b'/').filter(|part| !part.is_empty() && *part != b".");
+    if parts.next() == Some(b"run".as_slice())
+        && parts.next() == Some(b"user".as_slice())
+        && parts.next().is_some_and(|uid| uid.iter().all(u8::is_ascii_digit))
+        && parts.next() == Some(b"doc".as_slice())
+    {
+        return Err(FileClipboardError::Path);
+    }
     if uri.local_bytes().split(|byte| *byte == b'/').any(|part| part == b"..") {
         return Err(FileClipboardError::Path);
     }
@@ -525,6 +536,26 @@ pub fn parse_copy_drop(data: &[u8], target: &Uri) -> Result<FileClipboard, FileC
 #[cfg(test)]
 mod drop_tests {
     use super::*;
+    #[test]
+    fn portal_paths_cannot_fall_back_to_file_transfers() -> Result<(), Box<dyn std::error::Error>> {
+        let dst = Uri::from_absolute_bytes(b"/dest")?;
+        for entry in
+            ["file:///run/user/1000/doc/abc/x", "file://localhost/run//user/42/./%64oc/abc/x"]
+        {
+            assert!(
+                parse_copy_drop(entry.as_bytes(), &dst).is_err(),
+                "accepted portal path {entry}"
+            );
+        }
+        let plain =
+            FileClipboardOffer { text: Some(b"/run/user/1000/doc/key/a"), ..Default::default() };
+        assert!(parse_file_clipboard(plain).is_err(), "plain text must not bypass portal policy");
+        assert!(
+            parse_copy_drop(b"file:///run/user/1000/documents/a", &dst).is_ok(),
+            "ordinary documents folder blocked"
+        );
+        Ok(())
+    }
     #[test]
     fn copy_drop_validates_every_uri_before_admission() -> Result<(), Box<dyn std::error::Error>> {
         let dst = Uri::from_absolute_bytes(b"/dst/sub")?;

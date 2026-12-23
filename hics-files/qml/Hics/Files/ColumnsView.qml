@@ -33,7 +33,7 @@ FocusScope {
     readonly property int defaultColumnWidth: 220
     readonly property int minimumColumnWidth: Theme.scaled(140)
     readonly property int maximumColumnWidth: 480
-    readonly property int rowHeight: Math.round(Theme.rowHeights[Theme.defaultZoom] * Theme.uiScale)
+    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(Theme.rowHeights[Theme.defaultZoom] * Theme.uiScale))
     property int activeColumn: 0
     property int currentIndex: -1
     property string error: ""

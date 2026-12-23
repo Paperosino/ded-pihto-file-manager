@@ -1297,6 +1297,38 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Select a bookmark first</source>
+            <translation>Ĥíĉš Fíĺéš: Select a bookmark first····</translation>
+        </message>
+        <message>
+            <source>Rename bookmark</source>
+            <translation>Ĥíĉš Fíĺéš: Rename bookmark····</translation>
+        </message>
+        <message>
+            <source>Page down</source>
+            <translation>Ĥíĉš Fíĺéš: Page down····</translation>
+        </message>
+        <message>
+            <source>Page up</source>
+            <translation>Ĥíĉš Fíĺéš: Page up····</translation>
+        </message>
+        <message>
+            <source>Add range to selection</source>
+            <translation>Ĥíĉš Fíĺéš: Add range to selection····</translation>
+        </message>
+        <message>
+            <source>Select range to current item</source>
+            <translation>Ĥíĉš Fíĺéš: Select range to current item····</translation>
+        </message>
+        <message>
+            <source>Toggle current item</source>
+            <translation>Ĥíĉš Fíĺéš: Toggle current item····</translation>
+        </message>
+        <message>
+            <source>Select current item</source>
+            <translation>Ĥíĉš Fíĺéš: Select current item····</translation>
+        </message>
+        <message>
             <source>Could not save the operation journal before sleep.</source>
             <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ţĥé óṕéŕáţíóń ĵóúŕńáĺ ƀéƒóŕé šĺééṕ.·················</translation>
         </message>
@@ -3066,6 +3098,14 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     </context>
     <context>
         <name>QuickView</name>
+        <message>
+            <source>Copy preview image</source>
+            <translation>Ĥíĉš Fíĺéš: Copy preview image····</translation>
+        </message>
+        <message>
+            <source>Could not copy preview</source>
+            <translation>Ĥíĉš Fíĺéš: Could not copy preview····</translation>
+        </message>
         <message>
             <source>Image too large. Showing an enlarged thumbnail.</source>
             <translation>Ĥíĉš Fíĺéš: Ímáĝé ţóó ĺáŕĝé. Šĥóŵíńĝ áń éńĺáŕĝéđ ţĥúmƀńáíĺ.················</translation>
@@ -6338,6 +6378,10 @@ Details: %2</source>
         <message>
             <source>External file paste requires a runtime with native clipboard support.</source>
             <translation>Ĥíĉš Fíĺéš: Éẋţéŕńáĺ ƒíĺé ṕášţé ŕéqúíŕéš á ŕúńţímé ŵíţĥ ńáţíṽé ĉĺíṕƀóáŕđ šúṕṕóŕţ.························</translation>
+        </message>
+        <message>
+            <source>Document portal transfer is unavailable.</source>
+            <translation>Ĥíĉš Fíĺéš: Document portal transfer is unavailable.····</translation>
         </message>
         <message>
             <source>The clipboard is empty or has changed.</source>

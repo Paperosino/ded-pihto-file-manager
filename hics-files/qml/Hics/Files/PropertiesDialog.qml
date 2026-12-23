@@ -513,8 +513,8 @@ Dialog {
                                     Accessible.role: Accessible.CheckBox
                                     Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
                                     Layout.column: (8 - permissionBit.modelData) % 3 + 1
-                                    Layout.preferredHeight: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
-                                    Layout.preferredWidth: Math.max(Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
+                                    Layout.preferredHeight: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
+                                    Layout.preferredWidth: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
                                     Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
                                     activeFocusOnTab: true
                                     enabled: !metadata.saving

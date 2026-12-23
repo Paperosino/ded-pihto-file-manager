@@ -919,7 +919,7 @@ FocusScope {
             ? hicsPreferences.folderZoom(zoomFolder) : 0)
     }
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
-    readonly property int rowHeight: Math.round(Theme.rowHeights[zoomLevel] * Theme.uiScale)
+    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(Theme.rowHeights[zoomLevel] * Theme.uiScale))
     /// Width of a row's type icon. The header leaves the same space empty in its Name
     /// column, so a name starts at the same x in the header and in every row
     /// (REQ-VIEW-031). It is measured on the row's own symbol font, not assumed.

@@ -327,6 +327,9 @@ def plan(key, matrix, paths, strict=True):
             "gui:CONFLICT_DECISIONS",
             "rust:hics-fm-qt:copy_job::tests::decisions::malformed_policy_cannot_enable_keep_both",
         ),
+        "REQ-SEL-917": ("script:preview-clipboard","gui:QUICKVIEW","gui:QUICKVIEW_NARROW"),
+        "REQ-SEL-941": ("script:case-rename","rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link","gui:RENAME"),
+        "REQ-SEL-991": ("script:interaction-map","gui:PALETTE"),
         "REQ-SEL-972": (
             "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
             "gui:CONFLICT_DECISIONS",

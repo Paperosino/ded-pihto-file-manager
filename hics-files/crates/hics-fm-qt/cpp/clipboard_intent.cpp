@@ -1,4 +1,5 @@
 #include "clipboard_intent.h"
+#include "preview_texture.h"
 #include <QGuiApplication>
 #include <QClipboard>
 #include <QThread>
@@ -28,6 +29,15 @@ bool ClipboardIntentTracker::copyReportErrors(const QString& text) {
     auto* mime = new QMimeData;
     mime->setText(text);
     publish(ticket, mime);
+    return ownsPublished(receipt);
+}
+bool ClipboardIntentTracker::copyPreview(const QString& source) {
+    std::unique_ptr<DeferredPreview> offer(preview_offer(source));
+    if (!offer) return false;
+    const auto ticket = begin();
+    if (!ticket) return false;
+    const auto receipt = latest();
+    publish(ticket, offer.release());
     return ownsPublished(receipt);
 }
 void ClipboardIntentTracker::advance() {

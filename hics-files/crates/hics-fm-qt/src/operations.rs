@@ -171,6 +171,78 @@ fn destination_parent(target: &Uri) -> Result<Uri, hics_fm_vfs::VfsError> {
         .map_err(|error| VfsError::InvalidInput(error.to_string()))
 }
 
+// A case-only target that resolves to our single-link inode must go through
+// the durable staging protocol. Never downgrade NOREPLACE to plain rename.
+// Two distinct hard links are an occupied destination, not a spelling change.
+fn different_case(from: &[u8], to: &[u8]) -> bool {
+    from != to
+        && (from.eq_ignore_ascii_case(to)
+            || matches!((std::str::from_utf8(from),std::str::from_utf8(to)),
+        (Ok(a),Ok(b)) if a.to_lowercase()==b.to_lowercase()))
+}
+
+async fn rename_selected(
+    engine: &OperationEngine,
+    source: Uri,
+    target: Uri,
+    expected: hics_fm_vfs::LocalIdentity,
+    context: OpContext,
+) -> Result<Receipt, OperationError> {
+    use hics_fm_vfs::{EntryKind, Follow, StatSync, VfsBackend as _, VfsError};
+    if different_case(source.local_bytes(), target.local_bytes())
+        && destination_parent(&source)? == destination_parent(&target)?
+    {
+        let alias = match LocalBackend
+            .stat(&target, Follow::NoFollow, StatSync::Refresh, context.child())
+            .await
+        {
+            Ok(info) => {
+                info.local_identity.is_some_and(|id| expected.matches_observation(id))
+                    && (info.kind == EntryKind::Directory || info.nlink == Some(1))
+            },
+            Err(VfsError::NotFound { .. }) => false,
+            Err(VfsError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
+                false
+            },
+            Err(error) => return Err(error.into()),
+        };
+        if alias {
+            let parent = destination_parent(&source)?;
+            let info = LocalBackend
+                .stat(&parent, Follow::NoFollow, StatSync::Refresh, context.child())
+                .await?;
+            let expected_parent = info
+                .local_identity
+                .filter(|_| info.kind == EntryKind::Directory)
+                .ok_or(VfsError::DestinationChanged { uri: parent })?;
+            let pair = hics_fm_ops::BatchRenameEntry {
+                source,
+                target: target.clone(),
+                expected_source: expected,
+                expected_parent,
+            };
+            let committed = engine.rename_batch(vec![pair], context).await?;
+            // rename_batch has verified the destination identity and synced the parent.
+            return Ok(Receipt {
+                op: committed.op,
+                target,
+                observed: expected.into(),
+                permissions: None,
+                acl: None,
+                copied: None,
+                created_directory: None,
+                created_file: None,
+                linked_file: None,
+                directory_metadata: None,
+                symlink: None,
+            });
+        }
+    }
+    engine
+        .execute(Mutation::Rename { source, target, expected_source: Some(expected) }, context)
+        .await
+}
+
 pub(crate) async fn execute(
     source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
     target: Uri,
@@ -181,7 +253,7 @@ pub(crate) async fn execute(
     let engine = engine().await?;
     let mutation = match source {
         Some((source, expected)) => {
-            Mutation::Rename { source, target, expected_source: Some(expected) }
+            return rename_selected(engine, source, target, expected, context).await;
         },
         None => {
             let parent = destination_parent(&target)?;
@@ -465,6 +537,34 @@ mod move_tests {
             .await?
             .local_identity
             .ok_or_else(|| "missing identity".into())
+    }
+    #[tokio::test]
+    async fn spelling_change_never_replaces_a_second_link() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("Sample");
+        let target = root.path().join("sample");
+        let engine = OperationEngine::open(
+            root.path().join("state/undo.jsonl"),
+            Arc::new(LocalBackend),
+            Limits::default(),
+        )
+        .await?;
+        fs::write(&source, b"data")?;
+        let id = observed(&uri(&source)?).await?;
+        fs::hard_link(&source, &target)?;
+        assert!(
+            rename_selected(&engine, uri(&source)?, uri(&target)?, id, context()).await.is_err(),
+            "case variant hardlink is occupied"
+        );
+        assert_eq!(fs::read(&source)?, b"data");
+        assert_eq!(fs::read(&target)?, b"data");
+        fs::remove_file(&target)?;
+        rename_selected(&engine, uri(&source)?, uri(&target)?, id, context()).await?;
+        hics_fm_test_fs::assert_absent!(source);
+        assert_eq!(fs::read(&target)?, b"data");
+        assert!(different_case("ПАПКА".as_bytes(), "папка".as_bytes()), "Unicode case variant");
+        assert!(different_case(b"X\xff", b"x\xff"), "non-UTF8 ASCII case variant");
+        Ok(())
     }
     #[tokio::test]
     async fn journaled_move_uses_selected_identity_and_records_atomic_rename() -> TestResult {
