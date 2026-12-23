@@ -209,7 +209,7 @@ Rectangle {
         Loader {
             id: detailsLoader
             asynchronous: true
-            readonly property var viewport: row.ListView.view
+            readonly property ListView viewport: row.ListView.view
             active: !row.controller.icons && (row.controller.showOwners || row.controller.showTargets || row.controller.propertyWidth > 0)
                 && !!viewport && row.visible && row.y + row.height > viewport.contentY
                 && row.y < viewport.contentY + viewport.height
@@ -276,7 +276,7 @@ Rectangle {
                 id: gridThumb
                 asynchronous: true
                 anchors.fill: parent
-                readonly property var viewport: row.GridView.view
+                readonly property GridView viewport: row.GridView.view
                 active: row.controller.icons && row.visible && !!viewport && row.index >= 0
                     && row.y + row.height > viewport.contentY && row.y < viewport.contentY + viewport.height
                     && row.kindId === "file" && row.entryUri.startsWith("file:")
@@ -539,10 +539,11 @@ Rectangle {
         active: row.peek && !row.overTools && hicsPreferences.hoverPreview
         sourceComponent: Item {
             PreviewModel { id: cached }
-            Component.onCompleted: {
+            function showPreview() {
                 cached.inspectCached(row.entryUri)
                 previewTip.open()
             }
+            Component.onCompleted: Qt.callLater(showPreview)
             Component.onDestruction: if (cached) cached.cancel()
             Popup {
                 id: previewTip

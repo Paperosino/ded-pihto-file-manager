@@ -851,11 +851,13 @@ FocusScope {
                     return files.indexAt(point.x + files.contentX, point.y + files.contentY)
                 }
                 function positionViewAtIndex(row, mode) { files.positionViewAtIndex(row, mode) }
-                Component.onCompleted: {
+                function initializeColumn() {
+                    if (inPool || index < 0) return
                     restoreReady = true
                     columns.ensureColumn(index)
                     scheduleRestore()
                 }
+                Component.onCompleted: Qt.callLater(initializeColumn)
                 ListView.onReused: {
                     card.inPool = false
                     card.positionedModel = null

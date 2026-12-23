@@ -762,6 +762,25 @@ FocusScope {
         } else entryEditOwner = null
         root.focusContent()
     }
+    // Keep the draft outside the recyclable content. Moving the viewport here
+    // would change the very clipping decision which attaches the editor again.
+    Rectangle {
+        objectName: "detachedRenameSurface"
+        visible: creationEditor.visible && creationEditor.renameMode && !creationEditor.anchored
+        z: 1
+        x: 0
+        y: loader.y
+        width: root.width
+        height: Math.min(Math.max(0, root.height - y), creationEditor.height + Theme.small * 2)
+        color: Theme.surfaceContainerHigh
+        // Rows behind the shelf cannot accept a press, but wheel input must
+        // still be able to bring the original file back into view.
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onWheel: event => event.accepted = false
+        }
+    }
     NewFolderEditor {
         id: creationEditor
         objectName: "newFolderEditor"

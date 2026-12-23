@@ -585,7 +585,7 @@ FocusScope {
                     sourceComponent: Item {
                         PreviewModel { id: warm }
                         function start() { warm.prefetchThumbnail(card.entryUri) }
-                        Component.onCompleted: start()
+                        Component.onCompleted: Qt.callLater(start)
                         Component.onDestruction: warm.cancel()
                         Connections { target: card; function onEntryUriChanged() { warm.prefetchThumbnail(card.entryUri) } }
                     }
@@ -634,7 +634,11 @@ FocusScope {
                     active: !gallery.publishing && card.thumbnailAdmitted && !preview.busy && !gallery.directoryModel.isDirectoryRow(card.index)
                     sourceComponent: Item {
                         id: thumbnail
-                        PreviewModel { id: thumb; Component.onCompleted: inspectThumbnail(card.entryUri) }
+                        PreviewModel {
+                            id: thumb
+                            function start() { inspectThumbnail(card.entryUri) }
+                            Component.onCompleted: Qt.callLater(start)
+                        }
                         Connections { target: card; function onEntryUriChanged() { thumb.inspectThumbnail(card.entryUri) } }
                         Connections { target: gallery; function onThumbnailRevisionChanged() { thumb.inspectThumbnail(card.entryUri) } }
                         Component.onDestruction: thumb.cancel()

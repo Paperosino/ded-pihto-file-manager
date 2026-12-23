@@ -326,7 +326,8 @@ Dialog {
                                     Layout.fillWidth: true
                                     PreviewModel {
                                         id: thumb
-                                        Component.onCompleted: if (side.modelData.kind === "file") inspectThumbnail(side.modelData.uri)
+                                        function requestPreview() { if (side.modelData.kind === "file") inspectThumbnail(side.modelData.uri) }
+                                        Component.onCompleted: Qt.callLater(requestPreview)
                                         Component.onDestruction: cancel()
                                     }
                                     Image {

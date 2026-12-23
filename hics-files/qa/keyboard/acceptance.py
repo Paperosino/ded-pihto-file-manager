@@ -2343,7 +2343,10 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     )
     palette_cpp = read_text(root / "crates/hics-fm-qt/cpp/palette.cpp")
     palette_tests = read_text(root / "tests/palette.cpp")
+    tokens = read_text(root / "qml/Hics/Files/TokenValues.js")
     theme_role_ok = all(part in theme_text for part in (
+        'import "TokenValues.js" as Tokens', "Tokens.roles(hicsPalette, themeMode,",
+        "Tokens.lookup(displayRoles, name, fallback)")) and all(part in tokens for part in (
         "const snapshot = hicsPalette.colours", "return hicsPalette.display(themeMode,",
         "displayRoles[name] || fallback"))
     palette_complete_loop = (

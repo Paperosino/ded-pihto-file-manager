@@ -78,6 +78,14 @@ try:
         for suffix in ('before', 'selected', 'editor', 'hidden', 'result'):
             png = (case / ('frame.' + suffix + '.png')).read_bytes()
             assert len(png) > 8 and png.startswith(b'\x89PNG\r\n\x1a\n'), (mode, suffix)
+        # The detached field covers the first row. No other column may
+        # paint through the rest of the shelf in the fixed 1100x760 scene.
+        from PySide6.QtGui import QImage
+        frame = QImage(str(case / 'frame.hidden.png'))
+        assert (frame.width(), frame.height()) == (1100, 760)
+        top = 176 if mode == 'details' else 132
+        colors = {frame.pixel(x, y) for x in range(525, 1070) for y in range(top+2, top+58)}
+        assert len(colors) == 1, (mode, 'detached editor background', len(colors))
         expected = dict(before)
         expected[target] = expected.pop(source)
         assert inventory(home) == expected, mode

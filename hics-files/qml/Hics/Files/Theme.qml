@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "TokenValues.js" as Tokens
 import Hics.Files 1.0
 QtObject {
     id: themeRoot
@@ -17,10 +18,10 @@ QtObject {
         || (typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.highContrast === true : false)
     // REQ-A11Y-033/038: 100..200 % interface scale in 25 % steps, applied live.
     readonly property int uiScalePercent: typeof hicsPreferences !== "undefined" && hicsPreferences
-        ? Math.max(100, Math.min(200, hicsPreferences.uiScale || 100)) : 100
+        ? Tokens.scalePercent(hicsPreferences.uiScale) : 100
     readonly property real uiScale: uiScalePercent / 100
-    function scaled(value) { return Math.round(value * uiScale) }
-    function scaledReal(value) { return value * uiScale }
+    function scaled(value) { return Tokens.rounded(value, uiScale) }
+    function scaledReal(value) { return Tokens.realSize(value, uiScale) }
     // --- Motion tokens (HICS Config/tokens.hpp + HICS_DESIGN §8–9) ---------------
     // Durations in milliseconds. Curves are two three-segment cubic sequences of six
     // numbers each ("c1x,c1y,c2x,c2y,endX,endY"), exactly as the shell builds them.
@@ -106,13 +107,9 @@ QtObject {
     readonly property int radiusDialog: 28
 
     readonly property int themeMode: typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.themeMode : 0
-    readonly property var displayRoles: {
-        // Read the notified snapshot even on removal or atomic replacement.
-        const snapshot = hicsPalette.colours
-        if (typeof hicsPalette.display !== "function") return snapshot
-        return hicsPalette.display(themeMode, Qt.styleHints.colorScheme === Qt.ColorScheme.Light, highContrast)
-    }
-    function role(name, fallback) { return displayRoles[name] || fallback }
+    readonly property var displayRoles: Tokens.roles(hicsPalette, themeMode,
+        Qt.styleHints.colorScheme === Qt.ColorScheme.Light, highContrast)
+    function role(name, fallback) { return Tokens.lookup(displayRoles, name, fallback) }
     property alias primary_paletteKeyColor: themeRoot.mPrimary_paletteKeyColor
     readonly property color mPrimary_paletteKeyColor: role("primary_paletteKeyColor", "#a8627b")
     property alias secondary_paletteKeyColor: themeRoot.mSecondary_paletteKeyColor

@@ -57,6 +57,8 @@ def audit_script(stage,text):
     elif stage=="script:vfs-example":
         exact_lines(text,["test user_preference_overrides_backend_priority ... ok",
                           "test invalid_and_unregistered_schemes_are_rejected ... ok"])
+    elif stage=="script:display-contracts":
+        exact_lines(text,["PASS display 1.0","PASS display 1.5","PASS display 2.0"])
     elif stage=="script:quality-routes":
         exact_lines(text,["PASS "+key for key in ("ENG-094","ENG-095","ENG-101","ENG-182",
                                                    "TEST-123","TEST-181","TEST-182")])
@@ -901,6 +903,7 @@ def commands(out,binary,cases,selected,base):
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
         "script:vfs-example":["cargo","test","--locked","--offline","-p","hics-fm-vfs","--example","registry"],
+        "script:display-contracts":PY+["scripts/display_contracts.py"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],
         "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],

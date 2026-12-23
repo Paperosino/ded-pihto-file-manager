@@ -233,7 +233,8 @@ Item {
             height: header.implicitHeight
             z: 1
             Rectangle {
-                anchors.centerIn: parent
+                x: Math.round((parent.width - width) / 2)
+                anchors.verticalCenter: parent.verticalCenter
                 // REQ-A11Y-012: the divider between two columns is decoration.
                 Accessible.ignored: true
                 width: 1

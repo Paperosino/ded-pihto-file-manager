@@ -79,7 +79,7 @@ Item {
         }
     }
     Rectangle {
-        anchors.bottom: parent.bottom
+        y: Math.round(parent.height - height)
         // REQ-A11Y-012: the hover underline is decoration under an interactive header.
         Accessible.ignored: true
         width: parent.width

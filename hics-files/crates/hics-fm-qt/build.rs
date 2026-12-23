@@ -198,11 +198,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("cargo:rerun-if-changed={input}");
     }
     for input in [
+        "scripts/delegate_budget.py",
+        "scripts/presentation_contracts.py",
+        "tooling/delegate-debt.json",
         "scripts/check-interaction-map.py",
         "docs/spec/13-interaction.md",
         "qa/interaction/actions.json",
     ] {
         println!("cargo:rerun-if-changed=../../{input}");
+    }
+    let delegates = Command::new("python3")
+        .current_dir("../..")
+        .args(["-B", "scripts/delegate_budget.py"])
+        .output()?;
+    if !delegates.status.success() {
+        return Err(
+            format!("delegate budget: {}", String::from_utf8_lossy(&delegates.stderr)).into()
+        );
     }
     let interaction = Command::new("python3")
         .current_dir("../..")

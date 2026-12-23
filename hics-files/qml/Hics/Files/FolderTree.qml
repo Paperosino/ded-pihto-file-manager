@@ -349,7 +349,7 @@ ListView {
             model: Math.min(8, treeRow.modelData.depth || 0)
             Rectangle {
                 required property int index
-                x: Theme.spaceM + Math.min(treeRow.indent, index * Theme.spaceL) + 15
+                x: Math.round(Theme.spaceM + Math.min(treeRow.indent, index * Theme.spaceL) + 15)
                 width: 1
                 height: treeRow.height
                 color: Theme.outline
