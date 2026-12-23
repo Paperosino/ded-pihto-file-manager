@@ -110,15 +110,12 @@ fn access(
             let mut raw = attr.clone().or_else(|| cached.as_ref().map(|(s, _)| s.clone()));
             let mut portable = attr.is_some();
             let missing = !portable && cached.as_ref().is_some_and(|(_, was)| *was);
-            let edit = change.filter(|(action, _)| match *action {
-                "tag-add" | "tag-remove" => name == "tags",
-                other => name == other,
-            });
+            let edit = change.filter(|(action, _)| codec::patch::target(action) == name);
             if let Some((action, value)) = edit {
-                if missing && name == "tags" {
-                    return Err(Error::Invalid("detached tags require review before editing"));
+                if missing && (name == "tags" || name != action) {
+                    return Err(Error::Invalid("detached metadata requires review before editing"));
                 }
-                let next = codec::edit(action, value, raw.as_deref().unwrap_or_default())?;
+                let next = codec::patch::apply(action, value, raw.as_deref())?;
                 pending = Some((key, attr, next.clone(), readable));
                 raw = Some(next);
                 portable = readable;

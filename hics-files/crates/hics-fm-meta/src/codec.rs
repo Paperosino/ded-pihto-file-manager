@@ -1,4 +1,5 @@
 //! On-disk formats are defined here, including both independent rating scales.
+pub(crate) mod patch;
 use crate::{Error::Invalid, Result};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -48,6 +49,9 @@ fn update_tags(text: &str, tag: &str, add: bool) -> Result<String> {
     } else {
         list.retain(|t| key(t) != id);
     }
+    encode_tags(&list)
+}
+fn encode_tags(list: &[String]) -> Result<String> {
     let encoded = list.join(",");
     if list.len() > 64 || encoded.len() > 4096 {
         return Err(Invalid("tag list exceeds 64 tags or 4 KiB"));
@@ -68,8 +72,7 @@ fn fields(text: &str) -> Result<BTreeMap<String, String>> {
     if text.len() > 8192 {
         return Err(Invalid("fields exceed 8 KiB"));
     }
-    let map: BTreeMap<String, String> =
-        serde_json::from_str(text).map_err(|_| Invalid("expected a JSON object of strings"))?;
+    let map = patch::unique_map(text)?;
     if map.keys().any(|k| {
         k.is_empty()
             || k.len() > 64

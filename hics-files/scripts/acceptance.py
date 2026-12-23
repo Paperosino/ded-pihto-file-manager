@@ -68,6 +68,21 @@ def audit_script(stage,text):
         exact_lines(text,["PASS descriptor root policy"])
     elif stage=="script:vfs-guidance":
         exact_lines(text,[f"PASS {lang} 19 VFS codes and 20 errno messages" for lang in ("ru","en")])
+    elif stage=="script:metadata-patches":
+        exact_lines(text,["PASS metadata "+action for action in (
+            "tags-set","tags-add","tag-move","tags-remove","field-create","field-update","fields-merge",
+            "field-rename","field-remove","rating-adjust","xdg-rating-adjust","comment-append",
+            "xdg-comment-append","rejected edits preserve file, xattrs, cache and journal")])
+    elif stage=="script:own-metadata":
+        exact_lines(text,[
+            "PASS journal admission, raw identity, no value leakage and no mutation under contention",
+            "PASS Unicode tags, KDE raw backslashes, bounded enumeration, unrelated raw xattr",
+            "PASS SQLite rebuild, two ratings, clamping, schema, external replacement and detached state",
+            "PASS EACCES and ENOTSUP fallback, per-field portability and external xattr precedence",
+            "PASS six pre-publication errors retain their category and operation ID",
+            "PASS failed SQLite commit after xattr publication: restart, admission block, review without replay",
+            "PASS symlink, FIFO and substituted DB refused without touching target",
+            "PASS injected statx EACCES retained all 100 names and 99 exact sizes"])
     elif stage=="script:tag-rename":
         exact_lines(text,["PASS read-only plan, input validation, aliases and exclusions",
                           "PASS recursive rename, normalized merge, progress, journal and SQLite",
@@ -825,6 +840,8 @@ def commands(out,binary,cases,selected,base):
         "script:release-policy":PY+["qa/release/acceptance.py"],
         "script:root-policy":PY+["scripts/check-root-policy.py"],
         "script:vfs-guidance":PY+["scripts/test-vfs-guidance.py"],
+        "script:metadata-patches":PY+["scripts/test-metadata-patches.py",binary.with_name("hics-fm-cli")],
+        "script:own-metadata":PY+["scripts/test-own-metadata.py",binary.with_name("hics-fm-cli")],
         "script:tag-rename":PY+["scripts/test-tag-rename.py",binary.with_name("hics-fm-cli")],
         "script:cli-history":PY+["scripts/test-headless-cli.py",binary.with_name("hics-fm-cli")],
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
