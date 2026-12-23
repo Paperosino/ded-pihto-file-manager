@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Перетаскивание через FileTransfer](PORTAL_AND_INSTALL.md) — cdf5563a, 01c06613, 93523a97. 1573 met, 53 partial, 252 unassessed.
+
 [Внешнее открытие](PORTAL_AND_INSTALL.md) — 0ea15a6b и cab6889e. Повторная приёмка INT-004. Статусы без изменений.
 
 [Портал и установка](PORTAL_AND_INSTALL.md) — d92ff27b. 1571 met, 55 partial, 252 unassessed.

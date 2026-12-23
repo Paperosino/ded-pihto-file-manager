@@ -21032,15 +21032,26 @@
       "source": "docs/spec/13-interaction.md",
       "line": 849,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
-        "crates/hics-fm-core/src/clipboard.rs"
+        "crates/hics-fm-core/src/clipboard.rs",
+        "qml/Hics/Files/FileDrop.qml",
+        "crates/hics-fm-qt/src/portal_transfer.rs",
+        "crates/hics-fm-backend-local/src/prepare.rs",
+        "crates/hics-fm-cli/src/desktop.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-090.json",
-        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers"
-      ],
-      "remaining": "Нужен успешный импорт выданного fd документа."
+        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers",
+        "script:file-transfer",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_LINK",
+        "gui:DROP_READONLY",
+        "gui:DROP_BUSY",
+        "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode",
+        "script:chooser"
+      ]
     },
     {
       "id": "REQ-SEL-091",
@@ -21094,16 +21105,26 @@
       "source": "docs/spec/13-interaction.md",
       "line": 867,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/clipboard_reader.cpp",
-        "qml/Hics/Files/FileDrop.qml"
+        "qml/Hics/Files/FileDrop.qml",
+        "crates/hics-fm-qt/src/portal_transfer.rs",
+        "crates/hics-fm-backend-local/src/prepare.rs",
+        "crates/hics-fm-cli/src/desktop.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-094.json",
-        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers"
-      ],
-      "remaining": "Проверить реальную выдачу и отзыв доступа в sandbox через xdg-document-portal."
+        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers",
+        "script:file-transfer",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_LINK",
+        "gui:DROP_READONLY",
+        "gui:DROP_BUSY",
+        "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode",
+        "script:chooser"
+      ]
     },
     {
       "id": "REQ-SEL-900",

@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-SEL-090",
   "spec": "| REQ-SEL-090 | Портал-документы MUST обрабатываться через `fd` и MUST NOT копироваться по реконструированному пути. | MUST |",
-  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
+  "build": "93523a97f784ad4dd9e7e75cc51bc3759cc66d1a",
   "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
   "criteria": [
     {
@@ -17,9 +17,43 @@
       ]
     },
     {
-      "condition": "Нужен успешный импорт выданного fd документа.",
-      "verdict": "NOT RUN",
-      "reason": "Нужен успешный импорт выданного fd документа."
+      "condition": "Копировать только закреплённые документы",
+      "route": "Qt drop → FileTransfer → локальный CopyJob",
+      "expected": "Копировать только закреплённые документы",
+      "observed": "При подмене пути в backend копируется исходное содержимое. Отсутствие дескриптора блокирует публикацию.",
+      "check": "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode"
+      ]
+    },
+    {
+      "condition": "Использовать FileTransfer и Documents в изоляции",
+      "route": "Qt drop → FileTransfer → локальный CopyJob",
+      "expected": "Использовать FileTransfer и Documents в изоляции",
+      "observed": "В Bubblewrap оригиналы скрыты. Проверены байты двух файлов FUSE, повтор ключа, недопустимый каталог, лимит, сохранение обоих файлов, отмена через общий Undo. URI-приманка не скопирована.",
+      "check": "script:file-transfer",
+      "verdict": "PASS",
+      "probes": [
+        "script:file-transfer",
+        "gui:DROP_COPY",
+        "gui:DROP_MOVE",
+        "gui:DROP_LINK",
+        "gui:DROP_READONLY",
+        "gui:DROP_BUSY"
+      ]
+    },
+    {
+      "condition": "Выдача и отзыв прав реальным Documents",
+      "route": "FileChooser → Documents → отзыв",
+      "expected": "Выдача и отзыв прав реальным Documents",
+      "observed": "В живом приложении проверено повторное открытие ранее выданных файла и каталога после отзыва. FileChooser имитируется.",
+      "check": "script:chooser",
+      "verdict": "PASS",
+      "probes": [
+        "script:chooser"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Импорт выданного документа разделён на проверку закрепления fd и проверку фактической копии через FileTransfer. Исходное условие сохранено по смыслу."
 }

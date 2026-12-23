@@ -1,0 +1,160 @@
+{
+  "id": "REQ-SEL-094",
+  "schema": 2,
+  "sources": "cf93df9f9320faa9c7c988da47e8c1df4643df5afc27dba38580279d22ca50f3",
+  "requirement": "fced8c6aa24974a88c981ad8c1af4d6a2efe7e5b7d3c2a9b90ca8651c6cff014",
+  "matrix": "bbd7db21ee445f5a84e52dcac5800db8fe2c32d7884268c106d8bb78cd9db0c7",
+  "spec": "cc5ebb6f96ddf4554385de3b00aa291968e00a5b1ac22a171ea26e59edef11e2",
+  "status": "PASS",
+  "mode": "development",
+  "base": "a29236161b32d11191711cafd4d9c515ddec3092",
+  "binary": "2cb63fa135f53212f3be0d4382bef94df6f05e85a7f5a2461765b51df6254e13",
+  "cli": "a07d3cbe7d8a80612b1e10d8d08cc4799424cbcddb7f45f58b7c503285e22cfb",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3700c32a3af18646a6a5d301cd2adaebaed0350f40fa701abc7cf8771444db52"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "8b8bcdd99165708a8b183dd092f13ad52421eb440afaec9c5bd75dd15b4bd9ad",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "de631eb41b57ef7bf16e6b00f7c9ca0416ac54c4b1b4535c922c01a8b4880947",
+      "cacheKey": "668d5aaad1efa68aa9d240816a646642887c263131e51455c86c066923be326b",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "446ddd8f1d8c55de994d250ff007ae9e25ae49c1c845dd93fefacc5fc32e6d28",
+      "cacheKey": "5950abd1bda66f9f716ada2848949f00a549b2fb77a0424ac37d9f4f29aba6ee",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6d1ab14537f589700ca67917a5584116c2fc5038cc0aabf75bc03f3f5b867e0d",
+      "cacheKey": "7d28de6d9c28417976ca8519f38153dc7e2c83b5d3bb1b6cb52ba2cde451f315",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:portal_copy_uses_only_the_granted_inode": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "67a5b7ae6db506be3f8cfefcaeb31c4193aa33be76bb68c98f3ec4b41251b14f",
+      "cacheKey": "f8fb4e9aee55ff2b005b3ed94e212c3adfad5786911eed2d22db2475b3d91362",
+      "reused": true
+    },
+    "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6e2ccd8dc1919cdace8cc681bc158f69b8bdec17d1d263d1a3d5341aace4f7d8",
+      "cacheKey": "a6e8475e9d1e34ecc2927d75f7305cb8d47aaebfa1bb3ace5690c372fcfe4c2e",
+      "reused": true
+    },
+    "script:chooser": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "48f90b4277953ad67318a1fe46eec406d010896292fa0c5447576186420133df"
+    },
+    "script:file-transfer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9caf573ee8d7b3df3b09036dfac18f0cf6ac2108704243db4e57a3cdf0ddc399"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
+      "cacheKey": "5fcb1a4ec5c15e6bddd16e986d3415dc0ce679775259a62e6d83c3fa9621260e",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f83c62aadef09360332661bbe674430c86bfaee2158a2cfa59f4827489ea2a96",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "b800519c1c4661b39e4f716cb412edf1382dd2648d210fd7a99587019e33f0c2",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
+      "cacheKey": "6b1583054774a9535863fb3009c054e9508418ed928ab86aa11cdc1716e0c757",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6d21ecc30cbf53a8a36a8889ac1c04aee9e5490af430c5b6154c5a9401f07ed9",
+      "cacheKey": "de6caa4434c11a2eebe78b393a5c025aa9c2b8eab9f2db68a42aef6ef881036a",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff6e9e506651f6bc90a82559ea60f299eb01d1b298acd664065c05c7df4e4266"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4395769a59855aad18a8226b4bed46763f8a820dce542029f8cc91c6a3fb0a76"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4b1181e0576421e8d08807defddef9db4378c38ed30e6f32977327ea13f14f8a"
+    }
+  },
+  "frames": {
+    "DROP_BUSY": {
+      "path": "DROP_BUSY/frames/972184-8.png",
+      "png": "867180bbeb6cbab6ae7926afb1fcf40e5642bd98157c511eb1c5ca67aa16a82a",
+      "observation": "Строки отчёта размещены над статусом, фокус на папке и значок MIME видны."
+    },
+    "DROP_COPY": {
+      "path": "DROP_COPY/frames/972308-11.png",
+      "png": "cc232290d8947c5365809dfc1cacd85f8dc7b889e1c56ad24bf05a29cc152aad",
+      "observation": "Показаны результат 1 из 1 и кнопки в пределах диалога. Видна также повторная проверка конфликтов для следующего запуска."
+    },
+    "DROP_LINK": {
+      "path": "DROP_LINK/frames/972394-10.png",
+      "png": "3ed6d4c7256a15fa7c3abdbabcc7a61264ddb154d06a39e4d6aacea771ac0d8c",
+      "observation": "Диалог ссылки показывает итог и один конфликт при повторе. Кнопки сравнения и закрытия внутри рамки."
+    },
+    "DROP_MOVE": {
+      "path": "DROP_MOVE/frames/972465-8.png",
+      "png": "7b48a7354658ee1bfa3ce0b6e3b33cd39621c44680433e2be16485a5cb73d9e1",
+      "observation": "Подтверждение и кнопка отмены перемещения видны над строкой состояния."
+    },
+    "DROP_READONLY": {
+      "path": "DROP_READONLY/frames/972532-5.png",
+      "png": "cc6c12ba32f13ad0b7dd6186e3f64a17d110dc67d12d435eba18d55603573900",
+      "observation": "Плашка только для чтения и запрещающий указатель видны в области списка."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/972698-6.png",
+      "png": "63c96294fc52ffea273c98884cf10e9ad2b3db668d97b5a22896931888f0aa9b",
+      "observation": "Значок и имя file2.txt внутри рамки, выделен один из трёх объектов."
+    }
+  }
+}
