@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-090",
+  "spec": "| REQ-ENG-090 | `Theme` MUST быть синглтоном (`pragma Singleton`) и содержать только токены, без логики. | MUST | токены — единственный источник визуальных констант | ревью |",
+  "build": "93ba09b9ab68d0d5eafb05456c28d6573e03ee47",
+  "review": "Самопроверка §32. Проверка исходников и программной отрисовки Qt. Перенос между физическими мониторами не моделируется полностью.",
+  "criteria": [
+    {
+      "condition": "Вычисление палитры вне синглтона",
+      "route": "Qt DOM и отрисовка Qt Quick, VIEWS",
+      "expected": "`Theme` MUST быть синглтоном (`pragma Singleton`) и содержать только токены, без логики.",
+      "observed": "Формулы вынесены в TokenValues.js. Совместимые функции только делегируют. 20 при 150% даёт 30, смена основной роли перекрашивает глиф.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

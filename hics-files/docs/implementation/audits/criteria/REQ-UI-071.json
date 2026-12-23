@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-UI-071",
+  "spec": "| REQ-UI-071 | Кэш иконок MUST быть по ключу `(icon_name, logical_size, dpr, theme)`. | MUST |",
+  "build": "93ba09b9ab68d0d5eafb05456c28d6573e03ee47",
+  "review": "Самопроверка §32. Проверка исходников и программной отрисовки Qt. Перенос между физическими мониторами не моделируется полностью.",
+  "criteria": [
+    {
+      "condition": "Обновление локального слоя",
+      "route": "Qt DOM и отрисовка Qt Quick, VIEWS",
+      "expected": "Обновление локального слоя",
+      "observed": "Смена символа, размера и палитры меняет пиксели.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Кэш иконок MUST быть по ключу `(icon_name, logical_size, dpr, theme)`.",
+      "verdict": "NOT RUN",
+      "reason": "Нет общего кэша с составным ключом и аппаратной проверки переиспользования текстуры."
+    }
+  ]
+}

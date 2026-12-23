@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-083",
+  "spec": "| REQ-ENG-083 | Делегат MUST NOT выполнять I/O и MUST NOT создавать объекты дороже 100 мкс в `Component.onCompleted`. | MUST NOT | создание строки — самый частый путь при скролле | `qmlprofiler` в бенчмарке скролла |",
+  "build": "93ba09b9ab68d0d5eafb05456c28d6573e03ee47",
+  "review": "Самопроверка §32. Проверка исходников и программной отрисовки Qt. Перенос между физическими мониторами не моделируется полностью.",
+  "criteria": [
+    {
+      "condition": "Создание строк без синхронного запроса",
+      "route": "Qt DOM и отрисовка Qt Quick, VIEWS COPY GALLERY COLUMNS TREE",
+      "expected": "Делегат MUST NOT выполнять I/O и MUST NOT создавать объекты дороже 100 мкс в `Component.onCompleted`.",
+      "observed": "В 56 позициях Qt DOM допускаются только отложенный вызов или запуск таймера с флагом. Дорогих конструкторов в обработчиках нет.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:VIEWS",
+        "gui:COPY",
+        "gui:GALLERY",
+        "gui:COLUMNS",
+        "gui:TREE"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

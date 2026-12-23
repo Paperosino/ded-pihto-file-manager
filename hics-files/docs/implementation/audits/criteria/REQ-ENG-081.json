@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-081",
+  "spec": "| REQ-ENG-081 | `property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`. | MUST NOT | `var` отключает проверки и ускоряет только на вид | `qmllint`, ревью |",
+  "build": "93ba09b9ab68d0d5eafb05456c28d6573e03ee47",
+  "review": "Самопроверка §32. Проверка исходников и программной отрисовки Qt. Перенос между физическими мониторами не моделируется полностью.",
+  "criteria": [
+    {
+      "condition": "Типы ссылок на список и сетку",
+      "route": "Qt DOM и отрисовка Qt Quick, VIEWS",
+      "expected": "Типы ссылок на список и сетку",
+      "observed": "Вместо var используются конкретные типы представлений.",
+      "check": "script:display-contracts",
+      "probes": [
+        "script:display-contracts",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "`property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`.",
+      "verdict": "NOT RUN",
+      "reason": "Остальные var требуют классификации и проверки совместимости публичных свойств."
+    }
+  ]
+}
