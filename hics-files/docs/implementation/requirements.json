@@ -7269,9 +7269,23 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 80,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/trash/location.rs",
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "crates/hics-fm-qt/src/model/mutations.rs",
+        "crates/hics-fm-qt/src/model/mutations/portal.rs",
+        "crates/hics-fm-cli/src/desktop.rs",
+        "crates/hics-fm-ops/src/journal.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-005.json",
+        "qa/portal/trash.py",
+        "qa/portal/trash.cpp",
+        "script:portal-trash",
+        "script:drop-routing",
+        "gui:TRASH"
+      ]
     },
     {
       "id": "REQ-INT-006",
