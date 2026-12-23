@@ -289,7 +289,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qt_module("WaylandClient")
         .qt_module("QuickTemplates2")
         .qt_module("Concurrent")
-        .qt_module("DBus")
+        .qt_module("DBus");
+    let test_models = std::env::var("PROFILE").as_deref() == Ok("debug");
+    let builder = if test_models { builder.qt_module("Test") } else { builder };
+    let builder = builder
         .file("src/clipboard.rs")
         .qml_module(cxx_qt_build::QmlModule {
             uri: "Hics.Files",
@@ -341,6 +344,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .qobject_header("cpp/blob_raster.h")
         .qobject_header("cpp/format.h")
         .cc_builder(|cc| {
+            if test_models {
+                cc.define("HICS_MODEL_TESTER", None);
+            }
             for path in &menu_includes {
                 cc.include(path);
             }

@@ -161,7 +161,7 @@ impl Browser {
         let end = stop.clone();
         let invalidated = CancellationToken::new();
         let changed = invalidated.clone();
-        tokio::spawn(async move {
+        hics_fm_vfs::spawner::track_service(async move {
             let _slot = slot;
             // Closing the pipes lets libmtp release the device on cancellation.
             // Retain the admission until the worker is actually reaped.

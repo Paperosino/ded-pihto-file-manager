@@ -188,7 +188,8 @@ impl OperationEngine {
         self.ready()?;
         let engine = self.clone();
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        tokio::spawn(async move {
+        let jobs = Arc::clone(&self.0.spawner);
+        jobs.start(Box::pin(async move {
             let mut result = engine.run_batch(entries, undo, context, progress).await;
             if let Err(OperationError::Uncertain { op, .. }) = &result {
                 let op = *op;
@@ -205,7 +206,7 @@ impl OperationEngine {
             drop(engine);
             drop((queued, running));
             let _ = sender.send(result);
-        });
+        }));
         let result = receiver.await.map_err(|e| OperationError::Worker(e.to_string()))?;
         drop(guard);
         result

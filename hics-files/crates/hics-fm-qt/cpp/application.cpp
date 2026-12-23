@@ -1,3 +1,4 @@
+#include <unistd.h>
 #include "desktop_progress.h"
 #include <QFontDatabase>
 #include <QScreen>
@@ -739,6 +740,23 @@ bool projection_patch_contract() {
     auto row = [](const char* name, uint64_t id) { return smokeRow(name, "file:///fixture", id); };
     const UiRow initial[] = {row("a",1), row("b",2), row("c",3), row("d",4), row("e",5)};
     cache.append_rows({initial,5});
+    if (qEnvironmentVariableIsSet("HICS_FM_TEST_DATA_IO")) {
+        const auto roles = cache.roleNames().keys();
+        int reads = 0;
+        // Non-dumpable processes hide string arguments from strace. Mark by invalid fd.
+        if (::write(-32101, "", 0) != -1) return false;
+        for (int i = 0; i < cache.rowCount(); ++i) {
+            const auto idx = cache.index(i, 0);
+            for (int role : roles) {
+                if (!cache.data(idx, role).isValid()) return false;
+                ++reads;
+            }
+            if (!cache.data(idx, Qt::DisplayRole).isValid()) return false;
+            ++reads;
+        }
+        if (::write(-32102, "", 0) != -1) return false;
+        std::fprintf(stderr, "HICS_ROLE_END %d\n", reads);
+    }
     // Time only cached data() calls, including QVariant construction. Warm
     // each role first and take per-role medians to expose slow outliers.
     qint64 worst = 0;

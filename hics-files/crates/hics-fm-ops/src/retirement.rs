@@ -165,7 +165,8 @@ impl RetirementReview {
         let context = context.child();
         let cancellation = super::CancelOnDrop(context.clone());
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        tokio::spawn(async move {
+        let jobs = Arc::clone(&self.engine.0.spawner);
+        jobs.start(Box::pin(async move {
             let result = match work(context).await {
                 Ok((outcome, actual, anchor)) => match self.retained_recorded(actual, anchor).await
                 {
@@ -178,7 +179,7 @@ impl RetirementReview {
                 },
             };
             let _ = sender.send(result);
-        });
+        }));
         let result =
             receiver.await.map_err(|error| RetirementExecutionError::Worker(error.to_string()));
         drop(cancellation);
@@ -508,7 +509,8 @@ impl OperationEngine {
         let context = context.child();
         let cancellation = super::CancelOnDrop(context.clone());
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        tokio::spawn(async move {
+        let jobs = Arc::clone(&self.0.spawner);
+        jobs.start(Box::pin(async move {
             let expected_source = request.source.to_string();
             let expected = request.anchor.payload;
             let result = match work(request, context).await {
@@ -587,7 +589,7 @@ impl OperationEngine {
             // Unknown or remaining pending history keeps the guard armed for review.
             drop(guard);
             let _ = sender.send(result);
-        });
+        }));
         let result = receiver.await.map_err(|e| RetirementExecutionError::Worker(e.to_string()));
         drop(cancellation);
         result?
@@ -738,7 +740,8 @@ impl OperationEngine {
         let context = context.child();
         let cancellation = super::CancelOnDrop(context.clone());
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        tokio::spawn(async move {
+        let jobs = Arc::clone(&self.0.spawner);
+        jobs.start(Box::pin(async move {
             let expected_payload = request.payload.to_string();
             let expected = request.anchor.payload;
             let result = match work(request, context).await {
@@ -813,7 +816,7 @@ impl OperationEngine {
             };
             drop(guard);
             let _ = sender.send(result);
-        });
+        }));
         let result = receiver.await.map_err(|e| RetirementExecutionError::Worker(e.to_string()));
         drop(cancellation);
         result?

@@ -199,7 +199,7 @@ impl Browser {
         let path = mount.path.join(label);
         let cancel = CancellationToken::new();
         self.bridge = Some(Bridge(cancel.clone()));
-        tokio::spawn(async move {
+        hics_fm_vfs::spawner::track_service(async move {
             let serve = async {
                 let mut data = [0u8; 32768];
                 loop {

@@ -8,6 +8,8 @@
 #include <QFutureWatcher>
 #include <QVector>
 #include <optional>
+#include <functional>
+#include <utility>
 #include "rust/cxx.h"
 
 namespace hics {
@@ -47,6 +49,12 @@ public:
     bool reorder_rows(::rust::Slice<const uint64_t> identities);
     bool update_rows(::rust::Slice<const RowInsertion> updates);
     bool patch_rows(::rust::Slice<const int32_t> removed, ::rust::Slice<const RowInsertion> inserted);
+    // Native one-shot observer at the boundary between the worker and GUI.
+    std::function<void(uint64_t)> publicationObserver;
+    void pattern_checkpoint(uint64_t generation) {
+        auto notify = std::exchange(publicationObserver, {});
+        if (notify) notify(generation);
+    }
     void update_selection(::rust::Slice<const SelectionChange> changes);
     void append_rows(::rust::Slice<const UiRow> rows);
 signals:

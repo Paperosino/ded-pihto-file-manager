@@ -751,6 +751,8 @@ pub(crate) mod qobject {
             inserted: &[RowInsertion],
         ) -> bool;
         #[inherit]
+        fn pattern_checkpoint(self: Pin<&mut FolderModel>, generation: u64);
+        #[inherit]
         fn update_selection(self: Pin<&mut FolderModel>, changes: &[SelectionChange]);
         #[inherit]
         fn append_rows(self: Pin<&mut FolderModel>, rows: &[UiRow]);

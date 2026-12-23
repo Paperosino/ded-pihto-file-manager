@@ -1,6 +1,7 @@
 //! Runtime-neutral listing values and a bounded, cancellable async directory stream.
 #![forbid(unsafe_code)]
 
+pub mod spawner;
 /// Pin a single-consumer request without requiring its captures to be shared.
 ///
 /// The returned handle can be referenced from multiple threads. Only an

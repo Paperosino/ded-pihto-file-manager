@@ -62,6 +62,13 @@ def audit_script(stage,text):
     elif stage=="script:display-contracts":
         exact_lines(text,["PASS HICS style bindings and token defaults",
                           "PASS display 1.0","PASS display 1.5","PASS display 2.0"])
+    elif stage=="script:runtime-contracts":
+        exact_lines(text,["PASS runtime contracts"])
+    elif stage=="script:directory-bench":
+        exact_lines(text,["PASS seven Criterion distributions"])
+    elif stage=="script:model-contracts":
+        exact_lines(text,["PASS model data 100 reads without I/O","PASS no dataChanged after cancellation",
+                          "PASS fatal Qt model tester"])
     elif stage=="script:quality-routes":
         exact_lines(text,["PASS "+key for key in ("ENG-094","ENG-095","ENG-101","ENG-182",
                                                    "TEST-123","TEST-181","TEST-182")])
@@ -908,6 +915,9 @@ def commands(out,binary,cases,selected,base):
         "script:vfs-example":["cargo","test","--locked","--offline","-p","hics-fm-vfs","--example","registry"],
         "script:icon-layer":PY+["scripts/display_contracts.py","--layer"],
         "script:display-contracts":PY+["scripts/display_contracts.py"],
+        "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
+        "script:directory-bench":PY+["scripts/directory_bench.py"],
+        "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],
         "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],

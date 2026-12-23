@@ -57,7 +57,9 @@ use cxx_qt::{CxxQtType, Threading};
 use cxx_qt_lib::QString;
 use std::pin::Pin;
 use tokio_util::sync::CancellationToken;
-static WORK: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+// Readers take one permit. Writers and shutdown take the entire budget.
+static WORK: std::sync::LazyLock<tokio::sync::Semaphore> =
+    std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(crate::pools::index() as usize));
 #[derive(Default)]
 pub struct SearchModelRust {
     busy: bool,
@@ -233,7 +235,7 @@ impl qobject::SearchModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let permit = tokio::select! {
-                Ok(permit)=WORK.acquire()=>permit,
+                Ok(permit)=WORK.acquire_many(crate::pools::index())=>permit,
                 _=token.cancelled()=>return,
             };
             let _permit = permit;
@@ -303,7 +305,7 @@ impl qobject::SearchModel {
         self.set_busy(true);
         runtime.spawn(async move {
             let permit = tokio::select! {
-                Ok(permit) = WORK.acquire() => permit,
+                Ok(permit) = WORK.acquire_many(crate::pools::index()) => permit,
                 _ = token.cancelled() => return,
             };
             if token.is_cancelled() {
@@ -357,7 +359,10 @@ impl qobject::SearchModel {
 }
 
 pub(crate) async fn drained(timeout: std::time::Duration) -> bool {
-    matches!(tokio::time::timeout(timeout, WORK.acquire()).await, Ok(Ok(_)))
+    matches!(
+        tokio::time::timeout(timeout, WORK.acquire_many(crate::pools::index())).await,
+        Ok(Ok(_))
+    )
 }
 
 fn paginate(snapshot: String) -> Vec<String> {
@@ -381,6 +386,21 @@ fn paginate(snapshot: String) -> Vec<String> {
 }
 #[cfg(test)]
 mod tests {
+    #[tokio::test(start_paused = true)]
+    async fn index_shutdown_waits_for_every_reader() -> Result<(), tokio::sync::AcquireError> {
+        use std::time::Duration;
+        let mut readers = Vec::new();
+        for _ in 0..crate::pools::index() {
+            readers.push(super::WORK.acquire().await?);
+        }
+        assert!(super::WORK.try_acquire().is_err());
+        readers.truncate(1);
+        assert!(!super::drained(Duration::from_secs(1)).await);
+        drop(readers);
+        assert!(super::drained(Duration::from_secs(1)).await);
+        Ok(())
+    }
+
     #[test]
     fn bounded_pages() -> Result<(), serde_json::Error> {
         let rows: Vec<_> = (0..100_000).collect();

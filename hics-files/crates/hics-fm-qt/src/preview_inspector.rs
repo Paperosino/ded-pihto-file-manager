@@ -196,7 +196,7 @@ mod tests {
     use super::*;
     type Test = Result<(), Box<dyn std::error::Error>>;
     const ID: Fingerprint = (0, 0, 123, 0, 0, 0, 0);
-    #[tokio::test(flavor = "current_thread")]
+    #[tokio::test(start_paused = true)]
     async fn rapid_selection() -> Test {
         let mut tasks = Vec::new();
         let mut previous = CancellationToken::new();

@@ -131,7 +131,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let cpus = std::thread::available_parallelism()?.get();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(cpus)
-        .max_blocking_threads(cpus.clamp(2, 8))
+        .max_blocking_threads(hics_fm_qt::blocking_limit())
         .enable_all()
         .build()?;
     let storage = hics_fm_qt::StoragePaths::from_environment()?;

@@ -147,7 +147,10 @@ impl qobject::FolderModel {
             if hics_fm_storage::cloud_mount(uri.local_bytes()) {
                 use std::os::unix::ffi::OsStringExt;
                 let path = std::ffi::OsString::from_vec(uri.local_bytes().to_vec());
-                tokio::spawn(hics_fm_storage::goa::watch(path.into(), account));
+                hics_fm_vfs::spawner::track_service(hics_fm_storage::goa::watch(
+                    path.into(),
+                    account,
+                ));
             }
             let mechanism = stream.mechanism();
             let (mut state, mut access) = *activity.borrow_and_update();

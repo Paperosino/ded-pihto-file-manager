@@ -61,7 +61,7 @@ async fn run(
     if leader {
         let tx =
             JOBS.lock().map_err(|_| "worker_failed")?.get(&key).cloned().ok_or("worker_failed")?;
-        tokio::spawn(async move {
+        hics_fm_vfs::spawner::track_service(async move {
             let token = CancellationToken::new();
             let worker = token.clone();
             let generate = async {

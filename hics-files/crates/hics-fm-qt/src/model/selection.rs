@@ -390,6 +390,8 @@ impl qobject::FolderModel {
             }
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
+                #[cfg(debug_assertions)]
+                model.as_mut().pattern_checkpoint(generation);
                 if cancel.is_cancelled() {
                     return;
                 }

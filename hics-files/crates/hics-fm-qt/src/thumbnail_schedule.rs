@@ -27,10 +27,6 @@ struct Queue {
     paused: bool,
 }
 
-fn capacity(cpus: usize, battery: bool) -> usize {
-    if battery { 1 } else { (cpus / 2).clamp(1, 4) }
-}
-
 impl Queue {
     fn permits_source(&self, mime: &str) -> bool {
         !self.battery
@@ -41,8 +37,8 @@ impl Queue {
         self.lanes[lane as usize].push_back((self.next, heavy));
         self.next
     }
-    fn candidate(&self, cpus: usize) -> Option<(usize, usize, u64)> {
-        if self.paused || self.running >= capacity(cpus, self.battery) {
+    fn candidate(&self, limit: usize) -> Option<(usize, usize, u64)> {
+        if self.paused || self.running >= if self.battery { 1 } else { limit } {
             return None;
         }
         (0..ROUND.len()).find_map(|i| {
@@ -52,8 +48,8 @@ impl Queue {
             (!heavy || !self.heavy).then_some((pos, lane, id))
         })
     }
-    fn take(&mut self, id: u64, cpus: usize) -> bool {
-        let Some((pos, lane, head)) = self.candidate(cpus) else { return false };
+    fn take(&mut self, id: u64, limit: usize) -> bool {
+        let Some((pos, lane, head)) = self.candidate(limit) else { return false };
         if head != id {
             return false;
         }
@@ -90,8 +86,6 @@ pub(super) async fn drained(timeout: Duration) -> bool {
 
 static QUEUE: LazyLock<Mutex<Queue>> = LazyLock::new(Mutex::default);
 static WAKE: Notify = Notify::const_new();
-static CPUS: LazyLock<usize> =
-    LazyLock::new(|| std::thread::available_parallelism().map_or(1, usize::from));
 pub(super) struct Ticket {
     id: u64,
     heavy: bool,
@@ -138,7 +132,7 @@ pub(super) async fn acquire(
         if Instant::now() >= deadline {
             return Err("timeout");
         }
-        if QUEUE.lock().map_err(|_| "worker_failed")?.take(id, *CPUS) {
+        if QUEUE.lock().map_err(|_| "worker_failed")?.take(id, crate::pools::thumbs()) {
             ticket.active = true;
             WAKE.notify_waiters();
             return Ok(ticket);
@@ -261,7 +255,7 @@ mod tests {
             let mut q = Queue::default();
             for i in 0..100 {
                 let id = q.push(Priority::Visible, false);
-                assert_eq!(q.take(id, cpu), i < max, "cpu {cpu} at {i}");
+                assert_eq!(q.take(id, (cpu / 2).clamp(1, 4)), i < max, "cpu {cpu} at {i}");
             }
             assert_eq!(q.running, max);
         }

@@ -1,6 +1,9 @@
 #include "folder_model_shim.h"
 #include "clipboard_intent.h"
 #include <QPointer>
+#ifdef HICS_MODEL_TESTER
+#include <QtTest/QAbstractItemModelTester>
+#endif
 #include "hics-fm-qt/src/model.cxxqt.h"
 #include "hics-fm-qt/src/clipboard.cxx.h"
 #include <QMimeData>
@@ -83,6 +86,13 @@ QString hics_mime_description(const QString& mime) {
 }
 
 FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
+#ifdef HICS_MODEL_TESTER
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_OUTPUT")) {
+        new QAbstractItemModelTester(this, QAbstractItemModelTester::FailureReportingMode::Fatal, this);
+        static const bool announced = [] { qInfo("PASS attached Fatal model tester"); return true; }();
+        Q_UNUSED(announced);
+    }
+#endif
     (void)ClipboardIntentTracker::instance();
     auto stale = [this] {
         if (!m_pendingClipboard && m_clipboardError.isEmpty())

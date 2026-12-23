@@ -544,6 +544,13 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-094","REQ-ENG-095","REQ-ENG-101","REQ-ENG-182",
                "REQ-TEST-123","REQ-TEST-181","REQ-TEST-182"}:
         names.add("script:quality-routes")
+    if key in {"REQ-TEST-067","REQ-TEST-071","REQ-TEST-077"}:
+        names.add("script:model-contracts")
+    if key in {"REQ-ASY-001","REQ-ASY-040","REQ-TEST-060","REQ-ENG-104","REQ-ENG-066",
+               "REQ-ARC-005","REQ-ENG-067"}:
+        names.add("script:runtime-contracts")
+    if key in {"REQ-ENG-113","REQ-ENG-115"}:
+        names.add("script:directory-bench")
     if key in {"REQ-UI-071","REQ-UI-072"}:
         names.add("script:icon-layer")
     if key in {"REQ-ENG-079","REQ-UI-060","REQ-INT-160"}:

@@ -233,6 +233,7 @@ pub enum OperationError {
     Worker(String),
 }
 struct Inner {
+    spawner: Arc<dyn hics_fm_vfs::spawner::Spawner>,
     backend: Arc<dyn VfsBackend>,
     sources: Arc<BackendRegistry>,
     stream_destination: Option<Arc<dyn StreamDestination>>,
@@ -282,6 +283,22 @@ impl OperationEngine {
         backend: Arc<dyn VfsBackend>,
         limits: Limits,
     ) -> Result<Self, OperationError> {
+        Self::open_with_spawner(
+            path,
+            backend,
+            limits,
+            Arc::new(hics_fm_vfs::spawner::TrackedSpawner::default()),
+        )
+        .await
+    }
+
+    /// Open with an isolated job owner supplied by the embedding host.
+    pub async fn open_with_spawner(
+        path: PathBuf,
+        backend: Arc<dyn VfsBackend>,
+        limits: Limits,
+        spawner: Arc<dyn hics_fm_vfs::spawner::Spawner>,
+    ) -> Result<Self, OperationError> {
         let journal = tokio::task::spawn_blocking(move || {
             if !path.is_absolute() {
                 return Err(JournalError::Invalid("journal path must be absolute"));
@@ -296,6 +313,7 @@ impl OperationEngine {
             return Err(OperationError::RecoveryRequired);
         }
         Ok(Self(Arc::new(Inner {
+            spawner,
             backend,
             sources: Arc::new(BackendRegistry::default()),
             stream_destination: None,
@@ -346,12 +364,13 @@ impl OperationEngine {
         context.check()?;
         let engine = self.clone();
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        tokio::spawn(async move {
+        let jobs = Arc::clone(&self.0.spawner);
+        jobs.start(Box::pin(async move {
             let (_queued, _running) = (queued, running);
             let result = work(engine, context).await;
             drop((_queued, _running));
             let _ = sender.send(result);
-        });
+        }));
         let result = match receiver.await {
             Ok(result) => result,
             Err(error) => {
@@ -375,7 +394,12 @@ impl OperationEngine {
     pub async fn drain(&self, timeout: Duration) -> bool {
         self.0.closing.store(true, Ordering::Release);
         matches!(
-            tokio::time::timeout(timeout, self.0.running.clone().acquire_many_owned(RUNNING)).await,
+            tokio::time::timeout(timeout, async {
+                let _all = self.0.running.clone().acquire_many_owned(RUNNING).await?;
+                self.0.spawner.drained().await;
+                Ok::<(), tokio::sync::AcquireError>(())
+            })
+            .await,
             Ok(Ok(_))
         )
     }

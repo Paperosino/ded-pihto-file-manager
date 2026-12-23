@@ -39,6 +39,7 @@ libc.workspace = true
 nix = { version = "~0.31.1", features = ["user"] }
 zeroize = "~1.8.2"
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 hics-fm-test-fs.workspace = true
 
 [build-dependencies]

@@ -58,6 +58,42 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_PATTERN") == 1) {
         return field->property("text").toString()==text;
     };
     auto shortcut = [&] { key(Qt::Key_S,Qt::ControlModifier|Qt::ShiftModifier); };
+    if (qEnvironmentVariableIsSet("HICS_FM_TEST_CANCEL_PUBLICATION")) {
+        static QMetaObject::Connection observed;
+        static int changes = 0;
+        static bool cancelled = false;
+        static quint64 ticket = 0;
+        if (stage == 0) { shortcut(); ++stage; return; }
+        if (stage == 1) {
+            if (!open || model->property("refreshing").toBool() || model->property("sorting").toBool()) return;
+            auto* projection = qobject_cast<FolderModelShim*>(rows);
+            if (!projection || !selected(0)) { fail("initial state"); return; }
+            observed = QObject::connect(rows, &QAbstractItemModel::dataChanged, this, [] { ++changes; });
+            projection->publicationObserver = [model](uint64_t generation) {
+                ticket = generation;
+                cancelled = QMetaObject::invokeMethod(model, "cancelPattern", Qt::DirectConnection);
+            };
+            stage = 2;
+            if (!QMetaObject::invokeMethod(model, "selectPattern", Q_ARG(QString, QStringLiteral("*")),
+                                           Q_ARG(int, 0), Q_ARG(bool, false))) fail("start cancel");
+            return;
+        }
+        if (!cancelled) return;
+        if (stage == 2) {
+            if (!ticket || changes || !selected(0)) { fail("late dataChanged"); return; }
+            stage = 3;
+            if (!type("*")) { fail("control editor"); return; }
+            key(Qt::Key_Return);
+            return;
+        }
+        if (!changes) return;
+        if (!selected(7) || !window->grabWindow().save(m_output)) { fail("control selection"); return; }
+        QObject::disconnect(observed);
+        qInfo() << "PASS cancelled publication silent, live control emitted dataChanged" << ticket;
+        stage = -1;
+        finishSmoke(0);
+        return;
+    }
     switch(stage) {
     case 0: if(click("selectionButton")) ++stage; break;
     case 1: if(click("selectPatternAction")) ++stage; break;

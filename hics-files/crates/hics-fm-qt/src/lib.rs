@@ -11,6 +11,8 @@ mod clipboard;
 mod copy_job;
 mod copy_sources;
 mod index_search;
+mod pools;
+pub use pools::blocking_limit;
 mod index_worker;
 pub use hics_fm_backend_archive::archive_process;
 pub use hics_fm_backend_archive::mount_runtime::sweep as sweep_archive_mounts;

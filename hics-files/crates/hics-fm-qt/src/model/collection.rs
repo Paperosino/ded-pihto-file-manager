@@ -19,6 +19,30 @@ pub(super) async fn list_tree_children(
         while let Some(batch) = stream.next().await {
             context.copy_step().await?;
             let batch = batch?;
+            // Resolve unknown getdents types as ordered sibling batches, never
+            // dispatch a separate async request from the row conversion loop.
+            let unknown = batch
+                .entries
+                .iter()
+                .filter(|entry| entry.kind == EntryKind::Unknown)
+                .map(|entry| {
+                    entry.resolve_uri(uri).map_err(|e| VfsError::InvalidInput(e.to_string()))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut types = Vec::with_capacity(unknown.len());
+            for group in unknown.chunks(1024) {
+                let stats = hics_fm_vfs::stat_batch(
+                    Arc::new(LocalBackend),
+                    group.to_vec(),
+                    hics_fm_vfs::Follow::NoFollow,
+                    StatSync::Refresh,
+                    context.child(),
+                    std::num::NonZeroUsize::new(8).unwrap_or(std::num::NonZeroUsize::MIN),
+                )
+                .await?;
+                types.extend(stats.into_iter().map(|stat| stat.kind));
+            }
+            let mut types = types.into_iter();
             for entry in batch.entries {
                 let child =
                     entry.resolve_uri(uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
@@ -27,15 +51,9 @@ pub(super) async fn list_tree_children(
                     return Err(VfsError::InvalidInput("tree listing budget exceeded".into()));
                 }
                 let kind = if entry.kind == EntryKind::Unknown {
-                    LocalBackend
-                        .stat(
-                            &child,
-                            hics_fm_vfs::Follow::NoFollow,
-                            StatSync::Refresh,
-                            context.child(),
-                        )
-                        .await?
-                        .kind
+                    types
+                        .next()
+                        .ok_or_else(|| VfsError::Worker("incomplete tree metadata".into()))?
                 } else {
                     entry.kind
                 };

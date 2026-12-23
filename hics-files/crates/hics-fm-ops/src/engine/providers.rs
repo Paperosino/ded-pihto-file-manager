@@ -29,6 +29,7 @@ impl OperationEngine {
             return Err(OperationError::RecoveryRequired);
         }
         Ok(Self(Arc::new(Inner {
+            spawner: Arc::new(hics_fm_vfs::spawner::TrackedSpawner::default()),
             backend,
             sources,
             stream_destination,
@@ -75,6 +76,7 @@ impl OperationEngine {
         }
         let paused = journal.unresolved().next().is_some();
         Ok(Self(Arc::new(Inner {
+            spawner: Arc::new(hics_fm_vfs::spawner::TrackedSpawner::default()),
             backend,
             sources,
             stream_destination,
