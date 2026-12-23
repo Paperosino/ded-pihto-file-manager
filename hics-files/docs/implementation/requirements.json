@@ -12194,7 +12194,7 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "MIME magic is read only when the extension is unknown or generic; the background metadata worker computes the decision while listing. Rows pass the cached value to delegates; the properties probe uses the same inspection.",
+        "crates/hics-fm-qt/src/row.rs — detect_entry при перечислении не открывает файл с известным типом по имени. Явное определение и получатель DnD дополнительно разрешают равные веса по сигнатуре.",
         "PropertiesModel.detect_type runs row::sniff_entry on a blocking worker with pinned identity and 5 s context; PropertiesDialog has the Detect type button and typeDetectionError label. Name-only inspection remains unchanged.",
         "FolderModel.probeDropMime resolves the first dropped extensionless URI on a blocking worker via row::sniff_entry and exposes dropMime; FileView shows the receiver type label. The listing/Detect type paths are unchanged."
       ],
@@ -12205,7 +12205,9 @@
         "docs/implementation/audits/ACCEPTANCE_REVIEW_B4A811B.md",
         "HICS_FM_SMOKE_DETECT_TYPE=1: extensionless hdr PNG; initial name type differs; real button click in PropertiesDialog; fileType \"Изображение PNG\" and image icon match the listing row; frame /var/tmp/dpfm/detect-type-015059/detect.png.detect-type.png. Visual checks at 640 and qps-ploc passed with wrapped button; pseudo-localized frame /var/tmp/dpfm/detect-qps3-narrow-015710/qps.png.",
         "Real external Gtk drop of extensionless PNG: receiver dropMime=image/png, copy verified; artifact /var/tmp/dpfm/hostdnd-mime2-092419.",
-        "scripts/test-interprogram.py checks the host Gtk drop MIME, native product->Gtk DnD and native clipboard peer."
+        "scripts/test-interprogram.py checks the host Gtk drop MIME, native product->Gtk DnD and native clipboard peer.",
+        "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
+        "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing"
       ]
     },
     {
@@ -12225,9 +12227,12 @@
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "rust:hics-fm-core:mime::resolve_tests::magic_searches_each_offset_and_requires_one_alternative_at_each_level",
         "rust:hics-fm-core:mime::resolve_tests::literal_names_override_suffixes_and_respect_case_flags",
-        "gui:MIME"
+        "gui:MIME",
+        "docs/implementation/sessions/20261223T092344Z-mime.json",
+        "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
+        "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing"
       ],
-      "remaining": "Осталось 78 расхождений из 823 в combined-проверке shared-mime-info 2.5.1. Разделить различия ТЗ и ошибки реализации."
+      "remaining": "49 расхождений из 823 в combined shared-mime-info 2.5.1. Девять пустых образцов конфликтуют с META-108. Остальные требуют сверки весов, magic и ELF."
     },
     {
       "id": "REQ-META-103",

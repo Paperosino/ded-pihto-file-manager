@@ -2,7 +2,7 @@
  "id": "REQ-META-101",
  "version": 1,
  "spec": "| REQ-META-101 | Magic MUST применяться только lazy: файлы без расширения, «Определить тип» в свойствах, drag&drop-получатель. | MUST | тест: листинг 10 000 файлов не открывает ни одного файла (`strace` без `openat`) |",
- "build": "working tree b31e3fc + lazy dropMime receiver; hics-fm-app rebuilt; host DnD artifact /var/tmp/dpfm/hostdnd-mime2-092419",
+ "build": "c4e7ba4b70acc8c1430affea6d1d1f0cdcc6d2db",
  "review": "Re-audit of the lazy magic contract. The listing still performs no content open, Detect type uses the worker, and the DnD receiver now resolves the first extensionless dropped file off the GUI thread through row::sniff_entry and exposes dropMime. A real external Gtk drop of an extensionless PNG produced dropMime=image/png and the copied file.",
  "criteria": [
   {
@@ -56,6 +56,18 @@
    "probes": [
     "script:interprogram"
    ]
+  },
+  {
+   "condition": "Разрешение равного веса расширений без чтения содержимого именованных файлов при перечислении",
+   "expected": "Сигнатура выбирает только одного из равноправных кандидатов, посторонняя не меняет тип",
+   "observed": "Проверены 15 образцов, регистр .C/.c и .PnG, фикстура document.pub через рабочую функцию Qt. На внешнем наборе исправлены 29 расхождений.",
+   "route": "MimeCache → detect_entry → явный sniff_entry из свойств или при получении DnD",
+   "check": "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
+   "probes": [
+    "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
+    "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing"
+   ],
+   "verdict": "PASS"
   }
  ]
 }

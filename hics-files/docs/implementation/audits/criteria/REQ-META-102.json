@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-META-102",
   "spec": "| REQ-META-102 | Порядок «glob → magic → sub-class-of» MUST соответствовать §12.2 и MUST быть покрыт golden-тестами на эталонном наборе. | MUST | тест на 500 файлов из `shared-mime-info` test suite |",
-  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
+  "build": "c4e7ba4b70acc8c1430affea6d1d1f0cdcc6d2db",
   "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
   "criteria": [
     {
@@ -19,9 +19,22 @@
       ]
     },
     {
-      "condition": "Осталось 78 расхождений из 823 в combined-проверке shared-mime-info 2.5.1. Разделить различия ТЗ и ошибки реализации.",
-      "verdict": "FAIL",
-      "reason": "Осталось 78 расхождений из 823 в combined-проверке shared-mime-info 2.5.1. Разделить различия ТЗ и ошибки реализации."
+      "condition": "Полное совпадение combined на 823 образцах",
+      "reason": "49 расхождений из 823 в combined shared-mime-info 2.5.1. Девять пустых образцов конфликтуют с META-108. Остальные требуют сверки весов, magic и ELF.",
+      "verdict": "FAIL"
+    },
+    {
+      "condition": "Разрешение равного веса расширений без чтения содержимого именованных файлов при перечислении",
+      "expected": "Сигнатура выбирает только одного из равноправных кандидатов, посторонняя не меняет тип",
+      "observed": "Проверены 15 образцов, регистр .C/.c и .PnG, фикстура document.pub через рабочую функцию Qt. На внешнем наборе исправлены 29 расхождений.",
+      "route": "MimeCache → detect_entry → явный sniff_entry из свойств или при получении DnD",
+      "check": "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
+      "probes": [
+        "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
+        "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing"
+      ],
+      "verdict": "PASS"
     }
-  ]
+  ],
+  "criteria_change": "Отдельно зафиксированы уточнения равного веса и актуальный остаток того же корпуса."
 }

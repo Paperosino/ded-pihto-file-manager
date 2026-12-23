@@ -1,0 +1,322 @@
+{
+  "base": "bb703bde",
+  "build": "0f687fdbf11d4af4f83131cf009a6321dd72957d",
+  "total": 823,
+  "passed": 774,
+  "fixed_expected_then_previous": {
+    "zeb.3ds": [
+      "image/x-3ds",
+      "application/x-nintendo-3ds-rom"
+    ],
+    "subtitle.smi": [
+      "application/x-sami",
+      "application/smil+xml"
+    ],
+    "subtitle-mpsub.sub": [
+      "text/x-mpsub",
+      "text/x-microdvd"
+    ],
+    "subtitle-subviewer.sub": [
+      "text/x-subviewer",
+      "text/x-microdvd"
+    ],
+    "live-streaming.m3u": [
+      "application/vnd.apple.mpegurl",
+      "audio/x-mpegurl"
+    ],
+    "all_w.m3u8": [
+      "application/vnd.apple.mpegurl",
+      "audio/x-mpegurl"
+    ],
+    "helloworld.vb": [
+      "text/x-vb",
+      "application/x-virtual-boy-rom"
+    ],
+    "test.dot": [
+      "text/vnd.graphviz",
+      "application/msword-template"
+    ],
+    "test-vpn.pcf": [
+      "application/x-cisco-vpn-settings",
+      "application/x-font-pcf"
+    ],
+    "mysum.m": [
+      "text/x-matlab",
+      "text/x-objcsrc"
+    ],
+    "isdir.m": [
+      "text/x-matlab",
+      "text/x-objcsrc"
+    ],
+    "test.mo": [
+      "text/x-modelica",
+      "application/x-gettext-translation"
+    ],
+    "gtk-builder.ui": [
+      "application/x-gtk-builder",
+      "application/x-designer"
+    ],
+    "settopbox.ts": [
+      "video/mp2t",
+      "text/vnd.trolltech.linguist"
+    ],
+    "test.ts": [
+      "video/mp2t",
+      "text/vnd.trolltech.linguist"
+    ],
+    "spectrum-tape-hello.tap": [
+      "application/x-spectrum-tap",
+      "application/x-commodore-tape"
+    ],
+    "gamecube.rvz": [
+      "application/x-gamecube-rom",
+      "application/x-wii-rom"
+    ],
+    "gamecube.wia": [
+      "application/x-gamecube-rom",
+      "application/x-wii-rom"
+    ],
+    "test.pot": [
+      "text/x-gettext-translation-template",
+      "application/vnd.ms-powerpoint"
+    ],
+    "empty.pdb": [
+      "application/x-ms-pdb",
+      "chemical/x-pdb"
+    ],
+    "systemd.service": [
+      "text/x-systemd-unit",
+      "text/x-dbus-service"
+    ],
+    "test.obj": [
+      "model/obj",
+      "application/x-coff"
+    ],
+    "disk.vhd": [
+      "application/x-vhd-disk",
+      "text/x-vhdl"
+    ],
+    "devicetree1.dts": [
+      "text/x-devicetree-source",
+      "audio/vnd.dts"
+    ],
+    "devicetree2.dts": [
+      "text/x-devicetree-source",
+      "audio/vnd.dts"
+    ],
+    "id_ecdsa.pub": [
+      "text/x-ssh-public-key",
+      "application/vnd.ms-publisher"
+    ],
+    "id_ed25519.pub": [
+      "text/x-ssh-public-key",
+      "application/vnd.ms-publisher"
+    ],
+    "id_rsa.pub": [
+      "text/x-ssh-public-key",
+      "application/vnd.ms-publisher"
+    ],
+    "pcb-gerber.gbr": [
+      "application/vnd.gerber",
+      "image/x-gimp-gbr"
+    ]
+  },
+  "remaining_expected_then_actual": {
+    "dcraw_sample.sti": [
+      "image/x-sinar-sti",
+      "application/vnd.sun.xml.impress.template"
+    ],
+    "so3.smf": [
+      "application/x-starmath",
+      "application/vnd.stardivision.math"
+    ],
+    "so3.sdw": [
+      "application/x-starwriter",
+      "application/vnd.stardivision.writer"
+    ],
+    "so3.sdc": [
+      "application/x-starcalc",
+      "application/vnd.stardivision.calc"
+    ],
+    "so3.sdd": [
+      "application/x-starimpress",
+      "application/vnd.stardivision.impress"
+    ],
+    "so3.sds": [
+      "application/x-starchart",
+      "application/vnd.stardivision.chart"
+    ],
+    "so4.sdw": [
+      "application/x-starwriter",
+      "application/vnd.stardivision.writer"
+    ],
+    "so4.sgl": [
+      "application/x-starwriter-global",
+      "application/vnd.stardivision.writer-global"
+    ],
+    "so4.sdc": [
+      "application/x-starcalc",
+      "application/vnd.stardivision.calc"
+    ],
+    "so4.sdd": [
+      "application/x-starimpress",
+      "application/vnd.stardivision.impress"
+    ],
+    "so4.sds": [
+      "application/x-starchart",
+      "application/vnd.stardivision.chart"
+    ],
+    "so4.smf": [
+      "application/x-starmath",
+      "application/vnd.stardivision.math"
+    ],
+    "so4.smd": [
+      "application/x-starmail",
+      "application/x-genesis-rom-smd"
+    ],
+    "so5.sdp": [
+      "application/vnd.stardivision.impress-packed",
+      "application/sdp"
+    ],
+    "blank.lrf": [
+      "application/x-sony-bbeb",
+      "video/mp4"
+    ],
+    "aportis.pdb": [
+      "application/x-aportisdoc",
+      "chemical/x-pdb"
+    ],
+    "sqlite3.kexi": [
+      "application/x-kexiproject-sqlite3",
+      "application/x-kexiproject-sqlite2"
+    ],
+    "calc.sct": [
+      "text/scriptlet",
+      "image/x-sct"
+    ],
+    "UserAccount.ts": [
+      "application/typescript",
+      "text/vnd.trolltech.linguist"
+    ],
+    "simple-troff.mm": [
+      "text/x-troff-mm",
+      "text/x-objc++src"
+    ],
+    "test_apple_systemprofiler.spx": [
+      "application/x-apple-systemprofiler+xml",
+      "audio/x-speex+ogg"
+    ],
+    "shared-mime-info-doc-2.4-r1.apk": [
+      "application/x-alpine-package-keeper-package",
+      "application/vnd.android.package-archive"
+    ],
+    "test-audio.dsp": [
+      "audio/x-dsp",
+      "text/x-ms-visualstudio.project"
+    ],
+    "disk.img": [
+      "application/vnd.efi.img",
+      "application/x-zerosize"
+    ],
+    "disk.raw-disk-image": [
+      "application/vnd.efi.img",
+      "application/x-zerosize"
+    ],
+    "Leafpad-0.8.17-x86_64.AppImage": [
+      "application/x-iso9660-appimage",
+      "application/x-executable"
+    ],
+    "Leafpad-0.8.18.1.glibc2.4-x86_64.AppImage": [
+      "application/vnd.appimage",
+      "application/x-executable"
+    ],
+    "commodore-cartridge-c64-header.crt": [
+      "application/x-commodore-crt",
+      "application/pkix-cert"
+    ],
+    "spectrum-ditaktik-disk-header.d80": [
+      "application/x-spectrum-d80",
+      "application/x-commodore-d80-disk"
+    ],
+    "sega-binfmt-4-ssf.md": [
+      "application/x-genesis-rom",
+      "text/markdown"
+    ],
+    "sega-binfmt-8-segacd.iso": [
+      "application/x-sega-cd-rom",
+      "application/vnd.efi.iso"
+    ],
+    "wii.wad": [
+      "application/x-wii-wad",
+      "application/x-doom-wad"
+    ],
+    "helloworld.p8": [
+      "application/x-pico8-source",
+      "application/pkcs8"
+    ],
+    "test.p12": [
+      "application/pkcs12",
+      "application/x-pkcs12"
+    ],
+    "core": [
+      "application/x-core",
+      "application/x-zerosize"
+    ],
+    "ls": [
+      "application/x-executable",
+      "application/x-pie-executable"
+    ],
+    "appimage-demo-qt5-latest-x86_64.AppImage": [
+      "application/vnd.appimage",
+      "application/x-executable"
+    ],
+    "COPYING-encrypted.asc": [
+      "application/pgp-encrypted",
+      "text/plain"
+    ],
+    "COPYING.asc": [
+      "application/pgp-signature",
+      "text/plain"
+    ],
+    "test-public-key.asc": [
+      "application/pgp-keys",
+      "text/plain"
+    ],
+    "test-secret-key.asc": [
+      "application/pgp-keys",
+      "text/plain"
+    ],
+    "test-secret.key": [
+      "application/pgp-keys",
+      "application/vnd.apple.keynote"
+    ],
+    "cplusplusfile.C": [
+      "text/x-c++src",
+      "application/x-zerosize"
+    ],
+    "cfile.c": [
+      "text/x-csrc",
+      "application/x-zerosize"
+    ],
+    "common-lisp.asd": [
+      "text/x-common-lisp",
+      "application/x-zerosize"
+    ],
+    "common-lisp.fasl": [
+      "text/x-common-lisp",
+      "application/x-zerosize"
+    ],
+    "common-lisp.lisp": [
+      "text/x-common-lisp",
+      "application/x-zerosize"
+    ],
+    "common-lisp.ros": [
+      "text/x-common-lisp",
+      "application/x-zerosize"
+    ],
+    "data.mdb": [
+      "application/x-lmdb",
+      "application/vnd.ms-access"
+    ]
+  }
+}
