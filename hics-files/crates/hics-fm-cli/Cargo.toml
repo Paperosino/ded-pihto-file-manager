@@ -41,5 +41,6 @@ archive-rar = ["hics-fm-backend-archive/archive-rar"]
 gvfs = ["dep:hics-fm-backend-gvfs"]
 
 [dependencies.hics-fm-backend-gvfs]
+version = "0.1"
 path = "../hics-fm-backend-gvfs"
 optional = true
