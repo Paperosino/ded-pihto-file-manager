@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-PERF-012",
+  "spec": "| REQ-PERF-012 | Ленивый `statx` MUST применяться для каталогов > 5 000 записей. | MUST |",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "criteria": [
+    {
+      "condition": "Потоковый обход VFS обходится без обязательного stat для известного типа",
+      "route": "Синтетический каталог больше порога",
+      "expected": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
+      "observed": "Потоковый тест пяти миллионов записей проходит с базовыми опциями backend",
+      "check": "script:listing-nightly",
+      "probes": [
+        "script:listing-nightly"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ленивый statx в модели больших каталогов",
+      "verdict": "NOT RUN",
+      "reason": "crates/hics-fm-qt/src/model/collection.rs запрашивает stat_all и persistent_identity даже выше порога. Нужна догрузка по видимой области с сохранением идентичности."
+    }
+  ]
+}

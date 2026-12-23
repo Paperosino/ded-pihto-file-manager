@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-082",
   "spec": "| REQ-THM-082 | Смена выделения MUST отменять незавершённое извлечение метаданных. | MUST | Тест с задержкой в парсере. |",
-  "build": "599ebbb16a042b701d00b2cb4ea0245664a69d00",
-  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Повторный запуск исходных условий после обновления имён тестов и исправления импортов модуля версии 1.0.",
   "criteria": [
     {
       "condition": "Отмена работы инспектора",
@@ -12,11 +12,11 @@
       "verdict": "PASS",
       "probes": [
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::inspector::tests::interrupted",
+        "rust:hics-fm-qt:preview::inspector::tests::cancellation_prevents_a_second_read",
         "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
       ],
       "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
-      "check": "gui:GALLERY + rust:hics-fm-qt:preview::inspector::tests::interrupted + rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::inspector::tests::cancellation_prevents_a_second_read + rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
     }
   ]
 }

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-080",
   "spec": "| REQ-THM-080 | Извлечение метаданных MUST читать не более 256 КиБ с начала файла (кроме PDF, где используется открытие документа). | MUST | Тест с `strace`/счётчиком прочитанных байт. |",
-  "build": "599ebbb16a042b701d00b2cb4ea0245664a69d00",
-  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Повторный запуск исходных условий после обновления имён тестов и исправления импортов модуля версии 1.0.",
   "criteria": [
     {
       "condition": "Бюджет чтения инспектора",
@@ -12,10 +12,10 @@
       "verdict": "PASS",
       "probes": [
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::inspector::tests::bounded"
+        "rust:hics-fm-qt:preview::inspector::tests::metadata_reader_stops_at_the_byte_limit_even_on_short_reads"
       ],
       "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
-      "check": "gui:GALLERY + rust:hics-fm-qt:preview::inspector::tests::bounded"
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::inspector::tests::metadata_reader_stops_at_the_byte_limit_even_on_short_reads"
     }
   ]
 }

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VIEW-112",
   "spec": "| REQ-VIEW-112 | Инспектор агрегирует множественное выделение (количество, суммарный размер, типы, диапазон дат) | MUST | Finder, §3.3 | выделить 12 файлов разных типов |",
-  "build": "599ebbb16a042b701d00b2cb4ea0245664a69d00",
-  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Повторный запуск исходных условий после обновления имён тестов и исправления импортов модуля версии 1.0.",
   "criteria": [
     {
       "condition": "Сводка нескольких объектов",
@@ -12,10 +12,10 @@
       "verdict": "PASS",
       "probes": [
         "gui:GALLERY",
-        "rust:hics-fm-qt:properties_registry::tests::roundtrip"
+        "rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes"
       ],
       "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
-      "check": "gui:GALLERY + rust:hics-fm-qt:properties_registry::tests::roundtrip"
+      "check": "gui:GALLERY + rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes"
     }
   ]
 }

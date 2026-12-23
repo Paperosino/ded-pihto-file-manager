@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-082",
+  "spec": "| REQ-ENG-082 | `anchors` и `Layout.*` MUST NOT смешиваться в одном контейнере. | MUST NOT | предупреждения Qt и непредсказуемая раскладка | `qmllint` |",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "criteria": [
+    {
+      "condition": "Нет конкурирующих anchors и Layout на одном элементе",
+      "route": "Раскладка компонентов Qt и диалог копирования",
+      "expected": "`anchors` и `Layout.*` MUST NOT смешиваться в одном контейнере.",
+      "observed": "Разбор объектов Qt не обнаружил смешения, контрольное смешение отвергнуто",
+      "check": "script:presentation",
+      "probes": [
+        "script:presentation",
+        "gui:COPY"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

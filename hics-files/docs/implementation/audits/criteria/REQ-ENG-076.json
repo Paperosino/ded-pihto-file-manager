@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-076",
+  "spec": "| REQ-ENG-076 | Делегаты и любые компоненты, использующие `model`/`required property`, MUST объявлять `required property` вместо обращения к контексту. | MUST | контекстные lookup ломаются в `ListView` с `reuseItems` | `qmllint` (unqualified access) |",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "criteria": [
+    {
+      "condition": "Данные модели переданы явно через required",
+      "route": "Делегаты QML и смена представления",
+      "expected": "Делегаты и любые компоненты, использующие `model`/`required property`, MUST объявлять `required property` вместо обращения к контексту.",
+      "observed": "Разбор дерева Qt проверяет входы делегатов, неявное чтение индекса отклонено",
+      "check": "script:presentation",
+      "probes": [
+        "script:presentation",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

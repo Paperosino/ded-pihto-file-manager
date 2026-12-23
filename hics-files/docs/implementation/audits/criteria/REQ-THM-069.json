@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-069",
   "spec": "| REQ-THM-069 | Пул буферов MUST переиспользовать не менее 32 буферов по 64 КиБ. | SHOULD | Счётчик аллокаций в профиле. |",
-  "build": "57f44fc2b6107cde1f80040ea7b90a90478ea14c",
-  "review": "Самопроверка §32. Изолированное окно Qt с событиями ввода. События Qt, тестовые приложения и изолированные профили.",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Повторный запуск исходных условий после обновления имён тестов и исправления импортов модуля версии 1.0.",
   "criteria": [
     {
       "condition": "Переиспользование промежуточной памяти",
@@ -12,10 +12,10 @@
       "verdict": "PASS",
       "probes": [
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::transport::tests::reuse"
+        "rust:hics-fm-qt:preview::transport::tests::repeated_requests_reuse_the_same_buffer_pool"
       ],
       "route": "Окно Qt → галерея или быстрый просмотр → состояние модели и проверка результата",
-      "check": "gui:GALLERY + rust:hics-fm-qt:preview::transport::tests::reuse"
+      "check": "gui:GALLERY + rust:hics-fm-qt:preview::transport::tests::repeated_requests_reuse_the_same_buffer_pool"
     }
   ]
 }

@@ -2,15 +2,15 @@
   "version": 1,
   "id": "REQ-ENG-069",
   "spec": "| REQ-ENG-069 | Все QML-типы MUST быть зарегистрированы в `qml/Hics/Files/qmldir` и импортироваться как `import Hics.Files 1.0`. | MUST | единая точка версии модуля ([04](04-architecture.md) §5.2) | `qmllint --import qml` |",
-  "build": "e5569b41584a4d92736a860f1ee646cdc6e7cd35 (integrated qml-registry-03; independent audit pass /var/tmp/dpfm/eng069-audit-e5569b4.txt; team verify /var/tmp/dpfm/evidence-mqdkl2be)",
-  "review": "Independent audit audit-qml-registry-03 pass for REQ-ENG-069; 47 files registered, 47 exact imports, qml_contracts pass, qa 8 PASS. Residual: static oracle, no qmllint/run, alias accepted by oracle, tooling QML excluded, qmldir has no module directive.",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Повторный запуск исходных условий после обновления имён тестов и исправления импортов модуля версии 1.0.",
   "criteria": [
     {
       "condition": "Все компоненты модуля Hics.Files зарегистрированы в реестре и импортируют Hics.Files 1.0",
-      "expected": "47 файлов ↔ 47 объявлений, версия 1.0, 47 точных импортов, qml_contracts pass, negative controls",
+      "expected": "59 файлов ↔ 59 объявлений, версия 1.0, 59 точных импортов, qml_contracts pass, negative controls",
       "route": "Hics.Files module registry files; scripts/qml_contracts.py; registry acceptance probe",
       "check": "python3 -B registry acceptance probe; TEAM verify e5569b4",
-      "observed": "PASS: registry probe 8 PASS 0 FAIL/GAP; 47/47 registered; 47 exact imports; root HicsFileManager registered; contracts pass",
+      "observed": "PASS: registry probe 8 PASS 0 FAIL/GAP; 59/59 registered; 59 exact imports; root HicsFileManager registered; contracts pass",
       "verdict": "PASS",
       "probes": [
         "script:qml-registry"

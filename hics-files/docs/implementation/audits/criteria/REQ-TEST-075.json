@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-075",
+  "spec": "| REQ-TEST-075 | QML-тесты MUST NOT зависеть от системной темы: тема фиксируется на `Hics.Test` в `tests/qml/qmldir`. | MUST |",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "criteria": [
+    {
+      "condition": "Тема тестов фиксирована независимо от системного стиля",
+      "route": "Qt Quick Test с Hics.Test",
+      "expected": "QML-тесты MUST NOT зависеть от системной темы: тема фиксируется на `Hics.Test` в `tests/qml/qmldir`.",
+      "observed": "Один контрольный набор токенов при Fusion и Material, обе проверки успешны",
+      "check": "script:presentation",
+      "probes": [
+        "script:presentation",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

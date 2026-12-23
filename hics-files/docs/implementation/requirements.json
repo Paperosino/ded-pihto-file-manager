@@ -4307,9 +4307,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 542,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-045.json",
+        "script:presentation",
+        "docs/implementation/acceptance/REQ-ENG-045.json"
+      ]
     },
     {
       "id": "REQ-ENG-046",
@@ -4588,7 +4595,9 @@
       "status": "met",
       "implementation_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-069.json",
-        "qml/Hics/Files/qmldir; qml/Hics/Files/*.qml; scripts/qml_contracts.py; qa/qml-registry/acceptance.py"
+        "qml/Hics/Files/qmldir; qml/Hics/Files/*.qml; scripts/qml_contracts.py; qa/qml-registry/acceptance.py",
+        "qml/Hics/Files/ArrowRepeat.qml",
+        "qml/Hics/Files/ViewportImage.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-069.json",
@@ -4670,9 +4679,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 737,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/FileView.qml",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-076.json",
+        "script:presentation",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-ENG-076.json"
+      ]
     },
     {
       "id": "REQ-ENG-077",
@@ -4714,9 +4731,19 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 741,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/PlacesSidebar.qml",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-080.json",
+        "script:presentation",
+        "gui:PLACES",
+        "gui:PROPERTIES",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-ENG-080.json"
+      ]
     },
     {
       "id": "REQ-ENG-081",
@@ -4732,9 +4759,17 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 743,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/CopyDialog.qml",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-082.json",
+        "script:presentation",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-ENG-082.json"
+      ]
     },
     {
       "id": "REQ-ENG-083",
@@ -4895,9 +4930,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 835,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/build.rs",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-096.json",
+        "script:presentation",
+        "docs/implementation/acceptance/REQ-ENG-096.json"
+      ]
     },
     {
       "id": "REQ-ENG-097",
@@ -6578,9 +6620,17 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 430,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/DurationText.qml",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-I18N-009.json",
+        "script:presentation",
+        "gui:COPY",
+        "docs/implementation/acceptance/REQ-I18N-009.json"
+      ]
     },
     {
       "id": "REQ-I18N-010",
@@ -10059,9 +10109,17 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 623,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "i18n/hics-files_ru.ts",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-071.json",
+        "script:presentation",
+        "gui:PROPERTIES",
+        "docs/implementation/acceptance/REQ-KBD-071.json"
+      ]
     },
     {
       "id": "REQ-KBD-072",
@@ -11674,7 +11732,7 @@
         "crates/hics-fm-backend-local/examples/volume_check.rs",
         "crates/hics-fm-backend-local/tests/listing.rs",
         "script:volume-table",
-        "rust:hics-fm-backend-local:listing_volume::tests::filesystems",
+        "rust:hics-fm-backend-local:listing_volume::tests::filesystem_magic_resolves_known_types_and_rejects_unknown_values",
         "rust:hics-fm-backend-local:listing_volume::tests::concurrent_budget"
       ]
     },
@@ -13155,7 +13213,7 @@
         "crates/hics-fm-qt/cpp/smoke_gallery.inc",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:properties_registry::tests::roundtrip"
+        "rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes"
       ]
     },
     {
@@ -16964,9 +17022,15 @@
       "source": "docs/spec/19-performance.md",
       "line": 377,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/lib.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-012.json",
+        "script:listing-nightly"
+      ],
+      "remaining": "crates/hics-fm-qt/src/model/collection.rs запрашивает stat_all и persistent_identity даже выше порога. Нужна догрузка по видимой области с сохранением идентичности."
     },
     {
       "id": "REQ-PERF-013",
@@ -23929,7 +23993,7 @@
         "gui:HANDLERS",
         "gui:HANDLER_FALLBACK",
         "gui:RECENT",
-        "rust:hics-fm-search:recent::record::tests::roundtrip"
+        "rust:hics-fm-search:recent::record::tests::merge_keeps_history_private_and_refuses_a_replaced_file"
       ]
     },
     {
@@ -24974,9 +25038,17 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 891,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "tests/qml/qmldir",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-075.json",
+        "script:presentation",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-TEST-075.json"
+      ]
     },
     {
       "id": "REQ-TEST-076",
@@ -27223,7 +27295,7 @@
         "scripts/test-media-preview.py",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::transport::tests::reuse"
+        "rust:hics-fm-qt:preview::transport::tests::repeated_requests_reuse_the_same_buffer_pool"
       ]
     },
     {
@@ -27443,7 +27515,7 @@
         "crates/hics-fm-qt/cpp/smoke_gallery.inc",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::inspector::tests::bounded"
+        "rust:hics-fm-qt:preview::inspector::tests::metadata_reader_stops_at_the_byte_limit_even_on_short_reads"
       ]
     },
     {
@@ -27491,7 +27563,7 @@
         "crates/hics-fm-qt/cpp/smoke_gallery.inc",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:preview::inspector::tests::interrupted",
+        "rust:hics-fm-qt:preview::inspector::tests::cancellation_prevents_a_second_read",
         "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish"
       ]
     },
@@ -28719,9 +28791,18 @@
       "source": "docs/spec/00-vision.md",
       "line": 199,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "tooling/qml-members-v1.json",
+        "scripts/presentation_contracts.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-021.json",
+        "script:presentation",
+        "script:qml-registry",
+        "gui:VIEWS",
+        "docs/implementation/acceptance/REQ-UX-021.json"
+      ]
     },
     {
       "id": "REQ-UX-022",
@@ -29414,7 +29495,7 @@
         "crates/hics-fm-backend-local/examples/volume_check.rs",
         "crates/hics-fm-backend-local/tests/listing.rs",
         "script:volume-table",
-        "rust:hics-fm-backend-local:listing_volume::tests::filesystems"
+        "rust:hics-fm-backend-local:listing_volume::tests::filesystem_magic_resolves_known_types_and_rejects_unknown_values"
       ]
     },
     {
@@ -29707,7 +29788,7 @@
         "crates/hics-fm-qt/cpp/application.cpp",
         "script:cache-walk",
         "rust:hics-fm-vfs:view_cache::tests::aliases_and_generation",
-        "rust:hics-fm-vfs:view_cache::tests::categories"
+        "rust:hics-fm-vfs:view_cache::tests::cache_lifetimes_follow_volume_class_and_overrides"
       ]
     },
     {
@@ -29734,7 +29815,7 @@
         "crates/hics-fm-backend-local/examples/cache_walk.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
         "script:cache-walk",
-        "rust:hics-fm-vfs:view_cache::tests::categories"
+        "rust:hics-fm-vfs:view_cache::tests::cache_lifetimes_follow_volume_class_and_overrides"
       ]
     },
     {
@@ -30381,9 +30462,15 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2098,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/check-listing-nightly.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-095.json",
+        "script:listing-nightly",
+        "docs/implementation/acceptance/REQ-VFS-095.json"
+      ]
     },
     {
       "id": "REQ-VFS-096",
@@ -31791,7 +31878,7 @@
         "crates/hics-fm-qt/cpp/smoke_gallery.inc",
         "crates/hics-fm-qt/cpp/application.cpp",
         "gui:GALLERY",
-        "rust:hics-fm-qt:properties_registry::tests::roundtrip"
+        "rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes"
       ]
     },
     {

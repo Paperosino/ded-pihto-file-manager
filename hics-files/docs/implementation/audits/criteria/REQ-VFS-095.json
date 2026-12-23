@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-095",
+  "spec": "| REQ-VFS-095 | Тест «5 млн записей» MUST быть в nightly-CI, не в pre-commit. | SHOULD | CI-конфиг |",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "criteria": [
+    {
+      "condition": "Пять миллионов записей проверяются nightly вне pre-commit",
+      "route": "Планировщик files-quality и тест потокового чтения",
+      "expected": "Тест «5 млн записей» MUST быть в nightly-CI, не в pre-commit.",
+      "observed": "Локальный запуск обработал 5000000 синтетических записей в пределах 8192 КиБ роста RSS, проверено место запуска",
+      "check": "script:listing-nightly",
+      "probes": [
+        "script:listing-nightly"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

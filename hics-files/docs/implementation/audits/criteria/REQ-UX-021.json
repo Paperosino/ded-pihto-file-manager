@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-UX-021",
+  "spec": "| REQ-UX-021 | Публичный API QML-модуля MUST быть версионирован по SemVer и MUST NOT ломаться в минорных релизах. | MUST |",
+  "build": "b3f271a232655be7bdc55a159b8690e0f3c03f38",
+  "review": "Самопроверка §32. Локальные пробы и контроль исходников. Запуск на удалённом CI не заявлен.",
+  "criteria": [
+    {
+      "condition": "Совместимость публичного API внутри версии 1",
+      "route": "Регистрация модуля и сравнение членов API",
+      "expected": "Публичный API QML-модуля MUST быть версионирован по SemVer и MUST NOT ломаться в минорных релизах.",
+      "observed": "База SemVer 1.0.0 сохраняет типы, члены и сигнатуры, негативная проба несовместимого изменения отвергнута",
+      "check": "script:presentation",
+      "probes": [
+        "script:presentation",
+        "script:qml-registry",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}
