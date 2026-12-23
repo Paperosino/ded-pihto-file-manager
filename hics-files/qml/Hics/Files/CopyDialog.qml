@@ -6,6 +6,7 @@ import Hics.Files 1.0
 import Hics.Native
 Dialog {
     id: dialog
+    readonly property DurationText etaText: DurationText {}
     objectName: "copyDialog"
     readonly property string accessibleName: title
     title: report.hardlinks ? qsTr("Hard links") : movePending ? qsTr("Move") : linkMode ? qsTr("Link") : qsTr("Copy to folder")
@@ -27,7 +28,7 @@ Dialog {
         const part = report.phase === 2 && size > 0 ? Math.min(1, Number(report.currentBytes || 0) / size) : 0
         return Math.min(1, (Number(report.processed || 0) + part) / total)
     }
-    property alias reportJob: job
+    readonly property CopyJob reportJob: job
     signal reportRequested()
     signal directoryChanged(string directory)
     signal entriesPublished(string directory, string sources)
@@ -550,8 +551,7 @@ Dialog {
                 objectName: "copyBatchEta"
                 Layout.fillWidth: true
                 visible: job.busy && !dialog.cancelling && !job.pauseRequested && dialog.report.phase === 2 && dialog.report.batchEtaSeconds > 0
-                //: %1 is the estimated remaining time for all selected entries in seconds.
-                text: qsTr("All items: about %1 s left").arg(Format.number(dialog.report.batchEtaSeconds || 0))
+                text: etaText.remaining(dialog.report.batchEtaSeconds || 0)
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
             }

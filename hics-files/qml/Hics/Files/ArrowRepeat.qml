@@ -1,4 +1,5 @@
 import QtQuick
+import Hics.Files 1.0
 
 // One gate per focus scope. No timer or accumulated movement after release.
 QtObject {

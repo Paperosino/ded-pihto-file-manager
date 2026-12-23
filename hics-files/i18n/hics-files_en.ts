@@ -365,11 +365,6 @@
             <source>Creating symbolic links…</source>
             <translation>Creating symbolic links…</translation>
         </message>
-        <message>
-            <source>All items: about %1 s left</source>
-            <extracomment>%1 is the estimated remaining time for all selected entries in seconds.</extracomment>
-            <translation>All items: about %1 s left</translation>
-        </message>
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
             <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
@@ -7561,6 +7556,28 @@ Details: %2</translation>
         <message>
             <source>Apply</source>
             <translation>Apply</translation>
+        </message>
+    </context>
+    <context>
+        <name>DurationText</name>
+        <message numerus="yes">
+            <source>All items: about %Ln second(s) left</source>
+            <extracomment>%Ln is an integer count of seconds for the whole batch.</extracomment>
+            <translation>
+                <numerusform>All items: about %Ln second left</numerusform>
+                <numerusform>All items: about %Ln seconds left</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>All items: about %1 s left</source>
+            <extracomment>%1 is a large integer count of seconds, outside the numerus range.</extracomment>
+            <translation>All items: about %1 s left</translation>
+        </message>
+        <message>
+            <source>All items: about %1 seconds left</source>
+            <comment>other</comment>
+            <extracomment>Fractional duration, CLDR other. %1 is a localized decimal number.</extracomment>
+            <translation>All items: about %1 seconds left</translation>
         </message>
     </context>
 </TS>

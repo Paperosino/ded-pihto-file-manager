@@ -1,0 +1,2 @@
+module Hics.Test
+singleton Theme 1.0 Theme.qml

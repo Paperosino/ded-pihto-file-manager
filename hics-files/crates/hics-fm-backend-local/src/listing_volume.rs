@@ -74,7 +74,7 @@ impl Drop for Permit {
 mod tests {
     use super::*;
     #[test]
-    fn filesystems() -> io::Result<()> {
+    fn filesystem_magic_resolves_known_types_and_rejects_unknown_values() -> io::Result<()> {
         for (magic, name) in [
             (0xef53, "ext4"),
             (0x9123683e, "btrfs"),

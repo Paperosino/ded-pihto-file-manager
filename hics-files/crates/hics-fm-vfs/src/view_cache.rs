@@ -190,7 +190,7 @@ mod tests {
     use super::*;
     use hics_fm_core::{EntryId, EntryName};
     #[test]
-    fn categories() {
+    fn cache_lifetimes_follow_volume_class_and_overrides() {
         let default = Policy::read(|_| None);
         assert_eq!(default.seconds, [1, 2, 30, 5, 30, 60]);
         let custom = Policy::read(|n| match n {

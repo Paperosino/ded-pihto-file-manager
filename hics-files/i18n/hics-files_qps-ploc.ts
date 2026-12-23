@@ -366,11 +366,6 @@
             <source>Creating symbolic links…</source>
             <translation>Ĥíĉš Fíĺéš: Ĉŕéáţíńĝ šýmƀóĺíĉ ĺíńķš…········</translation>
         </message>
-        <message>
-            <source>All items: about %1 s left</source>
-            <extracomment>%1 is the estimated remaining time for all selected entries in seconds.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %1 š ĺéƒţ·········</translation>
-        </message>
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
             <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
@@ -7606,6 +7601,29 @@ Details: %2</source>
         <message>
             <source>Apply</source>
             <translation>Ĥíĉš Fíĺéš: Áṕṕĺý·</translation>
+        </message>
+    </context>
+    <context>
+        <name>DurationText</name>
+        <message numerus="yes">
+            <source>All items: about %Ln second(s) left</source>
+            <extracomment>%Ln is an integer count of seconds for the whole batch.</extracomment>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %Ln šéĉóńđ(š) ĺéƒţ············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %Ln šéĉóńđ(š) ĺéƒţ············</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %Ln šéĉóńđ(š) ĺéƒţ············</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>All items: about %1 s left</source>
+            <extracomment>%1 is a large integer count of seconds, outside the numerus range.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %1 š ĺéƒţ·········</translation>
+        </message>
+        <message>
+            <source>All items: about %1 seconds left</source>
+            <comment>other</comment>
+            <extracomment>Fractional duration, CLDR other. %1 is a localized decimal number.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺ íţémš: áƀóúţ %1 šéĉóńđš ĺéƒţ···········</translation>
         </message>
     </context>
 </TS>

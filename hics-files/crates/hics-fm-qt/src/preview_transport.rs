@@ -72,7 +72,7 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn reuse() -> Result<(), Box<dyn std::error::Error>> {
+    fn repeated_requests_reuse_the_same_buffer_pool() -> Result<(), Box<dyn std::error::Error>> {
         let buffers = pool();
         let pointers = || -> Result<std::collections::HashSet<_>, &'static str> {
             Ok(buffers.lock().map_err(|_| "lock")?.iter().map(Vec::as_ptr).collect())

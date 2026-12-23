@@ -23,7 +23,7 @@ Item {
     property real membraneOpacity: 1.0
     readonly property real fade: Math.max(0, Math.min(1, membraneOpacity))
 
-    readonly property alias group: blobGroup
+    readonly property BlobGroup group: blobGroup
     readonly property alias shapeCount: blobGroup.activeShapeCount
     /// True when the running renderer can execute the SDF shader. Without it (software
     /// rasterizer) BlobShape paints a plain rounded rectangle instead (VIS-188).

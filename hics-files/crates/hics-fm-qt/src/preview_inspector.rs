@@ -232,14 +232,14 @@ mod tests {
         }
     }
     #[test]
-    fn bounded() -> Test {
+    fn metadata_reader_stops_at_the_byte_limit_even_on_short_reads() -> Test {
         let mut reader = Reader { count: 0, stop: None };
         inspect(&mut reader, ID, true, &CancellationToken::new())?;
         assert_eq!(reader.count, 262144, "short reads crossed the metadata boundary");
         Ok(())
     }
     #[test]
-    fn interrupted() {
+    fn cancellation_prevents_a_second_read() {
         let token = CancellationToken::new();
         let mut reader = Reader { count: 0, stop: Some(&token) };
         assert_eq!(inspect(&mut reader, ID, true, &token), Err("cancelled"));

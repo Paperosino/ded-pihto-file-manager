@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Hics.Files 1.0
 
 // Release even if a delegate is pooled before its Loader is destroyed.
 Image {

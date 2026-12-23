@@ -2802,7 +2802,7 @@ ApplicationWindow {
             enabled: visible
             Accessible.ignored: !visible
             sourceComponent: Item {
-                property alias fileView: secondaryView
+                readonly property FileView fileView: secondaryView
                 FileView {
                     id: secondaryView
                     // The software renderer can leave a restored second texture black even at 1x.

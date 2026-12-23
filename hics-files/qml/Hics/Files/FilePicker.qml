@@ -49,7 +49,7 @@ Dialog {
     property string confirmText: foldersOnly ? qsTr("Select folder") : qsTr("Open")
     property string accessibleName: foldersOnly ? qsTr("Select folder") : qsTr("Choose files")
     readonly property bool foldersOnly: mode === FilePicker.SelectFolder
-    readonly property alias destination: picker
+    readonly property FolderModel destination: picker
     property bool pathEdited: false
     property string previousFolder: ""
     readonly property bool settled: network ? !pendingStart && !remoteModel.busy && !remoteModel.waiting : !picker.busy && !picker.refreshing && !picker.sorting

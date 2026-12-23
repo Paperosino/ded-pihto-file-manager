@@ -610,8 +610,7 @@ fn copy_tree_into_trash(source: &Path, target: &Path, created: &mut bool) -> Res
         .map_err(|error| io_error(error, target))?;
     let read = fs::read_dir(source).map_err(|error| io_error(error, source))?;
     for item in read {
-        // An unreadable entry must stop the copy.  used to skip it, and the
-        // caller then removed the whole source: the entry was in neither place afterwards.
+        // Skipping an unreadable child would allow removal of an incomplete source tree.
         let item = item.map_err(|error| io_error(error, source))?;
         let name = item.file_name();
         let mut child_created = false;

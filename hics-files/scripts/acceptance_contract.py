@@ -89,7 +89,8 @@ def sources(snapshot, root):
     if "tests/golden/hics-fm-api.txt" in records:
         for path in ("docs/qa/required-platforms.json", "docs/qa/contract-review.json",
                      "docs/qa/defects/contract-floor.md", "docs/spec/00-vision.md",
-                     "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml"):
+                     "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml",
+                     *(["../.github/workflows/files-quality.yml"] if "scripts/check-listing-nightly.py" in records else [])):
             if snapshot.ref is None:
                 file = root/path
                 if file.is_symlink():
@@ -535,6 +536,11 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-001","REQ-ENG-002","REQ-ENG-055","REQ-ENG-158",
                "REQ-PLAN-006","REQ-TEST-023","REQ-TEST-125"}:
         names.add("script:release-contracts")
+    if key in {"REQ-ENG-045","REQ-ENG-096","REQ-ENG-076","REQ-ENG-080","REQ-ENG-082",
+               "REQ-UX-021","REQ-KBD-071","REQ-I18N-009","REQ-TEST-075"}:
+        names.add("script:presentation")
+    if key == "REQ-VFS-095":
+        names.add("script:listing-nightly")
     if key == "REQ-TEST-174":
         names.update({"script:privacy", "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
                       "rust:hics-fm-backend-local:sys::fatal::tests::native_failure_retains_signal_and_private_report"})

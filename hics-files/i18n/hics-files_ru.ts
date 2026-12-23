@@ -366,11 +366,6 @@
             <source>Creating symbolic links…</source>
             <translation>Создание символических ссылок…</translation>
         </message>
-        <message>
-            <source>All items: about %1 s left</source>
-            <extracomment>%1 is the estimated remaining time for all selected entries in seconds.</extracomment>
-            <translation>Все объекты · осталось около %1 с</translation>
-        </message>
         <message numerus="yes">
             <source>Sources checked: %1 of %Ln</source>
             <extracomment>%1 is the current count or position, %Ln the total number of entries.</extracomment>
@@ -7606,6 +7601,29 @@ Details: %2</source>
         <message>
             <source>Apply</source>
             <translation>Применить</translation>
+        </message>
+    </context>
+    <context>
+        <name>DurationText</name>
+        <message numerus="yes">
+            <source>All items: about %Ln second(s) left</source>
+            <extracomment>%Ln is an integer count of seconds for the whole batch.</extracomment>
+            <translation>
+                <numerusform>До завершения — примерно %Ln секунда</numerusform>
+                <numerusform>До завершения — примерно %Ln секунды</numerusform>
+                <numerusform>До завершения — примерно %Ln секунд</numerusform>
+            </translation>
+        </message>
+        <message>
+            <source>All items: about %1 s left</source>
+            <extracomment>%1 is a large integer count of seconds, outside the numerus range.</extracomment>
+            <translation>Все объекты · осталось около %1 с</translation>
+        </message>
+        <message>
+            <source>All items: about %1 seconds left</source>
+            <comment>other</comment>
+            <extracomment>Fractional duration, CLDR other. %1 is a localized decimal number.</extracomment>
+            <translation>До завершения — примерно %1 секунды</translation>
         </message>
     </context>
 </TS>

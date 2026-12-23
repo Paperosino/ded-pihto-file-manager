@@ -95,7 +95,7 @@ Rectangle {
     }
     signal navigateRequested(string uri)
     signal newTabRequested(string uri)
-    readonly property alias navigationItem: destinations
+    readonly property ListView navigationItem: destinations
     function focusSidebar() { if (destinations.currentIndex < 0 && rows.count) destinations.currentIndex = 0; destinations.forceActiveFocus(Qt.ShortcutFocusReason) }
     readonly property bool editorOpen: editor.visible
     readonly property bool menuOpen: placeMenu.visible

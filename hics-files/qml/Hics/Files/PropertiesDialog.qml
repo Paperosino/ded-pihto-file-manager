@@ -10,8 +10,8 @@ Dialog {
 
     // REQ-A11Y-016: the name a screen reader hears when the dialog takes focus.
     readonly property string accessibleName: qsTr("Properties")
-    readonly property alias annotationDialog: annotationEditor
-    readonly property alias aclDialog: aclEditor
+    readonly property AnnotationDialog annotationDialog: annotationEditor
+    readonly property AclEditorDialog aclDialog: aclEditor
     property Item returnFocusItem
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
     readonly property var own: extra.own || ({})

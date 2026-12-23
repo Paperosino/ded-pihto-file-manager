@@ -236,10 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=cpp/menu_control.cpp");
     println!("cargo:rerun-if-changed=cpp/passive_tap_observer.h");
     println!("cargo:rerun-if-changed=cpp/passive_tap_observer.cpp");
-    // Track the whole C++ directory rather than a hand-kept list. The list used to name
-    // individual smoke_*.inc files and missed `application.cpp` itself, so editing the main
-    // C++ source did not trigger a rebuild: cargo reported "Finished" and the previous
-    // binary ran against the new source. A directory watch cannot fall out of date.
+    // Changes to the main translation unit and included smoke probes both require relinking.
     println!("cargo:rerun-if-changed=cpp");
     // Every `.inc` the translation unit includes must be a tracked input. A missing one made
     // `cargo build` report success while the binary was stale, and an agent then spent forty

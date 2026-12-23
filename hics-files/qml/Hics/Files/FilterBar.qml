@@ -18,7 +18,7 @@ Item {
     property bool visibleBar: false
     /// The list focus returns to when the bar closes.
     property Item returnFocusItem
-    readonly property alias navigationItem: needle
+    readonly property TextInput navigationItem: needle
     /// Case sensitivity, off by default (the spec's default).
     property bool caseSensitive: false
     /// Debounce before the filter is applied, from §4.3.

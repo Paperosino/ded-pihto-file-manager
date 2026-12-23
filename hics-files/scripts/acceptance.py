@@ -54,6 +54,14 @@ def audit_script(stage,text):
         from network_oracle import CASES
         exact_lines(text,["PASS network controls: TCP, UDP4/6 sendto+sendmsg, UNIX",
                           *("PASS network session: "+case for case in CASES)])
+    elif stage=="script:presentation":
+        exact_lines(text, ["PASS "+key for key in ("ENG-045","ENG-096","ENG-076","ENG-080","ENG-082",
+                          "UX-021","KBD-071","I18N-009","TEST-075","QtTest ru Fusion","QtTest en Material")])
+        require("Traceback" not in text and "FAILED" not in text,"Qt contract failure")
+    elif stage=="script:listing-nightly":
+        exact_lines(text,["PASS VFS-095","test streaming_dirents_retain_only_bounded_batches ... ok"])
+        rss = re.search(r"synthetic 5000000 dirents: peak RSS growth (\d+) KiB",text)
+        require(rss and int(rss[1])<=8192, "listing exceeded RSS limit or measurement missing")
     elif stage=="script:release-contracts":
         exact_lines(text, ["PASS "+key for key in
                           ("ENG-001","ENG-002","TEST-125","TEST-023","ENG-055","ENG-158","PLAN-006")])
@@ -881,6 +889,8 @@ def commands(out,binary,cases,selected,base):
         "workspace":PY+["scripts/check-test-suite.py","--ci"],
         "copy-order":PY+["scripts/test-copy-metadata-order.py",binary.with_name("hics-fm-cli")],
         "mime-lazy":PY+["scripts/test-mime-lazy.py","--binary",binary],
+        "script:presentation":PY+["scripts/presentation_contracts.py"],
+        "script:listing-nightly":PY+["scripts/check-listing-nightly.py"],
         "script:release-contracts":PY+["scripts/test-release-contracts.py"],
         "script:supply":PY+["scripts/test-supply.py"],
         "script:quality":PY+["scripts/test-quality.py"],

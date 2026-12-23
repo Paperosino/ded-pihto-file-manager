@@ -86,7 +86,8 @@ impl Summary {
 mod tests {
     use super::*;
     #[test]
-    fn roundtrip() -> Result<(), Box<dyn std::error::Error>> {
+    fn serialized_summary_preserves_counts_and_large_sizes()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut summary = Summary::default();
         for i in 0..12 {
             summary.add(format!("image/{}", i % 3), Some(u64::MAX), Some(9 - i));

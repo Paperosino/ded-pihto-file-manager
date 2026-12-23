@@ -92,7 +92,7 @@ pub fn history_enabled(uri: &Uri) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn roundtrip() -> Result<()> {
+    fn merge_keeps_history_private_and_refuses_a_replaced_file() -> Result<()> {
         let d = tempfile::tempdir()?;
         let path = d.path().join("recently-used.xbel");
         let a = Uri::parse("file:///folder/a%20b.txt")?;

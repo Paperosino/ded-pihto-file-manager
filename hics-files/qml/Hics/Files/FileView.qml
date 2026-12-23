@@ -808,10 +808,7 @@ FocusScope {
     /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
     /// type]. A zero means "use the default". The header writes it and the rows read it.
     property var columnWidths: [0, 0, 0, 0]
-    // The one place a column gets its width. The header and the rows both draw from these,
-    // so a stored width cannot reach one of them and miss the other: previously the header
-    // read `columnWidths` while a row cell kept its own fallback until the view was
-    // recreated, and a default edited in one file never reached the other.
+    // The header and every delegate must resolve a missing column override identically.
     readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (propertyWidth ? Math.max(156, Math.min(512, width - fixedColumnsWidth)) : 512)
     readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : 90
     readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : 140
