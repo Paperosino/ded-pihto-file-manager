@@ -87,7 +87,16 @@ def sources(snapshot, root):
     # Earlier receipts predate the freeze. Once introduced, the actual policy
     # inputs (including the workflow outside this workspace) invalidate reuse.
     if "tests/golden/hics-fm-api.txt" in records:
-        for path in ("docs/qa/required-platforms.json", "docs/qa/contract-review.json",
+        workflows = set()
+        if "scripts/ci_reports.py" in records:
+            folder = "../.github/workflows"
+            if snapshot.ref is None:
+                workflows = {str(path.relative_to(root)) for path in (root/folder).glob("*.y*ml")}
+            else:
+                listing = (git("ls-files", "-z", "--", folder) if snapshot.ref == ""
+                           else git("ls-tree", "-r", "--name-only", "-z", snapshot.ref, "--", folder))
+                workflows = {name.decode() for name in listing.split(b"\0") if name.endswith((b".yaml", b".yml"))}
+        for path in (*sorted(workflows), "docs/qa/required-platforms.json", "docs/qa/contract-review.json",
                      "docs/qa/defects/contract-floor.md", "docs/spec/00-vision.md",
                      "docs/spec/22-testing-qa.md", "../.github/workflows/files-contracts.yml",
                      *(["docs/qa/coverage.py","docs/qa/feature-steps.txt","docs/known-differences.md",
@@ -588,6 +597,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-063","REQ-ENG-117","REQ-ENG-122","REQ-ENG-143","REQ-ENG-144",
                "REQ-ENG-148","REQ-ENG-151","REQ-SEC-120","REQ-SEC-121","REQ-SEC-125"}:
         names.add("script:supply")
+    if key in {"REQ-TEST-131","REQ-TEST-133"}:
+        names.add("script:ci-reports")
     if key in {"REQ-TEST-029", "REQ-TEST-140", "REQ-TEST-141", "REQ-TEST-143", "REQ-TEST-150",
                "REQ-TEST-151", "REQ-TEST-152", "REQ-TEST-153", "REQ-TEST-154", "REQ-TEST-155"}:
         names.add("script:quality")

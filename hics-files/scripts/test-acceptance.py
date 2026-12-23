@@ -19,6 +19,33 @@ class Acceptance(unittest.TestCase):
                                       probes=["gui:OWNER"],verdict="PASS")]}
         self.plan=rules.plan("REQ-META-077",self.matrix,[])
 
+    def test_workflow_edit_invalidates_report_proof(self):
+        import subprocess
+        from types import SimpleNamespace
+        def git(*args):
+            subprocess.run(["git","-c","user.name=Test","-c","user.email=test@example.invalid",
+                            "-c","commit.gpgsign=false","-c","core.hooksPath=/dev/null",*args],
+                           cwd=self.root,check=True)
+        git("init","-q")
+        project=self.root/"project"
+        flow=self.root/".github/workflows/isolated.yaml"
+        for path in (project/"tests/golden/hics-fm-api.txt",project/"scripts/ci_reports.py",flow):
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text("before")
+        git("add",".")
+        git("commit","-qm","fixture")
+        def state(ref):
+            return rules.inputs(SimpleNamespace(ref=ref),project)
+        original=state("HEAD")
+        self.assertIn("../.github/workflows/isolated.yaml",original)
+        self.assertEqual(original,state(None))
+        flow.write_text("after")
+        self.assertNotEqual(original,state(None))
+        self.assertEqual(original,state(""))
+        git("add",".")
+        self.assertEqual(state(""),state(None))
+        self.assertNotEqual(state(""),state("HEAD"))
+
     def test_substring_is_not_independent_evidence(self):
         short="PASS: root-owned SUID copy report warning"
         long=cli.OWNER_LINES[-1]

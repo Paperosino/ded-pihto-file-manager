@@ -69,8 +69,9 @@ def summarize(values):
                 p95_ns=sorted(values)[math.ceil(.95 * RUNS)-1], samples_ns=values)
 
 
-def collect(directory):
-    meta = environment()
+def collect(directory, *, pr=False):
+    meta = (dict(sha=output("git", "rev-parse", "HEAD"), rust=output("rustc", "-V"),
+                 profile="hosted-pr") if pr else environment())
     series = {name: [] for name in sorted(NAMES)}
     for run in range(RUNS + 1):
         for program, names in PROGRAMS.items():
@@ -78,6 +79,8 @@ def collect(directory):
                 lines = output(str(directory / program)).splitlines()
             except subprocess.CalledProcessError as error:
                 # A failed hard budget must still leave its measured samples in CI.
+                if pr:
+                    raise
                 print(json.dumps(dict(environment=meta, failed=program, run=run,
                                       completed=series, partial_stdout=error.stdout)), flush=True)
                 raise

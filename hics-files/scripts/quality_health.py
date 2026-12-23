@@ -144,3 +144,23 @@ def run(folder, export=None):
 if __name__ == "__main__":
     first_attempt(os.environ)
     run(Path(sys.argv[1]),Path(sys.argv[2]) if len(sys.argv)>2 else None)
+
+
+def timeout_changes(diff):
+    """Report one-line wait extensions, including changes inside a larger PR."""
+    wait = re.compile(r"(?:\btimeout\s*=|\b(?:qWait|waitFor\w*|sleep|from_millis|from_secs|setTimeout)\(\s*)\s*(\d+(?:\.\d+)?)\b")
+    previous = None
+    for line in diff.splitlines():
+        if line.startswith("+") and previous:
+            before, after = wait.search(previous), wait.search(line[1:])
+            if (before and after and wait.sub("@",previous)==wait.sub("@",line[1:])
+                    and float(after[1])>float(before[1])):
+                yield before[1], after[1]
+        previous = line[1:] if line.startswith("-") and not line.startswith("---") else None
+
+
+def require_wait_review(diff, body):
+    if any(timeout_changes(diff)):
+        for field in ("Wait cause","Synchronization","Regression probe"):
+            require(re.search(r"^"+field+r":[ \t]*\S[^\n]{7,}$",body,re.M),
+                    "TEST-144",f"document {field} when increasing a test wait")

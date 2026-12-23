@@ -181,6 +181,10 @@ def check(pr):
                 for c in commits)
     review(pr["head"]["ref"], [git("show", "-s", "--format=%B", c) for c in commits],
            paths, lines, pr["body"] or "", first.date(), today)
+    from quality_health import require_wait_review
+    require_wait_review(git("diff","--no-ext-diff","--no-textconv","-U0",start,head,"--",
+                            "hics-files/qa","hics-files/scripts","hics-files/crates/*/tests",
+                            "hics-files/crates/hics-fm-qt/cpp"),pr["body"] or "")
     changed_specs(start, head, paths)
     deadlines(head, today)
     print(f"PASS {len(commits)} commits, {len(paths)} files, {lines} review lines")
