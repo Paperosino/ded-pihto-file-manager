@@ -778,7 +778,13 @@ FocusScope {
                 Timer {
                     id: positionRestore
                     interval: 0
-                    onTriggered: card.restorePosition()
+                    // A scene-owned tick cannot outlive this delegate. Stop it
+                    // on pooling and destruction, including before first paint.
+                    running: true
+                    onTriggered: {
+                        if (card.restoreReady) card.restorePosition()
+                        else card.initializeColumn()
+                    }
                 }
                 function scheduleRestore() {
                     // Required roles can change before the child timer is constructed.
@@ -852,19 +858,18 @@ FocusScope {
                 }
                 function positionViewAtIndex(row, mode) { files.positionViewAtIndex(row, mode) }
                 function initializeColumn() {
-                    if (inPool || index < 0) return
+                    if (!ownsSlot()) return
                     restoreReady = true
                     columns.ensureColumn(index)
                     scheduleRestore()
                 }
-                Component.onCompleted: Qt.callLater(initializeColumn)
                 ListView.onReused: {
                     card.inPool = false
                     card.positionedModel = null
                     card.opacity = 1
                     card.revealOffset = 0
-                    columns.ensureColumn(index)
-                    scheduleRestore()
+                    positionRestore.stop()
+                    card.initializeColumn()
                 }
                 // Position is committed on user movement/deactivation. By pooled(),
                 // Qt may have reset the nested view already; do not sample it here.

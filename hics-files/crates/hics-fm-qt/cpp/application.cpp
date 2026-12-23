@@ -3369,9 +3369,16 @@ void SmokeProbe::check() {
                     qPrintable(second->property("trashError").toString()));
                 finishSmoke(637); return;
             }
-            if (second->property("count").toInt() >= m_splitBefore) {
-                std::fprintf(stderr, "split probe: the moved entry did not leave the source (%s)\n",
-                    qPrintable(second->property("trashError").toString()));
+            // The mutation publishes trashDone before refresh() publishes
+            // the new listing. The existing bounded drive tick observes both.
+            const auto failure = second->property("trashError").toString();
+            const int remaining = second->property("count").toInt();
+            if (failure.isEmpty() && remaining == m_splitBefore
+                && second->property("refreshing").toBool() && m_splitRetries++ < 100) return;
+            if (!failure.isEmpty() || remaining != m_splitBefore - 1
+                || second->property("trashDone").toInt() != 1) {
+                qWarning() << "split move result" << failure << remaining << m_splitBefore
+                           << second->property("trashDone") << second->property("refreshing");
                 finishSmoke(638); return;
             }
             m_splitStage = 3;
