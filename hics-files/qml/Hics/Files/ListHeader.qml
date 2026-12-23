@@ -132,7 +132,7 @@ Item {
             Item {
                 id: modifiedSlot
                 objectName: "headerModifiedSlot"
-                x: parent.rtl ? sizeSlot.x - parent.gap - width : sizeSlot.x + sizeSlot.width + parent.gap
+                x: parent.rtl ? sizeSlot.x - header.handleWidth - width : sizeSlot.x + sizeSlot.width + header.handleWidth
                 width: header.modifiedWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -202,14 +202,14 @@ Item {
             }
         }
         // Drag handle between Size and Modified: drag resizes, double click auto-fits
-        // (REQ-VIEW-031). It is 8 px wide in the column gap, so it overlaps neither cell's
+        // (REQ-VIEW-031). It fills the dedicated column gap, so it overlaps neither cell's
         // label and is easy to grab. It is a sibling of the layout (not a layout child),
         // positioned from the layout's cells without adding a slot or cross-parent anchors.
         Item {
             objectName: "sizeResizeHandle"
             // Read the layout positions explicitly so its later geometry changes invalidate
             // this binding. mapToItem alone does not subscribe to the slot's changing x.
-            x: row.x + modifiedSlot.x + (row.rtl ? modifiedSlot.width + header.columnGap / 2 : -header.columnGap / 2) - header.handleWidth / 2
+            x: row.x + modifiedSlot.x + (row.rtl ? modifiedSlot.width + header.handleWidth / 2 : -header.handleWidth / 2) - header.handleWidth / 2
             width: header.handleWidth
             height: header.implicitHeight
             z: 1

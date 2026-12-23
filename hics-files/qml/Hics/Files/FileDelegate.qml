@@ -154,7 +154,7 @@ Rectangle {
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText, row.modifiedNsec) : ""
             horizontalAlignment: Text.AlignRight
             anchors.verticalCenter: parent.verticalCenter
-            x: parent.rtl ? sizeCell.x - parent.gap - width : sizeCell.x + sizeCell.width + parent.gap
+            x: parent.rtl ? sizeCell.x - row.controller.resizeGap - width : sizeCell.x + sizeCell.width + row.controller.resizeGap
             width: row.controller.modifiedColumnWidth
             elide: Text.ElideRight
             color: Theme.mOnSurfaceVariant
