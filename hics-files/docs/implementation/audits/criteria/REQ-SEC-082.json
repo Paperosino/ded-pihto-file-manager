@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-082",
+  "spec": "| REQ-SEC-082 | Буферы с секретами MUST обнуляться (`zeroize`) после использования. | MUST |",
+  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "criteria": [
+    {
+      "condition": "Не восстанавливать введённый пароль через Undo после отказа.",
+      "route": "script:archive-legacy",
+      "expected": "Не восстанавливать введённый пароль через Undo после отказа.",
+      "observed": "На повторном запросе canUndo ложен, Ctrl+Z не возвращает текст.",
+      "check": "script:archive-legacy",
+      "probes": [
+        "script:archive-legacy"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Буферы с секретами MUST обнуляться (`zeroize`) после использования.",
+      "verdict": "NOT RUN",
+      "reason": "Нет гарантии стирания каждой копии строки в Qt и библиотеках."
+    }
+  ]
+}

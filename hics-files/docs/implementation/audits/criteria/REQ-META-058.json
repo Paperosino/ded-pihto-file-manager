@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-META-058",
+  "spec": "| REQ-META-058 | Распаковка архивов MUST снимать `S_ISUID`/`S_ISGID` по умолчанию; включение — отдельная настройка `ops.archive.preserve_suid=false`. | MUST | тест с tar, содержащим SUID |",
+  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "criteria": [
+    {
+      "condition": "По умолчанию результат не содержит SUID/SGID.",
+      "route": "script:archive-boundary",
+      "expected": "По умолчанию результат не содержит SUID/SGID.",
+      "observed": "Для каталога и файла TAR с режимом 06755 оба бита сняты, содержимое совпало.",
+      "check": "script:archive-boundary",
+      "probes": [
+        "script:archive-boundary"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Распаковка архивов MUST снимать `S_ISUID`/`S_ISGID` по умолчанию; включение — отдельная настройка `ops.archive.preserve_suid=false`.",
+      "verdict": "NOT RUN",
+      "reason": "Нет отдельного режима сохранения привилегированных битов."
+    }
+  ]
+}

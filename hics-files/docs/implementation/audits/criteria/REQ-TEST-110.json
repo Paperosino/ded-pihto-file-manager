@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-110",
+  "spec": "| REQ-TEST-110 | Все тесты SEC-01…SEC-20 MUST присутствовать и MUST быть обязательными в релизном гейте. | MUST |",
+  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "criteria": [
+    {
+      "condition": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
+      "route": "script:archive-boundary",
+      "expected": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
+      "observed": "Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
+      "check": "script:archive-boundary",
+      "probes": [
+        "script:archive-boundary"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Все тесты SEC-01…SEC-20 MUST присутствовать и MUST быть обязательными в релизном гейте.",
+      "verdict": "NOT RUN",
+      "reason": "Не все двадцать групп SEC включены в релизный гейт, SEC-05 покрыт частично."
+    }
+  ]
+}

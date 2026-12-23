@@ -1,0 +1,70 @@
+{
+  "id": "REQ-SEC-047",
+  "schema": 2,
+  "sources": "42a05a2beeeceb3046d10547d04215f5f49ad1ed2010a70b15c91469c2de8277",
+  "requirement": "1d97ca4344053e6723d0e07c3b72d3e875169be71c72414bfaee1b71dbabbbff",
+  "matrix": "6db19b0569ade55fd794adfc79a4173a119a5cf6e53771112a050be195002e99",
+  "spec": "18b9049c59ed0353c0a72493db48c476b6a0013aeade13e91d74930b5e12450c",
+  "status": "PASS",
+  "mode": "development",
+  "base": "16ce92dd8d209607bf1cfcbb6982498ee561ccee",
+  "binary": "71c90d9db3b55c3a7cbb3a78623e282dd3b0434af7114f56ac20bbbd142c33cf",
+  "cli": "abeb654aa675abb93fbd70b49690d0f191a9de545580ac5e707e0d990bcb6813",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b454b393baf2a29416480fa56375cf9c7ea832a257cf00ed363cbd09f60b795"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "4563425cf56beb04578bd37d62f20547298113c4c17cee88cb110dcaa117cec4",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cdfed81aa0ce7e7af57980c5362f88b55398f92d08c2301ae8cc27b5303a4408",
+      "cacheKey": "67f87029a939a38ab490ce19ba34cd6350cb2c4a2ece1e3a96f839b74939f43a",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c250cf3a3beb4a8d77670b577d6dece95adc7083a4116ea00a70abbc50bd6b2a",
+      "cacheKey": "724f78303a3dd031490825553c39db1730599bf6ce993713577ab8b007afdd95",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3c982f1bff28bbaf52b13219ba103f840c9436b7594d479cec7e5051bd23a5b0",
+      "cacheKey": "1f661cd810b6939094b23b5c4aeee0f15bdfecc3714960afdf05e418e8b7bf9c",
+      "reused": false
+    },
+    "script:archive-boundary": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "52918f1fe3b5abc46dd160b26eac0dbf26f62710f7b95db0da4c1a3da89be607"
+    },
+    "script:archive-decode": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4596146cead053c106baea0cc0668e735fc0591bd089485027fb78f6d11a0be"
+    },
+    "script:archive-large": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b252cad1079974f70a719a9ba4187ccf3d19e68885af506731c2dca702ac05fd"
+    },
+    "script:cab": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9fc4fa7e23f93468babb22d29c3caaa44f1f9868f53869520ba91482a6dd6130"
+    }
+  },
+  "frames": {}
+}

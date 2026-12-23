@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-002",
+  "spec": "| REQ-SEC-002 | Изолированный процесс MUST запускаться через `bwrap` с: `--unshare-all`, `--die-with-parent`, `--new-session`, `--ro-bind` только необходимого, `--tmpfs /tmp`, без сети. | MUST |",
+  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "criteria": [
+    {
+      "condition": "Запускать декодер снимка RAR в отдельном изолированном процессе с ограничениями.",
+      "route": "script:archive-boundary → script:cab",
+      "expected": "Запускать декодер снимка RAR в отдельном изолированном процессе с ограничениями.",
+      "observed": "В трассе bwrap и /decoder видны CPU 10 с, AS 512 МиБ, FSIZE 64 МиБ, CORE 0. Для CAB проверены Landlock и seccomp.",
+      "check": "script:archive-boundary",
+      "probes": [
+        "script:archive-boundary",
+        "script:cab"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Изолированный процесс MUST запускаться через `bwrap` с: `--unshare-all`, `--die-with-parent`, `--new-session`, `--ro-bind` только необходимого, `--tmpfs /tmp`, без сети.",
+      "verdict": "NOT RUN",
+      "reason": "Не доказан единый профиль для всех декодеров. Снимки работают без каталога /tmp."
+    }
+  ]
+}

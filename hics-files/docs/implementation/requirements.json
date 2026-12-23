@@ -3068,9 +3068,16 @@
       "source": "docs/spec/16-archives.md",
       "line": 1276,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-cli/src/commands.rs",
+        "scripts/bench-archive-cli.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARCV-076.json",
+        "docs/implementation/ARCHIVE_BOUNDARY.md"
+      ],
+      "remaining": "В CI нет полного набора бюджетов §12.1. Замер debug с десятью тысячами записей не подтверждает целевые задержки."
     },
     {
       "id": "REQ-ARCV-077",
@@ -12291,9 +12298,16 @@
       "source": "docs/spec/08-metadata.md",
       "line": 645,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/extract.rs",
+        "scripts/archive_boundary.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-META-058.json",
+        "script:archive-boundary"
+      ],
+      "remaining": "Нет отдельного режима сохранения привилегированных битов."
     },
     {
       "id": "REQ-META-059",
@@ -19728,18 +19742,36 @@
       "source": "docs/spec/20-security.md",
       "line": 97,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-001.json",
+        "script:archive-boundary",
+        "script:cab"
+      ],
+      "remaining": "ZIP, TAR и остальные классы декодеров требуют отдельной проверки и изоляции."
     },
     {
       "id": "REQ-SEC-002",
       "source": "docs/spec/20-security.md",
       "line": 98,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-002.json",
+        "script:archive-boundary",
+        "script:cab"
+      ],
+      "remaining": "Не доказан единый профиль для всех декодеров. Снимки работают без каталога /tmp."
     },
     {
       "id": "REQ-SEC-003",
@@ -19776,9 +19808,18 @@
       "source": "docs/spec/20-security.md",
       "line": 101,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-005.json",
+        "script:archive-boundary",
+        "script:cab"
+      ],
+      "remaining": "Нет проверки всех классов декодеров и всех путей запуска."
     },
     {
       "id": "REQ-SEC-006",
@@ -20092,18 +20133,39 @@
       "source": "docs/spec/20-security.md",
       "line": 149,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "qa/archive-extract/legacy.sh",
+        "qa/archive-extract/probe.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-046.json",
+        "script:archive-legacy",
+        "docs/implementation/acceptance/REQ-SEC-046.json"
+      ]
     },
     {
       "id": "REQ-SEC-047",
       "source": "docs/spec/20-security.md",
       "line": 150,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py",
+        "crates/hics-fm-app/Cargo.toml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-047.json",
+        "script:archive-boundary",
+        "script:archive-decode",
+        "script:archive-large",
+        "script:cab",
+        "docs/implementation/acceptance/REQ-SEC-047.json"
+      ]
     },
     {
       "id": "REQ-SEC-060",
@@ -20193,9 +20255,18 @@
       "source": "docs/spec/20-security.md",
       "line": 168,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "qa/archive-extract/legacy.sh",
+        "qa/archive-extract/probe.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-082.json",
+        "script:archive-legacy"
+      ],
+      "remaining": "Нет гарантии стирания каждой копии строки в Qt и библиотеках."
     },
     {
       "id": "REQ-SEC-083",
@@ -25794,9 +25865,17 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1211,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-110.json",
+        "script:archive-boundary"
+      ],
+      "remaining": "Не все двадцать групп SEC включены в релизный гейт, SEC-05 покрыт частично."
     },
     {
       "id": "REQ-TEST-111",
@@ -25805,14 +25884,15 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "crates/hics-fm-app/src/crash.rs"
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-111.json",
-        "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
-        "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
+        "script:archive-boundary"
       ],
-      "remaining": "Проверить побочные эффекты по всем остальным сценариям SEC."
+      "remaining": "Нужны проверки побочных эффектов для остальных SEC."
     },
     {
       "id": "REQ-TEST-112",
@@ -25854,15 +25934,15 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qa/privacy/run.py",
-        "scripts/storage_fixture.py"
+        "crates/hics-fm-backend-archive/src/archive_worker.rs",
+        "crates/hics-fm-backend-archive/src/cab.rs",
+        "scripts/archive_boundary.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
-        "script:privacy",
-        "gui:STORAGE"
+        "script:archive-boundary"
       ],
-      "remaining": "Проверить оставшиеся сценарии SEC и изоляцию привилегированных стендов."
+      "remaining": "Не подтверждены все сценарии SEC и отдельные привилегированные стенды."
     },
     {
       "id": "REQ-TEST-120",
@@ -26010,14 +26090,16 @@
       "level": "MUST NOT",
       "status": "partial",
       "implementation_evidence": [
-        "ci/check_artifacts.py",
-        "ci/check-artifacts.sh"
+        "qml/Hics/Files/ExtractionPanel.qml",
+        "crates/hics-fm-qt/src/model/extraction.rs",
+        "qa/archive-extract/legacy.sh",
+        "qa/archive-extract/probe.cpp"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
-        "script:privacy"
+        "script:archive-legacy"
       ],
-      "remaining": "Проверить исполнение удалённых job и остальные логи. Проверка сырых байтов не распознаёт текст внутри растров."
+      "remaining": "Остальные логи, удалённые задания и содержимое растров требуют отдельных проверок."
     },
     {
       "id": "REQ-TEST-135",

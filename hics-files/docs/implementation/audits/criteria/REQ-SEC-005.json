@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-005",
+  "spec": "| REQ-SEC-005 | MUST применяться rlimits по классу декодера (см. таблицу ниже); значения не могут превышать `RLIMIT_AS` 1 ГиБ, `RLIMIT_CPU` 10 с, `RLIMIT_FSIZE` 64 МиБ, `RLIMIT_CORE` 0. | MUST |",
+  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "criteria": [
+    {
+      "condition": "Запускать декодер снимка RAR в отдельном изолированном процессе с ограничениями.",
+      "route": "script:archive-boundary → script:cab",
+      "expected": "Запускать декодер снимка RAR в отдельном изолированном процессе с ограничениями.",
+      "observed": "В трассе bwrap и /decoder видны CPU 10 с, AS 512 МиБ, FSIZE 64 МиБ, CORE 0. Для CAB проверены Landlock и seccomp.",
+      "check": "script:archive-boundary",
+      "probes": [
+        "script:archive-boundary",
+        "script:cab"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "MUST применяться rlimits по классу декодера (см. таблицу ниже); значения не могут превышать `RLIMIT_AS` 1 ГиБ, `RLIMIT_CPU` 10 с, `RLIMIT_FSIZE` 64 МиБ, `RLIMIT_CORE` 0.",
+      "verdict": "NOT RUN",
+      "reason": "Нет проверки всех классов декодеров и всех путей запуска."
+    }
+  ]
+}

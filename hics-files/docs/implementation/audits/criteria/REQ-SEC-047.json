@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-047",
+  "spec": "| REQ-SEC-047 | `unrar` MUST быть опциональным (несвободная лицензия) и MUST запускаться в sandbox. | SHOULD |",
+  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
+  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "criteria": [
+    {
+      "condition": "Поддержка RAR отключается, несвободный unrar не требуется. Декодирование изолировано.",
+      "route": "script:archive-boundary → script:archive-decode → script:archive-large → script:cab",
+      "expected": "Поддержка RAR отключается, несвободный unrar не требуется. Декодирование изолировано.",
+      "observed": "cargo tree с флагами и без них, strace на RAR4/5 видит bwrap, /decoder, шесть лимитов и исходные байты на выходе. Вызовов unrar нет.",
+      "check": "script:archive-boundary",
+      "probes": [
+        "script:archive-boundary",
+        "script:archive-decode",
+        "script:archive-large",
+        "script:cab"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}
