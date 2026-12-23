@@ -8,6 +8,7 @@
 #include <QFutureWatcher>
 #include <QVector>
 #include <optional>
+#include <memory>
 #include <functional>
 #include <utility>
 #include "rust/cxx.h"
@@ -62,7 +63,22 @@ signals:
     void clipboardChanged();
 private:
     QMetaObject::Connection m_selectionToOwner, m_selectionFromOwner;
-    struct CachedRow { QString name; QString uri; bool directory; quint64 id; bool selected = false; qint64 size = -1; qint64 modified = 0; qint64 allocated = -1; QString kindId; QString nameHex; QString mime; QString icon; QString linkBadge; QString typeDescription; bool modifiedAvailable = false; quint32 modifiedNsec = 0; };
+    struct Description {
+        QString kindId, mime, icon, linkBadge, typeDescription;
+        bool operator==(const Description& other) const {
+            return kindId == other.kindId && mime == other.mime && icon == other.icon
+                && linkBadge == other.linkBadge && typeDescription == other.typeDescription;
+        }
+    };
+    struct BatchText;
+    struct CachedRow {
+        QString name, uri, nameHex;
+        std::shared_ptr<const Description> description;
+        quint64 id;
+        qint64 size, modified, allocated;
+        quint32 modifiedNsec;
+        bool directory, modifiedAvailable, selected;
+    };
     QVector<CachedRow> m_rows;
     enum class ClipboardKind { Paths, Names, Files, CutFiles };
     struct ClipboardJob { QVector<QString> uris; ClipboardKind kind; quint64 ticket; };

@@ -77,6 +77,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS runtime contracts"])
     elif stage=="script:directory-bench":
         exact_lines(text,["PASS seven Criterion distributions"])
+    elif stage=="script:projection":
+        exact_lines(text,["PASS independent projection, link updates and selected identity after sort"])
     elif stage=="script:listing-delivery":
         require(text.splitlines().count("PASS synchronous navigation resets, spaced batches and cancelled listing")==2
                 and text.splitlines().count("PASS intact before first swap")==1
@@ -960,6 +962,7 @@ def commands(out,binary,cases,selected,base):
         "script:rust-contracts":PY+["scripts/rust_contracts.py",binary],
         "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
         "script:directory-bench":PY+["scripts/directory_bench.py"],
+        "script:projection":["bash","qa/listing/projection.sh",binary,out/"projection"],
         "script:listing-delivery":["bash","qa/listing/run.sh",binary,out/"listing-delivery"],
         "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],

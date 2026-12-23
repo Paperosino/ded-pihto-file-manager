@@ -20,6 +20,7 @@
 #include <limits>
 #include <string_view>
 #include <algorithm>
+#include <array>
 
 namespace hics {
 namespace {
@@ -38,10 +39,36 @@ public:
         return decoded;
     }
 };
-struct BatchText {
-    RepeatedText kind_id, mime, icon, link_badge, type_description;
-};
 } // namespace
+
+// PERF: scripts/compare-view-memory.py. Each publication owns a tiny ring,
+// so alternating MIME types can share a description without retaining a
+// global pool across directories, locales or icon theme changes.
+struct FolderModelShim::BatchText {
+    RepeatedText kind, mime, icon, badge, type;
+    std::array<std::shared_ptr<const Description>, 8> recent{};
+    size_t cursor = 0;
+
+    static QString text(const ::rust::String& value) {
+        return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
+    }
+
+    std::shared_ptr<const Description> describe(const UiRow& row) {
+        Description candidate{kind(row.kind_id), mime(row.mime), icon(row.icon),
+                              badge(row.link_badge), type(row.type_description)};
+        for (const auto& saved : recent)
+            if (saved && *saved == candidate) return saved;
+        auto& next = recent[cursor++ % recent.size()];
+        next = std::make_shared<const Description>(std::move(candidate));
+        return next;
+    }
+
+    CachedRow project(const UiRow& row) {
+        return {text(row.name), text(row.uri), text(row.name_hex), describe(row),
+                row.id, row.size, row.modified, row.allocated, row.modified_nsec,
+                row.directory, row.modified_available, false};
+    }
+};
 
 static void requireGuiThread(const QObject* owner) {
     if (!QThread::isMainThread() || owner->thread() != QThread::currentThread())
@@ -321,12 +348,12 @@ QVariant FolderModelShim::data(const QModelIndex& index, int role) const {
     case ModifiedRole: return QVariant::fromValue(row.modified);
     case AllocatedRole: return QVariant::fromValue(row.allocated);
     case AllocatedBytesRole: return row.allocated < 0 ? QString() : QString::number(row.allocated);
-    case ClassRole: return row.kindId;
+    case ClassRole: return row.description->kindId;
     case NameHexRole: return row.nameHex;
-    case MimeRole: return row.mime;
-    case TypeDescriptionRole: return row.typeDescription;
-    case IconRole: return row.icon;
-    case LinkBadgeRole: return row.linkBadge;
+    case MimeRole: return row.description->mime;
+    case TypeDescriptionRole: return row.description->typeDescription;
+    case IconRole: return row.description->icon;
+    case LinkBadgeRole: return row.description->linkBadge;
     default: return {};
     }
 }
@@ -389,9 +416,6 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
     }
     struct Change { int first; int last; QList<int> roles; };
     QVector<Change> changes;
-    auto text = [](const ::rust::String& value) {
-        return QString::fromUtf8(value.data(), static_cast<qsizetype>(value.size()));
-    };
     BatchText shared;
     for (const auto& update : updates) {
         auto& cached = m_rows[update.row];
@@ -402,9 +426,9 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             current = value;
             roles.append(role);
         };
-        replace(cached.name, text(entry.name), NameRole);
+        replace(cached.name, BatchText::text(entry.name), NameRole);
         if (roles.contains(NameRole)) roles.append(Qt::DisplayRole);
-        replace(cached.uri, text(entry.uri), UriRole);
+        replace(cached.uri, BatchText::text(entry.uri), UriRole);
         replace(cached.directory, entry.directory, IsDirectoryRole);
         if (cached.size != entry.size) {
             cached.size = entry.size;
@@ -419,12 +443,15 @@ bool FolderModelShim::update_rows(::rust::Slice<const RowInsertion> updates) {
             cached.allocated = entry.allocated;
             roles.append(AllocatedRole); roles.append(AllocatedBytesRole);
         }
-        replace(cached.kindId, shared.kind_id(entry.kind_id), ClassRole);
-        replace(cached.nameHex, text(entry.name_hex), NameHexRole);
-        replace(cached.mime, shared.mime(entry.mime), MimeRole);
-        replace(cached.typeDescription, shared.type_description(entry.type_description), TypeDescriptionRole);
-        replace(cached.icon, shared.icon(entry.icon), IconRole);
-        replace(cached.linkBadge, shared.link_badge(entry.link_badge), LinkBadgeRole);
+        replace(cached.nameHex, BatchText::text(entry.name_hex), NameHexRole);
+        auto next = shared.describe(entry);
+        const auto& old = *cached.description;
+        if (old.kindId != next->kindId) roles.append(ClassRole);
+        if (old.mime != next->mime) roles.append(MimeRole);
+        if (old.typeDescription != next->typeDescription) roles.append(TypeDescriptionRole);
+        if (old.icon != next->icon) roles.append(IconRole);
+        if (old.linkBadge != next->linkBadge) roles.append(LinkBadgeRole);
+        if (!(old == *next)) cached.description = std::move(next);
         // Selection belongs to the stable ID. A refreshed UiRow has no authority
         // to clear it, even when every metadata field changes.
         if (roles.isEmpty()) continue;
@@ -479,16 +506,7 @@ bool FolderModelShim::patch_rows(::rust::Slice<const int32_t> removed, ::rust::S
         BatchText shared;
         for (size_t offset = start; offset < cursor; ++offset) {
             const auto& row = inserted[offset].entry;
-            m_rows[inserted[offset].row] = {
-                QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
-                QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id,
-                false, row.size, row.modified, row.allocated,
-                shared.kind_id(row.kind_id),
-                QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
-                shared.mime(row.mime),
-                shared.icon(row.icon),
-                shared.link_badge(row.link_badge),
-                shared.type_description(row.type_description), row.modified_available, row.modified_nsec};
+            m_rows[inserted[offset].row] = shared.project(row);
         }
         endInsertRows();
     }
@@ -518,15 +536,7 @@ void FolderModelShim::append_rows(::rust::Slice<const UiRow> rows) {
     beginInsertRows({}, first, first + static_cast<int>(rows.size()) - 1);
     BatchText shared;
     for (const auto& row : rows) {
-        m_rows.append({QString::fromUtf8(row.name.data(), static_cast<qsizetype>(row.name.size())),
-            QString::fromUtf8(row.uri.data(), static_cast<qsizetype>(row.uri.size())), row.directory, row.id,
-            false, row.size, row.modified, row.allocated,
-            shared.kind_id(row.kind_id),
-            QString::fromUtf8(row.name_hex.data(), static_cast<qsizetype>(row.name_hex.size())),
-            shared.mime(row.mime),
-            shared.icon(row.icon),
-            shared.link_badge(row.link_badge),
-            shared.type_description(row.type_description), row.modified_available, row.modified_nsec});
+        m_rows.append(shared.project(row));
     }
     if (qEnvironmentVariableIntValue("HICS_FM_TEST_LIST_BATCHES") == 1 && objectName() == "folderModel") {
         qInfo("LIST_BATCH %d %d", first, count() - first);
