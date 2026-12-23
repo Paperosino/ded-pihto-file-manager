@@ -2703,7 +2703,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-055.json",
         "script:archive-extract",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:extraction-notice",
+        "qa/archive-extract/notice.py",
+        "qa/archive-extract/notice.inc",
+        "qa/archive-extract/notice.sh"
       ]
     },
     {
@@ -2725,7 +2729,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-056.json",
         "script:archive-extract",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:extraction-notice",
+        "qa/archive-extract/notice.py",
+        "qa/archive-extract/notice.inc",
+        "qa/archive-extract/notice.sh"
       ]
     },
     {
@@ -7735,9 +7743,15 @@
         "scripts/test-desktop-progress.py",
         "script:desktop-progress",
         "script:restore-notice",
-        "gui:TRASH"
+        "gui:TRASH",
+        "script:extraction-notice",
+        "script:archive-extract",
+        "gui:VIEWS",
+        "qa/archive-extract/notice.py",
+        "qa/archive-extract/notice.inc",
+        "qa/archive-extract/notice.sh"
       ],
-      "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Нет полной приёмки остальных операций, включая восстановление из корзины и частичную распаковку."
+      "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Остаются создание архивов и операции без общей квитанции. Восстановление проверено для открытия папки, частичная распаковка — для отката."
     },
     {
       "id": "REQ-INT-082",
@@ -15804,7 +15818,8 @@
         "Background navigation 380 ms (/var/tmp/dpfm/progress90-nav2-085250) and the 90 ms timer are documented in the matrix and KNOWN_ISSUES; user accepted the normative interpretation.",
         "script:progress",
         "gui:COPY",
-        "script:desktop-progress"
+        "script:desktop-progress",
+        "crates/hics-fm-qt/cpp/application.cpp"
       ]
     },
     {
