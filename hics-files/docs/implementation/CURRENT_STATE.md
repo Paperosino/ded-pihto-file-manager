@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Измерения Release и плотной сетки](MODEL_DELIVERY.md), [журнал](sessions/20261223T220645Z.md). Десять ID проверены на программном Qt. Эталонные бюджеты не приняты. 1696 met / 90 partial / 92 unassessed.
+
 [Просмотр локальных отчётов](PRIVATE_DIAGNOSTICS.md), [журнал](sessions/20261223T212132Z.md). Меню и палитра команд, два вида записи и проверка прокрутки при 200 %. Передача отчётов приложением отсутствует. 1696 met / 89 partial / 93 unassessed.
 
 [JUnit и проверки PR](CI_AND_VISUAL_GUIDE.md), [журнал](sessions/20261223T211026Z.md). TEST-131 принят по локальной проверке конфигурации и XML, TEST-133 проверен заново. Доставка в GitHub Actions ещё не наблюдалась. 1695 met / 87 partial / 96 unassessed.

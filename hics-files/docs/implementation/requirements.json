@@ -17488,11 +17488,16 @@
         "scripts/acceptance_contract.py",
         "scripts/test-acceptance.py",
         "scripts/pr_budgets.py",
-        "scripts/perf_gate.py"
+        "scripts/perf_gate.py",
+        "scripts/view-perf.py",
+        "qa/view-perf/probe.cpp",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
-        "script:ci-reports"
+        "script:ci-reports",
+        "script:view-perf"
       ],
       "remaining": "Нет полного соответствия бюджетов главы 19 и бенчмарков."
     },
@@ -17564,9 +17569,18 @@
       "source": "docs/spec/19-performance.md",
       "line": 375,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/view-perf.py",
+        "qa/view-perf/probe.cpp",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-010.json",
+        "script:view-perf"
+      ],
+      "remaining": "Не подтверждено полное покрытие бюджетов §4 для релиза 1.0."
     },
     {
       "id": "REQ-PERF-011",
@@ -17692,7 +17706,8 @@
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
-        "script:view-perf"
+        "script:view-perf",
+        "script:view-memory"
       ],
       "remaining": "Проверка одной оптимизации не подтверждает наличие сравнений у всех оптимизаций проекта."
     },
@@ -17739,7 +17754,9 @@
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
         "docs/implementation/VIEW_BUDGETS.md",
-        "crates/hics-fm-qt/src/model/collection.rs"
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
@@ -17747,7 +17764,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. navigation_ms=158.10. Полная загрузка за 368.37 мс."
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. navigation_ms=77.31 (порог 100)"
     },
     {
       "id": "REQ-PERF-174",
@@ -17761,7 +17778,9 @@
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
         "docs/implementation/VIEW_BUDGETS.md",
-        "crates/hics-fm-qt/src/model/collection.rs"
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-174.json",
@@ -17769,7 +17788,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. rss_delta_kib=168856.00"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. rss_delta_kib=169796.00 (порог 61440)"
     },
     {
       "id": "REQ-PERF-175",
@@ -17783,7 +17802,9 @@
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
         "docs/implementation/VIEW_BUDGETS.md",
-        "crates/hics-fm-qt/src/model/collection.rs"
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-175.json",
@@ -17791,7 +17812,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. scroll_p99_ms=18.67"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. scroll_p99_ms=16.47 (порог 16.7)"
     },
     {
       "id": "REQ-PERF-176",
@@ -17804,14 +17825,16 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-176.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. startup_ms=3037.68, interactive_ms=3117.43"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400)"
     },
     {
       "id": "REQ-PERF-177",
@@ -17824,14 +17847,16 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-177.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Debug, Qt offscreen. empty_tab_ms=29.98, large_tab_ms=348.06"
+      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. empty_tab_ms=26.84 (порог 120), large_tab_ms=251.04 (порог 120)"
     },
     {
       "id": "REQ-PERF-201",
@@ -26504,13 +26529,16 @@
         "scripts/acceptance_contract.py",
         "scripts/test-acceptance.py",
         "scripts/quality_health.py",
-        "scripts/review_policy.py"
+        "scripts/review_policy.py",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/thumbnail_bitmaps.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-144.json",
-        "script:ci-reports"
+        "script:ci-reports",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::actual_decoder_classes_and_live_policy"
       ],
-      "remaining": "Разбор однострочных ожиданий не доказывает устранение каждой гонки."
+      "remaining": "Причина прежнего таймаута не доказана. Одна серия не подтверждает устранение всех гонок."
     },
     {
       "id": "REQ-TEST-150",
@@ -28653,13 +28681,16 @@
       "implementation_evidence": [
         "qa/view-perf/probe.cpp",
         "scripts/test-thumbnail-grid.py",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "scripts/view-perf.py",
+        "scripts/acceptance.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-093.json",
-        "script:thumbnail-grid"
+        "script:thumbnail-grid",
+        "script:thumbnail-dense"
       ],
-      "remaining": "Нужен отдельный замер p99 при 100 видимых готовых изображениях на эталонном стенде."
+      "remaining": "Не подтверждён бюджет непрерывной прокрутки на эталоне через frame_time. Release offscreen, 2560×1440. Полностью видны 192 миниатюр на кадре, 190 сдвигов, p99 сдвига 202.99 мс, общий p99 180.9 мс."
     },
     {
       "id": "REQ-THM-094",
