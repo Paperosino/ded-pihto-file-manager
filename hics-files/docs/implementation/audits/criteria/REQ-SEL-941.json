@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-941",
+  "spec": "| REQ-SEL-941 | Смена только регистра MUST работать на нечувствительных к регистру ФС. | MUST |",
+  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Sample становится sample с сохранением данных и без замены второй ссылки",
+      "route": "F2 в каталоге FUSE без различия регистра",
+      "expected": "Sample становится sample с сохранением данных и без замены второй ссылки",
+      "observed": "Старая сборка вернула EEXIST. Две стадии переименования прошли, cmp подтвердил содержимое. Проверка второй ссылки вынесена в Rust.",
+      "check": "script:case-rename",
+      "verdict": "PASS",
+      "probes": [
+        "script:case-rename",
+        "rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link",
+        "gui:RENAME"
+      ]
+    }
+  ]
+}

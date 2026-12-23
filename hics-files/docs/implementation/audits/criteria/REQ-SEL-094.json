@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-094",
+  "spec": "| REQ-SEL-094 | В sandbox MUST использоваться `xdg-document-portal`, а не обход ограничений. | MUST |",
+  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Исключить обход портала",
+      "route": "Вставка и drop",
+      "expected": "Исключить обход портала",
+      "observed": "Для portal MIME отключён fallback к списку URI. Проверен запрет путей в ядре.",
+      "check": "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers"
+      ]
+    },
+    {
+      "condition": "Проверить реальную выдачу и отзыв доступа в sandbox через xdg-document-portal.",
+      "verdict": "NOT RUN",
+      "reason": "Проверить реальную выдачу и отзыв доступа в sandbox через xdg-document-portal."
+    }
+  ]
+}

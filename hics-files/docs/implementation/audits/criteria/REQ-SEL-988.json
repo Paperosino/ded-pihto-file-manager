@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-988",
+  "spec": "| REQ-SEL-988 | Переименование во время операции MUST NOT прерывать операцию. | MUST |",
+  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Не перейти на новый объект",
+      "route": "Подмена имени источника при копировании",
+      "expected": "Не перейти на новый объект",
+      "observed": "Закреплённый источник не подменяется, при изменении возможен отказ",
+      "check": "rust:hics-fm-backend-local:copy::tests::path_replacement_does_not_switch_pinned_source",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::path_replacement_does_not_switch_pinned_source"
+      ]
+    },
+    {
+      "condition": "Обеспечить продолжение при чистом rename без ослабления контроля содержимого.",
+      "verdict": "NOT RUN",
+      "reason": "Обеспечить продолжение при чистом rename без ослабления контроля содержимого."
+    }
+  ]
+}

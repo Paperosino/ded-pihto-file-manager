@@ -1,0 +1,141 @@
+{
+  "id": "REQ-SEL-991",
+  "schema": 2,
+  "sources": "8b4eed8123a9caf3689c2eaac61157d39701ac3a93867ca113e9a141b21e141e",
+  "requirement": "b6f8f76775dae233cdd1cb750f6582e373a63533a911d8a31816ae58f952092b",
+  "matrix": "5963436ad0dbfc6028be955a483d1d0abdc40ee8673dae331eb5fac5e25658ef",
+  "spec": "669f3696b677c6729dfe5be0d6d54d446ad236df18084ca683c209053bff6240",
+  "status": "PASS",
+  "mode": "development",
+  "base": "684619e12242fad1cc29ad24485b39871234ac14",
+  "binary": "ec79a7c7f0c088407020c3c486df4b3ea85eb609099803682cd878104e12db19",
+  "cli": "25fff21ffdd98624b3f32aeef178e2cc0d55d4e3dbad5f57ad5436ea5177026d",
+  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f18709ad4cab3fc726dc65e92b28e619a04e9883494e5a76f55464887476ecc0"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "463ecf68da272abc60aa8c23a32682027f8cd61129afd7b3d7cd9aa6404d25c1",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "de631eb41b57ef7bf16e6b00f7c9ca0416ac54c4b1b4535c922c01a8b4880947",
+      "cacheKey": "2fd136b8016273328e2fb19b7e0f0fbf55b25e13a5ea24bee087a147ad6fac96",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6e917a3b507d103aacf802b25eb915830b299f9b35cd84be2f2214c81581a5e8",
+      "cacheKey": "57c314557886a703179fd334ffabf3d3153b3d7b63eed85eb299e72299186642",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "412917197fd78a95bc661870583b4cfba4a4541c9b2970887526c53a083cc053",
+      "cacheKey": "76eb64155413f1deaaae51f6fd498543ce8e1b5b14b95fc7b48c19dc854fca99",
+      "reused": false
+    },
+    "script:interaction-map": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dca0d3b79d901e6b442c7433c40b19caa4dabe1aefcb3a325c4be41150c56b59"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "507432b88dad3bf52a00291bf87de85509f55982099111ffbcddb5f64e28728d",
+      "cacheKey": "8f0e3d089915873a8ac657150fc1295560665b202829e06e3b8aea70b56df58d",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "a75f52241bfce79d6903b89632f0a9865fb2bf0a62f6314319b6d537d3690eef",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "31a3a5cff1810598f3fec72f106a4c79a83be7273c0d6608241a77e77682baa6",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092cd7b8159266b5112f592e8f2592288e1b3bcd45c19438abd9fcaa955290c5",
+      "cacheKey": "84a848037a049366b179f1e0a9afdd785eb78bf9b6569215a504ac0d8f4394fd",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "23e7898c42677e97d863cc8b6f4f81fb6aefcc0995415e2776727dd6549b528a",
+      "cacheKey": "cb4c866eab9b6d0a0e3acb4e7088ee74381dcec84e53345216c7199b888ee8ee",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4368578cbe00c4822f44e21a64261f7d26c67441b12d5ca240f00ad97dcf94fd"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1b6ee8f2d77fa0c657055721bd40ced3b6380f9c1e7132dfdbc5cf2703d20f6b"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a63c8083f706423fb4edbe09d7e19d63ce831dc84b036091b6d9b14beb0aa251"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b0bf3bec3671a375e27aa273907fc25e839325b0510357e2b3ed6627d63e51db"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d48b6a4b9e4f1a4e8483f5758841ffabe39dce2223ed255a356c704cd7330e6d"
+    },
+    "normal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "67cc2a442faac5e719a7e0b6d783ecf1c21b6eadb7e3e73415315cec26965836"
+    },
+    "reduced": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "88ba72e11ec12e29aef45e5cdfbe6483297c0b87be74a2fd167419ce9a1619c0"
+    }
+  },
+  "frames": {
+    "PALETTE": {
+      "path": "PALETTE/frames/646093-25.png",
+      "png": "723bdd30b0b2fcbf720948241818489e90315a3a724968faff912d2169034735",
+      "observation": "В палитре выделено Дерево, Ctrl+4 справа, нижняя строка частично видна на границе прокрутки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/646535-6.png",
+      "png": "73a2f8361bbfa2960fba18f0ebd44df8166aa5b87c59e97c6163d62931b76f23",
+      "observation": "Контур второй карточки охватывает имя и тип, подсказка размера справа внизу не закрывает файлы."
+    }
+  }
+}

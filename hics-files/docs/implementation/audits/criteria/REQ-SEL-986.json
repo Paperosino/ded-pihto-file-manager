@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-986",
+  "spec": "| REQ-SEL-986 | Двойной клик по исполняемому файлу MUST следовать настройке `view.exec_double_click` и MUST NOT запускать файл, принадлежащий другому пользователю, без подтверждения. | MUST |",
+  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Показать выбор до запуска",
+      "route": "Двойной клик и Enter по исполняемому файлу",
+      "expected": "Показать выбор до запуска",
+      "observed": "Оба пути открыли диалог на копии true",
+      "check": "script:interaction-map",
+      "verdict": "PASS",
+      "probes": [
+        "script:interaction-map"
+      ]
+    },
+    {
+      "condition": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах.",
+      "verdict": "NOT RUN",
+      "reason": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах."
+    }
+  ]
+}

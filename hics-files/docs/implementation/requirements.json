@@ -20947,9 +20947,15 @@
       "source": "docs/spec/13-interaction.md",
       "line": 849,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-core/src/clipboard.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-090.json",
+        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers"
+      ],
+      "remaining": "Нужен успешный импорт выданного fd документа."
     },
     {
       "id": "REQ-SEL-091",
@@ -21003,9 +21009,16 @@
       "source": "docs/spec/13-interaction.md",
       "line": 867,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/clipboard_reader.cpp",
+        "qml/Hics/Files/FileDrop.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-094.json",
+        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers"
+      ],
+      "remaining": "Проверить реальную выдачу и отзыв доступа в sandbox через xdg-document-portal."
     },
     {
       "id": "REQ-SEL-900",
@@ -21315,9 +21328,18 @@
       "source": "docs/spec/13-interaction.md",
       "line": 985,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/clipboard_intent.cpp",
+        "crates/hics-fm-qt/cpp/preview_texture.cpp",
+        "qml/Hics/Files/QuickView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-917.json",
+        "script:preview-clipboard",
+        "gui:QUICKVIEW",
+        "gui:QUICKVIEW_NARROW"
+      ]
     },
     {
       "id": "REQ-SEL-918",
@@ -21757,9 +21779,16 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1158,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/operations.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-941.json",
+        "script:case-rename",
+        "rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link",
+        "gui:RENAME"
+      ]
     },
     {
       "id": "REQ-SEL-942",
@@ -22146,9 +22175,16 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1360,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/format.cpp",
+        "qml/Hics/Files/Theme.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-965.json",
+        "script:interaction-map"
+      ],
+      "remaining": "Измерить обе оси остальных целей во всех представлениях и диалогах."
     },
     {
       "id": "REQ-SEL-966",
@@ -22482,9 +22518,16 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1545,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/prepare.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-986.json",
+        "script:interaction-map"
+      ],
+      "remaining": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах."
     },
     {
       "id": "REQ-SEL-987",
@@ -22512,36 +22555,63 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1547,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/src/copy.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-988.json",
+        "rust:hics-fm-backend-local:copy::tests::path_replacement_does_not_switch_pinned_source"
+      ],
+      "remaining": "Обеспечить продолжение при чистом rename без ослабления контроля содержимого."
     },
     {
       "id": "REQ-SEL-989",
       "source": "docs/spec/13-interaction.md",
       "line": 1603,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-989.json",
+        "script:interaction-map"
+      ],
+      "remaining": "Пройти остальные шаги §16.2 и §16.3 каждым каналом отдельно."
     },
     {
       "id": "REQ-SEL-990",
       "source": "docs/spec/13-interaction.md",
       "line": 1604,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-990.json",
+        "script:interaction-map"
+      ],
+      "remaining": "Добавить парные проверки эффектов остальных действий §3.7."
     },
     {
       "id": "REQ-SEL-991",
       "source": "docs/spec/13-interaction.md",
       "line": 1605,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/build.rs",
+        "scripts/check-interaction-map.py",
+        "qa/interaction/actions.json"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEL-991.json",
+        "script:interaction-map",
+        "gui:PALETTE"
+      ]
     },
     {
       "id": "REQ-SRC-001",

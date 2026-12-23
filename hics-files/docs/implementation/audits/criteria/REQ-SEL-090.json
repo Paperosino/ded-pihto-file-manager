@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-SEL-090",
+  "spec": "| REQ-SEL-090 | Портал-документы MUST обрабатываться через `fd` и MUST NOT копироваться по реконструированному пути. | MUST |",
+  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
+  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "criteria": [
+    {
+      "condition": "Не открывать документ по восстановленному пути",
+      "route": "URI документа → импорт",
+      "expected": "Не открывать документ по восстановленному пути",
+      "observed": "Отвергаются URI document portal с localhost, точками и кодированием",
+      "check": "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-core:clipboard::drop_tests::portal_paths_cannot_fall_back_to_file_transfers"
+      ]
+    },
+    {
+      "condition": "Нужен успешный импорт выданного fd документа.",
+      "verdict": "NOT RUN",
+      "reason": "Нужен успешный импорт выданного fd документа."
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+[Команды и буфер](INTERACTION_ROUTES.md) — a7d9347c. 1564 met, 46 partial, 268 unassessed.
+
 [Сворачивание групп](METADATA_GROUPS.md) — VIEW-093, eafb56ee. 1561 met, 39 partial, 278 unassessed.
 
 [Группировка по метаданным](METADATA_GROUPS.md) — тег и MIME, c9caada0. 1560 met, 39 partial, 279 unassessed.
