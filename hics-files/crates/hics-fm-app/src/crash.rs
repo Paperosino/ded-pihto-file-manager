@@ -1,11 +1,11 @@
 //! Local Rust panic diagnostics. Never serialize the panic payload, arguments,
 //! thread name, backtrace text, runtime paths or environment. No transport.
 use rustix::fs::{self, Mode, OFlags};
-use std::fs::{DirBuilder, File};
+use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::DirBuilderExt;
-use std::path::{Path, PathBuf};
+
+use std::path::{Component, Path, PathBuf};
 use std::time::Instant;
 
 const NAME: &str = "last-panic.json";
@@ -28,8 +28,31 @@ fn path() -> Option<PathBuf> {
         .map(|p| p.join("hics-fm/crashes"))
 }
 
-fn directory(path: &Path) -> io::Result<File> {
-    let dir = fs::open(path, READ | OFlags::DIRECTORY, Mode::empty())?;
+const RESOLVE: fs::ResolveFlags = fs::ResolveFlags::BENEATH
+    .union(fs::ResolveFlags::NO_MAGICLINKS)
+    .union(fs::ResolveFlags::NO_SYMLINKS);
+
+fn directory(path: &Path, create: bool) -> io::Result<File> {
+    if !path.is_absolute() || path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let mut dir = fs::open("/", OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())?;
+    let mut parts = path.components().peekable();
+    while let Some(component) = parts.next() {
+        let Component::Normal(name) = component else { continue };
+        let flags = if parts.peek().is_none() { READ } else { OFlags::PATH | OFlags::CLOEXEC };
+        let open = || fs::openat2(&dir, name, flags | OFlags::DIRECTORY, Mode::empty(), RESOLVE);
+        dir = match open() {
+            Err(rustix::io::Errno::NOENT) if create => {
+                match fs::mkdirat(&dir, name, Mode::RWXU) {
+                    Ok(()) | Err(rustix::io::Errno::EXIST) => {},
+                    Err(error) => return Err(error.into()),
+                }
+                open()?
+            },
+            result => result?,
+        };
+    }
     let stat = fs::fstat(&dir)?;
     if stat.st_uid != rustix::process::getuid().as_raw() || stat.st_mode & 0o077 != 0 {
         return Err(io::ErrorKind::PermissionDenied.into());
@@ -37,24 +60,23 @@ fn directory(path: &Path) -> io::Result<File> {
     Ok(dir.into())
 }
 
-fn save(path: &Path, report: &Report) -> io::Result<()> {
-    DirBuilder::new().recursive(true).mode(0o700).create(path)?;
-    let dir = directory(path)?;
+fn save(dir: &File, report: &Report) -> io::Result<()> {
     let tmp = format!(".pending-{}", std::process::id());
-    let mut file = File::from(fs::openat(
-        &dir,
+    let mut file = File::from(fs::openat2(
+        dir,
         tmp.as_str(),
         OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::RUSR | Mode::WUSR,
+        RESOLVE,
     )?);
     let result = (|| -> io::Result<()> {
         serde_json::to_writer(&mut file, report)?;
         file.sync_all()?;
-        fs::renameat(&dir, tmp.as_str(), &dir, NAME)?;
+        fs::renameat(dir, tmp.as_str(), dir, NAME)?;
         Ok(())
     })();
     if result.is_err() {
-        fs::unlinkat(&dir, tmp.as_str(), fs::AtFlags::empty())?;
+        fs::unlinkat(dir, tmp.as_str(), fs::AtFlags::empty())?;
     }
     result?;
     dir.sync_all()
@@ -62,13 +84,10 @@ fn save(path: &Path, report: &Report) -> io::Result<()> {
 
 pub(super) fn install() {
     let start = Instant::now();
-    let destination = path();
-    if let Some(dir) = destination.as_deref() {
-        if let Ok(pinned) =
-            DirBuilder::new().recursive(true).mode(0o700).create(dir).and_then(|()| directory(dir))
-        {
-            hics_fm_qt::install_native_report(pinned);
-        }
+    // Keep the same directory inode for both handlers, including after a rename.
+    let destination = path().and_then(|path| directory(&path, true).ok());
+    if let Some(pinned) = destination.as_ref().and_then(|dir| dir.try_clone().ok()) {
+        hics_fm_qt::install_native_report(pinned);
     }
     std::panic::set_hook(Box::new(move |info| {
         let mut site = std::collections::hash_map::DefaultHasher::new();
@@ -91,9 +110,9 @@ pub(super) fn install() {
     }));
 }
 
-fn load(path: &Path) -> io::Result<Report> {
-    let dir = directory(path)?;
-    let fd = fs::openat(&dir, NAME, READ | OFlags::NONBLOCK, Mode::empty())?;
+fn read_record(path: &Path, name: &str) -> io::Result<Vec<u8>> {
+    let dir = directory(path, false)?;
+    let fd = fs::openat2(&dir, name, READ | OFlags::NONBLOCK, Mode::empty(), RESOLVE)?;
     let meta = fs::fstat(&fd)?;
     if fs::FileType::from_raw_mode(meta.st_mode) != fs::FileType::RegularFile
         || meta.st_uid != rustix::process::getuid().as_raw()
@@ -105,27 +124,95 @@ fn load(path: &Path) -> io::Result<Report> {
     }
     let mut bytes = Vec::new();
     File::from(fd).take(LIMIT + 1).read_to_end(&mut bytes)?;
-    let report: Report = serde_json::from_slice(&bytes).map_err(|_| io::ErrorKind::InvalidData)?;
-    if bytes.len() > 512
-        || report.schema != 1
-        || report.version.is_empty()
-        || !report.version.bytes().all(|b| b.is_ascii_digit() || b == b'.')
-    {
+    if bytes.len() > 512 {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(bytes)
+}
+
+fn valid_version(version: &str) -> bool {
+    let mut parts = version.split('.');
+    (0..3).all(|_| {
+        parts
+            .next()
+            .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()) && s.parse::<u32>().is_ok())
+    }) && parts.next().is_none()
+}
+
+fn load(path: &Path) -> io::Result<Report> {
+    let report: Report = serde_json::from_slice(&read_record(path, NAME)?)
+        .map_err(|_| io::ErrorKind::InvalidData)?;
+    if report.schema != 1 || !valid_version(&report.version) {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(report)
 }
 
-pub(super) fn show(mut out: impl Write) -> io::Result<()> {
-    let report = load(&path().ok_or(io::ErrorKind::NotFound)?)?;
-    serde_json::to_writer(&mut out, &report)?;
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NativeReport {
+    schema: u8,
+    version: String,
+    signal: String,
+}
+
+pub(super) fn show(mut out: impl Write, native: bool) -> io::Result<()> {
+    let path = path().ok_or(io::ErrorKind::NotFound)?;
+    if native {
+        let record: NativeReport = serde_json::from_slice(&read_record(&path, "last-native.json")?)
+            .map_err(|_| io::ErrorKind::InvalidData)?;
+        if record.schema != 1
+            || !valid_version(&record.version)
+            || !matches!(
+                record.signal.as_str(),
+                "SIGABRT" | "SIGBUS" | "SIGFPE" | "SIGILL" | "SIGSEGV"
+            )
+        {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        serde_json::to_writer(&mut out, &record)?;
+    } else {
+        serde_json::to_writer(&mut out, &load(&path)?)?;
+    }
     writeln!(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs::DirBuilder;
+    use std::os::unix::fs::DirBuilderExt;
     use std::os::unix::fs::{MetadataExt, symlink};
+
+    #[test]
+    fn report_stays_in_original_directory_after_swap() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let initial = root.path().join("initial");
+        let retired = root.path().join("retired");
+        let pinned = directory(&initial, true)?;
+        std::fs::rename(&initial, &retired)?;
+        DirBuilder::new().mode(0o700).create(&initial)?;
+        save(
+            &pinned,
+            &Report { schema: 1, version: "0.1.0".to_owned(), site_hash: 7, uptime_s: 4 },
+        )?;
+        assert_eq!(load(&retired)?.site_hash, 7);
+        assert!(std::fs::read_dir(initial)?.next().is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn linked_ancestor_cannot_receive_crash_state() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let outside = tempfile::tempdir()?;
+        let alias = root.path().join("alias");
+        symlink(outside.path(), &alias)?;
+        assert!(directory(&alias.join("crashes"), true).is_err());
+        assert!(directory(&root.path().join("missing/../crashes"), true).is_err());
+        assert!(!root.path().join("missing").try_exists()?);
+        assert!(std::fs::read_dir(outside.path())?.next().is_none());
+        Ok(())
+    }
 
     #[test]
     fn panic_is_recorded_without_payload() -> Result<(), Box<dyn std::error::Error>> {
@@ -168,7 +255,10 @@ mod tests {
         let file = dir.join(NAME);
         symlink(&other, &file)?;
         assert!(load(&dir).is_err(), "must refuse symlink");
-        save(&dir, &Report { schema: 1, version: "0.1.0".to_owned(), site_hash: 2, uptime_s: 3 })?;
+        save(
+            &directory(&dir, false)?,
+            &Report { schema: 1, version: "0.1.0".to_owned(), site_hash: 2, uptime_s: 3 },
+        )?;
         assert_eq!(std::fs::read_to_string(other)?, "private", "referent must remain untouched");
         std::fs::write(
             file,

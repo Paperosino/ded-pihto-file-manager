@@ -54,15 +54,17 @@ fn run() -> Result<(), Box<dyn Error>> {
     if rustix::process::dumpable_behavior()? != rustix::process::DumpableBehavior::NotDumpable {
         return Err("cannot protect credential memory".into());
     }
-    crash::install();
     let mut args = std::env::args_os().skip(1);
     let argument = args.next();
     if argument.as_deref() == Some(std::ffi::OsStr::new("--show-crash-report")) {
-        if args.next().is_some() {
-            return Err("usage: hics-fm-app --show-crash-report".into());
+        let mode = args.next();
+        let native = mode.as_deref() == Some(std::ffi::OsStr::new("--native"));
+        if (mode.is_some() && !native) || args.next().is_some() {
+            return Err("usage: hics-fm-app --show-crash-report [--native]".into());
         }
-        return Ok(crash::show(io::stdout().lock())?);
+        return Ok(crash::show(io::stdout().lock(), native)?);
     }
+    crash::install();
     if argument.as_deref() == Some(std::ffi::OsStr::new("--places")) {
         if args.next().as_deref() != Some(std::ffi::OsStr::new("--json")) || args.next().is_some() {
             return Err("usage: hics-fm-app --places --json".into());
