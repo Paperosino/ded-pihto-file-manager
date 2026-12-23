@@ -1685,7 +1685,6 @@ dependencies = [
  "cxx-qt-lib",
  "hics-fm-qt",
  "hics-fm-vfs",
- "libc",
  "rustix 1.1.6",
  "serde",
  "serde_json",

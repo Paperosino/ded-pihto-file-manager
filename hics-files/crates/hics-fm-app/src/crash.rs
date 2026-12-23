@@ -1,6 +1,5 @@
 //! Local Rust panic diagnostics. Never serialize the panic payload, arguments,
 //! thread name, backtrace text, runtime paths or environment. No transport.
-mod fatal;
 use rustix::fs::{self, Mode, OFlags};
 use std::fs::{DirBuilder, File};
 use std::hash::{Hash, Hasher};
@@ -65,7 +64,11 @@ pub(super) fn install() {
     let start = Instant::now();
     let destination = path();
     if let Some(dir) = destination.as_deref() {
-        fatal::install(dir);
+        if let Ok(pinned) =
+            DirBuilder::new().recursive(true).mode(0o700).create(dir).and_then(|()| directory(dir))
+        {
+            hics_fm_qt::install_native_report(pinned);
+        }
     }
     std::panic::set_hook(Box::new(move |info| {
         let mut site = std::collections::hash_map::DefaultHasher::new();

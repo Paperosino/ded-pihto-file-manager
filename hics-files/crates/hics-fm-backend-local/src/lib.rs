@@ -57,6 +57,7 @@ use sys::xattr_fd;
 pub use watch::initialize_watch_budget;
 mod listing_volume;
 mod sys;
+pub use sys::fatal::install_native_report;
 pub use sys::launch::spawn_desktop;
 pub use sys::removal::remove_checked;
 pub use sys::{inotify, linux, sealed};

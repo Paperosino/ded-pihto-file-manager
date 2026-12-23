@@ -63,7 +63,7 @@ pub async fn initialize_view_state() -> std::io::Result<()> {
 }
 
 /// Install local mount discovery before any desktop worker starts.
-pub use hics_fm_backend_local::install_mount_reader;
+pub use hics_fm_backend_local::{install_mount_reader, install_native_report};
 
 /// Bounded startup-only diagnostic; never echoes values from the configuration.
 pub fn view_state_startup_diagnostic() -> &'static str {

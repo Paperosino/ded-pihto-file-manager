@@ -537,7 +537,7 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:release-contracts")
     if key == "REQ-TEST-174":
         names.update({"script:privacy", "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
-                      "rust:hics-fm-app:crash::fatal::tests::native_failure_retains_signal_and_private_report"})
+                      "rust:hics-fm-backend-local:sys::fatal::tests::native_failure_retains_signal_and_private_report"})
     if key == "REQ-ENG-028":
         names.add("rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping")
     if key == "REQ-ENG-059":

@@ -1,16 +1,14 @@
 //! Minimal native crash marker. No heap, formatting, Qt or Rust locks in the handler.
-use super::{DirBuilder, DirBuilderExt, Path, directory};
+use std::fs::File;
 use std::os::fd::IntoRawFd;
 use std::sync::atomic::{AtomicI32, Ordering};
 
 static DIR: AtomicI32 = AtomicI32::new(-1);
 const SIGNALS: &[i32] = &[libc::SIGABRT, libc::SIGBUS, libc::SIGFPE, libc::SIGILL, libc::SIGSEGV];
 
-pub(super) fn install(path: &Path) {
-    if DirBuilder::new().recursive(true).mode(0o700).create(path).is_err() {
-        return;
-    }
-    let Ok(dir) = directory(path) else { return };
+/// Pin the application's private crash directory and register fatal handlers once.
+/// Called by the standalone app after credential and directory validation.
+pub fn install_native_report(dir: File) {
     // Keep this CLOEXEC descriptor pinned until process exit, including during shutdown.
     if DIR
         .compare_exchange(
@@ -104,9 +102,11 @@ mod tests {
         const KEY: &str = "HICS_FM_FATAL_TEST_CHILD";
         if let Ok(value) = std::env::var(KEY) {
             let signal: i32 = value.parse()?;
-            assert!(SIGNALS.contains(&signal));
+            assert!(SIGNALS.contains(&signal), "only test known fatal signals");
             rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
-            super::super::install();
+            install_native_report(File::open(
+                std::env::var_os("HICS_FM_FATAL_DIR").ok_or("missing child directory")?,
+            )?);
             // SAFETY: raise(3) addresses the current test child only. A panic
             // would exercise the wrong crash path.
             unsafe {
@@ -115,25 +115,26 @@ mod tests {
             return Err("fatal signal returned".into());
         }
         let root = tempfile::tempdir()?;
-        let file = root.path().join("hics-fm/crashes/last-native.json");
+        let file = root.path().join("last-native.json");
         for (signal, name) in
             SIGNALS.iter().zip(["SIGABRT", "SIGBUS", "SIGFPE", "SIGILL", "SIGSEGV"])
         {
             let result = std::process::Command::new(std::env::current_exe()?)
                 .args([
                     "--exact",
-                    "crash::fatal::tests::native_failure_retains_signal_and_private_report",
+                    "sys::fatal::tests::native_failure_retains_signal_and_private_report",
                 ])
                 .env(KEY, signal.to_string())
-                .env("XDG_STATE_HOME", root.path())
+                .env("HICS_FM_FATAL_DIR", root.path())
                 .output()?;
             assert_eq!(result.status.signal(), Some(*signal));
             assert_eq!(file.metadata()?.mode() & 0o777, 0o600);
-            let record: serde_json::Value = serde_json::from_slice(&std::fs::read(&file)?)?;
-            assert_eq!(
-                record,
-                serde_json::json!({"schema":1,"version":env!("CARGO_PKG_VERSION"),"signal":name})
+            let record = std::fs::read_to_string(&file)?;
+            let expected = format!(
+                r#"{{"schema":1,"version":"{}","signal":"{name}"}}"#,
+                env!("CARGO_PKG_VERSION")
             );
+            assert_eq!(record.trim_end(), expected, "native marker schema");
         }
         Ok(())
     }
