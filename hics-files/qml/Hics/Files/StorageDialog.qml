@@ -289,6 +289,11 @@ Dialog {
     function connectServer(fingerprint = "", automatic = false) {
         if (service.busy || address.inputMethodComposing || !address.text.trim()) return
         remoteAttempted = true
+        if (!service.validateServer(address.text.trim())) {
+            needsLogin = false
+            password.clear()
+            return
+        }
         if (useNative) {
             needsLogin = !automatic && !anonymous && !loginName.text
             if (needsLogin) { service.cancel(); return }

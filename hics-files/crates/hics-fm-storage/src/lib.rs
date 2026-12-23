@@ -58,6 +58,11 @@ fn canonical_server(text: &str) -> Result<String> {
         &rest[authority.len()..]
     ))
 }
+/// Pure admission check before asking for credentials. The backend still
+/// validates again at use time, independently of any UI checks.
+pub fn valid_server_address(text: &str) -> bool {
+    address(text).is_ok()
+}
 fn address(text: &str) -> Result<glib::Uri> {
     if text.len() > 4096 || text.chars().any(|c| c.is_control() || c.is_whitespace() || c == '\\') {
         return Err(crate::StorageError::Invalid);
@@ -963,6 +968,8 @@ mod tests {
             "ftps://host/%0d%0a",
             "ftps://user@example.invalid/",
             "sftp://user:pw@example.invalid/",
+            "smb://guest:fixture-secret-check@example.invalid/share",
+            "smb://guest%3Apass@example.invalid/share",
             "smb://host/?key=1",
             "davs://host/#x",
             "sftp://host/%0a",

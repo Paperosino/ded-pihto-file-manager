@@ -70,6 +70,9 @@ mod qobject {
         #[qinvokable]
         fn visit(self: Pin<&mut StorageModel>, index: i32);
         #[qinvokable]
+        #[cxx_name = "validateServer"]
+        fn validate_server(self: Pin<&mut StorageModel>, address: &QString) -> bool;
+        #[qinvokable]
         #[cxx_name = "agentAvailable"]
         fn agent_available(self: &StorageModel) -> bool;
         #[qinvokable]
@@ -201,6 +204,13 @@ impl qobject::StorageModel {
     }
     fn forget(self: Pin<&mut Self>, address: QString, user: QString) {
         self.remote_task(Task::Forget(address.to_string(), user.to_string()));
+    }
+    fn validate_server(mut self: Pin<&mut Self>, address: &QString) -> bool {
+        if hics_fm_storage::valid_server_address(&address.to_string()) {
+            return true;
+        }
+        self.as_mut().set_failure(QString::from("invalid"));
+        false
     }
     fn agent_available(&self) -> bool {
         std::env::var_os("SSH_AUTH_SOCK").is_some_and(|v| !v.is_empty())
