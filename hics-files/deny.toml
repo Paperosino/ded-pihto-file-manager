@@ -33,6 +33,7 @@ skip = [
     { crate = "hashbrown@0.15.5", reason = "Required by lru@0.12.5. Remove when upstream converges on 0.17.2." },
     { crate = "hermit-abi@0.3.9", reason = "Required by io-lifetimes@1.0.11. Remove when upstream converges on 0.5.3." },
     { crate = "hybrid-array@0.2.3", reason = "Required by ml-kem@0.2.3. Remove when upstream converges on 0.4.16." },
+    { crate = "itertools@0.10.5", reason = "Bench-only criterion@0.5.1 and criterion-plot@0.5.0 require 0.10. Remove when the benchmark dependencies converge on 0.14.0." },
     { crate = "itertools@0.12.1", reason = "Required by tantivy-columnar@0.3.0, tantivy@0.22.1. Remove when upstream converges on 0.14.0." },
     { crate = "itertools@0.13.0", reason = "Required by versions@6.3.2. Remove when upstream converges on 0.14.0." },
     { crate = "linux-raw-sys@0.4.15", reason = "Required by rustix@0.38.44. Remove when upstream converges on 0.12.1." },

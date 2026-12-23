@@ -12,7 +12,7 @@ rust-version = "1.85"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
-tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+tracing = { version = "~0.1.44", default-features = false, features = ["std"] }
 hics-fm-test-fs = { version = "0.1", path = "crates/hics-fm-test-fs" }
 hics-fm-ops = { version = "0.1", path = "crates/hics-fm-ops" }
 hics-fm-core = { version = "0.1", path = "crates/hics-fm-core" }
