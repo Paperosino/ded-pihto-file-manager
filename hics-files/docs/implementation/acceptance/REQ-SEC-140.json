@@ -1,0 +1,65 @@
+{
+  "id": "REQ-SEC-140",
+  "schema": 2,
+  "sources": "56626129f663331e672ccc21edaf8ba9e5af54bea955757d618d85b4fdf814d8",
+  "requirement": "817b4fdc6fb672417ebfcf991f8291a6a987c099e2133c4c26f1bcf93d704c3e",
+  "matrix": "aaa59dc6695907b61bffcd889885426b096034c9e82db9250450b7a9291cdf87",
+  "spec": "bad4ac4e26dad97b7fbe6a4dc15f5be23c73547c547ae41a7f7cccff80131dc0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "6070c7af077f85d7eb01c040eaf5cff2842c60d7",
+  "binary": "d53e6393347957c49523a33b4b4aa2519b592a0b17145d8fcfc3acf561f50b0f",
+  "cli": "abeb654aa675abb93fbd70b49690d0f191a9de545580ac5e707e0d990bcb6813",
+  "environment": "e8aa20e6feed864944fac9e025d9bcc95683847167752a9c1bb10fae98885e23",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8365a43850e211168f86bb71f16c759a3f99fb8c112ee72893c1934ba1a1998"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "f5ae5a85d99f54bf75ecb6a680d6c3073036d2c636262e4297c32d8e221a744c",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "07c82c90a210268f7469d1a5d9d6f49baec045c47dbaee347ab2f26937e2ca9f",
+      "cacheKey": "004db78a85e3b04a703f42359bff424c4c245c7a95a52090b43470d51f73e97f",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "17ec9e66b1cba2006b1a5175b30a732e3a337ad72a0caf7844e25552ae67ab99",
+      "cacheKey": "2bfaca326c7c89aa3c808a3bab4497b86a4e273e7bd31f295c949224819def14",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ccaae79e9a7198c58804c89d207fffba37db3ef2e1c0e2e397628165d19b8e88",
+      "cacheKey": "46524a870ef00e5863d01bac9e7f42bca5f0f99a3cfe1cb44ca685eb0a5e41e9",
+      "reused": false
+    },
+    "script:privacy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e28045fb57b183465a5f32ab49032a61e9bc57abec217c3392ded3087094cf1f"
+    },
+    "script:sec-140": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "877d97719e5b933de218f215a52d1fd379bff49a9314785fb8cd66e5cd716c65"
+    },
+    "script:ux009-network": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "acb02c414146e700b9906d318b7d88391a50b6eb23cf83b79298ce1796955d15"
+    }
+  },
+  "frames": {}
+}

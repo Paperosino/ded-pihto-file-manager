@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-TEST-111",
   "spec": "| REQ-TEST-111 | Тесты безопасности MUST проверять **отсутствие побочного эффекта** (файл не создан, лог чист), а не только код ошибки. | MUST |",
-  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "build": "12ff513fbfe412d861dc2a86d285c9eaface805a",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
   "criteria": [
     {
       "condition": "Не изменить чужой файл и не раскрыть сообщение",
       "route": "Сбой и замена ссылки",
       "expected": "Не изменить чужой файл и не раскрыть сообщение",
-      "observed": "Содержимое referent сохранено, контрольная строка отсутствует в двух потоках и файле.",
+      "observed": "Ранее на 9d77b770. Содержимое referent сохранено, контрольная строка отсутствует в двух потоках и файле.",
       "check": "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
       "verdict": "PASS",
       "probes": [
@@ -21,7 +21,7 @@
       "condition": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
       "route": "script:archive-boundary",
       "expected": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
-      "observed": "Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
+      "observed": "Ранее на 9d77b770. Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
       "check": "script:archive-boundary",
       "probes": [
         "script:archive-boundary"
@@ -29,10 +29,34 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Просмотр не создаёт профиль, запись не переходит к подменённому родителю.",
+      "expected": "Просмотр не создаёт профиль, запись не переходит к подменённому родителю.",
+      "observed": "Проверены openat2 с BENEATH и запретом ссылок, отказ при переходе через .. до mkdirat и сохранение в исходный inode после переименования.",
+      "route": "script:privacy → rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap → rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
+      "check": "script:privacy",
+      "probes": [
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Предварительный просмотр показывает только разрешённые поля двух типов записей.",
+      "expected": "Предварительный просмотр показывает только разрешённые поля двух типов записей.",
+      "observed": "Сверены Rust panic и настоящий SIGABRT. Подмена схемы, сигнала, версии и размера отвергнута без вывода записи.",
+      "route": "script:privacy",
+      "check": "script:privacy",
+      "probes": [
+        "script:privacy"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Тесты безопасности MUST проверять **отсутствие побочного эффекта** (файл не создан, лог чист), а не только код ошибки.",
       "verdict": "NOT RUN",
-      "reason": "Нужны проверки побочных эффектов для остальных SEC."
+      "reason": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
     }
   ],
-  "criteria_change": "Добавлена проверка архива и фактического результата через CLI и GUI. Сохранены предыдущие подтверждения и открытые ограничения."
+  "criteria_change": "Новая проверка приватности и отказов, прежние ограничения сохранены."
 }

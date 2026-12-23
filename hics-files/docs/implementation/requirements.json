@@ -3880,9 +3880,16 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 294,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "ci/check_artifacts.py",
+        "qa/privacy/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-009.json",
+        "script:privacy"
+      ],
+      "remaining": "Не подтверждены отсутствие всех абсолютных путей разработчика и полнота проверки истории."
     },
     {
       "id": "REQ-ENG-010",
@@ -19957,7 +19964,10 @@
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
         "crates/hics-fm-search/src/content.rs",
-        "crates/hics-fm-search/src/background.rs"
+        "crates/hics-fm-search/src/background.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/run.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -19969,7 +19979,10 @@
         "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
         "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches",
         "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
-        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -19991,7 +20004,10 @@
         "crates/hics-fm-search/src/durable.rs",
         "crates/hics-fm-search/src/recovery.rs",
         "crates/hics-fm-search/src/content.rs",
-        "crates/hics-fm-search/src/background.rs"
+        "crates/hics-fm-search/src/background.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/run.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20003,7 +20019,10 @@
         "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
         "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
         "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
-        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
+        "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
       ],
       "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     },
@@ -20589,9 +20608,24 @@
       "source": "docs/spec/20-security.md",
       "line": 198,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "scripts/network_oracle.py",
+        "scripts/test-ux009-network.py",
+        "qa/sec-140/acceptance.py",
+        "scripts/dav_fixture.py",
+        "crates/hics-fm-storage/src/native.rs",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/run.py"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-140.json",
+        "script:ux009-network",
+        "script:privacy",
+        "script:sec-140",
+        "docs/implementation/acceptance/REQ-SEC-140.json"
+      ]
     },
     {
       "id": "REQ-SEC-141",
@@ -20601,14 +20635,15 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "crates/hics-fm-app/src/main.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-141.json",
         "script:privacy",
         "gui:VIEWS"
       ],
-      "remaining": "Нет интерфейса с описанием opt-in и отзывом разрешения."
+      "remaining": "Нет пользовательского интерфейса осознанного согласия и отзыва. Отправка отсутствует."
     },
     {
       "id": "REQ-SEC-142",
@@ -25950,13 +25985,20 @@
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
-        "scripts/archive_boundary.py"
+        "scripts/archive_boundary.py",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/run.py",
+        "ci/check_artifacts.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-111.json",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
       ],
-      "remaining": "Нужны проверки побочных эффектов для остальных SEC."
+      "remaining": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
     },
     {
       "id": "REQ-TEST-112",
@@ -26000,13 +26042,18 @@
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
-        "scripts/archive_boundary.py"
+        "scripts/archive_boundary.py",
+        "crates/hics-fm-app/src/crash.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/run.py",
+        "ci/check_artifacts.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "script:privacy"
       ],
-      "remaining": "Не подтверждены все сценарии SEC и отдельные привилегированные стенды."
+      "remaining": "Нет полной проверки распределения остальных SEC по привилегированным стендам."
     },
     {
       "id": "REQ-TEST-120",
@@ -26157,13 +26204,16 @@
         "qml/Hics/Files/ExtractionPanel.qml",
         "crates/hics-fm-qt/src/model/extraction.rs",
         "qa/archive-extract/legacy.sh",
-        "qa/archive-extract/probe.cpp"
+        "qa/archive-extract/probe.cpp",
+        "ci/check_artifacts.py",
+        "qa/privacy/run.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
-        "script:archive-legacy"
+        "script:archive-legacy",
+        "script:privacy"
       ],
-      "remaining": "Остальные логи, удалённые задания и содержимое растров требуют отдельных проверок."
+      "remaining": "Требуются проверки остальных журналов, пикселей и содержимого упакованных данных."
     },
     {
       "id": "REQ-TEST-135",
@@ -26477,14 +26527,15 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "crates/hics-fm-app/src/main.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-170.json",
         "script:privacy",
         "gui:VIEWS"
       ],
-      "remaining": "Нет механизма явного согласия и отзыва для будущего транспорта."
+      "remaining": "Нет пользовательского интерфейса осознанного согласия и отзыва. Отправка отсутствует."
     },
     {
       "id": "REQ-TEST-171",
@@ -26526,14 +26577,15 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
-        "crates/hics-fm-app/src/main.rs"
+        "crates/hics-fm-app/src/main.rs",
+        "qa/privacy/run.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-173.json",
         "script:privacy",
         "rust:hics-fm-app:crash::tests::report_never_follows_a_link_or_displays_extra_fields"
       ],
-      "remaining": "Не реализована кнопка просмотра отправляемой записи. Отправки нет."
+      "remaining": "Просмотр доступен через CLI. Кнопка в интерфейсе перед отправкой не реализована."
     },
     {
       "id": "REQ-TEST-174",

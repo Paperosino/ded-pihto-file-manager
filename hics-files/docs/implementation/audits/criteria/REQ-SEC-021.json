@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "4352e10b87b55cc68be4a176fc9e0aa64073de3b",
-  "review": "Самопроверка §32. Воспроизведены подмена каталога, потеря унаследованного правила и удаление исходного маркера. Сохранены открытые условия по остальным путям.",
+  "build": "12ff513fbfe412d861dc2a86d285c9eaface805a",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
   "criteria": [
     {
       "condition": "Запрет перехода к перенаправленному родителю индекса",
       "route": "Scope::metadata и StampReader::read",
       "expected": "Отклонить новый путь через подменённого предка",
-      "observed": "Проверены невозможность получить метку через подмену и отсутствие внешней записи в выдаче",
+      "observed": "Ранее на 4352e10b. Проверены невозможность получить метку через подмену и отсутствие внешней записи в выдаче",
       "check": "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
       "verdict": "PASS",
       "probes": [
@@ -21,7 +21,7 @@
       "condition": "Открытие дочерних записей поиска через openat2",
       "route": "Scope::metadata и scope::resolve",
       "expected": "Ссылка остаётся ссылкой, повтор ограничен",
-      "observed": "Внешний объект недоступен через ссылку и родительский переход, IO не повторялся",
+      "observed": "Ранее на 4352e10b. Внешний объект недоступен через ссылку и родительский переход, IO не повторялся",
       "check": "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata, rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
       "verdict": "PASS",
       "probes": [
@@ -33,7 +33,7 @@
       "condition": "Защита каталогов info и files",
       "route": "trash_directory и открытие дочерних записей через namespace::beneath",
       "expected": "Не принимать перенаправленные каталоги",
-      "observed": "Ссылка вместо служебного каталога не позволила удалить описание или переместить объект",
+      "observed": "Ранее на 4352e10b. Ссылка вместо служебного каталога не позволила удалить описание или переместить объект",
       "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
       "verdict": "PASS",
       "probes": [
@@ -45,7 +45,7 @@
     {
       "condition": "Дочернее имя привязано к дескриптору",
       "expected": "Исключён CWD и выход к родителю",
-      "observed": "Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
+      "observed": "Ранее на 4352e10b. Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
@@ -56,7 +56,7 @@
     {
       "condition": "Отказ при выходе через ссылку",
       "expected": "Не читать внешний объект",
-      "observed": "Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
+      "observed": "Ранее на 4352e10b. Ядро отклонило ссылку и абсолютный дочерний путь, замена пути не перенаправила чтение",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
@@ -65,9 +65,23 @@
       "check": "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape"
     },
     {
-      "condition": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды.",
+      "condition": "Просмотр не создаёт профиль, запись не переходит к подменённому родителю.",
+      "expected": "Просмотр не создаёт профиль, запись не переходит к подменённому родителю.",
+      "observed": "Проверены openat2 с BENEATH и запретом ссылок, отказ при переходе через .. до mkdirat и сохранение в исходный inode после переименования.",
+      "route": "script:privacy → rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap → rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
+      "check": "script:privacy",
+      "probes": [
+        "script:privacy",
+        "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
+        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\",
       "verdict": "NOT RUN",
       "reason": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
     }
-  ]
+  ],
+  "criteria_change": "Новая проверка приватности и отказов, прежние ограничения сохранены."
 }
