@@ -272,6 +272,11 @@ def audit_script(stage,text):
         require(report["profile"]=="offscreen-software" and report["quick"] is True
                 and [r["rows"] for r in report["samples"]]==[0,10000,10000,100000]
                 and report["samples"][-1]["recycled"],"missing directory measurements")
+        nav=report["samples"][2]
+        require([r["navigation"] for r in report["samples"]]==[False,False,True,False]
+                and 0 < nav.get("first_content_ms",0) <= nav["tab_ms"]
+                and report["values"]["navigation_ms"]==nav["first_content_ms"],
+                "missing or inconsistent first navigation frame")
     elif stage=="script:copy-perf":
         exact_lines(text,["PASS F01 median threshold and verified profiles"])
     elif stage=="script:grouped-copy":

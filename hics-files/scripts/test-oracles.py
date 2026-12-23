@@ -12,6 +12,20 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_navigation_uses_the_first_content_swap(self):
+        rows = [dict(rows=n, navigation=i==2, recycled=i==3)
+                for i,n in enumerate([0,10000,10000,100000])]
+        report = dict(profile="offscreen-software", quick=True, samples=rows,
+                      values=dict(navigation_ms=85))
+        nav = rows[2]
+        nav.update(first_content_ms=85, tab_ms=320)
+        cli.audit_script("script:view-perf",json.dumps(report))
+        for bad in (dict(first_content_ms=0),dict(tab_ms=80),
+                    dict(navigation=False),dict(first_content_ms=320)):
+            rows[2] = nav | bad
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:view-perf",json.dumps(report))
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR","/var/tmp"))
         self.addCleanup(tmp.cleanup)

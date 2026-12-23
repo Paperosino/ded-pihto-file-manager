@@ -10,6 +10,7 @@
 #include <QJsonDocument>
 #include <time.h>
 #include <array>
+#include <atomic>
 
 namespace {
 qint64 now() {
@@ -45,14 +46,44 @@ class Observer final : public QObject {
     bool recycled = false;
     const bool grid = qEnvironmentVariableIsSet("BENCH_GRID");
     bool switched = false;
-    int hits = 0;
+    int hits = 0, maxReady = 0, hundredFrames = 0;
+    // Render-thread handoff. Do not query QML from the queued swap callback
+    // to infer what was already present when that frame was synchronized.
+    std::atomic<bool> synchronizedRows{false};
+    qint64 firstContent = 0;
     qint64 nextMove = 0;
 
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
+            if (!target.isEmpty()) {
+                // During synchronization Qt blocks the GUI thread. This probe
+                // navigates from an empty tab, so no old delegate can qualify.
+                connect(window.data(), &QQuickWindow::afterSynchronizing, this, [this] {
+                    if (!view || !tab || !view->isVisible() ||
+                        window->property("activeTab").toInt() != 1) return;
+                    auto content = view->property("contentItem").value<QQuickItem*>();
+                    if (!content || view->property("count").toInt() <= 0) return;
+                    for (auto child : content->childItems()) {
+                        bool ok = false;
+                        const int index = child->property("index").toInt(&ok);
+                        if (!ok || index < 0 || !child->isVisible() || child->opacity() <= 0 ||
+                            child->width() <= 0 || child->height() <= 0) continue;
+                        const auto bounds = child->mapRectToItem(view, child->boundingRect());
+                        if (bounds.intersects(view->boundingRect())) {
+                            synchronizedRows.store(true);
+                            break;
+                        }
+                    }
+                }, Qt::DirectConnection);
+            }
             connect(window.data(), &QQuickWindow::frameSwapped, this, [this] {
                 const auto t = now();
-                QMetaObject::invokeMethod(this, [this,t] { if (window && t > qMax(tab,last)) frame(t); }, Qt::QueuedConnection);
+                const bool content = synchronizedRows.exchange(false);
+                QMetaObject::invokeMethod(this, [this,t,content] {
+                    if (!window || t <= qMax(tab,last)) return;
+                    if (content && !firstContent) firstContent = t;
+                    frame(t);
+                }, Qt::QueuedConnection);
             }, Qt::DirectConnection);
         }
         return false;
@@ -149,6 +180,10 @@ class Observer final : public QObject {
                         ++loaded;
                     }
                 }
+                if (scrolling) {
+                    maxReady = qMax(maxReady, loaded);
+                    if (loaded >= 100) ++hundredFrames;
+                }
                 if (loaded > 0) {
                     if (scrolling && !hits) window->grabWindow().save(qEnvironmentVariable("BENCH_GRID"));
                     if (scrolling) ++hits;
@@ -172,10 +207,18 @@ class Observer final : public QObject {
             {"peak_sample_kib",peak},{"recycled",recycled},{"low",minIndex},{"high",maxIndex},
             {"frames",frames},{"warm_kib",warmed},{"scroll_ms",scrolling ? (t-scrolling)/1e6 : 0},
             {"p99_ms",bucket/100.}};
+        if (!target.isEmpty()) {
+            if (firstContent <= tab || firstContent > t) qFatal("no synchronized navigation frame");
+            report.insert("first_content_ms", (firstContent-tab)/1e6);
+        }
         QJsonArray samples;
         for (int i=0; i<minutes; ++i) samples.append(minuteRss[i]);
         report.insert("minute_rss_kib",samples);
-        if (grid) report.insert("loadedPages",hits);
+        if (grid) {
+            report.insert("loadedPages",hits);
+            report.insert("maxReadyVisible",maxReady);
+            report.insert("framesWith100Ready",hundredFrames);
+        }
         fprintf(stdout,"%s\n",QJsonDocument(report).toJson(QJsonDocument::Compact).constData());
         fflush(stdout);
         QCoreApplication::quit();

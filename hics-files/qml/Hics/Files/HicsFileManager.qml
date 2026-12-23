@@ -1273,6 +1273,7 @@ ApplicationWindow {
         function onFrameSwapped() {
             if (window.initialFramePresented) return
             window.initialFramePresented = true
+            primaryFolder.afterFirstFrame()
             window.startInitialViews()
         }
     }

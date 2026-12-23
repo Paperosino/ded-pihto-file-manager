@@ -1,5 +1,24 @@
 use super::*;
 impl qobject::FolderModel {
+    /// Reap abandoned mounts once per process, after a real window swap.
+    /// Both sweepers use nonblocking ownership locks to skip live mounts.
+    pub fn after_first_frame(&self) {
+        static START: std::sync::Once = std::sync::Once::new();
+        let Some(runtime) = crate::runtime_handle() else { return };
+        START.call_once(|| {
+            runtime.spawn(async {
+                if tokio::task::spawn_blocking(|| {
+                    crate::cleanup_standalone_bridge();
+                    if let Err(e) = crate::sweep_archive_mounts() {
+                        tracing::warn!(target: "hics_files", component = "main", detail = %e, "archive mount cleanup");
+                    }
+                }).await.is_err() {
+                    tracing::warn!(target: "hics_files", "mount cleanup worker failed");
+                }
+            });
+        });
+    }
+
     pub(super) fn resume_listing(mut self: Pin<&mut Self>, uri: Uri, projection: bool) {
         self.as_mut().rust_mut().loading_projection = projection;
         self.as_mut().start_listing(uri);
@@ -149,6 +168,7 @@ impl qobject::FolderModel {
             };
             match result {
                 Ok(entries) => {
+                    let total = entries.len();
                     let mut iter = entries.into_iter();
                     let mut next_delivery = None;
                     loop {
@@ -218,6 +238,20 @@ impl qobject::FolderModel {
                                     }) {
                                         model.as_mut().set_archive_ambiguous(true);
                                     }
+                                    if model.rust().generation != generation {
+                                        return;
+                                    }
+                                    // Reject a shared snapshot before changing row indexes.
+                                    // No signals can re-enter between this check and commit.
+                                    if Arc::get_mut(&mut model.as_mut().rust_mut().entries)
+                                        .is_none()
+                                    {
+                                        model
+                                            .as_mut()
+                                            .set_error(internal_state("directory_snapshot_shared"));
+                                        model.as_mut().set_busy(false);
+                                        return;
+                                    }
                                     let serial = batch
                                         .iter()
                                         .map(|entry| entry.id.0)
@@ -225,7 +259,7 @@ impl qobject::FolderModel {
                                         .unwrap_or(0)
                                         .max(model.rust().entry_serial);
                                     model.as_mut().rust_mut().entry_serial = serial;
-                                    let mut projected = Vec::new();
+                                    let mut projected = Vec::with_capacity(batch.len());
                                     for ((index, entry), (row, folded)) in
                                         batch.iter().enumerate().zip(rows)
                                     {
@@ -249,6 +283,9 @@ impl qobject::FolderModel {
                                     if let Some(entries) =
                                         Arc::get_mut(&mut model.as_mut().rust_mut().entries)
                                     {
+                                        if offset == 0 {
+                                            entries.reserve_exact(total);
+                                        }
                                         entries.extend(batch);
                                         model.as_mut().append_rows(&projected);
                                     } else {

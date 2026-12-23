@@ -160,6 +160,9 @@ pub(crate) mod qobject {
         #[qproperty(QString, drop_mime, cxx_name = "dropMime")]
         type FolderModel = super::FolderModelRust;
         #[qinvokable]
+        #[cxx_name = "afterFirstFrame"]
+        fn after_first_frame(self: &FolderModel);
+        #[qinvokable]
         #[cxx_name = "prepareRename"]
         fn prepare_rename(self: Pin<&mut FolderModel>) -> bool;
         #[qinvokable]

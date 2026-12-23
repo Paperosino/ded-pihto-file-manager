@@ -40,6 +40,8 @@ def run(binary, probe, home, count, seconds, target=None, grid=None):
                 raise ValueError(row)
         elif row["tab_ms"] <= 0:
             raise ValueError(row)
+        if target and not 0 < row["first_content_ms"] <= row["tab_ms"]:
+            raise ValueError("invalid navigation frame ordering")
         return row
 
 
@@ -88,7 +90,7 @@ def main():
         def median(count, field):
             return statistics.median(r[field] for r in samples if r["rows"] == count and not r["navigation"])
         scroll = samples[-1]
-        values = {"navigation_ms": statistics.median(r["tab_ms"] for r in samples if r["navigation"]),
+        values = {"navigation_ms": statistics.median(r["first_content_ms"] for r in samples if r["navigation"]),
                   "startup_ms": median(0,"swap_ms"), "interactive_ms": median(0,"ready_ms"),
                   "empty_tab_ms": median(0,"tab_ms"), "large_tab_ms": median(10000,"tab_ms"),
                   "rss_delta_kib": scroll["rss_kib"]-median(0,"rss_kib"),

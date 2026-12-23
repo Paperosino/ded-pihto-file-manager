@@ -192,16 +192,6 @@ fn run_session(
     runtime: &tokio::runtime::Runtime,
     remaining: &mut std::time::Duration,
 ) -> Result<(), Box<dyn Error>> {
-    // Startup may await disk before any GUI object exists; workers own the actual IO.
-    runtime.block_on(async {
-        tokio::task::spawn_blocking(|| {
-            hics_fm_qt::cleanup_standalone_bridge();
-            if let Err(e) = hics_fm_qt::sweep_archive_mounts() {
-                tracing::warn!(target: "hics_files", component = "main", detail = %e, "archive mount cleanup");
-            }
-        })
-        .await
-    })?;
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         tracing::warn!(target: "hics_files", component = "main", diagnostic = %hics_fm_qt::view_state_startup_diagnostic(), "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved");
     }
