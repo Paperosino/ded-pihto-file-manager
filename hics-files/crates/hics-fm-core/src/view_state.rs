@@ -800,7 +800,7 @@ mod width_tests {
         state.property_column = "field:year".into();
         choices.remember_if_changed(&a, &state);
         assert_eq!(choices.resolve(&b).detail_columns, [false, false]);
-        assert!(choices.resolve(&b).property_column.is_empty());
+        assert!(choices.resolve(&b).property_column.is_empty(), "property escaped folder");
         state.property_column = "uid".into();
         state.detail_columns = [false, true];
         choices.remember_if_changed(&b, &state);
