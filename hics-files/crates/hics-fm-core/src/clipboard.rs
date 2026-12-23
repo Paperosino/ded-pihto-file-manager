@@ -198,16 +198,20 @@ pub fn parse_file_clipboard(
         gnome.map(|(_, effect)| effect).or(kde).unwrap_or(ClipboardEffect::Copy),
     )
 }
-fn validate(uri: &Uri) -> Result<(), FileClipboardError> {
+/// Recognize a standard Documents mount. This never grants access by itself.
+#[must_use]
+pub fn is_document_portal_uri(uri: &Uri) -> bool {
     // A standard Documents mount is a capability boundary. A pathname
     // alone does not establish a grant, even when supplied as plain text.
     let mut parts =
         uri.local_bytes().split(|b| *b == b'/').filter(|part| !part.is_empty() && *part != b".");
-    if parts.next() == Some(b"run".as_slice())
+    parts.next() == Some(b"run".as_slice())
         && parts.next() == Some(b"user".as_slice())
         && parts.next().is_some_and(|uid| uid.iter().all(u8::is_ascii_digit))
         && parts.next() == Some(b"doc".as_slice())
-    {
+}
+fn validate(uri: &Uri) -> Result<(), FileClipboardError> {
+    if is_document_portal_uri(uri) {
         return Err(FileClipboardError::Path);
     }
     if uri.local_bytes().split(|byte| *byte == b'/').any(|part| part == b"..") {

@@ -52,7 +52,7 @@ pub(super) async fn retrieve(
     if names.is_empty() || names.len() > 32 {
         return Err(failure());
     }
-    let mut grants = HashMap::new();
+
     let mut sources = Vec::new();
     for path in names {
         if path.len() > 4096
@@ -62,16 +62,62 @@ pub(super) async fn retrieve(
             return Err(failure());
         }
         let uri = Uri::from_absolute_bytes(path.as_bytes()).map_err(|_| failure())?;
-        if grants.contains_key(&uri) {
+        sources.push(Source { uri, expected: None });
+    }
+    pin_selection(sources, target, context).await
+}
+
+pub(super) async fn pin_selection(
+    mut sources: Vec<Source>,
+    target: Uri,
+    context: &mut OpContext,
+) -> Result<(Vec<Source>, Uri), String> {
+    let mut grants = HashMap::new();
+    for source in &mut sources {
+        let uri = &source.uri;
+        if grants.contains_key(uri) {
             return Err(failure());
         }
         let (file, id) = LocalBackend
             .pin_document(uri.clone(), context.child())
             .await
             .map_err(|e| crate::model::vfs_guidance(&e).to_string())?;
+        if source.expected.is_some_and(|prior| !prior.matches_observation(id)) {
+            return Err(crate::model::message("document_changed", &[]).to_string());
+        }
         grants.insert(uri.clone(), file);
-        sources.push(Source { uri, expected: Some(id) });
+        source.expected = Some(id);
     }
     context.portal_sources = Some(Arc::new(grants));
     Ok((sources, target))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+    use std::os::unix::ffi::OsStrExt;
+
+    #[tokio::test]
+    async fn stale_document_aborts_before_any_grant_is_installed()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let target = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let mut context = OpContext::new(DirGeneration(1));
+        let mut sources = Vec::new();
+        for leaf in ["first", "second"] {
+            let path = temp.path().join(leaf);
+            std::fs::write(&path, b"old")?;
+            let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+            let (_, id) = LocalBackend.pin_document(uri.clone(), context.child()).await?;
+            sources.push(Source { uri, expected: Some(id) });
+        }
+        let last = temp.path().join("second");
+        std::fs::rename(&last, temp.path().join("retained"))?;
+        std::fs::write(&last, b"new")?;
+        assert!(pin_selection(sources, target, &mut context).await.is_err());
+        assert!(context.portal_sources.is_none());
+        assert_eq!(std::fs::read(last)?, b"new");
+        Ok(())
+    }
 }

@@ -267,6 +267,18 @@ def audit_script(stage,text):
         exact_lines(text,["PASS FileTransfer copy","PASS FileTransfer replay",
                           "PASS FileTransfer collision","PASS FileTransfer undo",
                           "PASS FileTransfer directory","PASS FileTransfer limit"])
+    elif stage=="script:flatpak":
+        exact_lines(text,["PASS Flatpak installed exact binary",
+                          "PASS chooser empty menu cancel remote multiple nul",
+                          "PASS chooser document descriptor and folder navigation",
+                          "PASS Documents real file directory read grant and revoke",
+                          "PASS Documents sandbox denied reopen after revoke",
+                          "PASS Documents visible file properties",
+                          "PASS Flatpak clipboard path refused with copy guidance",
+                          "PASS Flatpak app identity and hidden original",
+                          "PASS Flatpak file and directory write denied",
+                          "PASS Flatpak private copy survives revocation"])
+        require("hics-fm-qml:" not in text and "Traceback" not in text,"Flatpak diagnostics")
     elif stage=="script:chooser":
         exact_lines(text,["PASS chooser profile native","PASS chooser profile isolated",
                           "PASS chooser profile documents","PASS Documents real file directory read grant and revoke",
@@ -838,6 +850,7 @@ def commands(out,binary,cases,selected,base):
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
         "script:portal-paste":["bash","qa/file-transfer/paste.sh",str(binary),str(out/"portal-paste")],
         "script:file-transfer":["bash","qa/file-transfer/run.sh",str(binary),str(out/"file-transfer")],
+        "script:flatpak":PY+["qa/portal/flatpak.py",str(binary),str(out/"flatpak")],
         "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
         "script:open-portal":["bash","scripts/test-portal.sh"],
         "script:native-install":["bash","qa/portal/install.sh",str(binary),str(out/"native-install")],

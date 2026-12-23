@@ -4225,6 +4225,14 @@ Last observed location: %2
             <translation>Некорректный снимок выделения.</translation>
         </message>
         <message>
+            <source>Select up to 32 distinct portal documents separately from local files.</source>
+            <translation>Выберите до 32 разных документов портала отдельно от локальных файлов.</translation>
+        </message>
+        <message>
+            <source>A selected document changed. Refresh the folder and try again.</source>
+            <translation>Выбранный документ изменился. Обновите папку и повторите попытку.</translation>
+        </message>
+        <message>
             <source>Invalid number of sources.</source>
             <translation>Недопустимое число источников.</translation>
         </message>
@@ -6389,6 +6397,10 @@ Details: %2</source>
         <message>
             <source>The selection exceeds the file clipboard limit of 4 MiB.</source>
             <translation>Выделение слишком велико для файлового буфера (лимит 4 МиБ).</translation>
+        </message>
+        <message>
+            <source>This path cannot be shared through the clipboard. Use Copy to… instead.</source>
+            <translation>Этот путь нельзя передать через буфер обмена. Используйте команду «Копировать в…».</translation>
         </message>
         <message>
             <source>Could not prepare files for the clipboard: %1</source>

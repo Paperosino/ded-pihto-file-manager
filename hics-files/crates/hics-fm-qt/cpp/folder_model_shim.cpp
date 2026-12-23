@@ -274,8 +274,12 @@ void FolderModelShim::startClipboard(ClipboardJob job) {
                     std::move(result.uriList), result.gnome.mid(cut ? 3 : 4), std::move(result.text)});
             }
         } catch (const std::exception& error) {
-            //: %1 is diagnostic detail supplied by the operation or system service.
-            result.error = tr("Could not prepare files for the clipboard: %1").arg(QString::fromUtf8(error.what()));
+            const auto code = QString::fromUtf8(error.what());
+            if (code == QLatin1String("clipboard.invalid_uri"))
+                result.error = tr("This path cannot be shared through the clipboard. Use Copy to… instead.");
+            else
+                //: %1 is diagnostic detail supplied by the operation or system service.
+                result.error = tr("Could not prepare files for the clipboard: %1").arg(code);
         }
         return result;
     }));

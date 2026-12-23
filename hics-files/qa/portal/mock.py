@@ -15,7 +15,11 @@ service = 'org.freedesktop.portal.Desktop'
 if bus.request_name(service) != 1:
     raise SystemExit('private bus ownership failed')
 base = Path.cwd()
-folder = base/'selected'
+installed = os.environ.get('INSTALLED_TEST') == '1'
+markers = base/'home/.var/app/org.hics.Files/data/markers' if installed else base
+if installed:
+    markers.mkdir(parents=True)
+folder = base/'home/selected' if installed else base/'selected'
 folder.mkdir()
 doc = folder/'a b.txt'
 doc.write_bytes(b'portal proof')
@@ -65,14 +69,14 @@ def receive(conn, message):
             code = 1
         else:
             result['uris'] = dbus.Array(uris,signature='s')
-        (base/f'done{n}').touch()
+        (markers/f'done{n}').touch()
     else:
         with os.fdopen(value.take(),'rb') as stream:
             if options.get("writable", False) or (fcntl.fcntl(stream, fcntl.F_GETFL) & os.O_ACCMODE) != os.O_RDONLY:
                 raise RuntimeError("unexpected write access")
             if len(calls)!=12 or not options['ask'] or stream.read()!=b'portal proof' or not os.path.samestat(os.fstat(stream.fileno()),(exported if documents else doc).stat()):
                 raise RuntimeError('wrong document')
-        (base/'fd').touch()
+        (markers/'fd').touch()
     signal = ll.SignalMessage(path,'org.freedesktop.portal.Request','Response')
     signal.append(dbus.UInt32(code),dbus.Dictionary(result,signature='sv'),signature='ua{sv}')
     conn.send_message(signal)
@@ -90,7 +94,7 @@ def checked_receive(conn, message):
 bus.add_message_filter(checked_receive)
 env = dict(os.environ,PORTAL_CASE=str(base),LD_PRELOAD=str(base.parent/'driver.so'))
 cmd = [sys.argv[1]]
-if env['PORTAL_MODE'] != 'native':
+if not installed and env['PORTAL_MODE'] != 'native':
     mounts = ['--ro-bind',str(folder),str(folder)]
     if documents:
         hidden = base/'empty'
@@ -103,14 +107,23 @@ if env['PORTAL_MODE'] != 'native':
 if documents:
     # URI visible to the client after remapping the per-app FUSE subtree.
     exported = doc
-    doc = base/'run/doc'/doc.relative_to(documents.root)
-    folder = base/'run/doc'/folder.relative_to(documents.root)
-    cmd[1:1] = ['--setenv','GRANTED_FILE',str(doc),'--setenv','GRANTED_FOLDER',str(folder)]
+    mount = Path('/run/user')/str(os.getuid())/'doc' if installed else base/'run/doc'
+    doc = mount/doc.relative_to(documents.root)
+    folder = mount/folder.relative_to(documents.root)
+    if installed:
+        env.pop('LD_PRELOAD')
+        options = dict(PORTAL_CASE=markers, PORTAL_MODE='documents', ORIGINAL_FILE=source,
+                       GRANTED_FILE=doc, GRANTED_FOLDER=folder, QT_QPA_PLATFORM='offscreen',
+                       QT_QUICK_BACKEND='software', QML_IMPORT_PATH='/app/qml',
+                       QT_PLUGIN_PATH='/app/plugins', LD_PRELOAD='/app/lib/driver.so')
+        cmd = ['flatpak', 'run', '--user', *[f'--env={k}={v}' for k,v in options.items()], sys.argv[1]]
+    else:
+        cmd[1:1] = ['--setenv','GRANTED_FILE',str(doc),'--setenv','GRANTED_FOLDER',str(folder)]
 with subprocess.Popen(cmd,env=env,cwd=base/'home') as proc:
     def poll():
-        if documents and (base/'revoke').exists() and not (base/'revoked').exists():
+        if documents and (markers/'revoke').exists() and not (markers/'revoked').exists():
             documents.revoke()
-            (base/'revoked').touch()
+            (markers/'revoked').touch()
         if proc.poll() is None:
             return True
         loop.quit()
@@ -127,7 +140,7 @@ with subprocess.Popen(cmd,env=env,cwd=base/'home') as proc:
         if proc.poll() is None:
             proc.kill()
             proc.wait(timeout=5)
-    if proc.returncode or len(calls)!=13 or not (base/'fd').exists():
+    if proc.returncode or len(calls)!=13 or not (markers/'fd').exists():
         raise SystemExit(f'portal failure status={proc.returncode} calls={len(calls)}')
 if os.listxattr(source) != attributes:
     raise RuntimeError('external file attributes changed')
@@ -135,10 +148,19 @@ print('PASS chooser empty menu cancel remote multiple nul')
 print('PASS chooser document descriptor and folder navigation')
 
 if documents:
-    if not (base/'revoked').exists() or (original/'a b.txt').read_bytes() != b'portal proof':
+    if not (markers/'revoked').exists() or (original/'a b.txt').read_bytes() != b'portal proof':
         raise RuntimeError('missing revocation or original modified')
     documents.remove_exports()
     print('PASS Documents sandbox denied reopen after revoke')
-    if not (base/'properties.png').is_file():
+    if not (markers/'properties.png').is_file():
         raise RuntimeError('missing document properties frame')
     print('PASS Documents visible file properties')
+if installed:
+    copy = markers/'private-copy/a b.txt'
+    if (copy.is_symlink() or copy.samefile(source) or copy.read_bytes() != b'portal proof'
+            or not (markers/'copy.png').is_file()):
+        raise RuntimeError('private copy was not independently published')
+    print("PASS Flatpak clipboard path refused with copy guidance")
+    print('PASS Flatpak app identity and hidden original')
+    print('PASS Flatpak file and directory write denied')
+    print('PASS Flatpak private copy survives revocation')

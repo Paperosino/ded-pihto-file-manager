@@ -1,0 +1,30 @@
+"""Install the exact test binary offline. Never export to the user's desktop."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+os.umask(0o077)
+binary = Path(sys.argv[1]).resolve(strict=True)
+base = Path(sys.argv[2]).resolve()
+qa = Path(__file__).resolve().parent
+base.mkdir()
+with tempfile.TemporaryDirectory(dir=base, prefix="install-") as scratch:
+    root = Path(scratch)
+    dirs = dict(HOME="home", XDG_RUNTIME_DIR="run", XDG_CONFIG_HOME="config",
+                XDG_CACHE_HOME="cache", XDG_STATE_HOME="state", XDG_DATA_HOME="data")
+    env = {key: root / name for key, name in dirs.items()}
+    for path in env.values():
+        path.mkdir()
+    env.update(FLATPAK_USER_DIR=root/"user", TMPDIR=root/"run", PATH="/usr/bin",
+               LANG="ru_RU.UTF-8", PORTAL_MODE="documents", INSTALLED_TEST="1")
+    try:
+        subprocess.run(["bash", qa/"package-test.sh", binary, qa], env=env, cwd=root, check=True)
+    finally:
+        for name in ("menu.png", "properties.png", "copy.png", "stalled.png"):
+            frame = root/"home/.var/app/org.hics.Files/data/markers"/name
+            if frame.is_file() and not frame.is_symlink():
+                frame.replace(base/name)
+if not (base/"copy.png").is_file():
+    raise RuntimeError("missing private copy frame")

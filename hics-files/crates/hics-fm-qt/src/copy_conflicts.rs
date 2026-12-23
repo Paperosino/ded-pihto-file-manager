@@ -63,7 +63,7 @@ pub(crate) async fn conflicts(
     context: &OpContext,
 ) -> Option<Vec<usize>> {
     context.check().ok()?;
-    let (sources, dir) = parse_request(sources, target).ok()?;
+    let (sources, dir) = parse_request_for_copy(sources, target, true).ok()?;
     let mut seen = HashSet::new();
     let mut conflicts = Vec::new();
     for (i, source) in sources.iter().enumerate() {

@@ -4,6 +4,7 @@
 #include <QTimer>
 #include <QTest>
 #include <QDir>
+#include <QSettings>
 
 static void drive() {
     auto timer = new QTimer(qApp);
@@ -40,6 +41,23 @@ static void drive() {
             auto root = qEnvironmentVariable("PORTAL_CASE");
             if (qEnvironmentVariable("PORTAL_MODE") == "documents" &&
                 QFile::exists(root+"/selected/a b.txt")) { QCoreApplication::exit(24); return; }
+            const auto original = qEnvironmentVariable("ORIGINAL_FILE");
+            const auto target = root + "/private-copy";
+            if (step >= 18) {
+                static int polls = 0;
+                if (++polls == 40) {
+                    fprintf(stderr,"private copy stalled at %d, location %s\n", step,qPrintable(view->property("activeLocation").toString()));
+                    w->grabWindow().save(root+"/stalled.png");
+                    QCoreApplication::exit(33); return;
+                }
+            }
+            if (!original.isEmpty() && step == 0) {
+                QSettings info("/.flatpak-info", QSettings::IniFormat);
+                if (info.value("Application/name").toString() != "org.hics.Files" ||
+                    QFile::exists(original) || !QFile::exists("/app/bin/hics-fm-app")) {
+                    QCoreApplication::exit(29); return;
+                }
+            }
             auto error = activation->property("portalError").toString();
             if (step == 16) {
                 auto dialog = w->findChild<QObject*>("propertiesDialog");
@@ -57,6 +75,54 @@ static void drive() {
             if (step == 17) {
                 auto dialog = w->findChild<QObject*>("propertiesDialog");
                 if (dialog && dialog->property("visible").toBool()) return;
+                if (!original.isEmpty()) {
+                    QFile writable(qEnvironmentVariable("GRANTED_FOLDER")+"/a b.txt");
+                    QFile direct(qEnvironmentVariable("GRANTED_FILE"));
+                    if (writable.open(QIODevice::ReadWrite) || direct.open(QIODevice::ReadWrite) ||
+                        !QDir().mkdir(target)) { QCoreApplication::exit(30); return; }
+                    view->forceActiveFocus();
+                    QTest::keyClick(w,Qt::Key_A,Qt::ControlModifier);
+                    QTest::keyClick(w,Qt::Key_C,Qt::ControlModifier);
+                    step = 22;
+                    return;
+                }
+                step = 21;
+                return;
+            }
+            if (step == 22) {
+                if (model->property("clipboardBusy").toBool()) return;
+                const auto reason = model->property("clipboardError").toString();
+                if (!reason.contains("Копировать в") || reason.contains("clipboard.")) {
+                    QCoreApplication::exit(34); return;
+                }
+                dispatch("copyTo");
+                step = 18;
+                return;
+            }
+            if (step == 18) {
+                auto path = w->findChild<QQuickItem*>("copyDestinationPath");
+                if (!path || !path->isVisible() || !path->isEnabled()) return;
+                if (!path->setProperty("text", target)) { QCoreApplication::exit(31); return; }
+                step = 19;
+                return;
+            }
+            if (step == 19) {
+                if (!click("copyStart")) return;
+                step = 20;
+                return;
+            }
+            if (step == 20) {
+                QFile copy(target+"/a b.txt");
+                auto job = w->findChild<QObject*>("copyJob");
+                if (!job || job->property("busy").toBool() || !copy.exists()) return;
+                if (!job->property("canUndo").toBool() || !copy.open(QIODevice::ReadOnly) ||
+                    copy.readAll() != "portal proof" || !w->grabWindow().save(root+"/copy.png")) {
+                    QCoreApplication::exit(32); return;
+                }
+                step = 21;
+                return;
+            }
+            if (step == 21) {
                 QFile request(root+"/revoke");
                 if (!request.open(QIODevice::WriteOnly)) { QCoreApplication::exit(28); return; }
                 step = 15;

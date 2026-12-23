@@ -89,6 +89,9 @@ fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
     }))
 }
 pub(crate) fn decode(text: &str) -> Result<Vec<Source>, String> {
+    decode_selection(text, false)
+}
+pub(super) fn decode_selection(text: &str, documents: bool) -> Result<Vec<Source>, String> {
     if text.len() > MAX_BYTES {
         return Err(crate::model::message("source_size", &[]).to_string());
     }
@@ -114,6 +117,24 @@ pub(crate) fn decode(text: &str) -> Result<Vec<Source>, String> {
         }
         uris.push(uri);
     }
+    // Only the internal Copy To route may accept an observed Documents selection.
+    // The worker must pin the whole selection before entering the operation engine.
+    if documents && uris.iter().any(hics_fm_core::is_document_portal_uri) {
+        if uris.len() > 32
+            || expected.len() != uris.len()
+            || uris.iter().any(|u| {
+                !hics_fm_core::is_document_portal_uri(u)
+                    || expected[u.as_str()].is_none()
+                    || u.local_bytes().split(|b| *b == b'/').any(|p| p == b"..")
+            })
+        {
+            return Err(crate::model::message("document_selection", &[]).to_string());
+        }
+        return Ok(uris
+            .into_iter()
+            .map(|uri| Source { expected: expected[uri.as_str()], uri })
+            .collect());
+    }
     let uris = FileClipboard::from_uris(uris, ClipboardEffect::Copy)
         .map_err(|error| error.to_string())?
         .uris;
@@ -122,6 +143,35 @@ pub(crate) fn decode(text: &str) -> Result<Vec<Source>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn documents_require_internal_identity_and_a_bounded_homogeneous_selection()
+    -> Result<(), String> {
+        let mut items = Vec::new();
+        for i in 0..33 {
+            items.push(Source {
+                uri: Uri::parse(&format!("file:///run/user/1000/doc/grant/{i}"))
+                    .map_err(|e| e.to_string())?,
+                expected: Some(LocalIdentity {
+                    device_major: 1,
+                    device_minor: 2,
+                    inode: i,
+                    mount_id: None,
+                    birth: None,
+                }),
+            });
+        }
+        let valid = encode(&items[..32])?;
+        assert!(decode(&valid).is_err());
+        assert_eq!(decode_selection(&valid, true)?, items[..32]);
+        assert!(decode_selection(&encode(&items)?, true).is_err());
+        let mut pair = vec![items[0].clone(), items[0].clone()];
+        assert!(decode_selection(&encode(&pair)?, true).is_err());
+        pair[1].uri = Uri::parse("file:///ordinary").map_err(|e| e.to_string())?;
+        assert!(decode_selection(&encode(&pair)?, true).is_err());
+        items[0].expected = None;
+        assert!(decode_selection(&encode(&items[..1])?, true).is_err());
+        Ok(())
+    }
     #[test]
     fn raw_uris_large_integer_identity_and_missing_observations_roundtrip() -> Result<(), String> {
         let source = Source {

@@ -4225,6 +4225,14 @@ Last observed location: %2
             <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ šéĺéĉţíóń šńáṕšĥóţ.·········</translation>
         </message>
         <message>
+            <source>Select up to 32 distinct portal documents separately from local files.</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ úṕ ţó 32 đíšţíńĉţ ṕóŕţáĺ đóĉúméńţš šéṕáŕáţéĺý ƒŕóm ĺóĉáĺ ƒíĺéš.························</translation>
+        </message>
+        <message>
+            <source>A selected document changed. Refresh the folder and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Á šéĺéĉţéđ đóĉúméńţ ĉĥáńĝéđ. Ŕéƒŕéšĥ ţĥé ƒóĺđéŕ áńđ ţŕý áĝáíń.·····················</translation>
+        </message>
+        <message>
             <source>Invalid number of sources.</source>
             <translation>Ĥíĉš Fíĺéš: Íńṽáĺíđ ńúmƀéŕ óƒ šóúŕĉéš.·········</translation>
         </message>
@@ -6389,6 +6397,10 @@ Details: %2</source>
         <message>
             <source>The selection exceeds the file clipboard limit of 4 MiB.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥé šéĺéĉţíóń éẋĉééđš ţĥé ƒíĺé ĉĺíṕƀóáŕđ ĺímíţ óƒ 4 MíƁ.···················</translation>
+        </message>
+        <message>
+            <source>This path cannot be shared through the clipboard. Use Copy to… instead.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš ṕáţĥ ĉáńńóţ ƀé šĥáŕéđ ţĥŕóúĝĥ ţĥé ĉĺíṕƀóáŕđ. Úšé Ĉóṕý ţó… íńšţéáđ.························</translation>
         </message>
         <message>
             <source>Could not prepare files for the clipboard: %1</source>

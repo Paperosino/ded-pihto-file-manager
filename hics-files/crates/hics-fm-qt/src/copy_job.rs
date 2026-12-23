@@ -633,7 +633,16 @@ impl qobject::CopyJob {
             let request = if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await
             } else {
-                parse_request(&sources, &target)
+                let allow_documents =
+                    links == LinkMode::None && context.destination_guard.is_none();
+                match parse_request_for_copy(&sources, &target, allow_documents) {
+                    Ok((items, dest))
+                        if items.iter().any(|s| hics_fm_core::is_document_portal_uri(&s.uri)) =>
+                    {
+                        portal_transfer::pin_selection(items, dest, &mut context).await
+                    },
+                    other => other,
+                }
             };
             let mut report = match request {
                 Ok((sources, target)) => {
@@ -849,10 +858,17 @@ fn archive_report(report: Report, requested: Vec<Value>, target: String) -> Valu
     ]))
 }
 fn parse_request(sources: &str, target: &str) -> Result<(Vec<Source>, Uri), String> {
+    parse_request_for_copy(sources, target, false)
+}
+fn parse_request_for_copy(
+    sources: &str,
+    target: &str,
+    allow_documents: bool,
+) -> Result<(Vec<Source>, Uri), String> {
     if sources.len() > 4 * 1024 * 1024 || target.len() > 12_288 {
         return Err(crate::model::message("job_size", &[]).to_string());
     }
-    let uris = copy_sources::decode(sources)?;
+    let uris = copy_sources::decode_selection(sources, allow_documents)?;
     let target = if target.starts_with('/') {
         Uri::from_absolute_bytes(target.as_bytes())
     } else {

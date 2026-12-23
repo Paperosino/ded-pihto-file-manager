@@ -229,6 +229,8 @@ QString hics_message(const QString& code, const QString& arguments)
     if (key == QLatin1String("source_seconds_range")) return tr("Creation time seconds out of range.");
     if (key == QLatin1String("source_nanos")) return tr("Creation time nanoseconds out of range.");
     if (key == QLatin1String("source_snapshot")) return tr("Invalid selection snapshot.");
+    if (key == QLatin1String("document_selection")) return tr("Select up to 32 distinct portal documents separately from local files.");
+    if (key == QLatin1String("document_changed")) return tr("A selected document changed. Refresh the folder and try again.");
     if (key == QLatin1String("source_count")) return tr("Invalid number of sources.");
     if (key == QLatin1String("source_uri")) return tr("Invalid source URI.");
     if (key == QLatin1String("source_conflict")) return tr("Conflicting snapshots for the same source.");
