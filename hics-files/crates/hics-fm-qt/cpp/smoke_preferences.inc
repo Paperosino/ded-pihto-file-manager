@@ -95,7 +95,28 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
             if (!dialog->property("opened").toBool() || dialog->property("loading").toBool()) return;
             const auto scale = qEnvironmentVariableIntValue("HICS_FM_EXPECT_REPORT_SCALE");
             if (preferences->property("uiScale").toInt() != scale) { fail("unexpected report scale"); return; }
-            if (scale == 200) key(Qt::Key_End);
+            // The async reply can arrive after this frame's layout. Require
+            // the final field bounds to settle before sending End exactly once.
+            stage = scale == 200 ? 8 : 4;
+        } else if (stage == 8) {
+            auto* viewport = root->findChild<QQuickItem*>("reportViewport");
+            auto* last = root->findChild<QQuickItem*>("nativeCrashReport");
+            auto* close = root->findChild<QQuickItem*>("closeCrashReports");
+            if (!viewport || !last || !close) { fail("missing scroll controls"); return; }
+            if (!close->hasActiveFocus() || last->property("value").toString() != qEnvironmentVariable("nativeCrashReport"))
+                return;
+            const auto height = viewport->property("contentHeight").toReal();
+            const auto bottom = last->mapToItem(viewport,QPointF(0,last->height())).y();
+            static QRectF previous;
+            const QRectF layout(viewport->height(), height, last->height(), bottom);
+            if (height <= viewport->height() || last->height() <= 0 ||
+                qAbs(height - bottom) > 1 || previous != layout) {
+                previous = layout;
+                barrier = frames;
+                window->update();
+                return;
+            }
+            key(Qt::Key_End);
             stage = 4;
         } else if (stage == 4) {
             if (preferences->property("uiScale").toInt() == 200) {
@@ -106,6 +127,11 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
                     viewport->property("contentY").toReal()<=0 ||
                     last->mapToItem(viewport,QPointF(0,last->height())).y()>viewport->height()+1 ||
                     last->mapToItem(viewport,QPointF()).y() < -1) {
+                    if (viewport && last && close)
+                        std::fprintf(stderr, "report geometry offset=%.1f extent=%.1f viewport=%.1f nativeY=%.1f nativeH=%.1f font=%d\n",
+                            viewport->property("contentY").toReal(), viewport->property("contentHeight").toReal(),
+                            viewport->height(),last->mapToItem(viewport,QPointF()).y(),last->height(),
+                            close->property("font").value<QFont>().pixelSize());
                     fail("End did not reveal the entire native report at 200 percent"); return;
                 }
             }
