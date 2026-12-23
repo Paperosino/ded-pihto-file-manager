@@ -28,8 +28,11 @@ for path in files:
 def offer(entries):
     token = api.StartTransfer(options)
     for document in entries:
-        with document.open('rb') as grant:
-            api.AddFiles(token, [dbus.types.UnixFd(grant.fileno())], options)
+        descriptor = os.open(document, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            api.AddFiles(token, [dbus.types.UnixFd(descriptor)], options)
+        finally:
+            os.close(descriptor)
     return token
 
 
