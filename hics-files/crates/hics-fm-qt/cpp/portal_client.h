@@ -14,9 +14,9 @@ class PortalResponseReceiver final : public QObject {
 public:
     PortalResponseReceiver(quint64 serial, QObject* parent) : QObject(parent), m_serial(serial) {}
 public slots:
-    void received(uint response, const QVariantMap&) { emit responseReceived(m_serial, response); }
+    void received(uint response, const QVariantMap& results) { emit responseReceived(m_serial, response, results); }
 signals:
-    void responseReceived(quint64 serial, uint response);
+    void responseReceived(quint64 serial, uint response, const QVariantMap& results);
 private:
     quint64 m_serial;
 };
@@ -28,12 +28,14 @@ public:
     explicit PortalClient(QObject* parent = nullptr);
     ~PortalClient() override;
     Q_INVOKABLE void presentDesktopRequest(QObject *target, const QString &token);
+    Q_INVOKABLE void chooseExternal(bool directory, const QString& title);
     bool portalBusy() const { return m_busy; }
     QString portalError() const { return m_error; }
     bool start_portal(int descriptor, bool ask, bool writable, bool localFallback);
     void cancel_portal();
     void clear_portal_error();
 signals:
+    void externalSelected(const QString& uri, const QString& name, bool directory);
     void portalUnavailable();
     void portalBusyChanged();
     void portalErrorChanged();
@@ -44,6 +46,7 @@ private slots:
 private:
     void disconnect_request();
     bool subscribe();
+    void check_version(const QString& interface, quint64 serial);
     void send_open(const QDBusMessage& message, quint64 serial);
     void close_request(const QString& path);
     void fail(const QString& error);
@@ -56,6 +59,8 @@ private:
     QString m_error;
     quint64 m_serial = 0;
     bool m_busy = false;
+    bool m_choosing = false;
+    bool m_directory = false;
     bool m_localFallback = false;
     PortalResponseReceiver* m_receiver = nullptr;
 };

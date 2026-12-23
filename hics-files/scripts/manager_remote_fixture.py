@@ -4,7 +4,7 @@ import socketserver
 import threading
 
 
-def exercise(submit, marker, wait, require, local):
+def exercise(submit, marker, wait, require, local, cli_open):
     folders = {
         "/first": ["a.txt", "a b.txt", "z+2.txt"],
         "/second": ["a b.txt", "last.txt"],
@@ -84,7 +84,7 @@ def exercise(submit, marker, wait, require, local):
             wait(lambda s: not s["storage"])
             submit("ShowFolders", [local])
             wait(lambda s: not s["busy"] and not s["location"].startswith("archive:"))
-            submit("ShowFolders", [base+"/second"])
+            cli_open(base+"/second")
             folder = wait(lambda s: s.get("remoteCount") == 2 and s.get("downloadVisible"))
             require(not folder["remoteSelected"] and visited[-1] == "/second", folder)
             marker("escape").touch()

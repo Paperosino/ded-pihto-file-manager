@@ -13,9 +13,10 @@ work=$(mktemp -d "$TMPDIR/standalone.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cmake -S . -B "$work/build" -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build "$work/build" --target hics-fm-fuse hics-fm-mtp
-for name in app cli preview; do
+for name in app cli preview media; do
     cp --reflink=auto "${CARGO_TARGET_DIR:-target}/debug/hics-fm-$name" "$work/build/cargo/debug/"
 done
+cp --reflink=auto "${CARGO_TARGET_DIR:-target}/debug/hics-fm" "$work/build/cargo/debug/"
 DESTDIR="$work/root" cmake --install "$work/build" --prefix /usr
 bin="$work/root/usr/bin"
 for name in app cli preview fuse mtp; do

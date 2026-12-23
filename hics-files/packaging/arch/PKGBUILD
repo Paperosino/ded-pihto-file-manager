@@ -1,0 +1,27 @@
+# Local checkout recipe. Run makepkg from hics-files/packaging/arch.
+pkgname=hics-files
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Native HICS file manager'
+arch=('x86_64')
+license=('GPL-3.0-or-later')
+depends=('acl' 'fuse3' 'glib2' 'icu' 'libarchive' 'libmtp' 'libsecret' 'libseccomp'
+         'qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'sqlite' 'wayland')
+makedepends=('cmake' 'ninja' 'rust' 'clang' 'pkgconf' 'qt6-shadertools' 'python')
+checkdepends=('desktop-file-utils')
+optdepends=('xdg-desktop-portal: system file chooser and application selection'
+            'gvfs: system network locations' 'bubblewrap: preview isolation')
+options=('!debug')
+
+build() {
+    cmake -S "$startdir/../.." -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+    cmake --build "$srcdir/build" --parallel "${CARGO_BUILD_JOBS:-3}"
+}
+check() {
+    desktop-file-validate "$startdir/../../data/org.hics.Files.desktop"
+    "$srcdir/build/cargo/release/hics-fm-app" --diagnose >/dev/null
+}
+package() {
+    DESTDIR="$pkgdir" PREFIX=/usr BUILD_DIR="$srcdir/build" "$startdir/../../install.sh" --install-only
+}

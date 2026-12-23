@@ -16,28 +16,6 @@ const PATH: &str = "/org/freedesktop/FileManager1";
 const OWN: &str = "org.hics.Files";
 const OWN_PATH: &str = "/org/hics/Files";
 
-fn remote_scheme(text: &str) -> bool {
-    let Some((scheme, _)) = text.split_once("://") else { return false };
-    matches!(
-        scheme.to_ascii_lowercase().as_str(),
-        "sftp"
-            | "ftp"
-            | "ftps"
-            | "smb"
-            | "davs"
-            | "dav"
-            | "nfs"
-            | "s3"
-            | "mtp"
-            | "gphoto2"
-            | "afc"
-            | "obex"
-            | "google-drive"
-            | "onedrive"
-            | "owncloud"
-            | "nextcloud"
-    )
-}
 static REQUESTS: OnceLock<Mutex<Option<mpsc::Receiver<String>>>> = OnceLock::new();
 
 pub(crate) fn receiver() -> Option<mpsc::Receiver<String>> {
@@ -81,7 +59,9 @@ impl Endpoint {
                     .map_err(|_| Error::InvalidArgs("Invalid or unsupported URI".into()))?
                     .as_str()
                     .to_owned()
-            } else if remote_scheme(&text) {
+            } else if hics_fm_core::remote_navigation_address(&text)
+                .is_some_and(|server| hics_fm_storage::valid_server_address(&server))
+            {
                 text
             } else {
                 return Err(Error::InvalidArgs(

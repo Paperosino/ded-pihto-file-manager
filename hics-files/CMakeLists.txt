@@ -13,7 +13,7 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
 else()
     set(CARGO_PROFILE_DIRECTORY debug)
 endif()
-set(CARGO_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/cargo")
+set(CARGO_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/cargo" CACHE PATH "Cargo build output")
 add_custom_target(hics-fm ALL
     COMMAND "${CARGO_EXECUTABLE}" build --locked --workspace
         --manifest-path "${CMAKE_SOURCE_DIR}/Cargo.toml"
@@ -22,6 +22,7 @@ add_custom_target(hics-fm ALL
     USES_TERMINAL
     VERBATIM)
 install(PROGRAMS
+    "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-app"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-cli"
     "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}/hics-fm-preview"
@@ -53,3 +54,6 @@ if(HICS_FM_MTP)
         RUNTIME_OUTPUT_DIRECTORY "${CARGO_OUTPUT_DIRECTORY}/${CARGO_PROFILE_DIRECTORY}")
     install(TARGETS hics-fm-mtp RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
+
+install(FILES data/org.hics.Files.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+install(FILES data/dbus/org.freedesktop.FileManager1.xml DESTINATION "${CMAKE_INSTALL_DATADIR}/hics-files/dbus")

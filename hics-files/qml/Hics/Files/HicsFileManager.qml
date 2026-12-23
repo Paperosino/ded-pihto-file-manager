@@ -1386,6 +1386,13 @@ ApplicationWindow {
     }
     property var activationDirectoryModel: null
     property var activationView: null
+    function chooseExternal(directory) {
+        if (activation.portalBusy || activation.preparing || folder.busy) return
+        activation.cancel()
+        activationView = activeFileView
+        activationDirectoryModel = activeFileView.activeDirectoryModel
+        activation.chooseExternal(directory, directory ? qsTr("Choose external folder…") : qsTr("Choose external file…"))
+    }
     function activateUri(model, uri, name, ask, preferred = false) {
         if (!model || model.busy || !uri.length) return
         activationDirectoryModel = model
@@ -1414,6 +1421,13 @@ ApplicationWindow {
     }
     FileActivation {
         id: activation
+        onExternalSelected: (uri, name, directory) => {
+            if (activationView !== activeFileView || activationDirectoryModel !== activeFileView.activeDirectoryModel) return
+            if (directory) {
+                if (activeFileView.columnsActive) activeFileView.navigateTo(uri)
+                else activeFileView.activeDirectoryModel.openDirectory(uri)
+            } else activation.openExternal(uri, name)
+        }
         onPortalUnavailable: fallbackApplication()
         onPortalFinished: response => { if (response === 0) portalAccepted() }
         Component.onCompleted: listenDesktop()
@@ -2193,10 +2207,15 @@ ApplicationWindow {
                     text: qsTr("Open", "verb")
                     symbol: "open_in_new"
                     compact: true
-                    enabled: !folder.busy && activeFileView.currentIndex >= 0
-                    onClicked: openMenu.popup()
+                    id: openMenuButton
+                    objectName: "openMenuButton"
+                    enabled: !folder.busy && !activation.preparing && !activation.portalBusy
+                    onClicked: openMenu.open()
                     HicsMenu {
                         id: openMenu
+                        parent: openMenuButton
+                        x: 0
+                        y: openMenuButton.height + Theme.spaceXS
                         palette.window: Theme.surfaceContainerHigh
                         palette.windowText: Theme.mOnSurface
                         palette.text: Theme.mOnSurface
@@ -2204,8 +2223,10 @@ ApplicationWindow {
                         palette.highlightedText: Theme.mOnSurface
                         font.family: Theme.fontFamily
                         // Chrome and M03 transitions come from HicsMenu (blob membrane).
-                        MenuItem { text: qsTr("Open", "verb"); onTriggered: window.activateRow(activeFileView.currentIndex, false) }
-                        MenuItem { text: qsTr("Open with…"); onTriggered: window.activateRow(activeFileView.currentIndex, true) }
+                        HicsMenuItem { enabled: activeFileView.currentIndex >= 0; symbol: "open_in_new"; text: qsTr("Open", "verb"); onTriggered: window.activateRow(activeFileView.currentIndex, false) }
+                        HicsMenuItem { enabled: activeFileView.currentIndex >= 0; symbol: "apps"; text: qsTr("Open with…"); onTriggered: window.activateRow(activeFileView.currentIndex, true) }
+                        HicsMenuItem { objectName: "externalFileAction"; symbol: "file_open"; text: qsTr("Choose external file…"); onTriggered: registry.dispatch("externalFile") }
+                        HicsMenuItem { objectName: "externalFolderAction"; symbol: "folder"; text: qsTr("Choose external folder…"); onTriggered: registry.dispatch("externalFolder") }
                     }
                 }
                 ToolbarButton { objectName: "copyFilesButton"; text: qsTr("Copy"); symbol: "content_copy"; compact: true; enabled: activeFileView.selectionCount > 0 && !folder.busy; onClicked: registry.dispatch("copy") }
@@ -3529,6 +3550,8 @@ ApplicationWindow {
             action("newFile", qsTr("Create file"), "note_add", ["Ctrl+Shift+M"], busy, () => activeFileView.beginNewFile()),
             action("open", qsTr("Open"), "open_in_new", ["Enter"], needsSelection, () => activeFileView.activate(activeFileView.currentIndex)),
             action("quickView", qsTr("Quick view"), "visibility", ["Space"], needsSelection, () => activeFileView.quickViewRequested(activeFileView.currentIndex)),
+            action("externalFile", qsTr("Choose external file…"), "open_in_new", [], busy || (activation.preparing || activation.portalBusy ? unavailable : ""), () => window.chooseExternal(false)),
+            action("externalFolder", qsTr("Choose external folder…"), "folder", [], busy || (activation.preparing || activation.portalBusy ? unavailable : ""), () => window.chooseExternal(true)),
             action("openWith", qsTr("Open with…"), "open_in_new", ["Ctrl+Shift+O"], needsSelection, () => activeFileView.contextOpenRequested(activeFileView.currentIndex, true)),
             action("openOtherPane", qsTr("Open in other pane"), "view_column", ["Ctrl+Alt+Enter"], needsSelection, () => window.openInOtherPane()),
             action("createTar", qsTr("Create TAR archive…"), "folder_zip", [], tarDialog.running || extraction.running ? unavailable : needsSelection, () => Qt.callLater(() => tarDialog.prepare())),

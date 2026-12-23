@@ -90,7 +90,7 @@ def run(command, environment, home, output, cli):
         invoke(cli, "--select", files[0], str(home / "file2.txt"))
         state = wait(lambda s: s["serial"] == serial + 1 and not s["busy"] and set(s["selected"]) == set(files))
         require(len(state["tabs"]) == 2, state)
-        for option, values in [("--open", ["relative"]), ("--select", files * 26), ("--open", [str(home)] * 6)]:
+        for option, values in [("--open", ["relative"]), ("--open", ["smb://user:pass@host/share"]), ("--open", ["sftp://host/?bad"]), ("--select", files * 26), ("--open", [str(home)] * 6)]:
             require(invoke(cli, option, *values, check=False).returncode == 2, option)
         state = submit("ShowItems", files)
         require(set(state["selected"]) == set(files) and len(state["tabs"]) == 2, state)
@@ -164,7 +164,8 @@ def run(command, environment, home, output, cli):
             archive.writestr("member.txt", "archive member")
             archive.writestr("other.txt", "other archive member")
         member = "archive://" + bundle.as_uri()[len("file://"):] + "!/member.txt"
-        state = submit("ShowItems", [member])
+        invoke(cli, "--select", member)
+        state = wait(lambda s: member in s["selected"])
         require(member in state["selected"], ("archive selection", member, state))
         other = member.replace("member.txt", "other.txt")
         call("ShowItemProperties", [member, other])
@@ -174,7 +175,7 @@ def run(command, environment, home, output, cli):
         marker("escape").touch()
         wait(lambda s: not s["list"])
         import manager_remote_fixture
-        manager_remote_fixture.exercise(submit, marker, wait, require, home.as_uri())
+        manager_remote_fixture.exercise(submit, marker, wait, require, home.as_uri(), lambda uri: invoke(cli, "--open", uri))
         state = submit("ShowItems", [files[0], "sftp://example.invalid/path"])
         require(files[0] in state["selected"] and state["storage"], ("mixed remote/local ShowItems", state))
         marker("escape").touch()

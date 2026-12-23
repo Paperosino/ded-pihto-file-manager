@@ -6,6 +6,7 @@
 #include <QDBusUnixFileDescriptor>
 #include <QDBusVariant>
 #include <QUuid>
+#include <QUrl>
 #include <limits>
 
 namespace hics {
@@ -52,9 +53,9 @@ void PortalClient::disconnect_request() {
 bool PortalClient::subscribe() {
     auto* receiver = new PortalResponseReceiver(m_serial, this);
     m_receiver = receiver;
-    connect(receiver, &PortalResponseReceiver::responseReceived, this, [this, receiver](quint64 serial, uint response) {
+    connect(receiver, &PortalResponseReceiver::responseReceived, this, [this, receiver](quint64 serial, uint response, const QVariantMap& results) {
         if (receiver != m_receiver || serial != m_serial || !m_busy) return;
-        portal_response(response, {});
+        portal_response(response, results);
     });
     if (m_bus.connect(service, m_path, requestInterface, QStringLiteral("Response"),
         receiver, SLOT(received(uint,QVariantMap)))) return true;
@@ -62,6 +63,7 @@ bool PortalClient::subscribe() {
     return false;
 }
 void PortalClient::cancel_portal() {
+    m_choosing = false;
     if (m_serial != std::numeric_limits<quint64>::max()) ++m_serial;
     m_timeout.stop();
     m_pendingOpen = QDBusMessage{};
@@ -76,18 +78,73 @@ void PortalClient::finish(uint response, const QString& error) {
     m_pendingOpen = QDBusMessage{};
     disconnect_request();
     m_path.clear();
+    const bool choosing = m_choosing;
+    m_choosing = false;
     m_error = error;
     m_busy = false;
     emit portalErrorChanged();
     emit portalBusyChanged();
-    emit portalFinished(response);
+    if (!choosing) emit portalFinished(response);
 }
 void PortalClient::fail(const QString& error) {
     if (m_busy) finish(2, error);
     else { m_error = error; emit portalErrorChanged(); }
 }
-void PortalClient::portal_response(uint response, const QVariantMap&) {
+void PortalClient::chooseExternal(bool directory, const QString& title) {
+    if (m_busy) return;
+    cancel_portal();
+    clear_portal_error();
+    m_localFallback = false;
+    if (!m_bus.isConnected() || m_serial == std::numeric_limits<quint64>::max()) {
+        fail(tr("The file opening service is unavailable"));
+        return;
+    }
+    auto sender = m_bus.baseService();
+    sender.remove(':'); sender.replace('.', '_');
+    const auto token = QStringLiteral("hics_files_") + QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-');
+    m_path = QStringLiteral("/org/freedesktop/portal/desktop/request/") + sender + '/' + token;
+    if (!subscribe()) {
+        m_path.clear();
+        fail(tr("Could not subscribe to the file opening service response"));
+        return;
+    }
+    m_choosing = true;
+    m_directory = directory;
+    m_busy = true;
+    auto message = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
+        QStringLiteral("org.freedesktop.portal.FileChooser"), QStringLiteral("OpenFile"));
+    message << QString{} << title << QVariantMap{{"handle_token",token},{"multiple",false},{"directory",directory},{"modal",true}};
+    m_timeout.start();
+    if (directory) {
+        // FileChooser before version 3 silently ignores the directory option.
+        m_pendingOpen = message;
+        check_version(QStringLiteral("org.freedesktop.portal.FileChooser"), m_serial);
+    } else send_open(message, m_serial);
+    emit portalBusyChanged();
+}
+
+void PortalClient::portal_response(uint response, const QVariantMap& results) {
     if (!m_busy) return;
+    if (m_choosing && response == 0) {
+        const auto value = results.value(QStringLiteral("uris"));
+        const auto uris = value.toStringList();
+        const auto raw = uris.value(0);
+        const QUrl url(raw, QUrl::StrictMode);
+        if (value.metaType().id() != QMetaType::QStringList || uris.size() != 1 ||
+            raw.size() > 16384 || !url.isValid() || !url.isLocalFile() || !url.authority().isEmpty() ||
+            url.hasQuery() || url.hasFragment() || !url.path().startsWith('/') ||
+            raw.contains("%00") || raw.contains("%2f", Qt::CaseInsensitive) ||
+            url.path().split('/').contains("..")) {
+            fail(tr("Could not open the file in the application"));
+            return;
+        }
+        const auto serial = m_serial;
+        const bool directory = m_directory;
+        finish(0);
+        if (serial == m_serial)
+            emit externalSelected(url.toString(QUrl::FullyEncoded), url.fileName(), directory);
+        return;
+    }
     if (response == 0 || response == 1) finish(response);
     else fail(tr("Could not open the file in the application"));
 }
@@ -119,24 +176,25 @@ bool PortalClient::start_portal(int descriptor, bool ask, bool writable, bool lo
     message << QString{} << QVariant::fromValue(file) << options;
     m_pendingOpen = message;
     if (!ask) send_open(m_pendingOpen, serial);
-    else {
-        auto version = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
-            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
-        version << QStringLiteral("org.freedesktop.portal.OpenURI") << QStringLiteral("version");
-        auto* check = new QDBusPendingCallWatcher(m_bus.asyncCall(version,10000),this);
-        connect(check,&QDBusPendingCallWatcher::finished,this,[this,serial](QDBusPendingCallWatcher* check) {
-            const QDBusPendingReply<QDBusVariant> reply = *check;
-            check->deleteLater();
-            if (serial != m_serial || !m_busy) return;
-            if (reply.isError()) { fail(tr("Could not check whether application selection is supported")); return; }
-            const auto value = reply.value().variant();
-            if (value.metaType().id() != QMetaType::UInt || value.toUInt() < 3) {
-                fail(tr("The service does not support application selection")); return;
-            }
-            send_open(m_pendingOpen,serial);
-        });
-    }
+    else check_version(QStringLiteral("org.freedesktop.portal.OpenURI"), serial);
     return true;
+}
+void PortalClient::check_version(const QString& interface, quint64 serial) {
+    auto version = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
+        QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
+    version << interface << QStringLiteral("version");
+    auto* check = new QDBusPendingCallWatcher(m_bus.asyncCall(version,10000),this);
+    connect(check,&QDBusPendingCallWatcher::finished,this,[this,serial](QDBusPendingCallWatcher* check) {
+        const QDBusPendingReply<QDBusVariant> reply = *check;
+        check->deleteLater();
+        if (serial != m_serial || !m_busy) return;
+        if (reply.isError()) { fail(tr("Could not check whether application selection is supported")); return; }
+        const auto value = reply.value().variant();
+        if (value.metaType().id() != QMetaType::UInt || value.toUInt() < 3) {
+            fail(tr("The service does not support application selection")); return;
+        }
+        send_open(m_pendingOpen,serial);
+    });
 }
 void PortalClient::send_open(const QDBusMessage& message, quint64 serial) {
     auto* watcher = new QDBusPendingCallWatcher(m_bus.asyncCall(message, 10000), this);

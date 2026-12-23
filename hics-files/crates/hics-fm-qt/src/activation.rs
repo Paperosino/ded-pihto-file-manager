@@ -25,6 +25,9 @@ mod qobject {
         #[qinvokable]
         fn open(self: Pin<&mut FileActivation>, uri: &QString, name: &QString, ask: bool);
         #[qinvokable]
+        #[cxx_name = "openExternal"]
+        fn open_external(self: Pin<&mut FileActivation>, uri: &QString, name: &QString);
+        #[qinvokable]
         #[cxx_name = "openPreferred"]
         fn open_preferred(self: Pin<&mut FileActivation>, uri: &QString, name: &QString);
         #[qinvokable]
@@ -233,10 +236,13 @@ impl qobject::FileActivation {
         }
     }
     pub fn open(self: Pin<&mut Self>, uri: &QString, name: &QString, ask: bool) {
-        self.prepare(uri, name, ask, false);
+        self.prepare(uri, name, ask, false, false);
+    }
+    pub fn open_external(self: Pin<&mut Self>, uri: &QString, name: &QString) {
+        self.prepare(uri, name, true, false, true);
     }
     pub fn open_preferred(self: Pin<&mut Self>, uri: &QString, name: &QString) {
-        self.prepare(uri, name, false, true);
+        self.prepare(uri, name, false, true, false);
     }
     fn prepare(
         mut self: Pin<&mut Self>,
@@ -244,6 +250,7 @@ impl qobject::FileActivation {
         name: &QString,
         ask: bool,
         preferred: bool,
+        external: bool,
     ) {
         self.as_mut().cancel();
         self.as_mut().clear_portal_error();
@@ -286,7 +293,9 @@ impl qobject::FileActivation {
                 Ok(PreparedOpen::File(f)) => f.file.try_clone().ok(),
                 _ => None,
             };
-            let choices = if matches!(&result,Ok(PreparedOpen::File(f)) if !f.chooser_recommended) {
+            let choices = if !external
+                && matches!(&result,Ok(PreparedOpen::File(f)) if !f.chooser_recommended)
+            {
                 use std::os::unix::ffi::OsStrExt;
                 let path = uri
                     .try_local_bytes()

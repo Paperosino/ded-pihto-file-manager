@@ -1,0 +1,73 @@
+#include <QGuiApplication>
+#include <QQuickWindow>
+#include <QQuickItem>
+#include <QTimer>
+#include <QTest>
+#include <QDir>
+
+static void drive() {
+    auto timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, timer, [] {
+        static int step = 0;
+        for (auto window: QGuiApplication::allWindows()) {
+            auto w = qobject_cast<QQuickWindow*>(window);
+            if (!w || !w->isVisible()) continue;
+            auto model = w->findChild<QObject*>("folderModel");
+            auto activation = w->findChild<QObject*>("fileActivation");
+            auto registry = w->findChild<QObject*>("actionRegistry");
+            auto view = w->findChild<QQuickItem*>("folderView");
+            if (!model || !view || !activation || !registry || model->property("busy").toBool()
+                || activation->property("portalBusy").toBool() || activation->property("preparing").toBool()) continue;
+            auto click = [w](const char *name) {
+                std::function<QQuickItem*(QQuickItem*)> find = [&](QQuickItem *parent)->QQuickItem* {
+                    if (!parent->isVisible()) return nullptr;
+                    if (parent->objectName() == name) return parent;
+                    for(auto *child:parent->childItems()) if(auto match=find(child))return match;
+                    return nullptr;
+                };
+                auto button = find(w->contentItem());
+                if (!button || !button->isVisible() || !button->isEnabled()) return false;
+                const auto point = button->mapToScene(button->boundingRect().center()).toPoint();
+                QTest::mouseMove(w,point);
+                QTest::mouseClick(w,Qt::LeftButton,Qt::NoModifier,point);
+                return true;
+            };
+            auto dispatch = [registry](const char* code) {
+                QVariant ok;
+                if (!QMetaObject::invokeMethod(registry,"dispatch",Q_RETURN_ARG(QVariant,ok),
+                    Q_ARG(QVariant,QVariant(code))) || !ok.toBool()) QCoreApplication::exit(11);
+            };
+            auto root = qEnvironmentVariable("PORTAL_CASE");
+            auto error = activation->property("portalError").toString();
+            if (step > 1 && !QFile::exists(root+"/done"+QString::number(step-2))) return;
+            fprintf(stderr,"portal step %d count %d error %d\n",step,model->property("count").toInt(),!error.isEmpty());
+            if (step < 7 && model->property("count").toInt() != 0) { QCoreApplication::exit(12); return; }
+            switch(step) {
+            case 0: if(!QFile::exists(root+"/ready")) {QFile marker(root+"/ready"); if(!marker.open(QIODevice::WriteOnly)) QCoreApplication::exit(18);return;} if(!click("openMenuButton")) return; break;
+            case 1:
+                if (!w->grabWindow().save(root+"/menu.png")) { QCoreApplication::exit(19); return; }
+                if (!click("externalFileAction")) return;
+                break;
+            case 2:
+                if (!error.isEmpty()) { QCoreApplication::exit(13); return; }
+                dispatch("externalFile"); break;
+            case 3: case 4: case 5:
+                if (error.isEmpty()) { QCoreApplication::exit(14); return; }
+                dispatch("externalFile"); break;
+            case 6:
+                if (!error.isEmpty() || !QFile::exists(root+"/fd")) { QCoreApplication::exit(15); return; }
+                dispatch("externalFolder"); break;
+            case 7:
+                if (!error.isEmpty() || model->property("count").toInt()!=1 ||
+                    !view->property("activeLocation").toString().endsWith("/selected")) {
+                    QCoreApplication::exit(16); return;
+                }
+                QCoreApplication::exit(); return;
+            }
+            ++step;
+            return;
+        }
+    });
+    timer->start(320);
+}
+Q_COREAPP_STARTUP_FUNCTION(drive)

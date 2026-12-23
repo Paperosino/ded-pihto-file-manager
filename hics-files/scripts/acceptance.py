@@ -259,6 +259,14 @@ def audit_script(stage,text):
         exact_lines(text,["PASS archive external chooser","PASS archive drag cancel","PASS archive drag copy"])
     elif stage=="script:drag-views":
         exact_lines(text,["PASS Miller band","PASS search file URI"])
+    elif stage=="script:chooser":
+        exact_lines(text,["PASS chooser profile native","PASS chooser profile isolated"])
+        for marker in ("PASS chooser empty menu cancel remote multiple nul", "PASS chooser document descriptor and folder navigation"):
+            require(text.splitlines().count(marker)==2,"missing chooser exercise")
+    elif stage=="script:open-portal":
+        require("PASS: FD transfer, early response, cancellation, late response" in text,"missing portal responses")
+    elif stage=="script:native-install":
+        exact_lines(text,["PASS staged native application desktop and seven executables"])
     elif stage=="script:privacy":
         exact_lines(text,["PASS blocked synthetic credentials without echo",
                           "PASS local report exact schema and rejection",
@@ -818,6 +826,9 @@ def commands(out,binary,cases,selected,base):
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],
         "script:drag-views":["bash","qa/drag-views/run.sh",str(binary),str(out/"drag-views")],
+        "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
+        "script:open-portal":["bash","scripts/test-portal.sh"],
+        "script:native-install":["bash","qa/portal/install.sh",str(binary),str(out/"native-install")],
         "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],

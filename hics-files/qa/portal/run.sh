@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+binary=$(realpath "$1")
+base=$(realpath -m "$2")
+mock=$(realpath qa/portal/mock.py)
+umask 077
+mkdir "$base"
+g++ -std=c++17 -shared -fPIC qa/portal/driver.cpp -o "$base/driver.so" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+for mode in native isolated; do
+mkdir "$base/$mode"
+cd "$base/$mode"
+root=$PWD
+mkdir home run config state data cache
+cat >bus.conf <<CONFIG
+<busconfig><type>session</type><listen>unix:path=$root/bus</listen><auth>EXTERNAL</auth>
+<policy context="default"><allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/></policy>
+</busconfig>
+CONFIG
+env -i PORTAL_MODE="$mode" HOME="$root/home" XDG_RUNTIME_DIR="$root/run" XDG_STATE_HOME="$root/state" XDG_CONFIG_HOME="$root/config" \
+ XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" LANG=ru_RU.UTF-8 PATH=/usr/bin TMPDIR="$root/run" \
+ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software DBUS_SYSTEM_BUS_ADDRESS=unix:path="$root/no-system" \
+ dbus-run-session --config-file="$root/bus.conf" -- python3 -B "$mock" "$binary"
+echo "PASS chooser profile $mode"
+done

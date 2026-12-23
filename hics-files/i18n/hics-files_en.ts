@@ -1284,6 +1284,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Choose external folder…</source>
+            <translation>Choose external folder…</translation>
+        </message>
+        <message>
+            <source>Choose external file…</source>
+            <translation>Choose external file…</translation>
+        </message>
+        <message>
             <source>Select a bookmark first</source>
             <translation>Select a bookmark first</translation>
         </message>

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=HICS Files
+Name[ru]=Дед Пихто
+GenericName=File Manager
+GenericName[ru]=Файловый менеджер
+Exec=hics-fm-app
+TryExec=hics-fm-app
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+StartupNotify=true

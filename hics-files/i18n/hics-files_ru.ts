@@ -1297,6 +1297,14 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Choose external folder…</source>
+            <translation>Выбрать внешнюю папку…</translation>
+        </message>
+        <message>
+            <source>Choose external file…</source>
+            <translation>Выбрать внешний файл…</translation>
+        </message>
+        <message>
             <source>Select a bookmark first</source>
             <translation>Сначала выберите закладку</translation>
         </message>

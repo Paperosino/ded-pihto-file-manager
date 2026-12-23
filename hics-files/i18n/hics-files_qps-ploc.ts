@@ -858,15 +858,15 @@
         </message>
         <message>
             <source>Collapsed groups</source>
-            <translation>Ĥíĉš Fíĺéš: Collapsed groups····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺĺáṕšéđ ĝŕóúṕš·····</translation>
         </message>
         <message>
             <source>Restore last group</source>
-            <translation>Ĥíĉš Fíĺéš: Restore last group····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ĺášţ ĝŕóúṕ······</translation>
         </message>
         <message>
             <source>Collapse group</source>
-            <translation>Ĥíĉš Fíĺéš: Collapse group····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉóĺĺáṕšé ĝŕóúṕ····</translation>
         </message>
         <message>
             <source>No extension</source>
@@ -1297,36 +1297,44 @@
     <context>
         <name>HicsFileManager</name>
         <message>
+            <source>Choose external folder…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé éẋţéŕńáĺ ƒóĺđéŕ…········</translation>
+        </message>
+        <message>
+            <source>Choose external file…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé éẋţéŕńáĺ ƒíĺé…·······</translation>
+        </message>
+        <message>
             <source>Select a bookmark first</source>
-            <translation>Ĥíĉš Fíĺéš: Select a bookmark first····</translation>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ á ƀóóķmáŕķ ƒíŕšţ········</translation>
         </message>
         <message>
             <source>Rename bookmark</source>
-            <translation>Ĥíĉš Fíĺéš: Rename bookmark····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ŕéńámé ƀóóķmáŕķ·····</translation>
         </message>
         <message>
             <source>Page down</source>
-            <translation>Ĥíĉš Fíĺéš: Page down····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ṕáĝé đóŵń···</translation>
         </message>
         <message>
             <source>Page up</source>
-            <translation>Ĥíĉš Fíĺéš: Page up····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ṕáĝé úṕ··</translation>
         </message>
         <message>
             <source>Add range to selection</source>
-            <translation>Ĥíĉš Fíĺéš: Add range to selection····</translation>
+            <translation>Ĥíĉš Fíĺéš: Áđđ ŕáńĝé ţó šéĺéĉţíóń·······</translation>
         </message>
         <message>
             <source>Select range to current item</source>
-            <translation>Ĥíĉš Fíĺéš: Select range to current item····</translation>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ŕáńĝé ţó ĉúŕŕéńţ íţém·········</translation>
         </message>
         <message>
             <source>Toggle current item</source>
-            <translation>Ĥíĉš Fíĺéš: Toggle current item····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ţóĝĝĺé ĉúŕŕéńţ íţém······</translation>
         </message>
         <message>
             <source>Select current item</source>
-            <translation>Ĥíĉš Fíĺéš: Select current item····</translation>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ĉúŕŕéńţ íţém······</translation>
         </message>
         <message>
             <source>Could not save the operation journal before sleep.</source>
@@ -1450,7 +1458,7 @@
         </message>
         <message>
             <source>Expand all groups</source>
-            <translation>Ĥíĉš Fíĺéš: Expand all groups····</translation>
+            <translation>Ĥíĉš Fíĺéš: Éẋṕáńđ áĺĺ ĝŕóúṕš·····</translation>
         </message>
         <message>
             <source>Unpack this file before opening it.</source>
@@ -3100,11 +3108,11 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>QuickView</name>
         <message>
             <source>Copy preview image</source>
-            <translation>Ĥíĉš Fíĺéš: Copy preview image····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉóṕý ṕŕéṽíéŵ ímáĝé······</translation>
         </message>
         <message>
             <source>Could not copy preview</source>
-            <translation>Ĥíĉš Fíĺéš: Could not copy preview····</translation>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ ĉóṕý ṕŕéṽíéŵ·······</translation>
         </message>
         <message>
             <source>Image too large. Showing an enlarged thumbnail.</source>
@@ -6381,7 +6389,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Document portal transfer is unavailable.</source>
-            <translation>Ĥíĉš Fíĺéš: Document portal transfer is unavailable.····</translation>
+            <translation>Ĥíĉš Fíĺéš: Đóĉúméńţ ṕóŕţáĺ ţŕáńšƒéŕ íš úńáṽáíĺáƀĺé.··············</translation>
         </message>
         <message>
             <source>The clipboard is empty or has changed.</source>

@@ -7,8 +7,20 @@ pub(super) fn dispatch(select: bool, args: Vec<OsString>) -> Result<(), Box<dyn 
     }
     let mut uris = Vec::new();
     for arg in args {
+        if let Some(text) = arg.to_str() {
+            if hics_fm_core::remote_navigation_address(text).is_some() {
+                uris.push(text.to_owned());
+                continue;
+            }
+            if text.starts_with("archive://") && text.len() <= 16384 {
+                let uri =
+                    hics_fm_core::Uri::parse(text).map_err(|_| Usage("invalid archive URI"))?;
+                uris.push(uri.as_str().to_owned());
+                continue;
+            }
+        }
         let uri = crate::extract::absolute(&arg)
-            .map_err(|_| Usage("expected absolute local path or file URI"))?;
+            .map_err(|_| Usage("expected absolute path or supported navigation URI"))?;
         if !uri.is_local() || uri.as_str().len() > 16384 {
             return Err(Usage("unsupported or oversized URI").into());
         }

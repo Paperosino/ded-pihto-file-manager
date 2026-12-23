@@ -397,6 +397,80 @@ fn hex(byte: u8) -> Option<u8> {
     }
 }
 
+/// Validate desktop IPC and return the address without the optional login.
+/// The receiving storage backend independently validates paths and ports.
+pub fn remote_navigation_address(text: &str) -> Option<std::borrow::Cow<'_, str>> {
+    use std::borrow::Cow;
+    if text.len() > 16384 {
+        return None;
+    }
+    let (scheme, rest) = text.split_once("://")?;
+    let authority = rest.split('/').next()?;
+    if authority.is_empty()
+        || !authority.is_ascii()
+        || authority.contains('%')
+        || text.contains(['?', '#', '\\'])
+        || text.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return None;
+    }
+    let scheme = scheme.to_ascii_lowercase();
+    let server = if let Some((user, host)) = authority.split_once('@') {
+        if !matches!(scheme.as_str(), "sftp" | "ftp" | "ftps" | "smb" | "davs")
+            || user.is_empty()
+            || host.is_empty()
+            || host.contains('@')
+            || !user.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+        {
+            return None;
+        }
+        Cow::Owned(format!("{scheme}://{}", &rest[user.len() + 1..]))
+    } else {
+        Cow::Borrowed(text)
+    };
+    matches!(
+        scheme.as_str(),
+        "sftp"
+            | "ftp"
+            | "ftps"
+            | "smb"
+            | "davs"
+            | "dav"
+            | "nfs"
+            | "s3"
+            | "mtp"
+            | "gphoto2"
+            | "afc"
+            | "obex"
+            | "google-drive"
+            | "onedrive"
+            | "owncloud"
+            | "nextcloud"
+    )
+    .then_some(server)
+}
+
+#[test]
+fn desktop_navigation_rejects_embedded_passwords() {
+    assert_eq!(
+        remote_navigation_address("ftp://anonymous@host/a@b").as_deref(),
+        Some("ftp://host/a@b"),
+        "strip login only"
+    );
+    for bad in [
+        "ftp://x:y@h/",
+        "ftp://x%3Ay@h/",
+        "ftp://x@y@h/",
+        "ftp://a b/",
+        "ftp://h/\0",
+        "ftp://h/?x",
+        "other://host/",
+        "nfs://x@h/",
+    ] {
+        assert!(remote_navigation_address(bad).is_none(), "unsafe navigation accepted: {bad:?}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

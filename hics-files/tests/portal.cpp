@@ -111,7 +111,7 @@ public:
                 std::fprintf(stderr,"portal failure stage=%d response=%u error=%s\n",stage,response,qPrintable(client->portalError()));
                 QCoreApplication::exit(24); return;
             }
-            if (stage == 6 && !client->portalError().contains("выбор")) { QCoreApplication::exit(27); return; }
+            if (stage == 6 && !client->portalError().contains("application selection")) { QCoreApplication::exit(27); return; }
             if (stage == 8) { std::puts("PASS: FD transfer, early response, cancellation, late response, legacy handle, capability version, method error, owner destruction and missing service"); QCoreApplication::exit(0); return; }
             ++stage; QTimer::singleShot(0,this,&Runner::next);
         });
@@ -120,7 +120,7 @@ public slots:
     void next() {
         if (!file.isOpen() && !file.open()) { QCoreApplication::exit(25); return; }
         file.seek(0); file.write("document"); file.flush(); file.seek(0);
-        if (!client->start_portal(file.handle(),(stage==1 || stage==6),true)) { QCoreApplication::exit(26); return; }
+        if (!client->start_portal(file.handle(),(stage==1 || stage==6),true,false)) { QCoreApplication::exit(26); return; }
         file.close(); // The client and peer must own independent descriptor references.
     }
 };
