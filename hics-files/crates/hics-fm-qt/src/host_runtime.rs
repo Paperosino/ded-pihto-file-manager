@@ -5,6 +5,7 @@ use tokio::runtime::{Handle, Runtime};
 
 static GUI_THREAD: OnceLock<thread::ThreadId> = OnceLock::new();
 thread_local! {
+    static PRESENTED: RefCell<Option<tokio::sync::watch::Sender<bool>>> = const { RefCell::new(None) };
     static ACTIVE: RefCell<Option<(Handle, Option<SearchPaths>)>> = const { RefCell::new(None) };
 }
 
@@ -56,6 +57,7 @@ fn install_runtime(
         if active.is_some() || !crate::qt_profile::bind(profile) {
             return None;
         }
+        PRESENTED.set(Some(tokio::sync::watch::channel(false).0));
         *active = Some((handle.clone(), paths));
         Some(Binding)
     })
@@ -63,8 +65,24 @@ fn install_runtime(
 
 impl Drop for Binding {
     fn drop(&mut self) {
+        PRESENTED.set(None);
         ACTIVE.set(None);
     }
+}
+
+/// Subscribe on the bound GUI thread before loading QML. A failed session
+/// closes its own channel and cannot release a subsequent session's observers.
+#[must_use]
+pub fn presentation_signal() -> Option<tokio::sync::watch::Receiver<bool>> {
+    PRESENTED.with_borrow(|slot| slot.as_ref().map(tokio::sync::watch::Sender::subscribe))
+}
+
+pub(crate) fn window_presented() {
+    PRESENTED.with_borrow(|slot| {
+        if let Some(tx) = slot {
+            tx.send_if_modified(|presented| !std::mem::replace(presented, true));
+        }
+    });
 }
 
 pub(crate) fn runtime_handle() -> Option<Handle> {
@@ -125,6 +143,23 @@ mod tests {
         drop(first);
 
         assert_eq!(search_paths(), None);
+        let mut abandoned = with_runtime(&second, |_| presentation_signal())
+            .flatten()
+            .ok_or("no signal for abandoned session")?;
+        assert!(abandoned.has_changed().is_err(), "session retained a sender");
+        assert!(!*abandoned.borrow_and_update(), "abandoned session presented");
+        with_runtime(&second, |_| -> Result<(), Box<dyn Error>> {
+            let mut gate = presentation_signal().ok_or("missing frame signal")?;
+            assert!(!*gate.borrow(), "stale frame from prior session");
+            window_presented();
+            assert!(gate.has_changed()?, "first frame did not wake observers");
+            assert!(*gate.borrow_and_update(), "missing frame state");
+            window_presented();
+            assert!(!gate.has_changed()?, "duplicate frame retriggered observers");
+            assert!(*presentation_signal().ok_or("late subscriber")?.borrow(), "lost frame");
+            Ok(())
+        })
+        .ok_or("binding failed")??;
         let failure = with_runtime(&second, |_| {
             assert_eq!(search_paths(), None);
             Err::<(), _>("startup")

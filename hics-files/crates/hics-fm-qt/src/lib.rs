@@ -56,8 +56,8 @@ mod view_store;
 pub use hics_fm_search::SearchPaths;
 pub use hics_fm_storage::StoragePaths;
 pub use hics_fm_storage::native::bridge::cleanup as cleanup_standalone_bridge;
+pub use host_runtime::{presentation_signal, with_profile, with_runtime, with_search_profile};
 use host_runtime::{require_gui_thread, runtime_handle};
-pub use host_runtime::{with_profile, with_runtime, with_search_profile};
 pub use qt_profile::QtProfile;
 
 /// Load persistent folder preferences on a blocking worker before creating QML.

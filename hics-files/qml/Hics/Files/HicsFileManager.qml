@@ -278,7 +278,6 @@ ApplicationWindow {
         function refreshTags() { scanTags(tagFolder, tagHidden) }
         onTagFolderChanged: Qt.callLater(refreshTags)
         onTagHiddenChanged: if (tagFolder.length) Qt.callLater(refreshTags)
-        Component.onCompleted: initialize()
     }
     Drawer {
         id: placesDrawer
@@ -1275,9 +1274,16 @@ ApplicationWindow {
         function onFrameSwapped() {
             if (window.initialFramePresented) return
             window.initialFramePresented = true
-            primaryFolder.afterFirstFrame()
+            // Defer observers and journal access until the swap signal has
+            // finished dispatching, including on the single-threaded renderer.
+            Qt.callLater(window.startObservers)
             window.startInitialViews()
         }
+    }
+    function startObservers() {
+        primaryFolder.afterFirstFrame()
+        placesModel.initialize()
+        batchRenameModel.restoreUndo()
     }
     function startInitialViews() {
         const saved = !primaryFolder.busy && !primaryFolder.location.length
@@ -3322,7 +3328,6 @@ ApplicationWindow {
     BatchRenameModel {
         id: batchRenameModel
         objectName: "batchRenameModel"
-        Component.onCompleted: restoreUndo()
         onCanUndoChanged: if (!busy) window.publishMoveNotice()
         onMoveConflict: path => {
             undoConflict.path = path

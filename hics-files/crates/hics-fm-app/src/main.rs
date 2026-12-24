@@ -202,30 +202,54 @@ fn run_session(
     if runtime.block_on(hics_fm_qt::initialize_view_state()).is_err() {
         tracing::warn!(target: "hics_files", component = "main", diagnostic = %hics_fm_qt::view_state_startup_diagnostic(), "hics-fm: using in-memory view defaults; preference persistence disabled; original file preserved");
     }
-    let places_watch = match runtime.block_on(hics_fm_qt::start_important_places_watch()) {
-        Ok(watch) => Some(watch),
-        Err(error) => {
-            tracing::warn!(target: "hics_files", component = "main", detail = %error, "hics-fm: XDG directory observation unavailable; existing preferences kept");
-            None
-        },
-    };
-    // GUI construction and early smoke errors must also drain the runtime.
-    let mount_watch = runtime.spawn(hics_fm_qt::monitor_mounts());
+    let mut frame = hics_fm_qt::presentation_signal().ok_or("missing presentation signal")?;
+    let (stop, mut shutdown) = tokio::sync::oneshot::channel::<()>();
+    let mut observers = runtime.spawn(async move {
+        // The binding outlives run_gui, so early exit must also wake this wait.
+        tokio::select! {
+            biased;
+            _ = &mut shutdown => return,
+            ready = frame.wait_for(|shown| *shown) => if ready.is_err() { return },
+        }
+        let places = async {
+            match hics_fm_qt::start_important_places_watch().await {
+                Ok(watch) => Some(watch),
+                Err(error) => {
+                    tracing::warn!(target: "hics_files", component = "main", detail = %error, "hics-fm: XDG directory observation unavailable; existing preferences kept");
+                    None
+                }
+            }
+        };
+        // Finish a started configuration read even if the GUI exits during setup.
+        let (watch, ()) = tokio::join!(places, async {
+            tokio::select! {
+                _ = &mut shutdown => {},
+                () = hics_fm_qt::monitor_mounts() => { let _ = shutdown.await; },
+            }
+        });
+        if let Some(watch) = watch {
+            watch.shutdown().await;
+        }
+    });
     let signal_time = std::sync::Arc::new(std::sync::OnceLock::new());
     let gui = run_gui(runtime, signal_time.clone());
-    mount_watch.abort();
+    let _ = stop.send(());
     // Include Qt event-loop exit and QObject teardown in the signal budget.
     let started = signal_time.get().copied().unwrap_or_else(std::time::Instant::now);
     let budget = *remaining;
-    let watch_stopped = match places_watch {
-        Some(watch) => runtime
-            .block_on(async {
-                tokio::time::timeout(budget.saturating_sub(started.elapsed()), watch.shutdown())
-                    .await
-            })
-            .is_ok(),
-        None => true,
-    };
+    let watch_stopped = runtime.block_on(async {
+        match tokio::time::timeout(budget.saturating_sub(started.elapsed()), &mut observers).await {
+            Ok(Ok(())) => true,
+            Ok(Err(error)) => {
+                tracing::warn!(target:"hics_files",component="main",detail=%error,"observer task failed");
+                false
+            },
+            Err(_) => {
+                observers.abort();
+                false
+            },
+        }
+    });
     let drained =
         runtime.block_on(hics_fm_qt::drain_operations(budget.saturating_sub(started.elapsed())));
     // Namespace jobs retain priority over preference persistence within the exit budget.
@@ -237,7 +261,7 @@ fn run_session(
         return Err(format!("GUI exited with status {status}").into());
     }
     if !watch_stopped {
-        return Err("XDG observation shutdown deadline exceeded".into());
+        return Err("session observer shutdown failed".into());
     }
     if !drained {
         return Err("operation shutdown deadline exceeded; journal reconciliation required".into());

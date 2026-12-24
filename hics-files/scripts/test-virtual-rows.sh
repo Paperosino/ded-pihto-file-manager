@@ -17,7 +17,7 @@ export HICS_AT_APP="$1" HICS_AT_TRACE="$scratch/trace"
 cat > "$scratch/trace-app" <<'SH'
 #!/usr/bin/env bash
 status=0
-strace -f -qq -s 300 -o "$HICS_AT_TRACE" -e trace=write,statx "$HICS_AT_APP" "$@" 2>"$HICS_AT_TRACE.stderr" || status=$?
+strace -f -qq -s 300 -o "$HICS_AT_TRACE" -e trace=write,statx,inotify_add_watch "$HICS_AT_APP" "$@" 2>"$HICS_AT_TRACE.stderr" || status=$?
 cat "$HICS_AT_TRACE.stderr" >&2
 exit "$status"
 SH
@@ -38,6 +38,17 @@ if records.count(b"FIRST_WINDOW_SWAP\n") != 1 or [int(m[1]) for m in writes] != 
     raise SystemExit("cannot correlate first frame and application writes")
 swap = writes[records.index(b"FIRST_WINDOW_SWAP\n")]
 before, after = trace[:swap.start()],trace[swap.end():]
+# The policy/sidebar watches include IN_EXCL_UNLINK and IN_ONLYDIR,
+# unlike Qt's watches. The folder listing also asks for IN_MODIFY.
+def observers(segment):
+    return sum("inotify_add_watch(" in line and "IN_EXCL_UNLINK" in line
+               and "IN_ONLYDIR" in line and "IN_MODIFY" not in line
+               for line in segment.splitlines())
+early, late = observers(before), observers(after)
+print("XDG registrations before/after swap", early, late)
+if early or not late:
+    raise SystemExit("XDG registration before presentation or missing control")
+print("PASS first swap before XDG watches")
 log = log.decode()
 stat = r'statx\(\d+, [^,]+, AT_STATX_(?:FORCE|DONT)_SYNC\|AT_SYMLINK_NOFOLLOW\|AT_NO_AUTOMOUNT, STATX_ALL\|STATX_MNT_ID_UNIQUE'
 early = len(re.findall(stat,before))

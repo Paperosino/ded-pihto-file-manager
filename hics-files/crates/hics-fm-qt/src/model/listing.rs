@@ -5,6 +5,7 @@ impl qobject::FolderModel {
     pub fn after_first_frame(&self) {
         static START: std::sync::Once = std::sync::Once::new();
         let Some(runtime) = crate::runtime_handle() else { return };
+        crate::host_runtime::window_presented();
         START.call_once(|| {
             runtime.spawn(async {
                 if tokio::task::spawn_blocking(|| {
