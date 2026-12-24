@@ -568,9 +568,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-033.json",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-palette-scale.py"
       ],
-      "remaining": "Остальные экраны требуют проверки на 200 % без обрезки и потери функций."
+      "remaining": "Проверить остальные экраны при 200 % на обрезку текста и потерю функций."
     },
     {
       "id": "REQ-A11Y-034",
@@ -746,9 +748,11 @@
         "docs/implementation/audits/criteria/REQ-A11Y-141.json",
         "script:virtual-rows",
         "script:accessible-rows",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "qa/interaction/batch-rename-accessibility.cpp"
       ],
-      "remaining": "Нет полного обхода ролей, имён и фокуса остальных элементов."
+      "remaining": "Нужен обход AT-SPI всех элементов и сравнение порядка фокуса с визуальным порядком."
     },
     {
       "id": "REQ-A11Y-142",
@@ -4453,9 +4457,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-037.json",
         "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
-        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved"
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
       ],
-      "remaining": "Проверить остальные обёртки чужих ошибок за пределами отказов записи VFS."
+      "remaining": "Проверить остальные обёртки чужих ошибок и цепочки source() за пределами проверенных задач."
     },
     {
       "id": "REQ-ENG-038",
@@ -4485,9 +4491,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-039.json",
         "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
-        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset"
+        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "crates/hics-fm-backend-local/src/blocking.rs"
       ],
-      "remaining": "Проверить типизированный контекст остальных операций, включая границы anyhow."
+      "remaining": "Проверить поля контекста остальных операций и использование anyhow за пределами бинарников."
     },
     {
       "id": "REQ-ENG-040",
@@ -5108,9 +5116,11 @@
         "script:display-contracts",
         "script:presentation",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-qml-format-slice.py"
       ],
-      "remaining": "54 файла из 62 отличаются от qmlformat."
+      "remaining": "Из 62 файлов 52 отличаются от qmlformat с профилем qmlformat.ini. Отдельный запуск с -w 4 без профиля даёт 55 отличий."
     },
     {
       "id": "REQ-ENG-075",
@@ -5127,9 +5137,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-075.json",
         "script:display-contracts",
-        "script:presentation"
+        "script:presentation",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-qml-order-slice.py"
       ],
-      "remaining": "Найдены 23 объявления required после необязательных. Порядок всех девяти категорий ещё не доказан."
+      "remaining": "Проверить все девять категорий порядка в остальных компонентах, включая вложенные объекты."
     },
     {
       "id": "REQ-ENG-076",
@@ -5238,9 +5250,11 @@
         "script:display-contracts",
         "script:presentation",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-private-reference-types.py"
       ],
-      "remaining": "Осталось проверить типы 232 объявлений var."
+      "remaining": "В DOM 62 файлов осталось 224 объявления var. Разобрать оставшиеся известные типы и обосновать динамические границы."
     },
     {
       "id": "REQ-ENG-082",
@@ -11307,9 +11321,11 @@
         "qa/listing/projection.cpp",
         "script:command-palette",
         "script:interaction-map",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-search-palette.py"
       ],
-      "remaining": "Нужна полная карта достижимости всех действий через палитру."
+      "remaining": "Сверить полный перечень действий с реально достижимыми командами палитры."
     },
     {
       "id": "REQ-KBD-094",
@@ -13505,9 +13521,11 @@
         "gui:MIME",
         "docs/implementation/sessions/20261223T092344Z-mime.json",
         "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
-        "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing"
+        "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "crates/hics-fm-backend-local/src/mime/elf.rs"
       ],
-      "remaining": "49 расхождений из 823 в combined shared-mime-info 2.5.1. Девять пустых образцов конфликтуют с META-108. Остальные требуют сверки весов, magic и ELF."
+      "remaining": "Повторить полный golden-прогон glob → magic → sub-class-of. 49 расхождений из 823 относятся к прошлому замеру, текущий итог не измерен."
     },
     {
       "id": "REQ-META-103",
@@ -14213,9 +14231,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-NAV-105.json",
         "docs/implementation/FOLDER_SESSION.md",
-        "script:folder-state"
+        "script:folder-state",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-split-session.py"
       ],
-      "remaining": "Для нескольких окон остаются позиции, независимые панели и прокрутка. Проверен первый --new-window после публикации одного окна."
+      "remaining": "Проверить перезапуск нескольких окон с независимыми вкладками, панелями, позициями и первым --new-window."
     },
     {
       "id": "REQ-NAV-106",
@@ -20412,9 +20432,11 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEARCH-113.json",
-        "qa/paste-focus/saved.cpp"
+        "qa/paste-focus/saved.cpp",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-search-session.py"
       ],
-      "remaining": "Представить запрос в обычной вкладке с историей навигации и проверить сохранение и повторное открытие."
+      "remaining": "Открыть сохранённый .hicsquery как виртуальный каталог в обычной вкладке с историей и проверить повторное открытие."
     },
     {
       "id": "REQ-SEARCH-114",
@@ -24424,9 +24446,11 @@
         "script:direction",
         "gui:VIEWS",
         "gui:COPY",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-batch-rename-accessibility.py"
       ],
-      "remaining": "Измерить обе оси остальных целей во всех представлениях и диалогах на touch."
+      "remaining": "Измерить остальные цели на touch во всех представлениях и диалогах по порогу 44×44."
     },
     {
       "id": "REQ-SEL-966",
@@ -24867,9 +24891,11 @@
         "gui:CRASH_REPORTS",
         "qa/listing/projection.cpp",
         "script:projection",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-deselect-parity.py"
       ],
-      "remaining": "Для остальных действий §3.7 нет полного парного прогона."
+      "remaining": "Для остальных действий §3.7 нужны парные прогоны с сопоставлением результата."
     },
     {
       "id": "REQ-SEL-991",
@@ -26624,9 +26650,11 @@
         "docs/implementation/audits/criteria/REQ-TEST-083.json",
         "script:virtual-rows",
         "script:folder-state",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-palette-scale.py"
       ],
-      "remaining": "Требуется матрица разрешений и смещений прочих UI-проб. Offscreen не подтверждает поведение композитора."
+      "remaining": "Проверить независимость прочих UI-проб от разрешения экрана и смещения окна под композитором."
     },
     {
       "id": "REQ-TEST-084",
@@ -26812,9 +26840,11 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-100.json",
-        "script:uri-replay"
+        "script:uri-replay",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "fuzz/parsers/Cargo.toml"
       ],
-      "remaining": "Остаётся сборка всех двенадцати целей §11.1. Проверка настроек детерминирована."
+      "remaining": "Сверить все 12 целей §11.1 и подтвердить сборку каждой в nightly."
     },
     {
       "id": "REQ-TEST-101",
@@ -26867,9 +26897,11 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-103.json",
-        "script:isolated-contracts"
+        "script:isolated-contracts",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/isolated_contracts.py"
       ],
-      "remaining": "Не проверен 7z и полный набор архивных целей."
+      "remaining": "Подтвердить отсутствие реальных записей при исполнении самих трёх архивных целей с FakeVfs. Проверка библиотечных тестов не покрывает процессы целиком."
     },
     {
       "id": "REQ-TEST-104",
@@ -30662,9 +30694,11 @@
         "gui:CRASH_REPORTS",
         "script:folder-state",
         "script:interaction-map",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-typeahead-pointer.py"
       ],
-      "remaining": "Проверить все оставшиеся действия обоими каналами."
+      "remaining": "Проверить остальные действия через оба канала, включая эквивалентность команд мыши и клавиатуры."
     },
     {
       "id": "REQ-UX-005",
@@ -30698,9 +30732,11 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-006.json",
         "docs/implementation/FOLDER_SESSION.md",
-        "script:folder-state"
+        "script:folder-state",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "scripts/test-split-session.py"
       ],
-      "remaining": "Доказать совместное восстановление всех окон, панелей и позиций."
+      "remaining": "Доказать совместное восстановление окон, вкладок, панелей и позиций после завершения процесса."
     },
     {
       "id": "REQ-UX-007",
@@ -31067,9 +31103,11 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-013.json",
-        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "crates/hics-fm-backend-local/tests/request_metrics.rs"
       ],
-      "remaining": "Нет полного покрытия всех операций VFS помимо list."
+      "remaining": "Проверить op_id, схему, длительность и результат в debug tracing для остальных методов, дескрипторов и бэкендов."
     },
     {
       "id": "REQ-VFS-014",
@@ -32362,9 +32400,11 @@
         "script:vfs-guidance",
         "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
         "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path"
+        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path",
+        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
+        "crates/hics-fm-vfs/tests/contracts.rs"
       ],
-      "remaining": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O."
+      "remaining": "Остаются полная таблица errno §12, длинный путь при допустимой длине компонента и проверка unwrap на I/O всех бэкендов."
     },
     {
       "id": "REQ-VFS-087",
