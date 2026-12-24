@@ -1,0 +1,52 @@
+[package]
+name = "hics-parser-fuzz"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+hics-fm-core = { path = "../../crates/hics-fm-core" }
+hics-fm-backend-local = { path = "../../crates/hics-fm-backend-local" }
+libfuzzer-sys = "=0.4.10"
+
+[workspace]
+
+[[bin]]
+name = "mime_magic"
+path = "fuzz_targets/mime_magic.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "uri"
+path = "fuzz_targets/uri.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "thumbnail_png"
+path = "fuzz_targets/thumbnail_png.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "trashinfo"
+path = "fuzz_targets/trashinfo.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "search_query"
+path = "fuzz_targets/search_query.rs"
+test = false
+doc = false
+bench = false

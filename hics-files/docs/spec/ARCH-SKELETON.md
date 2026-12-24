@@ -10,6 +10,8 @@
 hics-files/
   Cargo.toml                  # workspace, resolver = "3"
   fuzz/                       # hics-uri-properties, отдельная сборка вне workspace
+    archive/                  # hics-archive-fuzz, изолированная сборка
+    parsers/                  # hics-parser-fuzz, изолированная сборка
   crates/
     hics-fm-core/             # доменные типы и чистая логика, без I/O
     hics-fm-vfs/              # трейты VFS, реестр бэкендов, таблица монтирований, Uri

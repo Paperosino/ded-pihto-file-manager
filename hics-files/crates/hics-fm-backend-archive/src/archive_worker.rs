@@ -93,6 +93,15 @@ fn decode_to(
     if !magic.starts_with(b"7z") {
         return Ok(super::compressed::expand(source, &magic, out)?);
     }
+    decode_7z(source, len, out)
+}
+
+// The worker and memory-only archive probes share exactly the same decoder.
+pub(super) fn decode_7z(
+    source: impl Read + Seek,
+    len: u64,
+    out: &mut impl Write,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let mut reader = sevenz_rust::SevenZReader::new(source, len, sevenz_rust::Password::empty())?;
     // The control reply is shorter than any possible TAR (at least two blocks).
     if reader

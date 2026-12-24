@@ -12,8 +12,10 @@ mod protected;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::{OpContext, VfsError};
 mod index;
-#[cfg(test)]
+#[cfg(any(test, feature = "archive-fuzz"))]
 mod memory_contract;
+#[cfg(feature = "archive-fuzz")]
+pub use memory_contract::{ArchiveFormat, fuzz_extract};
 pub mod mount_runtime;
 mod names;
 mod recovery;

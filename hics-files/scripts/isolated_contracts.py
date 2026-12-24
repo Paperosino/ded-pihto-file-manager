@@ -40,10 +40,12 @@ def archives():
         zone = re.compile(r'^\d+\s+(?:openat\(AT_FDCWD, "/etc/localtime", O_RDONLY\|O_CLOEXEC\)'
                           r'|statx\(AT_FDCWD, "/etc/localtime", |statx\(\d+, "", )')
         events = [line for line in events if not zone.match(line)]
-        if events or count != 2 or set(work.iterdir()) != {work / "trace"}:
+        if events or count != 4 or set(work.iterdir()) != {work / "trace"}:
             raise ValueError("unexpected archive test count or host I/O")
         for name in ("zip_conflict_never_publishes_earlier_members",
-                     "tar_link_refusal_preserves_entire_namespace"):
+                     "tar_link_refusal_preserves_entire_namespace",
+                     "seven_zip_refusal_preserves_entire_namespace",
+                     "bounded_sink_refuses_overflow_without_partial_append"):
             if f"test memory_contract::{name} ... ok".encode() not in log.splitlines():
                 raise ValueError(f"missing extraction test {name}")
     print("PASS archive memory effects")
