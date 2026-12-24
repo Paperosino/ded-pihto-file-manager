@@ -102,12 +102,27 @@ async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<u64
         ctx.batch_directory = hics_fm_backend_local::batch_directory(target.clone(), ctx.child())
             .await
             .map(|fd| (target, fd));
-        for (from, to) in &files {
-            std::hint::black_box(
-                LocalBackend
-                    .copy_file(from, to, CopyFileOptions::private_data(), ctx.child())
-                    .await?,
-            );
+        for window in files.chunks(64) {
+            if tree.bytes <= 1024 * 1024 {
+                let results = LocalBackend.copy_private_window(window, ctx.child()).await?;
+                if !results.is_empty() {
+                    let attempted = results.len();
+                    for result in results {
+                        std::hint::black_box(result?);
+                    }
+                    if attempted != window.len() {
+                        return Err("short VFS window without failure".into());
+                    }
+                    continue;
+                }
+            }
+            for (from, to) in window {
+                std::hint::black_box(
+                    LocalBackend
+                        .copy_file(from, to, CopyFileOptions::private_data(), ctx.child())
+                        .await?,
+                );
+            }
         }
     } else {
         let mut cmd = Command::new(tool);

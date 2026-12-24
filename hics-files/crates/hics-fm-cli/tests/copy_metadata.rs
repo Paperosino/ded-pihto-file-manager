@@ -132,3 +132,35 @@ fn cli_copy_reports_owner_and_privilege_loss_and_keeps_the_published_file() -> T
     );
     Ok(())
 }
+
+#[test]
+fn cli_batch_copy_preserves_conflict_and_reports_distinct_commits() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path();
+    let dst = root.join("out");
+    fs::create_dir(&dst)?;
+    fs::write(dst.join("b"), b"old")?;
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_hics-fm-cli"));
+    cmd.env("HOME", root)
+        .env("XDG_STATE_HOME", root.join("state"))
+        .env("XDG_CACHE_HOME", root.join("cache"))
+        .args(["--op", "copy"]);
+    for name in ["a", "b", "c"] {
+        fs::write(root.join(name), name)?;
+        cmd.arg(root.join(name));
+    }
+    let output = cmd.arg(&dst).arg("--json").output()?;
+    assert!(!output.status.success(), "partial success must be reported");
+    let rows = String::from_utf8(output.stdout)?
+        .lines()
+        .map(serde_json::from_str::<serde_json::Value>)
+        .collect::<Result<Vec<_>, _>>()?;
+    let commits: Vec<_> = rows.iter().filter(|r| r["event"] == "committed").collect();
+    assert_eq!(commits.len(), 2, "{rows:?} {output_err:?}", output_err = output.stderr);
+    assert_ne!(commits[0]["op"], commits[1]["op"]);
+    assert!(rows.iter().any(|r| r["event"] == "refused" && r["index"] == 2), "missing refusal");
+    for (name, data) in [("a", "a"), ("b", "old"), ("c", "c")] {
+        assert_eq!(fs::read_to_string(dst.join(name))?, data);
+    }
+    Ok(())
+}

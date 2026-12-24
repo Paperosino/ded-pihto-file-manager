@@ -67,52 +67,8 @@ pub(crate) fn check_directory(
     Ok(())
 }
 
-pub(crate) fn copy(
-    from: Uri,
-    to: Uri,
-    options: CopyFileOptions,
-    context: OpContext,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<CopyReceipt, VfsError>> + Send + Sync>>
-{
-    Box::pin(async move {
-        // REQ-OPS-944: measure before the blocking worker starts, because choosing the mode
-        // is an ordinary await and the worker cannot wait on the filesystem it is about to
-        // write to.
-        // The size is read before the worker so the decision describes the real data: a zero
-        // here would let a large copy pass the check on a full disk.
-        let probe = from.clone();
-        let grants = context.portal_sources.clone();
-        let destination = to.clone();
-        let source_size = crate::blocking::run(context.child(), move || {
-            // A swapped directory must not be reported as a capacity query failure.
-            // copy_inner still verifies the opened directory before any publication.
-            if let Some(expected) = options.expected_target_parent {
-                let (parent, _) = crate::namespace::split(&destination)?;
-                check_directory(parent, expected, &destination)?;
-            }
-            if let Some(grants) = grants {
-                let fd = grants
-                    .get(&probe)
-                    .ok_or_else(|| VfsError::SourceChanged { uri: probe.clone() })?;
-                return fd.metadata().map(|m| m.len()).map_err(|e| VfsError::from_io(e, &probe));
-            }
-            std::fs::symlink_metadata(local_path(&probe))
-                .map(|meta| meta.len())
-                .map_err(|err| VfsError::from_io(err, &probe))
-        })
-        .await?;
-        let decision = crate::space_mode::decide_for(&to, source_size, &context).await?;
-        crate::blocking::run_mutation(context, move |context| {
-            copy_inner(&from, &to, options, decision, context, |_| {})
-        })
-        .await
-    })
-}
-/// The filesystem path a local `file://` URI names.
-fn local_path(uri: &Uri) -> std::path::PathBuf {
-    use std::os::unix::ffi::OsStringExt;
-    std::path::PathBuf::from(std::ffi::OsString::from_vec(uri.local_bytes().to_vec()))
-}
+mod admission;
+pub(crate) use admission::copy;
 
 fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
@@ -160,7 +116,7 @@ fn copy_inner(
     from: &Uri,
     to: &Uri,
     options: CopyFileOptions,
-    decision: hics_fm_core::ModeDecision,
+    decision: impl Into<Option<hics_fm_core::ModeDecision>>,
     context: &OpContext,
     mut checkpoint: impl FnMut(Checkpoint),
 ) -> Result<CopyReceipt, VfsError> {
@@ -263,6 +219,14 @@ fn copy_inner(
             return Err(VfsError::DestinationChanged { uri: to.clone() });
         }
     }
+    let decision = match decision.into() {
+        Some(decision) => decision,
+        None => {
+            context.blocking_copy_step()?;
+            let space = crate::space::measured(&target, to)?;
+            crate::space_mode::for_space(initial.size(), space)
+        },
+    };
     let map_target = |e| VfsError::from_write(e, to);
     let sync_directory = if options.strict_durability && shared.is_some() {
         Some(target.clone())

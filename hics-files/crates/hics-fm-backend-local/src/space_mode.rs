@@ -19,8 +19,12 @@ pub(crate) async fn decide_for(
     // copy actually writes to.
     let directory = parent_uri(target);
     let space = backend.filesystem_space(&directory, context.child()).await?;
+    Ok(for_space(size, space))
+}
+
+pub(crate) fn for_space(size: u64, space: hics_fm_vfs::FilesystemSpace) -> ModeDecision {
     let needed = needed_bytes(u128::from(size), space.allocation_unit);
-    Ok(choose_mode(needed, Some(space.available_bytes), space.total_bytes))
+    choose_mode(needed, Some(space.available_bytes), space.total_bytes)
 }
 
 /// The directory a file URI lives in.

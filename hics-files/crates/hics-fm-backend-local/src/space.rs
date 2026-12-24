@@ -35,25 +35,30 @@ pub(crate) fn query(
                     .map_err(|error| VfsError::from_io(error, &uri))?,
             )
         };
-        // The unsafe call lives in `sys` (REQ-ENG-006).
-        let native = crate::sys::statvfs_at(directory.as_raw_fd())
-            .map_err(|error| VfsError::from_io(error, &uri))?;
-        if native.f_frsize == 0 {
-            return Err(VfsError::InvalidInput("filesystem returned zero allocation unit".into()));
-        }
-        if native.f_bavail > native.f_blocks {
-            return Err(VfsError::InvalidInput(
-                "filesystem returned inconsistent space counters".into(),
-            ));
-        }
-        Ok(FilesystemSpace {
-            available_bytes: u128::from(native.f_bavail) * u128::from(native.f_frsize),
-            total_bytes: u128::from(native.f_blocks) * u128::from(native.f_frsize),
-            allocation_unit: native.f_frsize,
-            read_only: native.f_flag & libc::ST_RDONLY != 0,
-            max_name_bytes: crate::sys::name_limit(directory.as_raw_fd())
-                .or_else(|| (native.f_namemax > 0).then_some(native.f_namemax)),
-        })
+        measured(&directory, &uri)
+    })
+}
+
+/// Synchronous only inside a bounded worker. Use the actual target descriptor.
+pub(crate) fn measured(directory: &std::fs::File, uri: &Uri) -> Result<FilesystemSpace, VfsError> {
+    // The unsafe call lives in `sys` (REQ-ENG-006).
+    let native = crate::sys::statvfs_at(directory.as_raw_fd())
+        .map_err(|error| VfsError::from_io(error, uri))?;
+    if native.f_frsize == 0 {
+        return Err(VfsError::InvalidInput("filesystem returned zero allocation unit".into()));
+    }
+    if native.f_bavail > native.f_blocks {
+        return Err(VfsError::InvalidInput(
+            "filesystem returned inconsistent space counters".into(),
+        ));
+    }
+    Ok(FilesystemSpace {
+        available_bytes: u128::from(native.f_bavail) * u128::from(native.f_frsize),
+        total_bytes: u128::from(native.f_blocks) * u128::from(native.f_frsize),
+        allocation_unit: native.f_frsize,
+        read_only: native.f_flag & libc::ST_RDONLY != 0,
+        max_name_bytes: crate::sys::name_limit(directory.as_raw_fd())
+            .or_else(|| (native.f_namemax > 0).then_some(native.f_namemax)),
     })
 }
 

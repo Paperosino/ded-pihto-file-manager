@@ -23,7 +23,7 @@ def require(ok, message):
 
 
 def build():
-    targets = ["copy","copy_metadata","tree_execute","symlink_copy","move","ancestry",
+    targets = ["copy_window","copy","copy_metadata","tree_execute","symlink_copy","move","ancestry",
                "permanent","rename","batch_rename"]
     cmd = ["cargo","test","--locked","--offline","--no-run","--message-format=json",
            "-p","hics-fm-backend-local","-p","hics-fm-ops","--lib"]
@@ -131,6 +131,10 @@ def copy_enospc():
 
 
 def copy_5k_small():
+    test("copy_window","private_window_stops_at_conflict_and_keeps_prefix")
+    test("copy_window","private_window_rejects_replaced_target_parent")
+    test("copy_window","private_window_declines_then_honours_cancel")
+    test("hics_fm_backend_local",PREFIX+"measured_copy_syncs_only_in_strict_mode")
     env["HICS_F01_SEED"]="87"
     binary = Path(bins["hics-fm-ops","hics_fm_ops"]).parents[1]/"hics-fm-testkit"
     sample=json.loads(checked([binary,"verify","many-small"]))

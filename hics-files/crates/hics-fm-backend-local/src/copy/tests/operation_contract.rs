@@ -20,7 +20,7 @@ fn cancel_at_10_50_90() -> TestResult {
         let mut policy = options();
         policy.preserve_sparse = false;
         let mut chunks = 0;
-        let result = copy_inner(&uri(&src)?, &uri(&dst)?, policy, roomy(), &cx, |point| {
+        let result = copy_inner(&uri(&src)?, &uri(&dst)?, policy, None, &cx, |point| {
             if point == Checkpoint::Chunk(CopyMethod::Buffered) {
                 chunks += 1;
                 if chunks == cutoff {
@@ -131,6 +131,27 @@ fn fuzz_paths() -> TestResult {
     }
     for invalid in [b"..".as_slice(), b"/", b"a/b", b"\0"] {
         assert!(EntryName::new(invalid.to_vec()).is_err(), "accepted {invalid:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn measured_copy_syncs_only_in_strict_mode() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let src = dir.path().join("input");
+    std::fs::write(&src, b"content")?;
+    for strict in [false, true] {
+        let dst = dir.path().join(strict.to_string());
+        let mut policy = options();
+        policy.strict_durability = strict;
+        let mut syncs = 0;
+        copy_inner(&uri(&src)?, &uri(&dst)?, policy, None, &context(), |point| {
+            if point == Checkpoint::Synced {
+                syncs += 1;
+            }
+        })?;
+        assert_eq!(syncs, usize::from(strict));
+        assert_eq!(std::fs::read(dst)?, b"content");
     }
     Ok(())
 }

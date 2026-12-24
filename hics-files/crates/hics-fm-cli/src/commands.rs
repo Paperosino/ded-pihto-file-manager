@@ -242,6 +242,19 @@ async fn files(
             .await?,
         )
     };
+    let mut group = ctx.child();
+    if engine.is_some()
+        && kind == "copy"
+        && total > 1
+        && plans.iter().all(|(src, _)| src.is_local())
+    {
+        if let Some(directory) = dst.filter(Uri::is_local) {
+            group.batch_directory =
+                hics_fm_backend_local::batch_directory(directory.clone(), ctx.child())
+                    .await
+                    .map(|fd| (directory, fd));
+        }
+    }
     let mut done = 0usize;
     for (index, (source, plan)) in plans.into_iter().enumerate() {
         ctx.check()?;
@@ -258,7 +271,7 @@ async fn files(
             },
         };
         if let Some(engine) = &engine {
-            match engine.execute(mutation, ctx.child()).await {
+            match engine.execute(mutation, group.child()).await {
                 Ok(receipt) => {
                     *changed = true;
                     emit(
