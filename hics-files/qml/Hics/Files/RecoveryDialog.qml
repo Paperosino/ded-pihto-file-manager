@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Hics.Files 1.0
 Dialog {
     id: dialog
+    required property var pathResolver
     function operationTitle(entry) {
         if (entry.retirement === "restore_source") return qsTr("Source restoration")
         switch (entry.kind) {
@@ -38,7 +39,6 @@ Dialog {
     signal loadCopyReportRequested()
     signal copyReportRequested()
     signal showDirectory(string directory)
-    required property var pathResolver
     function parentDirectory(uri) {
         return pathResolver && typeof uri === "string" ? pathResolver.parentLocation(uri) : ""
     }
@@ -155,9 +155,9 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.retainedHistory.total > 0
             ToolbarButton { objectName: "retainedPreviousPage"; text: qsTr("Previous"); enabled: !recovery.busy && recovery.retainedOffset > 0; onClicked: recovery.loadRetainedPage(Math.max(0, recovery.retainedOffset - 50)) }
-            Label { Layout.fillWidth: true; text:
+            Label { Layout.fillWidth: true;
                 //: %1 is the current count or position, %Ln the total number of entries.
-                qsTr("Shown: %1 of %Ln", "", Number(dialog.retainedHistory.total) || 0).arg(Format.number(dialog.retainedHistory.items.length)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+                text: qsTr("Shown: %1 of %Ln", "", Number(dialog.retainedHistory.total) || 0).arg(Format.number(dialog.retainedHistory.items.length)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
             ToolbarButton { objectName: "retainedNextPage"; text: qsTr("Next"); enabled: !recovery.busy && dialog.retainedHistory.truncated; onClicked: recovery.loadRetainedPage(recovery.retainedOffset + 50) }
         }
         ScrollView {
@@ -190,12 +190,12 @@ Dialog {
                                 font.bold: true
                             }
                             Label { Layout.fillWidth: true; text: row.modelData.op + "\n" + row.modelData.started + "\n" + (row.modelData.source ? row.modelData.source + "\n→ " : "") + row.modelData.target; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; color: Theme.mOnSurface }
-                            Label { Layout.fillWidth: true; text:
+                            Label { Layout.fillWidth: true;
                                 //: %Ln is the number of journaled steps, not confirmed changes.
-                                qsTr("Steps written: %Ln. Outcome not confirmed.", "", Number(row.modelData.completed_steps) || 0); wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
-                            Label { Layout.fillWidth: true; visible: !!row.modelData.restore_claim; text:
+                                text: qsTr("Steps written: %Ln. Outcome not confirmed.", "", Number(row.modelData.completed_steps) || 0); wrapMode: Text.Wrap; color: Theme.mOnSurfaceVariant }
+                            Label { Layout.fillWidth: true; visible: !!row.modelData.restore_claim;
                                 //: %1 is a folder or file location. Preserve its spelling.
-                                qsTr("Recovery claim recorded before restore: %1").arg(row.modelData.restore_claim || ""); wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant }
+                                text: qsTr("Recovery claim recorded before restore: %1").arg(row.modelData.restore_claim || ""); wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant }
                             Label { Layout.fillWidth: true; visible: !!row.modelData.restore_result && row.modelData.restore_result.status === "unknown"; text: row.modelData.restore_result && row.modelData.restore_result.confirmed ?
                                 //: %1 is a folder or file location. Preserve its spelling.
                                 qsTr("Last observed location: %1").arg(Format.displayPath(row.modelData.restore_result.confirmed)) : qsTr("The restore outcome is unknown. Check the original, retained and recorded claim locations; no rollback is assumed."); wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; color: Theme.mOnSurface }
@@ -242,12 +242,12 @@ Dialog {
                         ColumnLayout {
                             width: parent.width
                             Label { Layout.fillWidth: true; text: retainedRow.modelData.purged ? qsTr("Retained payload permanently purged; destination copy kept") : retainedRow.modelData.restored ? qsTr("Source restored; destination copy kept") : retainedRow.modelData.reviewed ? qsTr("Reviewed; retained data kept") : qsTr("Review required"); color: Theme.mOnSurface; font.bold: true; wrapMode: Text.Wrap }
-                            Label { Layout.fillWidth: true; text:
+                            Label { Layout.fillWidth: true;
                                 //: %1 is a folder or file location. Preserve its spelling.
-                                qsTr("Original source: %1").arg(Format.displayPath(retainedRow.modelData.source)); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
-                            Label { Layout.fillWidth: true; text:
+                                text: qsTr("Original source: %1").arg(Format.displayPath(retainedRow.modelData.source)); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
+                            Label { Layout.fillWidth: true;
                                 //: %1 is a folder or file location. Preserve its spelling.
-                                qsTr("Intended location: %1").arg(Format.displayPath(retainedRow.modelData.intended_payload)); color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
+                                text: qsTr("Intended location: %1").arg(Format.displayPath(retainedRow.modelData.intended_payload)); color: Theme.mOnSurfaceVariant; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }
                             Label { objectName: "retainedConfirmedPath"; Layout.fillWidth: true; text: retainedRow.modelData.payload ?
                                 //: %1 is a folder or file location. Preserve its spelling.
                                 qsTr("Location observed during the operation: %1").arg(Format.displayPath(retainedRow.modelData.payload)) : qsTr("The retained location was not confirmed. The intended path is not proof of where the data is now."); color: Theme.mOnSurface; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere }

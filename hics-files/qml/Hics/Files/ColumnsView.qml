@@ -501,7 +501,7 @@ FocusScope {
     Timer {
         id: entryCompletion
         interval: 0
-        property var owner: null
+        property FolderModel owner: null
         property int column: -1
         property string uri: ""
         property string snapshot: ""
@@ -752,14 +752,14 @@ FocusScope {
                 readonly property Item renameViewport: files
                 required property int index
                 required property string uri
-                required property var folderModel
+                required property FolderModel folderModel
                 required property real widthPx
                 required property string cursorIdentity
                 required property string anchorIdentity
                 required property real offset
                 property int previousCursor: -1
                 property bool inPool: false
-                property var positionedModel: null
+                property FolderModel positionedModel: null
                 property string positionedUri: ""
                 property bool restoringPosition: false
                 property bool restoreReady: false

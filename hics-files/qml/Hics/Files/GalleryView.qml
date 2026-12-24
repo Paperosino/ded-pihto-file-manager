@@ -8,6 +8,7 @@ import Hics.Files 1.0
 // Offscreen or pooled delegates cancel work; the shared helper pool remains bounded.
 FocusScope {
     id: gallery
+    required property var directoryModel
     signal stageImage()
     ArrowRepeat { id: arrowRepeat }
     property string renameEditingUri: ""
@@ -21,7 +22,6 @@ FocusScope {
     property bool renameActionsActive: false
     property bool renameActionsCoverEntry: false
     objectName: "galleryView"
-    required property var directoryModel
     readonly property bool entryCutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
     property bool pasteReadPending: false
     property int currentIndex: -1

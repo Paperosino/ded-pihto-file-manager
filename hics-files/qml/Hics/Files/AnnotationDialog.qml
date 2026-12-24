@@ -161,7 +161,6 @@ Dialog {
                         required property int index
                         required property string modelData
                         objectName: "annotationGroup" + index
-                        font.pixelSize: Theme.fontNormal
                         text: modelData
                         checked: editor.group === index
                         enabled: !editor.pending
@@ -179,7 +178,6 @@ Dialog {
                         required property int index
                         required property var modelData
                         objectName: "annotationAction" + index
-                        font.pixelSize: Theme.fontNormal
                         text: modelData[1]
                         checked: editor.choice === index
                         enabled: !editor.pending

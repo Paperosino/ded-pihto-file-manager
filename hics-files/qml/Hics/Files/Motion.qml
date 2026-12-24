@@ -23,21 +23,34 @@ QtObject {
     /// Duration for a passport, already reduced-motion aware.
     function duration(passport) {
         if (motion.reduced)
-            return 0
+            return 0;
         switch (passport) {
-        case "M01": return Theme.fastEffectsDuration
-        case "M02": return Theme.effectsDuration
-        case "M03": return Theme.fastSpatialDuration
-        case "M04": return Theme.fastSpatialDuration
-        case "M05": return Theme.defaultSpatialDuration
-        case "M06": return Theme.fastEffectsDuration
-        case "M07": return 120
-        case "M08": return Theme.fastEffectsDuration
-        case "M09": return 0 // job progress interpolates on the backend side (M09)
-        case "M10": return Theme.fastEffectsDuration
-        case "M11": return Theme.fastEffectsDuration
-        case "M12": return Theme.effectsDuration
-        default: return Theme.effectsDuration
+        case "M01":
+            return Theme.fastEffectsDuration;
+        case "M02":
+            return Theme.effectsDuration;
+        case "M03":
+            return Theme.fastSpatialDuration;
+        case "M04":
+            return Theme.fastSpatialDuration;
+        case "M05":
+            return Theme.defaultSpatialDuration;
+        case "M06":
+            return Theme.fastEffectsDuration;
+        case "M07":
+            return 120;
+        case "M08":
+            return Theme.fastEffectsDuration;
+        case "M09":
+            return 0; // job progress interpolates on the backend side (M09)
+        case "M10":
+            return Theme.fastEffectsDuration;
+        case "M11":
+            return Theme.fastEffectsDuration;
+        case "M12":
+            return Theme.effectsDuration;
+        default:
+            return Theme.effectsDuration;
         }
     }
 
@@ -45,27 +58,40 @@ QtObject {
     /// position/size/shape (VIS-173: never overshoot a bounded property).
     function curve(passport) {
         switch (passport) {
-        case "M01": return Theme.fastEffectsCurve
-        // The concrete HICS ButtonBase radius uses DefaultEffects (200 ms),
-        // distinct from StateLayer's standard-curve ripple. Follow that M02 branch.
-        case "M02": return Theme.effectsCurve
-        case "M03": return Theme.fastSpatialCurve
-        case "M04": return Theme.fastSpatialCurve
-        case "M05": return Theme.defaultSpatialCurve
-        case "M06": return Theme.fastEffectsCurve
-        case "M07": return Theme.fastEffectsCurve
-        case "M08": return Theme.fastEffectsCurve
-        case "M09": return Theme.standardCurve
-        case "M10": return Theme.fastEffectsCurve
-        case "M11": return Theme.fastEffectsCurve
-        case "M12": return Theme.effectsCurve
-        default: return Theme.effectsCurve
+        case "M01":
+            return Theme.fastEffectsCurve;
+            // The concrete HICS ButtonBase radius uses DefaultEffects (200 ms),
+            // distinct from StateLayer's standard-curve ripple. Follow that M02 branch.
+        case "M02":
+            return Theme.effectsCurve;
+        case "M03":
+            return Theme.fastSpatialCurve;
+        case "M04":
+            return Theme.fastSpatialCurve;
+        case "M05":
+            return Theme.defaultSpatialCurve;
+        case "M06":
+            return Theme.fastEffectsCurve;
+        case "M07":
+            return Theme.fastEffectsCurve;
+        case "M08":
+            return Theme.fastEffectsCurve;
+        case "M09":
+            return Theme.standardCurve;
+        case "M10":
+            return Theme.fastEffectsCurve;
+        case "M11":
+            return Theme.fastEffectsCurve;
+        case "M12":
+            return Theme.effectsCurve;
+        default:
+            return Theme.effectsCurve;
         }
     }
 
     /// Whether a passport is decorative and must stop without a consumer (VIS-185).
     function stopsWhenHidden(passport) {
-        return passport !== "M09"
+        return passport !== "M09";
     }
 
     // --- Passport aliases used by components -------------------------------------

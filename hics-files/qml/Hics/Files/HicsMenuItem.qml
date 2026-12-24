@@ -13,7 +13,8 @@ MenuItem {
     property var commands: ({})
     readonly property var command: commands[actionId] || null
     readonly property string shortcutLabel: command && command.keys.length ? command.keys[0] : ""
-    readonly property string disabledReason: enabled ? "" : (command && command.reason || qsTr("Action unavailable in the current state"))
+    readonly property string disabledReason: enabled ? "" : (command && command.reason || qsTr(
+                                                                 "Action unavailable in the current state"))
     Accessible.description: disabledReason || shortcutLabel
     property string searchKeywords: ""
 
@@ -21,8 +22,8 @@ MenuItem {
     property bool choice: false
     property bool firstChoice: false
     property bool lastChoice: false
-    readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.72)
-        : checked ? Theme.onTertiaryContainer : Theme.onSurface
+    readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.72) : checked
+                                                   ? Theme.onTertiaryContainer : Theme.onSurface
 
     autoExclusive: choice
     indicator: null
@@ -31,7 +32,8 @@ MenuItem {
         symbol: menuControl.mirrored ? "chevron_left" : "chevron_right"
         color: menuControl.foreground
         font.pixelSize: Theme.iconSizes[1]
-        x: menuControl.mirrored ? menuControl.horizontalPadding : menuControl.width - width - menuControl.horizontalPadding
+        x: menuControl.mirrored ? menuControl.horizontalPadding : menuControl.width - width
+                                  - menuControl.horizontalPadding
         y: (menuControl.height - height) / 2
     }
     rightPadding: horizontalPadding + (subMenu && !mirrored ? Theme.iconSizes[1] + spacing : 0)
@@ -42,16 +44,23 @@ MenuItem {
     spacing: Theme.spaceM
     font.family: Theme.fontFamily
     font.pointSize: Theme.menuTextPointSize
-    font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
-    implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2
-        + Theme.iconSizes[1] * 2 + spacing * 2 + (shortcutLabel ? keys.width + spacing : 0)
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight + topPadding + bottomPadding)
+    font.variableAxes: ({
+                            "opsz": Theme.menuTextPointSize
+                        })
+    implicitWidth: labelMetrics.advanceWidth + horizontalPadding * 2 + Theme.iconSizes[1] * 2 + spacing
+                   * 2 + (shortcutLabel ? keys.width + spacing : 0)
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight
+                             + topPadding + bottomPadding)
     Accessible.role: choice ? Accessible.RadioButton : Accessible.MenuItem
     Accessible.name: text
     Accessible.checkable: checkable
     Accessible.checked: checked
 
-    TextMetrics { id: labelMetrics; text: menuControl.text; font: menuControl.font }
+    TextMetrics {
+        id: labelMetrics
+        text: menuControl.text
+        font: menuControl.font
+    }
 
     contentItem: RowLayout {
         spacing: menuControl.spacing
@@ -60,7 +69,8 @@ MenuItem {
             Layout.preferredWidth: Theme.iconSizes[1]
             Layout.preferredHeight: Theme.iconSizes[1]
             font.pixelSize: Theme.iconSizes[1]
-            color: !menuControl.enabled || menuControl.checked ? menuControl.foreground : Theme.onSurfaceVariant
+            color: !menuControl.enabled || menuControl.checked ? menuControl.foreground :
+                                                                 Theme.onSurfaceVariant
         }
         Text {
             Layout.fillWidth: true

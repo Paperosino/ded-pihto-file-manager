@@ -143,9 +143,10 @@ Dialog {
                     if (inputMethodComposing) return
                     if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
                                && query.text.trim().length > 0
+                               && (popup.helpMode || !popup.registryModel.routed(query.text))
                                && query.text !== popup.displayed[list.currentIndex].item.title) {
-                        // First Tab completes the command name; a second Tab leaves the
-                        // field so every interactive control stays reachable (REQ-KBD-069/094).
+                        // First Tab completes a command name, not a routed query's
+                        // payload; a second Tab leaves the field (REQ-KBD-069/094).
                         text = popup.displayed[list.currentIndex].item.title
                         cursorPosition = text.length
                     } else if (event.key === popup.tabKeyCode || event.key === popup.backtabKeyCode) {
@@ -234,18 +235,21 @@ Dialog {
                     MaterialIcon { symbol: row.command.symbol; color: row.highlighted ? Theme.onPrimaryContainer : Theme.onSurfaceVariant }
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         spacing: 0
                         Label {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: row.command.title
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontLarger
                             color: row.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
-                            elide: Text.ElideRight
+                            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                         }
                         Label {
                             visible: !!row.command.reason
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: row.command.reason
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSmaller
@@ -258,6 +262,7 @@ Dialog {
                         text: row.command.keys.join(" · ") || "—"
                         color: row.highlighted ? Theme.onPrimaryContainer : Theme.onSurfaceVariant
                         font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSmaller
                         wrapMode: Text.WrapAnywhere
                     }
                 }

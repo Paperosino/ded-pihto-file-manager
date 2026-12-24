@@ -6,6 +6,7 @@ import Hics.Files 1.0
 import Hics.Native
 FocusScope {
     id: root
+    required property var directoryModel
     ArrowRepeat { id: arrowRepeat }
     property int hoverEpoch: 0
     property Item hoverPreviewOwner: null
@@ -35,7 +36,6 @@ FocusScope {
         function onContentXChanged() { ++root.hoverEpoch }
     }
     property real paneFrameRadius: 0
-    required property var directoryModel
     // Each pane owns its delivery queue. A reused delegate cancels its staged
     // texture before requesting another, so a late frame cannot revive it.
     // Qt disconnects destroyed receivers. Never retain a JS wrapper of a
@@ -1330,7 +1330,11 @@ FocusScope {
     }
     function selectAllVisible() { if (treeActive) { if (readyTreeItem) readyTreeItem.selectAll() } else activeDirectoryModel.selectAll() }
     function invertVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.invertSelection() } else activeDirectoryModel.invertSelection() }
-    function clearVisibleSelection() { directoryModel.clearSelection() }
+    function clearVisibleSelection() {
+        const model = activeDirectoryModel
+        if (!model || model.busy || switching || newFolderEditing || externalModalOpen || typeAheadComposing) return
+        model.clearSelection()
+    }
 
     /// Live state of one rubber-band drag (interaction spec §5).
     ///
@@ -1700,7 +1704,7 @@ FocusScope {
             title: qsTr("Selection")
             HicsMenuItem { actionId: "all"; commands: root.contextCommands; symbol: "select_all"; text: qsTr("Select all"); onTriggered: root.activeDirectoryModel.selectAll() }
             HicsMenuItem { actionId: "invert"; commands: root.contextCommands; symbol: "flip_to_back"; text: qsTr("Invert selection"); enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.invertSelection() }
-            HicsMenuItem { actionId: "clear"; commands: root.contextCommands; symbol: "deselect"; text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.activeDirectoryModel.clearSelection() }
+            HicsMenuItem { actionId: "clear"; commands: root.contextCommands; symbol: "deselect"; text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.clearVisibleSelection() }
         }
         MenuSeparator {}
         HicsMenuItem { actionId: "trash"; commands: root.contextCommands; symbol: "delete"
@@ -2935,7 +2939,7 @@ FocusScope {
             }
             if (event.isAutoRepeat) { event.accepted = true; return }
             clearTypeAhead()
-            if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) activeDirectoryModel.clearSelection()
+            if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) root.clearVisibleSelection()
             else {
                 if (event.modifiers & Qt.ControlModifier) activeDirectoryModel.anchorRange(currentIndex)
                 activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)

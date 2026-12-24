@@ -56,45 +56,62 @@ Dialog {
     property bool loadingDefinition: false
     function showPortable(view, uri) {
         owner = view
+        branchMode = false
         recentMode = false
         everywhere = false
         byContent = false
         walk = false
+        folderUri = ""
         loadingDefinition = true
         portableUri = uri
+        portableTitle = ""
+        unavailable = false
         input.clear()
-        open()
+        if (opened) search.loadPortable(uri)
+        else open()
     }
     function showRecent(view) {
         owner = view
+        branchMode = false
         recentMode = true
+        everywhere = false
+        loadingDefinition = false
+        portableUri = ""
+        portableTitle = ""
+        folderUri = ""
         unavailableUris = []
         resolvingUri = ""
         byContent = false
         walk = false
         unavailable = false
         input.clear()
-        open()
+        if (opened) search.recent()
+        else open()
     }
     function showFor(view, query) {
+        branchMode = false
         recentMode = false
+        loadingDefinition = false
+        portableUri = ""
+        portableTitle = ""
         owner = view
         folderUri = view.activeDirectoryModel.canonicalLocation(view.activeLocation)
         byContent = false
         walk = false
         input.text = query
-        open()
+        if (opened) restart()
+        else open()
     }
     function submit() {
         debounce.stop()
-        if (branchMode || loadingDefinition || recentMode || !visible || !input.text.trim().length || input.inputMethodComposing) return
+        if (branchMode || loadingDefinition || recentMode || !visible || !owner || !input.text.trim().length || input.inputMethodComposing) return
         const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text : input.text
         if (text.trim() === "content:") return
         search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk && !fullText)
     }
     function restart() {
         unavailable = false
-        if (branchMode || recentMode) return
+        if (branchMode || recentMode || loadingDefinition) return
         debounce.stop()
         search.cancel()
         if (visible && input.text.trim().length && !input.inputMethodComposing) debounce.restart()
@@ -126,11 +143,20 @@ Dialog {
     Component.onCompleted: if (!systemSleeping) search.idle()
     onClosed: {
         branchMode = false
+        recentMode = false
+        everywhere = false
+        byContent = false
+        walk = false
         loadingDefinition = false
         portableUri = ""
         portableTitle = ""
+        folderUri = ""
+        unavailable = false
+        unavailableUris = []
+        resolvingUri = ""
         searchPaste.invalidateScope()
         if (owner && owner.visible) owner.forceActiveFocus()
+        owner = null
         if (!systemSleeping) search.idle()
     }
     SearchModel { id: search; objectName: "indexedSearch" }

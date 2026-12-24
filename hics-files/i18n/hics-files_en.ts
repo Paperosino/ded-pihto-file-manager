@@ -2460,6 +2460,21 @@
             <source>Edit shortcuts</source>
             <translation>Edit shortcuts</translation>
         </message>
+        <message>
+            <source>Keyboard shortcut: %1</source>
+            <extracomment>%1 is a literal keyboard shortcut, for example Shift+F3.
+----------
+%1 is a literal keyboard shortcut, for example F3.</extracomment>
+            <translation>Keyboard shortcut: %1</translation>
+        </message>
+        <message>
+            <source>Previous match</source>
+            <translation>Previous match</translation>
+        </message>
+        <message>
+            <source>Next match</source>
+            <translation>Next match</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -4969,9 +4984,9 @@ Details: %2</translation>
             <translation>A name cannot be empty, be “.” or “..”, or contain / or NUL.</translation>
         </message>
         <message>
-            <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <source>The name is too long for this folder (%1 bytes, maximum %2 bytes).</source>
             <extracomment>%1 is the filename length in bytes, %2 the filesystem limit.</extracomment>
-            <translation>The name is too long for this folder (%1 bytes, %2 characters).</translation>
+            <translation>The name is too long for this folder (%1 bytes, maximum %2 bytes).</translation>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>

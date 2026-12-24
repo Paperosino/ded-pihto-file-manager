@@ -2484,6 +2484,21 @@
             <source>Edit shortcuts</source>
             <translation>Ĥíĉš Fíĺéš: Éđíţ šĥóŕţĉúţš····</translation>
         </message>
+        <message>
+            <source>Keyboard shortcut: %1</source>
+            <extracomment>%1 is a literal keyboard shortcut, for example Shift+F3.
+----------
+%1 is a literal keyboard shortcut, for example F3.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ķéýƀóáŕđ šĥóŕţĉúţ: %1·······</translation>
+        </message>
+        <message>
+            <source>Previous match</source>
+            <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíóúš máţĉĥ····</translation>
+        </message>
+        <message>
+            <source>Next match</source>
+            <translation>Ĥíĉš Fíĺéš: Ńéẋţ máţĉĥ···</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -5003,9 +5018,9 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Á ńámé ĉáńńóţ ƀé émṕţý, ƀé “.” óŕ “..”, óŕ ĉóńţáíń / óŕ ŃÚĹ.·····················</translation>
         </message>
         <message>
-            <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <source>The name is too long for this folder (%1 bytes, maximum %2 bytes).</source>
             <extracomment>%1 is the filename length in bytes, %2 the filesystem limit.</extracomment>
-            <translation>Ĥíĉš Fíĺéš: Ţĥé ńámé íš ţóó ĺóńĝ ƒóŕ ţĥíš ƒóĺđéŕ (%1 ƀýţéš, %2 ĉĥáŕáĉţéŕš).······················</translation>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ńámé íš ţóó ĺóńĝ ƒóŕ ţĥíš ƒóĺđéŕ (%1 ƀýţéš, máẋímúm %2 ƀýţéš).·······················</translation>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>

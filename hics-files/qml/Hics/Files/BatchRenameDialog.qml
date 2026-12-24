@@ -44,12 +44,13 @@ Dialog {
     palette.highlightedText: Theme.onPrimary
 
     component FieldSurface: Rectangle {
-        required property var owner
+        required property bool ownerHovered
+        required property bool ownerActiveFocus
         implicitHeight: Theme.rowHeights[3]
         radius: Theme.radiusMedium
-        color: owner.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
-        border.width: owner.activeFocus ? Theme.focusStrokeWidth : 1
-        border.color: owner.activeFocus ? Theme.focusRingColor : Theme.outline
+        color: ownerHovered ? Theme.surfaceContainerHighest : Theme.surfaceContainerLow
+        border.width: ownerActiveFocus ? Theme.focusStrokeWidth : 1
+        border.color: ownerActiveFocus ? Theme.focusRingColor : Theme.outline
         Behavior on color {
             enabled: Motion.effectsEnabled
             ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
@@ -64,7 +65,7 @@ Dialog {
         rightPadding: Theme.padM
         color: Theme.onSurface
         placeholderTextColor: Theme.onSurfaceVariant
-        background: FieldSurface { owner: field }
+        background: FieldSurface { ownerHovered: field.hovered; ownerActiveFocus: field.activeFocus }
         // REQ-UX-023: every batch-rename text field (preset name, pattern,
         // find and replacement) uses the bounded async clipboard policy.
         FilenamePastePolicy {
@@ -76,10 +77,14 @@ Dialog {
     }
     component Choice: ComboBox {
         id: choice
+        Accessible.role: Accessible.ComboBox
+        // The native Quick combo exposes the selection as its default name,
+        // not an accessible Value. Keep that information with the field label.
+        Accessible.description: currentText === Accessible.name ? "" : currentText
         focusPolicy: Qt.StrongFocus
         leftPadding: Theme.padM
         rightPadding: Theme.rowHeights[3]
-        background: FieldSurface { owner: choice }
+        background: FieldSurface { ownerHovered: choice.hovered; ownerActiveFocus: choice.activeFocus }
         indicator: MaterialIcon {
             x: choice.width - width - Theme.padS
             anchors.verticalCenter: parent.verticalCenter
@@ -99,8 +104,11 @@ Dialog {
             required property int index
             width: ListView.view.width
             highlighted: choice.highlightedIndex === index
+            text: choice.textAt(index)
+            Accessible.role: Accessible.ListItem
+            Accessible.name: text
             contentItem: Text {
-                text: choice.textAt(option.index)
+                text: option.text
                 textFormat: Text.PlainText
                 font: choice.font
                 color: option.highlighted ? Theme.onPrimaryContainer : Theme.onSurface
@@ -135,7 +143,7 @@ Dialog {
     component StepIndicator: Rectangle {
         required property string glyph
         required property bool pressed
-        width: Theme.rowHeights[2]
+        width: Math.max(Theme.touchTargetSize, Theme.rowHeights[2], Theme.iconStandard + Theme.spaceXS * 2)
         height: width
         anchors.verticalCenter: parent.verticalCenter
         radius: width / 2
@@ -149,11 +157,15 @@ Dialog {
     }
     component Counter: SpinBox {
         id: counter
+        Accessible.role: Accessible.SpinBox
         focusPolicy: Qt.StrongFocus
         Layout.fillWidth: true
-        leftPadding: Theme.rowHeights[3]
-        rightPadding: Theme.rowHeights[3]
-        background: FieldSurface { owner: counter }
+        implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+            implicitContentHeight + topPadding + bottomPadding,
+            down.indicator?.height || 0, up.indicator?.height || 0)
+        leftPadding: Math.max(Theme.rowHeights[3], (down.indicator?.width || 0) + Theme.spaceXS)
+        rightPadding: Math.max(Theme.rowHeights[3], (up.indicator?.width || 0) + Theme.spaceXS)
+        background: FieldSurface { ownerHovered: counter.hovered; ownerActiveFocus: counter.activeFocus }
         down.indicator: StepIndicator { glyph: "remove"; pressed: counter.down.pressed; x: Theme.spaceXS }
         up.indicator: StepIndicator { glyph: "add"; pressed: counter.up.pressed; x: counter.width - width - Theme.spaceXS }
         contentItem: Text {
@@ -336,10 +348,10 @@ Dialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { text: qsTr("Mode"); color: Theme.mOnSurfaceVariant }
-                    Choice { id: mode; objectName: "batchRenameMode"; Layout.fillWidth: true; model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr("Letter case")]; enabled: !dialog.renameModel.busy || dialog.renameModel.canApply; onActivated: dialog.updatePreview() }
-                    Label { text: qsTr("Apply to"); color: Theme.mOnSurfaceVariant }
-                    Choice { id: scope; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
+                    Label { id: modeLabel; text: qsTr("Mode"); color: Theme.mOnSurfaceVariant }
+                    Choice { id: mode; Accessible.name: modeLabel.text; Accessible.labelledBy: modeLabel; objectName: "batchRenameMode"; Layout.fillWidth: true; model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr("Letter case")]; enabled: !dialog.renameModel.busy || dialog.renameModel.canApply; onActivated: dialog.updatePreview() }
+                    Label { id: scopeLabel; text: qsTr("Apply to"); color: Theme.mOnSurfaceVariant }
+                    Choice { id: scope; Accessible.name: scopeLabel.text; Accessible.labelledBy: scopeLabel; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
                 }
                 Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
                 Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: dialog.defaultPatternTemplate; selectByMouse: true; Accessible.name: qsTr("Pattern"); onVisibleChanged: if (!visible) cancelPaste(); onTextChanged: dialog.updatePreview() }
@@ -358,12 +370,12 @@ Dialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 850 ? 6 : dialog.width > 450 ? 2 : 1
-                    Label { text: qsTr("Start"); color: Theme.mOnSurfaceVariant }
-                    Counter { id: start; objectName: "batchRenameStart"; from: -1000000000; to: 1000000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
-                    Label { text: qsTr("Step"); color: Theme.mOnSurfaceVariant }
-                    Counter { id: step; objectName: "batchRenameStep"; from: -1000000; to: 1000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
-                    Label { text: qsTr("Padding"); color: Theme.mOnSurfaceVariant }
-                    Counter { id: numberPadding; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
+                    Label { id: startLabel; text: qsTr("Start"); color: Theme.mOnSurfaceVariant }
+                    Counter { id: start; Accessible.name: startLabel.text; Accessible.labelledBy: startLabel; objectName: "batchRenameStart"; from: -1000000000; to: 1000000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
+                    Label { id: stepLabel; text: qsTr("Step"); color: Theme.mOnSurfaceVariant }
+                    Counter { id: step; Accessible.name: stepLabel.text; Accessible.labelledBy: stepLabel; objectName: "batchRenameStep"; from: -1000000; to: 1000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
+                    Label { id: paddingLabel; text: qsTr("Padding"); color: Theme.mOnSurfaceVariant }
+                    Counter { id: numberPadding; Accessible.name: paddingLabel.text; Accessible.labelledBy: paddingLabel; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -374,12 +386,12 @@ Dialog {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") :
+                    Label { id: caseLabel; text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") :
                         //: %1 is the locale used for case conversion.
                         qsTr("Letter case (%1)").arg(dialog.transformLocale); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
-                    Choice { id: letterCase; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
-                    Label { text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
-                    Choice { id: conflicts; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
+                    Choice { id: letterCase; Accessible.name: caseLabel.text; Accessible.labelledBy: caseLabel; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
+                    Label { id: conflictsLabel; text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
+                    Choice { id: conflicts; Accessible.name: conflictsLabel.text; Accessible.labelledBy: conflictsLabel; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
                 }
             }
         }

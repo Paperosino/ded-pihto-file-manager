@@ -125,7 +125,9 @@ Dialog {
         }
     }
     function isMediaUri(uri) {
-        return /[.](mp4|m4v|mov|mkv|avi|webm|mp3|ogg|oga|flac|wav|m4a|m4b|m4p|aac|f4a|f4b|3gp|3g2)$/i.test(uri)
+        const mediaPattern = new RegExp("[.](mp4|m4v|mov|mkv|avi|webm|mp3|ogg|oga|" +
+            "flac|wav|m4a|m4b|m4p|aac|f4a|f4b|3gp|3g2)$", "i")
+        return mediaPattern.test(uri)
     }
     function showFor(name, uri, isDirectory) {
         // Stop rendering the old source before either of the new identifying fields changes.

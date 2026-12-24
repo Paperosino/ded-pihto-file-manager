@@ -2,26 +2,40 @@ pragma Singleton
 import QtQuick
 import "TokenValues.js" as Tokens
 import Hics.Files 1.0
+
 QtObject {
     id: themeRoot
-    readonly property FontLoader bodyFont: FontLoader { source: "qrc:/hics/files/fonts/GoogleSansFlex.ttf" }
-    readonly property FontLoader symbolFont: FontLoader { source: "qrc:/hics/files/fonts/MaterialSymbolsRounded.ttf" }
+    readonly property FontLoader bodyFont: FontLoader {
+        source: "qrc:/hics/files/fonts/GoogleSansFlex.ttf"
+    }
+    readonly property FontLoader symbolFont: FontLoader {
+        source: "qrc:/hics/files/fonts/MaterialSymbolsRounded.ttf"
+    }
     readonly property string fontFamily: bodyFont.name
     readonly property string symbolFamily: symbolFont.name
     // REQ-A11Y-034/038: the environment override is kept for controlled probes, and the
     // saved preference is a live binding so switching it takes effect without a restart.
-    readonly property bool reducedMotion:
-        hicsReducedMotion
-        || (typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.reduceMotion === true : false)
+    readonly property bool reducedMotion: hicsReducedMotion || (typeof hicsPreferences
+                                                                !== "undefined" && hicsPreferences
+                                                                ? hicsPreferences.reduceMotion
+                                                                  === true : false)
     // REQ-A11Y-037: high contrast keeps a visible focus ring and stronger boundaries.
-    readonly property bool highContrast: (typeof hicsHighContrast !== "undefined" && hicsHighContrast === true)
-        || (typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.highContrast === true : false)
+    readonly property bool highContrast: (typeof hicsHighContrast !== "undefined"
+                                          && hicsHighContrast === true) || (typeof hicsPreferences
+                                                                            !== "undefined"
+                                                                            && hicsPreferences
+                                                                            ? hicsPreferences.highContrast
+                                                                              === true : false)
     // REQ-A11Y-033/038: 100..200 % interface scale in 25 % steps, applied live.
     readonly property int uiScalePercent: typeof hicsPreferences !== "undefined" && hicsPreferences
-        ? Tokens.scalePercent(hicsPreferences.uiScale) : 100
+                                          ? Tokens.scalePercent(hicsPreferences.uiScale) : 100
     readonly property real uiScale: uiScalePercent / 100
-    function scaled(value) { return Tokens.rounded(value, uiScale) }
-    function scaledReal(value) { return Tokens.realSize(value, uiScale) }
+    function scaled(value) {
+        return Tokens.rounded(value, uiScale);
+    }
+    function scaledReal(value) {
+        return Tokens.realSize(value, uiScale);
+    }
     // --- Motion tokens (HICS Config/tokens.hpp + HICS_DESIGN §8–9) ---------------
     // Durations in milliseconds. Curves are two three-segment cubic sequences of six
     // numbers each ("c1x,c1y,c2x,c2y,endX,endY"), exactly as the shell builds them.
@@ -38,7 +52,8 @@ QtObject {
     readonly property list<real> standardCurve: [0.2, 0, 0, 1, 1, 1]
     readonly property list<real> standardAccelCurve: [0.3, 0, 1, 1, 1, 1]
     readonly property list<real> standardDecelCurve: [0, 0, 0, 1, 1, 1]
-    readonly property list<real> emphasizedCurve: [0.05, 0, 0.133, 0.06, 0.167, 0.4, 0.208, 0.82, 0.25, 1, 1, 1]
+    readonly property list<real> emphasizedCurve: [0.05, 0, 0.133, 0.06, 0.167, 0.4, 0.208, 0.82,
+        0.25, 1, 1, 1]
     readonly property list<real> fastEffectsCurve: [0.31, 0.94, 0.34, 1, 1, 1]
     readonly property list<real> effectsCurve: [0.34, 0.8, 0.34, 1, 1, 1]
     readonly property list<real> slowEffectsCurve: [0.34, 0.88, 0.34, 1, 1, 1]
@@ -86,7 +101,8 @@ QtObject {
     // REQ-A11Y-035: pointer and touch target minima.
     readonly property int mouseTargetSize: 24
     readonly property int touchTargetSize: 44
-    readonly property int touchRowMinimum: typeof Format !== "undefined" && Format.touchScreen ? touchTargetSize : 0
+    readonly property int touchRowMinimum: typeof Format !== "undefined" && Format.touchScreen
+                                           ? touchTargetSize : 0
 
     // --- Typography (FontSizeTokens) ---------------------------------------------
     readonly property int fontSmall: scaled(11)
@@ -110,9 +126,12 @@ QtObject {
     readonly property list<int> iconSizes: [16, 24, 32, 48, 64]
     // Lowest rows keep the mouse target minimum (24 px); icon zoom values stay stable
     // because view_store persists icon pixels, not scaled pixels.
-    readonly property bool compactRows: typeof hicsPreferences !== "undefined" && hicsPreferences && hicsPreferences.compactRows
+    readonly property bool compactRows: typeof hicsPreferences !== "undefined" && hicsPreferences
+                                        && hicsPreferences.compactRows
     readonly property int rowInset: compactRows ? small : medium
-    readonly property list<int> rowHeights: compactRows ? [36, 36, 40, 44, 56] : [44, 44, 48, 52, 64]
+    readonly property list<int> rowHeights: compactRows ? [36, 36, 40, 44, 56] : [44, 44, 48, 52,
+                                                                                  64]
+
     // Gallery supporting pane policy shared by adaptive composition.
     readonly property int galleryMetadataBreakpoint: 760
     readonly property int galleryMetadataWidth: 280
@@ -123,10 +142,14 @@ QtObject {
     // Material 3 modal-dialog container shape, shared by dialog surfaces.
     readonly property int radiusDialog: 28
 
-    readonly property int themeMode: typeof hicsPreferences !== "undefined" && hicsPreferences ? hicsPreferences.themeMode : 0
+    readonly property int themeMode: typeof hicsPreferences !== "undefined" && hicsPreferences
+                                     ? hicsPreferences.themeMode : 0
     readonly property var displayRoles: Tokens.roles(hicsPalette, themeMode,
-        Qt.styleHints.colorScheme === Qt.ColorScheme.Light, highContrast)
-    function role(name, fallback) { return Tokens.lookup(displayRoles, name, fallback) }
+                                                     Qt.styleHints.colorScheme
+                                                     === Qt.ColorScheme.Light, highContrast)
+    function role(name, fallback) {
+        return Tokens.lookup(displayRoles, name, fallback);
+    }
     property alias primary_paletteKeyColor: themeRoot.mPrimary_paletteKeyColor
     readonly property color mPrimary_paletteKeyColor: role("primary_paletteKeyColor", "#a8627b")
     property alias secondary_paletteKeyColor: themeRoot.mSecondary_paletteKeyColor
@@ -136,7 +159,8 @@ QtObject {
     property alias neutral_paletteKeyColor: themeRoot.mNeutral_paletteKeyColor
     readonly property color mNeutral_paletteKeyColor: role("neutral_paletteKeyColor", "#807477")
     property alias neutral_variant_paletteKeyColor: themeRoot.mNeutral_variant_paletteKeyColor
-    readonly property color mNeutral_variant_paletteKeyColor: role("neutral_variant_paletteKeyColor", "#837377")
+    readonly property color mNeutral_variant_paletteKeyColor: role("neutral_variant_paletteKeyColor",
+                                                                   "#837377")
     property alias background: themeRoot.mBackground
     readonly property color mBackground: role("background", "#191114")
     property alias onBackground: themeRoot.mOnBackground

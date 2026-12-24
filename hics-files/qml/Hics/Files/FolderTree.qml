@@ -8,10 +8,10 @@ import Hics.Files 1.0
 // must never be sent to the root FolderModel's destructive operations.
 ListView {
     id: treeView
+    required property var directoryModel
     ArrowRepeat { id: arrowRepeat }
     property string renameEditingUri: ""
     objectName: "treeViewport"
-    required property var directoryModel
     property bool interactionEnabled: true
     property var rows: []
     property string currentUri: ""

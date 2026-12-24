@@ -2484,6 +2484,21 @@
             <source>Edit shortcuts</source>
             <translation>Изменить сочетания клавиш</translation>
         </message>
+        <message>
+            <source>Keyboard shortcut: %1</source>
+            <extracomment>%1 is a literal keyboard shortcut, for example Shift+F3.
+----------
+%1 is a literal keyboard shortcut, for example F3.</extracomment>
+            <translation>Сочетание клавиш: %1</translation>
+        </message>
+        <message>
+            <source>Previous match</source>
+            <translation>Предыдущее совпадение</translation>
+        </message>
+        <message>
+            <source>Next match</source>
+            <translation>Следующее совпадение</translation>
+        </message>
     </context>
     <context>
         <name>ListHeader</name>
@@ -5003,9 +5018,9 @@ Details: %2</source>
             <translation>Имя не может быть пустым, «.», «..» или содержать / и NUL.</translation>
         </message>
         <message>
-            <source>The name is too long for this folder (%1 bytes, %2 characters).</source>
+            <source>The name is too long for this folder (%1 bytes, maximum %2 bytes).</source>
             <extracomment>%1 is the filename length in bytes, %2 the filesystem limit.</extracomment>
-            <translation>Имя слишком длинное для этой папки (%1 байт, %2 символов).</translation>
+            <translation>Имя слишком длинное для этой папки (%1 байт, не более %2 байт).</translation>
         </message>
         <message>
             <source>You do not have permission to rename items in this folder.</source>

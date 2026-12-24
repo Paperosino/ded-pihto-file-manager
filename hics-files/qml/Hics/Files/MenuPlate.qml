@@ -10,9 +10,11 @@ Rectangle {
     property bool lastChoice: false
     color: control.checked ? Theme.tertiaryContainer : "transparent"
     radius: control.down ? Theme.radiusSmall : control.checked ? Theme.radiusMedium : Theme.radiusXS
-    topLeftRadius: control.down ? Theme.radiusSmall : rowBackground.firstChoice || control.checked ? Theme.radiusMedium : Theme.radiusXS
+    topLeftRadius: control.down ? Theme.radiusSmall : rowBackground.firstChoice || control.checked
+                                  ? Theme.radiusMedium : Theme.radiusXS
     topRightRadius: topLeftRadius
-    bottomLeftRadius: control.down ? Theme.radiusSmall : rowBackground.lastChoice || control.checked ? Theme.radiusMedium : Theme.radiusXS
+    bottomLeftRadius: control.down ? Theme.radiusSmall : rowBackground.lastChoice
+                                     || control.checked ? Theme.radiusMedium : Theme.radiusXS
     bottomRightRadius: bottomLeftRadius
     Rectangle {
         objectName: "menuItemStateLayer"
@@ -23,7 +25,8 @@ Rectangle {
         bottomLeftRadius: rowBackground.bottomLeftRadius
         bottomRightRadius: rowBackground.bottomRightRadius
         color: control.checked ? Theme.onTertiaryContainer : Theme.onSurface
-        opacity: !control.enabled ? 0 : control.down ? 0.1 : control.highlighted || control.hovered ? 0.08 : 0
+        opacity: !control.enabled ? 0 : control.down ? 0.1 : control.highlighted || control.hovered
+                                                       ? 0.08 : 0
         Behavior on opacity {
             enabled: Motion.effectsEnabled
             NumberAnimation {

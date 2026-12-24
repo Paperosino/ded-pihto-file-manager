@@ -7,14 +7,7 @@ Rectangle {
     id: row
     required property var controller
     required property string name
-    function marked(text) {
-        const revision = controller.filterRevision
-        return controller.activeDirectoryModel?.highlightedName(text) ?? ""
-    }
-    readonly property alias renameAnchorUri: row.entryUri
-    readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
     required property string entryUri
-    readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
     required property bool isDirectory
     required property bool isSelected
     required property int index
@@ -42,6 +35,13 @@ Rectangle {
     required property bool modifiedAvailable
     required property int modifiedNsec
     required property var modified
+    function marked(text) {
+        const revision = controller.filterRevision
+        return controller.activeDirectoryModel?.highlightedName(text) ?? ""
+    }
+    readonly property alias renameAnchorUri: row.entryUri
+    readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
+    readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
     width: controller.icons ? controller.cellWidth - 8 : controller.detailsContentWidth
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
     color: "transparent"

@@ -6,10 +6,10 @@ import Hics.Files 1.0
 import Hics.Native
 Dialog {
     id: dialog
+    required property var copyJob
     objectName: "copyReportDialog"
     readonly property bool linkReport: !!summary.symbolicLinks || !!summary.hardlinks
     readonly property string accessibleName: linkReport ? qsTr("Link creation report") : qsTr("Copy report")
-    required property var copyJob
     property Item returnFocusItem
     signal showDirectory(string directory)
     property bool showResults: false

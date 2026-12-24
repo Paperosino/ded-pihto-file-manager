@@ -465,7 +465,7 @@ ApplicationWindow {
     }
     Timer {
         id: cursorSpeech
-        property var owner
+        property FileView owner
         property string location
         property int index
         interval: 120
@@ -1267,9 +1267,17 @@ ApplicationWindow {
     }
     onSecondaryActiveChanged: syncWatchActivity()
     function saveSplit() {
-        if (!splitOpen) folder.rememberSplit("")
-        else if (secondaryLoader.item && secondaryLoader.item.fileView.activeLocation.length)
-            folder.rememberSplit(secondaryLoader.item.fileView.activeLocation)
+        if (!splitOpen) {
+            folder.rememberSplit("")
+            return
+        }
+        if (restoringSplit || !secondaryLoader.item) return
+        const secondary = secondaryLoader.item.fileView
+        const model = secondary.activeDirectoryModel
+        if (!model || model.busy || model.error.length || !secondary.activeLocation.length) return
+        const location = model.canonicalLocation(secondary.activeLocation)
+        if (location.length && location === model.canonicalLocation(model.location))
+            folder.rememberSplit(location)
     }
     onActiveChanged: syncWatchActivity()
     onVisibilityChanged: {
@@ -1730,7 +1738,8 @@ ApplicationWindow {
                         selectByMouse: true
                         onAccepted: {
                             const uri = text.trim()
-                            if (/^(sftp|smb|davs|dav|ftps?|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(uri)) {
+                            if (new RegExp("^(sftp|smb|davs|dav|ftps?|nfs|s3|mtp|gphoto2|afc|" +
+                                "obex|google-drive|onedrive|owncloud|nextcloud)://", "i").test(uri)) {
                                 window.cancelAddressEdit()
                                 storageDialog.showAddress(activeFileView, uri)
                             } else if (activeFileView.navigateTo(text)) {
@@ -1952,7 +1961,7 @@ ApplicationWindow {
                             ? (x < 0 ? Item.BottomRight : Item.BottomLeft)
                             : (x < 0 ? Item.TopRight : Item.TopLeft)
                         property bool modeFocusRequested: false
-                        property var chosenModeView: null
+                        property FileView chosenModeView: null
                         function chooseMode(value) {
                             modeFocusRequested = true
                             chosenModeView = window.activeFileView
@@ -2397,9 +2406,9 @@ ApplicationWindow {
                     checked: window.splitOpen
                     onClicked: registry.dispatch("split")
                 }
-                ToolbarButton { objectName: "copyToOtherPanelButton"; text:
+                ToolbarButton { objectName: "copyToOtherPanelButton";
                     //: %1 identifies the affected pane.
-                    qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
+                    text: qsTr("Copy to other panel: %1").arg(window.otherFileView ? window.otherFileView.activeLocation : ""); symbol: "file_copy"; compact: true; visible: window.splitOpen; enabled: activeFileView.selectionCount > 0 && !folder.busy && window.otherFileView && !window.otherFileView.activeDirectoryModel.busy && window.otherFileView.activeDirectoryModel.location.length > 0 && !window.anyModalOpen; onClicked: window.sendToOtherPanel() }
                 ToolbarButton { objectName: "propertiesButton"; text: qsTr("Properties"); symbol: "info"; compact: true; enabled: (activeFileView.treeActive ? activeFileView.treeCurrentUri.length > 0 : activeFileView.currentIndex >= 0 && activeFileView.currentIndex < folder.count) && !folder.busy; onClicked: window.showProperties() }
                 ToolbarButton {
                     id: trashTarget
@@ -2640,7 +2649,7 @@ ApplicationWindow {
         Label {
             objectName: "restoredFolderNotice"
             Layout.fillWidth: true
-            readonly property var secondary: window.splitOpen && secondaryLoader.item
+            readonly property FolderModel secondary: window.splitOpen && secondaryLoader.item
                 ? secondaryLoader.item.fileView.directoryModel : null
             readonly property string first: !primaryFolder.busy && !primaryFolder.error.length
                 ? primaryFolder.restoredFrom : ""
@@ -2855,7 +2864,8 @@ ApplicationWindow {
                     id: secondaryView
                     // The software renderer can leave a restored second texture black even at 1x.
                     softwareDirectRendering: true
-                    onActiveLocationChanged: if (window.splitOpen && !window.restoringSplit) window.saveSplit()
+                    onActiveLocationChanged: if (window.splitOpen && !window.restoringSplit) Qt.callLater(window.saveSplit)
+                    onActiveDirectoryModelChanged: if (window.splitOpen && !window.restoringSplit) Qt.callLater(window.saveSplit)
                     paneActive: window.secondaryActive
                     externalInputRevision: window.inputIntentRevision
                     paneFrameRadius: window.splitOpen ? Theme.radiusMedium : 0
@@ -2919,6 +2929,7 @@ ApplicationWindow {
                 Connections {
                     target: secondaryView.activeDirectoryModel
                     property string cursorIdentity: ""
+                    function onBusyChanged() { if (window.splitOpen && !target.busy) Qt.callLater(window.saveSplit) }
                     function onSortAboutToApply() { cursorIdentity = target.rowIdentity(secondaryView.currentIndex) }
                     function onSortApplied() { secondaryView.currentIndex = target.rowForIdentity(cursorIdentity) }
                 }
@@ -3306,6 +3317,36 @@ ApplicationWindow {
                 text: transientText.length ? Format.pair(qsTr("%1: %2"), transientText, selectionText) : selectionText
                 color: Theme.mOnSurfaceVariant
             }
+            ToolbarButton {
+                objectName: "typeAheadPreviousMatch"
+                text: qsTr("Previous match")
+                toolTipText: text + "  " + Accessible.description
+                //: %1 is a literal keyboard shortcut, for example Shift+F3.
+                Accessible.description: qsTr("Keyboard shortcut: %1").arg("Shift+F3")
+                symbol: mirrored ? "chevron_right" : "chevron_left"
+                compact: true
+                focusPolicy: Qt.NoFocus // Mouse activation must not clear the view's prefix.
+                visible: window.selectionStatusView.typeAheadText.length > 0
+                enabled: visible && window.selectionStatusView.activeFocus && !window.anyModalOpen
+                    && !window.selectionStatusView.typeAheadComposing && !window.selectionStatusView.newFolderEditing
+                    && !window.selectionStatusModel.busy && !window.selectionStatusModel.sorting
+                onClicked: window.selectionStatusView.searchPrefix(false, true, true)
+            }
+            ToolbarButton {
+                objectName: "typeAheadNextMatch"
+                text: qsTr("Next match")
+                toolTipText: text + "  " + Accessible.description
+                //: %1 is a literal keyboard shortcut, for example F3.
+                Accessible.description: qsTr("Keyboard shortcut: %1").arg("F3")
+                symbol: mirrored ? "chevron_left" : "chevron_right"
+                compact: true
+                focusPolicy: Qt.NoFocus
+                visible: window.selectionStatusView.typeAheadText.length > 0
+                enabled: visible && window.selectionStatusView.activeFocus && !window.anyModalOpen
+                    && !window.selectionStatusView.typeAheadComposing && !window.selectionStatusView.newFolderEditing
+                    && !window.selectionStatusModel.busy && !window.selectionStatusModel.sorting
+                onClicked: window.selectionStatusView.searchPrefix(false, true, false)
+            }
             Label {
                 objectName: "statusSelectionSize"
                 visible: window.selectionStatusModel !== null
@@ -3389,7 +3430,7 @@ ApplicationWindow {
         padding: Theme.spaceL
         modal: true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-        property var source: null
+        property FolderModel source: null
         property bool tree: false
         property int action: 0
         property int failure: 0
@@ -3653,7 +3694,7 @@ ApplicationWindow {
             const binding = window.bindingNames[code] || ""
             return { code, title, symbol, keys: binding ? window.keysFor(binding, keys) : keys, defaults: keys, binding, reason, run }
         }
-        readonly property var placePane: window.narrowPlaces ? narrowPlacesSidebar : widePlaces
+        readonly property PlacesSidebar placePane: window.narrowPlaces ? narrowPlacesSidebar : widePlaces
         readonly property string rowReason: busy || (activeFileView && !activeFileView.treeActive
             && activeFileView.cursorRow >= 0 && !activeFileView.switching ? "" : selection)
         function selectCursor(flags) {
@@ -3692,7 +3733,9 @@ ApplicationWindow {
             action("copyOther", qsTr("Copy to other panel"), "file_copy", [], window.otherFileView && activeFileView.selectionCount > 0 && !window.otherFileView.activeDirectoryModel.busy ? busy : unavailable, () => window.sendToOtherPanel()),
             action("split", qsTr("Split view"), "view_column", ["Ctrl+Alt+E"], "", () => window.toggleSplit()),
             action("filter", qsTr("Filter"), "filter_list", ["Ctrl+F"], "", () => filterBar.open()),
-            action("search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => searchDialog.showFor(activeFileView, "")),
+            action("search", qsTr("Find files"), "search", ["Ctrl+Shift+F"], "", () => { searchDialog.everywhere = false; searchDialog.showFor(activeFileView, "") }),
+            action("searchHome", qsTranslate("FolderPlaceholder", "Search home folder"), "search", [], "", () => { searchDialog.everywhere = true; searchDialog.showFor(activeFileView, "") }),
+            action("recentFiles", qsTranslate("SearchDialog", "Recent files"), "history", [], "", () => searchDialog.showRecent(activeFileView)),
             action("refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.refresh()),
             action("places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces()),
             action("hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H"], folder.sorting || folder.refreshing ? unavailable : "", () => window.toggleHidden()),

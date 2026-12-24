@@ -271,7 +271,8 @@ Dialog {
             if (credentials.length > 1) password.text = credentials.slice(1).join(":")
         } else address.text = trimmed
         revealAddress = address.text.trim()
-        if (/^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|afc|obex|google-drive|onedrive|owncloud|nextcloud):\/\//i.test(address.text.trim())) {
+        if (new RegExp("^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|" +
+            "afc|obex|google-drive|onedrive|owncloud|nextcloud)://", "i").test(address.text.trim())) {
             autoConnectPending = true
             Qt.callLater(dialog.tryAutoConnect)
         }

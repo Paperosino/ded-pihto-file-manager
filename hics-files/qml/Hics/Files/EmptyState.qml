@@ -6,29 +6,42 @@ import Hics.Files 1.0
 // The owning view supplies translated labels and dispatches to its own pane.
 Flickable {
     id: stateView
-    objectName: "emptyState"
     required property string reason
     required property string primaryText
     property string primarySymbol: ""
     property string secondaryText: ""
     property string secondarySymbol: ""
-    signal primaryRequested()
-    signal secondaryRequested()
+    signal primaryRequested
+    signal secondaryRequested
 
+    function reveal(button) {
+        if (!button || !button.activeFocus)
+            return;
+        const top = body.y + button.y;
+        let target = contentY;
+        if (top < contentY)
+            target = top;
+        else if (top + button.height > contentY + height)
+            target = Math.min(top, top + button.height - height);
+        contentY = Math.max(originY, Math.min(originY + Math.max(0, contentHeight - height),
+                                              target));
+
+    }
+
+    onReasonChanged: contentY = 0
+    onHeightChanged: Qt.callLater(reveal, primaryAction && primaryAction.activeFocus
+                                  ? primaryAction : secondaryAction)
+    onContentHeightChanged: Qt.callLater(reveal, primaryAction && primaryAction.activeFocus
+                                         ? primaryAction : secondaryAction)
+
+    objectName: "emptyState"
     clip: true
     contentWidth: width
     contentHeight: body.height + Theme.padS * 2
     interactive: contentHeight > height
     boundsBehavior: Flickable.StopAtBounds
-    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-    onReasonChanged: contentY = 0
-
-    function reveal(button) {
-        const top = body.y + button.y
-        if (top < contentY)
-            contentY = top
-        else if (top + button.height > contentY + height)
-            contentY = Math.max(top, top + button.height - height)
+    ScrollBar.vertical: ScrollBar {
+        policy: ScrollBar.AsNeeded
     }
 
     Column {
@@ -54,6 +67,10 @@ Flickable {
         }
 
         ToolbarButton {
+            id: primaryAction
+            onActiveFocusChanged: if (activeFocus)
+                                      stateView.reveal(this)
+            onClicked: stateView.primaryRequested()
             objectName: "emptyStatePrimary"
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, body.width)
@@ -61,11 +78,13 @@ Flickable {
             text: stateView.primaryText
             symbol: stateView.primarySymbol
             contentColor: Theme.primary
-            onActiveFocusChanged: if (activeFocus) stateView.reveal(this)
-            onClicked: stateView.primaryRequested()
         }
 
         ToolbarButton {
+            id: secondaryAction
+            onActiveFocusChanged: if (activeFocus)
+                                      stateView.reveal(this)
+            onClicked: stateView.secondaryRequested()
             objectName: "emptyStateSecondary"
             anchors.horizontalCenter: parent.horizontalCenter
             width: Math.min(implicitWidth, body.width)
@@ -73,8 +92,6 @@ Flickable {
             visible: stateView.secondaryText.length > 0
             text: stateView.secondaryText
             symbol: stateView.secondarySymbol
-            onActiveFocusChanged: if (activeFocus) stateView.reveal(this)
-            onClicked: stateView.secondaryRequested()
         }
     }
 }
