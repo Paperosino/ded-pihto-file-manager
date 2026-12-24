@@ -733,11 +733,17 @@
       "status": "partial",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
-        "scripts/test-virtual-rows.sh"
+        "scripts/test-virtual-rows.sh",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-141.json",
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Нет полного обхода ролей, имён и фокуса остальных элементов."
     },
@@ -11280,14 +11286,18 @@
         "crates/hics-fm-qt/src/view_store/tests.rs",
         "qa/folder-state/tabs.cpp",
         "qa/folder-state/checkpoint.py",
-        "docs/implementation/TAB_SESSION.md"
+        "docs/implementation/TAB_SESSION.md",
+        "qa/interaction/actions.json",
+        "qa/interaction/probe.cpp",
+        "scripts/test-command-palette.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-093.json",
         "script:crash-viewer",
         "gui:CRASH_REPORTS",
         "qa/listing/projection.cpp",
-        "script:command-palette"
+        "script:command-palette",
+        "script:interaction-map"
       ],
       "remaining": "Нужна полная карта достижимости всех действий через палитру."
     },
@@ -24389,14 +24399,19 @@
         "scripts/visual/direction.py",
         "scripts/visual/observer.cpp",
         "scripts/visual/test_direction.py",
-        "scripts/visual/verify_direction.py"
+        "scripts/visual/verify_direction.py",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-965.json",
         "script:interaction-map",
         "script:direction",
         "gui:VIEWS",
-        "gui:COPY"
+        "gui:COPY",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Измерить обе оси остальных целей во всех представлениях и диалогах на touch."
     },
@@ -24792,13 +24807,18 @@
         "crates/hics-fm-qt/src/view_store/tests.rs",
         "qa/folder-state/tabs.cpp",
         "qa/folder-state/checkpoint.py",
-        "docs/implementation/TAB_SESSION.md"
+        "docs/implementation/TAB_SESSION.md",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-989.json",
-        "script:interaction-map"
+        "script:interaction-map",
+        "script:interaction-lifecycle"
       ],
-      "remaining": "Остаются полные цепочки §16.2 и §16.3, включая вставку, корзину, Undo и переименование."
+      "remaining": "Не пройдены полные непрерывные цепочки §16.2 и §16.3 с навигацией, вставкой, DnD на корзину, медленным кликом и масштабом."
     },
     {
       "id": "REQ-SEL-990",
@@ -24815,7 +24835,11 @@
         "qa/privacy/viewer.py",
         "crates/hics-fm-qt/cpp/smoke_preferences.inc",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-990.json",
@@ -24823,7 +24847,8 @@
         "script:crash-viewer",
         "gui:CRASH_REPORTS",
         "qa/listing/projection.cpp",
-        "script:projection"
+        "script:projection",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Для остальных действий §3.7 нет полного парного прогона."
     },
@@ -26561,12 +26586,17 @@
         "qml/Hics/Files/HicsFileManager.qml",
         "qa/folder-state/tabs.cpp",
         "qa/folder-state/checkpoint.py",
-        "docs/implementation/TAB_SESSION.md"
+        "docs/implementation/TAB_SESSION.md",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-083.json",
         "script:virtual-rows",
-        "script:folder-state"
+        "script:folder-state",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Требуется матрица разрешений и смещений прочих UI-проб. Offscreen не подтверждает поведение композитора."
     },
@@ -26604,11 +26634,16 @@
       "status": "partial",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
-        "scripts/test-virtual-rows.sh"
+        "scripts/test-virtual-rows.sh",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-086.json",
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Не охвачены ранний запуск и прочие наборы UI."
     },
@@ -27025,15 +27060,20 @@
         "scripts/visual/direction.py",
         "scripts/visual/observer.cpp",
         "scripts/visual/test_direction.py",
-        "scripts/visual/verify_direction.py"
+        "scripts/visual/verify_direction.py",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-122.json",
         "script:direction",
         "gui:VIEWS",
-        "gui:COPY"
+        "gui:COPY",
+        "script:interaction-lifecycle"
       ],
-      "remaining": "Парное сравнение без утверждённого эталона RTL."
+      "remaining": "Нет утверждённого эталона RTL. Development и сравнение направлений не заменяют эталон."
     },
     {
       "id": "REQ-TEST-123",
@@ -30573,14 +30613,19 @@
         "crates/hics-fm-qt/src/view_store/tests.rs",
         "qa/folder-state/tabs.cpp",
         "qa/folder-state/checkpoint.py",
-        "docs/implementation/TAB_SESSION.md"
+        "docs/implementation/TAB_SESSION.md",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "qml/Hics/Files/PropertiesDialog.qml",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-004.json",
         "script:crash-viewer",
         "gui:CRASH_REPORTS",
         "script:folder-state",
-        "script:interaction-map"
+        "script:interaction-map",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Проверить все оставшиеся действия обоими каналами."
     },
