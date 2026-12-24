@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-094",
+  "spec": "| REQ-VFS-094 | Бенчмарк-пороги из §13.1 MUST быть в CI с допуском 15 %. | MUST | CI-конфиг |",
+  "build": "939b8b09c90d4ae7caa245b4f5ef6ee539570be2",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в VFS_TELEMETRY.md.",
+  "criteria": [
+    {
+      "condition": "Полное и ленивое чтение одного каталога, с проверкой состава.",
+      "expected": "Полное и ленивое чтение одного каталога, с проверкой состава.",
+      "observed": "Release Btrfs, 5 пар. Медианы для 100k 72,40 и 21,68 мс соответственно.",
+      "route": "script:vfs-listing",
+      "check": "script:vfs-listing",
+      "probes": [
+        "script:vfs-listing"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Бенчмарк-пороги из §13.1 MUST быть в CI с допуском 15 %.",
+      "verdict": "NOT RUN",
+      "reason": "Не все бюджеты §13.1 в CI. На этом стенде нет замеров ext4/XFS, tmpfs не использовался."
+    }
+  ]
+}

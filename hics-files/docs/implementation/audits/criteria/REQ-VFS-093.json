@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-093",
+  "spec": "| REQ-VFS-093 | VFS MUST экспортировать гистограммы: `vfs_list_duration{scheme}`, `vfs_list_batch_size`, `vfs_statx_batch_duration`, `vfs_cache_hit_ratio{cache}`, `vfs_watcher_events{mechanism}`. | MUST | `metrics`-экспорт в тесте |",
+  "build": "939b8b09c90d4ae7caa245b4f5ef6ee539570be2",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в VFS_TELEMETRY.md.",
+  "criteria": [
+    {
+      "condition": "vfs_list_duration различает схемы и учитывает завершение один раз.",
+      "expected": "vfs_list_duration различает схемы и учитывает завершение один раз.",
+      "observed": "Сборщик metrics получил 4 file (успех, отказ, отмена и Drop) и 1 archive после пустого TAR.",
+      "route": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "check": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "probes": [
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "vfs_list_batch_size отражает фактическую выдачу.",
+      "expected": "vfs_list_batch_size отражает фактическую выдачу.",
+      "observed": "Пакеты с лимитом 256 передали суммарно 257 записей.",
+      "route": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "check": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "probes": [
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "vfs_statx_batch_duration для запроса метаданных.",
+      "expected": "vfs_statx_batch_duration для запроса метаданных.",
+      "observed": "Непустые конечные неотрицательные длительности. Дополнительный локальный прогон с выключенным io_uring.",
+      "route": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "check": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "probes": [
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "vfs_cache_hit_ratio с меткой cache.",
+      "expected": "vfs_cache_hit_ratio с меткой cache.",
+      "observed": "Промах и попадание listing и space, 257 наблюдений attr.",
+      "route": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "check": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "probes": [
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "vfs_watcher_events с меткой mechanism.",
+      "expected": "vfs_watcher_events с меткой mechanism.",
+      "observed": "Изменения на диске породили события inotify и polling при нулевом бюджете нативных наблюдателей.",
+      "route": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "check": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "probes": [
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

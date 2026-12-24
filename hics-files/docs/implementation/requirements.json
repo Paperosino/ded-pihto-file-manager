@@ -3302,7 +3302,12 @@
         "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
-        "crates/hics-fm-ops/tests/window_capacity.rs"
+        "crates/hics-fm-ops/tests/window_capacity.rs",
+        "crates/hics-fm-backend-local/examples/listing_budget.rs",
+        "scripts/check-vfs-listing.py",
+        "docs/implementation/VFS_TELEMETRY.md",
+        "crates/hics-fm-backend-local/tests/listing_contract.rs",
+        "crates/hics-fm-vfs/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-010.json",
@@ -3312,7 +3317,9 @@
         "rust:hics-fm-backend-local:cancel_at_10_50_90",
         "script:operation-inventory",
         "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
-        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin"
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+        "script:vfs-listing",
+        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path"
       ],
       "remaining": "Нет измерения 50 мс для всех операций, включая сортировку."
     },
@@ -17844,15 +17851,19 @@
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "crates/hics-fm-backend-local/examples/listing_budget.rs",
+        "scripts/check-vfs-listing.py",
+        "docs/implementation/VFS_TELEMETRY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
         "script:ci-reports",
         "script:view-perf",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:vfs-listing"
       ],
-      "remaining": "Нет полного соответствия бюджетов главы 19 и бенчмарков в CI."
+      "remaining": "Остальные бюджеты за пределами листинга не покрыты полностью."
     },
     {
       "id": "REQ-PERF-002",
@@ -17931,12 +17942,16 @@
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "crates/hics-fm-backend-local/examples/listing_budget.rs",
+        "scripts/check-vfs-listing.py",
+        "docs/implementation/VFS_TELEMETRY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
         "script:view-perf",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:vfs-listing"
       ],
       "remaining": "Полный набор бюджетов §4 для релиза не проверен."
     },
@@ -17981,7 +17996,10 @@
         "crates/hics-fm-app/src/main.rs",
         "crates/hics-fm-qt/src/host_runtime.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "crates/hics-fm-backend-local/examples/listing_budget.rs",
+        "scripts/check-vfs-listing.py",
+        "docs/implementation/VFS_TELEMETRY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
@@ -17990,9 +18008,10 @@
         "gui:VIEWS",
         "qa/listing/projection.cpp",
         "script:view-perf",
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "script:vfs-listing"
       ],
-      "remaining": "Qt запрашивает stat_all. Отложенный старт не заменяет ленивую загрузку для каталогов больше 5000."
+      "remaining": "Qt запрашивает stat_all. Для ленивой загрузки нужны поддержка сортировки и доставка видимых метаданных."
     },
     {
       "id": "REQ-PERF-013",
@@ -18096,7 +18115,10 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "crates/hics-fm-backend-local/examples/listing_budget.rs",
+        "scripts/check-vfs-listing.py",
+        "docs/implementation/VFS_TELEMETRY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
@@ -18108,7 +18130,8 @@
         "script:operation-inventory",
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
         "script:copy-perf",
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "script:vfs-listing"
       ],
       "remaining": "Нет покрытия сравнением с базой всех оптимизаций проекта."
     },
@@ -26031,9 +26054,17 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 606,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/tests/listing_contract.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "docs/implementation/VFS_TELEMETRY.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-052.json",
+        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path"
+      ],
+      "remaining": "Остаётся полный набор контрактов на остальных бэкендах, включая поиск."
     },
     {
       "id": "REQ-TEST-053",
@@ -30864,9 +30895,23 @@
       "source": "docs/spec/06-vfs.md",
       "line": 683,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/telemetry.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "crates/hics-fm-backend-local/tests/listing_metrics.rs",
+        "docs/implementation/VFS_TELEMETRY.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-013.json",
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "remaining": "Нет полного покрытия всех операций VFS помимо list."
     },
     {
       "id": "REQ-VFS-014",
@@ -32144,7 +32189,9 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-local/tests/listing_contract.rs",
+        "docs/implementation/VFS_TELEMETRY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-086.json",
@@ -32156,7 +32203,8 @@
         "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit",
         "script:vfs-guidance",
         "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path"
       ],
       "remaining": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O."
     },
@@ -32264,18 +32312,40 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2096,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-vfs/src/telemetry.rs",
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-vfs/src/watch.rs",
+        "crates/hics-fm-vfs/src/view_cache.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "crates/hics-fm-backend-archive/src/backend.rs",
+        "crates/hics-fm-backend-local/tests/listing_metrics.rs",
+        "docs/implementation/VFS_TELEMETRY.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-093.json",
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+        "docs/implementation/acceptance/REQ-VFS-093.json"
+      ]
     },
     {
       "id": "REQ-VFS-094",
       "source": "docs/spec/06-vfs.md",
       "line": 2097,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-local/examples/listing_budget.rs",
+        "scripts/check-vfs-listing.py",
+        "docs/implementation/VFS_TELEMETRY.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-094.json",
+        "script:vfs-listing"
+      ],
+      "remaining": "Не все бюджеты §13.1 в CI. На этом стенде нет замеров ext4/XFS, tmpfs не использовался."
     },
     {
       "id": "REQ-VFS-095",

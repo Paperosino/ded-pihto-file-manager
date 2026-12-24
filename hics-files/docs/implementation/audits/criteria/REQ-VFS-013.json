@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-VFS-013",
+  "spec": "| REQ-VFS-013 | Каждая операция MUST логировать `op_id`, схему, длительность и результат в `tracing` на уровне `debug`. | MUST | проверка лога в интеграционном тесте |",
+  "build": "939b8b09c90d4ae7caa245b4f5ef6ee539570be2",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в VFS_TELEMETRY.md.",
+  "criteria": [
+    {
+      "condition": "Листинг обоих бэкендов выпускает debug-событие с четырьмя полями.",
+      "expected": "Листинг обоих бэкендов выпускает debug-событие с четырьмя полями.",
+      "observed": "Пять событий с идентификатором, схемой, длительностью и результатом. Имя фикстуры не попало в событие.",
+      "route": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "check": "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
+      "probes": [
+        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Каждая операция MUST логировать `op_id`, схему, длительность и результат в `tracing` на уровне `debug`.",
+      "verdict": "NOT RUN",
+      "reason": "Нет полного покрытия всех операций VFS помимо list."
+    }
+  ]
+}
