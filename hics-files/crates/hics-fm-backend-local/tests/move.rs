@@ -18,8 +18,7 @@ struct SecondFilesystem {
 
 impl SecondFilesystem {
     fn open(first: &Path, prefix: &str) -> Result<Option<Self>, Box<dyn Error>> {
-        let Some(path) = hics_fm_core::test_support::verified_second_filesystem(first, prefix)?
-        else {
+        let Some(path) = hics_fm_test_fs::verified_second_filesystem(first, prefix)? else {
             return Ok(None);
         };
         let root = tempfile::Builder::new().prefix(prefix).tempdir_in(path)?;

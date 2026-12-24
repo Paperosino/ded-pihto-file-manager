@@ -771,7 +771,7 @@ mod tests {
         let cache = match MimeCache::load() {
             Ok(cache) => cache,
             Err(error) => {
-                crate::test_support::skipped(
+                hics_fm_core::test_support::skipped(
                     "mime cache",
                     &format!("no usable mime.cache ({error:?})"),
                 );
@@ -994,7 +994,7 @@ mod resolve_tests {
         match MimeCache::load() {
             Ok(cache) => Some(cache),
             Err(error) => {
-                crate::test_support::skipped(
+                hics_fm_core::test_support::skipped(
                     "mime cache",
                     &format!("no usable mime.cache ({error:?})"),
                 );

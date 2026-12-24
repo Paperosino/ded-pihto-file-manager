@@ -23,7 +23,7 @@ IDS = ("REQ-SEC-009",)
 PREVIEW = "crates/hics-fm-qt/src/preview.rs"
 THUMBNAIL_RUNTIME = "crates/hics-fm-qt/src/thumbnail_runtime.rs"
 THUMBNAIL_JOBS = "crates/hics-fm-qt/src/thumbnail_jobs.rs"
-THUMBNAILS = "crates/hics-fm-core/src/thumbnails.rs"
+THUMBNAILS = "crates/hics-fm-backend-local/src/thumbnails.rs"
 LINUX = "crates/hics-fm-backend-local/src/sys/linux.rs"
 
 PANIC_RE = re.compile(r"\.unwrap\(\)|\.expect\(|panic!\(|unreachable!\(")

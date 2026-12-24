@@ -616,7 +616,7 @@ mod move_tests {
     #[tokio::test]
     async fn crossfs_copy_is_journaled_and_keeps_the_source() -> TestResult {
         let root = tempfile::tempdir()?;
-        let Some(second) = hics_fm_core::test_support::verified_second_filesystem(
+        let Some(second) = hics_fm_test_fs::verified_second_filesystem(
             root.path(),
             "crossfs GUI operation adapter",
         )?

@@ -5,7 +5,7 @@
 //! `thumbs.l2_codec` selects it; legacy private PNG entries migrate on a cache hit.
 use super::*;
 use hics_fm_backend_local::sealed as sys;
-use hics_fm_core::{
+use hics_fm_backend_local::{
     SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail, runtime_metadata,
 };
 use std::io::Write;
@@ -17,16 +17,16 @@ use sys::sealed_input;
 
 fn cache_result<T>(
     directory: &'static str,
-    result: Result<T, hics_fm_core::CacheError>,
+    result: Result<T, hics_fm_backend_local::CacheError>,
 ) -> Option<T> {
-    if result.as_ref().is_err_and(hics_fm_core::CacheError::is_no_space) {
+    if result.as_ref().is_err_and(hics_fm_backend_local::CacheError::is_no_space) {
         report_full(directory);
     }
     result.ok()
 }
 
 fn report_full(directory: &'static str) {
-    static INCIDENTS: LazyLock<std::sync::Mutex<hics_fm_core::IncidentLog>> =
+    static INCIDENTS: LazyLock<std::sync::Mutex<hics_fm_backend_local::IncidentLog>> =
         LazyLock::new(Default::default);
     if INCIDENTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).should_log(directory) {
         tracing::warn!(target: "hics_files", component = "thumbnail_runtime", detail = %directory, "Thumbnail cache : ENOSPC");
@@ -194,7 +194,7 @@ fn publish_shared(cache: &ThumbnailCache, class: SizeClass, png: &[u8], meta: &T
     let directory = class.directory();
     if matches!(
         cache_result(directory, cache.store_bounded(class, png, meta, DISK_ENTRIES, DISK_BYTES)),
-        Some(Some(hics_fm_core::WriteOutcome::NoSpace))
+        Some(Some(hics_fm_backend_local::WriteOutcome::NoSpace))
     ) {
         report_full(directory);
     }
@@ -398,7 +398,7 @@ fn svg_document(bytes: &[u8]) -> bool {
 // including after a cache miss.
 fn source_mime(file: &File) -> &'static str {
     use std::os::unix::fs::FileExt;
-    let mut bytes = [0u8; hics_fm_core::SNIFF_LIMIT];
+    let mut bytes = [0u8; hics_fm_backend_local::SNIFF_LIMIT];
     let mut filled = 0usize;
     while filled < bytes.len() {
         match file.read_at(&mut bytes[filled..], filled as u64) {
@@ -421,10 +421,10 @@ fn source_mime(file: &File) -> &'static str {
         },
         _ => {},
     }
-    let truncated = filled == hics_fm_core::SNIFF_LIMIT
+    let truncated = filled == hics_fm_backend_local::SNIFF_LIMIT
         && file.metadata().is_ok_and(|metadata| metadata.len() > filled as u64);
     let text = if truncated { trim_incomplete_utf8(header) } else { header };
-    if hics_fm_core::text_or_binary(Some(text)) != "text/plain" {
+    if hics_fm_backend_local::text_or_binary(Some(text)) != "text/plain" {
         return "application/octet-stream";
     }
     if svg_document(text) { "image/svg+xml" } else { "text/plain" }
@@ -1031,7 +1031,7 @@ mod tests {
         let fail = ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
         let bytes = std::fs::read(&fail)?;
         assert_eq!(
-            hics_fm_core::parse_metadata(&bytes).and_then(|meta| meta.size),
+            hics_fm_backend_local::parse_metadata(&bytes).and_then(|meta| meta.size),
             Some(0),
             "zero-byte source must record a fail file with Thumb::Size=0"
         );
@@ -1044,9 +1044,9 @@ mod tests {
     #[test]
     fn source_mime_detects_bounded_text_and_svg() -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
-        let mut trailing_binary = vec![b'a'; hics_fm_core::SNIFF_LIMIT];
+        let mut trailing_binary = vec![b'a'; hics_fm_backend_local::SNIFF_LIMIT];
         trailing_binary.extend_from_slice(b"\0after the window");
-        let mut split_text = vec![b'a'; hics_fm_core::SNIFF_LIMIT - 1];
+        let mut split_text = vec![b'a'; hics_fm_backend_local::SNIFF_LIMIT - 1];
         split_text.extend_from_slice("é".as_bytes());
         const SVG_NS: &str = concat!("http:", "//www.w3.org/2000/svg");
         let cases = [
@@ -1155,7 +1155,7 @@ mod tests {
         let fail = ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
         let bytes = std::fs::read(fail)?;
         assert_eq!(
-            hics_fm_core::parse_metadata(&bytes).map(|m| m.uri),
+            hics_fm_backend_local::parse_metadata(&bytes).map(|m| m.uri),
             Some(uri.as_str().to_owned())
         );
         Ok(())
@@ -1180,7 +1180,7 @@ mod tests {
         let fail = ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
         let bytes = std::fs::read(&fail)?;
         assert_eq!(
-            hics_fm_core::parse_metadata(&bytes).and_then(|meta| meta.size),
+            hics_fm_backend_local::parse_metadata(&bytes).and_then(|meta| meta.size),
             Some(data.len() as u64),
             "crashed helper must write a TMS fail file with the source size"
         );
@@ -1315,7 +1315,7 @@ mod tests {
             "unsupported source unexpectedly decoded"
         );
         let text_fail = ThumbnailCache::new(&roots.0).own_fail_path(text_uri.as_str());
-        let text_meta = hics_fm_core::parse_metadata(&std::fs::read(text_fail)?)
+        let text_meta = hics_fm_backend_local::parse_metadata(&std::fs::read(text_fail)?)
             .ok_or("text failure metadata missing")?;
         assert_eq!(
             text_meta.mime_type, "text/plain",
@@ -1410,7 +1410,7 @@ mod tests {
                 let bytes = std::fs::read(dest)?;
                 assert_eq!(dimensions(&bytes), Some((expected, expected * height / edge)));
                 assert_eq!(
-                    hics_fm_core::parse_metadata(&bytes).ok_or("missing metadata")?.uri,
+                    hics_fm_backend_local::parse_metadata(&bytes).ok_or("missing metadata")?.uri,
                     uri.as_str()
                 );
             }

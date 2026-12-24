@@ -4,6 +4,19 @@
 mod acl;
 mod acl_edit;
 mod ancestry;
+mod mime;
+mod thumbnail_io;
+mod thumbnails;
+pub use mime::{
+    MimeCache, ObjectKind, SNIFF_LIMIT, matches_glob as matches_mime_glob, mime_by_name,
+    resolve as resolve_mime, resolve_path as mime_for_path, search_paths as mime_search_paths,
+    text_or_binary,
+};
+pub use thumbnails::{
+    CacheError, FailPolicy, IncidentLog, PrivateThumbnailSession, SizeClass, Skip, ThumbnailCache,
+    ThumbnailMeta, WriteOutcome, annotate_thumbnail, is_stale, parse_metadata, runtime_metadata,
+    should_write,
+};
 mod batch_access;
 pub use batch_access::batch_readable;
 mod blocking;

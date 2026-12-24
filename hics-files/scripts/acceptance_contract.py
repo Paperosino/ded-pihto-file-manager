@@ -570,6 +570,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ASY-001","REQ-ASY-040","REQ-TEST-060","REQ-ENG-104","REQ-ENG-066",
                "REQ-ARC-005","REQ-ENG-067"}:
         names.add("script:runtime-contracts")
+    if key in {"REQ-ARC-004","REQ-TEST-020"}:
+        names.add("script:core-isolation")
     if key in {"REQ-ENG-026","REQ-ENG-027","REQ-ENG-029","REQ-ENG-046","REQ-ENG-047","REQ-ENG-048",
                "REQ-ENG-050","REQ-ENG-051","REQ-ENG-060","REQ-ENG-061","REQ-ENG-099","REQ-ENG-100"}:
         names.add("script:rust-contracts")

@@ -41,7 +41,7 @@ jobs:
       - run: |
           mkdir -p "$TMPDIR"
           python3 -B scripts/test-perf-gate.py
-          cargo run --locked --offline -p hics-fm-core --example hics-fm-bench -- thumbs --from-cache
+          cargo run --locked --offline -p hics-fm-backend-local --example hics-fm-bench -- thumbs --from-cache
           python3 -B scripts/perf_gate.py --check --baseline "$HICS_PERF_BASELINE" > "$RUNNER_TEMP/t7.json"
       - name: Check artifacts for secrets
         id: privacy1

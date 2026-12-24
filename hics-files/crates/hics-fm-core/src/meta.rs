@@ -163,42 +163,6 @@ mod tests {
         assert_eq!(optional_time(Some(1700)), Some("1700".to_owned()));
     }
 }
-#[cfg(test)]
-mod real_file_tests {
-    use super::*;
-    use std::os::unix::fs::PermissionsExt;
-
-    /// The rendering is checked against modes the kernel actually reports for files on
-    /// disk, not only against numbers written in a test: a mode string that disagrees with
-    /// `ls -l` is wrong however good the reasoning behind it.
-    #[test]
-    fn modes_of_real_files_match_their_permission_bits() -> Result<(), std::io::Error> {
-        let root = tempfile::tempdir()?;
-        let cases: [(&str, u32, &str, &str); 5] = [
-            ("plain", 0o644, "rw-r--r--", "0644"),
-            ("suid", 0o4755, "rwsr-xr-x", "4755"),
-            ("setgid_nox", 0o2644, "rw-r-Sr--", "2644"),
-            ("exec", 0o755, "rwxr-xr-x", "0755"),
-            ("private", 0o600, "rw-------", "0600"),
-        ];
-        for (name, mode, expected, expected_octal) in cases {
-            let path = root.path().join(name);
-            std::fs::write(&path, b"x")?;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))?;
-            let actual_mode = std::fs::metadata(&path)?.permissions().mode() & 0o7777;
-            assert_eq!(actual_mode, mode, "{name} did not keep its mode");
-            assert_eq!(symbolic_mode(actual_mode), expected, "{name}");
-            assert_eq!(octal_mode(actual_mode), expected_octal, "{name}");
-        }
-        // A directory with the sticky bit set, as `/tmp` has.
-        let sticky = root.path().join("sticky");
-        std::fs::create_dir(&sticky)?;
-        std::fs::set_permissions(&sticky, std::fs::Permissions::from_mode(0o1777))?;
-        let mode = std::fs::metadata(&sticky)?.permissions().mode() & 0o7777;
-        assert_eq!(symbolic_mode(mode), "rwxrwxrwt");
-        Ok(())
-    }
-}
 
 /// The kind of an entry as the interface names it (REQ-META-002).
 ///
@@ -440,7 +404,6 @@ mod malformed_tests {
 #[cfg(test)]
 mod date_tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
 
     /// REQ-META-011: an absent creation time must produce an empty string, because the
     /// dialog hides the row on emptiness. A dash here would leak into the UI as "—".
@@ -452,36 +415,6 @@ mod date_tests {
             "an absent time must not render as an em dash"
         );
         assert_eq!(optional_time(Some(1700)).unwrap_or_default(), "1700");
-    }
-
-    /// REQ-META-009/010: modifying a file's *permissions* moves the inode change time but
-    /// not the modification time. If the two were conflated, a chmod would look like an
-    /// edit — exactly the confusion the two separate rows exist to prevent.
-    #[test]
-    fn a_permission_change_moves_ctime_but_not_mtime() -> Result<(), std::io::Error> {
-        use std::os::unix::fs::MetadataExt;
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("f");
-        std::fs::write(&path, b"content")?;
-        let before = std::fs::metadata(&path)?;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-        let after = std::fs::metadata(&path)?;
-        // Both are read independently; the change time moved, the modification time did
-        // not (a second of slack in case the write and chmod straddle a second boundary).
-        assert!(
-            after.ctime() >= before.ctime(),
-            "chmod must move the change time: {:?} -> {:?}",
-            before.ctime(),
-            after.ctime()
-        );
-        assert!(
-            after.mtime() >= before.mtime(),
-            "time never runs backwards here: {:?} -> {:?}",
-            before.mtime(),
-            after.mtime()
-        );
-        assert_eq!(after.mtime(), before.mtime(), "chmod must not look like an edit");
-        Ok(())
     }
 }
 
@@ -580,54 +513,6 @@ mod device_tests {
     }
 }
 
-#[cfg(test)]
-mod real_device_tests {
-    use super::*;
-    use std::os::unix::fs::{FileTypeExt, MetadataExt};
-
-    /// A real device node reports a major:minor pair, and an ordinary file does not — read
-    /// from the filesystem rather than assumed from a number in the test.
-    #[test]
-    fn a_real_device_node_has_a_pair() -> Result<(), std::io::Error> {
-        // /dev/null always exists and is a character device; if it is absent this test
-        // says so rather than passing silently.
-        let metadata = match std::fs::metadata("/dev/null") {
-            Ok(metadata) => metadata,
-            Err(error) => {
-                crate::test_support::skipped(
-                    "a_real_device_node_has_a_pair",
-                    &format!("no /dev/null ({error})"),
-                );
-                return Ok(());
-            },
-        };
-        if !metadata.file_type().is_char_device() {
-            crate::test_support::skipped(
-                "a_real_device_node_has_a_pair",
-                "/dev/null is not a character device here",
-            );
-            return Ok(());
-        }
-        let rdev = metadata.rdev();
-        let major = ((rdev >> 8) & 0xfff) as u32;
-        let minor = (rdev & 0xff) as u32;
-        let text = device_number(EntryType::Special, (major, minor));
-        assert!(text.is_some(), "a device node must report its pair");
-        assert_eq!(text.unwrap_or_default(), format!("{major}:{minor}"));
-
-        let root = tempfile::tempdir()?;
-        let plain = root.path().join("f");
-        std::fs::write(&plain, b"x")?;
-        let file_meta = std::fs::metadata(&plain)?;
-        assert!(
-            device_number(EntryType::File, (major, minor)).is_none(),
-            "an ordinary file must not gain a device row"
-        );
-        assert!(file_meta.blksize() >= 512, "the block size is a real value");
-        Ok(())
-    }
-}
-
 /// How many entries a directory holds, and how sure the number is (REQ-META-028).
 ///
 /// Two sources answer this, and they answer differently:
@@ -696,40 +581,6 @@ mod count_tests {
         assert_eq!(EntryCount::from_nlink(2), Some(EntryCount::AtLeast(0)));
         // Two subdirectories.
         assert_eq!(EntryCount::from_nlink(4), Some(EntryCount::AtLeast(2)));
-    }
-
-    /// Files do not add links, so a link-count estimate cannot be presented as a total.
-    /// Filesystems without the subdirectory link-count convention provide no estimate.
-    #[test]
-    fn files_do_not_change_the_link_count() -> Result<(), std::io::Error> {
-        use std::os::unix::fs::MetadataExt;
-        let root = tempfile::tempdir()?;
-        let empty = std::fs::metadata(root.path())?.nlink();
-        for name in ["a", "b", "c"] {
-            std::fs::write(root.path().join(name), b"x")?;
-        }
-        assert_eq!(
-            std::fs::metadata(root.path())?.nlink(),
-            empty,
-            "adding files must not change a directory's link count"
-        );
-        std::fs::create_dir(root.path().join("sub"))?;
-        let with_subdirectory = std::fs::metadata(root.path())?.nlink();
-        let nlink = u32::try_from(with_subdirectory).map_err(std::io::Error::other)?;
-        if empty >= 2 {
-            assert_eq!(with_subdirectory, empty + 1, "a subdirectory adds a parent link");
-        } else {
-            assert_eq!(with_subdirectory, empty, "this filesystem does not count parent links");
-            assert_eq!(EntryCount::from_nlink(nlink), None);
-        }
-        let counted = std::fs::read_dir(root.path())?.collect::<Result<Vec<_>, _>>()?.len() as u64;
-        assert_eq!(counted, 4, "the exact count includes three files and one subdirectory");
-        assert_eq!(
-            EntryCount::best(Some(counted), Some(nlink)),
-            Some(EntryCount::Exact(4)),
-            "the counted total wins on either filesystem"
-        );
-        Ok(())
     }
 
     /// A count that is really a total is not shown with a plus.
@@ -839,22 +690,6 @@ mod link_tests {
         assert!(!has_other_links(None, false), "unknown link count produced badge");
         assert_eq!(link_badge(None, false), None);
     }
-
-    /// The badge reflects a real hard link on disk.
-    #[test]
-    fn a_real_hard_link_raises_the_count() -> Result<(), std::io::Error> {
-        use std::os::unix::fs::MetadataExt;
-        let root = tempfile::tempdir()?;
-        let original = root.path().join("original");
-        std::fs::write(&original, b"payload")?;
-        let before = std::fs::metadata(&original)?.nlink();
-        assert!(!has_other_links(u32::try_from(before).ok(), false), "one name, no badge");
-        std::fs::hard_link(&original, root.path().join("second"))?;
-        let after = u32::try_from(std::fs::metadata(&original)?.nlink()).unwrap_or(0);
-        assert_eq!(after, 2, "a hard link raises nlink to two");
-        assert!(has_other_links(Some(after), false), "two names, badged");
-        Ok(())
-    }
 }
 
 /// Running total for a recursive directory size (REQ-META-029/030).
@@ -956,44 +791,6 @@ mod tally_tests {
         tally.add(None, 1024, 500);
         assert_eq!(tally.allocated(), 2048);
         assert_eq!(tally.duplicates(), 0);
-    }
-
-    /// The allocation, not the logical size, is what a folder occupies — a sparse file
-    /// demonstrates the difference.
-    #[test]
-    fn allocated_and_logical_are_tracked_separately() -> Result<(), std::io::Error> {
-        use std::io::{Seek, SeekFrom, Write};
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("hole");
-        let mut file = std::fs::File::create(&path)?;
-        file.seek(SeekFrom::Start(4 * 1024 * 1024))?;
-        file.write_all(b"x")?;
-        file.sync_all()?;
-        drop(file);
-        let usage = crate::DiskUsage::of(&std::fs::metadata(&path)?);
-        let mut tally = SizeTally::default();
-        tally.add(Some((1, 1)), usage.allocated, usage.logical);
-        assert!(tally.logical() > tally.allocated(), "a hole is logical but not allocated");
-        Ok(())
-    }
-
-    /// A real hard link in a directory is counted once, which a naive sum gets wrong.
-    #[test]
-    fn a_real_hard_link_pair_counts_once() -> Result<(), std::io::Error> {
-        use std::os::unix::fs::MetadataExt;
-        let root = tempfile::tempdir()?;
-        let original = root.path().join("original");
-        std::fs::write(&original, vec![7u8; 8192])?;
-        std::fs::hard_link(&original, root.path().join("copy"))?;
-        let mut tally = SizeTally::default();
-        for name in ["original", "copy"] {
-            let meta = std::fs::metadata(root.path().join(name))?;
-            tally.add(Some((meta.dev(), meta.ino())), meta.blocks() * 512, meta.size());
-        }
-        let single = std::fs::metadata(&original)?;
-        assert_eq!(tally.allocated(), single.blocks() * 512, "two names, one file on disk");
-        assert_eq!(tally.duplicates(), 1);
-        Ok(())
     }
 }
 

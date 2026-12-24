@@ -664,7 +664,7 @@ pub(crate) fn thumbnail_l2_codec(path: Option<&Path>) -> &'static str {
         });
     match value.as_deref() {
         Some("avif") => "avif",
-        _ => hics_fm_core::ThumbnailCache::l2_default_codec(),
+        _ => hics_fm_backend_local::ThumbnailCache::l2_default_codec(),
     }
 }
 
@@ -681,8 +681,8 @@ pub(crate) fn thumbnail_budget(path: Option<&Path>) -> u64 {
 }
 
 /// Called on a preview worker on a cache miss. Never open the user's file in tests.
-pub(crate) fn thumbnail_policy(path: Option<&Path>) -> hics_fm_core::FailPolicy {
-    let mut policy = hics_fm_core::FailPolicy::default();
+pub(crate) fn thumbnail_policy(path: Option<&Path>) -> hics_fm_backend_local::FailPolicy {
+    let mut policy = hics_fm_backend_local::FailPolicy::default();
     let Some(bytes) = path.and_then(|p| read(p).ok().flatten()) else { return policy };
     let Ok(doc) = decode(&bytes) else { return policy };
     if let Some(days) =

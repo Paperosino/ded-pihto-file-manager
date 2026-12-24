@@ -200,10 +200,8 @@ fn rejects_directory_before_link() -> crate::protected_tests::Test {
 fn rejects_other_volume_before_link() -> crate::protected_tests::Test {
     use crate::protected_tests::{fixture, id, uri};
     fixture(false, |path, from, identity, cx| {
-        let Some(volume) = hics_fm_core::test_support::verified_second_filesystem(
-            path,
-            "rejects_other_volume_before_link",
-        )?
+        let Some(volume) =
+            hics_fm_test_fs::verified_second_filesystem(path, "rejects_other_volume_before_link")?
         else {
             return Ok(());
         };

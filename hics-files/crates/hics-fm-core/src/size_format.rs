@@ -10,7 +10,6 @@
 //! the disk holds a few megabytes. Showing only the first number makes a user think their
 //! disk is full when it is not; showing only the second makes a copy look far smaller than
 //! the data it represents. Both are shown, and the divergence is called out.
-use std::os::unix::fs::MetadataExt;
 
 /// Which unit system sizes are shown in (§13.1 `view.size_units`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -115,10 +114,10 @@ pub struct DiskUsage {
 }
 
 impl DiskUsage {
-    /// Read the two numbers for `metadata`.
+    /// Convert Linux st_size and st_blocks (512-byte units) without accessing a file.
     #[must_use]
-    pub fn of(metadata: &std::fs::Metadata) -> Self {
-        Self { logical: metadata.size(), allocated: metadata.blocks().saturating_mul(512) }
+    pub fn from_blocks(logical: u64, blocks: u64) -> Self {
+        Self { logical, allocated: blocks.saturating_mul(512) }
     }
 
     /// Whether the file occupies noticeably less than it appears to.
@@ -142,7 +141,6 @@ impl DiskUsage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Seek, SeekFrom, Write};
 
     const IEC: SizeFormat = SizeFormat { unit: SizeUnit::Iec, decimal_comma: false };
     const IEC_RU: SizeFormat = SizeFormat { unit: SizeUnit::Iec, decimal_comma: true };
@@ -228,36 +226,15 @@ mod tests {
         assert_eq!(SizeFormat { unit: SizeUnit::Bytes, decimal_comma: true }.exact(0), "0 B");
     }
 
-    /// A sparse file reports far more logical size than it occupies.
     #[test]
-    fn a_sparse_file_is_detected_and_the_saving_is_reported() -> Result<(), std::io::Error> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("sparse.img");
-        let mut file = std::fs::File::create(&path)?;
-        // Eight megabytes of hole with four bytes of data at the end.
-        file.seek(SeekFrom::Start(8 * 1024 * 1024))?;
-        file.write_all(b"data")?;
-        file.sync_all()?;
-        drop(file);
-        let usage = DiskUsage::of(&std::fs::metadata(&path)?);
-        assert!(usage.logical >= 8 * 1024 * 1024, "the logical size is the hole plus data");
-        assert!(usage.allocated < usage.logical / 4, "a hole occupies almost nothing: {usage:?}");
-        assert!(usage.is_sparse(), "{usage:?}");
-        assert!(usage.saving() > 0, "logical hole did not yield positive savings: {usage:?}");
-        Ok(())
-    }
-
-    /// An ordinary file is not sparse even though its allocation is rounded up.
-    #[test]
-    fn an_ordinary_file_is_not_sparse() -> Result<(), std::io::Error> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("plain.bin");
-        std::fs::write(&path, vec![7u8; 64 * 1024])?;
-        let usage = DiskUsage::of(&std::fs::metadata(&path)?);
-        assert_eq!(usage.logical, 64 * 1024);
-        assert!(!usage.is_sparse(), "{usage:?}");
-        assert_eq!(usage.saving(), 0);
-        Ok(())
+    fn block_accounting_is_saturating_and_respects_the_sparse_threshold() {
+        let limits = DiskUsage::from_blocks(u64::MAX, u64::MAX);
+        assert_eq!(limits.allocated, u64::MAX);
+        assert_eq!(limits.saving(), 0);
+        let boundary = DiskUsage::from_blocks(4608, 1);
+        assert_eq!(boundary.allocated, 512);
+        assert_eq!(boundary.saving(), 0);
+        assert_eq!(DiskUsage::from_blocks(4609, 1).saving(), 4097);
     }
 
     /// The slack: a tiny file rounded up to a block must not be called sparse.

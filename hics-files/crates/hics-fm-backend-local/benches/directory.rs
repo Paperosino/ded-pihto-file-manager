@@ -93,7 +93,7 @@ fn rename(c: &mut Criterion) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 fn thumbnails(c: &mut Criterion) -> Result<(), Box<dyn std::error::Error>> {
-    use hics_fm_core::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
+    use hics_fm_backend_local::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
     let base = tempfile::tempdir()?;
     let cache = ThumbnailCache::new(base.path());
     let png = &[

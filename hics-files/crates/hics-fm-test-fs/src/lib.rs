@@ -23,6 +23,62 @@ macro_rules! assert_absent {
     }};
 }
 
+/// Failure to validate an explicitly requested disk fixture.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum FixtureError {
+    /// Filesystem or process error.
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+    /// Malformed filesystem type returned by findmnt.
+    #[error("{0}")]
+    Encoding(#[from] std::str::Utf8Error),
+    /// Fixture does not meet disk or isolation requirements.
+    #[error("{0}")]
+    Invalid(&'static str),
+}
+
+/// Resolve an explicitly configured, distinct disk filesystem without creating files.
+/// Missing optional coverage is recorded; invalid explicit configuration is an error.
+pub fn verified_second_filesystem(
+    first: &std::path::Path,
+    test_name: &str,
+) -> Result<Option<std::path::PathBuf>, FixtureError> {
+    use std::os::unix::fs::MetadataExt;
+    let Some(configured) = std::env::var_os("HICS_FM_TEST_SECOND_FS") else {
+        hics_fm_core::test_support::skipped(
+            test_name,
+            "HICS_FM_TEST_SECOND_FS is unset; distinct disk filesystem coverage unavailable",
+        );
+        return Ok(None);
+    };
+    let path = std::fs::canonicalize(configured)?;
+    if !path.is_dir() {
+        return Err(FixtureError::Invalid(
+            "HICS_FM_TEST_SECOND_FS must name an existing directory",
+        ));
+    }
+    let output = std::process::Command::new("findmnt")
+        .args(["--noheadings", "--output", "FSTYPE", "--target"])
+        .arg(&path)
+        .output()?;
+    if !output.status.success() {
+        return Err(FixtureError::Invalid("findmnt could not verify HICS_FM_TEST_SECOND_FS"));
+    }
+    let filesystem = std::str::from_utf8(&output.stdout)?.trim();
+    if filesystem.is_empty()
+        || filesystem.split_whitespace().any(|kind| matches!(kind, "tmpfs" | "ramfs"))
+    {
+        return Err(FixtureError::Invalid(
+            "HICS_FM_TEST_SECOND_FS must be verified disk storage, never tmpfs/ramfs",
+        ));
+    }
+    if std::fs::metadata(first)?.dev() == std::fs::metadata(&path)?.dev() {
+        return Err(FixtureError::Invalid("HICS_FM_TEST_SECOND_FS must have a distinct st_dev"));
+    }
+    Ok(Some(path))
+}
+
 #[cfg(test)]
 mod tests {
     use std::{fs, os::unix::fs::symlink};

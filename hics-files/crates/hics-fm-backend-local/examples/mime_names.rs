@@ -1,5 +1,5 @@
 //! REQ-META-100. Time only warm, name-only shared-mime-info lookups.
-use hics_fm_core::MimeCache;
+use hics_fm_backend_local::MimeCache;
 use std::{
     hint::black_box,
     time::{Duration, Instant},

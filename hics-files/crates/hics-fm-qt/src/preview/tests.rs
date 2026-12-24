@@ -90,9 +90,9 @@ fn cyclic_symlink_records_fail_file() -> Result<(), Box<dyn std::error::Error>> 
         .open(&first);
     assert!(file.is_err(), "cyclic symlink must not be followed");
     thumbnail_runtime::record_unreadable_at(&roots, None, &uri);
-    let fail = hics_fm_core::ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
+    let fail = hics_fm_backend_local::ThumbnailCache::new(&roots.0).own_fail_path(uri.as_str());
     let bytes = std::fs::read(&fail)?;
-    let meta = hics_fm_core::parse_metadata(&bytes).ok_or("fail file metadata missing")?;
+    let meta = hics_fm_backend_local::parse_metadata(&bytes).ok_or("fail file metadata missing")?;
     assert_eq!(meta.uri, uri.as_str(), "fail record URI mismatch");
     assert!(meta.size.is_some(), "fail record must carry source size");
     Ok(())

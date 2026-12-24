@@ -1821,6 +1821,7 @@ name = "hics-fm-backend-local"
 version = "0.1.0"
 dependencies = [
  "crc",
+ "criterion",
  "hics-fm-core",
  "hics-fm-test-fs",
  "hics-fm-vfs",
@@ -1830,6 +1831,7 @@ dependencies = [
  "pkg-config",
  "rustix 1.1.6",
  "tempfile",
+ "thiserror 2.0.18",
  "tokio",
 ]
 
@@ -1861,14 +1863,9 @@ dependencies = [
 name = "hics-fm-core"
 version = "0.1.0"
 dependencies = [
- "criterion",
- "hics-fm-test-fs",
  "hics-fm-unicode",
- "libc",
  "num-traits",
  "regex",
- "rustix 1.1.6",
- "tempfile",
  "thiserror 2.0.18",
  "unicode-segmentation",
 ]
@@ -2014,7 +2011,9 @@ dependencies = [
 name = "hics-fm-test-fs"
 version = "0.1.0"
 dependencies = [
+ "hics-fm-core",
  "tempfile",
+ "thiserror 2.0.18",
 ]
 
 [[package]]

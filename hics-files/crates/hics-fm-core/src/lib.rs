@@ -10,13 +10,10 @@ mod filter;
 mod keymap;
 mod md5;
 mod meta;
-mod mime;
 mod mime_icon;
 mod query;
 mod size_format;
 pub mod test_support;
-mod thumbnail_io;
-mod thumbnails;
 mod tree;
 pub use bidi::{
     contains_bidi_controls, forbidden_bidi_characters, isolate_name, isolate_path, strip_isolates,
@@ -44,21 +41,11 @@ pub use meta::{
     acl_masked, block_size_text, device_number, has_other_links, link_badge, malformed_name,
     octal_mode, optional_time, symbolic_mode, symbolic_mode_with_acl,
 };
-pub use mime::{
-    MimeCache, ObjectKind, SNIFF_LIMIT, matches_glob as matches_mime_glob, mime_by_name,
-    resolve as resolve_mime, resolve_path as mime_for_path, search_paths as mime_search_paths,
-    text_or_binary,
-};
 pub use mime_icon::{symbol_for, symbol_for_mime, symbol_for_mime_with_parents};
 pub use query::{
     DEFAULT_LIMIT, Field, ParseError, ParseErrorCode, Query, Span, TextTerm, parse as parse_query,
 };
 pub use size_format::{DiskUsage, SizeFormat, SizeUnit};
-pub use thumbnails::{
-    CacheError, FailPolicy, IncidentLog, PrivateThumbnailSession, SizeClass, Skip, ThumbnailCache,
-    ThumbnailMeta, WriteOutcome, annotate_thumbnail, is_stale, parse_metadata, runtime_metadata,
-    should_write,
-};
 pub use tree::{TreeRow, TreeState};
 pub use truncate::{
     cluster_boundaries, elide_middle, elide_name, split_extension, truncate_to_width,

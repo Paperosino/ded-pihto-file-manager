@@ -20,8 +20,8 @@ from pathlib import Path
 
 IDS = ("REQ-THM-251",)
 
-THUMBNAILS = "crates/hics-fm-core/src/thumbnails.rs"
-CORE_RUNTIME = "crates/hics-fm-core/src/thumbnail_runtime.rs"
+THUMBNAILS = "crates/hics-fm-backend-local/src/thumbnails.rs"
+CORE_RUNTIME = "crates/hics-fm-backend-local/src/thumbnail_runtime.rs"
 MD5 = "crates/hics-fm-core/src/md5.rs"
 QT_RUNTIME = "crates/hics-fm-qt/src/thumbnail_runtime.rs"
 PREVIEW = "crates/hics-fm-qt/src/preview.rs"

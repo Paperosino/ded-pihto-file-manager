@@ -157,7 +157,7 @@ fn l2_record_parse(bytes: &[u8]) -> Option<L2Record> {
 
 fn l2_name(uri: &str, codec: &str) -> Option<String> {
     let extension = ThumbnailCache::l2_extension(codec)?;
-    Some(format!("{}.{extension}", crate::md5::md5_hex(uri.as_bytes())))
+    Some(format!("{}.{extension}", hics_fm_core::md5_hex(uri.as_bytes())))
 }
 
 fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Option<()> {
@@ -396,7 +396,7 @@ impl PrivateThumbnailSession {
                 continue;
             }
             let Some(bytes) = self.large.read(OsStr::new(&name), MAX_PNG_BYTES)? else { continue };
-            if record.digest == crate::md5::md5(&bytes)
+            if record.digest == hics_fm_core::md5(&bytes)
                 && ThumbnailCache::l2_container_matches(codec, &bytes)
             {
                 return Ok(Some(bytes));
@@ -447,7 +447,7 @@ impl PrivateThumbnailSession {
         let Some(bytes) = self.large.read(OsStr::new(&name), MAX_PNG_BYTES)? else {
             return Ok(None);
         };
-        if record.digest != crate::md5::md5(&bytes)
+        if record.digest != hics_fm_core::md5(&bytes)
             || !ThumbnailCache::l2_container_matches(codec, &bytes)
         {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "cache.l2_corrupt").into());
@@ -505,7 +505,7 @@ impl PrivateThumbnailSession {
     }
 
     fn publish(&self, dir: &CacheDir, name: &OsStr, png: &[u8]) -> io::Result<()> {
-        self.publish_record(dir, name, png, &crate::md5::md5(png))
+        self.publish_record(dir, name, png, &hics_fm_core::md5(png))
     }
 
     fn retire(&self, dir: &CacheDir, name: &OsStr) -> io::Result<bool> {
@@ -519,13 +519,13 @@ impl PrivateThumbnailSession {
         // Encoded L2 records carry metadata and codec and authorize only a
         // regular file whose bytes still match that record and container.
         let legacy = record.len() == 16
-            && record == crate::md5::md5(&bytes)
+            && record == hics_fm_core::md5(&bytes)
             && png_fields(&bytes).is_some_and(|fields| {
                 fields.iter().any(|(k, v)| *k == "Software" && ThumbnailMeta::software_is_ours(v))
             });
         let encoded = !is_fail
             && l2_record_parse(&record).is_some_and(|stored| {
-                stored.digest == crate::md5::md5(&bytes)
+                stored.digest == hics_fm_core::md5(&bytes)
                     && ThumbnailCache::l2_container_matches(stored.codec, &bytes)
             });
         if !legacy && !encoded {
@@ -565,14 +565,14 @@ impl PrivateThumbnailSession {
         {
             return Err(io::Error::other("cache.private_invalid").into());
         }
-        let digest = crate::md5::md5(bytes);
+        let digest = hics_fm_core::md5(bytes);
         let record = l2_record_bytes(codec, &digest, meta, identity, width, height)
             .ok_or_else(|| io::Error::other("cache.private_invalid"))?;
         self.make_room(&self.large, OsStr::new(&name), bytes.len())?;
         self.publish_record(&self.large, OsStr::new(&name), bytes, &record)?;
         for extension in ["png", "webp", "avif"] {
             if extension != ThumbnailCache::l2_extension(codec).unwrap_or_default() {
-                let old = format!("{}.{extension}", crate::md5::md5_hex(meta.uri.as_bytes()));
+                let old = format!("{}.{extension}", hics_fm_core::md5_hex(meta.uri.as_bytes()));
                 let _ = self.retire(&self.large, OsStr::new(&old));
             }
         }
@@ -1118,7 +1118,7 @@ mod tests {
         let cache = ThumbnailCache::new(dir.path().join("cache"));
         let session = cache.private_session(1, 1 << 20)?.ok_or("busy")?;
         let foreign = facts("file:///foreign.png");
-        let name = format!("{}.webp", crate::md5::md5_hex(foreign.uri.as_bytes()));
+        let name = format!("{}.webp", hics_fm_core::md5_hex(foreign.uri.as_bytes()));
         let bytes = webp_fixture(b"foreign");
         session.large.write(OsStr::new(&name), &bytes)?;
         let other = facts("file:///other.png");

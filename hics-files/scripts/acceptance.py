@@ -73,6 +73,8 @@ def audit_script(stage,text):
                           "PASS display 1.0","PASS display 1.5","PASS display 2.0"])
     elif stage=="script:rust-contracts":
         exact_lines(text,["PASS Rust interface contracts","PASS structured startup error"])
+    elif stage=="script:core-isolation":
+        exact_lines(text,["PASS core source isolation","PASS core syscall isolation"])
     elif stage=="script:runtime-contracts":
         exact_lines(text,["PASS runtime contracts"])
     elif stage=="script:directory-bench":
@@ -977,6 +979,7 @@ def commands(out,binary,cases,selected,base):
         "script:icon-layer":PY+["scripts/display_contracts.py","--layer"],
         "script:display-contracts":PY+["scripts/display_contracts.py"],
         "script:rust-contracts":PY+["scripts/rust_contracts.py",binary],
+        "script:core-isolation":PY+["scripts/core_isolation.py"],
         "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
         "script:directory-bench":PY+["scripts/directory_bench.py"],
         "script:projection":["bash","qa/listing/projection.sh",binary,out/"projection"],
@@ -1110,7 +1113,7 @@ def commands(out,binary,cases,selected,base):
         "script:volume-access":["bash","scripts/test-volume-access.sh"],
         "script:cache-walk":["bash","scripts/test-cache-walk.sh"],
         "script:volume-table":["bash","scripts/test-volume-table.sh"],
-        "script:thumb-cache":["cargo","run","--locked","--offline","-p","hics-fm-core","--example","hics-fm-bench","--","thumbs","--from-cache"],
+        "script:thumb-cache":["cargo","run","--locked","--offline","-p","hics-fm-backend-local","--example","hics-fm-bench","--","thumbs","--from-cache"],
         "script:media-preview":PY+["scripts/test-media-preview.py",binary],
         "script:preview-raster":PY+["scripts/test-preview-raster.py",binary],
         "script:text-preview":PY+["qa/text-preview/acceptance.py"],
@@ -1234,6 +1237,9 @@ def execute(out,plans,selected,base,cache=None):
                 cmd=table.get(stage)
                 if stage.startswith("rust:"):
                     _,package,test=stage.split(":",2)
+                    # Historical matrices retain their original probe IDs.
+                    if package=="hics-fm-core" and test.startswith(("mime::","thumbnails::","thumbnail_io::","diagnostic_audit_negative_fixtures_pass")):
+                        package="hics-fm-backend-local"
                     cmd=["cargo","test","--locked","--offline","-p",package,test,"--","--exact"]
                     if package=="hics-fm-api" and test.startswith("actions::"):
                         cmd[2:2]=["--features","unstable"]

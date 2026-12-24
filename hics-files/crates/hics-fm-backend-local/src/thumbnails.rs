@@ -13,10 +13,8 @@
 //! * a thumbnail is never larger than its source (REQ-THM-005);
 //! * writes are atomic and never follow a symlink planted in the cache directory
 //!   (REQ-THM-007/008) — otherwise another local user could redirect the write anywhere.
-use crate::{
-    md5::thumbnail_name,
-    thumbnail_io::{CacheDir, MAX_FAIL_BYTES, MAX_PNG_BYTES},
-};
+use crate::thumbnail_io::{CacheDir, MAX_FAIL_BYTES, MAX_PNG_BYTES};
+use hics_fm_core::thumbnail_name;
 use std::{ffi::OsStr, io, path::PathBuf};
 #[cfg(test)]
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
@@ -347,7 +345,7 @@ impl ThumbnailCache {
         Some(
             self.base
                 .join(class.directory())
-                .join(format!("{}.{extension}", crate::md5::md5_hex(uri.as_bytes()))),
+                .join(format!("{}.{extension}", hics_fm_core::md5_hex(uri.as_bytes()))),
         )
     }
 }
@@ -561,7 +559,8 @@ mod l2_lossless_tests {
 
     /// REQ-THM-016: canonical percent-encoded screenshot URIs classify lossless.
     #[test]
-    fn canonical_percent_encoded_screenshot_uris_are_lossless() -> Result<(), crate::UriError> {
+    fn canonical_percent_encoded_screenshot_uris_are_lossless() -> Result<(), hics_fm_core::UriError>
+    {
         for path in [
             "/home/user/Screenshot 2026-12-22 at 10.00.png",
             "/home/user/screen shot 2.png",
@@ -569,7 +568,7 @@ mod l2_lossless_tests {
             "/home/user/скриншот.png",
             "/home/user/Копия экрана.png",
         ] {
-            let uri = crate::Uri::from_absolute_bytes(path.as_bytes())?;
+            let uri = hics_fm_core::Uri::from_absolute_bytes(path.as_bytes())?;
             assert!(
                 uri.as_str().contains('%'),
                 "fixture must use canonical percent encoding: {}",
@@ -582,7 +581,7 @@ mod l2_lossless_tests {
             );
         }
         for path in ["/home/user/photo 1.png", "/home/user/фото.png", "/home/user/screen.png"] {
-            let uri = crate::Uri::from_absolute_bytes(path.as_bytes())?;
+            let uri = hics_fm_core::Uri::from_absolute_bytes(path.as_bytes())?;
             assert!(
                 !ThumbnailCache::l2_is_lossless("image/png", uri.as_str()),
                 "non-screenshot URI must stay lossy: {}",
@@ -1177,7 +1176,7 @@ mod space_tests {
             // No tiny filesystem was provided, so this test cannot prove anything and says
             // so instead of passing quietly: REQ-THM-014 asks for a filesystem filled to
             // refusal, which `HICS_FM_TEST_FULL_FS` supplies.
-            crate::test_support::skipped(
+            hics_fm_core::test_support::skipped(
                 "a_real_full_disk_yields_no_space",
                 "needs HICS_FM_TEST_FULL_FS",
             );

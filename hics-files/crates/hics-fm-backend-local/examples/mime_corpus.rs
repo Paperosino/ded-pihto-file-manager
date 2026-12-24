@@ -1,5 +1,5 @@
 //! Evaluate bounded upstream MIME fixtures without opening any supplied filename.
-use hics_fm_core::{MimeCache, ObjectKind, SNIFF_LIMIT, resolve_mime};
+use hics_fm_backend_local::{MimeCache, ObjectKind, SNIFF_LIMIT, resolve_mime};
 use std::io::{self, BufRead, Read};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

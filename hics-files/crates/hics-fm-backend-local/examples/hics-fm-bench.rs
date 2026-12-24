@@ -1,5 +1,5 @@
 //! Reproducible warm TMS lookup benchmark. Excludes decoding and scene graph upload.
-use hics_fm_core::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
+use hics_fm_backend_local::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
 use std::time::{Duration, Instant};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let json = std::env::args().skip(1).eq(["thumbs", "--from-cache", "--message-format", "json"]);

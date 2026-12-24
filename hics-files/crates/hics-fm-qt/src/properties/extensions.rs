@@ -86,7 +86,9 @@ impl qobject::PropertiesModel {
                         uri.try_local_bytes()
                             .and_then(|b| b.rsplit(|c| *c == b'/').next())
                             .and_then(|b| EntryName::new(b.to_vec()).ok())
-                            .and_then(|name| hics_fm_core::mime_by_name(&name.display_one_line()))
+                            .and_then(|name| {
+                                hics_fm_backend_local::mime_by_name(&name.display_one_line())
+                            })
                             .unwrap_or_else(|| "application/octet-stream".into())
                     };
                     return (

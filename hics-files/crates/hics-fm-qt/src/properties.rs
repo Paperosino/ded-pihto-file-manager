@@ -1156,7 +1156,7 @@ fn lookup_acl_id(group: bool, id: u32) -> Option<String> {
 }
 
 fn describe_mime(mime: &str) -> (String, String) {
-    let cache = hics_fm_core::MimeCache::shared();
+    let cache = hics_fm_backend_local::MimeCache::shared();
     let description =
         crate::model::qobject::hics_mime_description(&QString::from(mime)).to_string();
     let symbol = cache
@@ -1170,7 +1170,7 @@ fn describe_mime(mime: &str) -> (String, String) {
 fn localized_type(uri: &Uri) -> Option<(String, String)> {
     let bytes = uri.local_bytes().rsplit(|b| *b == b'/').next()?;
     let name = hics_fm_core::EntryName::new(bytes.to_vec()).ok()?;
-    let cache = hics_fm_core::MimeCache::shared()?;
+    let cache = hics_fm_backend_local::MimeCache::shared()?;
     let mime = cache.lookup(&name.display_one_line())?;
     Some(describe_mime(&mime))
 }

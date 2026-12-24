@@ -130,7 +130,7 @@ def main():
     if args.check and not args.baseline:
         parser.error("--check requires --baseline")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
-    subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-p", "hics-fm-core",
+    subprocess.run(["cargo", "build", "--release", "--locked", "--offline", "-p", "hics-fm-core","-p","hics-fm-backend-local",
                     "--examples"], cwd=ROOT, check=True, stdout=sys.stderr)
     report = collect(target / "release/examples")
     print(json.dumps(report, sort_keys=True), flush=True)

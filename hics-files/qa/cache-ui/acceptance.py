@@ -19,9 +19,9 @@ from pathlib import Path
 
 IDS = ("REQ-THM-151",)
 
-THUMBNAILS = "crates/hics-fm-core/src/thumbnails.rs"
-CORE_RUNTIME = "crates/hics-fm-core/src/thumbnail_runtime.rs"
-THUMBNAIL_IO = "crates/hics-fm-core/src/thumbnail_io.rs"
+THUMBNAILS = "crates/hics-fm-backend-local/src/thumbnails.rs"
+CORE_RUNTIME = "crates/hics-fm-backend-local/src/thumbnail_runtime.rs"
+THUMBNAIL_IO = "crates/hics-fm-backend-local/src/thumbnail_io.rs"
 QT_RUNTIME = "crates/hics-fm-qt/src/thumbnail_runtime.rs"
 PREFERENCES = "crates/hics-fm-qt/src/preferences.rs"
 
@@ -733,7 +733,7 @@ def check_default_policy(root: Path, report: Report) -> None:
         problems.append("FailPolicy::default does not set ttl_days=30/write_all_classes=false")
     policy_fn = squash(fn_body(prefs, "thumbnail_policy"))
     for token in (
-        "let mut policy = hics_fm_core::FailPolicy::default();",
+        "let mut policy = hics_fm_backend_local::FailPolicy::default();",
         "let Some(bytes) = path.and_then(|p| read(p).ok().flatten()) else { return policy };",
         "let Ok(doc) = decode(&bytes) else { return policy };",
         "if let Some(all) = doc.get(WRITE_ALL).and_then(toml_edit::Item::as_bool) { policy.write_all_classes = all; }",

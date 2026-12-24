@@ -16,7 +16,7 @@ EXPECTED = {
     "hics_fm_storage/fn.execute.html": "Result<Value,StorageError>",
     "hics_fm_storage/native/struct.Browser.html": "Result<&str,StorageError>",
     "hics_fm_search/fn.search.html": "Result<String,SearchError>",
-    "hics_fm_core/test_support/fn.verified_second_filesystem.html": "Result<Option<PathBuf>,FixtureError>",
+    "hics_fm_test_fs/fn.verified_second_filesystem.html": "Result<Option<PathBuf>,FixtureError>",
 }
 
 

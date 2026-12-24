@@ -27,7 +27,7 @@ def main():
     rejects(verify, key, {"Elements": 1}, 2, valid)
     rejects(verify, key, {"Elements": 1}, 3, {"times": [1], "iters": [1]})
     with tempfile.TemporaryDirectory() as home:
-        result = subprocess.run(["cargo", "bench", "--locked", "--offline", "-p", "hics-fm-core",
+        result = subprocess.run(["cargo", "bench", "--locked", "--offline", "-p", "hics-fm-backend-local",
                                  "--bench", "directory"], text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, env=dict(os.environ, CRITERION_HOME=home),
                                 timeout=1200)

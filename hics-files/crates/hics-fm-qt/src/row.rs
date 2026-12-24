@@ -90,7 +90,7 @@ fn detect_entry(
         EntryKind::File => {},
         _ => return Ok(String::new()),
     }
-    let cache = hics_fm_core::MimeCache::shared();
+    let cache = hics_fm_backend_local::MimeCache::shared();
     let name = entry.name.display_one_line();
     if let Some(db) = cache {
         if let Some((mime, tied)) = db.name_match(&name) {
@@ -98,10 +98,17 @@ fn detect_entry(
                 return Ok(mime);
             }
         }
-    } else if let Some(mime) = hics_fm_core::mime_by_name(&name) {
+    } else if let Some(mime) = hics_fm_backend_local::mime_by_name(&name) {
         return Ok(mime);
     }
-    let generic = || hics_fm_core::resolve_mime(cache, hics_fm_core::ObjectKind::File, &name, None);
+    let generic = || {
+        hics_fm_backend_local::resolve_mime(
+            cache,
+            hics_fm_backend_local::ObjectKind::File,
+            &name,
+            None,
+        )
+    };
     let Some(expected) = entry.local_identity else { return Ok(generic()) };
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(50);
     let child =
@@ -127,7 +134,7 @@ fn detect_entry(
     if std::time::Instant::now() >= deadline {
         return Ok(generic());
     }
-    let mut bytes = [0u8; hics_fm_core::SNIFF_LIMIT];
+    let mut bytes = [0u8; hics_fm_backend_local::SNIFF_LIMIT];
     let Ok(read) = file.read(&mut bytes) else { return Ok(generic()) };
     context.check()?;
     if std::time::Instant::now() >= deadline {
@@ -164,9 +171,9 @@ fn detect_entry(
         return Ok(generic());
     }
     context.check()?;
-    Ok(hics_fm_core::resolve_mime(
+    Ok(hics_fm_backend_local::resolve_mime(
         cache,
-        hics_fm_core::ObjectKind::File,
+        hics_fm_backend_local::ObjectKind::File,
         &name,
         Some(&bytes[..read]),
     ))
@@ -174,7 +181,7 @@ fn detect_entry(
 /// Must run inside the bounded collection worker, never during Qt row publication.
 /// Resolve the freedesktop generic icon through the same HICS theme as exact MIME types.
 fn themed_symbol(mime: &str, key: &str) -> &'static str {
-    if let Some(symbol) = hics_fm_core::MimeCache::shared().and_then(|cache| {
+    if let Some(symbol) = hics_fm_backend_local::MimeCache::shared().and_then(|cache| {
         hics_fm_core::symbol_for_mime_with_parents(mime, |parent| cache.parents(parent))
     }) {
         return symbol;
@@ -350,7 +357,7 @@ pub(crate) fn make_row(
             EntryKind::Symlink => "link",
             EntryKind::Special => "settings_input_component",
             _ => symbol.unwrap_or_else(|| {
-                hics_fm_core::MimeCache::shared()
+                hics_fm_backend_local::MimeCache::shared()
                     .and_then(|cache| {
                         hics_fm_core::symbol_for_mime_with_parents(&mime, |parent| {
                             cache.parents(parent)
@@ -574,7 +581,7 @@ mod mime_worker_tests {
         std::fs::write(&path, b"ssh-rsa fixture")?;
         let entry = snapshot(&path)?;
         let listed = detect_entry(&uri, &entry, &ctx, false)?;
-        assert_eq!(Some(listed), hics_fm_core::mime_by_name("document.pub"));
+        assert_eq!(Some(listed), hics_fm_backend_local::mime_by_name("document.pub"));
         assert_eq!(sniff_entry(&uri, &entry, &ctx)?, "text/x-ssh-public-key");
         Ok(())
     }
@@ -809,7 +816,7 @@ mod mime_worker_tests {
             "application/octet-stream",
             "stale regular-file observation cannot authorize FIFO content read"
         );
-        assert_ne!(hics_fm_core::mime_for_path(&path), "text/plain");
+        assert_ne!(hics_fm_backend_local::mime_for_path(&path), "text/plain");
         Ok(())
     }
 

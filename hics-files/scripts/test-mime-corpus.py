@@ -38,7 +38,7 @@ with args.archive.open("rb") as f:
             expected[name] = mime
 if len(expected) < 500:
     raise SystemExit("insufficient test data")
-subprocess.run(["cargo","build","--offline","--locked","-p","hics-fm-core","--example","mime_corpus"],check=True)
+subprocess.run(["cargo","build","--offline","--locked","-p","hics-fm-backend-local","--example","mime_corpus"],check=True)
 exe = Path(os.environ.get("CARGO_TARGET_DIR","target"))/"debug/examples/mime_corpus"
 actual = subprocess.check_output([exe], input=stream).decode().splitlines()
 errors = {name:[mime, found] for (name,mime),found in zip(expected.items(),actual,strict=True) if found.lower() != mime.lower()}
