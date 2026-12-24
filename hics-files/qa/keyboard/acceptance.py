@@ -649,11 +649,37 @@ def parse_registry(text: str):
         )
     }
     actions: list[dict] = []
-    for line in block.splitlines():
-        match = ACTION_LINE.search(line)
-        if not match or "function action(" in line:
+    for match in ACTION_LINE.finditer(block):
+        open_at = match.start()
+        if not block.startswith("action(", open_at):
             continue
-        keys_match = KEYS_ARG.search(line)
+        depth = 0
+        quote = None
+        escaped = False
+        close_at = None
+        for index in range(open_at, len(block)):
+            char = block[index]
+            if quote:
+                if escaped:
+                    escaped = False
+                elif char == "\\":
+                    escaped = True
+                elif char == quote:
+                    quote = None
+                continue
+            if char in ('"', "'"):
+                quote = char
+            elif char == "(":
+                depth += 1
+            elif char == ")":
+                depth -= 1
+                if depth == 0:
+                    close_at = index + 1
+                    break
+        if close_at is None:
+            continue
+        segment = block[open_at:close_at]
+        keys_match = KEYS_ARG.search(segment)
         keys: list[str] = []
         if keys_match:
             expression = keys_match.group(2).strip()
@@ -665,7 +691,7 @@ def parse_registry(text: str):
                 keys = window_vars.get(expression.split(".")[1], [])
             else:
                 keys = parse_string_list(expression)
-        actions.append({"code": match.group(1), "keys": keys, "line": line})
+        actions.append({"code": match.group(1), "keys": keys, "line": segment})
     return actions, window_vars, {"block": block}
 
 
