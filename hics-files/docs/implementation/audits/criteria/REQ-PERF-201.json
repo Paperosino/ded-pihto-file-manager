@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-PERF-201",
+  "spec": "| REQ-PERF-201 | Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE` | MUST | B1, B3 | бенч ≤120 мс (F-09) |",
+  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "criteria": [
+    {
+      "condition": "Передать несколько запросов private_data одному исполнителю с остановкой на ошибке",
+      "expected": "Передать несколько запросов private_data одному исполнителю с остановкой на ошибке",
+      "observed": "Проверены префикс, граница в 65 запросов и отказ от разных каталогов.",
+      "route": "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel → script:operation-inventory",
+      "check": "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
+      "probes": [
+        "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
+      "verdict": "FAIL",
+      "reason": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс.",
+      "observed": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "Фактические замеры",
+      "probes": [
+        "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
+        "script:operation-inventory"
+      ]
+    }
+  ]
+}

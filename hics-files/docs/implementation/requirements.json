@@ -3262,15 +3262,22 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "qa/listing/delivery.cpp",
-        "qa/listing/run.sh"
+        "qa/listing/run.sh",
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-010.json",
         "script:listing-delivery",
         "script:model-contracts",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "rust:hics-fm-backend-local:cancel_at_10_50_90",
+        "script:operation-inventory"
       ],
-      "remaining": "Не проверены все длительные операции и время отмены сортировки."
+      "remaining": "Нет измерения 50 мс для всех операций, включая сортировку."
     },
     {
       "id": "REQ-ASY-011",
@@ -17049,14 +17056,21 @@
         "crates/hics-fm-qt/src/copy_window.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
         "docs/implementation/COPY.md",
-        "docs/implementation/JOURNAL.md"
+        "docs/implementation/JOURNAL.md",
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "crates/hics-fm-cli/src/commands.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
         "script:slow-copy",
-        "gui:COPY"
+        "gui:COPY",
+        "rust:hics-fm-backend-local:private_window_stops_at_conflict_and_keeps_prefix",
+        "rust:hics-fm-cli:cli_batch_copy_preserves_conflict_and_reports_distinct_commits"
       ],
-      "remaining": "Нет вызова движка на пачку с бюджетом 120 мс. Не подтверждены все варианты FAT, NTFS и обрыва монтирования."
+      "remaining": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования."
     },
     {
       "id": "REQ-OPS-133",
@@ -17666,14 +17680,19 @@
         "scripts/view-perf.py",
         "qa/view-perf/probe.cpp",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
         "script:ci-reports",
-        "script:view-perf"
+        "script:view-perf",
+        "script:operation-inventory"
       ],
-      "remaining": "Нет полного соответствия бюджетов главы 19 и бенчмарков."
+      "remaining": "Нет полного соответствия бюджетов главы 19 и бенчмарков в CI."
     },
     {
       "id": "REQ-PERF-002",
@@ -17748,13 +17767,18 @@
         "scripts/view-perf.py",
         "qa/view-perf/probe.cpp",
         "scripts/view_perf_oracle.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
-        "script:view-perf"
+        "script:view-perf",
+        "script:operation-inventory"
       ],
-      "remaining": "Не подтверждено полное покрытие бюджетов §4 для релиза 1.0."
+      "remaining": "Полный набор бюджетов §4 для релиза не проверен."
     },
     {
       "id": "REQ-PERF-011",
@@ -17861,9 +17885,20 @@
       "source": "docs/spec/19-performance.md",
       "line": 382,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "crates/hics-fm-backend-local/src/copy.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-017.json",
+        "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
+        "script:operation-inventory"
+      ],
+      "remaining": "Не установлено отсутствие барьеров в остальных горячих путях, включая журнал."
     },
     {
       "id": "REQ-PERF-018",
@@ -17878,7 +17913,11 @@
         "scripts/test-view-memory.py",
         "docs/implementation/VIEW_BUDGETS.md",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
@@ -17886,18 +17925,28 @@
         "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
         "script:view-perf",
         "script:view-memory",
-        "qa/listing/projection.cpp"
+        "qa/listing/projection.cpp",
+        "script:operation-inventory"
       ],
-      "remaining": "Проверка одной оптимизации не подтверждает наличие сравнений у всех оптимизаций проекта."
+      "remaining": "Не проверено покрытие сравнениями остальных оптимизаций."
     },
     {
       "id": "REQ-PERF-171",
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1143,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-171.json",
+        "script:operation-inventory"
+      ],
+      "remaining": "Медиана 319,37 мс против 150,84 мс cp. Обе границы превышены на этом стенде."
     },
     {
       "id": "REQ-PERF-172",
@@ -17912,14 +17961,18 @@
         "docs/implementation/COPY.md",
         "qa/folder-state/layout.cpp",
         "qa/folder-state/layout.sh",
-        "docs/implementation/JOURNAL.md"
+        "docs/implementation/JOURNAL.md",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "scripts/copy_perf.py",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-172.json",
         "script:long-pause",
-        "gui:COPY"
+        "gui:COPY",
+        "script:copy-perf"
       ],
-      "remaining": "5000 файлов по 4096 байт через UI за 250 мс"
+      "remaining": "При бюджете 250 мс получено [118697, 155245, 117829] мс. Нет приёмки Release на референсном стенде."
     },
     {
       "id": "REQ-PERF-173",
@@ -18052,9 +18105,19 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 973,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-PERF-201.json",
+        "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
+        "script:operation-inventory"
+      ],
+      "remaining": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс."
     },
     {
       "id": "REQ-PERF-202",
@@ -26187,9 +26250,18 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1066,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qa/operation-contract/run.py",
+        "crates/hics-fm-testkit/src/main.rs",
+        "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+        "crates/hics-fm-backend-local/src/copy/admission.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-090.json",
+        "script:operation-inventory"
+      ],
+      "remaining": "Не построено полное взаимно однозначное сопоставление имён §4 и бенчмарков."
     },
     {
       "id": "REQ-TEST-091",

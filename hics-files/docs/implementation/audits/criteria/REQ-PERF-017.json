@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-PERF-017",
+  "spec": "| REQ-PERF-017 | `fsync` MUST быть вынесен из горячего пути (режим `normal`). | MUST |",
+  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "criteria": [
+    {
+      "condition": "Сравнить контрольную точку синхронизации данных normal и strict",
+      "expected": "Сравнить контрольную точку синхронизации данных normal и strict",
+      "observed": "При автоматическом измерении места наблюдалось 0 и 1 синхронизаций данных соответственно.",
+      "route": "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode → script:operation-inventory",
+      "check": "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
+      "probes": [
+        "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "`fsync` MUST быть вынесен из горячего пути (режим `normal`).",
+      "verdict": "NOT RUN",
+      "reason": "Не установлено отсутствие барьеров в остальных горячих путях, включая журнал."
+    }
+  ]
+}

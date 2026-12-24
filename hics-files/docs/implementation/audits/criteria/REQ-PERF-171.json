@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-PERF-171",
+  "spec": "| REQ-PERF-171 | 5000 × 4 КиБ local→local, batch: ≤120 мс (не хуже 1.5× `cp`) | MUST | F-01, F-09 | бенч в CI на референсном железе |",
+  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "criteria": [
+    {
+      "condition": "Проверить объём и байты локальной серии с контрольным cp",
+      "expected": "Проверить объём и байты локальной серии с контрольным cp",
+      "observed": "Три запуска Release с seed 87, по 20480000 байт каждый.",
+      "route": "script:operation-inventory",
+      "check": "script:operation-inventory",
+      "probes": [
+        "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "5000 × 4 КиБ local→local, batch: ≤120 мс (не хуже 1.5× `cp`)",
+      "verdict": "FAIL",
+      "reason": "Медиана 319,37 мс против 150,84 мс cp. Обе границы превышены на этом стенде.",
+      "observed": "Медиана 319,37 мс против 150,84 мс cp. Обе границы превышены на этом стенде.",
+      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
+      "check": "Фактические замеры",
+      "probes": [
+        "script:operation-inventory"
+      ]
+    }
+  ]
+}
