@@ -2903,6 +2903,10 @@
             <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ óńĉé áńđ ŕúń······</translation>
         </message>
         <message>
+            <source>This extension requires a different API version.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥíš éẋţéńšíóń ŕéqúíŕéš á đíƒƒéŕéńţ ÁṔÍ ṽéŕšíóń.················</translation>
+        </message>
+        <message>
             <source>Unavailable: %1</source>
             <extracomment>%1 identifies a rejected extension and the cause.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Úńáṽáíĺáƀĺé: %1·····</translation>

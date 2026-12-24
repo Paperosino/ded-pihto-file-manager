@@ -58,7 +58,8 @@
                 QCoreApplication::sendEvent(window,&key);
                 return;
             }
-            if(m_propertiesStage==5 && busy && window->activeFocusItem()!=find("extensionsClose")){
+            if(m_propertiesStage==5 && busy && find("extensionStatus")
+               && window->activeFocusItem()==find("extensionStatus")){
                 ++m_propertiesStage;return;
             }
             if(m_propertiesStage==6 && !busy && response=="timeout"){++m_propertiesStage;return;}

@@ -1157,6 +1157,22 @@ Dialog {
         contentItem: ColumnLayout {
             spacing: Theme.spaceM
             Label {
+                id: actionStatus
+                objectName: "extensionStatus"
+                activeFocusOnTab: metadata.extensionBusy
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+                padding: Theme.spaceS
+                background: Rectangle {
+                    color: Theme.surfaceContainerHigh
+                    radius: Theme.radiusSmall
+                    border.width: actionStatus.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.color: Theme.focusRingColor
+                }
+                onActiveFocusOnTabChanged: {
+                    if (!activeFocusOnTab && activeFocus && extensions.opened)
+                        extensionsClose.forceActiveFocus()
+                }
                 Layout.fillWidth: true
                 Layout.maximumHeight: extensions.availableHeight / 4
                 clip: true
@@ -1258,7 +1274,8 @@ Dialog {
                             font.pixelSize: Theme.fontNormal
                             color: Theme.mOnSurface
                             //: %1 identifies a rejected extension and the cause.
-                            text: qsTr("Unavailable: %1").arg(modelData)
+                            text: qsTr("Unavailable: %1").arg(modelData.endsWith(": unsupported api_version (expected 1.0)")
+                                ? qsTr("This extension requires a different API version.") : modelData)
                         }
                     }
                 }
@@ -1269,6 +1286,7 @@ Dialog {
             ToolbarButton {
                 id: extensionsClose
                 objectName: "extensionsClose"
+                KeyNavigation.tab: metadata.extensionBusy ? actionStatus : null
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.spaceL
                 anchors.verticalCenter: parent.verticalCenter

@@ -2876,6 +2876,10 @@
             <translation>Allow once and run</translation>
         </message>
         <message>
+            <source>This extension requires a different API version.</source>
+            <translation>This extension requires a different API version.</translation>
+        </message>
+        <message>
             <source>Unavailable: %1</source>
             <extracomment>%1 identifies a rejected extension and the cause.</extracomment>
             <translation>Unavailable: %1</translation>

@@ -2903,6 +2903,10 @@
             <translation>Разрешить один запуск</translation>
         </message>
         <message>
+            <source>This extension requires a different API version.</source>
+            <translation>Расширению требуется другая версия API.</translation>
+        </message>
+        <message>
             <source>Unavailable: %1</source>
             <extracomment>%1 identifies a rejected extension and the cause.</extracomment>
             <translation>Недоступно: %1</translation>
