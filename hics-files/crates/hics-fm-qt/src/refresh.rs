@@ -19,6 +19,18 @@ fn reconcile(
     {
         return Err(VfsError::InvalidInput("invalid old refresh snapshot".into()));
     }
+    // If every slot is already a validated same-name match, all old IDs
+    // are reserved. No physical rename candidate can win. This also covers
+    // the initial provisional -> complete transition in large folders.
+    if old.len() == incoming.len()
+        && old.iter().zip(&incoming).all(|(a, b)| a.name == b.name && compatible(a, b))
+    {
+        for (previous, entry) in old.iter().zip(&mut incoming) {
+            entry.id = previous.id;
+        }
+        return Ok((incoming, serial));
+    }
+    drop(old_ids);
     let mut seen = BTreeSet::new();
     let mut old_physical = BTreeMap::<_, Option<&DirEntry>>::new();
     let mut new_physical = BTreeMap::<_, usize>::new();
@@ -198,7 +210,34 @@ impl qobject::FolderModel {
                 tokio::task::spawn_blocking(move || {
                     context.check()?;
                     hics_fm_vfs::view_cache::publish(ticket, &uri, &format!("{sort:?}"), &incoming);
+                    let previous_serial = entry_serial;
                     let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
+                    context.check()?;
+                    // Prepare only strong rename receipts on the worker. Never
+                    // allocate another full-directory index in the Qt callback.
+                    let mut renames = Vec::new();
+                    if old.len() != entries.len()
+                        || old.iter().zip(&entries).any(|(a, b)| a.id != b.id || a.name != b.name)
+                    {
+                        let previous: BTreeMap<_, _> = old.iter().map(|e| (e.id, e)).collect();
+                        for entry in &entries {
+                            context.check()?;
+                            let Some(from) = previous.get(&entry.id) else { continue };
+                            if from.name == entry.name {
+                                continue;
+                            }
+                            let Some(identity) = strong_identity(from)
+                                .filter(|id| Some(*id) == strong_identity(entry))
+                            else {
+                                continue;
+                            };
+                            if let (Ok(a), Ok(b)) =
+                                (from.resolve_uri(&uri), entry.resolve_uri(&uri))
+                            {
+                                renames.push((a, b, identity));
+                            }
+                        }
+                    }
                     let visible: Vec<_> = entries
                         .iter()
                         .enumerate()
@@ -222,6 +261,7 @@ impl qobject::FolderModel {
                         .enumerate()
                         .filter(|(_, i)| !old_ids.contains(&entries[**i].id))
                         .map(|(row, &i)| {
+                            context.check()?;
                             Ok(qobject::RowInsertion {
                                 row: i32::try_from(row)
                                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
@@ -230,16 +270,19 @@ impl qobject::FolderModel {
                             })
                         })
                         .collect::<Result<Vec<_>, VfsError>>()?;
-                    let old_by_id: BTreeMap<_, _> =
-                        old.iter().map(|entry| (entry.id, entry)).collect();
+                    drop(old_ids);
+                    drop(old);
+                    // reconcile rejects IDs above the old serial and allocates
+                    // every new ID strictly above it, including hidden rows.
                     // Every surviving payload is rebuilt from worker observations. MIME can
                     // change even if name/size/mtime were deliberately restored; the
                     // native shim suppresses dataChanged for identical UiRow fields.
                     let updates = visible
                         .iter()
                         .enumerate()
-                        .filter(|(_, i)| old_by_id.contains_key(&entries[**i].id))
+                        .filter(|(_, i)| entries[**i].id.0 <= previous_serial)
                         .map(|(row, &i)| {
+                            context.check()?;
                             Ok(qobject::RowInsertion {
                                 row: i32::try_from(row)
                                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
@@ -265,6 +308,7 @@ impl qobject::FolderModel {
                         updates,
                         by_id,
                         order,
+                        renames,
                         entry_serial,
                     ))
                 })
@@ -296,6 +340,7 @@ impl qobject::FolderModel {
                         updates,
                         by_id,
                         order,
+                        renames,
                         entry_serial,
                     )) => {
                         model.as_mut().refresh_about_to_apply();
@@ -328,36 +373,14 @@ impl qobject::FolderModel {
                         // The worker's reconciler preserves an EntryId across a rename only
                         // for a unique strong physical identity. Carry its frozen URI receipt,
                         // never adopt a replacement merely because its name/row matches.
-                        if let Some(parent) = model.rust().uri.as_ref() {
-                            let old: BTreeMap<_, _> = model
-                                .rust()
-                                .entries
-                                .iter()
-                                .map(|entry| (entry.id, entry))
-                                .collect();
+                        if !renames.is_empty() {
                             let mut selection = model
                                 .rust()
                                 .selection_context
                                 .lock()
                                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-                            for entry in entries.iter() {
-                                let Some(previous) = old.get(&entry.id) else { continue };
-                                if previous.name == entry.name {
-                                    continue;
-                                }
-                                if let Some(identity) = strong_identity(previous)
-                                    .filter(|identity| Some(*identity) == strong_identity(entry))
-                                {
-                                    if let (Ok(from), Ok(to)) =
-                                        (previous.resolve_uri(parent), entry.resolve_uri(parent))
-                                    {
-                                        selection.rename_receipt(
-                                            from.as_str(),
-                                            to.as_str(),
-                                            &identity,
-                                        );
-                                    }
-                                }
+                            for (from, to, identity) in renames {
+                                selection.rename_receipt(from.as_str(), to.as_str(), &identity);
                             }
                         }
                         model.as_mut().rust_mut().entries = entries;

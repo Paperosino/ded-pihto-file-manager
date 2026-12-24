@@ -676,25 +676,27 @@ impl qobject::FolderModel {
         }
     }
     pub(crate) fn observe_selection_parent(mut self: Pin<&mut Self>) {
-        let receipts: Vec<_> = self
-            .rust()
-            .entries
-            .iter()
-            .filter_map(|entry| {
-                Some((
-                    entry.resolve_uri(self.rust().uri.as_ref()?).ok()?.to_string(),
-                    entry.local_identity?,
-                ))
-            })
-            .collect();
-        let complete = receipts.len() == self.rust().entries.len();
         let observation = self.as_mut().rust_mut().selection_observation.take();
         if let Some(observation) = observation {
-            self.rust()
-                .selection_context
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .finish_observation(&observation, &receipts, complete);
+            let state = self.rust();
+            // An incomplete observation has no removal authority. Check this
+            // before allocating even a single URI for provisional rows.
+            if let Some(parent) = state.uri.as_ref() {
+                if state.entries.iter().all(|e| e.local_identity.is_some()) {
+                    let receipts: Option<Vec<_>> = state
+                        .entries
+                        .iter()
+                        .map(|e| Some((e.resolve_uri(parent).ok()?.to_string(), e.local_identity?)))
+                        .collect();
+                    if let Some(receipts) = receipts {
+                        state
+                            .selection_context
+                            .lock()
+                            .unwrap_or_else(std::sync::PoisonError::into_inner)
+                            .finish_observation(&observation, &receipts, true);
+                    }
+                }
+            }
         }
         self.as_mut().sync_selection_context();
     }

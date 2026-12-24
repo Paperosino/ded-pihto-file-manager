@@ -16,11 +16,11 @@ static void check(bool valid, const char *reason) {
         std::_Exit(42);
     }
 }
-static qint64 rss() {
+static qint64 rss(const char *field = "VmRSS:") {
     QFile f("/proc/self/status");
     check(f.open(QIODevice::ReadOnly), "RSS unavailable");
     for (auto line : f.readAll().split('\n'))
-        if (line.startsWith("VmRSS:")) return line.simplified().split(' ').at(1).toLongLong();
+        if (line.startsWith(field)) return line.simplified().split(' ').at(1).toLongLong();
     return -1;
 }
 
@@ -29,8 +29,9 @@ static void probe() {
     QObject::connect(timer, &QTimer::timeout, timer, [timer] {
         static QElapsedTimer clock;
         static int stage = 0, delivered = 0, batches = 0;
-        static qint64 baseline = 0, frame = 0;
+        static qint64 baseline = 0, frame = 0, deliveredPeak = 0;
         static QString selected;
+        static quint64 originalId=0;
         static bool moved=false, priority=false;
         static QVector<qint64> intervals;
         static qint64 previous=0;
@@ -98,6 +99,7 @@ static void probe() {
                     ++batches;
                 });
                 baseline=rss();
+                check(baseline>0,"invalid initial RSS");
                 clock.start();
                 stage=1;
                 bool ok=false;
@@ -108,10 +110,34 @@ static void probe() {
             if(stage==1) {
                 check(delivered==n && m->rowCount()==n,"row count");
                 check(m->property("sortField").toInt()==qEnvironmentVariableIntValue("FIELD"),"wrong sort");
+                deliveredPeak=rss("VmHWM:");
                 selected=role(24,"entryUri").toString();
                 check(!selected.isEmpty(),"missing URI");
                 check(QMetaObject::invokeMethod(m,"selectRow",Q_ARG(int,24),Q_ARG(int,0)),"select");
                 stage=2;
+                return;
+            }
+            if(stage==5 || stage==6) {
+                if(m->property("refreshing").toBool() || m->rowCount()!=n) return;
+                const auto path=qEnvironmentVariable("HOME")+"/items/zz-renamed.txt";
+                if(QUrl(role(n-1,"entryUri").toString()).toLocalFile()!=path) return;
+                const auto current=role(n-1,"entryId").toULongLong();
+                if(stage==5) {
+                    check(current==originalId && role(n-1,"isSelected").toBool(),"lost selected rename");
+                    // Retain the old inode outside the watched directory so reuse is impossible.
+                    check(QFile::rename(path,qEnvironmentVariable("HOME")+"/held"),"hold source");
+                    QFile replacement(path);
+                    check(replacement.open(QIODevice::WriteOnly|QIODevice::NewOnly)
+                          && replacement.write("replacement")==11,"create replacement");
+                    replacement.close();
+                    stage=6;
+                    check(QMetaObject::invokeMethod(m,"refresh"),"refresh replacement");
+                    return;
+                }
+                if(role(n-1,"sizeBytes").toString()!="11") return;
+                check(current && current!=originalId && !role(n-1,"isSelected").toBool(),"replacement inherited selection");
+                puts("PASS selected rename and same-path replacement");
+                stage=4;
                 return;
             }
             if(stage==3) return;
@@ -145,8 +171,20 @@ static void probe() {
                     check(role(i-1,"size").toLongLong()<=number%11,"wrong size order");
             }
             check(w->grabWindow().save(qEnvironmentVariable("FRAME")),"frame");
+            const auto peak=rss("VmHWM:");
+            check(deliveredPeak>0 && peak>=deliveredPeak && rss()>0,"invalid memory trace");
+            printf("MEASURE memory rows=%d baseline_kib=%lld delivery_hwm_kib=%lld final_hwm_kib=%lld\n",
+                   n,static_cast<long long>(baseline),static_cast<long long>(deliveredPeak),static_cast<long long>(peak));
             printf("PASS metadata window rows=%d batches=%d lazy=%d frame_ns=%lld rss_delta_kib=%lld\n",
                    n,batches,int(lazy),static_cast<long long>(frame),static_cast<long long>(rss()-baseline));
+            if(n==10000 && lazy) {
+                originalId=role(24,"entryId").toULongLong();
+                check(originalId && QFile::rename(QUrl(selected).toLocalFile(),
+                    qEnvironmentVariable("HOME")+"/items/zz-renamed.txt"),"rename selected");
+                stage=5;
+                check(QMetaObject::invokeMethod(m,"refresh"),"refresh rename");
+                return;
+            }
             if(n==100000) {
                 stage=3;
                 w->update();
