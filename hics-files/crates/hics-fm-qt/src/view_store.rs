@@ -525,6 +525,8 @@ struct Session {
     primary: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     tabs: Option<(usize, Vec<String>)>,
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    tab_views: serde_json::Value,
     split: String,
     use_modes: bool,
     trees: std::collections::BTreeMap<String, Vec<String>>,
@@ -545,6 +547,7 @@ impl Session {
         self.picker_folders.truncate(PICKER_LIMIT);
         self.window = self.window.filter(|geometry| geometry.valid());
         self.tabs = self.tabs.take().and_then(valid_tabs);
+        self.tab_views = validated_views(&self.tabs, self.tab_views.take());
         self.primary = canonical_folder_key(&self.primary).unwrap_or_default();
         self.split = canonical_folder_key(&self.split).unwrap_or_default();
         self.trees.retain(|root, nodes| {
@@ -625,20 +628,39 @@ fn valid_tabs((active, mut paths): (usize, Vec<String>)) -> Option<(usize, Vec<S
     Some((active, paths))
 }
 
+mod tab_views;
+use tab_views::validated_views;
+
 pub(crate) fn tabs_json() -> String {
     let state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    serde_json::to_string(&state.session.tabs).unwrap_or_default()
+    let session = &state.session;
+    serde_json::to_string(
+        &session.tabs.as_ref().map(|(index, paths)| (index, paths, &session.tab_views)),
+    )
+    .unwrap_or_default()
 }
 
 pub(crate) fn remember_tabs(text: &str) {
     if text.len() > 256 * 1024 {
         return;
     }
-    let Ok((active, paths)) = serde_json::from_str::<(usize, Vec<String>)>(text) else { return };
-    let tabs = valid_tabs((active, paths));
+    let Ok((active, paths, views)) =
+        serde_json::from_str::<(usize, Vec<String>, serde_json::Value)>(text)
+    else {
+        return;
+    };
+    let tabs = if paths.len() == 1 && active == 0 && canonical_folder_key(&paths[0]).is_some() {
+        None
+    } else if let Some(set) = valid_tabs((active, paths)) {
+        Some(set)
+    } else {
+        return;
+    };
+    let views = validated_views(&tabs, views);
     let mut state = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if state.session.tabs != tabs {
+    if state.session.tabs != tabs || state.session.tab_views != views {
         state.session.tabs = tabs;
+        state.session.tab_views = views;
         request_save();
     }
 }

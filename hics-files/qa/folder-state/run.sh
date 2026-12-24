@@ -10,7 +10,7 @@ for fixture in columns tabs filters; do
     mkdir -p "$profile"/{home/A,home/B,run,config}
     touch "$profile"/home/{A,B}/name.txt
     if [[ "$fixture" == filters ]]; then touch "$profile"/home/{A,B}/other.TXT; fi
-    g++ -shared -fPIC -o "$profile/probe.so" "qa/folder-state/$fixture.cpp" $(pkg-config --cflags --libs Qt6Quick)
+    g++ -shared -fPIC -o "$profile/probe.so" "qa/folder-state/$fixture.cpp" $(pkg-config --cflags --libs Qt6Quick Qt6Test)
     (
         cd "$profile/home"
         for phase in initial restored; do
@@ -21,7 +21,18 @@ for fixture in columns tabs filters; do
                 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LD_PRELOAD="$profile/probe.so" \
                 "${extra[@]}" "$binary" | tee "$profile/$phase.log"
             test -s "$profile/config/hics-fm/views.json"
+            if [[ "$fixture" == tabs && "$phase" == initial ]]; then
+                python3 - "$profile/config/hics-fm/views.json" <<'PYTHON'
+import json, sys
+from pathlib import Path
+session = json.loads(Path(sys.argv[1]).read_bytes())["paneSession"]
+views = session["tab_views"]
+if session["tabs"][0] != 3 or views[1] != ["icons", 4] or views[3] != ["list", 1]:
+    raise SystemExit(f"Wrong tab settings before restart: {views!r}")
+PYTHON
+            fi
             grep -Fxq "PASS folder-state $fixture $phase" "$profile/$phase.log"
         done
     )
 done
+python3 -B qa/folder-state/checkpoint.py "$binary" "$base/checkpoint"

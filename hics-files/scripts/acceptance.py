@@ -75,6 +75,7 @@ def audit_script(stage,text):
         exact_lines(text,["PASS Rust interface contracts","PASS structured startup error"])
     elif stage=="script:uri-replay":
         require(re.search(r"^PASS F-07 [1-9][0-9]* names$",text,re.M),"missing URI replay")
+        exact_lines(text,["PASS tab profile compatibility"])
     elif stage=="script:isolated-contracts":
         exact_lines(text,["PASS watch interleavings","PASS archive memory effects"])
     elif stage=="script:artifact-privacy":
@@ -509,7 +510,7 @@ def audit_script(stage,text):
         exact_lines(text,["PASS independent tab selection navigation duplicate and layout"])
     elif stage=="script:folder-state":
         exact_lines(text,[f"PASS folder-state {fixture} {phase}" for fixture in ("columns","tabs","filters")
-                          for phase in ("initial","restored")])
+                          for phase in ("initial","restored")]+["PASS folder-state checkpoint restored"])
     elif stage=="script:direction":
         exact_lines(text,["PASS mirrored headers, cells, controls and both progress tracks "+loc
                           for loc in ("ru","en")]+["PASS fresh VIEWS COPY"])

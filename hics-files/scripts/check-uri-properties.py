@@ -40,3 +40,11 @@ if __name__ == "__main__":
     subprocess.run(["cargo", "build", "--locked", "--offline", "--manifest-path",
                     "fuzz/Cargo.toml", "--target-dir", str(target)], cwd=ROOT, check=True)
     replay([target / "debug/hics-uri-properties"], seeds(CORPUS))
+    profile = ["cargo", "test", "--locked", "--offline", "--manifest-path",
+               "fuzz/Cargo.toml", "--target-dir", str(target), "--test", "tab_profile"]
+    subprocess.run([*profile, "--no-run"], cwd=ROOT, check=True)
+    results = subprocess.run(profile, cwd=ROOT, timeout=60, check=True,
+                             text=True, stdout=subprocess.PIPE)
+    if "test old_profile_and_duplicate_slots ... ok" not in results.stdout.splitlines():
+        raise RuntimeError(f"missing tab compatibility result: {results.stdout}")
+    print("PASS tab profile compatibility")

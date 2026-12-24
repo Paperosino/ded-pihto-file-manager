@@ -200,3 +200,39 @@ fn metadata_group_criteria_round_trip() -> io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn legacy_tab_profile_round_trip_preserves_duplicate_slots() -> io::Result<()> {
+    use serde_json::json;
+    let tmp = tempfile::tempdir()?;
+    let path = tmp.path().join("views.json");
+    let tabs = json!([1, ["file:///a", "file:///a"]]);
+    let read = || read_store_at(Some(path.clone()), Default::default()).map(|store| store.session);
+    fs::write(&path, json!({"version":1,"paneSession":{"tabs":tabs}}).to_string())?;
+    let mut legacy = read()?;
+    assert_eq!(legacy.tabs, Some((1, vec!["file:///a".into(), "file:///a".into()])));
+    assert!(legacy.tab_views.is_null(), "legacy profile acquired extra settings");
+    legacy.tab_views = json!([["icons", 4], ["list", 1]]);
+    write_at(&path, &[], &ViewState::default(), &[], Some(&legacy))?;
+    assert_eq!(read()?, legacy);
+    for broken in [
+        json!(false),
+        json!([null]),
+        json!([null, null, null]),
+        json!([null, ["invalid", 0]]),
+        json!([null, ["icons", 5]]),
+        json!([["list", -1], null]),
+        json!([["tree", 1, 2], null]),
+        json!([["columns", "1"], null]),
+        json!([{}, null]),
+    ] {
+        fs::write(
+            &path,
+            json!({"version":1,"paneSession":{"tabs":tabs,"tab_views":broken}}).to_string(),
+        )?;
+        let restored = read()?;
+        assert_eq!(restored.tabs, legacy.tabs);
+        assert!(restored.tab_views.is_null(), "accepted invalid settings {broken}");
+    }
+    Ok(())
+}

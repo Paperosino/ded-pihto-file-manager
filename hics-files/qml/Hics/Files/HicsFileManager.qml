@@ -24,10 +24,31 @@ ApplicationWindow {
     property var tabLocations: []
     property int activeTab: 0
     property bool tabSessionReady: false
+    property var startupTabView: null
     function persistTabs() {
         if (!tabSessionReady || previewReturnTab >= 0 || primaryFolder.busy
             || primaryFolder.error.length || !primaryFolder.location.length) return
-        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations]))
+        // restoreDirectory publishes its location asynchronously. Consume once,
+        // after folder defaults, before the first successful session write.
+        const initial = startupTabView
+        startupTabView = null
+        if (initial && activeTab === initial.index
+            && primaryFolder.canonicalLocation(primaryFolder.location) === initial.uri) {
+            view.appliedLocation = primaryFolder.location
+            view.mode = initial.mode
+            view.zoomLevel = initial.zoom
+        }
+        const views = tabLocations.map((_, i) => {
+            if (i === activeTab) return [view.mode, view.zoomLevel]
+            const layout = jumpLists[i]?.layout
+            return layout ? [layout.mode, layout.zoom] : null
+        })
+        primaryFolder.rememberTabs(JSON.stringify([activeTab, tabLocations, views]))
+    }
+    Connections {
+        target: view
+        function onModeChanged() { Qt.callLater(window.persistTabs) }
+        function onZoomLevelChanged() { Qt.callLater(window.persistTabs) }
     }
     onTabLocationsChanged: Qt.callLater(persistTabs)
     onActiveTabChanged: Qt.callLater(persistTabs)
@@ -113,16 +134,18 @@ ApplicationWindow {
         activeTab = index
         tabLocations = locations
         if (previous !== next) {
-            view.returnHistory = layout ? layout.history.slice() : []
+            view.returnHistory = layout?.history ? layout.history.slice() : []
             view.pendingReturn = null
             view.representationCursorUri = ""
             if (layout) {
                 view.appliedLocation = primaryFolder.location
                 view.mode = layout.mode
                 view.zoomLevel = layout.zoom
-                view.columnWidths = layout.widths.slice()
-                view.detailMask = layout.details
-                view.propertyId = layout.propertyId || ""
+                if (layout.widths) {
+                    view.columnWidths = layout.widths.slice()
+                    view.detailMask = layout.details
+                    view.propertyId = layout.propertyId || ""
+                } else view.reloadColumnWidths()
                 const saved = view.returnHistory.find(item => item.key === primaryFolder.canonicalLocation(primaryFolder.location))
                 if (saved) view.pendingReturn = {receipt: saved, input: view.externalInputRevision}
             } else {
@@ -1291,8 +1314,14 @@ ApplicationWindow {
         if (saved) {
             tabLocations = saved[1]
             activeTab = saved[0]
+            if (saved[2]) saved[2].forEach((item, index) => {
+                if (item) trail(index).layout = {mode: item[0], zoom: item[1]}
+            })
         }
         primaryFolder.startInitialListing()
+        const initial = saved && jumpLists[activeTab]?.layout
+        if (initial) startupTabView = {index: activeTab, uri: saved[1][activeTab],
+                                       mode: initial.mode, zoom: initial.zoom}
         secondaryLocation = primaryFolder.splitFolder()
         if (secondaryLocation.length) {
             restoringSplit = true
@@ -2657,6 +2686,16 @@ ApplicationWindow {
             visible: window.tabLocations.length > 1
             Layout.fillWidth: true
             currentIndex: window.activeTab
+            // Repeater may replace the checked button while currentIndex is
+            // unchanged. Reconcile only once the final delegates are installed.
+            function syncCheckedTab() {
+                if (count !== window.tabLocations.length || !visible) return
+                const selected = itemAt(window.activeTab)
+                if (selected && !selected.checked) selected.checked = true
+            }
+            onCountChanged: Qt.callLater(syncCheckedTab)
+            onVisibleChanged: Qt.callLater(syncCheckedTab)
+            onCurrentIndexChanged: Qt.callLater(syncCheckedTab)
             // Rebuilding a Repeater temporarily selects index zero. Only user input
             // may navigate. Never feed an intermediate layout index back into the model.
             Keys.onLeftPressed: if (mirrored) window.nextTab(); else window.previousTab()
