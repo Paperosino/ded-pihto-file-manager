@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-INT-167",
+  "spec": "| REQ-INT-167 | Модель внешних плагинов MUST следовать прецеденту `hics-2`: изолированный worker-процесс, декларативное описание UI, явные `permissions`, протокол «одно сообщение — одна строка». | SHOULD |",
+  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "criteria": [
+    {
+      "condition": "Декларативное описание команды, явные права и одна строка ответа CLI",
+      "expected": "Декларативное описание команды, явные права и одна строка ответа CLI",
+      "observed": "Для каждого разрешённого помощника проверена одна строка JSON и точное значение.",
+      "route": "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action → script:action-permissions",
+      "check": "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+        "script:action-permissions"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Модель внешних плагинов MUST следовать прецеденту `hics-2`: изолированный worker-процесс, декларативное описание UI, явные `permissions`, протокол «одно сообщение — одна строка».",
+      "verdict": "NOT RUN",
+      "reason": "Нет двустороннего протокола с изолированным внешним исполнителем."
+    }
+  ]
+}

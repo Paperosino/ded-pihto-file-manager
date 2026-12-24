@@ -1,0 +1,123 @@
+{
+  "id": "REQ-SEC-104",
+  "schema": 2,
+  "sources": "beb8a08fb31a217c479a87fd9948798ebc667d0f0b02ffa185247f379b314e33",
+  "requirement": "0033533574c66b1bd32cabd82a229b7d9f3fcb2aefb1fc4b9cdc20a09f49a6c2",
+  "matrix": "c32dbff5ba08c5273aee056f329820a70d54dd1b6a233df014bf985f050db699",
+  "spec": "a83363f25bba6b664eae77d011331e65962675a1e0c693d78fd9ec7998ba16f0",
+  "status": "PASS",
+  "mode": "development",
+  "base": "f908d48193caca86435ad2351b64de62e99c5045",
+  "binary": "7f2391c5e56e10eed49842137ad258bb9d944556a334cc5a24cc408303fdd8f5",
+  "cli": "006f5d3b855afa89f785daf96dac551f911ab307d7dc283caa00d98711df0911",
+  "environment": "055ba89f238cdab7b10434fb896762fd21f90c80933c69b1300580ba9332b6f6",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "33ddb9bc2f22445f66120bded37210807be0d296a0166e966225c88e5d8fd6b1"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ebdd7fdeab711e02ff28022697df356f7d33aea479dd1b4907c9fc7822b90580"
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a72b83593651281a5ad922d1b674f8e5634632eeb533a3be7d703d1459fe4946"
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "09d2d6b2382a1790585b3b4e4827c306d78c410a13dc61a6a737b0e5e796077f"
+    },
+    "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "205b7c6dcbaeac5e3d019e3bd40bc835dcb5356a39780d3b3d4d51f492ae133f"
+    },
+    "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "168b3639e2a2f480c21b5bd4c777667f7b17ca3c863273ff12ad77c002eb82ab"
+    },
+    "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e39a37874aefeb1a7dda30c634a71d79ec215862d219124677bfa5b1ef484644"
+    },
+    "script:action-permissions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1cbd7f0fbfc6ff28e771024c154eb935f4999f9a458263941e2489144d324cbc"
+    },
+    "script:actions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8292663362d3928ce97f2ebf00f9c33fcbec933c2b71335b656528bf55f2ad98"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945"
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3"
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "31113da924e130e2a29a9f30a87f3e277a27cc33c2cdab72bb32592b90942833"
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3"
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "25d5153bd8afdd7e1ba2f71ac7e3028feb363287f1006eddf2a154e451c25c9b"
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9d9417fa6d1ba7c82c877ff1400088ab7ba4a61055dda3adfaeceb8940d29d6c"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d87957028acfe915024ecc4c18c70f6ec1521083f3dc7f4c223e868bc8628d98"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "92b7bdfb2167b0ad79adf0d18221ba926a98b1f74d71a1c8da7a0f07f592543d"
+    }
+  },
+  "frames": {
+    "EXTENSIONS": {
+      "path": "EXTENSIONS/frames/2172243-12.png",
+      "png": "e5c638a5fb9cf2d52bd812ca690ccb3fac56fe3ec2afe9ac50ddc88c71641139",
+      "observation": "После таймаута фиолетовая рамка охватывает строку результата. Обе карточки показывают разные права. Русская причина несовместимости и кнопка закрытия помещаются в диалоге."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2172302-6.png",
+      "png": "47689a65d04b1fe7f173cacfcdcd7827464de51e0d050a3b5b08fcac7f778369",
+      "observation": "В сетке выделен file2.txt, рамка не пересекает соседние элементы. Счётчик 1 из 3 и объём 11 Б согласованы. Слева начало длинного пути и нижняя строка прокручиваемой панели частично за пределами области просмотра."
+    }
+  }
+}

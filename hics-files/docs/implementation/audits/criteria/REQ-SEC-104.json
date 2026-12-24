@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-104",
+  "spec": "| REQ-SEC-104 | Плагины MUST NOT иметь возможности запускать процессы вне объявленных разрешений (`spawn:<program>`). | SHOULD |",
+  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "criteria": [
+    {
+      "condition": "Только объявленная команда и её собственные права",
+      "expected": "Только объявленная команда и её собственные права",
+      "observed": "Два действия одного расширения получают разные наборы. Чужой, объединённый и повторяющийся наборы отклонены.",
+      "route": "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+      "check": "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Без разрешения процесс не стартует",
+      "expected": "Без разрешения процесс не стартует",
+      "observed": "Три разрешённых вызова и 23 отказа, сверено каждое execve и отсутствие execveat. Состояние выделенного файла неизменно.",
+      "route": "script:action-permissions → rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required",
+      "check": "script:action-permissions",
+      "probes": [
+        "script:action-permissions",
+        "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Произвольные программы и интерпретаторы запрещены",
+      "expected": "Произвольные программы и интерпретаторы запрещены",
+      "observed": "Проверены неизвестная команда, абсолютный путь и недопустимые поля.",
+      "route": "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable → script:action-permissions",
+      "check": "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+        "script:action-permissions"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Пользовательский путь через свойства и ограничение времени",
+      "expected": "Пользовательский путь через свойства и ограничение времени",
+      "observed": "Диалог расширений, вызов и восстановление после таймаута.",
+      "route": "gui:EXTENSIONS → script:actions",
+      "check": "gui:EXTENSIONS",
+      "probes": [
+        "gui:EXTENSIONS",
+        "script:actions"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

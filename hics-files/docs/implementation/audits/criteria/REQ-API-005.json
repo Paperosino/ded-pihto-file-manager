@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "REQ-API-005",
+  "spec": "| REQ-API-005 | Внешние плагины MUST быть отдельными cdylib с явным манифестом (`plugin.toml`), подписанными/проверяемыми по политике. | SHOULD |",
+  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "criteria": [
+    {
+      "condition": "Валидация ABI и разрешений манифеста",
+      "expected": "Валидация ABI и разрешений манифеста",
+      "observed": "Недопустимый исполняемый файл или право исключает команду.",
+      "route": "script:action-permissions → rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic",
+      "check": "script:action-permissions",
+      "probes": [
+        "script:action-permissions",
+        "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Внешние плагины MUST быть отдельными cdylib с явным манифестом (`plugin.toml`), подписанными/проверяемыми по политике.",
+      "verdict": "NOT RUN",
+      "reason": "Нет поставки внешних cdylib и проверки подписи."
+    }
+  ]
+}

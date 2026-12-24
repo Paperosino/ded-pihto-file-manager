@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-API-030",
+  "spec": "| REQ-API-030 | Действие MUST NOT выполнять файловые операции напрямую; оно MUST возвращать `Operation`, чтобы получить прогресс, отмену и undo. | MUST |",
+  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "criteria": [
+    {
+      "condition": "Декларативная команда не получает возможности записи",
+      "expected": "Декларативная команда не получает возможности записи",
+      "observed": "Проверены отказ write:path и идентичность выбранного объекта.",
+      "route": "script:action-permissions",
+      "check": "script:action-permissions",
+      "probes": [
+        "script:action-permissions"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Действие MUST NOT выполнять файловые операции напрямую; оно MUST возвращать `Operation`, чтобы получить прогресс, отмену и undo.",
+      "verdict": "NOT RUN",
+      "reason": "Отсутствует результат Operation для файловых изменений."
+    }
+  ]
+}

@@ -849,9 +849,19 @@
       "source": "docs/spec/04-architecture.md",
       "line": 330,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-005.json",
+        "script:action-permissions",
+        "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
+      ],
+      "remaining": "Нет поставки внешних cdylib и проверки подписи."
     },
     {
       "id": "REQ-API-010",
@@ -1033,9 +1043,18 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 186,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-030.json",
+        "script:action-permissions"
+      ],
+      "remaining": "Отсутствует результат Operation для файловых изменений."
     },
     {
       "id": "REQ-API-031",
@@ -3968,12 +3987,18 @@
         "ci/check_artifacts.py",
         "qa/privacy/run.py",
         "scripts/artifact_privacy.py",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-009.json",
         "script:privacy",
-        "script:artifact-privacy"
+        "script:artifact-privacy",
+        "rust:hics-fm-api:actions::tests::rejected_manifest_does_not_log_directory_name",
+        "script:action-permissions"
       ],
       "remaining": "Не подтверждены отсутствие всех абсолютных путей разработчика и полнота проверки истории."
     },
@@ -9523,9 +9548,19 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 205,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-167.json",
+        "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+        "script:action-permissions"
+      ],
+      "remaining": "Нет двустороннего протокола с изолированным внешним исполнителем."
     },
     {
       "id": "REQ-INT-168",
@@ -20893,11 +20928,16 @@
         "qml/Hics/Files/ExtractionPanel.qml",
         "crates/hics-fm-qt/src/model/extraction.rs",
         "qa/archive-extract/legacy.sh",
-        "qa/archive-extract/probe.cpp"
+        "qa/archive-extract/probe.cpp",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-082.json",
-        "script:archive-legacy"
+        "script:archive-legacy",
+        "rust:hics-fm-api:actions::tests::manifest_input_has_wiping_owner"
       ],
       "remaining": "Нет гарантии стирания каждой копии строки в Qt и библиотеках."
     },
@@ -21044,9 +21084,23 @@
       "source": "docs/spec/20-security.md",
       "line": 181,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-104.json",
+        "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+        "script:action-permissions",
+        "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required",
+        "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
+        "gui:EXTENSIONS",
+        "script:actions",
+        "docs/implementation/acceptance/REQ-SEC-104.json"
+      ]
     },
     {
       "id": "REQ-SEC-120",
@@ -26647,12 +26701,17 @@
         "scripts/archive_boundary.py",
         "crates/hics-fm-backend-archive/src/memory_contract.rs",
         "scripts/isolated_contracts.py",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-110.json",
         "script:archive-boundary",
-        "script:isolated-contracts"
+        "script:isolated-contracts",
+        "script:action-permissions"
       ],
       "remaining": "Не все двадцать групп SEC включены в релизный гейт, SEC-05 покрыт частично."
     },
@@ -26676,7 +26735,11 @@
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-archive/src/memory_contract.rs",
         "scripts/isolated_contracts.py",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-111.json",
@@ -26686,7 +26749,8 @@
         "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
         "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
         "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "script:isolated-contracts"
+        "script:isolated-contracts",
+        "script:action-permissions"
       ],
       "remaining": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
     },
@@ -26743,7 +26807,11 @@
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-archive/src/memory_contract.rs",
         "scripts/isolated_contracts.py",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
@@ -26751,7 +26819,8 @@
         "script:privacy",
         "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
         "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "script:isolated-contracts"
+        "script:isolated-contracts",
+        "script:action-permissions"
       ],
       "remaining": "Нет полной проверки распределения остальных SEC по привилегированным стендам."
     },
@@ -26958,7 +27027,11 @@
         "qa/privacy/viewer.py",
         "crates/hics-fm-qt/cpp/smoke_preferences.inc",
         "scripts/artifact_privacy.py",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-api/src/actions/tests.rs",
+        "qa/actions/permissions.py",
+        "docs/implementation/ACTIONS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
@@ -26967,7 +27040,9 @@
         "script:ci-reports",
         "script:crash-viewer",
         "gui:CRASH_REPORTS",
-        "script:artifact-privacy"
+        "script:artifact-privacy",
+        "script:action-permissions",
+        "rust:hics-fm-api:actions::tests::rejected_manifest_does_not_log_directory_name"
       ],
       "remaining": "Проверить остальные артефакты, журналы и пиксели."
     },

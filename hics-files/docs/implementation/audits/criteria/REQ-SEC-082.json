@@ -2,17 +2,28 @@
   "version": 1,
   "id": "REQ-SEC-082",
   "spec": "| REQ-SEC-082 | Буферы с секретами MUST обнуляться (`zeroize`) после использования. | MUST |",
-  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
   "criteria": [
     {
       "condition": "Не восстанавливать введённый пароль через Undo после отказа.",
       "route": "script:archive-legacy",
       "expected": "Не восстанавливать введённый пароль через Undo после отказа.",
-      "observed": "На повторном запросе canUndo ложен, Ctrl+Z не возвращает текст.",
+      "observed": "Ранее на 9d77b770. На повторном запросе canUndo ложен, Ctrl+Z не возвращает текст.",
       "check": "script:archive-legacy",
       "probes": [
         "script:archive-legacy"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Владелец временного буфера чтения манифеста очищает память при освобождении",
+      "expected": "Владелец временного буфера чтения манифеста очищает память при освобождении",
+      "observed": "Проверен ZeroizeOnDrop у реально прочитанных байтов.",
+      "route": "rust:hics-fm-api:actions::tests::manifest_input_has_wiping_owner",
+      "check": "rust:hics-fm-api:actions::tests::manifest_input_has_wiping_owner",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::manifest_input_has_wiping_owner"
       ],
       "verdict": "PASS"
     },
@@ -21,5 +32,6 @@
       "verdict": "NOT RUN",
       "reason": "Нет гарантии стирания каждой копии строки в Qt и библиотеках."
     }
-  ]
+  ],
+  "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
 }

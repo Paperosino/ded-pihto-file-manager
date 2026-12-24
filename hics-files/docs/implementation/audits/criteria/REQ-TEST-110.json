@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-TEST-110",
   "spec": "| REQ-TEST-110 | Все тесты SEC-01…SEC-20 MUST присутствовать и MUST быть обязательными в релизном гейте. | MUST |",
-  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
   "criteria": [
     {
       "condition": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
       "route": "script:archive-boundary",
       "expected": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
-      "observed": "Ранее на 9d77b770. Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
+      "observed": "Ранее на 914e42ea. Ранее на 9d77b770. Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
       "check": "script:archive-boundary",
       "probes": [
         "script:archive-boundary"
@@ -19,11 +19,22 @@
     {
       "condition": "Контроль SEC-06 на TAR со ссылкой",
       "expected": "Контроль SEC-06 на TAR со ссылкой",
-      "observed": "TAR со ссылкой отклонён, обычный успешно прочитан.",
+      "observed": "Ранее на 914e42ea. TAR со ссылкой отклонён, обычный успешно прочитан.",
       "route": "script:isolated-contracts",
       "check": "script:isolated-contracts",
       "probes": [
         "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Часть SEC-20 с отказом в записи",
+      "expected": "Часть SEC-20 с отказом в записи",
+      "observed": "Манифест с write:path не запускает дочерний процесс.",
+      "route": "script:action-permissions",
+      "check": "script:action-permissions",
+      "probes": [
+        "script:action-permissions"
       ],
       "verdict": "PASS"
     },
