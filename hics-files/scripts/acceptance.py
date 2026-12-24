@@ -109,6 +109,11 @@ def audit_script(stage,text):
         exact_lines(text, ["PASS "+key for key in ("ENG-045","ENG-096","ENG-076","ENG-080","ENG-082",
                           "UX-021","KBD-071","I18N-009","TEST-075","QtTest ru Fusion","QtTest en Material")])
         require("Traceback" not in text and "FAILED" not in text,"Qt contract failure")
+    elif stage=="script:vfs-listing":
+        exact_lines(text,["PASS paired VFS listing and cancellation"])
+        for n in (10000,100000):
+            for mode in ("lazy","eager"):
+                require(re.search(rf"^LIST {n} {mode} [1-9][0-9]* [1-9][0-9]*$",text,re.M),"missing listing sample")
     elif stage=="script:listing-nightly":
         exact_lines(text,["PASS VFS-095","test streaming_dirents_retain_only_bounded_batches ... ok"])
         rss = re.search(r"synthetic 5000000 dirents: peak RSS growth (\d+) KiB",text)
@@ -1002,6 +1007,7 @@ def commands(out,binary,cases,selected,base):
         "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],
         "script:presentation":PY+["scripts/presentation_contracts.py"],
+        "script:vfs-listing":PY+["scripts/check-vfs-listing.py"],
         "script:listing-nightly":PY+["scripts/check-listing-nightly.py"],
         "script:operation-inventory":PY+["qa/operation-contract/run.py","--inventory"],
         "script:host-docs":PY+["scripts/test-host-docs.py"],

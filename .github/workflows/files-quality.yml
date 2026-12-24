@@ -43,6 +43,9 @@ jobs:
         run: |
           mkdir -p "$TMPDIR"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/check-listing-nightly.py
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/check-vfs-listing.py
+          flock -w 1800 /var/tmp/dpfm/qa.lock cargo test --locked --offline -p hics-fm-vfs --lib view_cache
+          flock -w 1800 /var/tmp/dpfm/qa.lock env HICS_FM_DISABLE_IO_URING=1 cargo test --locked --offline -p hics-fm-backend-local --test listing_metrics
           cargo fetch --locked --manifest-path fuzz/Cargo.toml
           flock -w 1800 /var/tmp/dpfm/qa.lock env RUSTUP_TOOLCHAIN=nightly-2026-07-01 python3 -B scripts/check-uri-properties.py
           python3 -B scripts/presentation_contracts.py

@@ -490,7 +490,8 @@ impl VfsBackend for LocalBackend {
         options: ListOptions,
         context: OpContext,
     ) -> Result<DirStream, VfsError> {
-        start_listing(uri, options, context, None, None)
+        hics_fm_vfs::telemetry::ListingScheme::File
+            .measure(|| start_listing(uri, options, context, None, None))
     }
 }
 fn start_listing(
@@ -581,6 +582,7 @@ fn observe_entries(
     }
     context.blocking_copy_step()?;
     let mask = if options.persistent_identity { sys::LAZY_MASK } else { sys::LISTING_MASK };
+    let _timer = hics_fm_vfs::telemetry::StatBatchTimer::start(names.len());
     let mut replies =
         batch.observe(fd, &names, options.stat_sync, mask, context).map(Vec::into_iter);
     let mut keep = Vec::with_capacity(entries.len());

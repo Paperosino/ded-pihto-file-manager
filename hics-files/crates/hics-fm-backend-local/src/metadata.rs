@@ -48,6 +48,7 @@ pub(crate) fn siblings(
         for group in uris.chunks(concurrency.min(crate::sys::stat_batch::WIDTH)) {
             context.blocking_copy_step()?;
             let names = group.iter().map(|u| &u.local_bytes()[offset..]).collect::<Vec<_>>();
+            let _timer = hics_fm_vfs::telemetry::StatBatchTimer::start(names.len());
             if let Some(rows) = batch.observe(fd, &names, sync, crate::sys::LAZY_MASK, &context) {
                 for (u, row) in group.iter().zip(rows) {
                     out.push(row.map_err(|e| VfsError::from_io(e, u)));

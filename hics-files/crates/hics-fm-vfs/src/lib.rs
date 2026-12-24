@@ -29,6 +29,7 @@ mod registry;
 pub use registry::{BackendRegistry, transfer_uri};
 pub mod mounts;
 mod poll;
+pub mod telemetry;
 pub mod view_cache;
 pub use poll::{PollPolicy, PollState};
 mod watch;
@@ -550,6 +551,7 @@ impl OpContext {
 /// Bounded directory stream. Dropping its owner cancels the blocking producer.
 #[derive(Debug)]
 pub struct DirStream {
+    listing: telemetry::Listing,
     first_until: Option<Instant>,
     receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
     context: OpContext,
@@ -567,6 +569,7 @@ impl DirStream {
         worker: JoinHandle<()>,
     ) -> Self {
         Self {
+            listing: telemetry::Listing::default(),
             first_until: tokio::time::Instant::now().into_std().checked_add(context.first_byte),
             receiver,
             context,
@@ -617,6 +620,7 @@ impl DirStream {
                 None
             } => value,
         };
+        self.listing.delivered(value.as_ref());
         self.first_until = None;
         if matches!(value, Some(Err(_))) {
             self.context.cancellation.cancel();

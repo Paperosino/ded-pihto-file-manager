@@ -599,6 +599,8 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:delegate-reuse")
     if key=="REQ-TEST-124":
         names.update(("script:sway-views","script:wayland"))
+    if key == "REQ-VFS-093":
+        names.add("rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges")
     if key == "REQ-VFS-095":
         names.add("script:listing-nightly")
     if key == "REQ-TEST-174":

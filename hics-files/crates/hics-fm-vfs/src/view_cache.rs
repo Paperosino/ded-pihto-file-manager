@@ -119,11 +119,13 @@ impl Cache {
         now: Instant,
         remote: bool,
         background: bool,
-    ) -> Option<Vec<DirEntry>> {
+    ) -> Option<(Vec<DirEntry>, usize, usize)> {
+        let (mut hits, mut attempts) = (0, 0);
         let view = self.views.iter().find(|v| v.uri == uri.as_str() && v.order == order)?;
         let mut rows = view.rows.to_vec();
         for row in &mut rows {
             let Some(id) = row.local_identity else { continue };
+            attempts += 1;
             let Some(a) = self.attributes.get(&key(id)) else { continue };
             let category = match (remote, background, row.kind) {
                 (true, true, _) => 4,
@@ -135,6 +137,7 @@ impl Cache {
             if now.saturating_duration_since(a.at) < Duration::from_secs(POLICY.seconds[category])
                 && a.row.local_identity == Some(id)
             {
+                hits += 1;
                 row.size = a.row.size;
                 row.allocated = a.row.allocated;
                 row.modified = a.row.modified;
@@ -143,7 +146,7 @@ impl Cache {
                 row.gid = a.row.gid;
             }
         }
-        Some(rows)
+        Some((rows, hits, attempts))
     }
 }
 /// Discard all aliases and reject in-flight results predating the event.
@@ -163,8 +166,16 @@ pub fn publish(ticket: u64, uri: &Uri, order: &str, rows: &[DirEntry]) {
 /// A hit is provisional and must always be revalidated asynchronously.
 pub fn preview(uri: &Uri, order: &str, remote: bool, background: bool) -> Option<Vec<DirEntry>> {
     let ticket = generation();
-    let rows = cache().get(uri, order, Instant::now(), remote, background)?;
-    (ticket == generation()).then_some(rows)
+    let rows = cache().get(uri, order, Instant::now(), remote, background);
+    let result = rows.filter(|_| ticket == generation());
+    crate::telemetry::cache("listing", result.is_some());
+    let (rows, hits, attempts) = result?;
+    if attempts != 0 {
+        let attr = metrics::histogram!("vfs_cache_hit_ratio","cache"=>"attr");
+        attr.record_many(1_u32, hits);
+        attr.record_many(0_u32, attempts - hits);
+    }
+    Some(rows)
 }
 /// Last space observation for the status bar only. Never used for write admission.
 pub async fn display_space(
@@ -172,10 +183,14 @@ pub async fn display_space(
     read: impl std::future::Future<Output = Result<crate::FilesystemSpace, crate::VfsError>>,
 ) -> Result<crate::FilesystemSpace, crate::VfsError> {
     let ticket = generation();
-    if let Some((path, at, value)) = &cache().space {
-        if path == uri.as_str() && at.elapsed() < Duration::from_secs(POLICY.seconds[5]) {
-            return Ok(*value);
-        }
+    let cached = cache().space.as_ref().and_then(|(path, at, value)| {
+        (path == uri.as_str() && at.elapsed() < Duration::from_secs(POLICY.seconds[5]))
+            .then_some(*value)
+    });
+    let cached = cached.filter(|_| ticket == generation());
+    crate::telemetry::cache("space", cached.is_some());
+    if let Some(value) = cached {
+        return Ok(value);
     }
     let value = read.await?;
     let mut guard = cache();
@@ -224,12 +239,17 @@ mod tests {
         row.size = Some(2);
         c.put(0, &b, "name", &[row.clone()], 8192);
         assert_eq!(c.attributes.len(), 1);
-        let rows = c.get(&a, "name", Instant::now(), false, false).ok_or("lost alias")?;
+        let (rows, hits, attempts) =
+            c.get(&a, "name", Instant::now(), false, false).ok_or("lost alias")?;
+        assert_eq!((hits, attempts), (1, 1));
         assert_eq!(rows[0].name.as_bytes(), b"before");
         assert_eq!(rows[0].size, Some(2));
         assert!(c.get(&a, "size", Instant::now(), false, false).is_none(), "sort mismatch");
         let old = Instant::now() + Duration::from_secs(86401);
-        assert_eq!(c.get(&a, "name", old, false, false).ok_or("lost stale view")?[0].size, Some(1));
+        assert_eq!(
+            c.get(&a, "name", old, false, false).ok_or("lost stale view")?.0[0].size,
+            Some(1)
+        );
         c.clear();
         c.put(0, &b, "name", &[row.clone()], 8192);
         assert!(

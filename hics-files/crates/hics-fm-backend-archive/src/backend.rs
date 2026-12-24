@@ -315,81 +315,85 @@ impl VfsBackend for ArchiveBackend {
         options: ListOptions,
         context: OpContext,
     ) -> Result<DirStream, VfsError> {
-        context.check()?;
-        if options.expected_directory.is_some() {
-            return Err(VfsError::Unsupported { op: "list", scheme: Self::SCHEME });
-        }
-        if !(256..=4096).contains(&options.batch_max) {
-            return Err(VfsError::InvalidInput("batch_max must be between 256 and 4096".into()));
-        }
-        let backend = self.clone();
-        let uri = uri.clone();
-        let address = backend.address(&uri, "list")?;
-        hics_fm_vfs::blocking::dir_stream(context, move |worker| {
-            worker.check()?;
-            let archive = Archive::open_with_chunk(address, backend.chunk)
-                .map_err(|error| map_error(error, &uri, "list"))?;
-            let (len, sec, ns, _, _) = super::stamp(&archive.initial);
-            let key: std::sync::Arc<str> =
-                format!("{}|{len}|{sec}|{ns}", archive.address.outer).into();
-            let entries = archive.list().map_err(|error| map_error(error, &uri, "list"))?;
-            worker.check()?;
-            let mut children = Vec::new();
-            let mut next_id = 0u64;
-            for entry in entries {
+        hics_fm_vfs::telemetry::ListingScheme::Archive.measure(|| {
+            context.check()?;
+            if options.expected_directory.is_some() {
+                return Err(VfsError::Unsupported { op: "list", scheme: Self::SCHEME });
+            }
+            if !(256..=4096).contains(&options.batch_max) {
+                return Err(VfsError::InvalidInput(
+                    "batch_max must be between 256 and 4096".into(),
+                ));
+            }
+            let backend = self.clone();
+            let uri = uri.clone();
+            let address = backend.address(&uri, "list")?;
+            hics_fm_vfs::blocking::dir_stream(context, move |worker| {
                 worker.check()?;
-                if !options.include_hidden && entry.name.is_hidden() {
-                    continue;
-                }
-                next_id = next_id
-                    .checked_add(1)
-                    .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
-                let kind = if entry.directory {
-                    EntryKind::Directory
-                } else if entry.special {
-                    EntryKind::Special
-                } else {
-                    EntryKind::File
-                };
-                let target = archive
-                    .address
-                    .child_uri(&entry.name)
+                let archive = Archive::open_with_chunk(address, backend.chunk)
                     .map_err(|error| map_error(error, &uri, "list"))?;
-                let mut child = DirEntry::new(EntryId(next_id), entry.name, kind);
-                child.uri_override = Some(target);
-                child.size = entry.size;
-                child.archive_truncated = entry.truncated;
-                let legacy = matches!(entry.encoding, "IBM866" | "windows-1251");
-                child.archive_names = Some(Box::new(hics_fm_vfs::ArchiveNames {
-                    key: key.clone(),
-                    automatic: entry.label,
-                    legacy,
-                    manual: None,
-                    uncertain: entry.uncertain,
-                    selected: 0,
-                }));
-                child.modified = entry.modified.map(|sec| Timestamp { sec, nsec: 0 });
-                children.push(child);
-            }
-            if children.is_empty() {
-                return Ok(vec![DirectoryBatch::new(worker.generation, Vec::new(), true)]);
-            }
-            let mut batches = Vec::new();
-            let mut pending = children.into_iter().peekable();
-            loop {
-                let mut batch = Vec::with_capacity(options.batch_max);
-                for _ in 0..options.batch_max {
-                    match pending.next() {
-                        Some(entry) => batch.push(entry),
-                        None => break,
+                let (len, sec, ns, _, _) = super::stamp(&archive.initial);
+                let key: std::sync::Arc<str> =
+                    format!("{}|{len}|{sec}|{ns}", archive.address.outer).into();
+                let entries = archive.list().map_err(|error| map_error(error, &uri, "list"))?;
+                worker.check()?;
+                let mut children = Vec::new();
+                let mut next_id = 0u64;
+                for entry in entries {
+                    worker.check()?;
+                    if !options.include_hidden && entry.name.is_hidden() {
+                        continue;
+                    }
+                    next_id = next_id
+                        .checked_add(1)
+                        .ok_or_else(|| VfsError::InvalidInput("entry identity exhausted".into()))?;
+                    let kind = if entry.directory {
+                        EntryKind::Directory
+                    } else if entry.special {
+                        EntryKind::Special
+                    } else {
+                        EntryKind::File
+                    };
+                    let target = archive
+                        .address
+                        .child_uri(&entry.name)
+                        .map_err(|error| map_error(error, &uri, "list"))?;
+                    let mut child = DirEntry::new(EntryId(next_id), entry.name, kind);
+                    child.uri_override = Some(target);
+                    child.size = entry.size;
+                    child.archive_truncated = entry.truncated;
+                    let legacy = matches!(entry.encoding, "IBM866" | "windows-1251");
+                    child.archive_names = Some(Box::new(hics_fm_vfs::ArchiveNames {
+                        key: key.clone(),
+                        automatic: entry.label,
+                        legacy,
+                        manual: None,
+                        uncertain: entry.uncertain,
+                        selected: 0,
+                    }));
+                    child.modified = entry.modified.map(|sec| Timestamp { sec, nsec: 0 });
+                    children.push(child);
+                }
+                if children.is_empty() {
+                    return Ok(vec![DirectoryBatch::new(worker.generation, Vec::new(), true)]);
+                }
+                let mut batches = Vec::new();
+                let mut pending = children.into_iter().peekable();
+                loop {
+                    let mut batch = Vec::with_capacity(options.batch_max);
+                    for _ in 0..options.batch_max {
+                        match pending.next() {
+                            Some(entry) => batch.push(entry),
+                            None => break,
+                        }
+                    }
+                    let complete = pending.peek().is_none();
+                    batches.push(DirectoryBatch::new(worker.generation, batch, complete));
+                    if complete {
+                        return Ok(batches);
                     }
                 }
-                let complete = pending.peek().is_none();
-                batches.push(DirectoryBatch::new(worker.generation, batch, complete));
-                if complete {
-                    return Ok(batches);
-                }
-            }
+            })
         })
     }
 }

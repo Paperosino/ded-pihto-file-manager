@@ -153,6 +153,9 @@ impl WatchSubscription for RegisteredWatch {
         Box::pin(async move {
             let old = self.tree_coverage();
             let event = self.inner.next_event().await;
+            if matches!(event, Ok(Some(_))) {
+                crate::telemetry::event(self.inner.mechanism());
+            }
             if matches!(event, Ok(Some(WatchEvent::Unmounted))) {
                 crate::mounts::invalidate();
             } else {

@@ -1823,17 +1823,20 @@ version = "0.1.0"
 dependencies = [
  "crc",
  "criterion",
+ "hics-fm-backend-archive",
  "hics-fm-core",
  "hics-fm-test-fs",
  "hics-fm-vfs",
  "io-uring",
  "libc",
  "linux-raw-sys 0.11.0",
+ "metrics",
  "pkg-config",
  "rustix 1.1.6",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -2048,12 +2051,14 @@ dependencies = [
  "hics-fm-core",
  "libc",
  "linux-raw-sys 0.11.0",
+ "metrics",
  "rustix 1.1.6",
  "serde",
  "sync_wrapper",
  "thiserror 2.0.18",
  "tokio",
  "tokio-util",
+ "tracing",
 ]
 
 [[package]]
@@ -2842,6 +2847,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "metrics"
+version = "0.24.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25dea7ac8057892855ec285c440160265225438c3c45072613c25a4b26e98ef5"
+dependencies = [
+ "ahash",
+ "portable-atomic",
+]
+
+[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3349,6 +3364,12 @@ dependencies = [
  "opaque-debug",
  "universal-hash",
 ]
+
+[[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
 
 [[package]]
 name = "postcard"
