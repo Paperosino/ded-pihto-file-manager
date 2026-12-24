@@ -5,7 +5,7 @@ members = ["crates/hics-fm-api", "crates/hics-fm-test-fs", "crates/hics-fm-meta"
 
 [workspace.package]
 # Local Git repository until a public remote is configured.
-repository = "file:///home/paperos/Prog/ded-pihto-file-manager"
+repository = "https://github.com/Paperosino/ded-pihto-file-manager"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
