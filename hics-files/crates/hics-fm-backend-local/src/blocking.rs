@@ -35,7 +35,7 @@ pub(crate) fn run<T: Send + 'static, F: FnOnce() -> Result<T, VfsError> + Send +
             biased;
             _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
             _ = wait_deadline(deadline) => return Err(VfsError::Timeout),
-            result = SLOTS.clone().acquire_owned() => result.map_err(|error| VfsError::Worker(error.to_string()))?,
+            result = SLOTS.clone().acquire_owned() => result.map_err(|error| VfsError::worker_failure("local.read.admit", error))?,
         };
         context.check()?;
         let worker_context = context.clone();
@@ -55,7 +55,7 @@ pub(crate) fn run<T: Send + 'static, F: FnOnce() -> Result<T, VfsError> + Send +
             _ = wait_deadline(deadline) => Err(VfsError::Timeout),
             result = &mut request.worker => {
                 request.context.check()?;
-                result.map_err(|error| VfsError::Worker(error.to_string()))?
+                result.map_err(|error| VfsError::worker_failure("local.read.join", error))?
             }
         }
     })
@@ -99,7 +99,7 @@ fn run_mutation_with_slots<
             biased;
             _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
             _ = wait_deadline(context.deadline) => return Err(VfsError::Timeout),
-            result = slots.acquire_owned() => result.map_err(|error| VfsError::Worker(error.to_string()))?,
+            result = slots.acquire_owned() => result.map_err(|error| VfsError::worker_failure("local.mutation.admit", error))?,
         };
         context.check()?;
         let worker_context = context.clone();
@@ -109,13 +109,40 @@ fn run_mutation_with_slots<
             operation(&worker_context)
         });
         let mut request = Request { context, worker };
-        (&mut request.worker).await.map_err(|error| VfsError::Worker(error.to_string()))?
+        (&mut request.worker)
+            .await
+            .map_err(|error| VfsError::worker_failure("local.mutation.join", error))?
     })
 }
 
 #[cfg(test)]
 mod mutation_tests {
     use super::*;
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn worker_panics_keep_the_typed_join_cause_and_stage()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+        let read =
+            run::<(), _>(cx.child(), || std::panic::resume_unwind(Box::new("read fixture"))).await;
+        let mutation = run_mutation::<(), _>(cx.child(), |_| {
+            std::panic::resume_unwind(Box::new("mutation fixture"))
+        })
+        .await;
+        for (result, stage) in [(read, "local.read.join"), (mutation, "local.mutation.join")] {
+            let error = result.err().ok_or("worker panic was reported as success")?;
+            assert!(
+                matches!(&error, VfsError::WorkerFailure { op, .. } if *op == stage),
+                "worker stage mismatch for {stage}: {error:?}"
+            );
+            assert_eq!(error.code(), "vfs.worker");
+            let join = std::error::Error::source(&error)
+                .and_then(|source| source.downcast_ref::<tokio::task::JoinError>())
+                .ok_or("missing typed join cause")?;
+            assert!(join.is_panic(), "worker {stage} must preserve a panic");
+        }
+        Ok(())
+    }
 
     #[tokio::test(flavor = "current_thread")]
     async fn synchronous_filesystem_steps_leave_the_runtime_thread()

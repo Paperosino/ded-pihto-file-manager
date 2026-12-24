@@ -109,6 +109,18 @@ mod tests {
             (Unsupported { op: "private", scheme: "test" }, "unsupported"),
             (Io { source: io::Error::other("private"), uri: None }, "io"),
             (
+                NameTooLong {
+                    uri: uri.clone(),
+                    max: None,
+                    source: io::Error::from_raw_os_error(libc::ENAMETOOLONG),
+                },
+                "ENAMETOOLONG",
+            ),
+            (
+                ReadOnly { uri: uri.clone(), source: io::Error::from_raw_os_error(libc::EROFS) },
+                "EROFS",
+            ),
+            (
                 Published { uri: uri.clone(), source: io::Error::from_raw_os_error(libc::ENOSPC) },
                 "published",
             ),
@@ -118,6 +130,7 @@ mod tests {
             (Cancelled, "cancelled"),
             (Timeout, "timeout"),
             (Worker("private".into()), "worker"),
+            (VfsError::worker_failure("test", io::Error::other("private")), "worker"),
             (UnsupportedRelease("private".into()), "unsupported_release"),
             (InvalidInput("private".into()), "invalid_input"),
         ];
@@ -136,11 +149,9 @@ mod tests {
         for (errno, key) in [
             (libc::ENOSPC, "ENOSPC"),
             (libc::EDQUOT, "EDQUOT"),
-            (libc::EROFS, "EROFS"),
             (libc::EBUSY, "EBUSY"),
             (libc::ETXTBSY, "EBUSY"),
             (libc::ELOOP, "ELOOP"),
-            (libc::ENAMETOOLONG, "ENAMETOOLONG"),
             (libc::ENOTDIR, "ENOTDIR"),
             (libc::EISDIR, "EISDIR"),
             (libc::EFBIG, "EFBIG"),
@@ -172,6 +183,69 @@ mod tests {
                 "URI lost for {key}"
             );
         }
+        Ok(())
+    }
+
+    #[test]
+    fn path_length_refusal_never_invents_a_component_limit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::error::Error;
+        let uri = Uri::parse("file:///fixture/long")?;
+        let error = VfsError::from_io(io::Error::from_raw_os_error(libc::ENAMETOOLONG), &uri);
+        assert_eq!(error.code(), "vfs.ENAMETOOLONG");
+        assert!(
+            matches!(&error, VfsError::NameTooLong { uri: path, max: None, .. } if path == &uri),
+            "missing name limit should remain unknown: {error:?}"
+        );
+        assert_eq!(
+            error
+                .source()
+                .and_then(|e| e.downcast_ref::<io::Error>())
+                .and_then(io::Error::raw_os_error),
+            Some(libc::ENAMETOOLONG)
+        );
+        assert_eq!(
+            VfsError::Published { uri, source: io::Error::from_raw_os_error(libc::ENAMETOOLONG) }
+                .ui_error()
+                .code,
+            "vfs.published"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn read_only_error_keeps_native_errno_and_distinct_category()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::error::Error;
+        let uri = Uri::parse("file:///volume/item")?;
+        for error in [
+            VfsError::from_io(io::Error::from_raw_os_error(libc::EROFS), &uri),
+            VfsError::from_write(io::Error::from_raw_os_error(libc::EROFS), &uri),
+        ] {
+            assert_eq!(error.code(), "vfs.EROFS");
+            assert!(
+                matches!(&error, VfsError::ReadOnly { uri: path, .. } if path == &uri),
+                "read-only error must retain its URI: {error:?}"
+            );
+            assert_eq!(error.ui_error().guidance, "vfs.EROFS");
+            assert_eq!(
+                error
+                    .source()
+                    .and_then(|e| e.downcast_ref::<io::Error>())
+                    .and_then(io::Error::raw_os_error),
+                Some(libc::EROFS)
+            );
+        }
+        assert_eq!(
+            VfsError::Published {
+                uri: uri.clone(),
+                source: io::Error::from_raw_os_error(libc::EROFS)
+            }
+            .ui_error()
+            .code,
+            "vfs.published"
+        );
+        assert_ne!(VfsError::Immutable { uri }.code(), "vfs.EROFS");
         Ok(())
     }
 

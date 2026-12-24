@@ -208,12 +208,14 @@ impl qobject::FolderModel {
                 .filesystem_space(&parent, context.child())
                 .await
                 .ok()
-                .and_then(|space| space.max_name_bytes)
-                .and_then(|v| usize::try_from(v).ok());
-            let result = if limit.is_some_and(|bytes| name.as_bytes().len() > bytes) {
-                Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
+                .and_then(|space| space.max_name_bytes);
+            let result = if let Some(max) = limit.filter(|&max| {
+                u64::try_from(name.as_bytes().len()).is_ok_and(|length| length > max)
+            }) {
+                Err(hics_fm_ops::OperationError::Backend(VfsError::NameTooLong {
                     source: std::io::Error::from_raw_os_error(libc::ENAMETOOLONG),
-                    uri: Some(target),
+                    uri: target,
+                    max: Some(max),
                 }))
             } else if file {
                 crate::operations::create_file(target, context).await
@@ -227,6 +229,9 @@ impl qobject::FolderModel {
                 }
                 let error =
                     match &result {
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::ReadOnly {
+                            ..
+                        })) => message("copy_readonly", &[]),
                         Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
                             source, ..
                         })) if source.raw_os_error() == Some(libc::EROFS) => {
@@ -241,14 +246,12 @@ impl qobject::FolderModel {
                         {
                             message(key, &[])
                         },
-                        Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
-                            source, ..
-                        })) if source.raw_os_error() == Some(libc::ENAMETOOLONG) => message(
+                        Err(hics_fm_ops::OperationError::Backend(VfsError::NameTooLong {
+                            max: Some(max),
+                            ..
+                        })) => message(
                             codes::ENTRY_NAME_TOO_LONG,
-                            &[
-                                &name.as_bytes().len().to_string(),
-                                &name.display().chars().count().to_string(),
-                            ],
+                            &[&name.as_bytes().len().to_string(), &max.to_string()],
                         ),
                         Err(hics_fm_ops::OperationError::Backend(VfsError::Io {
                             source, ..

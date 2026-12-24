@@ -1356,6 +1356,7 @@ fn describe_trash_error(error: &VfsError) -> QString {
         },
         VfsError::AppendOnly { .. } => message("trash_append_only", &[]),
         VfsError::Immutable { .. } => message("trash_immutable", &[]),
+        VfsError::ReadOnly { .. } => message(codes::TRASH_READ_ONLY, &[]),
         VfsError::PermissionDenied { .. } => message(codes::TRASH_PERMISSION, &[]),
         VfsError::NotFound { .. } => message(codes::TRASH_MISSING, &[]),
         VfsError::InvalidInput(_) => message(codes::TRASH_REFUSED, &[error_message(error)]),

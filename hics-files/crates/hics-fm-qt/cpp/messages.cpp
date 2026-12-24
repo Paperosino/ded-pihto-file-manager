@@ -91,7 +91,7 @@ QString hics_message(const QString& code, const QString& arguments)
     //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("batch_rename_undo_failed")) return tr("Could not undo the batch rename: %1").arg(parts.value(0));
     //: %1 is the filename length in bytes, %2 the filesystem limit.
-    if (key == QLatin1String("entry_name_too_long")) return tr("The name is too long for this folder (%1 bytes, %2 characters).").arg(parts.value(0), parts.value(1));
+    if (key == QLatin1String("entry_name_too_long")) return tr("The name is too long for this folder (%1 bytes, maximum %2 bytes).").arg(parts.value(0), parts.value(1));
     //: %1 is diagnostic detail supplied by the operation or system service.
     if (key == QLatin1String("create_file_failed")) return tr("Could not create the file: %1").arg(parts.value(0));
     //: %1 is the operation ID, %2 the diagnostic detail.

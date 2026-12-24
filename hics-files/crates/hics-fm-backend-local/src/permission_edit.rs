@@ -73,13 +73,13 @@ impl PermissionFailure {
     fn into_vfs_error(self, uri: &Uri) -> VfsError {
         match self {
             Self::NotOwner => VfsError::PermissionDenied { uri: uri.clone() },
+            Self::ReadOnly => VfsError::from_io(io::Error::from_raw_os_error(libc::EROFS), uri),
             Self::Changed => VfsError::SourceChanged { uri: uri.clone() },
             Self::Symlink | Self::Unsupported => {
                 VfsError::Unsupported { op: "chmod", scheme: "file" }
             },
             other => {
                 let errno = match other {
-                    Self::ReadOnly => libc::EROFS,
                     Self::NoAccess => libc::EACCES,
                     Self::Other(code) => code,
                     _ => libc::EPERM,

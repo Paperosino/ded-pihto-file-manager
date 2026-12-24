@@ -121,6 +121,73 @@ async fn actual_mutations_have_durable_begin_steps_commit_and_conflict_abort()
     Ok(())
 }
 
+/// Native EROFS is injected at the mutation boundary; read observations are real.
+struct ReadOnlyBackend;
+impl VfsBackend for ReadOnlyBackend {
+    fn stat(
+        &self,
+        uri: &Uri,
+        follow: Follow,
+        sync: StatSync,
+        context: OpContext,
+    ) -> ResultFuture<StatxLike> {
+        LocalBackend.stat(uri, follow, sync, context)
+    }
+    fn list(
+        &self,
+        uri: &Uri,
+        options: ListOptions,
+        context: OpContext,
+    ) -> Result<DirStream, VfsError> {
+        LocalBackend.list(uri, options, context)
+    }
+    fn mkdir(&self, uri: &Uri, _mode: u32, context: OpContext) -> ResultFuture<()> {
+        let uri = uri.clone();
+        Box::pin(async move {
+            context.check()?;
+            Err(VfsError::from_io(std::io::Error::from_raw_os_error(libc::EROFS), &uri))
+        })
+    }
+}
+
+#[tokio::test]
+async fn read_only_refusal_aborts_without_observation_or_recovery()
+-> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let journal = root.path().join("undo.jsonl");
+    let engine =
+        OperationEngine::open(journal.clone(), Arc::new(ReadOnlyBackend), Limits::default())
+            .await?;
+    let target = root.path().join("never-created");
+    let requested = uri(&target)?;
+    let error = engine
+        .execute(Mutation::Mkdir { target: requested.clone(), mode: 0o700 }, context())
+        .await
+        .err()
+        .ok_or("read-only refusal was reported as success")?;
+    assert!(
+        matches!(error, OperationError::Backend(VfsError::ReadOnly { uri, source }) if uri == requested && source.raw_os_error() == Some(libc::EROFS)),
+        "mkdir must preserve EROFS and its requested URI"
+    );
+    hics_fm_test_fs::assert_absent!(target);
+    assert!(
+        engine.recovery_entries().await?.is_empty(),
+        "read-only refusal is not an uncertain publication"
+    );
+    assert_drain(&engine).await?;
+    let rows = events(&journal)?;
+    assert_eq!(rows.len(), 2, "read-only refusal requires durable begin and abort, got {rows:?}");
+    assert!(
+        matches!(rows[0].kind, EventKind::Begin { kind: MutationKind::Mkdir, .. }),
+        "expected mkdir begin, got {rows:?}"
+    );
+    assert!(
+        matches!(rows[1].kind, EventKind::Abort { .. }),
+        "expected terminal abort, got {rows:?}"
+    );
+    Ok(())
+}
+
 struct ControlledBackend {
     path: std::path::PathBuf,
     committed: Arc<AtomicBool>,

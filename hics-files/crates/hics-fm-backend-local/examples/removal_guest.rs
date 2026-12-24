@@ -86,7 +86,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let actual = match &error {
         VfsError::Immutable { .. } => "immutable",
         VfsError::PermissionDenied { .. } => "access",
-        VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::EROFS) => "readonly",
+        VfsError::ReadOnly { uri: location, source }
+            if location == &uri && source.raw_os_error() == Some(libc::EROFS) =>
+        {
+            "readonly"
+        },
         VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::EBUSY) => "busy",
         _ => "unexpected",
     };

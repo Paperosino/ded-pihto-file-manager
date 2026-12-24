@@ -138,6 +138,55 @@ async fn name_limit_matches_the_last_accepted_component() -> Result<(), Box<dyn 
         .err()
         .ok_or("oversize component must be refused")?;
     assert_eq!(err.raw_os_error(), Some(libc::ENAMETOOLONG), "expected failure at {} bytes", n + 1);
+    let cx = OpContext::new(DirGeneration(1));
+    let parent = LocalBackend
+        .stat(&uri, Follow::NoFollow, StatSync::Refresh, cx.child())
+        .await?
+        .local_identity
+        .ok_or("missing parent identity")?;
+    let uri_of = |p: &std::path::Path| Uri::from_absolute_bytes(p.as_os_str().as_encoded_bytes());
+    let source_path = root.path().join("a".repeat(n));
+    let source = uri_of(&source_path)?;
+    let ascii_ok = uri_of(&root.path().join("c".repeat(n)))?;
+    LocalBackend.mkdir(&ascii_ok, 0o700, cx.child()).await?;
+    let multi = "я".repeat(n / 2) + &"a".repeat(n % 2);
+    assert_eq!(multi.len(), n);
+    assert!(
+        multi.chars().count() < multi.len() || n == 1,
+        "fixture must distinguish character and byte counts for limit {n}"
+    );
+    let multi_ok = uri_of(&root.path().join(&multi))?;
+    LocalBackend.create_file_checked(&multi_ok, 0o600, parent, cx.child()).await?;
+    let ascii_bad_path = root.path().join("b".repeat(n + 1));
+    let multi_bad_path = root.path().join(multi + "x");
+    for path in [&ascii_bad_path, &multi_bad_path] {
+        let requested = uri_of(path)?;
+        let oracle = fs::write(path, b"no").err().ok_or("native length refusal missing")?;
+        assert_eq!(oracle.raw_os_error(), Some(libc::ENAMETOOLONG));
+        let results = [
+            LocalBackend.mkdir(&requested, 0o700, cx.child()).await,
+            LocalBackend.mkdir_checked(&requested, 0o700, parent, cx.child()).await.map(|_| ()),
+            LocalBackend
+                .create_file_checked(&requested, 0o600, parent, cx.child())
+                .await
+                .map(|_| ()),
+            LocalBackend.rename(&source, &requested, RenameFlags::NoReplace, cx.child()).await,
+            LocalBackend
+                .copy_file(&source, &requested, CopyFileOptions::private_data(), cx.child())
+                .await
+                .map(|_| ()),
+        ];
+        for (operation, result) in
+            ["mkdir", "mkdir_checked", "create", "rename", "copy"].into_iter().zip(results)
+        {
+            assert!(
+                matches!(&result, Err(VfsError::NameTooLong { uri, max: Some(limit), source }) if uri == &requested && *limit == n as u64 && source.raw_os_error() == Some(libc::ENAMETOOLONG)),
+                "{operation} expected descriptor-derived NAME_MAX at the native refusal, got {result:?}"
+            );
+        }
+        assert_eq!(fs::read(&source_path)?, b"ok");
+        assert_eq!(fs::read_dir(root.path())?.count(), 3, "failed publication left an extra entry");
+    }
     Ok(())
 }
 

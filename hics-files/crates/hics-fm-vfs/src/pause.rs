@@ -93,7 +93,7 @@ impl CopyPause {
                     Some(at) => tokio::time::sleep_until(tokio::time::Instant::from_std(at)).await,
                     None => std::future::pending::<()>().await,
                 } } => return Err(VfsError::Timeout),
-                result = changes.changed() => result.map_err(|error| VfsError::Worker(error.to_string()))?,
+                result = changes.changed() => result.map_err(|error| VfsError::worker_failure("pause.changed", error))?,
             }
         }
     }

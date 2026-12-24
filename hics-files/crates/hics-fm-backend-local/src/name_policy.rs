@@ -2,7 +2,7 @@
 //! Generic component checks (slash, NUL, dot entries) belong to EntryName.
 use hics_fm_core::Uri;
 use hics_fm_vfs::VfsError;
-use std::fs::File;
+use std::{fs::File, io, os::fd::AsRawFd};
 
 /// Rules determined from a pinned directory, not its mount path or extension.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,6 +60,25 @@ pub(crate) fn check(dir: &File, name: &[u8], uri: &Uri) -> Result<(), VfsError> 
         }
     }
     Ok(())
+}
+
+/// Only name length relative to this held directory can establish the component limit.
+/// A valid leaf whose full path is too long must not get a fabricated NAME_MAX.
+pub(crate) fn exceeded_limit(dir: &File, name: &[u8]) -> Option<u64> {
+    let length = u64::try_from(name.len()).ok()?;
+    crate::sys::name_limit(dir.as_raw_fd()).filter(|limit| length > *limit)
+}
+
+/// Classify a refusal of publishing a leaf in a held directory before publication.
+pub(crate) fn leaf_error(error: io::Error, dir: &File, name: &[u8], uri: &Uri) -> VfsError {
+    if error.raw_os_error() == Some(libc::ENAMETOOLONG) {
+        return VfsError::NameTooLong {
+            uri: uri.clone(),
+            max: exceeded_limit(dir, name),
+            source: error,
+        };
+    }
+    VfsError::from_write(error, uri)
 }
 
 #[cfg(test)]

@@ -253,7 +253,7 @@ pub async fn plan_tree_ref(
                 break;
             }
         }
-        stream.close().await.map_err(|error| VfsError::Worker(error.to_string()))?;
+        stream.close().await?;
         if !complete {
             return Err(invalid("directory enumeration ended without EOF"));
         }

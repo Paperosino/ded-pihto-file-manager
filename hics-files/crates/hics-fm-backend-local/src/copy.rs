@@ -227,7 +227,7 @@ fn copy_inner(
             crate::space_mode::for_space(initial.size(), space)
         },
     };
-    let map_target = |e| VfsError::from_write(e, to);
+    let map_target = |e| crate::name_policy::leaf_error(e, &target, target_name.as_bytes(), to);
     let sync_directory = if options.strict_durability && shared.is_some() {
         Some(target.clone())
     } else if options.strict_durability {

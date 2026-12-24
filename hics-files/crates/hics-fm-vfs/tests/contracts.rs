@@ -16,7 +16,12 @@ fn errno(result: Result<(), VfsError>, path: &Uri, expected: i32) {
         {
             source.raw_os_error()
         },
-        Err(VfsError::Io { source, uri: Some(at) }) if at == path && expected != libc::ENOSPC => {
+        Err(VfsError::ReadOnly { source, uri: at }) if at == path && expected == libc::EROFS => {
+            source.raw_os_error()
+        },
+        Err(VfsError::Io { source, uri: Some(at) })
+            if at == path && !matches!(expected, libc::ENOSPC | libc::EROFS) =>
+        {
             source.raw_os_error()
         },
         _ => None,

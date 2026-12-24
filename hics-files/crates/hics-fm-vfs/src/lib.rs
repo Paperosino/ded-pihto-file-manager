@@ -148,6 +148,25 @@ pub enum VfsError {
         /// Native cause or the explicit preflight refusal.
         source: io::Error,
     },
+    /// The mount refused a mutation because it is read-only, not because of inode flags.
+    #[error("vfs.erofs uri={uri} {source}")]
+    ReadOnly {
+        /// Related location.
+        uri: Uri,
+        /// Original filesystem refusal.
+        source: io::Error,
+    },
+    /// Native name/path length refusal. A proven last-component limit is optional.
+    #[error("vfs.enametoolong uri={uri} max={max:?} {source}")]
+    NameTooLong {
+        /// Related location.
+        uri: Uri,
+        /// Maximum component length in bytes, obtained from a pinned directory.
+        /// None when the limit is indeterminate or the full path was rejected.
+        max: Option<u64>,
+        /// Native cause or an explicit length preflight refusal.
+        source: io::Error,
+    },
     /// Native filesystem failure, preserving its original errno.
     #[error("vfs.io {source}")]
     Io {
@@ -193,6 +212,15 @@ pub enum VfsError {
     /// A background worker failed before returning its operation result.
     #[error("vfs.worker {0}")]
     Worker(String),
+    /// A worker stopped without delivering its result, preserving the external cause.
+    #[error("vfs.worker op={op} {source}")]
+    WorkerFailure {
+        /// Stable operation or handoff stage, never a user-controlled string.
+        op: &'static str,
+        /// Original asynchronous runtime or channel failure.
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
     /// A worker returned malformed native records or invalid input.
     #[error("vfs.invalid_input {0}")]
     InvalidInput(String),
@@ -213,16 +241,26 @@ impl VfsError {
             Self::NoSpace { quota: true, .. } => "vfs.quota",
             Self::NoSpace { quota: false, .. } => "vfs.no_space",
             Self::Io { .. } => "vfs.io",
+            Self::ReadOnly { .. } => "vfs.EROFS",
+            Self::NameTooLong { .. } => "vfs.ENAMETOOLONG",
             Self::Published { .. } => "vfs.published",
             Self::SourceChanged { .. } => "vfs.source_changed",
             Self::DestinationChanged { .. } => "vfs.destination_changed",
             Self::DestinationInsideSource { .. } => "vfs.destination_inside_source",
             Self::Cancelled => "vfs.cancelled",
             Self::Timeout => "vfs.timeout",
-            Self::Worker(..) => "vfs.worker",
+            Self::Worker(..) | Self::WorkerFailure { .. } => "vfs.worker",
             Self::UnsupportedRelease(..) => "vfs.unsupported_release",
             Self::InvalidInput(..) => "vfs.invalid_input",
         }
+    }
+
+    /// Preserve a runtime failure and the static handoff stage in the error chain.
+    pub fn worker_failure(
+        op: &'static str,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::WorkerFailure { op, source: Box::new(source) }
     }
 
     /// Map native errors without discarding errno or location.
@@ -231,6 +269,12 @@ impl VfsError {
         // has the same meaning as cancellation via OpContext.
         if source.raw_os_error() == Some(rustix::io::Errno::CANCELED.raw_os_error()) {
             return Self::Cancelled;
+        }
+        if source.raw_os_error() == Some(libc::EROFS) {
+            return Self::ReadOnly { uri: uri.clone(), source };
+        }
+        if source.raw_os_error() == Some(libc::ENAMETOOLONG) {
+            return Self::NameTooLong { uri: uri.clone(), max: None, source };
         }
         match source.kind() {
             io::ErrorKind::NotFound => Self::NotFound { uri: uri.clone() },
@@ -635,7 +679,7 @@ impl DirStream {
                     let result = worker.await;
                     self.worker.take();
                     if let Err(error) = result {
-                        return Some(Err(VfsError::Worker(error.to_string())));
+                        return Some(Err(VfsError::worker_failure("directory.next", error)));
                     }
                 }
                 None
@@ -659,7 +703,7 @@ impl DirStream {
         self.context.cancellation.cancel();
         self.receiver.close();
         if let Some(worker) = self.worker.as_mut() {
-            worker.await.map_err(|e| VfsError::Worker(e.to_string()))?;
+            worker.await.map_err(|e| VfsError::worker_failure("directory.close", e))?;
         }
         Ok(())
     }

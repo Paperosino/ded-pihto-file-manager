@@ -165,6 +165,14 @@ pub(super) fn rename_inner(
             scheme: "file",
         });
     }
-    let location = if error.kind() == std::io::ErrorKind::NotFound { &from } else { &to };
-    Err(VfsError::from_io(error, location))
+    if error.kind() == std::io::ErrorKind::NotFound {
+        return Err(VfsError::from_io(error, &from));
+    }
+    if error.raw_os_error() == Some(libc::ENAMETOOLONG)
+        && crate::name_policy::exceeded_limit(destination, target_name.as_bytes()).is_none()
+        && crate::name_policy::exceeded_limit(&source, source_name.as_bytes()).is_some()
+    {
+        return Err(crate::name_policy::leaf_error(error, &source, source_name.as_bytes(), &from));
+    }
+    Err(crate::name_policy::leaf_error(error, destination, target_name.as_bytes(), &to))
 }

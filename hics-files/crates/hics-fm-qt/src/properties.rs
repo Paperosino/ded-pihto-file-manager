@@ -1008,6 +1008,7 @@ fn describe_acl_error(error: &VfsError) -> QString {
         VfsError::SourceChanged { .. } | VfsError::NotFound { .. } => {
             message(codes::ACL_CHANGED, &[])
         },
+        VfsError::ReadOnly { .. } => message(codes::ACL_READ_ONLY, &[]),
         VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::EROFS) => {
             message(codes::ACL_READ_ONLY, &[])
         },
@@ -1019,6 +1020,7 @@ fn describe_acl_error(error: &VfsError) -> QString {
 fn describe_change_error(error: &VfsError) -> QString {
     match error {
         VfsError::PermissionDenied { .. } => message(codes::PERMISSIONS_NOT_OWNER, &[]),
+        VfsError::ReadOnly { .. } => message(codes::PERMISSIONS_READ_ONLY, &[]),
         VfsError::Io { source, .. } => match source.raw_os_error() {
             Some(libc::EROFS) => message(codes::PERMISSIONS_READ_ONLY, &[]),
             Some(libc::ENXIO) => message(codes::PERMISSIONS_REFUSED, &[]),
@@ -1434,8 +1436,7 @@ fn acl_error_causes_keep_their_distinct_localized_messages()
     let denied = VfsError::PermissionDenied { uri: uri.clone() };
     let invalid = VfsError::InvalidInput("bad acl".into());
     let changed = VfsError::SourceChanged { uri: uri.clone() };
-    let read_only =
-        VfsError::Io { source: std::io::Error::from_raw_os_error(libc::EROFS), uri: Some(uri) };
+    let read_only = VfsError::from_io(std::io::Error::from_raw_os_error(libc::EROFS), &uri);
     assert_eq!(describe_acl_error(&unsupported), message(codes::ACL_UNSUPPORTED, &[]));
     assert_eq!(describe_acl_error(&denied), message(codes::ACL_PERMISSION, &[]));
     assert_eq!(describe_acl_error(&invalid), message(codes::ACL_INVALID, &[]));

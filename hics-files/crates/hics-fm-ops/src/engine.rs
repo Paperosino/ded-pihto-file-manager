@@ -1434,6 +1434,8 @@ fn ambiguous_backend_error(error: &VfsError) -> bool {
         | VfsError::Unsupported { .. }
         | VfsError::SourceChanged { .. }
         | VfsError::NoSpace { .. }
+        | VfsError::ReadOnly { .. }
+        | VfsError::NameTooLong { .. }
         | VfsError::DestinationChanged { .. } => false,
         VfsError::Io { source, .. } => !matches!(
             source.raw_os_error(),

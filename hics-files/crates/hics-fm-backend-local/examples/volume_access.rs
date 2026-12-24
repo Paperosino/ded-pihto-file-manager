@@ -15,7 +15,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     assert!(space.read_only, "did not report MS_RDONLY");
     let result = LocalBackend.mkdir(&target, 0o700, context()).await;
     assert!(
-        matches!(result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::EROFS)),
+        matches!(result,Err(VfsError::ReadOnly{uri,source}) if uri==target && source.raw_os_error()==Some(libc::EROFS)),
         "missing EROFS"
     );
     println!("PASS mount read-only");

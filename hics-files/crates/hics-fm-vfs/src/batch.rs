@@ -95,7 +95,7 @@ async fn schedule<T: Send + 'static>(
         context.check()?;
         let (index, metadata) = finished
             .ok_or_else(|| VfsError::Worker("batch.incomplete".into()))?
-            .map_err(|error| VfsError::Worker(error.to_string()))??;
+            .map_err(|error| VfsError::worker_failure("batch.stat.join", error))??;
         results[index] = Some(metadata);
     }
     context.check()?;

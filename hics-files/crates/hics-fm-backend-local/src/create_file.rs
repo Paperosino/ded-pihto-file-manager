@@ -40,7 +40,7 @@ pub(crate) fn create(
             libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW,
             mode,
         )
-        .map_err(|error| VfsError::from_io(error, &uri))?;
+        .map_err(|error| crate::name_policy::leaf_error(error, &parent, name.as_bytes(), &uri))?;
         // Publication has happened; cancellation must not turn success into an abort.
         let finish = || -> std::io::Result<LocalIdentity> {
             let observed =

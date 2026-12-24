@@ -46,7 +46,7 @@ where
             _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
             _ = wait_deadline(context.deadline) => return Err(VfsError::Timeout),
             result = SLOTS.clone().acquire_owned() => {
-                result.map_err(|error| VfsError::Worker(error.to_string()))?
+                result.map_err(|error| VfsError::worker_failure("blocking.admit", error))?
             },
         };
         context.check()?;
@@ -67,7 +67,7 @@ where
             _ = wait_deadline(deadline) => Err(VfsError::Timeout),
             result = &mut request.worker => {
                 request.context.check()?;
-                result.map_err(|error| VfsError::Worker(error.to_string()))?
+                result.map_err(|error| VfsError::worker_failure("blocking.join", error))?
             },
         }
     })

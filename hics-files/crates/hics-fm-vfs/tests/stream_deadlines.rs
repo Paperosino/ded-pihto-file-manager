@@ -28,12 +28,40 @@ async fn failed_producer_after_partial_batch_never_looks_like_clean_eof() -> Tes
         matches!(stream.next().await, Some(Ok(_))),
         "partial result missing before worker panic"
     );
+    let Some(Err(error)) = stream.next().await else {
+        return Err("panic was silently interpreted as EOF".into());
+    };
+    assert_eq!(error.code(), "vfs.worker");
     assert!(
-        matches!(stream.next().await, Some(Err(VfsError::Worker(_)))),
-        "panic was silently interpreted as EOF"
+        matches!(&error, VfsError::WorkerFailure { op: "directory.next", .. }),
+        "directory.next must preserve the worker failure: {error:?}"
     );
+    let cause = std::error::Error::source(&error)
+        .and_then(|source| source.downcast_ref::<tokio::task::JoinError>())
+        .ok_or("directory producer lost the native join failure")?;
+    assert!(cause.is_panic(), "directory.next lost panic: {cause:?}");
     assert!(stream.next().await.is_none(), "worker failure was delivered twice");
     stream.close().await?;
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn explicit_close_preserves_the_failed_worker_cause() -> Test {
+    let (tx, rx) = mpsc::channel(1);
+    let worker = tokio::spawn(async move {
+        let _hold = tx;
+        std::panic::resume_unwind(Box::new("close fixture"));
+    });
+    let error =
+        DirStream::new(rx, context(), worker).close().await.err().ok_or("close lost panic")?;
+    assert!(
+        matches!(&error, VfsError::WorkerFailure { op: "directory.close", .. }),
+        "directory.close must preserve the worker failure: {error:?}"
+    );
+    let cause = std::error::Error::source(&error)
+        .and_then(|source| source.downcast_ref::<tokio::task::JoinError>())
+        .ok_or("close lost join cause")?;
+    assert!(cause.is_panic(), "directory.close lost panic: {cause:?}");
     Ok(())
 }
 
