@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="420" viewBox="0 0 1440 420" role="img" aria-labelledby="title">
+<title id="title">Дед Пихто · HICS Files</title>
+<defs>
+ <linearGradient id="sky" x2="1" y2=".35"><stop stop-color="#161528"/><stop offset=".44" stop-color="#262044"/><stop offset="1" stop-color="#684c91"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff0b7"/><stop offset="1" stop-color="#fa859a"/></linearGradient>
+ <linearGradient id="front" x2=".35" y2="1"><stop stop-color="#ede4ff"/><stop offset="1" stop-color="#aa96fa"/></linearGradient>
+</defs>
+<rect width="1440" height="420" rx="40" fill="url(#sky)"/>
+<g fill="none" stroke="#f4dfff" opacity=".21"><circle cx="1100" cy="210" r="189"/><circle cx="1100" cy="210" r="150"/><path d="M770 210H1390M1100 20V400" stroke-dasharray="4 9"/></g>
+<circle cx="1195" cy="132" r="88" fill="url(#sun)"/>
+<g transform="translate(937 98) rotate(-8 160 110)">
+<path d="M0 40Q0 6 34 6H103Q120 6 133 25L146 40H287Q320 40 320 74V214Q320 246 288 246H34Q0 246 0 212Z" fill="#8061d8"/>
+<rect x="28" y="58" width="254" height="144" rx="18" fill="#fff5da" transform="rotate(5 155 130)"/>
+<path d="M0 101H127Q143 101 158 85L170 73H289Q320 73 320 105V215Q320 246 286 246H34Q0 246 0 213Z" fill="url(#front)"/>
+<path d="M176 114Q181 155 219 160Q181 165 176 206Q171 165 133 160Q171 155 176 114" fill="#483577"/>
+</g>
+<g fill="#ffe2b7"><path d="M865 65l5 19 19 5-19 5-5 19-5-19-19-5 19-5Z"/><circle cx="1345" cy="270" r="6"/><circle cx="798" cy="309" r="4"/></g>
+<g font-family="DejaVu Sans,sans-serif"><text x="90" y="108" font-size="26" letter-spacing="7" fill="#e1cfff">HICS  /  FILES</text><text x="82" y="247" font-size="111" font-weight="bold" fill="#fff8ef">Дед Пихто</text><text x="91" y="324" font-size="32" fill="#ffcfaf">Linux   ·   Wayland   ·   Rust + Qt Quick</text></g>
+</svg>
