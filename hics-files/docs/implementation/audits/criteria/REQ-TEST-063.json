@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-063",
+  "spec": "| REQ-TEST-063 | `loom` MUST применяться к структурам с ручной синхронизацией; список структур фиксирован в этом разделе. | SHOULD |",
+  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "criteria": [
+    {
+      "condition": "Coalescer — один запуск после двух сигналов без потери отложенной работы",
+      "expected": "Coalescer — один запуск после двух сигналов без потери отложенной работы",
+      "observed": "Loom выполняет WatchGate::admit. Одна постановка и одно применение. Удаление защиты scheduled обнаружено.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "BatchQueue — порядок через переполнение и подтверждение доставки",
+      "expected": "BatchQueue — порядок через переполнение и подтверждение доставки",
+      "observed": "Модель однопозиционной доставки восстанавливает последовательность 1…4. Изменение may_advance для терминального события и потери подтверждения обнаружено.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "WatchRegistry — старое событие не меняет новую подписку",
+      "expected": "WatchRegistry — старое событие не меняет новую подписку",
+      "observed": "Loom перебирает остановку и замену параллельно с вызовом current. Ослабление сравнения поколений обнаружено.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ночной запуск с двумя вытеснениями и ограничениями §7.4",
+      "expected": "Ночной запуск с двумя вытеснениями и ограничениями §7.4",
+      "observed": "Отдельный release-пакет, счётчик полных исполнений ограничен сверху 200000, 200000, 100000 и снизу двумя. Включено в files-quality. Локальный прогон, удалённое задание не запускалось.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

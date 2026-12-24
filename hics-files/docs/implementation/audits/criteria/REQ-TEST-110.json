@@ -2,17 +2,28 @@
   "version": 1,
   "id": "REQ-TEST-110",
   "spec": "| REQ-TEST-110 | Все тесты SEC-01…SEC-20 MUST присутствовать и MUST быть обязательными в релизном гейте. | MUST |",
-  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
   "criteria": [
     {
       "condition": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
       "route": "script:archive-boundary",
       "expected": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",
-      "observed": "Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
+      "observed": "Ранее на 9d77b770. Десять отказов, конечный путь отсутствует, inode, ctime и содержимое контрольного файла неизменны.",
       "check": "script:archive-boundary",
       "probes": [
         "script:archive-boundary"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Контроль SEC-06 на TAR со ссылкой",
+      "expected": "Контроль SEC-06 на TAR со ссылкой",
+      "observed": "TAR со ссылкой отклонён, обычный успешно прочитан.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
       ],
       "verdict": "PASS"
     },
@@ -21,5 +32,6 @@
       "verdict": "NOT RUN",
       "reason": "Не все двадцать групп SEC включены в релизный гейт, SEC-05 покрыт частично."
     }
-  ]
+  ],
+  "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
 }

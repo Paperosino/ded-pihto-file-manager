@@ -3650,9 +3650,19 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 322,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "crates/hics-fm-qt/src/watch_admission.rs",
+        "qa/loom/src/lib.rs",
+        "scripts/isolated_contracts.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ASY-044.json",
+        "script:isolated-contracts"
+      ],
+      "remaining": "Не охвачены остальные пулы и кэши."
     },
     {
       "id": "REQ-CFG-001",
@@ -3956,11 +3966,14 @@
       "status": "partial",
       "implementation_evidence": [
         "ci/check_artifacts.py",
-        "qa/privacy/run.py"
+        "qa/privacy/run.py",
+        "scripts/artifact_privacy.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-009.json",
-        "script:privacy"
+        "script:privacy",
+        "script:artifact-privacy"
       ],
       "remaining": "Не подтверждены отсутствие всех абсолютных путей разработчика и полнота проверки истории."
     },
@@ -26091,9 +26104,19 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 752,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/watch_model.rs",
+        "crates/hics-fm-qt/src/watch_admission.rs",
+        "qa/loom/src/lib.rs",
+        "scripts/isolated_contracts.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-063.json",
+        "script:isolated-contracts",
+        "docs/implementation/acceptance/REQ-TEST-063.json"
+      ]
     },
     {
       "id": "REQ-TEST-064",
@@ -26514,18 +26537,34 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1149,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/check-uri-properties.py",
+        "fuzz/src/main.rs",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-100.json",
+        "script:uri-replay"
+      ],
+      "remaining": "Детерминированная проверка F-07 не подтверждает наличие всех двенадцати целей."
     },
     {
       "id": "REQ-TEST-101",
       "source": "docs/spec/22-testing-qa.md",
       "line": 1150,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "scripts/check-uri-properties.py",
+        "fuzz/src/main.rs",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-101.json",
+        "script:uri-replay"
+      ],
+      "remaining": "Нет полного покрытия парсеров и запуска всех применимых целей."
     },
     {
       "id": "REQ-TEST-102",
@@ -26545,9 +26584,17 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1152,
       "level": "MUST NOT",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-backend-archive/src/memory_contract.rs",
+        "scripts/isolated_contracts.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-103.json",
+        "script:isolated-contracts"
+      ],
+      "remaining": "Не проверен 7z и полный набор архивных целей."
     },
     {
       "id": "REQ-TEST-104",
@@ -26597,11 +26644,15 @@
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
-        "scripts/archive_boundary.py"
+        "scripts/archive_boundary.py",
+        "crates/hics-fm-backend-archive/src/memory_contract.rs",
+        "scripts/isolated_contracts.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-110.json",
-        "script:archive-boundary"
+        "script:archive-boundary",
+        "script:isolated-contracts"
       ],
       "remaining": "Не все двадцать групп SEC включены в релизный гейт, SEC-05 покрыт частично."
     },
@@ -26622,7 +26673,10 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-archive/src/memory_contract.rs",
+        "scripts/isolated_contracts.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-111.json",
@@ -26631,7 +26685,8 @@
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
         "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
         "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+        "script:isolated-contracts"
       ],
       "remaining": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
     },
@@ -26685,14 +26740,18 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-archive/src/memory_contract.rs",
+        "scripts/isolated_contracts.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
         "script:archive-boundary",
         "script:privacy",
         "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+        "script:isolated-contracts"
       ],
       "remaining": "Нет полной проверки распределения остальных SEC по привилегированным стендам."
     },
@@ -26897,7 +26956,9 @@
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/viewer.py",
-        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc",
+        "scripts/artifact_privacy.py",
+        "docs/implementation/ISOLATED_CONTRACTS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
@@ -26905,7 +26966,8 @@
         "script:privacy",
         "script:ci-reports",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "script:artifact-privacy"
       ],
       "remaining": "Проверить остальные артефакты, журналы и пиксели."
     },

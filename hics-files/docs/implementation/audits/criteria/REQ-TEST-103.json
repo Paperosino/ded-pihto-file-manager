@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-103",
+  "spec": "| REQ-TEST-103 | Фаззинг архивов MUST выполняться с распаковкой в `FakeVfs`; запись на реальную ФС из фаззера запрещена. | MUST NOT |",
+  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "criteria": [
+    {
+      "condition": "Проверки ZIP и TAR извлекают данные в FakeVfs",
+      "expected": "Проверки ZIP и TAR извлекают данные в FakeVfs",
+      "observed": "Реальные декодеры записывают в частную память. До и после отказа сверена карта файлов.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Фаззинг архивов MUST выполняться с распаковкой в `FakeVfs`; запись на реальную ФС из фаззера запрещена.",
+      "verdict": "NOT RUN",
+      "reason": "Не проверен 7z и полный набор архивных целей."
+    }
+  ]
+}

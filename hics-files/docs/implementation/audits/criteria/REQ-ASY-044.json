@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ASY-044",
+  "spec": "| REQ-ASY-044 | Loom MUST использоваться для проверки структур с ручной синхронизацией (пулы, кэши). | SHOULD |",
+  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "criteria": [
+    {
+      "condition": "Применение Loom к синхронизации наблюдателя",
+      "expected": "Применение Loom к синхронизации наблюдателя",
+      "observed": "Исполнены переходы допуска из исходников приложения в нескольких порядках.",
+      "route": "script:isolated-contracts",
+      "check": "script:isolated-contracts",
+      "probes": [
+        "script:isolated-contracts"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Loom MUST использоваться для проверки структур с ручной синхронизацией (пулы, кэши).",
+      "verdict": "NOT RUN",
+      "reason": "Не охвачены остальные пулы и кэши."
+    }
+  ]
+}
