@@ -1,40 +1,14 @@
 //! Navigation-owned shallow observation; bounded queued callbacks, no disk work in Qt.
 use super::*;
 use hics_fm_vfs::{PollState, RescanReason, WatchEvent, WatchMechanism, WatchMode};
-use std::time::{Duration, Instant};
+#[cfg(test)]
+use std::time::Duration;
+use std::time::Instant;
 
-/// The kernel batches incoming records. Also limit *applied* model changes:
-/// a slow scan may finish with another complete burst already queued.
-#[derive(Default)]
-pub(super) struct WatchGate {
-    pub(super) pending: bool,
-    after: Option<Instant>,
-    scheduled: bool,
-}
-#[derive(Debug, PartialEq)]
-enum Admission {
-    Start,
-    Schedule(Instant),
-    Waiting,
-}
-impl WatchGate {
-    pub(super) fn applied(&mut self, now: Instant) {
-        self.after = Some(now + Duration::from_millis(200));
-    }
-    fn admit(&mut self, now: Instant, explicit: bool) -> Admission {
-        if !explicit {
-            if !self.pending || self.scheduled {
-                return Admission::Waiting;
-            }
-            if let Some(at) = self.after.filter(|at| *at > now) {
-                self.scheduled = true;
-                return Admission::Schedule(at);
-            }
-        }
-        self.pending = false;
-        Admission::Start
-    }
-}
+#[path = "watch_admission.rs"]
+mod admission;
+use admission::{Admission, current};
+pub(super) type WatchGate = admission::WatchGate;
 
 impl qobject::FolderModel {
     fn watch_hint(mut self: Pin<&mut Self>) {
@@ -60,7 +34,7 @@ impl qobject::FolderModel {
             }
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if !token.is_cancelled() && model.rust().watch_serial == serial {
+                if current(token.is_cancelled(), model.rust().watch_serial, serial) {
                     model.as_mut().rust_mut().watch_gate.scheduled = false;
                     model.flush_refresh();
                 }
@@ -135,7 +109,7 @@ impl qobject::FolderModel {
                         .to_string();
                     let _ = qt.queue(move |mut model| {
                         crate::require_gui_thread();
-                        if !token.is_cancelled() && model.rust().watch_serial == serial {
+                        if current(token.is_cancelled(), model.rust().watch_serial, serial) {
                             model.as_mut().set_watch_error(QString::from(&message));
                         }
                     });
@@ -158,13 +132,13 @@ impl qobject::FolderModel {
             if qt
                 .queue(move |mut model| {
                     crate::require_gui_thread();
-                    if !started.is_cancelled() && model.rust().watch_serial == serial {
+                    if current(started.is_cancelled(), model.rust().watch_serial, serial) {
                         model.as_mut().set_watch_mechanism(QString::from(match mechanism {
                             WatchMechanism::Inotify => "inotify",
                             WatchMechanism::Polling => "polling",
                         }));
                         model.as_mut().set_watching(true);
-                        if !started.is_cancelled() && model.rust().watch_serial == serial {
+                        if current(started.is_cancelled(), model.rust().watch_serial, serial) {
                             model.as_mut().watch_hint();
                         }
                     }
@@ -174,7 +148,14 @@ impl qobject::FolderModel {
             {
                 return;
             }
-            tokio::select! {biased;_=token.cancelled()=>return,_=received=>{}}
+            let delivered = tokio::select! {
+                biased;
+                _ = token.cancelled() => return,
+                result = received => result,
+            };
+            if !admission::may_advance(delivered, false) {
+                return;
+            }
             loop {
                 let next = tokio::select! {
                     biased;
@@ -217,7 +198,7 @@ impl qobject::FolderModel {
                 if qt
                     .queue(move |mut model| {
                         crate::require_gui_thread();
-                        if !active.is_cancelled() && model.rust().watch_serial == serial {
+                        if current(active.is_cancelled(), model.rust().watch_serial, serial) {
                             model.as_mut().set_watch_mechanism(QString::from(
                                 match current_mechanism {
                                     WatchMechanism::Inotify => "inotify",
@@ -232,8 +213,7 @@ impl qobject::FolderModel {
                                 model.as_mut().watch_hint();
                             }
                             if ended
-                                && !active.is_cancelled()
-                                && model.rust().watch_serial == serial
+                                && current(active.is_cancelled(), model.rust().watch_serial, serial)
                             {
                                 model.as_mut().set_watching(false);
                                 model.as_mut().set_watch_mechanism(QString::default());
@@ -254,8 +234,12 @@ impl qobject::FolderModel {
                 {
                     return;
                 }
-                tokio::select! {biased;_=token.cancelled()=>return,_=received=>{}}
-                if ended {
+                let delivered = tokio::select! {
+                    biased;
+                    _ = token.cancelled() => return,
+                    result = received => result,
+                };
+                if !admission::may_advance(delivered, ended) {
                     return;
                 }
             }

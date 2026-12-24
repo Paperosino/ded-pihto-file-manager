@@ -5,7 +5,10 @@ import re
 import stat
 import sys
 
+# ASCII credentials in UTF-16 logs and colorized console reports.
+SGR = re.compile(rb"\x1b\[[0-9;:]{0,64}m")
 SECRET = re.compile(
+    rb"--(?:password|passwd|access-token|client-secret)(?:=|[ \t]{1,8})[^\s]+|"
     rb"fixture-secret-check|hics-fm-qml:|-----BEGIN (?:OPENSSH |RSA |EC |DSA |ENCRYPTED )?PRIVATE KEY-----"
     rb"|(?:smb|sftp|ftp|ftps|https?|dav[s]?)://[^/\s@]{1,256}(?::|%3a)[^/\s@]{1,512}@"
     rb"|(?:authorization\s{0,8}:\s{0,8}(?:basic|bearer)\s{1,8}|(?:access_token|refresh_token|id_token|password|client_secret|x-api-key|api_key)[\"']?\s{0,8}[:=]\s{0,8}[\"']?)[\w+/%.~-]{4,}"
@@ -34,12 +37,18 @@ def scan(parent, name):
                 for child in children:
                     scan(fd, child.name)
         else:
-            tail = b''
+            tail = normalized = b''
             while block := os.read(fd, 65536):
                 data = tail + block
                 if SECRET.search(data):
                     raise ValueError
                 tail = data[-2048:]
+                # Carry the normalized window separately. Color spans can
+                # occupy an entire block, including a split escape sequence.
+                plain = SGR.sub(b"", normalized + block.replace(b"\x00", b""))
+                if plain != data and SECRET.search(plain):
+                    raise ValueError
+                normalized = plain[-2048:]
         after = os.stat(name, dir_fd=parent, follow_symlinks=False)
         if not os.path.samestat(before, after) or before.st_ctime_ns != after.st_ctime_ns:
             raise ValueError

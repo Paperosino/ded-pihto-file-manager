@@ -39,10 +39,14 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y libacl1-dev libarchive-dev libseccomp-dev
+          sudo apt-get install -y libacl1-dev libarchive-dev libseccomp-dev strace
           rustup toolchain install nightly-2026-12-23 --profile minimal
           cargo +nightly-2026-12-23 install cargo-public-api --version 0.53.0 --locked
           cargo fetch --locked
+          python3 -B scripts/artifact_privacy.py
+          python3 -B scripts/isolated_contracts.py --archives-only
+          cargo fetch --locked --manifest-path fuzz/Cargo.toml
+          RUSTUP_TOOLCHAIN=nightly-2026-12-23 python3 -B scripts/check-uri-properties.py
           python3 -B scripts/release_contracts.py "$BASE"
           python3 -B scripts/test-host-docs.py
           python3 -B scripts/presentation_contracts.py --compare-base "$BASE"

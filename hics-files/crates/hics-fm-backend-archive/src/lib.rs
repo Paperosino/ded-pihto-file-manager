@@ -12,6 +12,8 @@ mod protected;
 pub use extract::{Extraction, ExtractionOptions, Step};
 use hics_fm_vfs::{OpContext, VfsError};
 mod index;
+#[cfg(test)]
+mod memory_contract;
 pub mod mount_runtime;
 mod names;
 mod recovery;

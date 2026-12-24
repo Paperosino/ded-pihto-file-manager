@@ -1,0 +1,11 @@
+[package]
+name = "hics-concurrency-models"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[workspace]
+
+[dev-dependencies]
+loom = "=0.7.2"

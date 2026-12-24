@@ -572,6 +572,12 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:runtime-contracts")
     if key in {"REQ-ARC-004","REQ-TEST-020"}:
         names.add("script:core-isolation")
+    if key in {"REQ-TEST-063","REQ-ASY-044","REQ-TEST-103","REQ-TEST-110","REQ-TEST-111","REQ-TEST-114"}:
+        names.add("script:isolated-contracts")
+    if key in {"REQ-TEST-134","REQ-ENG-009"}:
+        names.add("script:artifact-privacy")
+    if key in {"REQ-TEST-100","REQ-TEST-101"}:
+        names.add("script:uri-replay")
     if key in {"REQ-ENG-026","REQ-ENG-027","REQ-ENG-029","REQ-ENG-046","REQ-ENG-047","REQ-ENG-048",
                "REQ-ENG-050","REQ-ENG-051","REQ-ENG-060","REQ-ENG-061","REQ-ENG-099","REQ-ENG-100"}:
         names.add("script:rust-contracts")

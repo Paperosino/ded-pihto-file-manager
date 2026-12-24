@@ -73,6 +73,12 @@ def audit_script(stage,text):
                           "PASS display 1.0","PASS display 1.5","PASS display 2.0"])
     elif stage=="script:rust-contracts":
         exact_lines(text,["PASS Rust interface contracts","PASS structured startup error"])
+    elif stage=="script:uri-replay":
+        require(re.search(r"^PASS F-07 [1-9][0-9]* names$",text,re.M),"missing URI replay")
+    elif stage=="script:isolated-contracts":
+        exact_lines(text,["PASS watch interleavings","PASS archive memory effects"])
+    elif stage=="script:artifact-privacy":
+        exact_lines(text,["PASS private artifact encodings and boundaries"])
     elif stage=="script:core-isolation":
         exact_lines(text,["PASS core source isolation","PASS core syscall isolation"])
     elif stage=="script:runtime-contracts":
@@ -979,6 +985,9 @@ def commands(out,binary,cases,selected,base):
         "script:icon-layer":PY+["scripts/display_contracts.py","--layer"],
         "script:display-contracts":PY+["scripts/display_contracts.py"],
         "script:rust-contracts":PY+["scripts/rust_contracts.py",binary],
+        "script:uri-replay":PY+["scripts/check-uri-properties.py"],
+        "script:isolated-contracts":PY+["scripts/isolated_contracts.py"],
+        "script:artifact-privacy":PY+["scripts/artifact_privacy.py"],
         "script:core-isolation":PY+["scripts/core_isolation.py"],
         "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
         "script:directory-bench":PY+["scripts/directory_bench.py"],
