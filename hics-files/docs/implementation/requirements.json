@@ -32376,7 +32376,7 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2041,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/trash.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
@@ -32391,20 +32391,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-086.json",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::missing_info_and_symlink_are_distinct",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::listing_refuses_regular_info_directory",
-        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
-        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
-        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
-        "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit",
-        "script:vfs-guidance",
-        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "crates/hics-fm-vfs/tests/contracts.rs"
-      ],
-      "remaining": "Остаются полная таблица errno §12, длинный путь при допустимой длине компонента и проверка unwrap на I/O всех бэкендов."
+        "docs/implementation/acceptance/REQ-VFS-086.json"
+      ]
     },
     {
       "id": "REQ-VFS-087",

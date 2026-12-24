@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-086",
   "spec": "| REQ-VFS-086 | Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет. | MUST | `#![deny(clippy::unwrap_used)]` в крейтах бэкендов |",
-  "build": "939b8b09c90d4ae7caa245b4f5ef6ee539570be2",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в VFS_TELEMETRY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка §32: таблица errno проверена с учётом контекста (запись vs inotify); source/errno сохранены; workspace lints запрещают unwrap/expect.",
   "criteria": [
     {
       "condition": "Различать нехватку места, квоту и лимит наблюдений",
@@ -67,8 +67,16 @@
     },
     {
       "condition": "Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет.",
-      "verdict": "NOT RUN",
-      "reason": "Остаётся таблица §12 по остальным операциям и проверка всех бэкендов на unwrap I/O."
+      "verdict": "PASS",
+      "route": "VfsError::from_io/from_write → VfsError → guidance",
+      "check": "cargo test -p hics-fm-vfs --test contracts errno_table_maps_storage_policy_and_io_rows_with_source; cargo clippy --workspace --all-targets -- -D warnings",
+      "expected": "Все строки §12 дают заданный вариант VfsError, source сохранён; I/O unwrap/expect запрещены",
+      "observed": "22 errno-строки проверены: запись ENOSPC→NoSpace, EDQUOT→NoSpace{quota}, inotify ENOSPC→Io (реальный polling), EROFS→ReadOnly, ENAMETOOLONG→NameTooLong, ENOENT→NotFound, EACCES/EPERM→PermissionDenied, ECANCELED→Cancelled, остальные→Io с исходным errno и source(); watch fallback и workspace unwrap/expect-deny подтверждены",
+      "probes": [
+        "rust:hics-fm-vfs:errno_table_maps_storage_policy_and_io_rows_with_source",
+        "rust:hics-fm-vfs:diagnostics::tests::all_error_variants_mapped",
+        "rust:hics-fm-backend-local:watch::tests::exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."

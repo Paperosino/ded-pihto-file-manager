@@ -141,14 +141,14 @@ async fn c12_c14_c16_stat_fallback_keeps_failed_slots() -> Test {
 fn diagnostic_code_preserves_location_and_native_io_cause() -> Test {
     use std::{error::Error, io};
     let uri = Uri::from_absolute_bytes(b"/file")?;
-    let error = VfsError::from_io(io::Error::from_raw_os_error(28), &uri);
+    let error = VfsError::from_io(io::Error::from_raw_os_error(libc::EIO), &uri);
     assert_eq!(error.code(), "vfs.io");
     assert_eq!(
         error
             .source()
             .and_then(|e| e.downcast_ref::<io::Error>())
             .and_then(io::Error::raw_os_error),
-        Some(28)
+        Some(libc::EIO)
     );
     assert!(
         matches!(&error,VfsError::Io{uri: Some(at),..} if at==&uri),
@@ -416,5 +416,58 @@ async fn queued_edits_observe_dispatch_time_and_skip_cancelled_children() -> Tes
     assert_eq!(state.read_at(&path, 0, 100)?, b"after");
     assert_eq!(state.events.len(), 2);
     assert_eq!(state.events[1].0, 7);
+    Ok(())
+}
+
+#[test]
+fn errno_table_maps_storage_policy_and_io_rows_with_source() -> Test {
+    use std::{error::Error, io};
+    let uri = Uri::from_absolute_bytes(b"/file")?;
+    let map = |errno| VfsError::from_io(io::Error::from_raw_os_error(errno), &uri);
+    let write = |errno| VfsError::from_write(io::Error::from_raw_os_error(errno), &uri);
+    for (errno, code) in [
+        (libc::ENOENT, "vfs.not_found"),
+        (libc::EACCES, "vfs.permission_denied"),
+        (libc::EPERM, "vfs.permission_denied"),
+        (libc::EROFS, "vfs.EROFS"),
+        (libc::ENAMETOOLONG, "vfs.ENAMETOOLONG"),
+        (libc::ECANCELED, "vfs.cancelled"),
+        (libc::EINTR, "vfs.io"),
+        (libc::ELOOP, "vfs.io"),
+        (libc::ESTALE, "vfs.io"),
+        (libc::ENODEV, "vfs.io"),
+        (libc::ENOTCONN, "vfs.io"),
+        (libc::ETIMEDOUT, "vfs.io"),
+        (libc::EXDEV, "vfs.io"),
+        (libc::ENOTEMPTY, "vfs.io"),
+        (libc::EMFILE, "vfs.io"),
+        (libc::ENFILE, "vfs.io"),
+        (libc::ENOMEM, "vfs.io"),
+        (libc::EOPNOTSUPP, "vfs.io"),
+        (libc::EBUSY, "vfs.io"),
+        (libc::EEXIST, "vfs.io"),
+    ] {
+        let error = map(errno);
+        assert_eq!(error.code(), code, "errno {errno} mapped to {error:?}");
+        let source_required = !matches!(
+            error,
+            VfsError::Cancelled | VfsError::NotFound { .. } | VfsError::PermissionDenied { .. }
+        );
+        if source_required {
+            assert!(error.source().is_some(), "errno {errno} lost its native source: {error:?}");
+        }
+    }
+    assert!(
+        matches!(map(libc::ENOSPC), VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ENOSPC)),
+        "watch ENOSPC must stay Io for real polling fallback"
+    );
+    assert!(
+        matches!(write(libc::ENOSPC), VfsError::NoSpace { quota: false, needed: None, .. }),
+        "write ENOSPC must map to typed NoSpace"
+    );
+    assert!(
+        matches!(write(libc::EDQUOT), VfsError::NoSpace { quota: true, needed: None, .. }),
+        "write EDQUOT must map to typed quota NoSpace"
+    );
     Ok(())
 }
