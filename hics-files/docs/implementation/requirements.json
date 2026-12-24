@@ -6607,9 +6607,21 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1249,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ENG-162.json",
+        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots"
+      ],
+      "remaining": "Нет профиля выпущенной предыдущей MAJOR-версии для испытания миграции. Схема версии 1 относится к текущей ветке."
     },
     {
       "id": "REQ-ENG-163",
@@ -9020,13 +9032,20 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-103.json",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "script:folder-state"
       ],
-      "remaining": "Сохранить состояния всех окон, их позиции и режимы каждой вкладки. Проверены вкладки одного окна."
+      "remaining": "Остаются несколько окон, положения и прокрутка, состояние каждой панели вместе со вкладками."
     },
     {
       "id": "REQ-INT-104",
@@ -11242,7 +11261,13 @@
         "qa/privacy/viewer.py",
         "crates/hics-fm-qt/cpp/smoke_preferences.inc",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-093.json",
@@ -11251,7 +11276,7 @@
         "qa/listing/projection.cpp",
         "script:command-palette"
       ],
-      "remaining": "Нет полной карты остальных сценариев палитры."
+      "remaining": "Нужна полная карта достижимости всех действий через палитру."
     },
     {
       "id": "REQ-KBD-094",
@@ -14144,13 +14169,20 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-NAV-105.json",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "script:folder-state"
       ],
-      "remaining": "Проверить несколько окон, позиции, --new-window и восстановление после аварийного прерывания."
+      "remaining": "Для нескольких окон остаются позиции, независимые панели и прокрутка. Проверен первый --new-window после публикации одного окна."
     },
     {
       "id": "REQ-NAV-106",
@@ -24669,13 +24701,19 @@
       "level": "MUST",
       "status": "partial",
       "implementation_evidence": [
-        "qml/Hics/Files/HicsFileManager.qml"
+        "qml/Hics/Files/HicsFileManager.qml",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-989.json",
         "script:interaction-map"
       ],
-      "remaining": "Пройти остальные шаги §16.2 и §16.3 каждым каналом отдельно."
+      "remaining": "Остаются полные цепочки §16.2 и §16.3, включая вставку, корзину, Undo и переименование."
     },
     {
       "id": "REQ-SEL-990",
@@ -26423,13 +26461,21 @@
       "status": "partial",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
-        "scripts/test-virtual-rows.sh"
+        "scripts/test-virtual-rows.sh",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-083.json",
-        "script:virtual-rows"
+        "script:virtual-rows",
+        "script:folder-state"
       ],
-      "remaining": "Нет матрицы разрешений и смещений для всех тестов."
+      "remaining": "Требуется матрица разрешений и смещений прочих UI-проб. Offscreen не подтверждает поведение композитора."
     },
     {
       "id": "REQ-TEST-084",
@@ -26595,13 +26641,21 @@
       "implementation_evidence": [
         "scripts/check-uri-properties.py",
         "fuzz/src/main.rs",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md",
+        "fuzz/tests/tab_profile.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-100.json",
         "script:uri-replay"
       ],
-      "remaining": "Детерминированная проверка F-07 не подтверждает наличие всех двенадцати целей."
+      "remaining": "Остаётся сборка всех двенадцати целей §11.1. Проверка настроек детерминирована."
     },
     {
       "id": "REQ-TEST-101",
@@ -26612,13 +26666,21 @@
       "implementation_evidence": [
         "scripts/check-uri-properties.py",
         "fuzz/src/main.rs",
-        "docs/implementation/ISOLATED_CONTRACTS.md"
+        "docs/implementation/ISOLATED_CONTRACTS.md",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md",
+        "fuzz/tests/tab_profile.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-101.json",
         "script:uri-replay"
       ],
-      "remaining": "Нет полного покрытия парсеров и запуска всех применимых целей."
+      "remaining": "Не доказан запуск фаззинга по каждому изменённому парсеру на PR. Настроен только фиксированный набор примеров профиля и URI."
     },
     {
       "id": "REQ-TEST-102",
@@ -30398,14 +30460,22 @@
         "crates/hics-fm-app/src/crash.rs",
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/viewer.py",
-        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc",
+        "crates/hics-fm-qt/src/view_store.rs",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-004.json",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
+        "gui:CRASH_REPORTS",
+        "script:folder-state",
+        "script:interaction-map"
       ],
-      "remaining": "Нет проверки всех действий мышью и клавиатурой."
+      "remaining": "Проверить все оставшиеся действия обоими каналами."
     },
     {
       "id": "REQ-UX-005",
@@ -30428,13 +30498,20 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "crates/hics-fm-qt/src/view_store/tab_views.rs",
+        "crates/hics-fm-qt/src/view_store/tests.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/folder-state/tabs.cpp",
+        "qa/folder-state/checkpoint.py",
+        "docs/implementation/TAB_SESSION.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-006.json",
-        "docs/implementation/FOLDER_SESSION.md"
+        "docs/implementation/FOLDER_SESSION.md",
+        "script:folder-state"
       ],
-      "remaining": "Доказать восстановление окон, панелей и позиций совместно с вкладками."
+      "remaining": "Доказать совместное восстановление всех окон, панелей и позиций."
     },
     {
       "id": "REQ-UX-007",

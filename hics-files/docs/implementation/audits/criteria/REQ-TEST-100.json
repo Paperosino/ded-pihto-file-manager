@@ -2,13 +2,24 @@
   "version": 1,
   "id": "REQ-TEST-100",
   "spec": "| REQ-TEST-100 | Все 12 целей из §11.1 MUST существовать и MUST собираться в nightly. | MUST |",
-  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
   "criteria": [
     {
       "condition": "Сборка F-07 с nightly",
       "expected": "Сборка F-07 с nightly",
-      "observed": "Проверена сборка и исполнение контрольных имён URI на nightly.",
+      "observed": "Ранее на 914e42ea. Проверена сборка и исполнение контрольных имён URI на nightly.",
+      "route": "script:uri-replay",
+      "check": "script:uri-replay",
+      "probes": [
+        "script:uri-replay"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Регрессии URI и настроек вкладок на nightly.",
+      "expected": "Регрессии URI и настроек вкладок на nightly.",
+      "observed": "Локальный прогон CI-команды на nightly с проверкой имени теста. Все пять режимов и пять масштабов.",
       "route": "script:uri-replay",
       "check": "script:uri-replay",
       "probes": [
@@ -19,7 +30,8 @@
     {
       "condition": "Все 12 целей из §11.1 MUST существовать и MUST собираться в nightly.",
       "verdict": "NOT RUN",
-      "reason": "Детерминированная проверка F-07 не подтверждает наличие всех двенадцати целей."
+      "reason": "Остаётся сборка всех двенадцати целей §11.1. Проверка настроек детерминирована."
     }
-  ]
+  ],
+  "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
 }

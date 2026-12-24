@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "REQ-ENG-162",
+  "spec": "| REQ-ENG-162 | Новая версия MUST читать конфиг предыдущей MAJOR-версии (минимум одну) через миграцию; миграция MUST быть покрыта тестом на реальном файле. | MUST | потеря настроек — дефект уровня «потеря данных» | тест `migrate_from_previous_major` |",
+  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
+  "criteria": [
+    {
+      "condition": "Прежняя схема версии 1 читается без tab_views.",
+      "expected": "Прежняя схема версии 1 читается без tab_views.",
+      "observed": "Файловый round-trip сохранил дубликаты и отверг девять повреждённых расширений без потери адресов.",
+      "route": "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
+      "check": "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots",
+      "probes": [
+        "rust:hics-fm-qt:view_store::tests::legacy_tab_profile_round_trip_preserves_duplicate_slots"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Новая версия MUST читать конфиг предыдущей MAJOR-версии (минимум одну) через миграцию; миграция MUST быть покрыта тестом на реальном файле.",
+      "verdict": "NOT RUN",
+      "reason": "Нет профиля выпущенной предыдущей MAJOR-версии для испытания миграции. Схема версии 1 относится к текущей ветке."
+    }
+  ]
+}
