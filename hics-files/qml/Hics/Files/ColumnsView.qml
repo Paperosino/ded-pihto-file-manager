@@ -8,17 +8,20 @@ import Hics.Files 1.0
 // existing FolderModel. This component owns only the bounded chain and its viewport.
 FocusScope {
     id: columns
-    ArrowRepeat { id: arrowRepeat }
+    ArrowRepeat {
+        id: arrowRepeat
+    }
     property string renameEditingUri: ""
     readonly property Item renameViewport: {
         // itemAtIndex() alone is not observable when the delegate appears later.
         // Follow the live children and admit only the current, unpooled card.
-        if (!viewport.contentItem) return null
+        if (!viewport.contentItem)
+            return null;
         for (const card of viewport.contentItem.children) {
             if (card.index === activeColumn && viewport.itemAtIndex(activeColumn) === card)
-                return card.renameViewport
+                return card.renameViewport;
         }
-        return null
+        return null;
     }
     objectName: "columnsView"
     property string initialCursorUri: ""
@@ -34,7 +37,9 @@ FocusScope {
     readonly property int defaultColumnWidth: 220
     readonly property int minimumColumnWidth: Theme.scaled(140)
     readonly property int maximumColumnWidth: 480
-    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(Theme.rowHeights[Theme.defaultZoom] * Theme.uiScale))
+    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(
+                                                  Theme.rowHeights[Theme.defaultZoom]
+                                                  * Theme.uiScale))
     property int activeColumn: 0
     property int currentIndex: -1
     property string error: ""
@@ -44,19 +49,21 @@ FocusScope {
     readonly property int columnCount: chain.count
     readonly property int cachedModelCount: cache.length
     readonly property var activeDirectoryModel: {
-        cacheRevision
-        return activeColumn >= 0 && activeColumn < chain.count ? chain.get(activeColumn).folderModel : null
+        cacheRevision;
+        return activeColumn >= 0 && activeColumn < chain.count ? chain.get(activeColumn).folderModel :
+                                                                 null;
     }
-    readonly property string activeLocation: activeColumn >= 0 && activeColumn < chain.count ? chain.get(activeColumn).uri : ""
+    readonly property string activeLocation: activeColumn >= 0 && activeColumn < chain.count
+                                             ? chain.get(activeColumn).uri : ""
     /// Starting point of the cached chain. A representation change uses activeLocation
     /// instead, so the active directory and its selected entries remain representable.
     readonly property string rootLocation: chain.count > 0 ? chain.get(0).uri : ""
     readonly property string currentUri: {
-        previewRevision
-        cacheRevision
+        previewRevision;
+        cacheRevision;
         // A filter can remove the row before the deferred cursor restore.
-        return activeDirectoryModel && currentIndex >= 0 && currentIndex < activeDirectoryModel.count
-            ? activeDirectoryModel.rowUri(currentIndex) : ""
+        return activeDirectoryModel && currentIndex >= 0 && currentIndex
+                < activeDirectoryModel.count ? activeDirectoryModel.rowUri(currentIndex) : "";
     }
     property bool previewEnabled: true
     property int previewRevision: 0
@@ -64,18 +71,19 @@ FocusScope {
     property string previewImageSource: ""
     property string renderedPreviewSnapshot: ""
     readonly property string previewSnapshot: {
-        previewRevision
-        const model = activeDirectoryModel
-        if (!previewEnabled || !visible || !model || model.busy || model.refreshing
-                || currentIndex < 0 || model.selectedCount !== 1 || model.isDirectoryRow(currentIndex)
-                || !selectedOnly(model, currentIndex)) return ""
-        return model.rowSourceSnapshot(currentIndex)
+        previewRevision;
+        const model = activeDirectoryModel;
+        if (!previewEnabled || !visible || !model || model.busy || model.refreshing || currentIndex
+                < 0 || model.selectedCount !== 1 || model.isDirectoryRow(currentIndex) ||
+                !selectedOnly(model, currentIndex))
+            return "";
+        return model.rowSourceSnapshot(currentIndex);
     }
     readonly property string previewUri: previewSnapshot.length ? currentUri : ""
     property string previewName: ""
     readonly property real contentX: 0
     readonly property real contentY: 0
-    signal interacted()
+    signal interacted
     onInteracted: cancelEntryCompletion()
     signal viewportShrunk(var viewport, real previousHeight)
     signal activeDirectoryChanged(var directoryModel)
@@ -87,53 +95,68 @@ FocusScope {
     signal quickViewRequested(int row)
     signal propertiesRequested(int row)
     signal contextMenuRequested(int row, real sceneX, real sceneY)
-    signal copyToRequested()
-    signal moveToRequested()
+    signal copyToRequested
+    signal moveToRequested
 
-    ListModel { id: chain; dynamicRoles: true }
-    Component { id: directoryFactory; FolderModel {} }
-    PreviewModel { id: filePreview; objectName: "columnsPreviewModel" }
+    ListModel {
+        id: chain
+        dynamicRoles: true
+    }
+    Component {
+        id: directoryFactory
+        FolderModel {}
+    }
+    PreviewModel {
+        id: filePreview
+        objectName: "columnsPreviewModel"
+    }
     Connections {
         target: filePreview
         function onImageSourceChanged() {
-            columns.previewImageFailed = false
-            columns.previewImageSource = filePreview.imageSource
+            columns.previewImageFailed = false;
+            columns.previewImageSource = filePreview.imageSource;
         }
     }
 
-    function invalidatePreview() { ++previewRevision }
+    function invalidatePreview() {
+        ++previewRevision;
+    }
     function updatePreview(retry) {
-        const snapshot = previewSnapshot
-        if (!retry && snapshot === renderedPreviewSnapshot) return
+        const snapshot = previewSnapshot;
+        if (!retry && snapshot === renderedPreviewSnapshot)
+            return;
         // Clear the old payload before publishing the next identifying fields.
-        filePreview.cancel()
-        previewImageSource = ""
-        previewImageFailed = false
-        renderedPreviewSnapshot = ""
-        previewName = ""
-        if (!snapshot.length || !activeDirectoryModel
-                || activeDirectoryModel.rowForSourceSnapshot(snapshot) !== currentIndex) return
-        renderedPreviewSnapshot = snapshot
-        previewName = activeDirectoryModel.rowName(currentIndex)
-        filePreview.inspect(activeDirectoryModel.rowUri(currentIndex))
-        previewLayout.restart()
+        filePreview.cancel();
+        previewImageSource = "";
+        previewImageFailed = false;
+        renderedPreviewSnapshot = "";
+        previewName = "";
+        if (!snapshot.length || !activeDirectoryModel || activeDirectoryModel.rowForSourceSnapshot(
+                    snapshot) !== currentIndex)
+            return;
+        renderedPreviewSnapshot = snapshot;
+        previewName = activeDirectoryModel.rowName(currentIndex);
+        filePreview.inspect(activeDirectoryModel.rowUri(currentIndex));
+        previewLayout.restart();
     }
     // Unlike engine-wide callLater callbacks, these deferred tasks die with the view.
     Timer {
         id: previewLayout
         interval: 0
         onTriggered: {
-            if (!renderedPreviewSnapshot.length) return
-            viewport.forceLayout()
-            let right = viewport.footerItem ? viewport.footerItem.width : 0
-            for (let i = 0; i < chain.count; ++i) right += chain.get(i).widthPx
+            if (!renderedPreviewSnapshot.length)
+                return;
+            viewport.forceLayout();
+            let right = viewport.footerItem ? viewport.footerItem.width : 0;
+            for (let i = 0; i < chain.count; ++i)
+                right += chain.get(i).widthPx;
             // Reveal the optional final column without moving the active directory.
             if (right > viewport.contentX + viewport.width)
                 viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width),
-                    Math.max(0, right - viewport.width))
+                                             Math.max(0, right - viewport.width));
             // Preview is optional: on a narrow pane it must not scroll the
             // active directory entirely outside the clipped viewport.
-            columns.ensureVisible(columns.activeColumn)
+            columns.ensureVisible(columns.activeColumn);
         }
     }
     Timer {
@@ -151,352 +174,482 @@ FocusScope {
         interval: 0
         property var requests: []
         onTriggered: {
-            const pending = requests
-            requests = []
+            const pending = requests;
+            requests = [];
             for (const request of pending) {
-                if (request.index < 0 || request.index >= chain.count
-                        || chain.get(request.index).uri !== request.uri) continue
-                if (request.reveal) columns.ensureVisible(request.index)
-                if (request.activate) columns.activateColumn(request.index, request.takeFocus)
+                if (request.index < 0 || request.index >= chain.count || chain.get(
+                            request.index).uri !== request.uri)
+                    continue;
+                if (request.reveal)
+                    columns.ensureVisible(request.index);
+                if (request.activate)
+                    columns.activateColumn(request.index, request.takeFocus);
             }
         }
     }
     function deferNavigation(index, reveal, activate, takeFocus) {
-        deferredNavigation.requests = deferredNavigation.requests.concat([{
-            index: index, uri: chain.get(index).uri, reveal: reveal,
-            activate: activate, takeFocus: takeFocus
-        }])
-        deferredNavigation.restart()
+        deferredNavigation.requests = deferredNavigation.requests.concat([
+                                                                             {
+                                                                                 index: index,
+                                                                                 uri: chain.get(
+                                                                                          index).uri,
+                                                                                 reveal: reveal,
+                                                                                 activate: activate,
+                                                                                 takeFocus:
+                                                                                 takeFocus
+                                                                             }
+                                                                         ]);
+        deferredNavigation.restart();
     }
     function previewErrorText(code) {
         switch (code) {
-        case "unsupported": return qsTr("No preview is available for this type. Open the file to view it.")
-        case "encoding_unsupported": return qsTr("This text encoding is not supported by quick preview.")
-        case "image_too_large": return qsTr("The image is too large for quick preview.")
-        case "source_changed": return qsTr("The file changed while the preview was being prepared. Try again.")
-        case "not_regular": return qsTr("Quick preview supports regular files. Symbolic links and special files are not followed.")
-        case "timeout": return qsTr("Preparing the preview took too long. Try again.")
-        case "helper_unavailable": return qsTr("The preview helper is not installed or could not be started.")
-        case "read_failed": return qsTr("The file could not be read for preview.")
-        case "decode_failed": return qsTr("The image could not be decoded.")
-        default: return qsTr("The preview could not be prepared.")
+        case "unsupported":
+            return qsTr("No preview is available for this type. Open the file to view it.");
+        case "encoding_unsupported":
+            return qsTr("This text encoding is not supported by quick preview.");
+        case "image_too_large":
+            return qsTr("The image is too large for quick preview.");
+        case "source_changed":
+            return qsTr("The file changed while the preview was being prepared. Try again.");
+        case "not_regular":
+            return qsTr(
+                        "Quick preview supports regular files. Symbolic links and special files are not followed.");
+        case "timeout":
+            return qsTr("Preparing the preview took too long. Try again.");
+        case "helper_unavailable":
+            return qsTr("The preview helper is not installed or could not be started.");
+        case "read_failed":
+            return qsTr("The file could not be read for preview.");
+        case "decode_failed":
+            return qsTr("The image could not be decoded.");
+        default:
+            return qsTr("The preview could not be prepared.");
         }
     }
 
     // Raw names never pass through decodeURIComponent: a Linux name need not be UTF-8.
     // FolderModel accepts exact file URIs, or an absolute Unicode path from the address bar.
     function locationKey(value) {
-        if (typeof value !== "string" || value.length === 0 || !pathResolver) return ""
-        return pathResolver.canonicalLocation(value)
+        if (typeof value !== "string" || value.length === 0 || !pathResolver)
+            return "";
+        return pathResolver.canonicalLocation(value);
     }
 
     function cached(uri) {
-        return cache.find(entry => entry.uri === uri) || null
+        return cache.find(entry => entry.uri === uri) || null;
     }
     function chainIndex(uri) {
-        for (let index = 0; index < chain.count; ++index) if (chain.get(index).uri === uri) return index
-        return -1
+        for (let index = 0; index < chain.count; ++index)
+            if (chain.get(index).uri === uri)
+                return index;
+        return -1;
     }
     function stateFor(uri) {
-        const index = chainIndex(uri)
-        if (index >= 0) return chain.get(index)
-        const entry = cached(uri)
-        return entry || ({cursorIdentity: "", anchorIdentity: "", offset: 0, widthPx: defaultColumnWidth})
+        const index = chainIndex(uri);
+        if (index >= 0)
+            return chain.get(index);
+        const entry = cached(uri);
+        return entry || ({
+                             cursorIdentity: "",
+                             anchorIdentity: "",
+                             offset: 0,
+                             widthPx: defaultColumnWidth
+                         });
     }
     function visibleColumn(index) {
-        let left = 0
-        for (let i = 0; i < index; ++i) left += chain.get(i).widthPx
+        let left = 0;
+        for (let i = 0; i < index; ++i)
+            left += chain.get(i).widthPx;
         return index >= 0 && index < chain.count && left < viewport.contentX + viewport.width
-            && left + chain.get(index).widthPx > viewport.contentX
+                && left + chain.get(index).widthPx > viewport.contentX;
     }
     function touchDirectoryWatchers() {
-        if (!visible) return
+        if (!visible)
+            return;
         for (const entry of cache) {
-            const index = chainIndex(entry.uri)
+            const index = chainIndex(entry.uri);
             if (index >= 0 && (index === activeColumn || visibleColumn(index)))
-                entry.folderModel.touchWatcher()
+                entry.folderModel.touchWatcher();
         }
     }
     function syncActivity() {
         for (const entry of cache) {
-            const index = chainIndex(entry.uri)
-            entry.folderModel.setWatchActivity(index === activeColumn ? watchActivity
-                : index >= 0 && visibleColumn(index) ? Math.max(1, watchActivity) : 3)
+            const index = chainIndex(entry.uri);
+            entry.folderModel.setWatchActivity(index === activeColumn ? watchActivity : index >= 0
+                                                                        && visibleColumn(index)
+                                                                        ? Math.max(1,
+                                                                                   watchActivity) :
+                                                                          3);
         }
     }
     function savePosition(index) {
-        if (index < 0 || index >= chain.count) return
-        const card = viewport.itemAtIndex(index)
-        if (card) card.savePosition()
+        if (index < 0 || index >= chain.count)
+            return;
+        const card = viewport.itemAtIndex(index);
+        if (card)
+            card.savePosition();
     }
     function copyState(index, cursor, anchor, offset) {
-        if (index < 0 || index >= chain.count) return
-        const item = chain.get(index)
-        chain.setProperty(index, "cursorIdentity", cursor)
-        chain.setProperty(index, "anchorIdentity", anchor)
-        chain.setProperty(index, "offset", offset)
-        const entry = cached(item.uri)
+        if (index < 0 || index >= chain.count)
+            return;
+        const item = chain.get(index);
+        chain.setProperty(index, "cursorIdentity", cursor);
+        chain.setProperty(index, "anchorIdentity", anchor);
+        chain.setProperty(index, "offset", offset);
+        const entry = cached(item.uri);
         if (entry) {
-            entry.cursorIdentity = cursor
-            entry.anchorIdentity = anchor
-            entry.offset = offset
+            entry.cursorIdentity = cursor;
+            entry.anchorIdentity = anchor;
+            entry.offset = offset;
         }
     }
     function makeRoom() {
-        if (cache.length < cacheLimit) return true
-        let victim = null
+        if (cache.length < cacheLimit)
+            return true;
+        let victim = null;
         for (const entry of cache) {
-            const index = chainIndex(entry.uri)
-            if (index === activeColumn || (index >= 0 && visibleColumn(index))) continue
+            const index = chainIndex(entry.uri);
+            if (index === activeColumn || (index >= 0 && visibleColumn(index)))
+                continue;
             // Never cancel a user's admitted mutation merely to make a column cache slot.
-            if (entry.folderModel.trashing || entry.folderModel.creatingDirectory) continue
-            if (!victim || entry.used < victim.used) victim = entry
+            if (entry.folderModel.trashing || entry.folderModel.creatingDirectory)
+                continue;
+            if (!victim || entry.used < victim.used)
+                victim = entry;
         }
         if (!victim) {
-            error = qsTr("All cached folders are in use. Finish an operation or narrow the window before opening another folder.")
-            return false
+            error = qsTr(
+                        "All cached folders are in use. Finish an operation or narrow the window before opening another folder.");
+            return false;
         }
-        const index = chainIndex(victim.uri)
+        const index = chainIndex(victim.uri);
         if (index >= 0) {
-            savePosition(index)
+            savePosition(index);
             // Cursor and scroll anchors are exact URI + local identity snapshots;
             // unlike listing-local EntryIds they remain safe across model eviction.
-            chain.setProperty(index, "folderModel", null)
+            chain.setProperty(index, "folderModel", null);
         }
-        cache = cache.filter(entry => entry !== victim)
-        victim.folderModel.stopWatching()
-        victim.folderModel.destroy()
-        ++cacheRevision
-        return true
+        cache = cache.filter(entry => entry !== victim);
+        victim.folderModel.stopWatching();
+        victim.folderModel.destroy();
+        ++cacheRevision;
+        return true;
     }
     function acquire(uri) {
-        let entry = cached(uri)
+        let entry = cached(uri);
         if (entry) {
-            entry.used = ++useCounter
-            return entry.folderModel
+            entry.used = ++useCounter;
+            return entry.folderModel;
         }
-        if (!makeRoom()) return null
-        const directory = directoryFactory.createObject(columns)
+        if (!makeRoom())
+            return null;
+        const directory = directoryFactory.createObject(columns);
         if (!directory) {
-            error = qsTr("Could not create a directory column.")
-            return null
+            error = qsTr("Could not create a directory column.");
+            return null;
         }
-        directory.setWatchActivity(watchActivity)
+        directory.setWatchActivity(watchActivity);
         if (!directory.attachSelectionContext(pathResolver) || !directory.loadProjection(uri)) {
-            error = directory.error || qsTr("Choose an absolute local folder.")
-            directory.destroy()
-            return null
+            error = directory.error || qsTr("Choose an absolute local folder.");
+            directory.destroy();
+            return null;
         }
-        const previous = stateFor(uri)
-        entry = {uri: uri, folderModel: directory, used: ++useCounter,
-            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity,
-            offset: previous.offset, widthPx: previous.widthPx}
-        cache = cache.concat([entry])
-        ++cacheRevision
-        return directory
+        const previous = stateFor(uri);
+        entry = {
+            uri: uri,
+            folderModel: directory,
+            used: ++useCounter,
+            cursorIdentity: previous.cursorIdentity,
+            anchorIdentity: previous.anchorIdentity,
+            offset: previous.offset,
+            widthPx: previous.widthPx
+        };
+        cache = cache.concat([entry]);
+        ++cacheRevision;
+        return directory;
     }
     function ensureColumn(index) {
-        if (index < 0 || index >= chain.count) return null
-        const item = chain.get(index)
-        if (item.folderModel) return item.folderModel
-        const model = acquire(item.uri)
-        if (model) chain.setProperty(index, "folderModel", model)
-        return model
+        if (index < 0 || index >= chain.count)
+            return null;
+        const item = chain.get(index);
+        if (item.folderModel)
+            return item.folderModel;
+        const model = acquire(item.uri);
+        if (model)
+            chain.setProperty(index, "folderModel", model);
+        return model;
     }
     function navigate(location, representationOnly) {
-        if (chain.count > 0) interacted()
-        const uri = locationKey(location)
-        if (!uri) { error = qsTr("Choose an absolute local folder."); return false }
-        error = ""
-        for (let i = 0; i < chain.count; ++i) savePosition(i)
-        const previousModel = activeDirectoryModel
-        const model = acquire(uri)
-        if (!model) return false
-        if (previousModel && model !== previousModel && !model.copyFilterFrom(previousModel)) return false
-        if (!representationOnly && !pathResolver.beginSelectionNavigation(uri)) return false
-        const previous = stateFor(uri)
-        chain.clear()
-        chain.append({uri: uri, folderModel: model, widthPx: previous.widthPx,
-            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset})
-        activeColumn = 0
-        currentIndex = -1
-        viewport.contentX = 0
-        ++cacheRevision
-        syncActivity()
-        deferNavigation(0, false, true, false)
-        return true
+        if (chain.count > 0)
+            interacted();
+        const uri = locationKey(location);
+        if (!uri) {
+            error = qsTr("Choose an absolute local folder.");
+            return false;
+        }
+        error = "";
+        for (let i = 0; i < chain.count; ++i)
+            savePosition(i);
+        const previousModel = activeDirectoryModel;
+        const model = acquire(uri);
+        if (!model)
+            return false;
+        if (previousModel && model !== previousModel && !model.copyFilterFrom(previousModel))
+            return false;
+        if (!representationOnly && !pathResolver.beginSelectionNavigation(uri))
+            return false;
+        const previous = stateFor(uri);
+        chain.clear();
+        chain.append({
+                         uri: uri,
+                         folderModel: model,
+                         widthPx: previous.widthPx,
+                         cursorIdentity: previous.cursorIdentity,
+                         anchorIdentity: previous.anchorIdentity,
+                         offset: previous.offset
+                     });
+        activeColumn = 0;
+        currentIndex = -1;
+        viewport.contentX = 0;
+        ++cacheRevision;
+        syncActivity();
+        deferNavigation(0, false, true, false);
+        return true;
     }
     function truncateAfter(index) {
-        if (index + 1 >= chain.count) return
-        for (let i = index + 1; i < chain.count; ++i) savePosition(i)
-        chain.remove(index + 1, chain.count - index - 1)
-        if (activeColumn > index) activeColumn = index
-        ++cacheRevision
-        syncActivity()
+        if (index + 1 >= chain.count)
+            return;
+        for (let i = index + 1; i < chain.count; ++i)
+            savePosition(i);
+        chain.remove(index + 1, chain.count - index - 1);
+        if (activeColumn > index)
+            activeColumn = index;
+        ++cacheRevision;
+        syncActivity();
     }
     function activateColumn(index, takeFocus) {
-        if (takeFocus) interacted()
-        if (index < 0 || index >= chain.count) return
-        const changing = index !== activeColumn
-        const previouslyLoaded = chain.get(index).folderModel !== null
-        if (changing) savePosition(activeColumn)
-        const previousModel = activeDirectoryModel
-        const target = ensureColumn(index)
-        if (!target) return
-        if (changing && previousModel && !target.copyFilterFrom(previousModel)) return
-        if (changing && !pathResolver.beginSelectionNavigation(chain.get(index).uri)) return
-        activeColumn = index
-        const entry = cached(chain.get(index).uri)
-        if (entry) entry.used = ++useCounter
-        const card = viewport.itemAtIndex(index)
-        if (card && (changing || !previouslyLoaded)) card.restorePosition()
-        else if (card) currentIndex = card.cursorIndex
-        else currentIndex = -1
-        ensureVisible(index)
-        syncActivity()
-        if (takeFocus) forceActiveFocus(Qt.OtherFocusReason)
+        if (takeFocus)
+            interacted();
+        if (index < 0 || index >= chain.count)
+            return;
+        const changing = index !== activeColumn;
+        const previouslyLoaded = chain.get(index).folderModel !== null;
+        if (changing)
+            savePosition(activeColumn);
+        const previousModel = activeDirectoryModel;
+        const target = ensureColumn(index);
+        if (!target)
+            return;
+        if (changing && previousModel && !target.copyFilterFrom(previousModel))
+            return;
+        if (changing && !pathResolver.beginSelectionNavigation(chain.get(index).uri))
+            return;
+        activeColumn = index;
+        const entry = cached(chain.get(index).uri);
+        if (entry)
+            entry.used = ++useCounter;
+        const card = viewport.itemAtIndex(index);
+        if (card && (changing || !previouslyLoaded))
+            card.restorePosition();
+        else if (card)
+            currentIndex = card.cursorIndex;
+        else
+            currentIndex = -1;
+        ensureVisible(index);
+        syncActivity();
+        if (takeFocus)
+            forceActiveFocus(Qt.OtherFocusReason);
     }
     function ensureVisible(index) {
-        if (index < 0 || index >= chain.count) return
+        if (index < 0 || index >= chain.count)
+            return;
         // Appending a column queues ListView layout. Flush it before clamping
         // against contentWidth, otherwise the new child can remain clipped.
-        viewport.forceLayout()
-        let left = 0
-        for (let i = 0; i < index; ++i) left += chain.get(i).widthPx
-        const right = left + chain.get(index).widthPx
-        const maximum = Math.max(0, viewport.contentWidth - viewport.width)
-        if (left < viewport.contentX) viewport.contentX = Math.max(0, left)
+        viewport.forceLayout();
+        let left = 0;
+        for (let i = 0; i < index; ++i)
+            left += chain.get(i).widthPx;
+        const right = left + chain.get(index).widthPx;
+        const maximum = Math.max(0, viewport.contentWidth - viewport.width);
+        if (left < viewport.contentX)
+            viewport.contentX = Math.max(0, left);
         else if (right > viewport.contentX + viewport.width)
-            viewport.contentX = Math.min(maximum, Math.max(0, right - viewport.width))
-        syncActivity()
+            viewport.contentX = Math.min(maximum, Math.max(0, right - viewport.width));
+        syncActivity();
     }
     function selectedOnly(model, row) {
-        if (!model || row < 0 || model.selectedCount !== 1) return false
+        if (!model || row < 0 || model.selectedCount !== 1)
+            return false;
         try {
-            const selected = JSON.parse(model.selectedSourcesJson())
-            return selected.length === 1 && selected[0].uri === model.rowUri(row)
-        } catch (failure) { return false }
+            const selected = JSON.parse(model.selectedSourcesJson());
+            return selected.length === 1 && selected[0].uri === model.rowUri(row);
+        } catch (failure) {
+            return false;
+        }
     }
     function followSelection(index, row, takeFocus) {
-        if (index < 0 || index >= chain.count) return false
-        const model = chain.get(index).folderModel
+        if (index < 0 || index >= chain.count)
+            return false;
+        const model = chain.get(index).folderModel;
         if (!selectedOnly(model, row) || !model.isDirectoryRow(row)) {
-            truncateAfter(index)
-            return false
+            truncateAfter(index);
+            return false;
         }
-        const uri = model.rowUri(row)
+        const uri = model.rowUri(row);
         if (index + 1 < chain.count && chain.get(index + 1).uri === uri) {
-            if (takeFocus) activateColumn(index + 1, true)
-            return true
+            if (takeFocus)
+                activateColumn(index + 1, true);
+            return true;
         }
         if (index + 1 >= depthLimit) {
-            error = qsTr("The maximum depth is 64 columns. Open this folder as a new starting point to continue.")
-            return false
+            error = qsTr(
+                        "The maximum depth is 64 columns. Open this folder as a new starting point to continue.");
+            return false;
         }
-        const next = acquire(uri)
-        if (!next) return false
-        truncateAfter(index)
-        const previous = stateFor(uri)
-        chain.append({uri: uri, folderModel: next, widthPx: previous.widthPx,
-            cursorIdentity: previous.cursorIdentity, anchorIdentity: previous.anchorIdentity, offset: previous.offset})
-        syncActivity()
-        deferNavigation(index + 1, true, takeFocus, true)
-        return true
+        const next = acquire(uri);
+        if (!next)
+            return false;
+        truncateAfter(index);
+        const previous = stateFor(uri);
+        chain.append({
+                         uri: uri,
+                         folderModel: next,
+                         widthPx: previous.widthPx,
+                         cursorIdentity: previous.cursorIdentity,
+                         anchorIdentity: previous.anchorIdentity,
+                         offset: previous.offset
+                     });
+        syncActivity();
+        deferNavigation(index + 1, true, takeFocus, true);
+        return true;
     }
     function choose(index, row, modifiers, follow) {
-        interacted()
-        if (!interactionEnabled || index < 0 || index >= chain.count) return
-        const model = ensureColumn(index)
-        if (!model || model.busy || row < 0 || row >= model.count) return
-        activateColumn(index, false)
-        const card = viewport.itemAtIndex(index)
-        if (card) card.setCursor(row)
-        currentIndex = row
-        model.selectRow(row, ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 : 0))
-        if (card) card.savePosition()
-        if (follow) followSelection(index, row, false)
-        forceActiveFocus(Qt.MouseFocusReason)
+        interacted();
+        if (!interactionEnabled || index < 0 || index >= chain.count)
+            return;
+        const model = ensureColumn(index);
+        if (!model || model.busy || row < 0 || row >= model.count)
+            return;
+        activateColumn(index, false);
+        const card = viewport.itemAtIndex(index);
+        if (card)
+            card.setCursor(row);
+        currentIndex = row;
+        model.selectRow(row, ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers
+                                                                            & Qt.ShiftModifier) ? 2 :
+                                                                                                  0));
+        if (card)
+            card.savePosition();
+        if (follow)
+            followSelection(index, row, false);
+        forceActiveFocus(Qt.MouseFocusReason);
     }
     function moveCursor(delta, edge, modifiers) {
-        interacted()
-        const model = activeDirectoryModel
-        if (!model || model.busy || model.count === 0) return
-        const row = edge < 0 ? 0 : edge > 0 ? model.count - 1
-            : Math.max(0, Math.min(model.count - 1, (currentIndex < 0 ? 0 : currentIndex) + delta))
-        const card = viewport.itemAtIndex(activeColumn)
+        interacted();
+        const model = activeDirectoryModel;
+        if (!model || model.busy || model.count === 0)
+            return;
+        const row = edge < 0 ? 0 : edge > 0 ? model.count - 1 : Math.max(0, Math.min(model.count - 1,
+                                                                                     (currentIndex
+                                                                                      < 0 ? 0 : currentIndex)
+                                                                                     + delta));
+        const card = viewport.itemAtIndex(activeColumn);
         if ((modifiers & Qt.ControlModifier) && !(modifiers & Qt.ShiftModifier)) {
             // Ctrl+navigation moves only the cursor, never toggles the visited row.
-            if (card) card.setCursor(row)
-            currentIndex = row
-            model.moveSelectionCursor(row)
-            if (card) card.savePosition()
+            if (card)
+                card.setCursor(row);
+            currentIndex = row;
+            model.moveSelectionCursor(row);
+            if (card)
+                card.savePosition();
         } else {
             // Keyboard range extension starts at the pre-move cursor. Mouse Shift-click
             // deliberately does not invent an anchor when the selection has none.
-            if (modifiers & Qt.ShiftModifier) model.anchorRange(currentIndex >= 0 ? currentIndex : 0)
-            choose(activeColumn, row, modifiers, true)
+            if (modifiers & Qt.ShiftModifier)
+                model.anchorRange(currentIndex >= 0 ? currentIndex : 0);
+            choose(activeColumn, row, modifiers, true);
         }
-        if (card) card.revealCursor()
+        if (card)
+            card.revealCursor();
     }
     function openCurrent(ask) {
-        interacted()
-        const model = activeDirectoryModel
-        if (!model || model.busy || currentIndex < 0) return
+        interacted();
+        const model = activeDirectoryModel;
+        if (!model || model.busy || currentIndex < 0)
+            return;
         if (model.isDirectoryRow(currentIndex)) {
-            if (!selectedOnly(model, currentIndex)) model.selectRow(currentIndex, 0)
+            if (!selectedOnly(model, currentIndex))
+                model.selectRow(currentIndex, 0);
             // Keyboard Right admits the child independently of whether a card is visible.
-            followSelection(activeColumn, currentIndex, true)
+            followSelection(activeColumn, currentIndex, true);
         } else {
-            if (ask) contextOpenRequested(currentIndex, true)
-            else activationRequested(currentIndex)
+            if (ask)
+                contextOpenRequested(currentIndex, true);
+            else
+                activationRequested(currentIndex);
         }
     }
     function dismissRightColumns() {
-        if (activeColumn + 1 >= chain.count) return false
-        truncateAfter(activeColumn)
-        ensureVisible(activeColumn)
-        forceActiveFocus(Qt.OtherFocusReason)
-        return true
+        if (activeColumn + 1 >= chain.count)
+            return false;
+        truncateAfter(activeColumn);
+        ensureVisible(activeColumn);
+        forceActiveFocus(Qt.OtherFocusReason);
+        return true;
     }
     function goUp() {
-        interacted()
-        if (activeColumn > 0) { activateColumn(activeColumn - 1, true); return true }
-        const parent = pathResolver && activeLocation ? pathResolver.parentLocation(activeLocation) : ""
-        return parent.length > 0 && navigate(parent)
+        interacted();
+        if (activeColumn > 0) {
+            activateColumn(activeColumn - 1, true);
+            return true;
+        }
+        const parent = pathResolver && activeLocation ? pathResolver.parentLocation(activeLocation) :
+                                                        "";
+        return parent.length > 0 && navigate(parent);
     }
     function setColumnWidth(index, width) {
-        if (index < 0 || index >= chain.count || !Number.isFinite(width)) return
-        const bounded = Math.max(minimumColumnWidth, Math.min(maximumColumnWidth, Math.round(width)))
-        chain.setProperty(index, "widthPx", bounded)
-        const entry = cached(chain.get(index).uri)
-        if (entry) entry.widthPx = bounded
-        activeReveal.restart()
+        if (index < 0 || index >= chain.count || !Number.isFinite(width))
+            return;
+        const bounded = Math.max(minimumColumnWidth, Math.min(maximumColumnWidth, Math.round(
+                                                                  width)));
+        chain.setProperty(index, "widthPx", bounded);
+        const entry = cached(chain.get(index).uri);
+        if (entry)
+            entry.widthPx = bounded;
+        activeReveal.restart();
     }
     function indexAt(x, y) {
-        const card = viewport.itemAtIndex(activeColumn)
-        if (!card) return -1
-        const point = card.mapFromItem(columns, x, y)
-        return card.indexAt(point.x, point.y)
+        const card = viewport.itemAtIndex(activeColumn);
+        if (!card)
+            return -1;
+        const point = card.mapFromItem(columns, x, y);
+        return card.indexAt(point.x, point.y);
     }
     function positionViewAtIndex(index, mode) {
-        const card = viewport.itemAtIndex(activeColumn)
-        if (card) card.positionViewAtIndex(index, mode)
+        const card = viewport.itemAtIndex(activeColumn);
+        if (card)
+            card.positionViewAtIndex(index, mode);
     }
     function cancelEntryCompletion() {
-        if (!entryCompletion) return
-        entryCompletion.stop()
-        entryCompletion.snapshot = ""
-        entryCompletion.owner = null
+        if (!entryCompletion)
+            return;
+        entryCompletion.stop();
+        entryCompletion.snapshot = "";
+        entryCompletion.owner = null;
     }
     function completeEntryEdit(owner, row) {
-        if (!owner || owner !== activeDirectoryModel || activeColumn < 0 || activeColumn >= chain.count) return
-        const snapshot = owner.rowSourceSnapshot(row)
-        if (!snapshot.length) return
-        entryCompletion.owner = owner
-        entryCompletion.column = activeColumn
-        entryCompletion.uri = chain.get(activeColumn).uri
-        entryCompletion.snapshot = snapshot
-        entryCompletion.restart()
+        if (!owner || owner !== activeDirectoryModel || activeColumn < 0 || activeColumn
+                >= chain.count)
+
+            return;
+        const snapshot = owner.rowSourceSnapshot(row);
+        if (!snapshot.length)
+            return;
+        entryCompletion.owner = owner;
+        entryCompletion.column = activeColumn;
+        entryCompletion.uri = chain.get(activeColumn).uri;
+        entryCompletion.snapshot = snapshot;
+        entryCompletion.restart();
     }
     Timer {
         id: entryCompletion
@@ -506,75 +659,119 @@ FocusScope {
         property string uri: ""
         property string snapshot: ""
         onTriggered: {
-            if (!snapshot.length) return
+            if (!snapshot.length)
+                return;
             if (!owner || owner !== columns.activeDirectoryModel || column !== columns.activeColumn
                     || column < 0 || column >= chain.count || chain.get(column).uri !== uri
-                    || chain.get(column).folderModel !== owner) { snapshot = ""; owner = null; return }
+                    || chain.get(column).folderModel !== owner) {
+                snapshot = "";
+                owner = null;
+                return;
+            }
             // directoryCreated can precede refreshing=false. Resolve the captured
             // new identity only after publication, never reuse its transient row.
-            const row = owner.rowForSourceSnapshot(snapshot)
-            if (row === -1) return
-            const state = chain.get(column)
-            const anchor = state.anchorIdentity.length ? owner.rowForSourceSnapshot(state.anchorIdentity) : -2
-            if (anchor === -1) return
+            const row = owner.rowForSourceSnapshot(snapshot);
+            if (row === -1)
+                return;
+            const state = chain.get(column);
+            const anchor = state.anchorIdentity.length ? owner.rowForSourceSnapshot(
+                                                             state.anchorIdentity) : -2;
+            if (anchor === -1)
+                return;
             if (row >= 0) {
                 columns.copyState(column, snapshot, anchor >= 0 ? state.anchorIdentity : snapshot,
-                    anchor >= 0 ? state.offset : 0)
-                columns.ensureVisible(column)
-                const card = viewport.itemAtIndex(column)
+                                  anchor >= 0 ? state.offset : 0);
+                columns.ensureVisible(column);
+                const card = viewport.itemAtIndex(column);
                 if (card && card.ownsSlot() && card.folderModel === owner) {
-                    card.restorePosition()
-                    card.setCursor(row)
-                    columns.currentIndex = row
-                    card.revealCursor()
-                    card.savePosition()
+                    card.restorePosition();
+                    card.setCursor(row);
+                    columns.currentIndex = row;
+                    card.revealCursor();
+                    card.savePosition();
                 } else {
                     // A future live card must restore the completed entry visibly.
-                    columns.copyState(column, snapshot, snapshot, 0)
-                    columns.currentIndex = row
+                    columns.copyState(column, snapshot, snapshot, 0);
+                    columns.currentIndex = row;
                 }
             }
-            snapshot = ""
-            owner = null
+            snapshot = "";
+            owner = null;
         }
     }
-    function forceLayout() { viewport.forceLayout() }
-    function refresh() { if (activeDirectoryModel) activeDirectoryModel.refresh() }
-    function setWatchActivity(state) { watchActivity = state; syncActivity() }
+    function forceLayout() {
+        viewport.forceLayout();
+    }
+    function refresh() {
+        if (activeDirectoryModel)
+            activeDirectoryModel.refresh();
+    }
+    function setWatchActivity(state) {
+        watchActivity = state;
+        syncActivity();
+    }
 
     onPreviewSnapshotChanged: updatePreview(false)
     Connections {
         target: columns.activeDirectoryModel
         // A single-selection change need not change selectedCount. Re-evaluate
         // after the whole model publication, including identity/projection updates.
-        function onDataChanged() { previewInvalidation.restart() }
-        function onRefreshApplied() { previewInvalidation.restart(); if (entryCompletion.snapshot.length) entryCompletion.restart() }
-        function onSortApplied() { previewInvalidation.restart(); if (entryCompletion.snapshot.length) entryCompletion.restart() }
-        function onBusyChanged() { if (entryCompletion.snapshot.length) entryCompletion.restart() }
-        function onRefreshingChanged() { if (entryCompletion.snapshot.length) entryCompletion.restart() }
-        function onSortingChanged() { if (entryCompletion.snapshot.length) entryCompletion.restart() }
+        function onDataChanged() {
+            previewInvalidation.restart();
+        }
+        function onRefreshApplied() {
+            previewInvalidation.restart();
+            if (entryCompletion.snapshot.length)
+                entryCompletion.restart();
+        }
+        function onSortApplied() {
+            previewInvalidation.restart();
+            if (entryCompletion.snapshot.length)
+                entryCompletion.restart();
+        }
+        function onBusyChanged() {
+            if (entryCompletion.snapshot.length)
+                entryCompletion.restart();
+        }
+        function onRefreshingChanged() {
+            if (entryCompletion.snapshot.length)
+                entryCompletion.restart();
+        }
+        function onSortingChanged() {
+            if (entryCompletion.snapshot.length)
+                entryCompletion.restart();
+        }
     }
     onCurrentIndexChanged: {
-        const card = viewport.itemAtIndex(activeColumn)
-        if (card && activeDirectoryModel && currentIndex >= -1 && currentIndex < activeDirectoryModel.count)
-            card.setCursor(currentIndex)
+        const card = viewport.itemAtIndex(activeColumn);
+        if (card && activeDirectoryModel && currentIndex >= -1 && currentIndex
+                < activeDirectoryModel.count)
+            card.setCursor(currentIndex);
     }
-    onActiveDirectoryModelChanged: { cancelEntryCompletion(); activeDirectoryChanged(activeDirectoryModel) }
+    onActiveDirectoryModelChanged: {
+        cancelEntryCompletion();
+        activeDirectoryChanged(activeDirectoryModel);
+    }
     onActiveLocationChanged: cancelEntryCompletion()
     onWatchActivityChanged: syncActivity()
     onVisibleChanged: {
-        if (!visible) for (const entry of cache) entry.folderModel.setWatchActivity(3)
-        else syncActivity()
+        if (!visible)
+            for (const entry of cache)
+                entry.folderModel.setWatchActivity(3);
+        else
+            syncActivity();
     }
-    Component.onCompleted: if (initialLocation.length) navigate(initialLocation, true)
+    Component.onCompleted: if (initialLocation.length)
+                               navigate(initialLocation, true)
     Component.onDestruction: {
-        previewLayout.stop()
-        previewInvalidation.stop()
-        activeReveal.stop()
-        deferredNavigation.stop()
-        deferredNavigation.requests = []
-        filePreview.cancel()
-        for (const entry of cache) entry.folderModel.stopWatching()
+        previewLayout.stop();
+        previewInvalidation.stop();
+        activeReveal.stop();
+        deferredNavigation.stop();
+        deferredNavigation.requests = [];
+        filePreview.cancel();
+        for (const entry of cache)
+            entry.folderModel.stopWatching();
     }
 
     ColumnLayout {
@@ -582,7 +779,9 @@ FocusScope {
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
             ToolbarButton {
                 objectName: "columnsPreviewToggle"
                 text: columns.previewEnabled ? qsTr("Hide preview") : qsTr("Show preview")
@@ -614,15 +813,34 @@ FocusScope {
             cacheBuffer: Math.max(0, width)
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationEnabled: false
-            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.horizontal: ScrollBar {
+                policy: ScrollBar.AsNeeded
+            }
             add: Transition {
                 ParallelAnimation {
-                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.viewDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.viewCurve }
-                    NumberAnimation { property: "revealOffset"; from: Theme.spaceS; to: 0; duration: Motion.viewDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.viewCurve }
+                    NumberAnimation {
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: Motion.viewDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.viewCurve
+                    }
+                    NumberAnimation {
+                        property: "revealOffset"
+                        from: Theme.spaceS
+                        to: 0
+                        duration: Motion.viewDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.viewCurve
+                    }
                 }
             }
             onMovementEnded: columns.syncActivity()
-            onWidthChanged: { columns.ensureVisible(columns.activeColumn); columns.syncActivity() }
+            onWidthChanged: {
+                columns.ensureVisible(columns.activeColumn);
+                columns.syncActivity();
+            }
             footer: Rectangle {
                 id: previewPanel
                 objectName: "columnsPreviewPanel"
@@ -631,7 +849,11 @@ FocusScope {
                 visible: width > 0
                 opacity: columns.renderedPreviewSnapshot.length ? 1 : 0
                 Behavior on opacity {
-                    NumberAnimation { duration: Motion.viewDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.viewCurve }
+                    NumberAnimation {
+                        duration: Motion.viewDuration
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: Motion.viewCurve
+                    }
                 }
                 clip: true
                 color: Theme.surfaceContainerLow
@@ -663,7 +885,8 @@ FocusScope {
                             id: previewImage
                             objectName: "columnsPreviewImage"
                             anchors.fill: parent
-                            visible: !filePreview.busy && filePreview.kind === "image" && !columns.previewImageFailed
+                            visible: !filePreview.busy && filePreview.kind === "image" &&
+                                     !columns.previewImageFailed
                             asynchronous: true
                             cache: false
                             source: columns.previewImageSource
@@ -673,9 +896,9 @@ FocusScope {
                             Accessible.role: Accessible.Graphic
                             Accessible.name: columns.previewName
                             onStatusChanged: if (status === Image.Error) {
-                                columns.previewImageFailed = true
-                                columns.previewImageSource = ""
-                            }
+                                                 columns.previewImageFailed = true;
+                                                 columns.previewImageSource = "";
+                                             }
                         }
                         ScrollView {
                             anchors.fill: parent
@@ -688,10 +911,16 @@ FocusScope {
                                 readOnly: true
                                 selectByMouse: true
                                 persistentSelection: true
-                                FontMetrics { id: columnsMetrics; font: columnsText.font }
-                                implicitHeight: Math.min(
-                        Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding),
-                        Math.max(Theme.touchTargetSize, 40 * columnsMetrics.height + topPadding + bottomPadding))
+                                FontMetrics {
+                                    id: columnsMetrics
+                                    font: columnsText.font
+                                }
+                                implicitHeight: Math.min(Math.max(Theme.touchTargetSize,
+                                                                  contentHeight + topPadding
+                                                                  + bottomPadding), Math.max(
+                                                             Theme.touchTargetSize, 40
+                                                             * columnsMetrics.height + topPadding
+                                                             + bottomPadding))
                                 height: implicitHeight
                                 font.pixelSize: Theme.fontNormal
                                 wrapMode: TextEdit.Wrap
@@ -701,17 +930,25 @@ FocusScope {
                                 selectionColor: Theme.primaryContainer
                                 selectedTextColor: Theme.mOnPrimaryContainer
                                 Accessible.name: qsTr("File text preview")
-                                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0; border.color: Theme.focusRingColor }
+                                background: Rectangle {
+                                    color: Theme.surfaceContainer
+                                    radius: Theme.radiusSmall
+                                    border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
+                                    border.color: Theme.focusRingColor
+                                }
                             }
                         }
                         Label {
                             objectName: "columnsPreviewStatus"
                             anchors.fill: parent
-                            visible: filePreview.busy || columns.previewImageFailed
-                                || (filePreview.kind !== "image" && filePreview.kind !== "text")
-                            text: filePreview.busy ? qsTr("Preparing preview…")
-                                : columns.previewImageFailed ? qsTr("The image could not be decoded.")
-                                : columns.previewErrorText(filePreview.errorCode)
+                            visible: filePreview.busy || columns.previewImageFailed || (
+                                         filePreview.kind !== "image" && filePreview.kind
+                                         !== "text")
+                            text: filePreview.busy ? qsTr("Preparing preview…") :
+                                                     columns.previewImageFailed ? qsTr(
+                                                                                      "The image could not be decoded.") :
+                                                                                  columns.previewErrorText(
+                                                                                      filePreview.errorCode)
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             font.family: Theme.fontFamily
@@ -730,18 +967,24 @@ FocusScope {
                         ToolbarButton {
                             objectName: "columnsPreviewRetry"
                             text: qsTr("Retry")
-                            visible: !filePreview.busy && (filePreview.kind === "error" || columns.previewImageFailed)
+                            visible: !filePreview.busy && (filePreview.kind === "error"
+                                                           || columns.previewImageFailed)
                             onClicked: columns.updatePreview(true)
                         }
-                        Item { Layout.fillWidth: true }
+                        Item {
+                            Layout.fillWidth: true
+                        }
                         ToolbarButton {
                             objectName: "columnsPreviewOpen"
                             text: qsTr("Open", "verb")
-                            enabled: columns.interactionEnabled && columns.previewSnapshot.length > 0
+                            enabled: columns.interactionEnabled && columns.previewSnapshot.length
+                                     > 0
                             onClicked: {
                                 if (columns.activeDirectoryModel
-                                        && columns.activeDirectoryModel.rowForSourceSnapshot(columns.renderedPreviewSnapshot) === columns.currentIndex)
-                                    columns.activationRequested(columns.currentIndex)
+                                        && columns.activeDirectoryModel.rowForSourceSnapshot(
+                                            columns.renderedPreviewSnapshot)
+                                        === columns.currentIndex)
+                                    columns.activationRequested(columns.currentIndex);
                             }
                         }
                     }
@@ -763,10 +1006,18 @@ FocusScope {
                 property string positionedUri: ""
                 property bool restoringPosition: false
                 property bool restoreReady: false
-                onFolderModelChanged: { positionedModel = null; scheduleRestore() }
-                onUriChanged: { positionedModel = null; scheduleRestore() }
+                onFolderModelChanged: {
+                    positionedModel = null;
+                    scheduleRestore();
+                }
+                onUriChanged: {
+                    positionedModel = null;
+                    scheduleRestore();
+                }
                 property real revealOffset: 0
-                transform: Translate { x: card.revealOffset }
+                transform: Translate {
+                    x: card.revealOffset
+                }
                 readonly property int cursorIndex: files.currentIndex
                 readonly property bool active: index === columns.activeColumn
                 width: widthPx
@@ -782,118 +1033,161 @@ FocusScope {
                     // on pooling and destruction, including before first paint.
                     running: true
                     onTriggered: {
-                        if (card.restoreReady) card.restorePosition()
-                        else card.initializeColumn()
+                        if (card.restoreReady)
+                            card.restorePosition();
+                        else
+                            card.initializeColumn();
                     }
                 }
                 function scheduleRestore() {
                     // Required roles can change before the child timer is constructed.
-                    if (!restoreReady) return
-                    positionRestore.stop()
-                    if (!inPool) positionRestore.start()
+                    if (!restoreReady)
+                        return;
+                    positionRestore.stop();
+                    if (!inPool)
+                        positionRestore.start();
                 }
                 function ownsSlot() {
-                    return !inPool && index >= 0 && index < chain.count && chain.get(index).uri === uri
-                        && chain.get(index).folderModel === folderModel
+                    return !inPool && index >= 0 && index < chain.count && chain.get(index).uri
+                            === uri && chain.get(index).folderModel === folderModel;
                 }
                 function savePosition(allowRefreshing) {
                     // A pooled/offscreen or newly rebound ListView can already have
                     // reset contentY while its model roles still name this slot. Its
                     // transient geometry must never replace the last admitted anchor.
-                    if (!ownsSlot() || restoringPosition || positionedModel !== folderModel || positionedUri !== uri
-                            || !columns.visibleColumn(index) || !folderModel || folderModel.busy
-                            || (!allowRefreshing && folderModel.refreshing) || folderModel.count < 1) return
-                    const first = files.indexAt(1, files.contentY + 1)
-                    if (first < 0) return
-                    const item = files.itemAtIndex(first)
-                    if (!item) return
-                    const cursor = folderModel.rowSourceSnapshot(files.currentIndex)
-                    const anchor = folderModel.rowSourceSnapshot(first)
+                    if (!ownsSlot() || restoringPosition || positionedModel !== folderModel
+                            || positionedUri !== uri || !columns.visibleColumn(index) ||
+                            !folderModel || folderModel.busy || (!allowRefreshing
+                                                                 && folderModel.refreshing)
+                            || folderModel.count < 1)
+                        return;
+                    const first = files.indexAt(1, files.contentY + 1);
+                    if (first < 0)
+                        return;
+                    const item = files.itemAtIndex(first);
+                    if (!item)
+                        return;
+                    const cursor = folderModel.rowSourceSnapshot(files.currentIndex);
+                    const anchor = folderModel.rowSourceSnapshot(first);
                     // A temporary refresh/sort cannot replace a valid saved anchor
                     // with an unavailable snapshot. Retry after the model settles.
-                    if (!anchor.length) return
+                    if (!anchor.length)
+                        return;
                     columns.copyState(index, cursor.length ? cursor : cursorIdentity, anchor,
-                        files.contentY - (item ? item.y : first * columns.rowHeight))
+                                      files.contentY - (item ? item.y : first * columns.rowHeight));
                 }
                 function restorePosition() {
-                    if (!ownsSlot()) return
-                    if (!folderModel || folderModel.busy || folderModel.refreshing || folderModel.count < 1) {
-                        if (active) columns.currentIndex = -1
-                        return
+                    if (!ownsSlot())
+                        return;
+                    if (!folderModel || folderModel.busy || folderModel.refreshing
+                            || folderModel.count < 1) {
+                        if (active)
+                            columns.currentIndex = -1;
+                        return;
                     }
-                    files.forceLayout()
-                    const cursor = cursorIdentity.length ? folderModel.rowForSourceSnapshot(cursorIdentity) : -2
-                    const anchor = anchorIdentity.length ? folderModel.rowForSourceSnapshot(anchorIdentity) : -2
-                    if (cursor === -1 || anchor === -1) return
-                    restoringPosition = true
-                    let fallback = 0
-                    const lead = columns.initialCursorUri || folderModel.selectionLeadUri
+                    files.forceLayout();
+                    const cursor = cursorIdentity.length ? folderModel.rowForSourceSnapshot(
+                                                               cursorIdentity) : -2;
+                    const anchor = anchorIdentity.length ? folderModel.rowForSourceSnapshot(
+                                                               anchorIdentity) : -2;
+                    if (cursor === -1 || anchor === -1)
+                        return;
+                    restoringPosition = true;
+                    let fallback = 0;
+                    const lead = columns.initialCursorUri || folderModel.selectionLeadUri;
                     for (let row = 0; row < folderModel.count; ++row)
-                        if (folderModel.rowUri(row) === lead) { fallback = row; break }
+                        if (folderModel.rowUri(row) === lead) {
+                            fallback = row;
+                            break;
+                        }
                     // REQ-A11Y-017: a removed focused row moves to its neighbour.
-                    const neighbour = folderModel.count > 0
-                        ? Math.max(0, Math.min(card.previousCursor >= 0 ? card.previousCursor : fallback, folderModel.count - 1))
-                        : -1
-                    files.currentIndex = cursor >= 0 ? cursor
-                        : cursorIdentity.length && cursor === -2 ? neighbour : cursorIdentity.length ? -1 : fallback
+                    const neighbour = folderModel.count > 0 ? Math.max(0, Math.min(
+                                                                           card.previousCursor >= 0
+                                                                           ? card.previousCursor :
+                                                                             fallback, folderModel.count
+                                                                           - 1)) : -1;
+                    files.currentIndex = cursor >= 0 ? cursor : cursorIdentity.length && cursor ===
+                                                       -2 ? neighbour : cursorIdentity.length ? -1 :
+                                                                                                fallback;
                     if (anchor >= 0) {
-                        files.positionViewAtIndex(anchor, ListView.Beginning)
-                        files.contentY = Math.max(files.originY,
-                            Math.min(files.originY + Math.max(0, files.contentHeight - files.height), files.contentY + offset))
+                        files.positionViewAtIndex(anchor, ListView.Beginning);
+                        files.contentY = Math.max(files.originY, Math.min(files.originY + Math.max(0,
+                                                                                                   files.contentHeight
+                                                                                                   - files.height),
+                                                                          files.contentY + offset));
                     }
-                    if (active) columns.currentIndex = files.currentIndex
-                    positionedUri = uri
-                    positionedModel = folderModel
-                    restoringPosition = false
+                    if (active)
+                        columns.currentIndex = files.currentIndex;
+                    positionedUri = uri;
+                    positionedModel = folderModel;
+                    restoringPosition = false;
                 }
                 function setCursor(row) {
-                    if (files.currentIndex === row) return
-                    previousCursor = files.currentIndex
-                    files.currentIndex = row
+                    if (files.currentIndex === row)
+                        return;
+                    previousCursor = files.currentIndex;
+                    files.currentIndex = row;
                 }
-                function revealCursor() { files.positionViewAtIndex(files.currentIndex, ListView.Contain) }
+                function revealCursor() {
+                    files.positionViewAtIndex(files.currentIndex, ListView.Contain);
+                }
                 function indexAt(x, y) {
-                    const point = files.mapFromItem(card, x, y)
-                    return files.indexAt(point.x + files.contentX, point.y + files.contentY)
+                    const point = files.mapFromItem(card, x, y);
+                    return files.indexAt(point.x + files.contentX, point.y + files.contentY);
                 }
-                function positionViewAtIndex(row, mode) { files.positionViewAtIndex(row, mode) }
+                function positionViewAtIndex(row, mode) {
+                    files.positionViewAtIndex(row, mode);
+                }
                 function initializeColumn() {
-                    if (!ownsSlot()) return
-                    restoreReady = true
-                    columns.ensureColumn(index)
-                    scheduleRestore()
+                    if (!ownsSlot())
+                        return;
+                    restoreReady = true;
+                    columns.ensureColumn(index);
+                    scheduleRestore();
                 }
                 ListView.onReused: {
-                    card.inPool = false
-                    card.positionedModel = null
-                    card.opacity = 1
-                    card.revealOffset = 0
-                    positionRestore.stop()
-                    card.initializeColumn()
+                    card.inPool = false;
+                    card.positionedModel = null;
+                    card.opacity = 1;
+                    card.revealOffset = 0;
+                    positionRestore.stop();
+                    card.initializeColumn();
                 }
                 // Position is committed on user movement/deactivation. By pooled(),
                 // Qt may have reset the nested view already; do not sample it here.
                 ListView.onPooled: {
-                    positionRestore.stop()
-                    card.inPool = true
-                    card.positionedModel = null
+                    positionRestore.stop();
+                    card.inPool = true;
+                    card.positionedModel = null;
                 }
-                Component.onDestruction: { restoreReady = false; positionRestore.stop() }
+                Component.onDestruction: {
+                    restoreReady = false;
+                    positionRestore.stop();
+                }
                 Connections {
                     target: card.folderModel
                     enabled: !card.inPool
                     function onBusyChanged() {
                         if (card.folderModel && !card.folderModel.busy)
-                            card.scheduleRestore()
+                            card.scheduleRestore();
                     }
-                    function onCountChanged() { if (card.folderModel && !card.folderModel.busy) card.scheduleRestore() }
+                    function onCountChanged() {
+                        if (card.folderModel && !card.folderModel.busy)
+                            card.scheduleRestore();
+                    }
                     function onRefreshingChanged() {
                         if (card.folderModel && !card.folderModel.refreshing)
-                            card.scheduleRestore()
+                            card.scheduleRestore();
                     }
-                    function onSortApplied() { card.scheduleRestore() }
-                    function onRefreshAboutToApply() { card.savePosition(true) }
-                    function onRefreshApplied() { card.scheduleRestore() }
+                    function onSortApplied() {
+                        card.scheduleRestore();
+                    }
+                    function onRefreshAboutToApply() {
+                        card.savePosition(true);
+                    }
+                    function onRefreshApplied() {
+                        card.scheduleRestore();
+                    }
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -907,7 +1201,8 @@ FocusScope {
                         Label {
                             Layout.fillWidth: true
                             leftPadding: Theme.spaceS
-                            text: card.folderModel && card.folderModel.location.length ? card.folderModel.location : card.uri
+                            text: card.folderModel && card.folderModel.location.length
+                                  ? card.folderModel.location : card.uri
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
                             color: card.active ? Theme.primary : Theme.mOnSurfaceVariant
@@ -940,9 +1235,10 @@ FocusScope {
                             objectName: "columnsList-" + card.index
                             property real previousViewportHeight: 0
                             onHeightChanged: {
-                                const previous = previousViewportHeight
-                                previousViewportHeight = height
-                                if (card.active) columns.viewportShrunk(files, previous)
+                                const previous = previousViewportHeight;
+                                previousViewportHeight = height;
+                                if (card.active)
+                                    columns.viewportShrunk(files, previous);
                             }
                             anchors.fill: parent
                             anchors.margins: Theme.rowGap
@@ -957,7 +1253,8 @@ FocusScope {
                             DragHandler {
                                 id: columnBand
                                 target: null
-                                enabled: columns.interactionEnabled && !card.inPool && !!card.folderModel && !card.folderModel.busy
+                                enabled: columns.interactionEnabled && !card.inPool && !
+                                         !card.folderModel && !card.folderModel.busy
                                 acceptedDevices: PointerDevice.Mouse
                                 acceptedButtons: Qt.LeftButton
                                 acceptedModifiers: Qt.NoModifier
@@ -967,34 +1264,44 @@ FocusScope {
                                 property string anchorUri
                                 property int lastHit: -1
                                 function updateRange() {
-                                    if (!active || anchorRow < 0) return
-                                    if (!card.active || !card.folderModel || card.folderModel.rowUri(anchorRow) !== anchorUri) {
-                                        anchorRow = -1
-                                        return
+                                    if (!active || anchorRow < 0)
+                                        return;
+                                    if (!card.active || !card.folderModel || card.folderModel.rowUri(
+                                                anchorRow) !== anchorUri) {
+                                        anchorRow = -1;
+                                        return;
                                     }
-                                    const pos = files.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
+                                    const pos = files.mapFromItem(null, centroid.scenePosition.x,
+                                                                  centroid.scenePosition.y);
                                     end = Qt.point(Math.max(0, Math.min(files.width, pos.x)),
-                                                   Math.max(0, Math.min(files.height, pos.y)))
-                                    const y = Math.min(files.originY + files.contentHeight - 1, files.contentY + end.y)
-                                    const hit = files.indexAt(files.width / 2, y)
-                                    if (hit < 0 || hit === lastHit) return
-                                    lastHit = hit
-                                    columns.choose(card.index, hit, Qt.ShiftModifier, false)
+                                                   Math.max(0, Math.min(files.height, pos.y)));
+                                    const y = Math.min(files.originY + files.contentHeight - 1,
+                                                       files.contentY + end.y);
+                                    const hit = files.indexAt(files.width / 2, y);
+                                    if (hit < 0 || hit === lastHit)
+                                        return;
+                                    lastHit = hit;
+                                    columns.choose(card.index, hit, Qt.ShiftModifier, false);
                                 }
                                 onActiveChanged: {
-                                    anchorRow = -1
-                                    if (!active) return
-                                    start = files.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
-                                    const hit = files.indexAt(start.x + files.contentX, start.y + files.contentY)
-                                    if (hit < 0) return
-                                    anchorUri = card.folderModel.rowUri(hit)
-                                    anchorRow = hit
-                                    lastHit = hit
-                                    end = start
-                                    columns.choose(card.index, hit, 0, false)
-                                    updateRange()
+                                    anchorRow = -1;
+                                    if (!active)
+                                        return;
+                                    start = files.mapFromItem(null, centroid.scenePressPosition.x,
+                                                              centroid.scenePressPosition.y);
+                                    const hit = files.indexAt(start.x + files.contentX, start.y
+                                                              + files.contentY);
+                                    if (hit < 0)
+                                        return;
+                                    anchorUri = card.folderModel.rowUri(hit);
+                                    anchorRow = hit;
+                                    lastHit = hit;
+                                    end = start;
+                                    columns.choose(card.index, hit, 0, false);
+                                    updateRange();
                                 }
-                                onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton) updateRange()
+                                onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
+                                                       updateRange()
                             }
                             Rectangle {
                                 parent: files
@@ -1009,7 +1316,9 @@ FocusScope {
                                 radius: Theme.radiusSmall
                                 z: 5
                             }
-                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                            ScrollBar.vertical: ScrollBar {
+                                policy: ScrollBar.AsNeeded
+                            }
                             onMovementEnded: card.savePosition()
                             delegate: Rectangle {
                                 id: row
@@ -1018,7 +1327,10 @@ FocusScope {
                                 required property int index
                                 required property string name
                                 required property string entryUri
-                                readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(entryUri) }
+                                readonly property bool cutPending: {
+                                    const revision = cutLifecycle.revision;
+                                    return cutLifecycle.isCut(entryUri);
+                                }
                                 required property bool isDirectory
                                 required property bool isSelected
                                 required property string iconSymbol
@@ -1027,13 +1339,19 @@ FocusScope {
                                 Accessible.name: row.name
                                 Accessible.selectable: true
                                 Accessible.selected: row.isSelected
-                                SelectionMark { selected: row.isSelected }
-                                Accessible.focused: card.active && columns.activeFocus && files.currentIndex === row.index
+                                SelectionMark {
+                                    selected: row.isSelected
+                                }
+                                Accessible.focused: card.active && columns.activeFocus
+                                                    && files.currentIndex === row.index
                                 width: files.width
                                 height: columns.rowHeight
                                 radius: Theme.radiusSmall
-                                color: isSelected ? Theme.primaryContainer : hover.hovered ? Theme.surfaceContainer : "transparent"
-                                border.width: card.active && columns.activeFocus && files.currentIndex === index ? Theme.focusStrokeWidth : 0
+                                color: isSelected ? Theme.primaryContainer : hover.hovered
+                                                    ? Theme.surfaceContainer : "transparent"
+                                border.width: card.active && columns.activeFocus
+                                              && files.currentIndex === index
+                                              ? Theme.focusStrokeWidth : 0
                                 border.color: Theme.focusRingColor
                                 RowLayout {
                                     anchors.fill: parent
@@ -1042,55 +1360,87 @@ FocusScope {
                                     spacing: Theme.spaceS
                                     LayoutMirroring.enabled: false
                                     LayoutMirroring.childrenInherit: false
-                                    MaterialIcon { symbol: row.iconSymbol; color: Theme.primary; font.pixelSize: Theme.fontLarge }
+                                    MaterialIcon {
+                                        symbol: row.iconSymbol
+                                        color: Theme.primary
+                                        font.pixelSize: Theme.fontLarge
+                                    }
                                     Label {
-                                        Layout.fillWidth: true
                                         id: columnName
+                                        Layout.fillWidth: true
                                         objectName: "cutVisualName"
                                         text: row.name
-                                        opacity: columns.renameEditingUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
+                                        opacity: columns.renameEditingUri === row.entryUri ? 0 :
+                                                                                             row.cutPending
+                                                                                             ? 0.55 : 1
                                         textFormat: Text.PlainText
                                         elide: Text.ElideMiddle
-                                        color: row.isSelected ? Theme.mOnPrimaryContainer : Theme.mOnSurface
+                                        color: row.isSelected ? Theme.mOnPrimaryContainer :
+                                                                Theme.mOnSurface
                                         font.family: Theme.fontFamily
                                         font.pixelSize: Theme.fontNormal
                                     }
-                                    Label { objectName: "cutVisualBadge"; visible: row.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
-                                    MaterialIcon { visible: row.isDirectory; symbol: "chevron_right"; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontLarge }
+                                    Label {
+                                        objectName: "cutVisualBadge"
+                                        visible: row.cutPending
+                                        text: qsTr("Cut", "state")
+                                        textFormat: Text.PlainText
+                                        color: Theme.mOnSurfaceVariant
+                                        font.pixelSize: Theme.fontSmall
+                                    }
+                                    MaterialIcon {
+                                        visible: row.isDirectory
+                                        symbol: "chevron_right"
+                                        color: Theme.mOnSurfaceVariant
+                                        font.pixelSize: Theme.fontLarge
+                                    }
                                 }
-                                HoverHandler { id: hover }
+                                HoverHandler {
+                                    id: hover
+                                }
                                 TapHandler {
                                     acceptedButtons: Qt.LeftButton
                                     enabled: columns.interactionEnabled
                                     onTapped: {
                                         if (!(point.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
-                                            columns.choose(card.index, row.index, point.modifiers, !point.modifiers)
+                                            columns.choose(card.index, row.index, point.modifiers,
+                                                           !point.modifiers);
                                     }
                                     onDoubleTapped: {
-                                        if (point.modifiers) return
-                                        columns.choose(card.index, row.index, 0, false)
-                                        columns.openCurrent(false)
+                                        if (point.modifiers)
+                                            return;
+                                        columns.choose(card.index, row.index, 0, false);
+                                        columns.openCurrent(false);
                                     }
                                 }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
                                     enabled: columns.interactionEnabled
                                     onTapped: {
-                                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                                        columns.interacted()
-                                        columns.activateColumn(card.index, false)
-                                        if (!row.isSelected) columns.choose(card.index, row.index, 0, false)
-                                        else { card.setCursor(row.index); columns.currentIndex = row.index; card.folderModel.moveSelectionCursor(row.index) }
-                                        const position = row.mapToItem(null, row.width / 2, row.height / 2)
-                                        columns.contextMenuRequested(row.index, position.x, position.y)
+                                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                                            return;
+                                        columns.interacted();
+                                        columns.activateColumn(card.index, false);
+                                        if (!row.isSelected)
+                                            columns.choose(card.index, row.index, 0, false);
+                                        else {
+                                            card.setCursor(row.index);
+                                            columns.currentIndex = row.index;
+                                            card.folderModel.moveSelectionCursor(row.index);
+                                        }
+                                        const position = row.mapToItem(null, row.width / 2,
+                                                                       row.height / 2);
+                                        columns.contextMenuRequested(row.index, position.x,
+                                                                     position.y);
                                     }
                                 }
                                 TapHandler {
                                     acceptedButtons: Qt.MiddleButton
                                     enabled: columns.interactionEnabled
                                     onTapped: {
-                                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                                        columns.newTabUriRequested(row.entryUri, row.isDirectory)
+                                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                                            return;
+                                        columns.newTabUriRequested(row.entryUri, row.isDirectory);
                                     }
                                 }
                             }
@@ -1100,17 +1450,19 @@ FocusScope {
                             owner: card.folderModel
                             allowPaste: columns.allowPaste
                             visible: !!owner && !owner.busy && owner.count === 0
-                            enabled: columns.interactionEnabled && !!owner && !owner.creatingDirectory && !owner.refreshing
+                            enabled: columns.interactionEnabled && !!owner &&
+                                     !owner.creatingDirectory && !owner.refreshing
                             onRequested: action => {
-                                const source = owner
-                                columns.activateColumn(card.index, true)
+                                const source = owner;
+                                columns.activateColumn(card.index, true);
                                 if (source && source === columns.activeDirectoryModel)
-                                    columns.emptyAction(source, action)
+                                    columns.emptyAction(source, action);
                             }
                         }
                         LoadingSkeleton {
                             anchors.fill: parent
-                            loading: !!card.folderModel && card.folderModel.busy && !card.folderModel.count
+                            loading: !!card.folderModel && card.folderModel.busy &&
+                                     !card.folderModel.count
                             label: qsTr("Loading…")
                         }
                         EmptyState {
@@ -1149,16 +1501,31 @@ FocusScope {
                         activeFocusOnTab: true
                         Accessible.role: Accessible.Button
                         Accessible.name: qsTranslate("ListHeader", "Size")
-                        Keys.onLeftPressed: event => { event.accepted = true; columns.setColumnWidth(card.index, card.widthPx - 8) }
-                        Keys.onRightPressed: event => { event.accepted = true; columns.setColumnWidth(card.index, card.widthPx + 8) }
-                        Keys.onReturnPressed: columns.setColumnWidth(card.index, Math.max(Theme.scaled(48), card.widthPx))
-                        Keys.onEnterPressed: columns.setColumnWidth(card.index, Math.max(Theme.scaled(48), card.widthPx))
+                        Keys.onLeftPressed: event => {
+                            event.accepted = true;
+                            columns.setColumnWidth(card.index, card.widthPx - 8);
+                        }
+                        Keys.onRightPressed: event => {
+                            event.accepted = true;
+                            columns.setColumnWidth(card.index, card.widthPx + 8);
+                        }
+                        Keys.onReturnPressed: columns.setColumnWidth(card.index, Math.max(
+                                                                         Theme.scaled(48),
+                                                                         card.widthPx))
+                        Keys.onEnterPressed: columns.setColumnWidth(card.index, Math.max(
+                                                                        Theme.scaled(48),
+                                                                        card.widthPx))
                         cursorShape: Qt.SplitHCursor
                         property real startX: 0
                         property real startWidth: 0
-                        onPressed: mouse => { startX = resize.mapToItem(columns, mouse.x, mouse.y).x; startWidth = card.widthPx }
+                        onPressed: mouse => {
+                            startX = resize.mapToItem(columns, mouse.x, mouse.y).x;
+                            startWidth = card.widthPx;
+                        }
                         onPositionChanged: mouse => {
-                            if (pressed) columns.setColumnWidth(card.index, startWidth + resize.mapToItem(columns, mouse.x, mouse.y).x - startX)
+                            if (pressed)
+                                columns.setColumnWidth(card.index, startWidth + resize.mapToItem(
+                                                           columns, mouse.x, mouse.y).x - startX);
                         }
                     }
                 }
@@ -1166,33 +1533,60 @@ FocusScope {
         }
     }
     function handleKey(event) {
-        if (!interactionEnabled || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
-        if (arrowRepeat.consume(event)) return true
+        if (!interactionEnabled || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+            return false;
+        if (arrowRepeat.consume(event))
+            return true;
         switch (event.key) {
-        case Qt.Key_Up: moveCursor(-1, 0, event.modifiers); break
-        case Qt.Key_Down: moveCursor(1, 0, event.modifiers); break
-        case Qt.Key_Home: moveCursor(0, -1, event.modifiers); break
-        case Qt.Key_End: moveCursor(0, 1, event.modifiers); break
-        case Qt.Key_PageUp: moveCursor(-Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers); break
-        case Qt.Key_PageDown: moveCursor(Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers); break
+        case Qt.Key_Up:
+            moveCursor(-1, 0, event.modifiers);
+            break;
+        case Qt.Key_Down:
+            moveCursor(1, 0, event.modifiers);
+            break;
+        case Qt.Key_Home:
+            moveCursor(0, -1, event.modifiers);
+            break;
+        case Qt.Key_End:
+            moveCursor(0, 1, event.modifiers);
+            break;
+        case Qt.Key_PageUp:
+            moveCursor(-Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers);
+            break;
+        case Qt.Key_PageDown:
+            moveCursor(Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers);
+            break;
         case Qt.Key_Left:
-            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) return false
-            goUp(); break
+            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+                return false;
+            goUp();
+            break;
         case Qt.Key_Right:
-            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) return false
-            if (activeDirectoryModel && currentIndex >= 0 && activeDirectoryModel.isDirectoryRow(currentIndex)) openCurrent(false)
-            break
+            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+                return false;
+            if (activeDirectoryModel && currentIndex >= 0 && activeDirectoryModel.isDirectoryRow(
+                        currentIndex))
+                openCurrent(false);
+            break;
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            if (event.isAutoRepeat || event.modifiers) return false
-            openCurrent(false); break
+            if (event.isAutoRepeat || event.modifiers)
+                return false;
+            openCurrent(false);
+            break;
         case Qt.Key_Space:
-            if (event.isAutoRepeat || event.modifiers || currentIndex < 0) return false
-            quickViewRequested(currentIndex); break
-        default: return false
+            if (event.isAutoRepeat || event.modifiers || currentIndex < 0)
+                return false;
+            quickViewRequested(currentIndex);
+            break;
+        default:
+            return false;
         }
-        event.accepted = true
-        return true
+        event.accepted = true;
+        return true;
     }
-    Keys.onPressed: event => { if (handleKey(event)) event.accepted = true }
+    Keys.onPressed: event => {
+        if (handleKey(event))
+            event.accepted = true;
+    }
 }

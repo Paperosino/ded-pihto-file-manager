@@ -23,9 +23,11 @@ Item {
     Accessible.name: text
     Accessible.onPressAction: activated(false)
     Keys.onPressed: event => {
-        if (![Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key)) return
-        event.accepted = true
-        if (!event.isAutoRepeat) activated(!!(event.modifiers & Qt.ShiftModifier))
+        if (![Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key))
+            return;
+        event.accepted = true;
+        if (!event.isAutoRepeat)
+            activated(!!(event.modifiers & Qt.ShiftModifier));
     }
     Rectangle {
         anchors.fill: parent
@@ -36,16 +38,27 @@ Item {
         border.color: Theme.focusRingColor
     }
     implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
-    HoverHandler { id: hover }
-    TapHandler { acceptedButtons: Qt.LeftButton; acceptedModifiers: Qt.NoModifier; onTapped: cell.activated(false) }
-    TapHandler { acceptedButtons: Qt.LeftButton; acceptedModifiers: Qt.ShiftModifier; onTapped: cell.activated(true) }
+    HoverHandler {
+        id: hover
+    }
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        acceptedModifiers: Qt.NoModifier
+        onTapped: cell.activated(false)
+    }
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        acceptedModifiers: Qt.ShiftModifier
+        onTapped: cell.activated(true)
+    }
     RowLayout {
         anchors.fill: parent
         spacing: Theme.small
         Label {
             Layout.fillWidth: true
             text: cell.text
-            horizontalAlignment: cell.field === 0 && Qt.application.layoutDirection === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
+            horizontalAlignment: cell.field === 0 && Qt.application.layoutDirection
+                                 === Qt.RightToLeft ? Text.AlignRight : Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
             // The active column is emphasised so the sort source is visible at a glance.
             color: cell.active ? Theme.mOnSurface : Theme.mOnSurfaceVariant

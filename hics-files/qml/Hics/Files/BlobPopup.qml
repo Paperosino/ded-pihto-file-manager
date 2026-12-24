@@ -32,11 +32,16 @@ Popup {
     property real plateHeight: 0
 
     readonly property real targetX: anchorItem ? anchorItem.mapToItem(null, 0, 0).x : x
-    readonly property real targetY: anchorItem
-        ? anchorItem.mapToItem(null, 0, anchorItem.height + anchorGap).y : y
-    readonly property real targetWidth: plateWidth > 0 ? plateWidth : Math.max(
-        implicitContentWidth + leftPadding + rightPadding, anchorItem ? anchorItem.width : 0)
-    readonly property real targetHeight: plateHeight > 0 ? plateHeight : implicitContentHeight + topPadding + bottomPadding
+    readonly property real targetY: anchorItem ? anchorItem.mapToItem(null, 0, anchorItem.height
+                                                                      + anchorGap).y : y
+    readonly property real targetWidth: plateWidth > 0 ? plateWidth : Math.max(implicitContentWidth
+                                                                               + leftPadding
+                                                                               + rightPadding,
+                                                                               anchorItem
+                                                                               ? anchorItem.width :
+                                                                                 0)
+    readonly property real targetHeight: plateHeight > 0 ? plateHeight : implicitContentHeight
+                                                           + topPadding + bottomPadding
 
     parent: Overlay.overlay
     x: targetX
@@ -101,8 +106,9 @@ Popup {
             id: anchorShape
             group: membrane.group
             visible: root.anchorItem !== null && root.anchorItem.visible
-            readonly property point anchorTopLeft: root.anchorItem
-                ? root.anchorItem.mapToItem(root.contentItem, 0, 0) : Qt.point(0, 0)
+            readonly property point anchorTopLeft: root.anchorItem ? root.anchorItem.mapToItem(
+                                                                         root.contentItem, 0, 0) :
+                                                                     Qt.point(0, 0)
             x: anchorTopLeft.x - root.leftPadding
             y: anchorTopLeft.y - root.topPadding
             width: root.anchorItem ? root.anchorItem.width : 0

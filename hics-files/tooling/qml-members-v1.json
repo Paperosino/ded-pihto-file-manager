@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "types": {
     "AccessibilityHost": [
       "1 forceLayout() var",
@@ -638,6 +638,7 @@
       "1 outsideRenameCurrent(var) var",
       "1 outsideRenameMayRestore() var",
       "1 pasteIntoSelectedFolder() var",
+      "1 prioritizeVisibleMetadata() var",
       "1 projectionContainsUri(var) var",
       "1 queueImage() var",
       "1 recordColumnsLocation() var",
@@ -1048,6 +1049,7 @@
       "1 showProperties() var",
       "1 speakFolder() var",
       "1 startInitialViews() var",
+      "1 startObservers() var",
       "1 startSleepCheckpoint() var",
       "1 switchTab(var) var",
       "1 syncWatchActivity() var",
@@ -1143,6 +1145,7 @@
       "property speechLocation string Readonly",
       "property splitFocusGeneration int",
       "property splitOpen bool",
+      "property startupTabView var",
       "property storageDialogRef var",
       "property tabLocations var",
       "property tabSessionReady bool",

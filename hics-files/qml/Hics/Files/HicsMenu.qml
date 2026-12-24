@@ -22,17 +22,18 @@ MenuControl {
     // Replacing a style background removes its implicit size. Measure menu items
     // explicitly so the membrane cannot collapse to a two-pixel, invisible menu.
     implicitWidth: {
-        let widest = Theme.space2XL * 8
+        let widest = Theme.space2XL * 8;
         for (let index = 0; index < count; ++index) {
-            const item = itemAt(index)
-            if (item) widest = Math.max(widest, item.implicitWidth + leftPadding + rightPadding)
+            const item = itemAt(index);
+            if (item)
+                widest = Math.max(widest, item.implicitWidth + leftPadding + rightPadding);
         }
-        const overlay = Overlay.overlay
-        return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest)
+        const overlay = Overlay.overlay;
+        return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest);
     }
     implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    height: Math.min(implicitHeight, Overlay.overlay
-        ? Math.max(0, Overlay.overlay.height - Theme.spaceL) : implicitHeight)
+    height: Math.min(implicitHeight, Overlay.overlay ? Math.max(0, Overlay.overlay.height
+                                                                - Theme.spaceL) : implicitHeight)
     margins: Theme.spaceS
     overlap: 1
     // Qt creates this delegate for native submenu entries as well as Actions.
@@ -43,33 +44,38 @@ MenuControl {
         symbol: subMenu ? "tune" : ""
     }
     readonly property bool chainOpen: {
-        if (visible) return true
+        if (visible)
+            return true;
         for (let index = 0; index < count; ++index) {
-            const child = menuAt(index)
-            if (child && child.chainOpen) return true
+            const child = menuAt(index);
+            if (child && child.chainOpen)
+                return true;
         }
-        return false
+        return false;
     }
     // MenuControl retains native Menu semantics; supply the style's ordinary
     // scrolling viewport explicitly because its base is the Menu template.
     function matches(entry) {
-        if (!searchText.length) return true
-        if (!entry || !entry.text) return false
-        const text = entry.text + " " + (entry.searchKeywords || "")
-        return text.toLocaleLowerCase().includes(searchText.toLocaleLowerCase())
+        if (!searchText.length)
+            return true;
+        if (!entry || !entry.text)
+            return false;
+        const text = entry.text + " " + (entry.searchKeywords || "");
+        return text.toLocaleLowerCase().includes(searchText.toLocaleLowerCase());
     }
     onSearchTextChanged: {
-        if (!opened) return
+        if (!opened)
+            return;
         for (let i = 0; i < count; ++i) {
-            const entry = itemAt(i)
+            const entry = itemAt(i);
             if (entry && entry.text && entry.enabled && matches(entry)) {
-                currentIndex = i
-                entry.forceActiveFocus(Qt.TabFocusReason)
-                return
+                currentIndex = i;
+                entry.forceActiveFocus(Qt.TabFocusReason);
+                return;
             }
         }
-        currentIndex = -1
-        contentItem.forceActiveFocus(Qt.TabFocusReason)
+        currentIndex = -1;
+        contentItem.forceActiveFocus(Qt.TabFocusReason);
     }
     topPadding: padding + (searchText.length ? queryLabel.implicitHeight + Theme.spaceS : 0)
     contentItem: ListView {
@@ -77,23 +83,27 @@ MenuControl {
         HoverHandler {
             id: hint
             blocking: false
-            readonly property var row: hovered ? menuList.itemAt(point.position.x + menuList.contentX,
-                point.position.y + menuList.contentY) : null
+            readonly property var row: hovered ? menuList.itemAt(point.position.x
+                                                                 + menuList.contentX,
+                                                                 point.position.y
+                                                                 + menuList.contentY) : null
         }
-        ToolTip.text: hint.row && !hint.row.enabled && (hint.row.disabledReason || hint.row.Accessible.description) || ""
+        ToolTip.text: hint.row && !hint.row.enabled && (hint.row.disabledReason
+                                                        || hint.row.Accessible.description) || ""
         ToolTip.visible: control.visible && hint.hovered && ToolTip.text.length > 0
         // Keep wheel input inside a constrained popup, including over menu items.
         WheelHandler {
             target: null
             enabled: menuList.interactive
             onWheel: event => {
-                const delta = event.pixelDelta.y || event.angleDelta.y * Theme.space4XL / 120
-                if (!delta) return
-                menuList.cancelFlick()
-                const top = menuList.originY
-                const bottom = top + Math.max(0, menuList.contentHeight - menuList.height)
-                menuList.contentY = Math.max(top, Math.min(bottom, menuList.contentY - delta))
-                event.accepted = true
+                const delta = event.pixelDelta.y || event.angleDelta.y * Theme.space4XL / 120;
+                if (!delta)
+                    return;
+                menuList.cancelFlick();
+                const top = menuList.originY;
+                const bottom = top + Math.max(0, menuList.contentHeight - menuList.height);
+                menuList.contentY = Math.max(top, Math.min(bottom, menuList.contentY - delta));
+                event.accepted = true;
             }
         }
         Label {
@@ -116,8 +126,18 @@ MenuControl {
                 required property int index
                 readonly property var entry: control.itemAt(index)
                 readonly property bool hidden: !!entry && !control.matches(entry)
-                readonly property Binding hide: Binding { target: matchState.entry; property: "visible"; value: false; when: matchState.hidden }
-                readonly property Binding collapse: Binding { target: matchState.entry; property: "height"; value: 0; when: matchState.hidden }
+                readonly property Binding hide: Binding {
+                    target: matchState.entry
+                    property: "visible"
+                    value: false
+                    when: matchState.hidden
+                }
+                readonly property Binding collapse: Binding {
+                    target: matchState.entry
+                    property: "height"
+                    value: 0
+                    when: matchState.hidden
+                }
             }
         }
         implicitHeight: contentHeight
@@ -130,7 +150,9 @@ MenuControl {
     padding: Theme.spaceM
     font.family: Theme.fontFamily
     font.pointSize: Theme.menuTextPointSize
-    font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
+    font.variableAxes: ({
+                            "opsz": Theme.menuTextPointSize
+                        })
     palette.window: Theme.surfaceContainerHigh
     palette.windowText: Theme.mOnSurface
     palette.text: Theme.mOnSurface
@@ -143,13 +165,13 @@ MenuControl {
     property bool _motionCycleActive: false
     property bool _freshMotionEnter: false
     onAboutToShow: {
-        _freshMotionEnter = !_motionCycleActive
+        _freshMotionEnter = !_motionCycleActive;
         if (_freshMotionEnter) {
-            opacity = Motion.reduced ? 1.0 : 0.0
+            opacity = Motion.reduced ? 1.0 : 0.0;
             // Qt caches the resting scale for window-edge positioning immediately
             // after aboutToShow. Cache final geometry, not the animation's 0.96.
-            scale = 1.0
-            _motionCycleActive = true
+            scale = 1.0;
+            _motionCycleActive = true;
         }
     }
     onClosed: _motionCycleActive = false
@@ -164,30 +186,38 @@ MenuControl {
     /// `menuEntries` is therefore the one place that names them, and `pick` acts on the
     /// same list, so what a probe reads is exactly what a click reaches (REQ-VIEW-050).
     readonly property var menuEntries: {
-        const entries = []
+        const entries = [];
         for (let index = 0; index < count; ++index) {
-            const item = itemAt(index)
-            if (!item) continue
+            const item = itemAt(index);
+            if (!item)
+                continue;
             // A separator has no text and no action of its own; it is not an entry a user
             // can pick, and the templates expose no `isSeparator` on the delegate.
-            if (!String(item.text || "").length) continue
+            if (!String(item.text || "").length)
+                continue;
             // The mode entries of the View switcher carry a `viewMode-<id>` objectName. It
             // is a stable identity, so a probe names a mode rather than a translated
             // label; `MenuItem` has no spare property to hold one (REQ-I18N).
-            const name = String(item.objectName || "")
-            entries.push({ text: String(item.text), enabled: !!item.enabled,
-                mode: name.indexOf("viewMode-") === 0 ? name.slice("viewMode-".length) : "" })
+            const name = String(item.objectName || "");
+            entries.push({
+                             text: String(item.text),
+                             enabled: !!item.enabled,
+                             mode: name.indexOf("viewMode-") === 0 ? name.slice("viewMode-".length) :
+                                                                     ""
+                         });
         }
-        return entries
+        return entries;
     }
     /// Whether an enabled entry carries the mode `wanted`.
     function hasMode(wanted) {
-        const id = wanted === undefined || wanted === null ? "" : String(wanted)
-        if (!id.length) return false
-        const entries = menuEntries
+        const id = wanted === undefined || wanted === null ? "" : String(wanted);
+        if (!id.length)
+            return false;
+        const entries = menuEntries;
         for (let index = 0; index < entries.length; ++index)
-            if (entries[index].enabled && entries[index].mode === id) return true
-        return false
+            if (entries[index].enabled && entries[index].mode === id)
+                return true;
+        return false;
     }
     /// Press the first enabled entry whose mode is `wanted` (or, failing that, whose text
     /// is exactly `wanted`), exactly as a click does.
@@ -198,21 +228,30 @@ MenuControl {
     function pick(wanted) {
         // A C++ caller reaches this through the meta-object, where the argument arrives as
         // a QVariant; normalise it instead of comparing a variant to a string.
-        const wantedText = wanted === undefined || wanted === null ? "" : String(wanted)
-        if (!wantedText.length) return false
+        const wantedText = wanted === undefined || wanted === null ? "" : String(wanted);
+        if (!wantedText.length)
+            return false;
         for (let pass = 0; pass < 2; ++pass) {
             for (let index = 0; index < count; ++index) {
-                const item = itemAt(index)
-                if (!item || !item.enabled || !String(item.text || "").length) continue
-                const name = String(item.objectName || "")
-                const itemMode = name.indexOf("viewMode-") === 0 ? name.slice("viewMode-".length) : ""
-                const matches = pass === 0 ? itemMode === wantedText : String(item.text) === wantedText
-                if (!matches) continue
-                item.accessiblePressAction()
-                return true
+                const item = itemAt(index);
+                if (!item || !item.enabled || !String(item.text || "").length)
+                    continue;
+                const name = String(item.objectName || "");
+                const itemMode = name.indexOf("viewMode-") === 0 ? name.slice("viewMode-".length) :
+                                                                   "";
+
+
+                const matches = pass === 0 ? itemMode === wantedText : String(item.text)
+                                             === wantedText;
+
+
+                if (!matches)
+                    continue;
+                item.accessiblePressAction();
+                return true;
             }
         }
-        return false
+        return false;
     }
 
     // Omit from: native Popup transitions sample the current value on retarget.
@@ -223,7 +262,7 @@ MenuControl {
                     // Runs after Qt's positioner has captured the final scale. A reopen
                     // during exit keeps its current frame and never resets to 0.96.
                     if (control._freshMotionEnter)
-                        control.scale = Motion.reduced ? 1.0 : 0.96
+                        control.scale = Motion.reduced ? 1.0 : 0.96;
                 }
             }
             ParallelAnimation {

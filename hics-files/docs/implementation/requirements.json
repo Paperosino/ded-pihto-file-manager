@@ -5097,7 +5097,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 735,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/qml_inventory.py",
         "scripts/display_contracts.py",
@@ -5113,14 +5113,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-074.json",
-        "script:display-contracts",
-        "script:presentation",
-        "script:crash-viewer",
-        "gui:CRASH_REPORTS",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-qml-format-slice.py"
-      ],
-      "remaining": "Из 62 файлов 52 отличаются от qmlformat с профилем qmlformat.ini. Отдельный запуск с -w 4 без профиля даёт 55 отличий."
+        "docs/implementation/acceptance/REQ-ENG-074.json"
+      ]
     },
     {
       "id": "REQ-ENG-075",

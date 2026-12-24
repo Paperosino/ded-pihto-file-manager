@@ -118,7 +118,7 @@ def snapshot():
     for key,parts in components.items():
         for obj in objects(parts):
             inspect_object(key, obj, roots)
-    return dict(version="1.3.0",types={name:members(o) for name,o in roots.items()})
+    return dict(version="1.4.0",types={name:members(o) for name,o in roots.items()})
 
 
 def mnemonic(text):
@@ -226,6 +226,12 @@ def main():
     test_theme()
     print("PASS TEST-075")
     print("PASS I18N-009")
+    files = sorted(QML.glob("*.qml"))
+    require(len(files) == 62, f"expected 62 production QML files, found {len(files)}")
+    for path in files:
+        formatted = sp.check_output([QT/"qmlformat", "-s", "qmlformat.ini", str(path)], timeout=30)
+        require(formatted == path.read_bytes(), f"{path}: not qmlformat canonical")
+    print("PASS ENG-074")
 
 
 def compare_base(revision):

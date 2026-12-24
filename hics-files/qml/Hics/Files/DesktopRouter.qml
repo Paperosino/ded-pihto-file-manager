@@ -20,178 +20,248 @@ Dialog {
     property string notice
     property int completed: 0
     property string awaiting: ""
-    readonly property bool blocked: host.anyModalOpen || folder.busy || folder.sorting ||
-        folder.refreshing || pane.switching || pane.newFolderEditing || pane.contextMenuShowing
-    onBlockedChanged: if (!blocked) Qt.callLater(drain)
+    readonly property bool blocked: host.anyModalOpen || folder.busy || folder.sorting
+                                    || folder.refreshing || pane.switching || pane.newFolderEditing
+                                    || pane.contextMenuShowing
+    onBlockedChanged: if (!blocked)
+                          Qt.callLater(drain)
     Connections {
         target: router.folder
-        function onLocationChanged() { Qt.callLater(router.drain) }
+        function onLocationChanged() {
+            Qt.callLater(router.drain);
+        }
     }
     Connections {
         target: router.details
-        function onClosed() { router.inspected = "" }
+        function onClosed() {
+            router.inspected = "";
+        }
     }
     property int remoteEpoch: 0
     function remoteGroups(paths, select) {
-        const byParent = new Map()
+        const byParent = new Map();
         for (const raw of paths) {
-            const uri = raw.replace(/^[^:]+/, scheme => scheme.toLowerCase())
-            const root = uri.indexOf("/", uri.indexOf("://") + 3)
-            const path = root < 0 ? "" : uri.slice(root).replace(/\/+$/, "")
-            let parent = uri
-            let name = ""
+            const uri = raw.replace(/^[^:]+/, scheme => scheme.toLowerCase());
+            const root = uri.indexOf("/", uri.indexOf("://") + 3);
+            const path = root < 0 ? "" : uri.slice(root).replace(/\/+$/, "");
+            let parent = uri;
+            let name = "";
             if (select && path.length && !/[?#]/.test(path)) {
-                const split = path.lastIndexOf("/") + 1
-                try { name = decodeURIComponent(path.slice(split)) }
-                catch (_) { name = "" }
+                const split = path.lastIndexOf("/") + 1;
+                try {
+                    name = decodeURIComponent(path.slice(split));
+                } catch (_) {
+                    name = "";
+                }
                 if (!name || name === "." || name === ".." || /[\x00/]/.test(name)) {
-                    warn(qsTr("Some requested items could not be found."))
-                    continue
+                    warn(qsTr("Some requested items could not be found."));
+                    continue;
                 }
                 // A share itself is the root of an SMB connection.
-                if (uri.startsWith("smb://") && split === 1) name = ""
-                else parent = uri.slice(0, root) + path.slice(0, split)
+                if (uri.startsWith("smb://") && split === 1)
+                    name = "";
+                else
+                    parent = uri.slice(0, root) + path.slice(0, split);
             }
-            if (!byParent.has(parent)) byParent.set(parent, { address: parent, names: [] })
-            const group = byParent.get(parent)
-            if (name && !group.names.includes(name)) group.names.push(name)
+            if (!byParent.has(parent))
+                byParent.set(parent, {
+                                 address: parent,
+                                 names: []
+                             });
+            const group = byParent.get(parent);
+            if (name && !group.names.includes(name))
+                group.names.push(name);
         }
-        return Array.from(byParent.values())
+        return Array.from(byParent.values());
     }
     function nextRemote() {
-        if (!pendingRemote.length || !host.storageDialogRef) return
-        const next = pendingRemote.shift()
-        host.storageDialogRef.showAddress(pane, next.address, next.names)
+        if (!pendingRemote.length || !host.storageDialogRef)
+            return;
+        const next = pendingRemote.shift();
+        host.storageDialogRef.showAddress(pane, next.address, next.names);
     }
     function scheduleRemote() {
-        const epoch = ++remoteEpoch
-        Qt.callLater(function() { if (epoch === remoteEpoch) nextRemote() })
+        const epoch = ++remoteEpoch;
+        Qt.callLater(function () {
+            if (epoch === remoteEpoch)
+                nextRemote();
+        });
     }
     Connections {
         target: router.host.storageDialogRef
         function onRemoteOpened(uri) {
             // Keep a highlighted result visible until the user dismisses it.
-            if (!router.host.storageDialogRef.requestedNames.length) router.scheduleRemote()
+            if (!router.host.storageDialogRef.requestedNames.length)
+                router.scheduleRemote();
         }
-        function onRemoteFailed(uri) { router.scheduleRemote() }
-        function onClosed() { router.scheduleRemote() }
+        function onRemoteFailed(uri) {
+            router.scheduleRemote();
+        }
+        function onClosed() {
+            router.scheduleRemote();
+        }
     }
     function acceptRequest(message) {
-        launcher.presentDesktopRequest(host, message.startup || "")
-        delete message.startup
-        if (banner.reviewOp === "desktop") banner.visible = false
-        ++remoteEpoch
-        pendingRemote = []
-        request = message
-        notice = ""
-        Qt.callLater(drain)
+        launcher.presentDesktopRequest(host, message.startup || "");
+        delete message.startup;
+        if (banner.reviewOp === "desktop")
+            banner.visible = false;
+        ++remoteEpoch;
+        pendingRemote = [];
+        request = message;
+        notice = "";
+        Qt.callLater(drain);
     }
     function finishRequest() {
-        request = null
-        awaiting = ""
-        ++completed
-        launcher.desktopReady()
+        request = null;
+        awaiting = "";
+        ++completed;
+        launcher.desktopReady();
     }
     function warn(message) {
-        notice = message
-        banner.show(message, "desktop")
+        notice = message;
+        banner.show(message, "desktop");
     }
     function showDetails(uri) {
-        inspected = uri
-        details.returnFocusItem = pane
-        details.showFor(uri, folder.folderLabel(uri))
+        inspected = uri;
+        details.returnFocusItem = pane;
+        details.showFor(uri, folder.folderLabel(uri));
     }
     function drain() {
-        if (request && !request.uris.length) { finishRequest(); return }
-        if (request && request.method === "ShowItemProperties" &&
-            ((visible && JSON.stringify(choices) === JSON.stringify(request.uris)) ||
-             (details.visible && request.uris.length === 1 && inspected === request.uris[0]))) {
-            finishRequest()
-            return
+        if (request && !request.uris.length) {
+            finishRequest();
+            return;
         }
-        if (blocked) return
+        if (request && request.method === "ShowItemProperties" && ((visible && JSON.stringify(
+                                                                        choices) === JSON.stringify(
+                                                                        request.uris)) || (
+                                                                       details.visible
+                                                                       && request.uris.length === 1
+                                                                       && inspected
+                                                                       === request.uris[0]))) {
+            finishRequest();
+            return;
+        }
+        if (blocked)
+            return;
         if (request && !awaiting) {
-            host.secondaryActive = false
-            const paths = request.uris
-            if (request.limited) warn(request.method === "ShowFolders" ?
-                qsTr("Only the first five folders were opened.") : qsTr("Only the first 50 items were requested."))
+            host.secondaryActive = false;
+            const paths = request.uris;
+            if (request.limited)
+                warn(request.method === "ShowFolders" ? qsTr(
+                                                            "Only the first five folders were opened.") :
+                                                        qsTr("Only the first 50 items were requested."));
             if (request.method === "ShowItemProperties") {
-                if (paths.length === 1) showDetails(paths[0])
-                else { choices = paths; open() }
-                finishRequest()
-                return
+                if (paths.length === 1)
+                    showDetails(paths[0]);
+                else {
+                    choices = paths;
+                    open();
+                }
+                finishRequest();
+                return;
             }
-            const remote = paths.filter(uri => new RegExp("^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|" +
-                "afc|obex|google-drive|onedrive|owncloud|nextcloud)://", "i").test(uri))
-            const local = paths.filter(uri => !remote.includes(uri))
+            const remote = paths.filter(uri => new RegExp(
+                                                   "^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|"
+                                                   + "afc|obex|google-drive|onedrive|owncloud|nextcloud)://",
+                                                   "i").test(uri));
+            const local = paths.filter(uri => !remote.includes(uri));
             if (remote.length) {
-                pendingRemote = remoteGroups(remote, request.method === "ShowItems")
+                pendingRemote = remoteGroups(remote, request.method === "ShowItems");
                 if (!local.length) {
-                    nextRemote()
-                    finishRequest()
-                    return
+                    nextRemote();
+                    finishRequest();
+                    return;
                 }
             }
-            const batch = new Map()
+            const batch = new Map();
             for (const uri of local.length ? local : paths) {
-                const parentUri = request.method === "ShowItems" ? folder.parentLocation(uri) : ""
-                const key = parentUri || uri
-                if (!batch.has(key)) batch.set(key, [])
-                if (parentUri) batch.get(key).push(uri)
+                const parentUri = request.method === "ShowItems" ? folder.parentLocation(uri) : "";
+                const key = parentUri || uri;
+                if (!batch.has(key))
+                    batch.set(key, []);
+                if (parentUri)
+                    batch.get(key).push(uri);
             }
-            const tabs = host.tabLocations.slice()
-            const keys = tabs.map(path => folder.canonicalLocation(path))
-            for (const key of Array.from(groups.keys())) if (!keys.includes(key)) groups.delete(key)
+            const tabs = host.tabLocations.slice();
+            const keys = tabs.map(path => folder.canonicalLocation(path));
+            for (const key of Array.from(groups.keys()))
+                if (!keys.includes(key))
+                    groups.delete(key);
             for (const key of Array.from(batch.keys())) {
-                if (!awaiting) awaiting = key
-                if (!keys.includes(key)) { tabs.push(key); keys.push(key) }
-                if (batch.get(key).length) groups.set(key, batch.get(key))
+                if (!awaiting)
+                    awaiting = key;
+                if (!keys.includes(key)) {
+                    tabs.push(key);
+                    keys.push(key);
+                }
+                if (batch.get(key).length)
+                    groups.set(key, batch.get(key));
             }
-            if (tabs.length !== host.tabLocations.length) host.tabLocations = tabs
-            const target = keys.indexOf(awaiting)
-            if (target !== host.activeTab) host.switchTab(target)
-            else if (folder.canonicalLocation(folder.location) !== awaiting) folder.openDirectory(awaiting)
-            Qt.callLater(drain)
-            return
+            if (tabs.length !== host.tabLocations.length)
+                host.tabLocations = tabs;
+            const target = keys.indexOf(awaiting);
+            if (target !== host.activeTab)
+                host.switchTab(target);
+            else if (folder.canonicalLocation(folder.location) !== awaiting)
+                folder.openDirectory(awaiting);
+            Qt.callLater(drain);
+            return;
         }
-        const here = folder.canonicalLocation(folder.location)
+        const here = folder.canonicalLocation(folder.location);
         if (awaiting && here !== awaiting) {
-            groups.delete(awaiting)
-            warn(qsTr("The requested folder is unavailable."))
-            finishRequest()
-            return
+            groups.delete(awaiting);
+            warn(qsTr("The requested folder is unavailable."));
+            finishRequest();
+            return;
         }
-        const items = groups.get(here)
+        const items = groups.get(here);
         if (items) {
-            if (pane.treeActive || pane.columnsActive) { pane.setMode("list"); Qt.callLater(drain); return }
-            if (!folder.showHidden && items.some(uri => uri.slice(uri.lastIndexOf("/") + 1).startsWith("."))) {
-                folder.toggleHidden(pane.currentIndex)
-                Qt.callLater(drain)
-                return
+            if (pane.treeActive || pane.columnsActive) {
+                pane.setMode("list");
+                Qt.callLater(drain);
+                return;
             }
-            groups.delete(here)
-            const rows = JSON.parse(folder.desktopRows(JSON.stringify(items))).filter(row => row >= 0)
+            if (!folder.showHidden && items.some(uri => uri.slice(uri.lastIndexOf("/") + 1).startsWith(
+                                                            "."))) {
+                folder.toggleHidden(pane.currentIndex);
+                Qt.callLater(drain);
+                return;
+            }
+            groups.delete(here);
+            const rows = JSON.parse(folder.desktopRows(JSON.stringify(items))).filter(row => row
+                                                                                             >= 0);
             if (rows.length) {
-                pane.currentIndex = rows[0]
-                pane.moveCursor(rows[0], Qt.NoModifier)
-                for (let i = 1; i < rows.length; ++i) folder.selectRow(rows[i], 1)
-                pane.forceActiveFocus()
+                pane.currentIndex = rows[0];
+                pane.moveCursor(rows[0], Qt.NoModifier);
+                for (let i = 1; i < rows.length; ++i)
+                    folder.selectRow(rows[i], 1);
+                pane.forceActiveFocus();
             }
-            if (rows.length !== items.length) warn(qsTr("Some requested items could not be found."))
+            if (rows.length !== items.length)
+                warn(qsTr("Some requested items could not be found."));
         }
-        if (request) { nextRemote(); finishRequest() }
+        if (request) {
+            nextRemote();
+            finishRequest();
+        }
     }
 
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(560), parent ? parent.width - Theme.space3XL : 560)
-    height: Math.min(Theme.scaled(160) + itemsList.contentHeight, parent ? parent.height - Theme.space3XL : 400)
+    height: Math.min(Theme.scaled(160) + itemsList.contentHeight, parent ? parent.height - Theme.space3XL :
+                                                                           400)
     padding: Theme.spaceL
     modal: true
     title: qsTr("Choose an item to inspect")
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onOpened: { itemsList.currentIndex = 0; itemsList.forceActiveFocus() }
-    onClosed: if (!details.visible) pane.forceActiveFocus()
+    onOpened: {
+        itemsList.currentIndex = 0;
+        itemsList.forceActiveFocus();
+    }
+    onClosed: if (!details.visible)
+                  pane.forceActiveFocus()
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -217,8 +287,10 @@ Dialog {
             keyNavigationEnabled: true
             activeFocusOnTab: true
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: if (currentItem) currentItem.click()
-            Keys.onEnterPressed: if (currentItem) currentItem.click()
+            Keys.onReturnPressed: if (currentItem)
+                                      currentItem.click()
+            Keys.onEnterPressed: if (currentItem)
+                                     currentItem.click()
             delegate: ToolbarButton {
                 id: desktopChoice
                 required property string modelData
@@ -235,7 +307,10 @@ Dialog {
                     verticalAlignment: Text.AlignVCenter
                 }
                 checked: ListView.isCurrentItem
-                onClicked: { router.close(); router.showDetails(modelData) }
+                onClicked: {
+                    router.close();
+                    router.showDetails(modelData);
+                }
             }
         }
         ToolbarButton {

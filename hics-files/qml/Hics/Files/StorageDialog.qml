@@ -21,7 +21,8 @@ Dialog {
     readonly property bool gvfsListing: listing?.scheme === "gvfs"
     readonly property bool offline: !!listing?.offline
     readonly property var savedPlaces: service.places.length ? JSON.parse(service.places) : []
-    readonly property bool anonymousAllowed: ftpFamily || s3Address || address.text.trim().startsWith("davs://")
+    readonly property bool anonymousAllowed: ftpFamily || s3Address || address.text.trim(
+                                                 ).startsWith("davs://")
     readonly property bool anonymous: anonymousAllowed && publicMode.checked
     property string openingVolume: ""
     property var mountIssues: ({})
@@ -37,86 +38,107 @@ Dialog {
     property int revealEpoch: 0
     property string revealAddress: ""
     onListingChanged: {
-        missingRequested = false
-        highlightedRows = []
-        const epoch = ++revealEpoch
-        if (!visible || !listing || listing.offline || !service.remote.length || service.preliminary.length) return
-        Qt.callLater(function() {
-            if (epoch !== revealEpoch || !visible || !listing || listing.offline || service.preliminary.length) return
+        missingRequested = false;
+        highlightedRows = [];
+        const epoch = ++revealEpoch;
+        if (!visible || !listing || listing.offline || !service.remote.length
+                || service.preliminary.length)
+            return;
+        Qt.callLater(function () {
+            if (epoch !== revealEpoch || !visible || !listing || listing.offline
+                    || service.preliminary.length)
+                return;
             if (requestedNames.length && address.text.trim() === revealAddress && !remoteSignaled) {
-                const wanted = new Set(requestedNames)
-                const rows = []
+                const wanted = new Set(requestedNames);
+                const rows = [];
                 for (let i = 0; i < listing.items.length; ++i) {
-                    const item = listing.items[i]
-                    let leaf = item.label
+                    const item = listing.items[i];
+                    let leaf = item.label;
                     if (item.leaf !== undefined) {
-                        try { leaf = decodeURIComponent(item.leaf) }
-                        catch (_) { continue }
+                        try {
+                            leaf = decodeURIComponent(item.leaf);
+                        } catch (_) {
+                            continue;
+                        }
                     }
-                    if (wanted.delete(leaf)) rows.push(i)
+                    if (wanted.delete(leaf))
+                        rows.push(i);
                 }
-                highlightedRows = rows
-                missingRequested = wanted.size > 0
+                highlightedRows = rows;
+                missingRequested = wanted.size > 0;
                 if (rows.length) {
-                    remoteList.currentIndex = rows[0]
-                    remoteList.positionViewAtIndex(rows[0], ListView.Contain)
-                    remoteList.forceActiveFocus()
-                } else remoteList.currentIndex = -1
+                    remoteList.currentIndex = rows[0];
+                    remoteList.positionViewAtIndex(rows[0], ListView.Contain);
+                    remoteList.forceActiveFocus();
+                } else
+                    remoteList.currentIndex = -1;
             }
-            markRemoteOpened()
-        })
+            markRemoteOpened();
+        });
     }
     onMountChallengeChanged: {
-        password.clear()
-        if (mountChallenge) Qt.callLater(function() {
-            if (dialog.mountChallenge && dialog.visible)
-                (dialog.mountUser ? loginName : password).forceActiveFocus()
-        })
+        password.clear();
+        if (mountChallenge)
+            Qt.callLater(function () {
+                if (dialog.mountChallenge && dialog.visible)
+                    (dialog.mountUser ? loginName : password).forceActiveFocus();
+            });
     }
     function answerMount() {
-        if (!mountChallenge || loginName.inputMethodComposing || password.inputMethodComposing) return
-        if (mountUser && !loginName.text.length) { loginName.forceActiveFocus(); return }
-        service.answerMount(mountUser ? loginName.text : "", mountSecret ? password.text : "")
-        password.clear()
+        if (!mountChallenge || loginName.inputMethodComposing || password.inputMethodComposing)
+            return;
+        if (mountUser && !loginName.text.length) {
+            loginName.forceActiveFocus();
+            return;
+        }
+        service.answerMount(mountUser ? loginName.text : "", mountSecret ? password.text : "");
+        password.clear();
     }
     function choosePlace(place) {
-        password.clear()
-        address.text = place.address
-        loginName.text = place.user
-        dialog.applyRoute()
-        agentMode.checked = dialog.useNative && place.auth === "agent" && service.agentAvailable()
-        publicMode.checked = place.auth === "anonymous"
-        implicitMode.checked = place.implicit || port990
-        remember.checked = false
-        address.forceActiveFocus()
+        password.clear();
+        address.text = place.address;
+        loginName.text = place.user;
+        dialog.applyRoute();
+        agentMode.checked = dialog.useNative && place.auth === "agent" && service.agentAvailable();
+        publicMode.checked = place.auth === "anonymous";
+        implicitMode.checked = place.implicit || port990;
+        remember.checked = false;
+        address.forceActiveFocus();
     }
     Connections {
         target: service
         function onFailureChanged() {
-            if (dialog.openingVolume && ["staleMount","disconnectedMount"].includes(service.failure))
-                dialog.mountIssues = Object.assign({}, dialog.mountIssues, { [dialog.openingVolume]: service.failure })
-            if (["connection","offline","timeout","refused"].includes(service.failure)) dialog.unavailablePlaces = Object.assign({}, dialog.unavailablePlaces, { [dialog.activePlace]: true })
+            if (dialog.openingVolume && ["staleMount", "disconnectedMount"].includes(
+                        service.failure))
+                dialog.mountIssues = Object.assign({}, dialog.mountIssues, {
+                                                       [dialog.openingVolume]: service.failure
+                                                   });
+            if (["connection", "offline", "timeout", "refused"].includes(service.failure))
+                dialog.unavailablePlaces = Object.assign({}, dialog.unavailablePlaces, {
+                                                             [dialog.activePlace]: true
+                                                         });
         }
         function onRemoteChanged() {
-            filterButton.checked = false
+            filterButton.checked = false;
             if (service.remote && !JSON.parse(service.remote).offline) {
-                const updated = Object.assign({}, dialog.unavailablePlaces)
-                delete updated[dialog.activePlace]
-                dialog.unavailablePlaces = updated
+                const updated = Object.assign({}, dialog.unavailablePlaces);
+                delete updated[dialog.activePlace];
+                dialog.unavailablePlaces = updated;
             }
         }
     }
     readonly property var routes: service.routes ? JSON.parse(service.routes) : ({})
     readonly property string scheme: address.text.trim().split(":")[0]
     function applyRoute() {
-        systemMode.checked = ["sftp", "smb", "davs"].includes(scheme) && routes[scheme] === true
+        systemMode.checked = ["sftp", "smb", "davs"].includes(scheme) && routes[scheme] === true;
         if (systemMode.checked) {
-            password.clear()
-            agentMode.checked = false
-            remember.checked = false
+            password.clear();
+            agentMode.checked = false;
+            remember.checked = false;
         }
     }
-    onRoutesChanged: if (opened && !listing) applyRoute()
+    onRoutesChanged: if (opened && !listing)
+                         applyRoute()
     onSchemeChanged: applyRoute()
     readonly property bool s3Address: address.text.trim().startsWith("s3://")
     readonly property bool cameraListing: listing?.scheme === "mtp"
@@ -129,7 +151,10 @@ Dialog {
     readonly property bool smbShare: listing?.scheme === "smb"
     readonly property bool basicTransfer: cameraListing || s3Listing || smbShare || ftpFamily
     readonly property bool useNative: nativeScheme && !systemMode.checked
-    readonly property var listing: service.preliminary.length ? JSON.parse(service.preliminary) : service.remote.length ? JSON.parse(service.remote) : null
+    readonly property var listing: service.preliminary.length ? JSON.parse(service.preliminary) :
+                                                                service.remote.length ? JSON.parse(
+                                                                                            service.remote) :
+                                                                                        null
     readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
     component LoginField: TextField {
         Layout.fillWidth: true
@@ -151,19 +176,43 @@ Dialog {
     }
     // REQ-UX-023: every editable text field in the dialog uses the product-owned
     // bounded async clipboard policy. Read-only previews keep no insertion policy.
-    FilenamePastePolicy { id: addressPaste; target: address; plainText: true }
-    FilenamePastePolicy { id: loginNamePaste; target: loginName; plainText: true }
-    FilenamePastePolicy { id: passwordPaste; target: password; plainText: true }
-    FilenamePastePolicy { id: bridgeLocationPaste; target: bridgeLocation; plainText: true }
-    FilenamePastePolicy { id: targetNamePaste; target: targetName; plainText: true }
-    FilenamePastePolicy { id: filterTextPaste; target: filterText; plainText: true }
+    FilenamePastePolicy {
+        id: addressPaste
+        target: address
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: loginNamePaste
+        target: loginName
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: passwordPaste
+        target: password
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: bridgeLocationPaste
+        target: bridgeLocation
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: targetNamePaste
+        target: targetName
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: filterTextPaste
+        target: filterText
+        plainText: true
+    }
     function invalidatePasteScopes() {
-        addressPaste.invalidateScope()
-        loginNamePaste.invalidateScope()
-        passwordPaste.invalidateScope()
-        bridgeLocationPaste.invalidateScope()
-        targetNamePaste.invalidateScope()
-        filterTextPaste.invalidateScope()
+        addressPaste.invalidateScope();
+        loginNamePaste.invalidateScope();
+        passwordPaste.invalidateScope();
+        bridgeLocationPaste.invalidateScope();
+        targetNamePaste.invalidateScope();
+        filterTextPaste.invalidateScope();
     }
     FilePicker {
         id: uploadPicker
@@ -173,10 +222,12 @@ Dialog {
         localOnly: true
         returnFocusItem: dialog.editing === "upload" ? targetName : chooseLocal
         onPicked: (uris, sources) => {
-            if (!dialog.opened || service.busy || !dialog.listing || dialog.editing) return
-            const names = JSON.parse(destination.sourceNamesJson(sources) || "[]")
-            if (names.length !== 1) return
-            dialog.edit("upload", -1, names[0], sources)
+            if (!dialog.opened || service.busy || !dialog.listing || dialog.editing)
+                return;
+            const names = JSON.parse(destination.sourceNamesJson(sources) || "[]");
+            if (names.length !== 1)
+                return;
+            dialog.edit("upload", -1, names[0], sources);
         }
     }
     signal navigate(string uri)
@@ -189,48 +240,54 @@ Dialog {
     property string uploadName: ""
     property string editing: ""
     property int editIndex: -1
-    readonly property bool confirming: editing === "renameReplace" || editing === "delete" || editing === "replace"
+    readonly property bool confirming: editing === "renameReplace" || editing === "delete"
+                                       || editing === "replace"
     property string confirmedName: ""
     function confirmChange(action, index, name) {
-        if (service.busy || editing || !listing?.items[index]?.guarded) return
-        confirmedName = name
-        editIndex = index
+        if (service.busy || editing || !listing?.items[index]?.guarded)
+            return;
+        confirmedName = name;
+        editIndex = index;
         if (smbShare) {
-            service.transfer("prepare-" + action, index, "", name)
-            return
+            service.transfer("prepare-" + action, index, "", name);
+            return;
         }
-        editing = action
-        safeCancel.forceActiveFocus()
+        editing = action;
+        safeCancel.forceActiveFocus();
     }
     function showFor(view) {
-        owner = view
-        const model = view.activeDirectoryModel
-        localPath = view.activeLocation
-        localFolder = model.localDestination(localPath)
-        captured = view.selectionSourcesJson()
-        const names = JSON.parse(model.sourceNamesJson(captured) || "[]")
-        uploadName = names.length === 1 ? names[0] : ""
-        open()
+        owner = view;
+        const model = view.activeDirectoryModel;
+        localPath = view.activeLocation;
+        localFolder = model.localDestination(localPath);
+        captured = view.selectionSourcesJson();
+        const names = JSON.parse(model.sourceNamesJson(captured) || "[]");
+        uploadName = names.length === 1 ? names[0] : "";
+        open();
     }
     function edit(action, index, label, sources = captured) {
-        draftSources = action === "upload" ? sources : ""
-        draftLabel = label
-        editing = action
-        editIndex = index
-        targetName.text = label
-        targetName.forceActiveFocus()
-        targetName.selectAll()
+        draftSources = action === "upload" ? sources : "";
+        draftLabel = label;
+        editing = action;
+        editIndex = index;
+        targetName.text = label;
+        targetName.forceActiveFocus();
+        targetName.selectAll();
     }
     function submitTransfer() {
-        if (service.busy || !editing || !targetName.text.length || targetName.inputMethodComposing) return
-        if (sftpListing && editing === "rename" && listing.items.some(item => item.label === targetName.text)) {
-            if (listing.items[editIndex]?.label === targetName.text) return
-            confirmedName = targetName.text
-            editing = "renameReplace"
-            safeCancel.forceActiveFocus()
-            return
+        if (service.busy || !editing || !targetName.text.length || targetName.inputMethodComposing)
+            return;
+        if (sftpListing && editing === "rename" && listing.items.some(item => item.label
+                                                                              === targetName.text)) {
+            if (listing.items[editIndex]?.label === targetName.text)
+                return;
+            confirmedName = targetName.text;
+            editing = "renameReplace";
+            safeCancel.forceActiveFocus();
+            return;
         }
-        service.transfer(editing, editIndex, editing === "upload" ? draftSources : "", targetName.text)
+        service.transfer(editing, editIndex, editing === "upload" ? draftSources : "",
+                         targetName.text);
     }
     signal remoteOpened(string uri)
     signal remoteFailed(string uri)
@@ -239,141 +296,249 @@ Dialog {
     property bool autoConnectPending: false
     property bool remoteAttempted: false
     function markRemoteOpened() {
-        if (remoteSignaled || !address.text.trim().length) return
-        remoteSignaled = true
-        remoteOpened(address.text.trim())
+        if (remoteSignaled || !address.text.trim().length)
+            return;
+        remoteSignaled = true;
+        remoteOpened(address.text.trim());
     }
     function tryAutoConnect() {
-        if (!autoConnectPending || !visible || service.busy || service.waiting) return
-        autoConnectPending = false
-        connectServer("", true)
+        if (!autoConnectPending || !visible || service.busy || service.waiting)
+            return;
+        autoConnectPending = false;
+        connectServer("", true);
     }
     function showAddress(view, uri, names = []) {
-        ++revealEpoch
-        autoConnectPending = false
-        if (visible) service.leave()
-        requestedNames = names
-        highlightedRows = []
-        filterButton.checked = false
-        remoteSignaled = false
-        remoteFailureSignaled = false
-        autoConnectPending = false
-        remoteAttempted = false
-        loginName.text = ""
-        password.text = ""
-        showFor(view)
-        const trimmed = uri.trim()
-        const userinfo = /^([a-z0-9-]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed)
+        ++revealEpoch;
+        autoConnectPending = false;
+        if (visible)
+            service.leave();
+        requestedNames = names;
+        highlightedRows = [];
+        filterButton.checked = false;
+        remoteSignaled = false;
+        remoteFailureSignaled = false;
+        autoConnectPending = false;
+        remoteAttempted = false;
+        loginName.text = "";
+        password.text = "";
+        showFor(view);
+        const trimmed = uri.trim();
+        const userinfo = /^([a-z0-9-]+):\/\/([^/@]+)@(.*)$/i.exec(trimmed);
         if (userinfo && /^(sftp|ftp|ftps|smb|davs):\/\//i.test(trimmed)) {
-            address.text = userinfo[1] + "://" + userinfo[3]
-            const credentials = userinfo[2].split(":")
-            loginName.text = credentials[0]
-            if (credentials.length > 1) password.text = credentials.slice(1).join(":")
-        } else address.text = trimmed
-        revealAddress = address.text.trim()
-        if (new RegExp("^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|" +
-            "afc|obex|google-drive|onedrive|owncloud|nextcloud)://", "i").test(address.text.trim())) {
-            autoConnectPending = true
-            Qt.callLater(dialog.tryAutoConnect)
+            address.text = userinfo[1] + "://" + userinfo[3];
+            const credentials = userinfo[2].split(":");
+            loginName.text = credentials[0];
+            if (credentials.length > 1)
+                password.text = credentials.slice(1).join(":");
+        } else
+            address.text = trimmed;
+        revealAddress = address.text.trim();
+        if (new RegExp("^(sftp|ftp|ftps|smb|davs|dav|nfs|s3|mtp|gphoto2|"
+                       + "afc|obex|google-drive|onedrive|owncloud|nextcloud)://", "i").test(
+                    address.text.trim())) {
+            autoConnectPending = true;
+            Qt.callLater(dialog.tryAutoConnect);
         }
     }
     function visitRemote(index) {
-        if (!offline) { service.visit(index); return }
-        const item = listing.items[index]
-        if (index < 0 && listing.back) service.request("snapshot", listing.id + "/" + listing.parent)
-        else if (item?.cached) service.request("snapshot", listing.id + "/" + (listing.path ? listing.path + "/" : "") + item.label)
+        if (!offline) {
+            service.visit(index);
+            return;
+        }
+        const item = listing.items[index];
+        if (index < 0 && listing.back)
+            service.request("snapshot", listing.id + "/" + listing.parent);
+        else if (item?.cached)
+            service.request("snapshot", listing.id + "/" + (listing.path ? listing.path + "/" : "")
+                            + item.label);
     }
-    function openUri(uri) { markRemoteOpened(); close(); navigate(uri) }
+    function openUri(uri) {
+        markRemoteOpened();
+        close();
+        navigate(uri);
+    }
     property string attemptedAddress: ""
-    readonly property string offeredHash: service.failure.startsWith("certificate:") && attemptedAddress === address.text.trim() ? service.failure.slice(12) : ""
-    readonly property bool sshOffer: offeredHash.startsWith("SHA256:") && attemptedAddress.startsWith("sftp://")
+    readonly property string offeredHash: service.failure.startsWith("certificate:")
+                                          && attemptedAddress === address.text.trim()
+                                          ? service.failure.slice(12) : ""
+    readonly property bool sshOffer: offeredHash.startsWith("SHA256:")
+                                     && attemptedAddress.startsWith("sftp://")
     function connectServer(fingerprint = "", automatic = false) {
-        if (service.busy || address.inputMethodComposing || !address.text.trim()) return
-        remoteAttempted = true
+        if (service.busy || address.inputMethodComposing || !address.text.trim())
+            return;
+        remoteAttempted = true;
         if (!service.validateServer(address.text.trim())) {
-            needsLogin = false
-            password.clear()
-            return
+            needsLogin = false;
+            password.clear();
+            return;
         }
         if (useNative) {
-            needsLogin = !automatic && !anonymous && !loginName.text
-            if (needsLogin) { service.cancel(); return }
-            attemptedAddress = address.text.trim()
-            activePlace = JSON.stringify([attemptedAddress, loginName.text])
-            service.login(attemptedAddress, anonymous && ftpFamily ? "anonymous" : loginName.text, password.text, agentMode.visible && agentMode.checked, remember.checked && !agentMode.checked, fingerprint)
-            password.clear()
-        } else service.request("connect", address.text.trim())
+            needsLogin = !automatic && !anonymous && !loginName.text;
+            if (needsLogin) {
+                service.cancel();
+                return;
+            }
+            attemptedAddress = address.text.trim();
+            activePlace = JSON.stringify([attemptedAddress, loginName.text]);
+            service.login(attemptedAddress, anonymous && ftpFamily ? "anonymous" : loginName.text,
+                          password.text, agentMode.visible && agentMode.checked, remember.checked
+                          && !agentMode.checked, fingerprint);
+            password.clear();
+        } else
+            service.request("connect", address.text.trim());
     }
     // The closed dialog always enumerates afresh on open. Never replace
     // an active remote listing or interrupt a mount challenge on resume.
     property bool mountRefreshPending: false
-    readonly property bool canReloadDrives: opened && !service.busy && !service.waiting
-        && !listing && !document && !editing && !confirming && !mountChallenge
+    readonly property bool canReloadDrives: opened && !service.busy && !service.waiting && !listing &&
+                                            !document && !editing && !confirming && !mountChallenge
     function revalidateMounts() {
-        mountRefreshPending = visible
-        flushMountRefresh()
+        mountRefreshPending = visible;
+        flushMountRefresh();
     }
     function flushMountRefresh() {
-        if (!mountRefreshPending || !canReloadDrives) return
-        mountRefreshPending = false
-        service.request("list", "")
+        if (!mountRefreshPending || !canReloadDrives)
+            return;
+        mountRefreshPending = false;
+        service.request("list", "");
     }
-    onCanReloadDrivesChanged: if (canReloadDrives) Qt.callLater(flushMountRefresh)
+    onCanReloadDrivesChanged: if (canReloadDrives)
+                                  Qt.callLater(flushMountRefresh)
     onOpened: {
-        mountRefreshPending = false
-        service.request("list", "")
+        mountRefreshPending = false;
+        service.request("list", "");
         // REQ-A11Y-015/016: listing marks the address field disabled while the
         // request is in flight; focus an enabled control inside the dialog.
-        if (address.visible && address.enabled) address.forceActiveFocus()
-        else closeButton.forceActiveFocus()
+        if (address.visible && address.enabled)
+            address.forceActiveFocus();
+        else
+            closeButton.forceActiveFocus();
     }
-    onAboutToHide: { ++revealEpoch; requestedNames = []; highlightedRows = []; revealAddress = ""; autoConnectPending = false; mountRefreshPending = false; uploadPicker.close(); dialog.invalidatePasteScopes(); service.leave(); password.clear(); loginName.clear(); address.clear(); systemMode.checked = false; remember.checked = false; agentMode.checked = false; editing = ""; captured = ""; draftSources = ""; draftLabel = ""; uploadName = "" }
-    onClosed: { dialog.invalidatePasteScopes(); if (owner && owner.visible) owner.forceActiveFocus() }
+    onAboutToHide: {
+        ++revealEpoch;
+        requestedNames = [];
+        highlightedRows = [];
+        revealAddress = "";
+        autoConnectPending = false;
+        mountRefreshPending = false;
+        uploadPicker.close();
+        dialog.invalidatePasteScopes();
+        service.leave();
+        password.clear();
+        loginName.clear();
+        address.clear();
+        systemMode.checked = false;
+        remember.checked = false;
+        agentMode.checked = false;
+        editing = "";
+        captured = "";
+        draftSources = "";
+        draftLabel = "";
+        uploadName = "";
+    }
+    onClosed: {
+        dialog.invalidatePasteScopes();
+        if (owner && owner.visible)
+            owner.forceActiveFocus();
+    }
     StorageModel {
         id: service
         implicitTls: implicitMode.visible && implicitMode.checked
         objectName: "storageModel"
         onMounted: uri => dialog.openUri(uri)
-        onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted", "renamed"].includes(notice)) dialog.editing = ""
+        onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted",
+                                                              "renamed"].includes(notice))
+                             dialog.editing = ""
         onBusyChanged: {
-            if (!busy) dialog.tryAutoConnect()
-            if (!busy && !failure && (notice === "prepare-delete" || notice === "prepare-replace")) {
-                dialog.editing = notice.slice(8)
-                safeCancel.forceActiveFocus()
+            if (!busy)
+                dialog.tryAutoConnect();
+            if (!busy && !failure && (notice === "prepare-delete" || notice
+                                      === "prepare-replace")) {
+
+                dialog.editing = notice.slice(8);
+                safeCancel.forceActiveFocus();
             }
         }
         onWaitingChanged: {
-            if (waiting) { dialog.editing = ""; Qt.callLater(function() { if (service.waiting) retryTransfer.forceActiveFocus() }) }
-            else dialog.tryAutoConnect()
+            if (waiting) {
+                dialog.editing = "";
+                Qt.callLater(function () {
+                    if (service.waiting)
+                        retryTransfer.forceActiveFocus();
+                });
+            } else
+                dialog.tryAutoConnect();
         }
         onFailureChanged: {
-            if (failure && (dialog.confirming || (dialog.editing === "rename" && failure === "s3Version"))) dialog.editing = ""
-            if (failure && dialog.remoteAttempted && !failure.startsWith("certificate:")
-                && failure !== "vault" && failure !== "profile"
-                && dialog.visible && address.text.trim().length && !dialog.remoteFailureSignaled) {
-                dialog.remoteFailureSignaled = true
-                dialog.remoteFailed(address.text.trim())
+            if (failure && (dialog.confirming || (dialog.editing === "rename" && failure
+                                                  === "s3Version")))
+                dialog.editing = "";
+            if (failure && dialog.remoteAttempted && !failure.startsWith("certificate:") && failure
+                    !== "vault" && failure !== "profile" && dialog.visible && address.text.trim(
+                        ).length && !dialog.remoteFailureSignaled) {
+                dialog.remoteFailureSignaled = true;
+                dialog.remoteFailed(address.text.trim());
             }
         }
     }
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outline }
+    background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusLarge
+        border.color: Theme.outline
+    }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         RowLayout {
             Layout.fillWidth: true
-            Label { text: qsTr("Network and drives"); Layout.fillWidth: true; font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; wrapMode: Text.Wrap }
-            ToolbarButton { id: closeButton; text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
+            Label {
+                text: qsTr("Network and drives")
+                Layout.fillWidth: true
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontExtraLarge
+                color: Theme.onSurface
+                wrapMode: Text.Wrap
+            }
+            ToolbarButton {
+                id: closeButton
+                text: qsTr("Close")
+                symbol: "close"
+                compact: true
+                onClicked: dialog.close()
+            }
         }
-        Label { visible: !dialog.listing; text: qsTr("Server address without a password"); color: Theme.onSurfaceVariant; Layout.fillWidth: true; wrapMode: Text.Wrap }
+        Label {
+            visible: !dialog.listing
+            text: qsTr("Server address without a password")
+            color: Theme.onSurfaceVariant
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+        }
         RowLayout {
             Layout.fillWidth: true
             visible: !dialog.listing
-            onVisibleChanged: if (!visible && addressPaste) addressPaste.invalidateScope()
+            onVisibleChanged: if (!visible && addressPaste)
+                                  addressPaste.invalidateScope()
             TextField {
                 id: address
-                ContextMenu.menu: TextPasteMenu { editor: address; policy: addressPaste }
+                ContextMenu.menu: TextPasteMenu {
+                    editor: address
+                    policy: addressPaste
+                }
                 enabled: !service.busy
-                onTextChanged: { if (!service.busy && !dialog.listing && service.failure) service.cancel(); nfsOptions.checked = false; publicMode.checked = false; dialog.needsLogin = false; password.clear(); implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim()); if (dialog.ftpFamily || dialog.s3Address) systemMode.checked = false; agentMode.checked = !systemMode.checked && text.trim().startsWith("sftp://") && service.agentAvailable(); remember.checked = false }
+                onTextChanged: {
+                    if (!service.busy && !dialog.listing && service.failure)
+                        service.cancel();
+                    nfsOptions.checked = false;
+                    publicMode.checked = false;
+                    dialog.needsLogin = false;
+                    password.clear();
+                    implicitMode.checked = /^ftps:\/\/[^/]+:990(\/|$)/.test(text.trim());
+                    if (dialog.ftpFamily || dialog.s3Address)
+                        systemMode.checked = false;
+                    agentMode.checked = !systemMode.checked && text.trim().startsWith("sftp://")
+                            && service.agentAvailable();
+                    remember.checked = false;
+                }
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -390,7 +555,12 @@ Dialog {
                 font.family: Theme.fontFamily
                 selectByMouse: true
                 maximumLength: 4096
-                background: Rectangle { radius: height / 2; color: Theme.surfaceContainerLow; border.color: address.activeFocus ? Theme.focusRingColor : Theme.outline; border.width: address.activeFocus ? Theme.focusStrokeWidth : 1 }
+                background: Rectangle {
+                    radius: height / 2
+                    color: Theme.surfaceContainerLow
+                    border.color: address.activeFocus ? Theme.focusRingColor : Theme.outline
+                    border.width: address.activeFocus ? Theme.focusStrokeWidth : 1
+                }
                 onAccepted: dialog.connectServer()
             }
             ToolbarButton {
@@ -398,16 +568,27 @@ Dialog {
                 text: service.busy ? qsTr("Cancel") : qsTr("Connect")
                 compact: dialog.width < 460
                 symbol: service.busy ? "close" : "arrow_forward"
-                enabled: service.busy || (address.text.trim().length > 0 && !address.inputMethodComposing)
+                enabled: service.busy || (address.text.trim().length > 0 &&
+                                          !address.inputMethodComposing)
                 contentColor: Theme.onPrimary
                 background: Rectangle {
                     color: Theme.primary
                     radius: parent.down ? Theme.radiusMedium : height / 2
                     border.color: parent.activeFocus ? Theme.onPrimary : "transparent"
                     border.width: Theme.focusStrokeWidth
-                    Behavior on radius { enabled: Motion.effectsEnabled; NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve } }
+                    Behavior on radius {
+                        enabled: Motion.effectsEnabled
+                        NumberAnimation {
+                            duration: Motion.pressDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Motion.pressCurve
+                        }
+                    }
                 }
-                onClicked: if (service.busy) service.cancel(); else dialog.connectServer()
+                onClicked: if (service.busy)
+                               service.cancel()
+                           else
+                               dialog.connectServer()
             }
         }
         Label {
@@ -424,29 +605,52 @@ Dialog {
         }
         RowLayout {
             visible: (dialog.nativeScheme || dialog.mountChallenge) && !dialog.listing
-            onVisibleChanged: if (!visible) { if (loginNamePaste) loginNamePaste.invalidateScope(); if (passwordPaste) passwordPaste.invalidateScope() }
+            onVisibleChanged: if (!visible) {
+                                  if (loginNamePaste)
+                                      loginNamePaste.invalidateScope();
+                                  if (passwordPaste)
+                                      passwordPaste.invalidateScope();
+                              }
             Layout.fillWidth: true
             LoginField {
                 id: loginName
-                ContextMenu.menu: TextPasteMenu { editor: loginName; policy: loginNamePaste }
-                onVisibleChanged: if (!visible && loginNamePaste) loginNamePaste.invalidateScope()
+                ContextMenu.menu: TextPasteMenu {
+                    editor: loginName
+                    policy: loginNamePaste
+                }
+                onVisibleChanged: if (!visible && loginNamePaste)
+                                      loginNamePaste.invalidateScope()
                 onTextChanged: dialog.needsLogin = false
                 objectName: "remoteUser"
                 visible: dialog.mountChallenge ? dialog.mountUser : dialog.useNative
                 enabled: dialog.mountChallenge || (!service.busy && !dialog.anonymous)
-                placeholderText: (service.mountPrompt & 4) ? qsTr("Domain and username") : dialog.s3Address ? qsTr("Access key ID") : qsTr("Username")
-                onAccepted: if (dialog.mountChallenge && !dialog.mountSecret) dialog.answerMount(); else password.forceActiveFocus()
+                placeholderText: (service.mountPrompt & 4) ? qsTr("Domain and username") :
+                                                             dialog.s3Address ? qsTr(
+                                                                                    "Access key ID") :
+                                                                                qsTr("Username")
+                onAccepted: if (dialog.mountChallenge && !dialog.mountSecret)
+                                dialog.answerMount()
+                            else
+                                password.forceActiveFocus()
             }
             LoginField {
                 id: password
                 objectName: "remoteSecret"
-                ContextMenu.menu: TextPasteMenu { editor: password; policy: passwordPaste }
-                onVisibleChanged: if (!visible && passwordPaste) passwordPaste.invalidateScope()
-                visible: dialog.mountChallenge ? dialog.mountSecret : dialog.useNative && !agentMode.checked && !dialog.anonymous
+                ContextMenu.menu: TextPasteMenu {
+                    editor: password
+                    policy: passwordPaste
+                }
+                onVisibleChanged: if (!visible && passwordPaste)
+                                      passwordPaste.invalidateScope()
+                visible: dialog.mountChallenge ? dialog.mountSecret : dialog.useNative &&
+                                                 !agentMode.checked && !dialog.anonymous
                 enabled: dialog.mountChallenge || !service.busy
                 placeholderText: dialog.s3Address ? qsTr("Secret access key") : qsTr("Password")
                 echoMode: TextInput.Password
-                onAccepted: if (dialog.mountChallenge) dialog.answerMount(); else dialog.connectServer()
+                onAccepted: if (dialog.mountChallenge)
+                                dialog.answerMount()
+                            else
+                                dialog.connectServer()
             }
             ToolbarButton {
                 objectName: "mountSubmit"
@@ -464,14 +668,22 @@ Dialog {
                 text: qsTr("Use GVfs")
                 checkable: true
                 enabled: !service.busy && !(dialog.scheme === "sftp" && dialog.routes.sftpRequired)
-                onToggled: { password.clear(); agentMode.checked = false; remember.checked = false }
+                onToggled: {
+                    password.clear();
+                    agentMode.checked = false;
+                    remember.checked = false;
+                }
             }
         }
         TextPasteStatus {
             objectName: "storageLoginPasteStatus"
-            busy: (loginNamePaste ? loginNamePaste.busy : false) || (passwordPaste ? passwordPaste.busy : false)
-            failed: (loginNamePaste ? loginNamePaste.readError.length > 0 || loginNamePaste.pasteRejected : false)
-                || (passwordPaste ? passwordPaste.readError.length > 0 || passwordPaste.pasteRejected : false)
+            busy: (loginNamePaste ? loginNamePaste.busy : false) || (passwordPaste
+                                                                     ? passwordPaste.busy : false)
+            failed: (loginNamePaste ? loginNamePaste.readError.length > 0
+                                      || loginNamePaste.pasteRejected : false) || (passwordPaste
+                                                                                   ? passwordPaste.readError.length
+                                                                                     > 0 || passwordPaste.pasteRejected :
+                                                                                     false)
         }
         Flow {
             visible: dialog.useNative && !dialog.listing
@@ -485,7 +697,10 @@ Dialog {
                 checkable: true
                 text: qsTr("Implicit TLS")
                 symbol: "lock"
-                onToggled: { password.clear(); dialog.attemptedAddress = "" }
+                onToggled: {
+                    password.clear();
+                    dialog.attemptedAddress = "";
+                }
             }
             ToolbarButton {
                 id: agentMode
@@ -494,7 +709,10 @@ Dialog {
                 visible: address.text.trim().startsWith("sftp://")
                 enabled: !service.busy
                 checkable: true
-                onToggled: { password.clear(); remember.checked = false }
+                onToggled: {
+                    password.clear();
+                    remember.checked = false;
+                }
             }
             ToolbarButton {
                 id: publicMode
@@ -504,14 +722,29 @@ Dialog {
                 checkable: true
                 text: qsTr("Anonymous access")
                 symbol: checked ? "check" : "lock_open"
-                onToggled: { loginName.clear(); password.clear(); remember.checked = false; dialog.needsLogin = false }
+                onToggled: {
+                    loginName.clear();
+                    password.clear();
+                    remember.checked = false;
+                    dialog.needsLogin = false;
+                }
             }
             ToolbarButton {
                 objectName: "savePlace"
                 text: qsTr("Save place")
                 symbol: "add"
                 enabled: !service.busy && (!!loginName.text || dialog.anonymous)
-                onClicked: service.request("savePlace", JSON.stringify({address:address.text.trim(),user:loginName.text,auth:dialog.anonymous ? "anonymous" : agentMode.checked ? "agent" : "password",implicit:implicitMode.checked}))
+                onClicked: service.request("savePlace", JSON.stringify({
+                                                                           address: address.text.trim(
+                                                                                        ),
+                                                                           user: loginName.text,
+                                                                           auth: dialog.anonymous
+                                                                                 ? "anonymous" :
+                                                                                   agentMode.checked
+                                                                                   ? "agent" :
+                                                                                     "password",
+                                                                           implicit: implicitMode.checked
+                                                                       }))
             }
             ToolbarButton {
                 id: remember
@@ -527,7 +760,10 @@ Dialog {
                 visible: remember.checked
                 enabled: !service.busy && loginName.text.length > 0
                 text: qsTr("Forget password")
-                onClicked: { password.clear(); service.forget(address.text.trim(), loginName.text) }
+                onClicked: {
+                    password.clear();
+                    service.forget(address.text.trim(), loginName.text);
+                }
             }
         }
         Label {
@@ -542,12 +778,14 @@ Dialog {
             visible: dialog.useNative && remember.checked && !dialog.listing
             wrapMode: Text.Wrap
             color: Theme.onSurfaceVariant
-            text: qsTr("Leave the password blank to use the saved one. A new password is saved after sign-in.")
+            text: qsTr(
+                      "Leave the password blank to use the saved one. A new password is saved after sign-in.")
         }
         ColumnLayout {
             Layout.fillWidth: true
             visible: service.bridgePath.length > 0
-            onVisibleChanged: if (!visible && bridgeLocationPaste) bridgeLocationPaste.invalidateScope()
+            onVisibleChanged: if (!visible && bridgeLocationPaste)
+                                  bridgeLocationPaste.invalidateScope()
             spacing: Theme.spaceS
             Label {
                 Layout.fillWidth: true
@@ -560,7 +798,10 @@ Dialog {
                 Layout.fillWidth: true
                 LoginField {
                     id: bridgeLocation
-                    ContextMenu.menu: TextPasteMenu { editor: bridgeLocation; policy: bridgeLocationPaste }
+                    ContextMenu.menu: TextPasteMenu {
+                        editor: bridgeLocation
+                        policy: bridgeLocationPaste
+                    }
                     text: service.bridgePath
                     placeholderText: qsTr("Mounted file path")
                     readOnly: true
@@ -570,7 +811,11 @@ Dialog {
                     symbol: "content_copy"
                     text: qsTr("Copy path")
                     compact: true
-                    onClicked: { bridgeLocation.selectAll(); bridgeLocationPaste.copy(); bridgeLocation.deselect() }
+                    onClicked: {
+                        bridgeLocation.selectAll();
+                        bridgeLocationPaste.copy();
+                        bridgeLocation.deselect();
+                    }
                 }
                 ToolbarButton {
                     symbol: "close"
@@ -595,35 +840,73 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: service.notice.length > 0 && !service.notice.startsWith("prepare-") && !service.failure && !dialog.confirming && dialog.editing !== "rename"
+            visible: service.notice.length > 0 && !service.notice.startsWith("prepare-") &&
+                     !service.failure && !dialog.confirming && dialog.editing !== "rename"
             wrapMode: Text.Wrap
             color: Theme.primary
             objectName: "remoteNotice"
             textFormat: Text.PlainText
             //: %1 is a displayed file or folder name.
-            text: service.notice.startsWith("backup:") ? qsTr("Renamed. Previous file: %1").arg(service.notice.slice(7)) :
-                service.notice.startsWith("sending:") ?
-                //: %1 is the transferred amount and %2 the total.
-                qsTr("Sent to device: %1 of %2").arg(service.notice.split(":")[1]).arg(service.notice.split(":")[2]) :
-                service.notice.startsWith("sent:") ?
-                //: %Ln counts files sent, %1 is the target folder.
-                qsTr("Files sent: %Ln · Folder: %1", "", Number(service.notice.split(":")[1]) || 0).arg(service.notice.split(":")[2]) :
-                service.notice.startsWith("photos:") ?
-                //: %1 is the current count or position, %Ln the total number of entries.
-                qsTr("JPEG files saved: %1 of %Ln", "", Number(service.notice.split(":")[2]) || 0).arg(service.notice.split(":")[1]) :
-                service.notice.startsWith("import:") ?
-                //: %1 is the transferred amount and %2 the total.
-                qsTr("Importing file 1 of 1 · %1 of %2").arg(Format.dataSizeText(service.notice.split(":")[1])).arg(Format.dataSizeText(service.notice.split(":")[2])) :
-                service.notice.startsWith("uploadRetry")
-                //: %1 is a one-based step in the indicated range.
-                ? qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(service.notice.slice(-1)) :
-                service.notice === "launched" ? qsTr("Sent the address to the default application.") :
-                service.notice === "renamed" ? qsTr("Object renamed.") :
-                service.notice === "deleted" ? qsTr("File deleted from the server.") :
-                service.notice === "replaced" ? qsTr("File replaced on the server.") :
-                service.notice === "recovering" ? qsTr("Connection interrupted. Resuming download…") :
-                service.notice === "forgotten" ? qsTr("Saved password removed.") :
-                service.notice === "download" ? qsTr("Saved to the local folder.") : qsTr("Created on the server.")
+            text: service.notice.startsWith("backup:") ? qsTr("Renamed. Previous file: %1").arg(
+                                                             service.notice.slice(7)) :
+                                                         service.notice.startsWith("sending:") ?
+                                                             //: %1 is the transferred amount and %2 the total.
+                                                             qsTr("Sent to device: %1 of %2").arg(
+                                                                 service.notice.split(":")[1]).arg(
+                                                                 service.notice.split(":")[2]) :
+                                                             service.notice.startsWith("sent:") ?
+                                                                 //: %Ln counts files sent, %1 is the target folder.
+                                                                 qsTr("Files sent: %Ln · Folder: %1",
+                                                                      "", Number(
+                                                                          service.notice.split(
+                                                                              ":")[1]) || 0).arg(
+                                                                     service.notice.split(":")[2]) :
+                                                                 service.notice.startsWith(
+                                                                     "photos:") ?
+                                                                     //: %1 is the current count or position, %Ln the total number of entries.
+                                                                     qsTr("JPEG files saved: %1 of %Ln",
+                                                                          "", Number(
+                                                                              service.notice.split(
+                                                                                  ":")[2]) || 0).arg(
+                                                                         service.notice.split(
+                                                                             ":")[1]) :
+                                                                     service.notice.startsWith(
+                                                                         "import:") ?
+                                                                         //: %1 is the transferred amount and %2 the total.
+                                                                         qsTr("Importing file 1 of 1 · %1 of %2").arg(
+                                                                             Format.dataSizeText(
+                                                                                 service.notice.split(
+                                                                                     ":")[1])).arg(
+                                                                             Format.dataSizeText(
+                                                                                 service.notice.split(
+                                                                                     ":")[2])) :
+                                                                         service.notice.startsWith(
+                                                                             "uploadRetry") ?
+                                                                             //: %1 is a one-based step in the indicated range.
+                                                                             qsTr("Connection interrupted. Retrying upload (%1 of 5)…").arg(
+                                                                                 service.notice.slice(
+                                                                                     -1)) : service.notice
+                                                                             === "launched" ? qsTr(
+                                                                                                  "Sent the address to the default application.") :
+                                                                                              service.notice
+                                                                                              === "renamed"
+                                                                                              ? qsTr("Object renamed.") :
+                                                                                                service.notice
+                                                                                                === "deleted"
+                                                                                                ? qsTr("File deleted from the server.") :
+                                                                                                  service.notice
+                                                                                                  === "replaced"
+                                                                                                  ? qsTr("File replaced on the server.") :
+                                                                                                    service.notice
+                                                                                                    === "recovering"
+                                                                                                    ? qsTr("Connection interrupted. Resuming download…") :
+                                                                                                      service.notice
+                                                                                                      === "forgotten"
+                                                                                                      ? qsTr("Saved password removed.") :
+                                                                                                        service.notice
+                                                                                                        === "download"
+                                                                                                        ? qsTr("Saved to the local folder.") :
+                                                                                                          qsTr("Created on the server.")
         }
         ColumnLayout {
             visible: service.waiting
@@ -632,12 +915,16 @@ Dialog {
             Label {
                 objectName: "transferWaiting"
                 Layout.fillWidth: true
-                text: qsTr("Waiting for a connection. Retry starts this transfer from the beginning.")
+                text: qsTr(
+                          "Waiting for a connection. Retry starts this transfer from the beginning.")
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: Theme.onSecondaryContainer
                 padding: Theme.spaceM
-                background: Rectangle { radius: Theme.radiusMedium; color: Theme.secondaryContainer }
+                background: Rectangle {
+                    radius: Theme.radiusMedium
+                    color: Theme.secondaryContainer
+                }
                 Accessible.role: Accessible.AlertMessage
             }
             RowLayout {
@@ -647,7 +934,10 @@ Dialog {
                     text: qsTr("Cancel")
                     symbol: "close"
                     compact: true
-                    onClicked: { service.cancel(); remoteList.forceActiveFocus() }
+                    onClicked: {
+                        service.cancel();
+                        remoteList.forceActiveFocus();
+                    }
                 }
                 ToolbarButton {
                     id: retryTransfer
@@ -673,10 +963,10 @@ Dialog {
             padding: Theme.spaceM
             wrapMode: Text.Wrap
             textFormat: Text.PlainText
-            text: !visible ? "" : stalled
-                ? qsTr("Slow connection · No progress for 10 seconds")
-                //: %1 is a formatted transfer value. Where present, %2 estimates remaining time.
-                : qsTr("%1/s · Time remaining: %2").arg(Format.dataSizeText(parts[0])).arg(parts[1] || "—")
+            text: !visible ? "" : stalled ? qsTr("Slow connection · No progress for 10 seconds") :
+                                            //: %1 is a formatted transfer value. Where present, %2 estimates remaining time.
+                                            qsTr("%1/s · Time remaining: %2").arg(
+                                                Format.dataSizeText(parts[0])).arg(parts[1] || "—")
             Accessible.name: text
         }
         Label {
@@ -685,73 +975,173 @@ Dialog {
             textFormat: Text.PlainText
             visible: !service.waiting && (service.failure.length > 0 || dialog.needsLogin)
             //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
-            text: service.protocolReason && !dialog.needsLogin ? Format.pair(qsTr("%1 · %2"), message, service.protocolReason) : message
+            text: service.protocolReason && !dialog.needsLogin ? Format.pair(qsTr("%1 · %2"),
+                                                                             message, service.protocolReason) :
+                                                                 message
             readonly property string message: {
-                if (dialog.needsLogin) return qsTr("Select anonymous access or enter a username.")
-                if (dialog.sshOffer) return qsTr("First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.")
+                if (dialog.needsLogin)
+                    return qsTr("Select anonymous access or enter a username.");
+                if (dialog.sshOffer)
+                    return qsTr(
+                                "First SSH connection. Verify this SHA-256 fingerprint with the server owner before saving the key.");
                 if (service.failure.startsWith("certificate:"))
-                    return dialog.offeredHash ? qsTr("Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") : ""
+                    return dialog.offeredHash ? qsTr(
+                                                    "Verify this SHA-256 fingerprint with the server owner. Re-enter your password before trusting this certificate for this session.") :
+                                                "";
                 switch (service.failure) {
-                //: %1 is diagnostic detail supplied by the operation or system service.
-                case "smbReferral": return qsTr("Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1").arg(Format.displayPath(address.text.trim()))
-                case "tlsProfile": return qsTr("Check the WebDAV TLS profile and certificate file permissions.")
-                case "profile": return qsTr("Could not update saved places.")
-                case "jumpProfile": return qsTr("Check the SFTP jump route in sftp-jumps.toml and its file permissions.")
-                case "cameraChanged": return qsTr("The camera contents changed or the device disconnected. Reopen import to refresh the list.")
-                case "mtpNative": return qsTr("Camera import is unavailable. Use Open to connect through GVfs.")
-                case "backendUnavailable": return dialog.cameraListing ? qsTr("Device disconnected. Reconnect it and reopen import.") : qsTr("Connection unavailable. Nothing was queued.")
-                case "noSnapshot": return qsTr("No saved listing. Connect to refresh it.")
-                case "invalidName": return qsTr("Choose a valid name. Check the characters, length and ending.")
-                case "invalid": return qsTr("Enter a server address without credentials or query parameters.")
-                case "smbRestored": return qsTr("The connection was interrupted. The original file is back in place. Retry the replacement.")
-                case "smbWriterUnavailable": return qsTr("SMB writes require the smbprotocol Python package.")
-                case "smbRecovery": return qsTr("Check the server folder before retrying. A backup named hics-backup-… may remain.")
-                case "ftpTls": return qsTr("FTPS requires a trusted certificate and encryption for both connections.")
-                case "noHandler": return qsTr("Could not open this file. Check the default application for this file type.")
-                case "bridgeUnavailable": return qsTr("FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.")
-                case "unsupported": return dialog.cameraListing ? qsTr("Read-only MTP import. Moving and renaming objects on the device are unavailable.") : address.text.trim().startsWith("smb://") && dialog.useNative ? qsTr("Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") : qsTr("The GVfs provider for this protocol is unavailable.")
-                case "noBridge": return qsTr("Connected, but the GVfs file bridge is unavailable.")
-                case "connection": return qsTr("Could not connect. Check the address and sign in through the system.")
-                case "storageJournal": return qsTr("Could not start the operation. Check the operation history and try again.")
-                case "unavailable": return qsTr("The system drive service is unavailable.")
-                case "busy": return service.holders.length
                     //: %1 is diagnostic detail supplied by the operation or system service.
-                    ? qsTr("The drive is busy. Close files or wait, then retry. Process IDs: %1").arg(service.holders)
-                    : qsTr("The drive is busy. Close files on it and try again.")
-                case "offline": return qsTr("Server unreachable. Check the server name and network.")
-                case "refused": return qsTr("The server refused the connection. Check the service and port.")
-                case "missingFolder": return qsTr("The remote folder was not found.")
-                case "signIn": return qsTr("Check your username and password.")
-                case "hostKey": return qsTr("SSH host key unknown or changed. Verify the server in known_hosts.")
-                case "s3Version": return qsTr("Rename requires a versioned object. The source was kept.")
-                case "s3Large": return qsTr("Only objects up to 8 MiB can be renamed.")
-                case "s3Kept": return qsTr("The copy could not be verified or the source changed. The source was not deleted. Check both names.")
-                case "s3Older": return qsTr("The copy was made. Another version is visible under the old name. Refresh the folder.")
-                case "limit": return qsTr("The server response is too large.")
-                case "binary": return qsTr("Only UTF-8 text can be previewed.")
-                case "cancelled": return qsTr("Connection cancelled.")
-                case "denied": return dialog.smbShare ? qsTr("Access to the shared file was denied.") : qsTr("Permission to manage the drive was denied.")
-                case "agent": return qsTr("The SSH agent has no usable key or is unavailable.")
-                case "vault": return qsTr("The system keyring is unavailable. No password was saved.")
-                case "notSaved": return qsTr("No saved password for this address and username.")
-                case "local": return qsTr("Cannot access the local file or safely create a copy here.")
-                case "exists": return qsTr("That name is taken. The existing file was kept.")
-                case "cleanup": return qsTr("Could not confirm cleanup. Temporary data may remain on the server.")
-                case "ftpInterrupted": return qsTr("FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.")
-                case "smbUnavailable": return qsTr("The Samba client is unavailable. Install the Samba Python bindings or use GVfs.")
-                case "locked": return qsTr("The file is locked on the server. Close it in the other application and retry.")
-                case "noSpace": return qsTr("There is not enough space on the server.")
-                case "transfer": return qsTr("Transfer interrupted. A temporary file may remain on the server.")
-                case "unconfirmed": return dialog.listing ? qsTr("Check the destination before retrying. The transfer could not be confirmed.") : qsTr("The drive state could not be verified. Refresh before retrying.")
-                case "staleMount": return qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.")
-                case "disconnectedMount": return qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
-                case "sftpRecovery": return qsTr("Rename not confirmed. Refresh and check both names and the HICS-backup file.")
-                case "mtpPartial": return qsTr("Transfer not confirmed. Check the HICS folder on the device before retrying.")
-                case "mtpProvider": return qsTr("MTP support is missing. Install the GVfs MTP provider and reconnect.")
-                case "mtpUnavailable": return qsTr("The MTP device is unavailable. Unlock it, select file transfer and refresh.")
-                case "changed": return dialog.listing ? qsTr("The file changed. Refresh the folder and try again.") : qsTr("The drive changed. Refresh the list before trying again.")
-                case "timeout": return qsTr("The request timed out. Refresh to check the result.")
-                default: return qsTr("The operation failed. Refresh and try again.")
+                case "smbReferral":
+                    return qsTr(
+                                "Cannot reach the SMB folder or its DFS target. Check the path and server availability. %1").arg(
+                                Format.displayPath(address.text.trim()));
+                case "tlsProfile":
+                    return qsTr("Check the WebDAV TLS profile and certificate file permissions.");
+                case "profile":
+                    return qsTr("Could not update saved places.");
+                case "jumpProfile":
+                    return qsTr(
+                                "Check the SFTP jump route in sftp-jumps.toml and its file permissions.");
+                case "cameraChanged":
+                    return qsTr(
+                                "The camera contents changed or the device disconnected. Reopen import to refresh the list.");
+                case "mtpNative":
+                    return qsTr("Camera import is unavailable. Use Open to connect through GVfs.");
+                case "backendUnavailable":
+                    return dialog.cameraListing ? qsTr(
+                                                      "Device disconnected. Reconnect it and reopen import.") :
+                                                  qsTr("Connection unavailable. Nothing was queued.");
+                case "noSnapshot":
+                    return qsTr("No saved listing. Connect to refresh it.");
+                case "invalidName":
+                    return qsTr("Choose a valid name. Check the characters, length and ending.");
+                case "invalid":
+                    return qsTr("Enter a server address without credentials or query parameters.");
+                case "smbRestored":
+                    return qsTr(
+                                "The connection was interrupted. The original file is back in place. Retry the replacement.");
+                case "smbWriterUnavailable":
+                    return qsTr("SMB writes require the smbprotocol Python package.");
+                case "smbRecovery":
+                    return qsTr(
+                                "Check the server folder before retrying. A backup named hics-backup-… may remain.");
+                case "ftpTls":
+                    return qsTr(
+                                "FTPS requires a trusted certificate and encryption for both connections.");
+                case "noHandler":
+                    return qsTr(
+                                "Could not open this file. Check the default application for this file type.");
+                case "bridgeUnavailable":
+                    return qsTr(
+                                "FUSE is unavailable. Check hics-fm-fuse and fusermount3, or open the file directly here.");
+                case "unsupported":
+                    return dialog.cameraListing ? qsTr(
+                                                      "Read-only MTP import. Moving and renaming objects on the device are unavailable.") :
+                                                  address.text.trim().startsWith("smb://")
+                                                  && dialog.useNative ? qsTr(
+                                                                            "Could not negotiate a signed SMB2 or SMB3 connection. SMB1 is disabled.") :
+                                                                        qsTr("The GVfs provider for this protocol is unavailable.");
+                case "noBridge":
+                    return qsTr("Connected, but the GVfs file bridge is unavailable.");
+                case "connection":
+                    return qsTr(
+                                "Could not connect. Check the address and sign in through the system.");
+                case "storageJournal":
+                    return qsTr(
+                                "Could not start the operation. Check the operation history and try again.");
+                case "unavailable":
+                    return qsTr("The system drive service is unavailable.");
+                case "busy":
+                    return service.holders.length ?
+                                //: %1 is diagnostic detail supplied by the operation or system service.
+                                qsTr("The drive is busy. Close files or wait, then retry. Process IDs: %1").arg(
+                                    service.holders) : qsTr(
+                                    "The drive is busy. Close files on it and try again.");
+                case "offline":
+                    return qsTr("Server unreachable. Check the server name and network.");
+                case "refused":
+                    return qsTr("The server refused the connection. Check the service and port.");
+                case "missingFolder":
+                    return qsTr("The remote folder was not found.");
+                case "signIn":
+                    return qsTr("Check your username and password.");
+                case "hostKey":
+                    return qsTr(
+                                "SSH host key unknown or changed. Verify the server in known_hosts.");
+                case "s3Version":
+                    return qsTr("Rename requires a versioned object. The source was kept.");
+                case "s3Large":
+                    return qsTr("Only objects up to 8 MiB can be renamed.");
+                case "s3Kept":
+                    return qsTr(
+                                "The copy could not be verified or the source changed. The source was not deleted. Check both names.");
+                case "s3Older":
+                    return qsTr(
+                                "The copy was made. Another version is visible under the old name. Refresh the folder.");
+                case "limit":
+                    return qsTr("The server response is too large.");
+                case "binary":
+                    return qsTr("Only UTF-8 text can be previewed.");
+                case "cancelled":
+                    return qsTr("Connection cancelled.");
+                case "denied":
+                    return dialog.smbShare ? qsTr("Access to the shared file was denied.") : qsTr(
+                                                 "Permission to manage the drive was denied.");
+                case "agent":
+                    return qsTr("The SSH agent has no usable key or is unavailable.");
+                case "vault":
+                    return qsTr("The system keyring is unavailable. No password was saved.");
+                case "notSaved":
+                    return qsTr("No saved password for this address and username.");
+                case "local":
+                    return qsTr("Cannot access the local file or safely create a copy here.");
+                case "exists":
+                    return qsTr("That name is taken. The existing file was kept.");
+                case "cleanup":
+                    return qsTr(
+                                "Could not confirm cleanup. Temporary data may remain on the server.");
+                case "ftpInterrupted":
+                    return qsTr(
+                                "FTP upload interrupted. It cannot be resumed safely. A partial file may remain on the server.");
+                case "smbUnavailable":
+                    return qsTr(
+                                "The Samba client is unavailable. Install the Samba Python bindings or use GVfs.");
+                case "locked":
+                    return qsTr(
+                                "The file is locked on the server. Close it in the other application and retry.");
+                case "noSpace":
+                    return qsTr("There is not enough space on the server.");
+                case "transfer":
+                    return qsTr("Transfer interrupted. A temporary file may remain on the server.");
+                case "unconfirmed":
+                    return dialog.listing ? qsTr(
+                                                "Check the destination before retrying. The transfer could not be confirmed.") :
+                                            qsTr("The drive state could not be verified. Refresh before retrying.");
+                case "staleMount":
+                    return qsTr(
+                                "The server lost the file handle. Refresh the mount list and reopen the folder.");
+                case "disconnectedMount":
+                    return qsTr(
+                                "The file system disconnected. Remount it outside the app, then refresh the list.");
+                case "sftpRecovery":
+                    return qsTr(
+                                "Rename not confirmed. Refresh and check both names and the HICS-backup file.");
+                case "mtpPartial":
+                    return qsTr(
+                                "Transfer not confirmed. Check the HICS folder on the device before retrying.");
+                case "mtpProvider":
+                    return qsTr(
+                                "MTP support is missing. Install the GVfs MTP provider and reconnect.");
+                case "mtpUnavailable":
+                    return qsTr(
+                                "The MTP device is unavailable. Unlock it, select file transfer and refresh.");
+                case "changed":
+                    return dialog.listing ? qsTr(
+                                                "The file changed. Refresh the folder and try again.") :
+                                            qsTr("The drive changed. Refresh the list before trying again.");
+                case "timeout":
+                    return qsTr("The request timed out. Refresh to check the result.");
+                default:
+                    return qsTr("The operation failed. Refresh and try again.");
                 }
             }
             color: Theme.error
@@ -759,22 +1149,26 @@ Dialog {
             Accessible.role: Accessible.AlertMessage
         }
         ColumnLayout {
-            visible: (dialog.sshOffer || dialog.offeredHash.length === 64) && !dialog.listing && dialog.useNative
+            visible: (dialog.sshOffer || dialog.offeredHash.length === 64) && !dialog.listing
+                     && dialog.useNative
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             Label {
                 objectName: "ftpsDigest"
                 Layout.fillWidth: true
-                text: dialog.sshOffer ? dialog.offeredHash : dialog.offeredHash.slice(0,32) + "\n" + dialog.offeredHash.slice(32)
+                text: dialog.sshOffer ? dialog.offeredHash : dialog.offeredHash.slice(0, 32) + "\n"
+                                        + dialog.offeredHash.slice(32)
                 wrapMode: Text.WrapAnywhere
                 font.family: Theme.fontFamily
                 color: Theme.onSurface
             }
             ToolbarButton {
                 objectName: "ftpsAccept"
-                text: dialog.sshOffer ? qsTr("Save SSH key and connect") : qsTr("Trust for this session")
+                text: dialog.sshOffer ? qsTr("Save SSH key and connect") : qsTr(
+                                            "Trust for this session")
                 symbol: "check"
-                enabled: !service.busy && (!loginName.text || password.text.length > 0 || remember.checked || agentMode.checked)
+                enabled: !service.busy && (!loginName.text || password.text.length > 0
+                                           || remember.checked || agentMode.checked)
                 onClicked: dialog.connectServer(dialog.offeredHash)
             }
         }
@@ -791,7 +1185,7 @@ Dialog {
                 id: place
                 required property int index
                 required property var modelData
-                readonly property string key: JSON.stringify([modelData.address,modelData.user])
+                readonly property string key: JSON.stringify([modelData.address, modelData.user])
                 readonly property bool down: !!dialog.unavailablePlaces[key]
                 width: ListView.view.width
                 height: Theme.rowHeights[4]
@@ -809,12 +1203,12 @@ Dialog {
                         ToolTip.text: text
                         enabled: !service.busy
                         text: {
-                            const endpoint = place.modelData.user
-                                //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
-                                ? qsTr("%1 · %2").arg(place.modelData.user).arg(place.modelData.address)
-                                : place.modelData.address
+                            const endpoint = place.modelData.user ?
+                                      //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+                                      qsTr("%1 · %2").arg(place.modelData.user).arg(
+                                          place.modelData.address) : place.modelData.address;
                             //: %1 describes the cached offline endpoint.
-                            return place.down ? qsTr("Offline · %1").arg(endpoint) : endpoint
+                            return place.down ? qsTr("Offline · %1").arg(endpoint) : endpoint;
                         }
                         symbol: place.down ? "error" : "folder"
                         contentColor: place.down ? Theme.error : Theme.onSurface
@@ -826,7 +1220,10 @@ Dialog {
                         text: qsTr("Last listing")
                         compact: true
                         symbol: "history"
-                        onClicked: { dialog.choosePlace(place.modelData); service.request("snapshot",place.modelData.id) }
+                        onClicked: {
+                            dialog.choosePlace(place.modelData);
+                            service.request("snapshot", place.modelData.id);
+                        }
                     }
                     ToolbarButton {
                         objectName: "removePlace-" + place.index
@@ -834,7 +1231,7 @@ Dialog {
                         enabled: !service.busy
                         compact: true
                         symbol: "delete"
-                        onClicked: service.request("removePlace",place.modelData.id)
+                        onClicked: service.request("removePlace", place.modelData.id)
                     }
                 }
             }
@@ -851,8 +1248,24 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             visible: !dialog.listing && !dialog.showNfs
-            Label { Layout.fillWidth: true; text: dialog.mountChallenge ? qsTr("Sign in to the server") : service.busy && dialog.useNative ? qsTr("Connecting…") : service.busy ? qsTr("Waiting for the system…") : qsTr("Drives and mounted shares"); color: Theme.onSurface; font.pixelSize: Theme.fontLarge }
-            ToolbarButton { objectName: "refreshDrives"; text: qsTr("Refresh"); symbol: "refresh"; compact: true; enabled: !service.busy; onClicked: service.request("list","") }
+            Label {
+                Layout.fillWidth: true
+                text: dialog.mountChallenge ? qsTr("Sign in to the server") : service.busy
+                                              && dialog.useNative ? qsTr("Connecting…") :
+                                                                    service.busy ? qsTr(
+                                                                                       "Waiting for the system…") :
+                                                                                   qsTr("Drives and mounted shares")
+                color: Theme.onSurface
+                font.pixelSize: Theme.fontLarge
+            }
+            ToolbarButton {
+                objectName: "refreshDrives"
+                text: qsTr("Refresh")
+                symbol: "refresh"
+                compact: true
+                enabled: !service.busy
+                onClicked: service.request("list", "")
+            }
         }
         RowLayout {
             Layout.fillWidth: true
@@ -862,12 +1275,22 @@ Dialog {
                 symbol: "arrow_back"
                 text: qsTr("Back")
                 compact: true
-                enabled: !service.busy && !service.waiting && !dialog.editing && (!!dialog.document || !!dialog.listing?.back)
+                enabled: !service.busy && !service.waiting && !dialog.editing && (!!dialog.document
+                                                                                  || !!dialog.listing
+                                                                                  ?.back)
                 onClicked: dialog.visitRemote(-1)
             }
             Label {
                 Layout.fillWidth: true
-                text: dialog.gvfsListing ? dialog.listing.title : dialog.offline ? (dialog.listing.path || qsTr("Saved listing")) : dialog.document ? dialog.document.title : dialog.cameraListing ? (dialog.listing.title || qsTr("Import files")) : qsTr("Connected · Remote folder")
+                text: dialog.gvfsListing ? dialog.listing.title : dialog.offline ? (
+                                                                                       dialog.listing.path
+                                                                                       || qsTr("Saved listing")) :
+                                                                                   dialog.document
+                                                                                   ? dialog.document.title :
+                                                                                     dialog.cameraListing
+                                                                                     ? (dialog.listing.title
+                                                                                        || qsTr("Import files")) :
+                                                                                       qsTr("Connected · Remote folder")
                 textFormat: Text.PlainText
                 color: Theme.onSurface
                 elide: Text.ElideMiddle
@@ -877,7 +1300,8 @@ Dialog {
                 color: Theme.onSurfaceVariant
                 font.family: Theme.fontFamily
                 //: Remote list position %1 and total rows %2.
-                text: Format.pair(qsTr("%1 / %2"), Format.number(remoteList.settledFirst + 1), Format.number(remoteList.count))
+                text: Format.pair(qsTr("%1 / %2"), Format.number(remoteList.settledFirst + 1),
+                                  Format.number(remoteList.count))
             }
             ToolbarButton {
                 id: filterButton
@@ -888,17 +1312,25 @@ Dialog {
                 enabled: !service.busy
                 symbol: "filter_alt"
                 text: qsTr("Filter by name…")
-                onClicked: if (checked) filterText.forceActiveFocus()
+                onClicked: if (checked)
+                               filterText.forceActiveFocus()
                 onCheckedChanged: if (!checked) {
-                    filterText.clear()
-                    filterTimer.stop()
-                    remoteList.query = ""
-                }
+                                      filterText.clear();
+                                      filterTimer.stop();
+                                      remoteList.query = "";
+                                  }
             }
             ToolbarButton {
                 objectName: "remoteLeave"
-                text: service.busy ? qsTr("Cancel") : dialog.gvfsListing ? qsTr("Close") : dialog.offline ? qsTr("Close snapshot") : qsTr("Disconnect")
-                onClicked: { dialog.editing = ""; service.leave(); service.request("list", ""); address.forceActiveFocus() }
+                text: service.busy ? qsTr("Cancel") : dialog.gvfsListing ? qsTr("Close") : dialog.offline
+                                                                           ? qsTr("Close snapshot") :
+                                                                             qsTr("Disconnect")
+                onClicked: {
+                    dialog.editing = "";
+                    service.leave();
+                    service.request("list", "");
+                    address.forceActiveFocus();
+                }
             }
         }
         Label {
@@ -908,9 +1340,15 @@ Dialog {
             padding: Theme.spaceM
             wrapMode: Text.Wrap
             color: Theme.onPrimaryContainer
-            background: Rectangle { radius: Theme.radiusMedium; color: Theme.primaryContainer }
+            background: Rectangle {
+                radius: Theme.radiusMedium
+                color: Theme.primaryContainer
+            }
             //: %1 describes the cached offline snapshot.
-            text: dialog.offline ? qsTr("Offline · Saved on %1 · Read only").arg(Qt.formatDateTime(new Date(dialog.listing.saved * 1000), "dd.MM.yyyy HH:mm")) : ""
+            text: dialog.offline ? qsTr("Offline · Saved on %1 · Read only").arg(Qt.formatDateTime(
+                                                                                     new Date(dialog.listing.saved
+                                                                                              * 1000), "dd.MM.yyyy HH:mm")) :
+                                   ""
         }
         Label {
             objectName: "objectStorageBanner"
@@ -919,17 +1357,27 @@ Dialog {
             wrapMode: Text.Wrap
             padding: Theme.spaceM
             color: Theme.onPrimaryContainer
-            background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium }
-            text: dialog.editing === "rename" ? qsTr("Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.")
-                : dialog.s3Listing && dialog.listing.caps.copyDelete ? qsTr("S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).")
-                : dialog.s3Listing ? qsTr("S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") : qsTr("s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.")
+            background: Rectangle {
+                color: Theme.primaryContainer
+                radius: Theme.radiusMedium
+            }
+            text: dialog.editing === "rename" ? qsTr(
+                                                    "Non-atomic rename. The copy is verified before the source version is permanently deleted. Older versions may reappear. Tags and access rules are not copied.") :
+                                                dialog.s3Listing && dialog.listing.caps.copyDelete
+                                                ? qsTr("S3 · Folders are key prefixes. Rename by copying and deleting in versioned buckets only (up to 8 MiB).") :
+                                                  dialog.s3Listing ? qsTr(
+                                                                         "S3 object storage · Read only. Folders are key prefixes. Renaming requires a non-atomic copy and delete.") :
+                                                                     qsTr("s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.")
         }
         Label {
             objectName: "smbRecoveryStatus"
             Layout.fillWidth: true
-            visible: dialog.smbShare && !!dialog.listing?.recovery && !dialog.document && !dialog.editing
+            visible: dialog.smbShare && !!dialog.listing?.recovery && !dialog.document &&
+                     !dialog.editing
             readonly property bool unresolved: dialog.listing?.recovery === "pending"
-            text: unresolved ? qsTr("Replacement unresolved. Check the files and backups before retrying.") : qsTr("Interrupted replacement checked. The folder is up to date.")
+            text: unresolved ? qsTr(
+                                   "Replacement unresolved. Check the files and backups before retrying.") :
+                               qsTr("Interrupted replacement checked. The folder is up to date.")
             color: unresolved ? Theme.error : Theme.primary
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
@@ -939,28 +1387,32 @@ Dialog {
             Layout.fillWidth: true
             visible: !!dialog.listing && !dialog.document && !dialog.editing && text.length > 0
             text: {
-                const parts = []
-                if (dialog.listing?.pending) parts.push(qsTr("Checking free space…"))
-                if (dialog.gvfsListing) parts.push(qsTr("GVfs · Folder browsing only"))
+                const parts = [];
+                if (dialog.listing?.pending)
+                    parts.push(qsTr("Checking free space…"));
+                if (dialog.gvfsListing)
+                    parts.push(qsTr("GVfs · Folder browsing only"));
                 if (dialog.cameraListing) {
-                    const files = dialog.listing.items.filter(item => !item.folder)
+                    const files = dialog.listing.items.filter(item => !item.folder);
                     //: %Ln counts importable files, excluding folders on the camera.
-                    parts.push(qsTr("MTP · Read-only import · %Ln files", "", files.length))
+                    parts.push(qsTr("MTP · Read-only import · %Ln files", "", files.length));
                 }
                 if (dialog.cameraListing && dialog.listing.caps?.deviceMove === false)
-                    parts.push(qsTr("This device does not support moving files."))
+                    parts.push(qsTr("This device does not support moving files."));
                 if (dialog.listing?.available != null)
                     //: %1 is a localized storage amount including the unit.
-                    parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(dialog.listing.available)))
+                    parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(
+                                                              dialog.listing.available)));
                 if (dialog.listing?.used != null)
                     //: %1 is a localized storage amount including the unit.
-                    parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)))
+                    parts.push(qsTr("Used ≈ %1").arg(Format.dataSizeText(dialog.listing.used)));
                 if (dialog.listing?.skipped)
                     //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-                    parts.push(qsTr("Unrecognized entries: %Ln", "", Number(dialog.listing.skipped) || 0))
+                    parts.push(qsTr("Unrecognized entries: %Ln", "", Number(dialog.listing.skipped)
+                                    || 0));
                 if (dialog.smbShare)
-                    parts.push(qsTr("Signed SMB connection"))
-                return parts.join("  ·  ")
+                    parts.push(qsTr("Signed SMB connection"));
+                return parts.join("  ·  ");
             }
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
@@ -968,14 +1420,18 @@ Dialog {
         }
         ToolbarButton {
             objectName: "importJpeg"
-            visible: dialog.cameraListing && !!dialog.listing?.items?.some(item => !item.folder && /\.jpe?g$/i.test(item.label))
+            visible: dialog.cameraListing && !!dialog.listing?.items?.some(item => !item.folder &&
+                                                                                   /\.jpe?g$/i.test(
+                                                                                       item.label))
             enabled: !service.busy && !!dialog.localFolder
             text: qsTr("Import all JPEG files")
             symbol: "download"
             onClicked: service.transfer("importJpeg", -1, dialog.localFolder, "")
         }
         Flow {
-            visible: !service.waiting && !dialog.gvfsListing && !dialog.offline && !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload) && !!dialog.listing && !dialog.document && !dialog.editing
+            visible: !service.waiting && !dialog.gvfsListing && !dialog.offline &&
+                     !dialog.cameraListing && (!dialog.s3Listing || dialog.listing?.caps?.upload)
+                     && !!dialog.listing && !dialog.document && !dialog.editing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
@@ -992,8 +1448,9 @@ Dialog {
                 symbol: "folder_open"
                 enabled: !service.busy
                 onClicked: {
-                    uploadPicker.startDirectory = uploadPicker.destination.pickerFolder("upload") ? "" : dialog.localFolder
-                    uploadPicker.open()
+                    uploadPicker.startDirectory = uploadPicker.destination.pickerFolder("upload")
+                            ? "" : dialog.localFolder;
+                    uploadPicker.open();
                 }
             }
             ToolbarButton {
@@ -1016,14 +1473,21 @@ Dialog {
                 wrapMode: Text.Wrap
                 maximumLineCount: dialog.editing === "renameReplace" ? 6 : 3
                 elide: Text.ElideMiddle
-                text: dialog.editing === "renameReplace"
-                    //: %1 names the existing target, %2 the proposed replacement.
-                    ? qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(Format.displayName(dialog.confirmedName)).arg(Format.displayName(dialog.listing?.items[dialog.editIndex]?.label || ""))
-                    : dialog.editing === "delete"
-                    //: %1 is a displayed file or folder name.
-                    ? qsTr("Delete “%1” from the server? This cannot be undone here.").arg(Format.displayName(dialog.confirmedName))
-                    //: %1 names the existing target, %2 the proposed replacement.
-                    : qsTr("Replace “%1” on the server with “%2”?").arg(Format.displayName(dialog.confirmedName)).arg(Format.displayName(dialog.uploadName))
+                text: dialog.editing === "renameReplace" ?
+                          //: %1 names the existing target, %2 the proposed replacement.
+                          qsTr("Replace “%1” with “%2”? Without atomic rename, the target may temporarily disappear. Its previous contents will stay in an HICS-backup file.").arg(
+                              Format.displayName(dialog.confirmedName)).arg(Format.displayName(
+                                                                                dialog.listing
+                                                                                ?.items[dialog.editIndex]
+                                                                                ?.label || "")) :
+                          dialog.editing === "delete" ?
+                              //: %1 is a displayed file or folder name.
+                              qsTr("Delete “%1” from the server? This cannot be undone here.").arg(
+                                  Format.displayName(dialog.confirmedName)) :
+                              //: %1 names the existing target, %2 the proposed replacement.
+                              qsTr("Replace “%1” on the server with “%2”?").arg(Format.displayName(
+                                                                                    dialog.confirmedName)).arg(
+                                  Format.displayName(dialog.uploadName))
             }
             RowLayout {
                 Layout.alignment: Qt.AlignRight
@@ -1032,7 +1496,10 @@ Dialog {
                     objectName: "remoteCancelChange"
                     text: qsTr("Cancel")
                     enabled: !service.busy
-                    onClicked: { dialog.editing = ""; remoteList.forceActiveFocus() }
+                    onClicked: {
+                        dialog.editing = "";
+                        remoteList.forceActiveFocus();
+                    }
                 }
                 ToolbarButton {
                     objectName: "remoteApplyChange"
@@ -1041,33 +1508,53 @@ Dialog {
                     contentColor: Theme.error
                     symbol: dialog.editing === "delete" ? "delete" : "upload"
                     enabled: !service.busy
-                    onClicked: service.transfer(dialog.editing, dialog.editIndex,
-                        dialog.editing === "replace" ? dialog.captured : "", dialog.confirmedName)
+                    onClicked: service.transfer(dialog.editing, dialog.editIndex, dialog.editing
+                                                === "replace" ? dialog.captured : "",
+                                                dialog.confirmedName)
                 }
             }
-            Keys.onEscapePressed: if (!service.busy) { dialog.editing = ""; remoteList.forceActiveFocus() }
+            Keys.onEscapePressed: if (!service.busy) {
+                                      dialog.editing = "";
+                                      remoteList.forceActiveFocus();
+                                  }
         }
         RowLayout {
             visible: !!dialog.editing && !dialog.confirming && !!dialog.listing
-            onVisibleChanged: if (!visible && targetNamePaste) targetNamePaste.invalidateScope()
+            onVisibleChanged: if (!visible && targetNamePaste)
+                                  targetNamePaste.invalidateScope()
             Layout.fillWidth: true
             LoginField {
                 id: targetName
                 objectName: "remoteName"
-                ContextMenu.menu: TextPasteMenu { editor: targetName; policy: targetNamePaste }
+                ContextMenu.menu: TextPasteMenu {
+                    editor: targetName
+                    policy: targetNamePaste
+                }
                 enabled: !service.busy
                 placeholderText: qsTr("New name")
                 onAccepted: dialog.submitTransfer()
-                Keys.onEscapePressed: event => { dialog.editing = ""; event.accepted = true }
+                Keys.onEscapePressed: event => {
+                    dialog.editing = "";
+                    event.accepted = true;
+                }
             }
             ToolbarButton {
                 objectName: "remoteConfirm"
-                text: dialog.editing === "rename" ? (dialog.sftpListing ? qsTr("Rename object") : qsTr("Copy and delete")) : dialog.editing === "upload" ? qsTr("Upload") : qsTr("Create")
+                text: dialog.editing === "rename" ? (dialog.sftpListing ? qsTr("Rename object") :
+                                                                          qsTr("Copy and delete")) :
+                                                    dialog.editing === "upload" ? qsTr("Upload") :
+                                                                                  qsTr("Create")
                 symbol: "check"
                 enabled: !!targetName.text && !service.busy
                 onClicked: dialog.submitTransfer()
             }
-            ToolbarButton { text: qsTr("Cancel"); symbol: "close"; compact: true; enabled: !service.busy; onClicked: dialog.editing = "" }
+            ToolbarButton {
+                text: qsTr("Cancel")
+                symbol: "close"
+                compact: true
+                enabled: !service.busy
+                onClicked: dialog.editing = ""
+            }
         }
         TextPasteStatus {
             objectName: "storageNamePasteStatus"
@@ -1076,14 +1563,23 @@ Dialog {
         Label {
             Layout.fillWidth: true
             objectName: "downloadDestination"
-            visible: !dialog.gvfsListing && !dialog.offline && !!dialog.listing && !dialog.document && !dialog.confirming && dialog.editing !== "rename"
-            text: dialog.editing === "upload" && dialog.ftpFamily
-                ? qsTr("FTP adds a unique prefix to avoid overwriting a file.")
-                //: %1 is a folder or file location. Preserve its spelling.
-                : dialog.editing === "upload" ? qsTr("Source: %1").arg(Format.displayName(dialog.draftLabel)) :
-                    //: %1 is a folder or file location. Preserve its spelling.
-                    dialog.localFolder ? qsTr("Download to %1").arg(Format.displayPath(dialog.localPath)) :
-                    qsTranslate("ColumnsView", "Choose an absolute local folder.")
+            visible: !dialog.gvfsListing && !dialog.offline && !!dialog.listing && !dialog.document
+                     && !dialog.confirming && dialog.editing !== "rename"
+            text: dialog.editing === "upload" && dialog.ftpFamily ? qsTr(
+                                                                        "FTP adds a unique prefix to avoid overwriting a file.") :
+                                                                    //: %1 is a folder or file location. Preserve its spelling.
+                                                                    dialog.editing === "upload"
+                                                                    ? qsTr("Source: %1").arg(
+                                                                          Format.displayName(
+                                                                              dialog.draftLabel)) :
+                                                                      //: %1 is a folder or file location. Preserve its spelling.
+                                                                      dialog.localFolder ? qsTr(
+                                                                                               "Download to %1").arg(
+                                                                                               Format.displayPath(
+                                                                                                   dialog.localPath)) :
+                                                                                           qsTranslate(
+                                                                                               "ColumnsView",
+                                                                                               "Choose an absolute local folder.")
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
             wrapMode: dialog.ftpFamily && dialog.editing === "upload" ? Text.Wrap : Text.NoWrap
@@ -1092,16 +1588,21 @@ Dialog {
         LoginField {
             id: filterText
             objectName: "remoteFilter"
-            ContextMenu.menu: TextPasteMenu { editor: filterText; policy: filterTextPaste }
-            onVisibleChanged: if (!visible && filterTextPaste) filterTextPaste.invalidateScope()
+            ContextMenu.menu: TextPasteMenu {
+                editor: filterText
+                policy: filterTextPaste
+            }
+            onVisibleChanged: if (!visible && filterTextPaste)
+                                  filterTextPaste.invalidateScope()
             visible: filterButton.checked && !!dialog.listing && !dialog.document && !dialog.editing
             placeholderText: qsTr("Filter by name…")
-            onTextChanged: if (visible) filterTimer.restart()
+            onTextChanged: if (visible)
+                               filterTimer.restart()
             onAccepted: remoteList.forceActiveFocus()
             Keys.onEscapePressed: event => {
-                event.accepted = true
-                filterButton.checked = false
-                remoteList.forceActiveFocus()
+                event.accepted = true;
+                filterButton.checked = false;
+                remoteList.forceActiveFocus();
             }
         }
         TextPasteStatus {
@@ -1113,7 +1614,8 @@ Dialog {
             objectName: "remoteList"
             activeFocusOnTab: true
             keyNavigationEnabled: true
-            enabled: !service.waiting && !dialog.listing?.pending && !dialog.editing && !filterTimer.running
+            enabled: !service.waiting && !dialog.listing?.pending && !dialog.editing &&
+                     !filterTimer.running
             visible: !!dialog.listing && !dialog.document
             Layout.fillHeight: true
             Layout.fillWidth: true
@@ -1122,42 +1624,60 @@ Dialog {
             property string query: ""
             readonly property var source: dialog.listing?.items || []
             readonly property var matches: {
-                if (!query) return null
-                const found = []
-                for (let i=0; i<source.length; ++i) {
-                    if (source[i].label.toLocaleLowerCase().includes(query)) found.push(i)
+                if (!query)
+                    return null;
+                const found = [];
+                for (let i = 0; i < source.length; ++i) {
+                    if (source[i].label.toLocaleLowerCase().includes(query))
+                        found.push(i);
                 }
-                return found
+                return found;
             }
-            function sourceRow(i) { return matches ? (matches[i] ?? -1) : i }
+            function sourceRow(i) {
+                return matches ? (matches[i] ?? -1) : i;
+            }
             model: matches ? matches.map(i => source[i]) : source
             property int settledFirst: 0
             readonly property int filterDelay: filterTimer.interval
             readonly property int scrollDelay: rangeTimer.interval
-            onContentYChanged: if (visible) rangeTimer.restart()
-            onCountChanged: { settledFirst = 0; rangeTimer.restart() }
+            onContentYChanged: if (visible)
+                                   rangeTimer.restart()
+            onCountChanged: {
+                settledFirst = 0;
+                rangeTimer.restart();
+            }
             Timer {
                 id: filterTimer
                 interval: 120
                 onTriggered: {
-                    remoteList.query = filterText.text.trim().toLocaleLowerCase()
-                    remoteList.currentIndex = remoteList.count ? 0 : -1
-                    remoteList.positionViewAtBeginning()
+                    remoteList.query = filterText.text.trim().toLocaleLowerCase();
+                    remoteList.currentIndex = remoteList.count ? 0 : -1;
+                    remoteList.positionViewAtBeginning();
                 }
             }
             Timer {
                 id: rangeTimer
                 interval: 150
-                onTriggered: remoteList.settledFirst = Math.max(0, remoteList.indexAt(1, remoteList.contentY + Theme.spaceXS))
+                onTriggered: remoteList.settledFirst = Math.max(0, remoteList.indexAt(1,
+                                                                                      remoteList.contentY
+                                                                                      + Theme.spaceXS))
             }
             ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) {
-                if (dialog.cameraListing && !remoteList.model[currentIndex].folder) {
-                    if (dialog.localFolder) service.transfer("download", sourceRow(currentIndex), dialog.localFolder, "")
+                                      if (dialog.cameraListing &&
+                                              !remoteList.model[currentIndex].folder) {
+                                          if (dialog.localFolder)
+                                              service.transfer("download", sourceRow(currentIndex),
+                                                               dialog.localFolder, "");
+                                      } else
+                                          dialog.visitRemote(sourceRow(currentIndex));
+                                  }
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) {
+                    event.accepted = true;
+                    dialog.visitRemote(-1);
                 }
-                else dialog.visitRemote(sourceRow(currentIndex))
             }
-            Keys.onPressed: event => { if (event.key === Qt.Key_Backspace && dialog.listing?.back && !service.busy) { event.accepted = true; dialog.visitRemote(-1) } }
             Label {
                 visible: !remoteList.count
                 anchors.centerIn: parent
@@ -1174,21 +1694,26 @@ Dialog {
                 objectName: "remoteItem-" + sourceIndex
                 readonly property bool revealed: dialog.highlightedRows.includes(sourceIndex)
                 Accessible.selected: revealed
-                enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (!dialog.offline || !!modelData.cached)
+                enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (
+                             !dialog.offline || !!modelData.cached)
                 activeFocusOnTab: true
                 focusPolicy: Qt.StrongFocus
                 Accessible.name: modelData.label
                 Keys.onReturnPressed: onClicked()
                 Keys.onEnterPressed: onClicked()
                 onClicked: {
-                    remoteList.currentIndex = index
+                    remoteList.currentIndex = index;
                     if (dialog.cameraListing && !modelData.folder) {
-                        if (cameraDownload.visible) cameraDownload.forceActiveFocus()
-                    }
-                    else dialog.visitRemote(sourceIndex)
+                        if (cameraDownload.visible)
+                            cameraDownload.forceActiveFocus();
+                    } else
+                        dialog.visitRemote(sourceIndex);
                 }
                 contentItem: RowLayout {
-                    MaterialIcon { symbol: remoteRow.modelData.folder ? "folder" : "draft"; color: Theme.primary }
+                    MaterialIcon {
+                        symbol: remoteRow.modelData.folder ? "folder" : "draft"
+                        color: Theme.primary
+                    }
                     Label {
                         Layout.fillWidth: true
                         objectName: "remoteRowName"
@@ -1200,7 +1725,8 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "openExternal-" + remoteRow.sourceIndex
-                        visible: !dialog.offline && dialog.listing?.scheme === "sftp" && !remoteRow.modelData.folder && !service.bridgePath.length
+                        visible: !dialog.offline && dialog.listing?.scheme === "sftp" &&
+                                 !remoteRow.modelData.folder && !service.bridgePath.length
                         enabled: !service.busy
                         symbol: "open_in_new"
                         compact: true
@@ -1209,7 +1735,8 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "mountRemote-" + remoteRow.sourceIndex
-                        visible: !dialog.offline && dialog.listing?.scheme === "sftp" && !remoteRow.modelData.folder && !service.bridgePath.length
+                        visible: !dialog.offline && dialog.listing?.scheme === "sftp" &&
+                                 !remoteRow.modelData.folder && !service.bridgePath.length
                         enabled: !service.busy
                         symbol: "folder_open"
                         compact: true
@@ -1219,27 +1746,34 @@ Dialog {
                     ToolbarButton {
                         id: cameraDownload
                         objectName: "downloadRemote-" + remoteRow.sourceIndex
-                        visible: !!dialog.localFolder && !dialog.gvfsListing && !dialog.offline && !remoteRow.modelData.folder
+                        visible: !!dialog.localFolder && !dialog.gvfsListing && !dialog.offline &&
+                                 !remoteRow.modelData.folder
                         symbol: "download"
                         compact: true
                         text: qsTr("Download")
-                        onClicked: service.transfer("download", remoteRow.sourceIndex, dialog.localFolder, "")
+                        onClicked: service.transfer("download", remoteRow.sourceIndex,
+                                                    dialog.localFolder, "")
                     }
                     ToolbarButton {
                         objectName: "renameObject-" + remoteRow.sourceIndex
-                        visible: !dialog.offline && (dialog.sftpListing || (dialog.s3Listing && dialog.listing.caps.copyDelete)) && !remoteRow.modelData.folder
+                        visible: !dialog.offline && (dialog.sftpListing || (dialog.s3Listing
+                                                                            && dialog.listing.caps.copyDelete))
+                                 && !remoteRow.modelData.folder
                         symbol: "edit"
                         compact: true
                         text: qsTr("Rename object")
-                        onClicked: dialog.edit("rename", remoteRow.sourceIndex, remoteRow.modelData.label)
+                        onClicked: dialog.edit("rename", remoteRow.sourceIndex,
+                                               remoteRow.modelData.label)
                     }
                     ToolbarButton {
                         objectName: "copyRemote-" + remoteRow.sourceIndex
-                        visible: !dialog.gvfsListing && !dialog.offline && !dialog.basicTransfer && !remoteRow.modelData.folder
+                        visible: !dialog.gvfsListing && !dialog.offline && !dialog.basicTransfer &&
+                                 !remoteRow.modelData.folder
                         symbol: "content_copy"
                         compact: true
                         text: qsTr("Make a copy")
-                        onClicked: dialog.edit("copy",remoteRow.sourceIndex,remoteRow.modelData.label)
+                        onClicked: dialog.edit("copy", remoteRow.sourceIndex,
+                                               remoteRow.modelData.label)
                     }
                     ToolbarButton {
                         visible: !!remoteRow.modelData.guarded && !!dialog.uploadName
@@ -1247,7 +1781,8 @@ Dialog {
                         symbol: "upload"
                         compact: true
                         text: qsTr("Replace with selection")
-                        onClicked: dialog.confirmChange("replace", remoteRow.sourceIndex, remoteRow.modelData.label)
+                        onClicked: dialog.confirmChange("replace", remoteRow.sourceIndex,
+                                                        remoteRow.modelData.label)
                     }
                     ToolbarButton {
                         visible: !!remoteRow.modelData.guarded
@@ -1255,16 +1790,35 @@ Dialog {
                         symbol: "delete"
                         compact: true
                         text: qsTr("Delete from server")
-                        onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex, remoteRow.modelData.label)
+                        onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex,
+                                                        remoteRow.modelData.label)
                     }
-                    MaterialIcon { visible: ((!dialog.cameraListing && !dialog.gvfsListing) || remoteRow.modelData.folder) && (!dialog.offline || !!remoteRow.modelData.cached); symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                    MaterialIcon {
+                        visible: ((!dialog.cameraListing && !dialog.gvfsListing)
+                                  || remoteRow.modelData.folder) && (!dialog.offline || !
+                                                                     !remoteRow.modelData.cached)
+                        symbol: "chevron_right"
+                        color: Theme.onSurfaceVariant
+                    }
                 }
                 background: Rectangle {
-                    color: remoteRow.down || remoteRow.revealed ? Theme.primaryContainer : remoteRow.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
+                    color: remoteRow.down || remoteRow.revealed ? Theme.primaryContainer :
+                                                                  remoteRow.hovered
+                                                                  ? Theme.surfaceContainerHighest :
+                                                                    Theme.surfaceContainer
                     radius: remoteRow.down ? Theme.radiusSmall : Theme.radiusMedium
                     border.width: Theme.focusStrokeWidth
-                    border.color: remoteRow.visualFocus || remoteRow.activeFocus || (remoteList.activeFocus && remoteRow.ListView.isCurrentItem) ? Theme.focusRingColor : "transparent"
-                    Behavior on color { enabled: Motion.effectsEnabled; ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve } }
+                    border.color: remoteRow.visualFocus || remoteRow.activeFocus || (
+                                      remoteList.activeFocus && remoteRow.ListView.isCurrentItem)
+                                  ? Theme.focusRingColor : "transparent"
+                    Behavior on color {
+                        enabled: Motion.effectsEnabled
+                        ColorAnimation {
+                            duration: Motion.hoverDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Motion.hoverCurve
+                        }
+                    }
                 }
             }
         }
@@ -1278,7 +1832,8 @@ Dialog {
                 objectName: "remoteText"
                 readOnly: true
                 selectByMouse: true
-                implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
+                implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding
+                                         + bottomPadding)
                 textFormat: TextEdit.PlainText
                 wrapMode: TextEdit.Wrap
                 color: Theme.onSurface
@@ -1301,7 +1856,8 @@ Dialog {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 color: Theme.onSurface
-                text: qsTr("Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.")
+                text: qsTr(
+                          "Mount the export in a terminal with administrator rights, then reconnect. The app does not run this command.")
             }
             ToolbarButton {
                 id: nfsOptions
@@ -1317,10 +1873,12 @@ Dialog {
                 TextArea {
                     id: mountCommand
                     objectName: "nfsCommand"
-                    text: !dialog.showNfs ? "" : nfsOptions.checked ? dialog.nfsPlan.recommended : dialog.nfsPlan.plain
+                    text: !dialog.showNfs ? "" : nfsOptions.checked ? dialog.nfsPlan.recommended :
+                                                                      dialog.nfsPlan.plain
                     readOnly: true
                     selectByMouse: true
-                    implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding)
+                    implicitHeight: Math.max(Theme.touchTargetSize, contentHeight + topPadding
+                                             + bottomPadding)
                     textFormat: TextEdit.PlainText
                     wrapMode: TextEdit.Wrap
                     color: Theme.onSurface
@@ -1330,7 +1888,8 @@ Dialog {
                         color: Theme.surfaceContainer
                         radius: Theme.radiusMedium
                         border.width: mountCommand.activeFocus ? Theme.focusStrokeWidth : 1
-                        border.color: mountCommand.activeFocus ? Theme.focusRingColor : Theme.outline
+                        border.color: mountCommand.activeFocus ? Theme.focusRingColor :
+                                                                 Theme.outline
                     }
                 }
             }
@@ -1338,7 +1897,11 @@ Dialog {
                 objectName: "nfsCopy"
                 symbol: "content_copy"
                 text: qsTr("Copy command")
-                onClicked: { mountCommand.selectAll(); mountCommand.copy(); mountCommand.deselect() }
+                onClicked: {
+                    mountCommand.selectAll();
+                    mountCommand.copy();
+                    mountCommand.deselect();
+                }
             }
         }
         ListView {
@@ -1349,71 +1912,99 @@ Dialog {
             enabled: visible
             keyNavigationEnabled: true
             currentIndex: count > 0 ? 0 : -1
-            onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0) currentIndex = 0
+            onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0)
+                                      currentIndex = 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             spacing: Theme.spaceXS
-            model: (service.devices.length ? JSON.parse(service.devices) : []).concat(service.gvfsRows.length ? JSON.parse(service.gvfsRows) : [])
+            model: (service.devices.length ? JSON.parse(service.devices) : []).concat(
+                       service.gvfsRows.length ? JSON.parse(service.gvfsRows) : [])
             ScrollBar.vertical: ScrollBar {}
-            Label { anchors.centerIn: parent; visible: !volumes.count && !service.busy && !service.failure && !service.driveUnavailable; text: qsTr("No drives or mounted shares found."); color: Theme.onSurfaceVariant; width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap }
+            Label {
+                anchors.centerIn: parent
+                visible: !volumes.count && !service.busy && !service.failure &&
+                         !service.driveUnavailable
+                text: qsTr("No drives or mounted shares found.")
+                color: Theme.onSurfaceVariant
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+            }
             delegate: Rectangle {
                 id: volume
                 required property int index
                 required property var modelData
                 width: ListView.view.width
                 function perform(action) {
-                    dialog.openingVolume = modelData.network ? modelData.id : ""
-                    service.request(modelData.gvfs ? "gvfsOpen" : action, JSON.stringify(modelData))
+                    dialog.openingVolume = modelData.network ? modelData.id : "";
+                    service.request(modelData.gvfs ? "gvfsOpen" : action, JSON.stringify(
+                                        modelData));
                 }
                 function showActions(x = Theme.spaceM, y = height) {
-                    if (!service.busy && !modelData.network) volumeMenu.popup(volume, x, y)
+                    if (!service.busy && !modelData.network)
+                        volumeMenu.popup(volume, x, y);
                 }
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                        event.accepted = true
-                        if (volume.modelData.uri) volume.perform("open")
-                        else if (volume.modelData.gvfs) volume.perform("gvfsOpen")
-                        else volume.perform("mount")
-                    } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                        event.accepted = true
-                        showActions()
+                        event.accepted = true;
+                        if (volume.modelData.uri)
+                            volume.perform("open");
+                        else if (volume.modelData.gvfs)
+                            volume.perform("gvfsOpen");
+                        else
+                            volume.perform("mount");
+                    } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers
+                                                                                          & Qt.ShiftModifier))) {
+                        event.accepted = true;
+                        showActions();
                     }
                 }
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => volume.showActions(point.position.x, point.position.y) }
+                TapHandler {
+                    acceptedButtons: Qt.RightButton
+                    onTapped: point => volume.showActions(point.position.x, point.position.y)
+                }
                 HicsMenu {
                     id: volumeMenu
                     width: Math.min(dialog.width, Math.max(implicitWidth, Theme.space2XL * 10))
                     HicsMenuItem {
-                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") : qsTr("Mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") :
+                                                                              qsTr("Mount")
                         symbol: "folder"
                         onTriggered: volume.perform(volume.modelData.uri ? "open" : "mount")
                     }
                     HicsMenuItem {
                         objectName: "volumeMenuRelease-" + volume.index
                         readonly property bool menuReady: volumeMenu.opened
-                        readonly property bool selectedForAction: volumeMenu.currentIndex === 1 && enabled
+                        readonly property bool selectedForAction: volumeMenu.currentIndex === 1
+                                                                  && enabled
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
                         symbol: "eject"
-                        enabled: !volume.modelData.network && (!!volume.modelData.uri || !!volume.modelData.drive)
+                        enabled: !volume.modelData.network && (!!volume.modelData.uri || !
+                                                               !volume.modelData.drive)
                         onTriggered: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                     }
                 }
                 height: actions.implicitHeight + Theme.spaceM * 2
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
-                border.width: volumes.activeFocus && volumes.currentIndex === volume.index ? Theme.focusStrokeWidth : 0
+                border.width: volumes.activeFocus && volumes.currentIndex === volume.index
+                              ? Theme.focusStrokeWidth : 0
                 border.color: Theme.focusRingColor
                 RowLayout {
                     id: actions
                     anchors.fill: parent
                     anchors.margins: Theme.spaceM
                     MaterialIcon {
-                        readonly property string issue: volume.modelData.issue || dialog.mountIssues[volume.modelData.id] || ""
+                        readonly property string issue: volume.modelData.issue
+                                                        || dialog.mountIssues[volume.modelData.id]
+                                                        || ""
                         visible: !!volume.modelData.network && !!issue
                         symbol: "warning"
                         color: Theme.error
-                        Accessible.name: issue === "staleMount" ? qsTr("The server lost the file handle. Refresh the mount list and reopen the folder.") : qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
+                        Accessible.name: issue === "staleMount" ? qsTr(
+                                                                      "The server lost the file handle. Refresh the mount list and reopen the folder.") :
+                                                                  qsTr("The file system disconnected. Remount it outside the app, then refresh the list.")
                     }
                     MaterialIcon {
                         visible: !!volume.modelData.device
@@ -1424,7 +2015,13 @@ Dialog {
                         Layout.fillWidth: true
                         Layout.minimumWidth: 0
                         spacing: Theme.spaceXS
-                        Label { Layout.fillWidth: true; text: volume.modelData.label; textFormat: Text.PlainText; elide: Text.ElideMiddle; color: Theme.onSurface }
+                        Label {
+                            Layout.fillWidth: true
+                            text: volume.modelData.label
+                            textFormat: Text.PlainText
+                            elide: Text.ElideMiddle
+                            color: Theme.onSurface
+                        }
                         Label {
                             objectName: "volumeDetails-" + volume.index
                             Layout.fillWidth: true
@@ -1433,15 +2030,26 @@ Dialog {
                             textFormat: Text.PlainText
                             wrapMode: Text.Wrap
                             text: {
-                                const row = volume.modelData
-                                if (!row.device) return ""
-                                const parts = [row.removable === true ? qsTr("Removable drive") : row.removable === false ? qsTr("Fixed drive") : qsTr("Drive type unknown")]
-                                if (row.totalBytes) parts.push(Format.dataSizeText(row.totalBytes))
-                                else parts.push(qsTr("Size unknown"))
-                                if (row.freeBytes) parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(row.freeBytes)))
-                                else parts.push(row.uri ? qsTr("Free space unknown") : qsTr("Not mounted"))
-                                if (row.readOnly) parts.push(qsTr("Read-only volume"))
-                                return parts.join(" · ")
+                                const row = volume.modelData;
+                                if (!row.device)
+                                    return "";
+                                const parts = [row.removable === true ? qsTr("Removable drive") :
+                                                                        row.removable === false
+                                                                        ? qsTr("Fixed drive") : qsTr(
+                                                                              "Drive type unknown")];
+                                if (row.totalBytes)
+                                    parts.push(Format.dataSizeText(row.totalBytes));
+                                else
+                                    parts.push(qsTr("Size unknown"));
+                                if (row.freeBytes)
+                                    parts.push(qsTr("Available ≈ %1").arg(Format.dataSizeText(
+                                                                              row.freeBytes)));
+                                else
+                                    parts.push(row.uri ? qsTr("Free space unknown") : qsTr(
+                                                             "Not mounted"));
+                                if (row.readOnly)
+                                    parts.push(qsTr("Read-only volume"));
+                                return parts.join(" · ");
                             }
                         }
                     }
@@ -1453,7 +2061,8 @@ Dialog {
                         text: qsTr("Send files (%Ln)", "", Number(dialog.exportCount) || 0)
                         symbol: "upload"
                         compact: dialog.width < 720
-                        onClicked: service.request("sendCamera", JSON.stringify([volume.modelData, dialog.captured]))
+                        onClicked: service.request("sendCamera", JSON.stringify([volume.modelData,
+                                                                                 dialog.captured]))
                     }
                     ToolbarButton {
                         objectName: "cameraImport-" + volume.index
@@ -1466,7 +2075,8 @@ Dialog {
                     }
                     ToolbarButton {
                         objectName: "openVolume-" + volume.index
-                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") : qsTr("Mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") :
+                                                                              qsTr("Mount")
                         symbol: "folder"
                         compact: dialog.width < 460
                         enabled: !service.busy
@@ -1477,7 +2087,8 @@ Dialog {
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
                         symbol: "eject"
                         compact: dialog.width < 460
-                        visible: !volume.modelData.network && (!!volume.modelData.uri || !!volume.modelData.drive)
+                        visible: !volume.modelData.network && (!!volume.modelData.uri || !
+                                                               !volume.modelData.drive)
                         enabled: !service.busy
                         onClicked: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                     }
@@ -1485,6 +2096,24 @@ Dialog {
             }
         }
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
 }

@@ -41,7 +41,8 @@ Rectangle {
             trailingSymbol: section.expanded ? "expand_less" : "expand_more"
             Accessible.name: section.title
             Accessible.description: section.expanded ? qsTr("Expanded") : qsTr("Collapsed")
-            objectName: section.objectName.length ? section.objectName + "Header" : "propertySectionHeader"
+            objectName: section.objectName.length ? section.objectName + "Header" :
+                                                    "propertySectionHeader"
             onClicked: section.expanded = !section.expanded
         }
         Label {

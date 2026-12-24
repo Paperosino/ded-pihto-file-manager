@@ -18,7 +18,8 @@ def verify(spec, mapping, qml):
     actions = component.split("readonly property var actions: [", 1)[1].split("].concat(providerActions)", 1)[0]
     # An occurrence in a comment, shortcut, provider or dispatch call is not a registration.
     actions = re.sub(r"/\*.*?\*/", "", actions, flags=re.S)
-    codes = Counter(re.findall(r'^\s*action\("([A-Za-z0-9]+)",.*?\(\) => .+\),?\s*$', actions, re.M))
+    actions = re.sub(r"//[^\n]*", "", actions)
+    codes = Counter(re.findall(r'action\(\s*"([A-Za-z0-9]+)"\s*,', actions))
     seen = set()
     for label in labels:
         required = mapping[label]
@@ -38,7 +39,8 @@ def main():
     rows, commands = verify(spec, mapping, qml)
     if "--self-test" in sys.argv:
         for code in (code for values in mapping.values() for code in values):
-            candidate = qml.replace(f'action("{code}",', f'// action("{code}",', 1)
+            candidate = re.sub(rf'action\(\s*"{re.escape(code)}"\s*,',
+                               f'// action("{code}",', qml, count=1)
             try:
                 verify(spec, mapping, candidate)
             except ValueError as error:

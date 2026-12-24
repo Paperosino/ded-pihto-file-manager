@@ -117,7 +117,7 @@ def audit_script(stage,text):
                           for mode in ("details","tree")])
     elif stage=="script:presentation":
         exact_lines(text, ["PASS "+key for key in ("ENG-045","ENG-096","ENG-076","ENG-080","ENG-082",
-                          "UX-021","KBD-071","I18N-009","TEST-075","QtTest ru Fusion","QtTest en Material")])
+                          "UX-021","KBD-071","I18N-009","TEST-075","ENG-074","QtTest ru Fusion","QtTest en Material")])
         require("Traceback" not in text and "FAILED" not in text,"Qt contract failure")
     elif stage=="script:vfs-listing":
         exact_lines(text,["PASS paired VFS listing and cancellation"])

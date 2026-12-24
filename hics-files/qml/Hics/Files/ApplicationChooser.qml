@@ -8,25 +8,31 @@ Dialog {
     id: dialog
     required property FileActivation launcher
     property Item returnFocusItem
-    readonly property var catalog: launcher.applications.length ? JSON.parse(launcher.applications) : ({})
+    readonly property var catalog: launcher.applications.length ? JSON.parse(launcher.applications) :
+                                                                  ({})
     objectName: "applicationChooser"
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(500), parent ? parent.width - Theme.space3XL : 500)
-    height: Math.min(Theme.scaled(300) + Math.min(apps.contentHeight, Theme.scaled(240)), parent ? parent.height - Theme.space3XL : 540)
+    height: Math.min(Theme.scaled(300) + Math.min(apps.contentHeight, Theme.scaled(240)), parent
+                     ? parent.height - Theme.space3XL : 540)
     padding: Theme.spaceL
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     title: qsTr("Open with…")
     onOpened: {
-        remember.checked = false
-        apps.currentIndex = 0
-        if (apps.count) apps.forceActiveFocus()
-        else other.forceActiveFocus()
+        remember.checked = false;
+        apps.currentIndex = 0;
+        if (apps.count)
+            apps.forceActiveFocus();
+        else
+            other.forceActiveFocus();
     }
     onClosed: {
-        if (launcher.applications.length) launcher.cancel()
-        if (returnFocusItem) returnFocusItem.forceActiveFocus()
+        if (launcher.applications.length)
+            launcher.cancel();
+        if (returnFocusItem)
+            returnFocusItem.forceActiveFocus();
     }
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -49,7 +55,8 @@ Dialog {
             Layout.fillWidth: true
             color: Theme.mOnSurface
             textFormat: Text.PlainText
-            text: Format.displayName(dialog.launcher.displayName) + "  ·  " + (dialog.catalog.mime || "")
+            text: Format.displayName(dialog.launcher.displayName) + "  ·  " + (dialog.catalog.mime
+                                                                               || "")
             font.family: Theme.fontFamily
             elide: Text.ElideMiddle
         }
@@ -63,20 +70,26 @@ Dialog {
             keyNavigationEnabled: true
             model: dialog.catalog.rows || []
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: if (currentItem) currentItem.click()
-            Keys.onEnterPressed: if (currentItem) currentItem.click()
-            Keys.onSpacePressed: if (currentItem) currentItem.click()
+            Keys.onReturnPressed: if (currentItem)
+                                      currentItem.click()
+            Keys.onEnterPressed: if (currentItem)
+                                     currentItem.click()
+            Keys.onSpacePressed: if (currentItem)
+                                     currentItem.click()
             Keys.onPressed: event => {
-                if (currentItem && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) {
-                    event.accepted = currentItem.showActions()
+                if (currentItem && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (
+                                                                      event.modifiers
+                                                                      & Qt.ShiftModifier)))) {
+                    event.accepted = currentItem.showActions();
                 }
             }
             delegate: ToolbarButton {
                 id: handler
                 function showActions() {
-                    if (!modelData.actions.length) return false
-                    actions.popup(handler, 0, handler.height)
-                    return true
+                    if (!modelData.actions.length)
+                        return false;
+                    actions.popup(handler, 0, handler.height);
+                    return true;
                 }
                 TapHandler {
                     acceptedButtons: Qt.RightButton
@@ -104,7 +117,8 @@ Dialog {
                 checked: ListView.isCurrentItem
                 symbol: modelData.terminal ? "terminal" : "open_in_new"
                 //: %1 is the application name.
-                text: modelData.defaultApp ? qsTr("%1 (default)").arg(modelData.name) : modelData.name
+                text: modelData.defaultApp ? qsTr("%1 (default)").arg(modelData.name) :
+                                             modelData.name
                 toolTipText: modelData.id
                 onClicked: dialog.launcher.chooseApplication(index, remember.checked)
             }

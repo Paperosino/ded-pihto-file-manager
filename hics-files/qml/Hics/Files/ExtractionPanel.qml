@@ -17,55 +17,70 @@ ColumnLayout {
     property string pendingSource
     property bool pendingTemp
     property int failures: 0
-    Timer { id: cooldown; interval: 2000 }
+    Timer {
+        id: cooldown
+        interval: 2000
+    }
     function submitPassword() {
-        if (!challenge || !password.length || cooldown.running) return
-        const started = owner.startExtraction(pendingSource, pendingTemp, password.text)
-        password.text = ""
-        report = {phase: started ? "running" : "failed"}
+        if (!challenge || !password.length || cooldown.running)
+            return;
+        const started = owner.startExtraction(pendingSource, pendingTemp, password.text);
+        password.text = "";
+        report = {
+            phase: started ? "running" : "failed"
+        };
     }
     signal finished(string folder, string operation, string description)
-    signal retireNotice()
+    signal retireNotice
     function undo(operation) {
-        if (running || !operation || operation !== report.op || !owner.undoExtraction(operation)) return
-        retireNotice()
-        report = {phase:"undoing"}
+        if (running || !operation || operation !== report.op || !owner.undoExtraction(operation))
+            return;
+        retireNotice();
+        report = {
+            phase: "undoing"
+        };
     }
     function dismiss() {
-        retireNotice()
-        password.text = ""
-        pendingSource = ""
-        report = ({})
+        retireNotice();
+        password.text = "";
+        pendingSource = "";
+        report = ({});
     }
     visible: !!report.phase
     Layout.fillWidth: true
     spacing: Theme.small
     signal navigate(string uri)
-    readonly property string temporaryTitle: owner.fuseUnavailable ? qsTr("Extract to temporary folder (no FUSE)") : qsTr("Extract to temporary folder")
+    readonly property string temporaryTitle: owner.fuseUnavailable ? qsTr(
+                                                                         "Extract to temporary folder (no FUSE)") :
+                                                                     qsTr("Extract to temporary folder")
     Component.onCompleted: owner.checkFuse()
     function start(snapshot, temporary) {
-        if (!available) return
-        retireNotice()
-        expanded = false
-        pendingSource = snapshot
-        pendingTemp = !!temporary
-        report = {phase: owner.startExtraction(snapshot, pendingTemp, "") ? "running" : "failed"}
+        if (!available)
+            return;
+        retireNotice();
+        expanded = false;
+        pendingSource = snapshot;
+        pendingTemp = !!temporary;
+        report = {
+            phase: owner.startExtraction(snapshot, pendingTemp, "") ? "running" : "failed"
+        };
     }
     Connections {
         target: panel.owner
         function onExtractionUpdate(value) {
-            panel.report = JSON.parse(value)
+            panel.report = JSON.parse(value);
             if (panel.challenge) {
-                if (panel.report.phase === "retry" && ++panel.failures >= 5) cooldown.restart()
-                password.forceActiveFocus()
+                if (panel.report.phase === "retry" && ++panel.failures >= 5)
+                    cooldown.restart();
+                password.forceActiveFocus();
             } else if (!panel.running) {
-                panel.pendingSource = ""
-                panel.failures = 0
-                const r = panel.report
+                panel.pendingSource = "";
+                panel.failures = 0;
+                const r = panel.report;
                 if (r.phase === "complete" && r.folder)
-                    panel.finished(r.folder, "", statusLabel.text)
+                    panel.finished(r.folder, "", statusLabel.text);
                 else if (r.op && (r.phase === "failed" || r.phase === "cancelled"))
-                    panel.finished("", r.op, statusLabel.text)
+                    panel.finished("", r.op, statusLabel.text);
             }
         }
     }
@@ -78,22 +93,39 @@ ColumnLayout {
             wrapMode: Text.Wrap
             color: panel.report.phase === "failed" ? Theme.error : Theme.onSurfaceVariant
             text: {
-                const r = panel.report
+                const r = panel.report;
                 switch (r.phase) {
-                //: %1 is processed entries, %2 is the total number of entries.
-                case "running": return r.total ? qsTr("Extracting %1 of %2").arg(r.processed).arg(r.total) : qsTr("Preparing extraction…")
-                case "password": return qsTr("ZipCrypto provides weak protection. Enter the archive password.")
-                case "retry": return qsTr("Wrong password or damaged archive. ZipCrypto provides weak protection.")
-                case "complete": return r.damaged ? qsTr("Recovered entries extracted. The archive is incomplete.") : qsTr("Extraction complete.")
-                case "uncertain": return qsTr("Check the operation journal before retrying extraction.")
-                case "occupied": return qsTr("Destination exists or is inaccessible.")
-                case "cancelled": return qsTr("Extraction cancelled.")
-                case "undoing": return qsTr("Moving partial results to Trash…")
-                case "undone": return qsTr("Partial results moved to Trash.")
-                case "undoFailed": return qsTr("Could not move partial results to Trash.")
-                //: %1 is the count of corrupt archive members.
-                case "failed": return r.failed ? qsTr("Damaged entries: %1").arg(r.failed) : qsTr("Extraction failed. Check the format, permissions and free space.")
-                default: return ""
+                    //: %1 is processed entries, %2 is the total number of entries.
+                case "running":
+                    return r.total ? qsTr("Extracting %1 of %2").arg(r.processed).arg(r.total) : qsTr(
+                                         "Preparing extraction…");
+                case "password":
+                    return qsTr("ZipCrypto provides weak protection. Enter the archive password.");
+                case "retry":
+                    return qsTr(
+                                "Wrong password or damaged archive. ZipCrypto provides weak protection.");
+                case "complete":
+                    return r.damaged ? qsTr(
+                                           "Recovered entries extracted. The archive is incomplete.") :
+                                       qsTr("Extraction complete.");
+                case "uncertain":
+                    return qsTr("Check the operation journal before retrying extraction.");
+                case "occupied":
+                    return qsTr("Destination exists or is inaccessible.");
+                case "cancelled":
+                    return qsTr("Extraction cancelled.");
+                case "undoing":
+                    return qsTr("Moving partial results to Trash…");
+                case "undone":
+                    return qsTr("Partial results moved to Trash.");
+                case "undoFailed":
+                    return qsTr("Could not move partial results to Trash.");
+                    //: %1 is the count of corrupt archive members.
+                case "failed":
+                    return r.failed ? qsTr("Damaged entries: %1").arg(r.failed) : qsTr(
+                                          "Extraction failed. Check the format, permissions and free space.");
+                default:
+                    return "";
                 }
             }
         }
@@ -133,7 +165,11 @@ ColumnLayout {
             onClicked: panel.dismiss()
         }
     }
-    FilenamePastePolicy { id: passwordPaste; target: password; plainText: true }
+    FilenamePastePolicy {
+        id: passwordPaste
+        target: password
+        plainText: true
+    }
     RowLayout {
         visible: panel.challenge
         Layout.fillWidth: true
@@ -143,11 +179,15 @@ ColumnLayout {
             echoMode: TextInput.Password
             passwordMaskDelay: 0
             placeholderText: qsTr("Archive password")
-            ContextMenu.menu: TextPasteMenu { editor: password; policy: passwordPaste }
-            onVisibleChanged: if (!visible) {
-                if (passwordPaste) passwordPaste.invalidateScope()
-                password.text = ""
+            ContextMenu.menu: TextPasteMenu {
+                editor: password
+                policy: passwordPaste
             }
+            onVisibleChanged: if (!visible) {
+                                  if (passwordPaste)
+                                      passwordPaste.invalidateScope();
+                                  password.text = "";
+                              }
             onAccepted: panel.submitPassword()
             Keys.onEscapePressed: panel.dismiss()
             Layout.fillWidth: true

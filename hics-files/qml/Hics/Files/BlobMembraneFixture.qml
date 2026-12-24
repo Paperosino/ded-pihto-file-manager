@@ -67,10 +67,7 @@ Item {
     }
 
     Repeater {
-        model: [
-            Qt.point(16, 96),
-            Qt.point(128, 96)
-        ]
+        model: [Qt.point(16, 96), Qt.point(128, 96)]
         delegate: BlobShape {
             id: island
             required property point modelData
@@ -82,5 +79,4 @@ Item {
             radius: Theme.radiusMembrane
         }
     }
-
 }

@@ -26,20 +26,21 @@ Dialog {
     property bool walk: false
     property bool usageVisible: false
     property bool byContent: false
-    readonly property bool fullText: !recentMode && !branchMode && (byContent || input.text.trim().startsWith("content:"))
+    readonly property bool fullText: !recentMode && !branchMode && (byContent || input.text.trim(
+                                                                        ).startsWith("content:"))
     property bool everywhere: false
     readonly property var report: search.snapshot.length ? JSON.parse(search.snapshot) : ({})
     signal reveal(var item, var hit)
     property bool branchMode: false
     function openBranch() {
-        debounce.stop()
-        usageVisible = false
-        byContent = false
-        everywhere = false
-        walk = true
-        branchMode = true
-        search.branch(folderUri)
-        results.forceActiveFocus()
+        debounce.stop();
+        usageVisible = false;
+        byContent = false;
+        everywhere = false;
+        walk = true;
+        branchMode = true;
+        search.branch(folderUri);
+        results.forceActiveFocus();
     }
     property bool recentMode: false
     property bool unavailable: false
@@ -55,157 +56,231 @@ Dialog {
     property string portableTitle: ""
     property bool loadingDefinition: false
     function showPortable(view, uri) {
-        owner = view
-        branchMode = false
-        recentMode = false
-        everywhere = false
-        byContent = false
-        walk = false
-        folderUri = ""
-        loadingDefinition = true
-        portableUri = uri
-        portableTitle = ""
-        unavailable = false
-        input.clear()
-        if (opened) search.loadPortable(uri)
-        else open()
+        owner = view;
+        branchMode = false;
+        recentMode = false;
+        everywhere = false;
+        byContent = false;
+        walk = false;
+        folderUri = "";
+        loadingDefinition = true;
+        portableUri = uri;
+        portableTitle = "";
+        unavailable = false;
+        input.clear();
+        if (opened)
+            search.loadPortable(uri);
+        else
+            open();
     }
     function showRecent(view) {
-        owner = view
-        branchMode = false
-        recentMode = true
-        everywhere = false
-        loadingDefinition = false
-        portableUri = ""
-        portableTitle = ""
-        folderUri = ""
-        unavailableUris = []
-        resolvingUri = ""
-        byContent = false
-        walk = false
-        unavailable = false
-        input.clear()
-        if (opened) search.recent()
-        else open()
+        owner = view;
+        branchMode = false;
+        recentMode = true;
+        everywhere = false;
+        loadingDefinition = false;
+        portableUri = "";
+        portableTitle = "";
+        folderUri = "";
+        unavailableUris = [];
+        resolvingUri = "";
+        byContent = false;
+        walk = false;
+        unavailable = false;
+        input.clear();
+        if (opened)
+            search.recent();
+        else
+            open();
     }
     function showFor(view, query) {
-        branchMode = false
-        recentMode = false
-        loadingDefinition = false
-        portableUri = ""
-        portableTitle = ""
-        owner = view
-        folderUri = view.activeDirectoryModel.canonicalLocation(view.activeLocation)
-        byContent = false
-        walk = false
-        input.text = query
-        if (opened) restart()
-        else open()
+        branchMode = false;
+        recentMode = false;
+        loadingDefinition = false;
+        portableUri = "";
+        portableTitle = "";
+        owner = view;
+        folderUri = view.activeDirectoryModel.canonicalLocation(view.activeLocation);
+        byContent = false;
+        walk = false;
+        input.text = query;
+        if (opened)
+            restart();
+        else
+            open();
     }
     function submit() {
-        debounce.stop()
-        if (branchMode || loadingDefinition || recentMode || !visible || !owner || !input.text.trim().length || input.inputMethodComposing) return
-        const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text : input.text
-        if (text.trim() === "content:") return
-        search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk && !fullText)
+        debounce.stop();
+        if (branchMode || loadingDefinition || recentMode || !visible || !owner || !input.text.trim(
+                    ).length || input.inputMethodComposing)
+            return;
+        const text = byContent && !input.text.trim().startsWith("content:") ? "content:" + input.text :
+                                                                              input.text;
+        if (text.trim() === "content:")
+            return;
+        search.run(everywhere ? owner.directoryModel.homeLocation() : folderUri, text, walk &&
+                   !fullText);
     }
     function restart() {
-        unavailable = false
-        if (branchMode || recentMode || loadingDefinition) return
-        debounce.stop()
-        search.cancel()
-        if (visible && input.text.trim().length && !input.inputMethodComposing) debounce.restart()
+        unavailable = false;
+        if (branchMode || recentMode || loadingDefinition)
+            return;
+        debounce.stop();
+        search.cancel();
+        if (visible && input.text.trim().length && !input.inputMethodComposing)
+            debounce.restart();
     }
     function pick(hit) {
-        if (search.busy || !hit) return
+        if (search.busy || !hit)
+            return;
         if (recentMode) {
-            unavailable = false
-            resolvingUri = hit.uri
-            search.resolveRecent(hit.uri)
-            return
+            unavailable = false;
+            resolvingUri = hit.uri;
+            search.resolveRecent(hit.uri);
+            return;
         }
-        const view = owner
-        close()
-        reveal(view, hit)
+        const view = owner;
+        close();
+        reveal(view, hit);
     }
-    onOpened: { input.forceActiveFocus(); input.selectAll(); if (loadingDefinition) search.loadPortable(portableUri); else if (recentMode) search.recent(); else restart() }
-    onAboutToHide: { usageVisible = false; debounce.stop(); search.cancel(); searchPaste.invalidateScope() }
+    onOpened: {
+        input.forceActiveFocus();
+        input.selectAll();
+        if (loadingDefinition)
+            search.loadPortable(portableUri);
+        else if (recentMode)
+            search.recent();
+        else
+            restart();
+    }
+    onAboutToHide: {
+        usageVisible = false;
+        debounce.stop();
+        search.cancel();
+        searchPaste.invalidateScope();
+    }
     property bool systemSleeping: false
     function suspendIdle() {
-        systemSleeping = true
-        search.setSystemSleeping(true, !visible)
+        systemSleeping = true;
+        search.setSystemSleeping(true, !visible);
     }
     function resumeIdle() {
-        if (!systemSleeping) return
-        systemSleeping = false
-        search.setSystemSleeping(false, !visible)
+        if (!systemSleeping)
+            return;
+        systemSleeping = false;
+        search.setSystemSleeping(false, !visible);
     }
-    Component.onCompleted: if (!systemSleeping) search.idle()
+    Component.onCompleted: if (!systemSleeping)
+                               search.idle()
     onClosed: {
-        branchMode = false
-        recentMode = false
-        everywhere = false
-        byContent = false
-        walk = false
-        loadingDefinition = false
-        portableUri = ""
-        portableTitle = ""
-        folderUri = ""
-        unavailable = false
-        unavailableUris = []
-        resolvingUri = ""
-        searchPaste.invalidateScope()
-        if (owner && owner.visible) owner.forceActiveFocus()
-        owner = null
-        if (!systemSleeping) search.idle()
+        branchMode = false;
+        recentMode = false;
+        everywhere = false;
+        byContent = false;
+        walk = false;
+        loadingDefinition = false;
+        portableUri = "";
+        portableTitle = "";
+        folderUri = "";
+        unavailable = false;
+        unavailableUris = [];
+        resolvingUri = "";
+        searchPaste.invalidateScope();
+        if (owner && owner.visible)
+            owner.forceActiveFocus();
+        owner = null;
+        if (!systemSleeping)
+            search.idle();
     }
-    SearchModel { id: search; objectName: "indexedSearch" }
+    SearchModel {
+        id: search
+        objectName: "indexedSearch"
+    }
     Connections {
         target: search
         function onPortableReady(title, root, query) {
-            if (!dialog.visible || !dialog.loadingDefinition) return
+            if (!dialog.visible || !dialog.loadingDefinition)
+                return;
             if (!root.length) {
-                const view = dialog.owner
-                dialog.close()
-                if (view) view.transferProblem(qsTr("Search is unavailable."))
-                return
+                const view = dialog.owner;
+                dialog.close();
+                if (view)
+                    view.transferProblem(qsTr("Search is unavailable."));
+                return;
             }
-            dialog.folderUri = root
-            dialog.portableTitle = title
-            input.text = query
-            dialog.loadingDefinition = false
-            dialog.submit()
+            dialog.folderUri = root;
+            dialog.portableTitle = title;
+            input.text = query;
+            dialog.loadingDefinition = false;
+            dialog.submit();
         }
         function onRecentResolved(result) {
-            if (!dialog.visible || !dialog.recentMode) return
+            if (!dialog.visible || !dialog.recentMode)
+                return;
             if (!result) {
-                dialog.unavailable = true
-                dialog.unavailableUris = dialog.unavailableUris.concat([dialog.resolvingUri])
-                results.currentIndex = -1
-                return
+                dialog.unavailable = true;
+                dialog.unavailableUris = dialog.unavailableUris.concat([dialog.resolvingUri]);
+                results.currentIndex = -1;
+                return;
             }
-            const view = dialog.owner
-            dialog.close()
-            dialog.reveal(view, JSON.parse(result))
+            const view = dialog.owner;
+            dialog.close();
+            dialog.reveal(view, JSON.parse(result));
         }
     }
-    Timer { id: debounce; objectName: "searchDebounce"; interval: 300; onTriggered: dialog.submit() }
+    Timer {
+        id: debounce
+        objectName: "searchDebounce"
+        interval: 300
+        onTriggered: dialog.submit()
+    }
     Connections {
         target: search
         function onSnapshotChanged() {
-            results.currentIndex = 0
-            results.positionViewAtBeginning()
+            results.currentIndex = 0;
+            results.positionViewAtBeginning();
         }
     }
-    Timer { id: spinnerDelay; objectName: "searchDelay"; interval: 200; running: search.busy; onTriggered: if (search.busy) progress.visible = true }
-    Connections { target: search; function onBusyChanged() { if (!search.busy) progress.visible = false } }
-    background: Rectangle { radius: Theme.radiusLarge; color: Theme.surfaceContainerHigh; border.color: Theme.outline }
+    Timer {
+        id: spinnerDelay
+        objectName: "searchDelay"
+        interval: 200
+        running: search.busy
+        onTriggered: if (search.busy)
+                         progress.visible = true
+    }
+    Connections {
+        target: search
+        function onBusyChanged() {
+            if (!search.busy)
+                progress.visible = false;
+        }
+    }
+    background: Rectangle {
+        radius: Theme.radiusLarge
+        color: Theme.surfaceContainerHigh
+        border.color: Theme.outline
+    }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         RowLayout {
             Layout.fillWidth: true
-            MaterialIcon { symbol: dialog.recentMode ? "history" : "search"; color: Theme.primary }
-            Label { textFormat: Text.PlainText; Layout.minimumWidth: 0; elide: Text.ElideMiddle; text: dialog.branchMode ? qsTr("Branch view") : dialog.portableTitle || (dialog.recentMode ? qsTr("Recent files") : qsTr("Find files")); font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.onSurface; Layout.fillWidth: true }
+            MaterialIcon {
+                symbol: dialog.recentMode ? "history" : "search"
+                color: Theme.primary
+            }
+            Label {
+                textFormat: Text.PlainText
+                Layout.minimumWidth: 0
+                elide: Text.ElideMiddle
+                text: dialog.branchMode ? qsTr("Branch view") : dialog.portableTitle || (
+                                              dialog.recentMode ? qsTr("Recent files") : qsTr(
+                                                                      "Find files"))
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontExtraLarge
+                color: Theme.onSurface
+                Layout.fillWidth: true
+            }
             ToolbarButton {
                 objectName: "inspectIndex"
                 visible: !dialog.recentMode && !dialog.branchMode
@@ -214,8 +289,9 @@ Dialog {
                 symbol: "info"
                 compact: true
                 onClicked: {
-                    dialog.usageVisible = !dialog.usageVisible
-                    if (dialog.usageVisible) search.inspect_usage()
+                    dialog.usageVisible = !dialog.usageVisible;
+                    if (dialog.usageVisible)
+                        search.inspect_usage();
                 }
             }
             ToolbarButton {
@@ -225,13 +301,18 @@ Dialog {
                 symbol: "delete"
                 compact: dialog.width < 560
                 onClicked: {
-                    input.clear()
-                    debounce.stop()
-                    dialog.usageVisible = false
-                    search.clear_catalog()
+                    input.clear();
+                    debounce.stop();
+                    dialog.usageVisible = false;
+                    search.clear_catalog();
                 }
             }
-            ToolbarButton { text: qsTr("Close"); symbol: "close"; compact: true; onClicked: dialog.close() }
+            ToolbarButton {
+                text: qsTr("Close")
+                symbol: "close"
+                compact: true
+                onClicked: dialog.close()
+            }
         }
         Rectangle {
             visible: dialog.usageVisible
@@ -254,12 +335,17 @@ Dialog {
                     textFormat: Text.PlainText
                     wrapMode: Text.WrapAnywhere
                     text: {
-                        if (!dialog.usageVisible || !search.usage || search.usage === "pending") return qsTr("Measuring index…")
-                        if (search.usage === "error") return qsTr("Index unavailable. Try again after indexing finishes.")
-                        const rows = JSON.parse(search.usage)
-                        const sizes = rows.map(r => r.root + "  ·  " + Format.dataSizeText(r.bytes))
-                        const amounts = sizes.length ? sizes.join("\n") : qsTr("No index stored.")
-                            return [amounts, qsTr("Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.")].join("\n")
+                        if (!dialog.usageVisible || !search.usage || search.usage === "pending")
+                            return qsTr("Measuring index…");
+                        if (search.usage === "error")
+                            return qsTr("Index unavailable. Try again after indexing finishes.");
+                        const rows = JSON.parse(search.usage);
+                        const sizes = rows.map(r => r.root + "  ·  " + Format.dataSizeText(
+                                                        r.bytes));
+                        const amounts = sizes.length ? sizes.join("\n") : qsTr("No index stored.");
+                        return [amounts, qsTr(
+                                    "Exclude a folder with .hics-noindex. To disable all indexing, set search.index.enabled = false in config.toml.")].join(
+                                    "\n");
                     }
                 }
             }
@@ -270,14 +356,18 @@ Dialog {
             readOnly: dialog.loadingDefinition
             objectName: "searchQuery"
             maximumLength: 1048576
-            ContextMenu.menu: TextPasteMenu { editor: input; policy: searchPaste }
+            ContextMenu.menu: TextPasteMenu {
+                editor: input
+                policy: searchPaste
+            }
             Layout.fillWidth: true
             implicitHeight: Theme.rowHeights[4]
             leftPadding: Theme.padXL
             rightPadding: Theme.padXL
             color: Theme.onSurface
             placeholderTextColor: Theme.onSurfaceVariant
-            placeholderText: dialog.fullText ? qsTr("Search for words in files") : qsTr("Search by name")
+            placeholderText: dialog.fullText ? qsTr("Search for words in files") : qsTr(
+                                                   "Search by name")
             Accessible.name: placeholderText
             font.family: Theme.fontFamily
             selectByMouse: true
@@ -308,33 +398,63 @@ Dialog {
                 visible: !dialog.portableUri && dialog.folderUri.startsWith("file:")
                 onClicked: dialog.openBranch()
             }
-            ToolbarButton { objectName: "searchSubtree"; text: qsTr("This folder and subfolders"); checked: !dialog.everywhere; onClicked: { dialog.everywhere = false; dialog.restart() } }
-            ToolbarButton { objectName: "searchHome"; text: qsTr("Home folder"); checked: dialog.everywhere; onClicked: { dialog.everywhere = true; dialog.restart() } }
+            ToolbarButton {
+                objectName: "searchSubtree"
+                text: qsTr("This folder and subfolders")
+                checked: !dialog.everywhere
+                onClicked: {
+                    dialog.everywhere = false;
+                    dialog.restart();
+                }
+            }
+            ToolbarButton {
+                objectName: "searchHome"
+                text: qsTr("Home folder")
+                checked: dialog.everywhere
+                onClicked: {
+                    dialog.everywhere = true;
+                    dialog.restart();
+                }
+            }
             ToolbarButton {
                 objectName: "searchContent"
                 text: qsTr("File contents")
                 checked: dialog.fullText
                 onClicked: {
-                    dialog.byContent = !dialog.fullText
-                    if (!dialog.byContent) input.text = input.text.trim().replace(/^content:/, "")
-                    dialog.walk = false
-                    input.forceActiveFocus()
-                    dialog.restart()
+                    dialog.byContent = !dialog.fullText;
+                    if (!dialog.byContent)
+                        input.text = input.text.trim().replace(/^content:/, "");
+                    dialog.walk = false;
+                    input.forceActiveFocus();
+                    dialog.restart();
                 }
             }
-            ToolbarButton { objectName: "searchWalk"; text: qsTr("Without index"); enabled: !dialog.fullText; checked: dialog.walk && !dialog.fullText; onClicked: { dialog.walk = !dialog.walk; dialog.restart() } }
+            ToolbarButton {
+                objectName: "searchWalk"
+                text: qsTr("Without index")
+                enabled: !dialog.fullText
+                checked: dialog.walk && !dialog.fullText
+                onClicked: {
+                    dialog.walk = !dialog.walk;
+                    dialog.restart();
+                }
+            }
         }
         Label {
             Layout.fillWidth: true
             visible: !!dialog.report.cleared || dialog.fullText
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
-            text: dialog.report.cleared ? qsTr("Index deleted.") : qsTr("Text, PDF and office documents up to 8 MiB. The index stays on this device.")
+            text: dialog.report.cleared ? qsTr("Index deleted.") : qsTr(
+                                              "Text, PDF and office documents up to 8 MiB. The index stays on this device.")
         }
         Label {
             Layout.fillWidth: true
-            visible: dialog.recentMode && (dialog.unavailable || !!dialog.report.corrupt || !!dialog.report.failed || !!dialog.report.limited || !!dialog.report.omitted)
-            text: dialog.unavailable ? qsTr("This file is unavailable.") : qsTr("Some recent entries could not be displayed.")
+            visible: dialog.recentMode && (dialog.unavailable || !!dialog.report.corrupt || !
+                                           !dialog.report.failed || !!dialog.report.limited || !
+                                           !dialog.report.omitted)
+            text: dialog.unavailable ? qsTr("This file is unavailable.") : qsTr(
+                                           "Some recent entries could not be displayed.")
             color: Theme.error
             font.family: Theme.fontFamily
             wrapMode: Text.Wrap
@@ -345,15 +465,19 @@ Dialog {
             color: Theme.onSurfaceVariant
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            text: qsTr("Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted")
+            text: qsTr(
+                      "Current folder and subfolders · Depth starts at 1 · Hidden and excluded items are omitted")
         }
         Label {
             objectName: "searchFallback"
             Layout.fillWidth: true
-            visible: !dialog.recentMode && (dialog.report.indexed === false || !!dialog.report.cleanupFailed)
-            text: dialog.report.cleanupFailed ? qsTr("Indexing is off. The old index could not be deleted.")
-                : dialog.report.indexUnavailable ? qsTr("Index unavailable. Showing results from a folder scan.")
-                : qsTr("Searching by name without the index. Results may be incomplete.")
+            visible: !dialog.recentMode && (dialog.report.indexed === false || !
+                                            !dialog.report.cleanupFailed)
+            text: dialog.report.cleanupFailed ? qsTr(
+                                                    "Indexing is off. The old index could not be deleted.") :
+                                                dialog.report.indexUnavailable ? qsTr(
+                                                                                     "Index unavailable. Showing results from a folder scan.") :
+                                                                                 qsTr("Searching by name without the index. Results may be incomplete.")
             font.family: Theme.fontFamily
             color: Theme.onSurfaceVariant
             wrapMode: Text.Wrap
@@ -366,37 +490,86 @@ Dialog {
             color: dialog.report.providerIncomplete ? Theme.error : Theme.onSurfaceVariant
             font.family: Theme.fontFamily
             wrapMode: Text.Wrap
-            text: dialog.report.providerIncomplete ? qsTr("External search incomplete. Local results are available.")
-                : dialog.report.indexed ? (dialog.report.content ? qsTr("Indexed document text only. Skipped files are not searched.") : qsTr("Indexed names only. File contents are not searched."))
-                : ""
+            text: dialog.report.providerIncomplete ? qsTr(
+                                                         "External search incomplete. Local results are available.") :
+                                                     dialog.report.indexed ? (dialog.report.content
+                                                                              ? qsTr("Indexed document text only. Skipped files are not searched.") :
+                                                                                qsTr("Indexed names only. File contents are not searched.")) :
+                                                                             ""
         }
         RowLayout {
             visible: !dialog.recentMode && dialog.report.pages > 1
             Layout.fillWidth: true
-            ToolbarButton { objectName: "searchPrevPage"; text: qsTr("Previous page"); compact: true; symbol: "chevron_left"; enabled: dialog.report.page > 0; onClicked: search.page(dialog.report.page - 1) }
+            ToolbarButton {
+                objectName: "searchPrevPage"
+                text: qsTr("Previous page")
+                compact: true
+                symbol: "chevron_left"
+                enabled: dialog.report.page > 0
+                onClicked: search.page(dialog.report.page - 1)
+            }
             Label {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 color: Theme.onSurfaceVariant
-                text: parent.visible ? Format.number(dialog.report.page + 1) + " / " + Format.number(dialog.report.pages) : ""
+                text: parent.visible ? Format.number(dialog.report.page + 1) + " / " + Format.number(
+                                           dialog.report.pages) : ""
             }
-            ToolbarButton { objectName: "searchNextPage"; text: qsTr("Next page"); compact: true; symbol: "chevron_right"; enabled: dialog.report.page + 1 < dialog.report.pages; onClicked: search.page(dialog.report.page + 1) }
+            ToolbarButton {
+                objectName: "searchNextPage"
+                text: qsTr("Next page")
+                compact: true
+                symbol: "chevron_right"
+                enabled: dialog.report.page + 1 < dialog.report.pages
+                onClicked: search.page(dialog.report.page + 1)
+            }
         }
-        Label { id: progress; objectName: "searchActivity"; visible: false; text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr("Searching the index…"); color: Theme.onSurfaceVariant }
+        Label {
+            id: progress
+            objectName: "searchActivity"
+            visible: false
+            text: dialog.recentMode ? qsTr("Loading…") : dialog.walk ? qsTr("Searching folders…") : qsTr(
+                                                                           "Searching the index…")
+            color: Theme.onSurfaceVariant
+        }
         Label {
             Layout.fillWidth: true
-            visible: !!dialog.report.scanIncomplete || !!dialog.report.rootUnavailable || !!dialog.report.invalidQuery
+            visible: !!dialog.report.scanIncomplete || !!dialog.report.rootUnavailable || !
+                     !dialog.report.invalidQuery
             objectName: "searchIncomplete"
-            text: dialog.report.rootUnavailable ? qsTr("Search folder is missing or disabled.")
-                : dialog.report.invalidQuery ? qsTr("The query exceeds 4096 bytes.")
-                : dialog.report.excluded ? qsTr("This folder is excluded from search.")
-                : dialog.report.denied > 0 && !dialog.report.limited && dialog.report.errors === dialog.report.denied
-                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-                    ? qsTr("Search incomplete. Access denied for %Ln items.", "", Number(dialog.report.denied) || 0)
-                //: %Ln counts examined entries. Numbered values give search statistics.
-                : dialog.report.limited ? qsTr("Search limit reached. Checked %Ln entries, found %1, errors: %2.", "", Number(dialog.report.visited) || 0).arg(Format.number(dialog.report.totalRows || results.count)).arg(Format.number(dialog.report.errors))
-                //: %Ln counts examined entries. Numbered values give search statistics.
-                : qsTr("Search incomplete. Checked %Ln entries, errors: %1.", "", Number(dialog.report.visited) || 0).arg(Format.number(dialog.report.errors))
+            text: dialog.report.rootUnavailable ? qsTr("Search folder is missing or disabled.") :
+                                                  dialog.report.invalidQuery ? qsTr(
+                                                                                   "The query exceeds 4096 bytes.") :
+                                                                               dialog.report.excluded
+                                                                               ? qsTr("This folder is excluded from search.") :
+                                                                                 dialog.report.denied
+                                                                                 > 0 && !dialog.report.limited
+                                                                                 && dialog.report.errors
+                                                                                 === dialog.report.denied
+                                                                                 ?
+                                                                                     //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                                                                                     qsTr("Search incomplete. Access denied for %Ln items.",
+                                                                                          "", Number(
+                                                                                              dialog.report.denied)
+                                                                                          || 0) :
+                                                                                     //: %Ln counts examined entries. Numbered values give search statistics.
+                                                                                     dialog.report.limited
+                                                                                     ? qsTr("Search limit reached. Checked %Ln entries, found %1, errors: %2.",
+                                                                                            "", Number(
+                                                                                                dialog.report.visited)
+                                                                                            || 0).arg(
+                                                                                           Format.number(
+                                                                                               dialog.report.totalRows
+                                                                                               || results.count)).arg(
+                                                                                           Format.number(
+                                                                                               dialog.report.errors)) :
+                                                                                       //: %Ln counts examined entries. Numbered values give search statistics.
+                                                                                       qsTr("Search incomplete. Checked %Ln entries, errors: %1.",
+                                                                                            "", Number(
+                                                                                                dialog.report.visited)
+                                                                                            || 0).arg(
+                                                                                           Format.number(
+                                                                                               dialog.report.errors))
             color: Theme.error
             wrapMode: Text.Wrap
         }
@@ -413,17 +586,25 @@ Dialog {
                 enabled: dialog.visible
                 keyNavigationEnabled: true
                 model: {
-                    const all = dialog.report.rows || []
-                    const excluded = new Set(dialog.unavailableUris)
-                    const rows = dialog.recentMode && excluded.size ? all.filter(row => !excluded.has(row.uri)) : all
-                    if (!dialog.recentMode || !input.text.trim()) return rows
-                    const needle = input.text.trim().toLocaleLowerCase()
-                    return rows.filter(row => row.name.toLocaleLowerCase().includes(needle))
+                    const all = dialog.report.rows || [];
+                    const excluded = new Set(dialog.unavailableUris);
+                    const rows = dialog.recentMode && excluded.size ? all.filter(row => !excluded.has(
+                                                                                            row.uri)) :
+                                                                      all;
+                    if (!dialog.recentMode || !input.text.trim())
+                        return rows;
+                    const needle = input.text.trim().toLocaleLowerCase();
+                    return rows.filter(row => row.name.toLocaleLowerCase().includes(needle));
                 }
                 ScrollBar.vertical: ScrollBar {}
                 Keys.onReturnPressed: dialog.pick(model[currentIndex])
                 Keys.onEnterPressed: dialog.pick(model[currentIndex])
-                Keys.onUpPressed: event => { if (currentIndex === 0 && !dialog.branchMode) input.forceActiveFocus(); else event.accepted = false }
+                Keys.onUpPressed: event => {
+                    if (currentIndex === 0 && !dialog.branchMode)
+                        input.forceActiveFocus();
+                    else
+                        event.accepted = false;
+                }
                 delegate: ItemDelegate {
                     id: hit
                     required property var modelData
@@ -438,9 +619,15 @@ Dialog {
                     Keys.onEnterPressed: dialog.pick(hit.modelData)
                     Keys.onSpacePressed: dialog.pick(hit.modelData)
                     //: %1 is the matched name, %2 the parent folder.
-                    Accessible.name: dialog.branchMode ? branchPath.text : Format.pair(qsTr("%1 — %2"), modelData.name, modelData.folder)
-                    readonly property string origin: dialog.recentMode ? qsTr("Recent files")
-                        : modelData.provider || (dialog.report.indexed ? qsTr("Index") : qsTr("Folder scan"))
+                    Accessible.name: dialog.branchMode ? branchPath.text : Format.pair(qsTr(
+                                                                                           "%1 — %2"),
+                                                                                       modelData.name,
+                                                                                       modelData.folder)
+                    readonly property string origin: dialog.recentMode ? qsTr("Recent files") :
+                                                                         modelData.provider || (
+                                                                             dialog.report.indexed
+                                                                             ? qsTr("Index") : qsTr(
+                                                                                   "Folder scan"))
                     //: %1 is the result label preceding the reveal action.
                     Accessible.description: qsTr("%1 · Show in folder").arg(origin)
                     DragHandler {
@@ -450,28 +637,42 @@ Dialog {
                         property string pressedUri: ""
                         onGrabChanged: (transition, point) => {
                             if (transition === PointerDevice.GrabPassive)
-                                pressedUri = hit.modelData.uri
+                                pressedUri = hit.modelData.uri;
                         }
                         onActiveChanged: {
                             if (!active || search.busy || !dialog.owner || !pressedUri.length
-                                || pressedUri !== hit.modelData.uri) return
+                                    || pressedUri !== hit.modelData.uri)
+                                return;
                             // Closing cancels the query and can recycle this delegate.
-                            const source = dialog.owner
-                            const uri = pressedUri
-                            dialog.close()
-                            source.offerFileDrag(uri, [uri])
+                            const source = dialog.owner;
+                            const uri = pressedUri;
+                            dialog.close();
+                            source.offerFileDrag(uri, [uri]);
                         }
                     }
                     onClicked: dialog.pick(modelData)
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
-                        color: hit.ListView.isCurrentItem ? Theme.primaryContainer : hit.hovered ? Theme.surfaceContainerHighest : Theme.surfaceContainer
-                        border.color: (results.activeFocus && hit.ListView.isCurrentItem) || hit.activeFocus ? Theme.focusRingColor : "transparent"
+                        color: hit.ListView.isCurrentItem ? Theme.primaryContainer : hit.hovered
+                                                            ? Theme.surfaceContainerHighest :
+                                                              Theme.surfaceContainer
+                        border.color: (results.activeFocus && hit.ListView.isCurrentItem)
+                                      || hit.activeFocus ? Theme.focusRingColor : "transparent"
                         border.width: Theme.focusStrokeWidth
-                        Behavior on color { enabled: Motion.effectsEnabled; ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve } }
+                        Behavior on color {
+                            enabled: Motion.effectsEnabled
+                            ColorAnimation {
+                                duration: Motion.hoverDuration
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Motion.hoverCurve
+                            }
+                        }
                     }
                     contentItem: RowLayout {
-                        MaterialIcon { symbol: hit.modelData.directory ? "folder" : "draft"; color: Theme.primary }
+                        MaterialIcon {
+                            symbol: hit.modelData.directory ? "folder" : "draft"
+                            color: Theme.primary
+                        }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.spaceXS
@@ -488,12 +689,18 @@ Dialog {
                                 textFormat: TextEdit.PlainText
                                 font.family: Theme.fontFamily
                                 Repeater {
-                                    model: nameLabel.contentWidth > 0 && nameLabel.length > 0 ? (hit.modelData.ranges || []) : []
+                                    model: nameLabel.contentWidth > 0 && nameLabel.length > 0 ? (
+                                                                                                    hit.modelData.ranges
+                                                                                                    || []) : []
                                     delegate: Rectangle {
                                         required property var modelData
                                         objectName: "searchHighlight"
-                                        readonly property rect first: nameLabel.positionToRectangle(Math.min(nameLabel.length, modelData[0]))
-                                        readonly property rect last: nameLabel.positionToRectangle(Math.min(nameLabel.length, modelData[1]))
+                                        readonly property rect first: nameLabel.positionToRectangle(
+                                                                          Math.min(nameLabel.length,
+                                                                                   modelData[0]))
+                                        readonly property rect last: nameLabel.positionToRectangle(
+                                                                         Math.min(nameLabel.length,
+                                                                                  modelData[1]))
                                         x: Math.min(first.x, last.x)
                                         y: first.y
                                         width: Math.abs(last.x - first.x)
@@ -509,11 +716,16 @@ Dialog {
                                 Layout.fillWidth: true
                                 visible: !!hit.modelData.scoreParts
                                 readonly property var parts: hit.modelData.scoreParts
-                                text: !parts ? "" : hit.modelData.provider
-                                    //: %1 is the provider position.
-                                    ? qsTr("Provider rank %1").arg(hit.modelData.providerRank)
-                                    //: %1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.
-                                    : qsTr("Name %1 · Text %2 · Recency %3 · Total %4").arg(parts.nameMatch).arg(parts.bm25_content.toFixed(2)).arg(parts.boost_recency).arg(parts.total.toFixed(2))
+                                text: !parts ? "" : hit.modelData.provider ?
+                                                   //: %1 is the provider position.
+                                                   qsTr("Provider rank %1").arg(
+                                                       hit.modelData.providerRank) :
+                                                   //: %1 is the name match, %2 the content score, %3 the recency boost and %4 the total score.
+                                                   qsTr("Name %1 · Text %2 · Recency %3 · Total %4").arg(
+                                                       parts.nameMatch).arg(
+                                                       parts.bm25_content.toFixed(2)).arg(
+                                                       parts.boost_recency).arg(parts.total.toFixed(
+                                                                                    2))
                                 color: Theme.onSurfaceVariant
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSmall
@@ -537,13 +749,24 @@ Dialog {
                                 Layout.minimumWidth: 0
                                 visible: dialog.branchMode
                                 //: %1 is the depth relative to the chosen folder, %2 the full path.
-                                text: hit.modelData.depth ? qsTr("Depth %1 · %2").arg(Format.number(hit.modelData.depth)).arg(hit.modelData.path) : ""
+                                text: hit.modelData.depth ? qsTr("Depth %1 · %2").arg(Format.number(
+                                                                                          hit.modelData.depth)).arg(
+                                                                hit.modelData.path) : ""
                                 textFormat: Text.PlainText
                                 wrapMode: Text.Wrap
                                 color: Theme.onSurfaceVariant
                                 font.family: Theme.fontFamily
                             }
-                            Label { objectName: "stackedParent"; visible: !dialog.branchMode && !dialog.pathColumn; Layout.fillWidth: true; text: hit.modelData.folder; color: Theme.onSurfaceVariant; textFormat: Text.PlainText; elide: Text.ElideMiddle; font.family: Theme.fontFamily }
+                            Label {
+                                objectName: "stackedParent"
+                                visible: !dialog.branchMode && !dialog.pathColumn
+                                Layout.fillWidth: true
+                                text: hit.modelData.folder
+                                color: Theme.onSurfaceVariant
+                                textFormat: Text.PlainText
+                                elide: Text.ElideMiddle
+                                font.family: Theme.fontFamily
+                            }
                         }
                         Label {
                             objectName: "parentColumn"
@@ -557,9 +780,18 @@ Dialog {
                             color: Theme.onSurfaceVariant
                             ToolTip.visible: parentHover.hovered && truncated
                             ToolTip.text: text
-                            HoverHandler { id: parentHover }
+                            HoverHandler {
+                                id: parentHover
+                            }
                         }
-                        Label { visible: dialog.width > 520 && !hit.modelData.directory; text: dialog.recentMode ? (hit.modelData.modified == null ? "" : Qt.formatDate(new Date(hit.modelData.modified), Qt.DefaultLocaleShortDate)) : Format.dataSizeText(hit.modelData.size); color: Theme.onSurfaceVariant }
+                        Label {
+                            visible: dialog.width > 520 && !hit.modelData.directory
+                            text: dialog.recentMode ? (hit.modelData.modified == null ? "" : Qt.formatDate(
+                                                                                            new Date(hit.modelData.modified),
+                                                                                            Qt.DefaultLocaleShortDate)) :
+                                                      Format.dataSizeText(hit.modelData.size)
+                            color: Theme.onSurfaceVariant
+                        }
                         Label {
                             objectName: "searchOrigin"
                             text: hit.origin
@@ -571,32 +803,80 @@ Dialog {
                             topPadding: Theme.spaceXS
                             bottomPadding: Theme.spaceXS
                             color: Theme.onSurfaceVariant
-                            background: Rectangle { radius: height / 2; color: Theme.surfaceContainerHigh }
+                            background: Rectangle {
+                                radius: height / 2
+                                color: Theme.surfaceContainerHigh
+                            }
                         }
-                        MaterialIcon { symbol: "chevron_right"; color: Theme.onSurfaceVariant }
+                        MaterialIcon {
+                            symbol: "chevron_right"
+                            color: Theme.onSurfaceVariant
+                        }
                     }
                 }
             }
             EmptyState {
                 objectName: "searchEmptyState"
                 anchors.fill: parent
-                visible: !!dialog.report.rows && !dialog.report.rootUnavailable && !dialog.report.invalidQuery && !dialog.report.scanIncomplete && !results.count && !search.busy
-                reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) : dialog.report.needsIndex ? qsTr("Enable indexing in settings to search file contents.") : dialog.report.failed ? qsTr("Search is unavailable.") : (dialog.walk || dialog.report.indexed === false) ? qsTr("No matching files.") : qsTr("No matches in the index.")
-                primaryText: dialog.branchMode || dialog.recentMode ? qsTr("Try again") : dialog.fullText ? qsTr("Search by name") : dialog.walk ? qsTr("Try again") : qsTr("Search without the index")
+                visible: !!dialog.report.rows && !dialog.report.rootUnavailable &&
+                         !dialog.report.invalidQuery && !dialog.report.scanIncomplete &&
+                         !results.count && !search.busy
+                reason: dialog.recentMode ? (input.text.trim() ? qsTr("No matching files.") : qsTr("No recent files.")) :
+                                            dialog.report.needsIndex ? qsTr(
+                                                                           "Enable indexing in settings to search file contents.") :
+                                                                       dialog.report.failed ? qsTr(
+                                                                                                  "Search is unavailable.") :
+                                                                                              (dialog.walk
+                                                                                               || dialog.report.indexed
+                                                                                               === false)
+                                                                                              ? qsTr("No matching files.") :
+                                                                                                qsTr("No matches in the index.")
+                primaryText: dialog.branchMode || dialog.recentMode ? qsTr("Try again") :
+                                                                      dialog.fullText ? qsTr(
+                                                                                            "Search by name") :
+                                                                                        dialog.walk
+                                                                                        ? qsTr("Try again") :
+                                                                                          qsTr("Search without the index")
                 primarySymbol: "search"
                 onPrimaryRequested: {
-                    if (dialog.branchMode) { dialog.openBranch(); return }
-                    if (dialog.recentMode) { input.clear(); search.recent(); return }
+                    if (dialog.branchMode) {
+                        dialog.openBranch();
+                        return;
+                    }
+                    if (dialog.recentMode) {
+                        input.clear();
+                        search.recent();
+                        return;
+                    }
                     if (dialog.fullText) {
-                        dialog.byContent = false
-                        input.text = input.text.trim().replace(/^content:/, "")
-                        dialog.walk = false
-                    } else dialog.walk = true
-                    dialog.submit()
+                        dialog.byContent = false;
+                        input.text = input.text.trim().replace(/^content:/, "");
+                        dialog.walk = false;
+                    } else
+                        dialog.walk = true;
+                    dialog.submit();
                 }
             }
         }
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
 }

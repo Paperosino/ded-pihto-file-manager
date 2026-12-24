@@ -9,24 +9,40 @@ import Hics.Files 1.0
 ListView {
     id: treeView
     required property var directoryModel
-    ArrowRepeat { id: arrowRepeat }
+    ArrowRepeat {
+        id: arrowRepeat
+    }
     property string renameEditingUri: ""
     objectName: "treeViewport"
     property bool interactionEnabled: true
     property var rows: []
     property string currentUri: ""
     property int treeProjectionRevision: 0
-    readonly property var selectedUris: { directoryModel.selectionRevision; treeProjectionRevision; return JSON.parse(directoryModel.treeSelectedUrisJson()) }
-    readonly property int selectedCount: { directoryModel.selectionRevision; treeProjectionRevision; return directoryModel.treeSelectedCount() }
-    readonly property string currentName: { const row = rows[indexOfUri(currentUri)]; return row ? row.name : "" }
-    readonly property bool currentDirectory: { const row = rows[indexOfUri(currentUri)]; return row ? row.directory : false }
+    readonly property var selectedUris: {
+        directoryModel.selectionRevision;
+        treeProjectionRevision;
+        return JSON.parse(directoryModel.treeSelectedUrisJson());
+    }
+    readonly property int selectedCount: {
+        directoryModel.selectionRevision;
+        treeProjectionRevision;
+        return directoryModel.treeSelectedCount();
+    }
+    readonly property string currentName: {
+        const row = rows[indexOfUri(currentUri)];
+        return row ? row.name : "";
+    }
+    readonly property bool currentDirectory: {
+        const row = rows[indexOfUri(currentUri)];
+        return row ? row.directory : false;
+    }
     property bool restoring: false
     property string notice: ""
     signal listingNeeded(string uri)
     signal activationRequested(string uri, string name)
     signal newTabUriRequested(string uri, bool directory)
     signal previewRequested(string uri, string name, bool directory)
-    signal interacted()
+    signal interacted
     signal contextMenuRequested(int index, real sceneX, real sceneY)
     clip: true
     reuseItems: true
@@ -50,35 +66,45 @@ ListView {
         property point start
         property point end
         function updateRange() {
-            if (!active || generation !== treeView.treeProjectionRevision || !treeView.count) return
-            const pt = treeView.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
-            end = Qt.point(Math.max(0, Math.min(treeView.width, pt.x)), Math.max(0, Math.min(treeView.height, pt.y)))
-            const y = Math.min(treeView.originY + treeView.contentHeight - 1, treeView.contentY + end.y)
-            const hit = treeView.indexAt(treeView.width / 2, y)
-            if (hit < 0 || hit === lastHit) return
-            lastHit = hit
-            const row = treeView.rows[hit]
-            treeView.directoryModel.treeSelectUri(row.uri, 2)
-            treeView.currentUri = row.uri
-            treeView.currentIndex = hit
+            if (!active || generation !== treeView.treeProjectionRevision || !treeView.count)
+                return;
+            const pt = treeView.mapFromItem(null, centroid.scenePosition.x,
+                                            centroid.scenePosition.y);
+            end = Qt.point(Math.max(0, Math.min(treeView.width, pt.x)), Math.max(0, Math.min(
+                                                                                     treeView.height,
+                                                                                     pt.y)));
+            const y = Math.min(treeView.originY + treeView.contentHeight - 1, treeView.contentY
+                               + end.y);
+            const hit = treeView.indexAt(treeView.width / 2, y);
+            if (hit < 0 || hit === lastHit)
+                return;
+            lastHit = hit;
+            const row = treeView.rows[hit];
+            treeView.directoryModel.treeSelectUri(row.uri, 2);
+            treeView.currentUri = row.uri;
+            treeView.currentIndex = hit;
         }
         onActiveChanged: {
-            generation = -1
-            if (!active) return
-            start = treeView.mapFromItem(null, centroid.scenePressPosition.x, centroid.scenePressPosition.y)
-            const hit = treeView.indexAt(start.x + treeView.contentX, start.y + treeView.contentY)
-            if (hit < 0) return
-            generation = treeView.treeProjectionRevision
-            lastHit = hit
-            end = start
-            treeView.forceActiveFocus()
-            treeView.directoryModel.treeSelectUri(treeView.rows[hit].uri, 0)
-            treeView.currentUri = treeView.rows[hit].uri
-            treeView.currentIndex = hit
-            treeView.interacted()
-            updateRange()
+            generation = -1;
+            if (!active)
+                return;
+            start = treeView.mapFromItem(null, centroid.scenePressPosition.x,
+                                         centroid.scenePressPosition.y);
+            const hit = treeView.indexAt(start.x + treeView.contentX, start.y + treeView.contentY);
+            if (hit < 0)
+                return;
+            generation = treeView.treeProjectionRevision;
+            lastHit = hit;
+            end = start;
+            treeView.forceActiveFocus();
+            treeView.directoryModel.treeSelectUri(treeView.rows[hit].uri, 0);
+            treeView.currentUri = treeView.rows[hit].uri;
+            treeView.currentIndex = hit;
+            treeView.interacted();
+            updateRange();
         }
-        onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton) updateRange()
+        onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
+                               updateRange()
     }
     Rectangle {
         objectName: "treeSelectionBand"
@@ -96,213 +122,286 @@ ListView {
         z: 5
     }
 
-
     function indexOfUri(uri) {
-        for (let i = 0; i < rows.length; ++i) if (rows[i].uri === uri) return i
-        return -1
+        for (let i = 0; i < rows.length; ++i)
+            if (rows[i].uri === uri)
+                return i;
+        return -1;
     }
-    function selectedSourcesJson() { return directoryModel.treeSelectedSourcesJson() }
+    function selectedSourcesJson() {
+        return directoryModel.treeSelectedSourcesJson();
+    }
     function selectedNamesJson() {
         return JSON.stringify(selectedUris.slice(0, 50).map(uri => {
-            const row = rows[indexOfUri(uri)]
-            return row ? row.name : ""
-        }))
+            const row = rows[indexOfUri(uri)];
+            return row ? row.name : "";
+        }));
     }
     function selectAll() {
-        directoryModel.treeSelectAll()
-        interacted()
+        directoryModel.treeSelectAll();
+        interacted();
     }
     function invertSelection() {
-        directoryModel.treeInvertSelection()
-        interacted()
+        directoryModel.treeInvertSelection();
+        interacted();
     }
     function requestContext(index, sceneX, sceneY) {
-        const row = rows[index]
-        if (!row) return
-        if (selectedUris.indexOf(row.uri) < 0) choose(index, Qt.NoModifier, false)
-        else directoryModel.treeMoveSelectionCursor(row.uri)
-        currentUri = row.uri
-        currentIndex = index
-        forceActiveFocus()
-        contextMenuRequested(index, sceneX, sceneY)
+        const row = rows[index];
+        if (!row)
+            return;
+        if (selectedUris.indexOf(row.uri) < 0)
+            choose(index, Qt.NoModifier, false);
+        else
+            directoryModel.treeMoveSelectionCursor(row.uri);
+        currentUri = row.uri;
+        currentIndex = index;
+        forceActiveFocus();
+        contextMenuRequested(index, sceneX, sceneY);
     }
     function keyboardContext() {
-        const target = selectedUris.length && !selectedUris.includes(currentUri) ? selectedUris[0] : currentUri
-        const index = target ? indexOfUri(target) : (rows.length ? 0 : -1)
-        if (index < 0) return
-        const item = itemAtIndex(index)
-        const position = item ? item.mapToItem(null, 0, item.height) : mapToItem(null, 0, 0)
-        requestContext(index, position.x, position.y)
+        const target = selectedUris.length && !selectedUris.includes(currentUri) ? selectedUris[0] :
+                                                                                   currentUri;
+        const index = target ? indexOfUri(target) : (rows.length ? 0 : -1);
+        if (index < 0)
+            return;
+        const item = itemAtIndex(index);
+        const position = item ? item.mapToItem(null, 0, item.height) : mapToItem(null, 0, 0);
+        requestContext(index, position.x, position.y);
     }
     property var transientBranches: []
     property string waitingUri: ""
     property real waitProgress: 0
     function springOpen(index) {
-        const node = rows[index]
-        if (!node || !node.directory || node.expanded || !interactionEnabled) return
-        transientBranches.push(node.uri)
-        if (directoryModel.treeHover(node.uri, true)) listingNeeded(node.uri)
-        refresh()
+        const node = rows[index];
+        if (!node || !node.directory || node.expanded || !interactionEnabled)
+            return;
+        transientBranches.push(node.uri);
+        if (directoryModel.treeHover(node.uri, true))
+            listingNeeded(node.uri);
+        refresh();
     }
     function finishSpring() {
-        waitingUri = ""
-        if (!transientBranches.length) return
+        waitingUri = "";
+        if (!transientBranches.length)
+            return;
         for (let i = transientBranches.length - 1; i >= 0; --i)
-            directoryModel.treeHover(transientBranches[i], false)
-        transientBranches = []
-        refresh()
+            directoryModel.treeHover(transientBranches[i], false);
+        transientBranches = [];
+        refresh();
     }
     function refresh() {
-        restoring = true
-        const previousIndex = indexOfUri(currentUri)
-        try { rows = JSON.parse(directoryModel.treeRowsJson()) } catch (error) { rows = [] }
-        let requested = false
+        restoring = true;
+        const previousIndex = indexOfUri(currentUri);
+        try {
+            rows = JSON.parse(directoryModel.treeRowsJson());
+        } catch (error) {
+            rows = [];
+        }
+        let requested = false;
         for (const row of rows) {
-            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed && directoryModel.treeHover(row.uri, true)) {
-                requested = true
-                listingNeeded(row.uri)
+            if (row.directory && row.expanded && !row.loading && !row.empty && !row.failed
+                    && directoryModel.treeHover(row.uri, true)) {
+                requested = true;
+                listingNeeded(row.uri);
             }
         }
-        if (requested) rows = JSON.parse(directoryModel.treeRowsJson())
+        if (requested)
+            rows = JSON.parse(directoryModel.treeRowsJson());
         // treeReset also reaches refresh directly, without a treeRowsChanged signal.
-        ++treeProjectionRevision
-        const visible = new Set(rows.map(row => row.uri))
-        const lead = directoryModel.treeSelectionLeadUri()
-        if (visible.has(lead)) currentUri = lead
-        // Reset temporarily omits expanded children until their async listing arrives.
-        // Keep the owner's frozen cursor through this partial projection.
-        else if (!visible.has(currentUri) && !rows.some(row => row.loading)) {
-            // REQ-A11Y-017: a removed focused node moves the cursor to its neighbour.
-            const neighbour = rows.length ? Math.max(0, Math.min(previousIndex >= 0 ? previousIndex : 0, rows.length - 1)) : -1
-            currentUri = neighbour >= 0 ? rows[neighbour].uri : ""
-        }
-        currentIndex = indexOfUri(currentUri)
-        restoring = false
+        ++treeProjectionRevision;
+        const visible = new Set(rows.map(row => row.uri));
+        const lead = directoryModel.treeSelectionLeadUri();
+        if (visible.has(lead))
+            currentUri = lead;
+        else
+            // Reset temporarily omits expanded children until their async listing arrives.
+            // Keep the owner's frozen cursor through this partial projection.
+            if (!visible.has(currentUri) && !rows.some(row => row.loading)) {
+                // REQ-A11Y-017: a removed focused node moves the cursor to its neighbour.
+                const neighbour = rows.length ? Math.max(0, Math.min(previousIndex >= 0
+                                                                     ? previousIndex : 0,
+                                                                     rows.length - 1)) : -1;
+                currentUri = neighbour >= 0 ? rows[neighbour].uri : "";
+            }
+        currentIndex = indexOfUri(currentUri);
+        restoring = false;
     }
     Connections {
         target: treeView.directoryModel
-        function onTreeRowsChanged() { treeView.refresh() }
+        function onTreeRowsChanged() {
+            treeView.refresh();
+        }
         function onSelectionLeadUriChanged() {
-            const lead = treeView.directoryModel.treeSelectionLeadUri()
+            const lead = treeView.directoryModel.treeSelectionLeadUri();
             if (treeView.indexOfUri(lead) >= 0) {
-                treeView.currentUri = lead
-                treeView.currentIndex = treeView.indexOfUri(lead)
+                treeView.currentUri = lead;
+                treeView.currentIndex = treeView.indexOfUri(lead);
             }
         }
     }
     onCurrentIndexChanged: {
-        if (!restoring && rows[currentIndex]) currentUri = rows[currentIndex].uri
+        if (!restoring && rows[currentIndex])
+            currentUri = rows[currentIndex].uri;
     }
     function clearSelection() {
-        directoryModel.treeClearSelection()
-        interacted()
+        directoryModel.treeClearSelection();
+        interacted();
     }
     function choose(index, modifiers, keyboard) {
-        if (!interactionEnabled) return
-        const row = rows[index]
-        if (!row) return
-        notice = ""
-        const previous = currentUri
-        const control = !!(modifiers & Qt.ControlModifier)
-        const shift = !!(modifiers & Qt.ShiftModifier)
-        currentUri = row.uri
-        currentIndex = index
-        if (shift && keyboard && rows.length) directoryModel.treeAnchorRange(previous || rows[0].uri)
+        if (!interactionEnabled)
+            return;
+        const row = rows[index];
+        if (!row)
+            return;
+        notice = "";
+        const previous = currentUri;
+        const control = !!(modifiers & Qt.ControlModifier);
+        const shift = !!(modifiers & Qt.ShiftModifier);
+        currentUri = row.uri;
+        currentIndex = index;
+        if (shift && keyboard && rows.length)
+            directoryModel.treeAnchorRange(previous || rows[0].uri);
         if (!(control && keyboard && !shift))
-            directoryModel.treeSelectUri(row.uri, (control ? 1 : 0) | (shift ? 2 : 0))
-        else directoryModel.treeMoveSelectionCursor(row.uri)
-        positionViewAtIndex(index, ListView.Contain)
-        interacted()
+            directoryModel.treeSelectUri(row.uri, (control ? 1 : 0) | (shift ? 2 : 0));
+        else
+            directoryModel.treeMoveSelectionCursor(row.uri);
+        positionViewAtIndex(index, ListView.Contain);
+        interacted();
     }
     function toggle(index) {
-        if (!interactionEnabled) return
-        const row = rows[index]
-        if (!row || !row.directory) return
-        notice = ""
+        if (!interactionEnabled)
+            return;
+        const row = rows[index];
+        if (!row || !row.directory)
+            return;
+        notice = "";
         if (row.expanded) {
-            const prefix = row.uri + "/"
-            if (currentUri.startsWith(prefix)) currentUri = row.uri
-            directoryModel.treeCollapse(row.uri)
+            const prefix = row.uri + "/";
+            if (currentUri.startsWith(prefix))
+                currentUri = row.uri;
+            directoryModel.treeCollapse(row.uri);
         } else if (directoryModel.treeExpand(row.uri)) {
-            listingNeeded(row.uri)
+            listingNeeded(row.uri);
         }
-        refresh()
-        interacted()
+        refresh();
+        interacted();
     }
     function activateCurrent() {
-        if (!interactionEnabled) return
-        const row = rows[indexOfUri(currentUri)]
-        if (!row) return
-        activationRequested(row.uri, row.name)
+        if (!interactionEnabled)
+            return;
+        const row = rows[indexOfUri(currentUri)];
+        if (!row)
+            return;
+        activationRequested(row.uri, row.name);
     }
     function previewCurrent() {
-        const row = rows[indexOfUri(currentUri)]
-        if (row) previewRequested(row.uri, row.name, row.directory)
+        const row = rows[indexOfUri(currentUri)];
+        if (row)
+            previewRequested(row.uri, row.name, row.directory);
     }
     function handleKey(event) {
-        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false
-        if (arrowRepeat.consume(event)) return true
-        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers === Qt.ShiftModifier)) {
-            if (!event.isAutoRepeat) keyboardContext()
-            return true
+        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+            return false;
+        if (arrowRepeat.consume(event))
+            return true;
+        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers
+                                          === Qt.ShiftModifier)) {
+            if (!event.isAutoRepeat)
+                keyboardContext();
+            return true;
         }
-        let index = indexOfUri(currentUri)
-        if (index < 0 && rows.length) index = 0
+        let index = indexOfUri(currentUri);
+        if (index < 0 && rows.length)
+            index = 0;
         switch (event.key) {
-        case Qt.Key_Down: choose(Math.min(rows.length - 1, index + 1), event.modifiers, true); return true
-        case Qt.Key_Up: choose(Math.max(0, index - 1), event.modifiers, true); return true
-        case Qt.Key_Home: choose(0, event.modifiers, true); return true
-        case Qt.Key_End: choose(rows.length - 1, event.modifiers, true); return true
-        case Qt.Key_PageDown: choose(Math.min(rows.length - 1, index + Math.max(1, Math.floor(height / 32))), event.modifiers, true); return true
-        case Qt.Key_PageUp: choose(Math.max(0, index - Math.max(1, Math.floor(height / 32))), event.modifiers, true); return true
-        case Qt.Key_Right: {
-            const row = rows[index]
+        case Qt.Key_Down:
+            choose(Math.min(rows.length - 1, index + 1), event.modifiers, true);
+            return true;
+        case Qt.Key_Up:
+            choose(Math.max(0, index - 1), event.modifiers, true);
+            return true;
+        case Qt.Key_Home:
+            choose(0, event.modifiers, true);
+            return true;
+        case Qt.Key_End:
+            choose(rows.length - 1, event.modifiers, true);
+            return true;
+        case Qt.Key_PageDown:
+            choose(Math.min(rows.length - 1, index + Math.max(1, Math.floor(height / 32))),
+                   event.modifiers, true);
+            return true;
+        case Qt.Key_PageUp:
+            choose(Math.max(0, index - Math.max(1, Math.floor(height / 32))), event.modifiers,
+                   true);
+            return true;
+        case Qt.Key_Right:
+        {
+            const row = rows[index];
             if (row && row.directory) {
-                if (!row.expanded) toggle(index)
-                else if (rows[index + 1] && rows[index + 1].depth > row.depth) choose(index + 1, event.modifiers, true)
+                if (!row.expanded)
+                    toggle(index);
+                else if (rows[index + 1] && rows[index + 1].depth > row.depth)
+                    choose(index + 1, event.modifiers, true);
             }
-            return true
+            return true;
         }
-        case Qt.Key_Left: {
-            const row = rows[index]
-            if (row && row.directory && row.expanded) toggle(index)
+        case Qt.Key_Left:
+        {
+            const row = rows[index];
+            if (row && row.directory && row.expanded)
+                toggle(index);
             else if (row) {
                 for (let parent = index - 1; parent >= 0; --parent) {
-                    if (rows[parent].depth < row.depth) { choose(parent, event.modifiers, true); break }
+                    if (rows[parent].depth < row.depth) {
+                        choose(parent, event.modifiers, true);
+                        break;
+                    }
                 }
             }
-            return true
+            return true;
         }
         case Qt.Key_Return:
         case Qt.Key_Enter:
-            if (event.modifiers === Qt.NoModifier && !event.isAutoRepeat) activateCurrent()
-            return true
+            if (event.modifiers === Qt.NoModifier && !event.isAutoRepeat)
+                activateCurrent();
+            return true;
         case Qt.Key_Space:
-            if (event.isAutoRepeat) return true
-            if (event.modifiers === Qt.NoModifier) previewCurrent()
-            else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) clearSelection()
-            else if (index >= 0) choose(index, event.modifiers, false)
-            return true
+            if (event.isAutoRepeat)
+                return true;
+            if (event.modifiers === Qt.NoModifier)
+                previewCurrent();
+            else if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier))
+                clearSelection();
+            else if (index >= 0)
+                choose(index, event.modifiers, false);
+            return true;
         case Qt.Key_A:
-            if (!(event.modifiers & Qt.ControlModifier)) return false
+            if (!(event.modifiers & Qt.ControlModifier))
+                return false;
             if (!event.isAutoRepeat) {
-                if (event.modifiers & Qt.ShiftModifier) invertSelection()
-                else selectAll()
+                if (event.modifiers & Qt.ShiftModifier)
+                    invertSelection();
+                else
+                    selectAll();
             }
-            return true
+            return true;
         case Qt.Key_Escape:
             // The owning FileView handles Escape layers, including cut before selection.
-            return false
+            return false;
         case Qt.Key_Delete:
             // The owning FileView freezes checked sources for trash or confirmation.
-            return false
+            return false;
         case Qt.Key_F2:
             // FileView owns the shared editor and freezes the visible selection.
-            return false
-        default: return false
+            return false;
+        default:
+            return false;
         }
     }
-    Keys.onPressed: event => { if (handleKey(event)) event.accepted = true }
+    Keys.onPressed: event => {
+        if (handleKey(event))
+            event.accepted = true;
+    }
     header: Label {
         width: treeView.width
         visible: treeView.notice.length > 0
@@ -319,10 +418,14 @@ ListView {
         readonly property Item renameNameSlot: treeName
         required property var modelData
         required property int index
-        readonly property bool cutPending: { const revision = cutLifecycle.revision; return cutLifecycle.isCut(modelData.uri) }
+        readonly property bool cutPending: {
+            const revision = cutLifecycle.revision;
+            return cutLifecycle.isCut(modelData.uri);
+        }
         readonly property bool selected: treeView.selectedUris.indexOf(modelData.uri) >= 0
         readonly property bool current: treeView.currentUri === modelData.uri
-        readonly property real indent: Math.min(Math.max(0, treeView.width * 0.35), (modelData.depth || 0) * Theme.spaceL)
+        readonly property real indent: Math.min(Math.max(0, treeView.width * 0.35), (
+                                                    modelData.depth || 0) * Theme.spaceL)
         width: ListView.view ? ListView.view.width : 0
         height: Math.max(Theme.touchTargetSize, Theme.scaled(modelData.failed ? 56 : 32))
         Accessible.role: Accessible.ListItem
@@ -335,7 +438,9 @@ ListView {
             opacity: treeRow.selected ? 1 : rowHover.hovered ? 0.06 : 0
             radius: Theme.radiusSmall
         }
-        SelectionMark { selected: treeRow.selected }
+        SelectionMark {
+            selected: treeRow.selected
+        }
         Rectangle {
             anchors.fill: parent
             anchors.margins: Theme.hairlineInset
@@ -368,13 +473,16 @@ ListView {
                 Layout.maximumWidth: Math.max(Theme.touchTargetSize, Theme.scaled(32))
                 Layout.fillHeight: true
                 Accessible.role: Accessible.Button
-                Accessible.name: treeRow.modelData.expanded ? qsTr("Collapse folder") : qsTr("Expand folder")
+                Accessible.name: treeRow.modelData.expanded ? qsTr("Collapse folder") : qsTr(
+                                                                  "Expand folder")
                 Accessible.ignored: !treeRow.modelData.directory
                 Accessible.onPressAction: treeView.toggle(treeRow.index)
                 MaterialIcon {
                     anchors.centerIn: parent
                     visible: treeRow.modelData.directory
-                    symbol: treeRow.modelData.loading ? "progress_activity" : treeRow.modelData.expanded ? "expand_more" : "chevron_right"
+                    symbol: treeRow.modelData.loading ? "progress_activity" :
+                                                        treeRow.modelData.expanded ? "expand_more" :
+                                                                                     "chevron_right"
                     color: treeRow.modelData.failed ? Theme.error : Theme.mOnSurfaceVariant
                     font.pixelSize: Theme.fontLarge
                     RotationAnimator on rotation {
@@ -388,7 +496,12 @@ ListView {
                 TapHandler {
                     acceptedButtons: Qt.LeftButton
                     enabled: treeView.interactionEnabled && treeRow.modelData.directory
-                    onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; treeView.forceActiveFocus(); treeView.toggle(treeRow.index) }
+                    onTapped: {
+                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                            return;
+                        treeView.forceActiveFocus();
+                        treeView.toggle(treeRow.index);
+                    }
                 }
             }
             Item {
@@ -408,17 +521,19 @@ ListView {
                             height: width
                             visible: treeView.waitingUri === treeRow.modelData.uri
                             property real fraction: visible ? treeView.waitProgress : 0
-                            onFractionChanged: if (visible) requestPaint()
-                            onVisibleChanged: if (visible) requestPaint()
+                            onFractionChanged: if (visible)
+                                                   requestPaint()
+                            onVisibleChanged: if (visible)
+                                                  requestPaint()
                             onPaint: {
-                                const ctx = getContext("2d")
-                                ctx.clearRect(0, 0, width, height)
-                                ctx.lineWidth = Theme.focusStrokeWidth
-                                ctx.strokeStyle = Theme.primary
-                                ctx.beginPath()
-                                ctx.arc(width / 2, height / 2, width / 2 - ctx.lineWidth, -Math.PI / 2,
-                                    (2 * fraction - 0.5) * Math.PI)
-                                ctx.stroke()
+                                const ctx = getContext("2d");
+                                ctx.clearRect(0, 0, width, height);
+                                ctx.lineWidth = Theme.focusStrokeWidth;
+                                ctx.strokeStyle = Theme.primary;
+                                ctx.beginPath();
+                                ctx.arc(width / 2, height / 2, width / 2 - ctx.lineWidth, -Math.PI
+                                        / 2, (2 * fraction - 0.5) * Math.PI);
+                                ctx.stroke();
                             }
                         }
                     }
@@ -426,11 +541,13 @@ ListView {
                         Layout.fillWidth: true
                         spacing: 0
                         Label {
-                            Layout.fillWidth: true
                             id: treeName
+                            Layout.fillWidth: true
                             objectName: "cutVisualName"
                             text: treeRow.modelData.name
-                            opacity: treeView.renameEditingUri === treeRow.modelData.uri ? 0 : treeRow.cutPending ? 0.55 : 1
+                            opacity: treeView.renameEditingUri === treeRow.modelData.uri ? 0 :
+                                                                                           treeRow.cutPending
+                                                                                           ? 0.55 : 1
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
                             color: treeRow.selected ? Theme.mOnPrimaryContainer : Theme.mOnSurface
@@ -448,14 +565,37 @@ ListView {
                             elide: Text.ElideRight
                         }
                     }
-                    Label { objectName: "cutVisualBadge"; visible: treeRow.cutPending; text: qsTr("Cut", "state"); textFormat: Text.PlainText; color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
-                    Label { visible: treeRow.modelData.empty; text: qsTr("Empty"); color: Theme.mOnSurfaceVariant; font.pixelSize: Theme.fontSmall }
+                    Label {
+                        objectName: "cutVisualBadge"
+                        visible: treeRow.cutPending
+                        text: qsTr("Cut", "state")
+                        textFormat: Text.PlainText
+                        color: Theme.mOnSurfaceVariant
+                        font.pixelSize: Theme.fontSmall
+                    }
+                    Label {
+                        visible: treeRow.modelData.empty
+                        text: qsTr("Empty")
+                        color: Theme.mOnSurfaceVariant
+                        font.pixelSize: Theme.fontSmall
+                    }
                 }
                 TapHandler {
                     enabled: treeView.interactionEnabled
                     acceptedButtons: Qt.LeftButton
-                    onTapped: { if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return; treeView.forceActiveFocus(); treeView.choose(treeRow.index, point.modifiers, false) }
-                    onDoubleTapped: { if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier))) { treeView.forceActiveFocus(); treeView.activateCurrent() } }
+                    onTapped: {
+                        if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                            return;
+                        treeView.forceActiveFocus();
+                        treeView.choose(treeRow.index, point.modifiers, false);
+                    }
+                    onDoubleTapped: {
+                        if (!(point.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier
+                                                 | Qt.MetaModifier))) {
+                            treeView.forceActiveFocus();
+                            treeView.activateCurrent();
+                        }
+                    }
                 }
             }
         }
@@ -463,27 +603,33 @@ ListView {
             enabled: treeView.interactionEnabled
             acceptedButtons: Qt.RightButton
             onTapped: {
-                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                const position = treeRow.mapToItem(null, point.position.x, point.position.y)
-                treeView.requestContext(treeRow.index, position.x, position.y)
+                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                    return;
+                const position = treeRow.mapToItem(null, point.position.x, point.position.y);
+                treeView.requestContext(treeRow.index, position.x, position.y);
             }
         }
         TapHandler {
             enabled: treeView.interactionEnabled
             acceptedButtons: Qt.MiddleButton
             onTapped: {
-                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-                treeView.newTabUriRequested(treeRow.modelData.uri, treeRow.modelData.directory)
+                if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                    return;
+                treeView.newTabUriRequested(treeRow.modelData.uri, treeRow.modelData.directory);
             }
         }
-        HoverHandler { id: rowHover }
+        HoverHandler {
+            id: rowHover
+        }
     }
     Component.onCompleted: {
-        directoryModel.treeReset()
-        refresh()
-        const lead = directoryModel.treeSelectionLeadUri()
-        if (indexOfUri(lead) >= 0) currentUri = lead
-        currentIndex = indexOfUri(currentUri)
-        if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+        directoryModel.treeReset();
+        refresh();
+        const lead = directoryModel.treeSelectionLeadUri();
+        if (indexOfUri(lead) >= 0)
+            currentUri = lead;
+        currentIndex = indexOfUri(currentUri);
+        if (currentIndex >= 0)
+            positionViewAtIndex(currentIndex, ListView.Contain);
     }
 }

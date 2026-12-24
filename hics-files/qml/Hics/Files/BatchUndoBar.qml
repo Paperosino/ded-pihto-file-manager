@@ -19,88 +19,108 @@ Rectangle {
     property bool awaitingUndo: false
     property bool stopping: false
     property bool redoing: false
-    signal completionNotice()
-    readonly property string progressText: renameModel.undoPercent === -2
-        ? qsTr("Restoring names after interruption…")
-        : renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
-        : stopping ? qsTr("Stopping undo…")
-        //: %1 is a percentage without the percent sign.
-        : redoing
-            //: %1 is a percentage without the percent sign.
-            ? qsTr("Redoing changes — %1%").arg(Format.number(renameModel.undoPercent))
-            //: %1 is a percentage without the percent sign.
-            : qsTr("Undoing changes — %1%").arg(Format.number(renameModel.undoPercent))
+    signal completionNotice
+    readonly property string progressText: renameModel.undoPercent === -2 ? qsTr(
+                                                                                "Restoring names after interruption…") :
+                                                                            renameModel.undoPercent
+                                                                            === 100 ? qsTr(
+                                                                                          "Verifying changes…") :
+                                                                                      stopping
+                                                                                      ? qsTr("Stopping undo…") :
+                                                                                        //: %1 is a percentage without the percent sign.
+                                                                                        redoing ?
+                                                                                            //: %1 is a percentage without the percent sign.
+                                                                                            qsTr("Redoing changes — %1%").arg(
+                                                                                                Format.number(
+                                                                                                    renameModel.undoPercent)) :
+                                                                                            //: %1 is a percentage without the percent sign.
+                                                                                            qsTr("Undoing changes — %1%").arg(
+                                                                                                Format.number(
+                                                                                                    renameModel.undoPercent))
     function stopUndo() {
-        if (!awaitingUndo || stopping || renameModel.undoPercent < 0 || renameModel.undoPercent === 100) return
-        stopping = true
-        renameModel.cancel()
+        if (!awaitingUndo || stopping || renameModel.undoPercent < 0 || renameModel.undoPercent
+                === 100)
+            return;
+        stopping = true;
+        renameModel.cancel();
     }
     property string failure: ""
     readonly property bool hovered: hover.hovered
-    readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus || dismiss.activeFocus || stopButton.activeFocus
-    readonly property bool paused: hovered || actionFocused || !visible || !Window.window || !Window.window.active
+    readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus
+                                          || dismiss.activeFocus || stopButton.activeFocus
+    readonly property bool paused: hovered || actionFocused || !visible || !Window.window ||
+                                   !Window.window.active
 
     function dismissNotice() {
-        redoDismissed = true
-        if (actionFocused) returnFocusItem.forceActiveFocus()
-        lifetime.stop()
-        offered = false
-        failure = ""
+        redoDismissed = true;
+        if (actionFocused)
+            returnFocusItem.forceActiveFocus();
+        lifetime.stop();
+        offered = false;
+        failure = "";
     }
 
     function undo() {
-        if (blocked || renameModel.busy || !renameModel.canUndo) return
-        dismissNotice()
-        stopping = false
-        redoing = false
-        awaitingUndo = true
-        renameModel.undo()
+        if (blocked || renameModel.busy || !renameModel.canUndo)
+            return;
+        dismissNotice();
+        stopping = false;
+        redoing = false;
+        awaitingUndo = true;
+        renameModel.undo();
     }
 
     function redo() {
-        if (blocked || renameModel.busy || !renameModel.canRedo) return
-        dismissNotice()
-        stopping = false
-        redoing = true
-        awaitingUndo = true
-        renameModel.redo()
+        if (blocked || renameModel.busy || !renameModel.canRedo)
+            return;
+        dismissNotice();
+        stopping = false;
+        redoing = true;
+        awaitingUndo = true;
+        renameModel.redo();
     }
 
     // The dialog clears its preview on close but leaves the undo receipt intact.
     onOutcomeChanged: {
         if (outcome === "applied") {
-            undone = false
-            redoDismissed = false
-            failure = ""
-            offered = true
-            lifetime.restart()
-            if (paused) lifetime.pause()
-            if (renameModel.canUndo && !renameModel.groupedMove) completionNotice()
+            undone = false;
+            redoDismissed = false;
+            failure = "";
+            offered = true;
+            lifetime.restart();
+            if (paused)
+                lifetime.pause();
+            if (renameModel.canUndo && !renameModel.groupedMove)
+                completionNotice();
         } else if (outcome === "undone") {
-            undone = true
-            redoDismissed = false
-            offered = true
-            lifetime.restart()
-            if (paused) lifetime.pause()
+            undone = true;
+            redoDismissed = false;
+            offered = true;
+            lifetime.restart();
+            if (paused)
+                lifetime.pause();
         }
     }
     Connections {
         target: bar.renameModel
         function onMoveUndoChanged() {
             if (bar.renameModel.moveUndo && !bar.awaitingUndo) {
-                bar.undone = false
-                bar.failure = ""
-                bar.offered = true
-                lifetime.restart()
-                if (bar.paused) lifetime.pause()
+                bar.undone = false;
+                bar.failure = "";
+                bar.offered = true;
+                lifetime.restart();
+                if (bar.paused)
+                    lifetime.pause();
             }
         }
         function onBusyChanged() {
-            if (!bar.awaitingUndo || bar.renameModel.busy) return
-            if (stopButton.activeFocus) bar.returnFocusItem.forceActiveFocus()
-            bar.awaitingUndo = false
-            bar.redoing = false
-            bar.failure = bar.renameModel.error
+            if (!bar.awaitingUndo || bar.renameModel.busy)
+                return;
+            if (stopButton.activeFocus)
+                bar.returnFocusItem.forceActiveFocus();
+            bar.awaitingUndo = false;
+            bar.redoing = false;
+            bar.failure = bar.renameModel.error;
         }
     }
 
@@ -110,18 +130,29 @@ Rectangle {
         onFinished: bar.offered = false
     }
     onPausedChanged: {
-        if (!lifetime.running) return
-        if (paused) lifetime.pause()
-        else lifetime.resume()
+        if (!lifetime.running)
+            return;
+        if (paused)
+            lifetime.pause();
+        else
+            lifetime.resume();
     }
 
-    visible: !blocked && (awaitingUndo || offered || failure.length > 0 || (renameModel.canRedo && !redoDismissed))
-    onVisibleChanged: if (visible) message.Accessible.announce(message.text)
+    visible: !blocked && (awaitingUndo || offered || failure.length > 0 || (renameModel.canRedo &&
+                                                                            !redoDismissed))
+    onVisibleChanged: if (visible)
+                          message.Accessible.announce(message.text)
     implicitHeight: row.implicitHeight + 2 * Theme.padM
     radius: Theme.radiusLarge
     color: failure.length ? Theme.errorContainer : Theme.inverseSurface
-    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
-    HoverHandler { id: hover; blocking: false }
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+    }
+    HoverHandler {
+        id: hover
+        blocking: false
+    }
     RowLayout {
         id: row
         anchors.fill: parent
@@ -138,7 +169,17 @@ Rectangle {
                 id: message
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
-                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (bar.renameModel.canRedo && !bar.renameModel.canUndo) ? qsTr("Changes undone.") : bar.renameModel.trashUndo ? qsTr("Moved to Trash.") : bar.renameModel.groupedMove ? qsTr("Items moved.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
+                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (
+                                                                                bar.renameModel.canRedo
+                                                                                && !bar.renameModel.canUndo)
+                                                                            ? qsTr("Changes undone.") :
+                                                                              bar.renameModel.trashUndo
+                                                                              ? qsTr("Moved to Trash.") :
+                                                                                bar.renameModel.groupedMove
+                                                                                ? qsTr("Items moved.") :
+                                                                                  bar.renameModel.moveUndo
+                                                                                  ? qsTr("Item moved.") :
+                                                                                    qsTr("Items renamed."))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: bar.failure.length ? Theme.onErrorContainer : Theme.inverseOnSurface
@@ -149,7 +190,8 @@ Rectangle {
             id: stopButton
             objectName: "batchUndoStop"
             visible: bar.awaitingUndo
-            enabled: !bar.stopping && bar.renameModel.undoPercent >= 0 && bar.renameModel.undoPercent < 100
+            enabled: !bar.stopping && bar.renameModel.undoPercent >= 0
+                     && bar.renameModel.undoPercent < 100
             text: bar.redoing ? qsTr("Stop redo") : qsTr("Stop undo")
             symbol: "close"
             contentColor: Theme.inversePrimary
@@ -168,7 +210,9 @@ Rectangle {
             id: action
             visible: !bar.awaitingUndo && bar.renameModel.canUndo
             objectName: "batchUndoAction"
-            text: bar.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") : bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
+            text: bar.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") :
+                                              bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr(
+                                                                             "Undo all renames")
             symbol: "undo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45

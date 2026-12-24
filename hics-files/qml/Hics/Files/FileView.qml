@@ -4,36 +4,44 @@ import QtQuick.Controls
 import QtQuick.Window
 import Hics.Files 1.0
 import Hics.Native
+
 FocusScope {
     id: root
     required property var directoryModel
-    ArrowRepeat { id: arrowRepeat }
+    ArrowRepeat {
+        id: arrowRepeat
+    }
     property int hoverEpoch: 0
     property Item hoverPreviewOwner: null
     property string lastPlainClick: ""
     property double lastPlainTime: 0
     function slowRename(row, selected, modifiers) {
-        const previous = lastPlainClick
-        const elapsed = Date.now() - lastPlainTime
-        const target = activeDirectoryModel.rowIdentity(row)
-        lastPlainTime = Date.now()
-        lastPlainClick = modifiers || singleClickOpen ? "" : target
-        if (!lastPlainClick || previous !== target || !selected || selectionCount !== 1 ||
-            elapsed <= Math.max(600, Qt.styleHints.mouseDoubleClickInterval) || activeDirectoryModel.busy) return false
-        lastPlainClick = ""
-        currentIndex = row
-        beginRename()
-        return true
+        const previous = lastPlainClick;
+        const elapsed = Date.now() - lastPlainTime;
+        const target = activeDirectoryModel.rowIdentity(row);
+        lastPlainTime = Date.now();
+        lastPlainClick = modifiers || singleClickOpen ? "" : target;
+        if (!lastPlainClick || previous !== target || !selected || selectionCount !== 1 || elapsed
+                <= Math.max(600, Qt.styleHints.mouseDoubleClickInterval)
+                || activeDirectoryModel.busy)
+            return false;
+        lastPlainClick = "";
+        currentIndex = row;
+        beginRename();
+        return true;
     }
     Connections {
-        target: loader.item && (root.mode === "list" || root.icons) ? (loader.item.viewport || null) : null
+        target: loader.item && (root.mode === "list" || root.icons) ? (loader.item.viewport || null) :
+                                                                      null
         ignoreUnknownSignals: true
         function onContentYChanged() {
-            ++root.hoverEpoch
+            ++root.hoverEpoch;
             if (root.activeDirectoryModel && root.activeDirectoryModel.count > 5000)
-                Qt.callLater(root.prioritizeVisibleMetadata)
+                Qt.callLater(root.prioritizeVisibleMetadata);
         }
-        function onContentXChanged() { ++root.hoverEpoch }
+        function onContentXChanged() {
+            ++root.hoverEpoch;
+        }
     }
     property real paneFrameRadius: 0
     // Each pane owns its delivery queue. A reused delegate cancels its staged
@@ -42,448 +50,593 @@ FocusScope {
     // pooled QObject across frames, even if it still compares truthy.
     property bool imagesPending: false
     function queueImage() {
-        imagesPending = true
-        if (root.Window.window) root.Window.window.update()
+        imagesPending = true;
+        if (root.Window.window)
+            root.Window.window.update();
     }
     Connections {
         target: root.Window.window
         function onAfterAnimating() {
-            if (!root.imagesPending) return
-            root.imagesPending = false
-            root.directoryModel.flushThumbnailBatch()
+            if (!root.imagesPending)
+                return;
+            root.imagesPending = false;
+            root.directoryModel.flushThumbnailBatch();
         }
     }
     readonly property bool columnsActive: mode === "columns"
-    readonly property var activeDirectoryModel: columnsActive && loader.item
-        ? (loader.item.activeDirectoryModel || directoryModel) : directoryModel
-    readonly property string activeLocation: columnsActive && loader.item && typeof loader.item.activeLocation === "string" ? loader.item.activeLocation : directoryModel.location
+    readonly property var activeDirectoryModel: columnsActive && loader.item ? (
+                                                                                   loader.item.activeDirectoryModel
+                                                                                   || directoryModel) :
+                                                                               directoryModel
+    readonly property string activeLocation: columnsActive && loader.item
+                                             && typeof loader.item.activeLocation === "string"
+                                             ? loader.item.activeLocation : directoryModel.location
     // Cached Columns models each represent one immutable location. Their private
     // FolderModel history must never repurpose a model under a different cache key.
     property var columnsHistory: []
     property int columnsHistoryIndex: -1
-    readonly property bool canNavigateBack: columnsActive ? columnsHistoryIndex > 0 : directoryModel.canBack
-    readonly property bool canNavigateForward: columnsActive
-        ? columnsHistoryIndex >= 0 && columnsHistoryIndex + 1 < columnsHistory.length : directoryModel.canForward
+    readonly property bool canNavigateBack: columnsActive ? columnsHistoryIndex > 0 :
+                                                            directoryModel.canBack
+    readonly property bool canNavigateForward: columnsActive ? columnsHistoryIndex >= 0
+                                                               && columnsHistoryIndex + 1
+                                                               < columnsHistory.length :
+                                                               directoryModel.canForward
     function recordColumnsLocation() {
-        if (!columnsActive || !activeLocation || columnsHistory[columnsHistoryIndex] === activeLocation) return
-        let visits = columnsHistory.slice(0, columnsHistoryIndex + 1)
-        visits.push(activeLocation)
-        if (visits.length > 256) visits.shift()
-        columnsHistory = visits
-        columnsHistoryIndex = visits.length - 1
+        if (!columnsActive || !activeLocation || columnsHistory[columnsHistoryIndex]
+                === activeLocation)
+            return;
+        let visits = columnsHistory.slice(0, columnsHistoryIndex + 1);
+        visits.push(activeLocation);
+        if (visits.length > 256)
+            visits.shift();
+        columnsHistory = visits;
+        columnsHistoryIndex = visits.length - 1;
     }
-    onActiveLocationChanged: { pendingPublication = null; resetVim(); cancelPendingOpen(false); recordColumnsLocation() }
-    onActiveDirectoryModelChanged: { pendingPublication = null; reloadColumnWidths(); filterCursorAnchor = null; cancelBand(); cancelPendingOpen(false) }
+    onActiveLocationChanged: {
+        pendingPublication = null;
+        resetVim();
+        cancelPendingOpen(false);
+        recordColumnsLocation();
+    }
+    onActiveDirectoryModelChanged: {
+        pendingPublication = null;
+        reloadColumnWidths();
+        filterCursorAnchor = null;
+        cancelBand();
+        cancelPendingOpen(false);
+    }
     function navigateHistory(delta) {
-        cancelRepresentationCursor()
-        cancelBand()
+        cancelRepresentationCursor();
+        cancelBand();
         if (!columnsActive) {
-            if (delta < 0) directoryModel.goBack()
-            else directoryModel.goForward()
-            return true
+            if (delta < 0)
+                directoryModel.goBack();
+            else
+                directoryModel.goForward();
+            return true;
         }
-        const target = columnsHistoryIndex + delta
-        if (target < 0 || target >= columnsHistory.length || !loader.item) return false
-        const previous = columnsHistoryIndex
-        columnsHistoryIndex = target
+        const target = columnsHistoryIndex + delta;
+        if (target < 0 || target >= columnsHistory.length || !loader.item)
+            return false;
+        const previous = columnsHistoryIndex;
+        columnsHistoryIndex = target;
         if (!loader.item.navigate(columnsHistory[target])) {
-            columnsHistoryIndex = previous
-            return false
+            columnsHistoryIndex = previous;
+            return false;
         }
-        focusContent()
-        return true
+        focusContent();
+        return true;
     }
-    function navigateBack() { return navigateHistory(-1) }
-    function navigateForward() { return navigateHistory(1) }
+    function navigateBack() {
+        return navigateHistory(-1);
+    }
+    function navigateForward() {
+        return navigateHistory(1);
+    }
     property int watchActivity: 0
     // Key codes live on the window so the palette registry and the view share one
     // logical-key definition (REQ-KBD-005) without duplicating handler aliases.
     function windowKey(name) {
-        const host = root.Window.window
-        if (!host) return -1
+        const host = root.Window.window;
+        if (!host)
+            return -1;
         switch (name) {
-        case "contextMenuKey": return host.contextMenuKey
-        case "contextMenuKeyAlt": return host.contextMenuKeyAlt
-        case "typeAheadPreviousKey": return host.typeAheadPreviousKey
-        case "typeAheadNextKey": return host.typeAheadNextKey
-        default: return -1
+        case "contextMenuKey":
+            return host.contextMenuKey;
+        case "contextMenuKeyAlt":
+            return host.contextMenuKeyAlt;
+        case "typeAheadPreviousKey":
+            return host.typeAheadPreviousKey;
+        case "typeAheadNextKey":
+            return host.typeAheadNextKey;
+        default:
+            return -1;
         }
     }
     function showKeyboardContext() {
-        const projected = columnsActive || galleryActive ? loader.item.currentIndex : cursorRow
-        let target = Math.max(0, projected)
+        const projected = columnsActive || galleryActive ? loader.item.currentIndex : cursorRow;
+        let target = Math.max(0, projected);
         if (activeDirectoryModel.selectedCount && !activeDirectoryModel.isRowSelected(target)) {
             for (let i = 0; i < activeDirectoryModel.count; ++i) {
-                if (activeDirectoryModel.isRowSelected(i)) { target = i; break }
+                if (activeDirectoryModel.isRowSelected(i)) {
+                    target = i;
+                    break;
+                }
             }
         }
-        const item = renameViewport && renameViewport.itemAtIndex ? renameViewport.itemAtIndex(target) : null
-        const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0)
-        showContext(target, activeDirectoryModel.selectedCount > 0, position.x, position.y)
+        const item = renameViewport && renameViewport.itemAtIndex ? renameViewport.itemAtIndex(
+                                                                        target) : null;
+        const position = item ? item.mapToItem(root, 0, item.height) : Qt.point(0, 0);
+        showContext(target, activeDirectoryModel.selectedCount > 0, position.x, position.y);
     }
     function focusContent() {
-        if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.forceActiveFocus() }
-        else if ((root.columnsActive || root.galleryActive) && loader.item) loader.item.forceActiveFocus()
-        else typeInput.forceActiveFocus()
+        if (root.treeActive) {
+            if (root.readyTreeItem)
+                root.readyTreeItem.forceActiveFocus();
+        } else if ((root.columnsActive || root.galleryActive) && loader.item)
+            loader.item.forceActiveFocus();
+        else
+            typeInput.forceActiveFocus();
     }
     function navigateTo(location) {
-        cancelRepresentationCursor()
-        cancelBand()
-        return columnsActive && loader.item ? loader.item.navigate(location) : directoryModel.openDirectory(location)
+        cancelRepresentationCursor();
+        cancelBand();
+        return columnsActive && loader.item ? loader.item.navigate(location) :
+                                              directoryModel.openDirectory(location);
     }
     function navigateHome() {
-        const uri = directoryModel.homeLocation()
-        if (uri.length) return navigateTo(uri)
-        directoryModel.goHome()
-        return false
+        const uri = directoryModel.homeLocation();
+        if (uri.length)
+            return navigateTo(uri);
+        directoryModel.goHome();
+        return false;
     }
     function navigateUp() {
-        cancelRepresentationCursor()
-        cancelBand()
-        if (columnsActive && loader.item) return loader.item.goUp()
-        directoryModel.goUp()
-        return true
+        cancelRepresentationCursor();
+        cancelBand();
+        if (columnsActive && loader.item)
+            return loader.item.goUp();
+        directoryModel.goUp();
+        return true;
     }
     function touchDirectoryWatchers() {
-        directoryModel.touchWatcher()
-        if (readyColumnsItem) readyColumnsItem.touchDirectoryWatchers()
+        directoryModel.touchWatcher();
+        if (readyColumnsItem)
+            readyColumnsItem.touchDirectoryWatchers();
     }
     function setWatchActivity(state) {
-        watchActivity = state
-        activeDirectoryModel.setWatchActivity(state)
+        watchActivity = state;
+        activeDirectoryModel.setWatchActivity(state);
     }
     readonly property var readyColumnsItem: columnsActive && loader.status === Loader.Ready
-        && loader.item instanceof ColumnsView ? loader.item : null
+                                            && loader.item instanceof ColumnsView ? loader.item :
+                                                                                    null
     readonly property int retainedSelectionCount: directoryModel.retainedSelectionCount
     property string representationCursorUri: ""
     property string representationLeadAtStage: ""
-    function cancelRepresentationCursor() { representationCursorUri = "" }
+    function cancelRepresentationCursor() {
+        representationCursorUri = "";
+    }
     function projectionContainsUri(uri) {
-        if (!uri.length) return false
-        if (readyTreeItem) return readyTreeItem.indexOfUri(uri) >= 0
+        if (!uri.length)
+            return false;
+        if (readyTreeItem)
+            return readyTreeItem.indexOfUri(uri) >= 0;
         for (let row = 0; row < activeDirectoryModel.count; ++row)
-            if (activeDirectoryModel.rowUri(row) === uri) return true
-        return false
+            if (activeDirectoryModel.rowUri(row) === uri)
+                return true;
+        return false;
     }
     Connections {
         target: root.directoryModel
-        function onLocationChanged() { Qt.callLater(root.applyPreferredMode) }
-        function onBusyChanged() { if (!root.directoryModel.busy) Qt.callLater(root.applyPreferredMode) }
+        function onLocationChanged() {
+            Qt.callLater(root.applyPreferredMode);
+        }
+        function onBusyChanged() {
+            if (!root.directoryModel.busy)
+                Qt.callLater(root.applyPreferredMode);
+        }
         function onSelectionLeadUriChanged() {
-            if (root.representationCursorUri.length && root.directoryModel.selectionLeadUri !== root.representationLeadAtStage)
-                root.cancelRepresentationCursor()
+            if (root.representationCursorUri.length && root.directoryModel.selectionLeadUri
+                    !== root.representationLeadAtStage)
+                root.cancelRepresentationCursor();
         }
     }
     function restoreRepresentationCursor() {
-        if (!representationCursorUri.length || columnsActive || activeDirectoryModel.busy || loader.status !== Loader.Ready) return
-        let restored = false
+        if (!representationCursorUri.length || columnsActive || activeDirectoryModel.busy
+                || loader.status !== Loader.Ready)
+            return;
+        let restored = false;
         if (readyTreeItem) {
-            const row = readyTreeItem.indexOfUri(representationCursorUri)
+            const row = readyTreeItem.indexOfUri(representationCursorUri);
             if (row >= 0) {
-                readyTreeItem.currentUri = representationCursorUri
-                readyTreeItem.currentIndex = row
-                readyTreeItem.positionViewAtIndex(row, ListView.Contain)
-                restored = true
+                readyTreeItem.currentUri = representationCursorUri;
+                readyTreeItem.currentIndex = row;
+                readyTreeItem.positionViewAtIndex(row, ListView.Contain);
+                restored = true;
             }
         } else if (!columnsActive) {
             for (let row = 0; row < activeDirectoryModel.count; ++row)
                 if (activeDirectoryModel.rowUri(row) === representationCursorUri) {
-                    currentIndex = row
-                    if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
-                    restored = true
-                    break
+                    currentIndex = row;
+                    if (loader.item)
+                        loader.item.positionViewAtIndex(row, ListView.Contain);
+                    restored = true;
+                    break;
                 }
         }
-        if (restored) cancelRepresentationCursor()
+        if (restored)
+            cancelRepresentationCursor();
     }
     Connections {
         target: root.activeDirectoryModel
-        function onBusyChanged() { Qt.callLater(root.restoreRepresentationCursor) }
-        function onCountChanged() { Qt.callLater(root.restoreRepresentationCursor) }
-        function onTreeRowsChanged() { Qt.callLater(root.restoreRepresentationCursor) }
+        function onBusyChanged() {
+            Qt.callLater(root.restoreRepresentationCursor);
+        }
+        function onCountChanged() {
+            Qt.callLater(root.restoreRepresentationCursor);
+        }
+        function onTreeRowsChanged() {
+            Qt.callLater(root.restoreRepresentationCursor);
+        }
     }
-    readonly property int offProjectionSelectionCount: Math.max(0, retainedSelectionCount - selectionCount)
+    readonly property int offProjectionSelectionCount: Math.max(0, retainedSelectionCount
+                                                                - selectionCount)
 
     /// Whether a context menu is logically open. `visible` stays true while the close
     // transition plays, so a caller deciding whether to take focus must ask `opened`.
-    readonly property bool contextMenuVisible: hoverActions.opened || contextMenu.opened || treeContext.opened || backgroundContext.opened
+    readonly property bool contextMenuVisible: hoverActions.opened || contextMenu.opened
+                                               || treeContext.opened || backgroundContext.opened
     // Pointer handlers below a popup must remain inert through enter and exit,
     // before `opened` becomes true and after it becomes false.
-    readonly property bool contextMenuShowing: hoverActions.visible || contextMenu.visible || treeContext.visible || backgroundContext.visible
+    readonly property bool contextMenuShowing: hoverActions.visible || contextMenu.visible
+                                               || treeContext.visible || backgroundContext.visible
     property bool newFolderEditing: false
     property bool newFileMode: false
     property bool renamingEntry: false
     property string renameTargetUri: ""
     property string entryEditSourceSnapshot: ""
-    readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored ? renameTargetUri : ""
+    readonly property string inlineRenameUri: newFolderEditing && creationEditor.anchored
+                                              ? renameTargetUri : ""
     property var entryEditOwner: null
     property int entryEditGeneration: 0
     onNewFolderEditingChanged: if (!newFolderEditing) {
-        newFileMode = false
-        ++entryEditGeneration
-        outsideRenamePress = null
-        outsideRenameAttempt = null
-    }
+                                   newFileMode = false;
+                                   ++entryEditGeneration;
+                                   outsideRenamePress = null;
+                                   outsideRenameAttempt = null;
+                               }
     // The editor belongs to the pane, never to a recycled delegate. Only placement
     // follows the live name slot; losing that slot preserves the field and IME draft.
     readonly property var renameViewport: {
-        if (!loader.item) return null
+        if (!loader.item)
+            return null;
         // An explicit null means this projection is still creating its viewport.
         // Falling back to its root would mistake a FocusScope for a Flickable.
-        if (loader.item.renameViewport !== undefined) return loader.item.renameViewport
-        return loader.item.viewport !== undefined ? loader.item.viewport : loader.item
+        if (loader.item.renameViewport !== undefined)
+            return loader.item.renameViewport;
+        return loader.item.viewport !== undefined ? loader.item.viewport : loader.item;
     }
     readonly property rect renameActionRect: {
         if (!galleryActive || !loader.item || !loader.item.renameActionSlot
-                || renameTargetRect.width <= 0) return Qt.rect(0, 0, 0, 0)
-        const slot = loader.item.renameActionSlot
-        const name = renameNameSlot(renameTargetUri)
-        if (!name) return Qt.rect(0, 0, 0, 0)
-        const point = slot.mapToItem(root, 0, 0)
-        const fieldHeight = creationEditor.fieldHeight
-        const fieldTop = renameTargetRect.y + (renameTargetRect.height - fieldHeight) / 2
-        const fieldBottom = fieldTop + fieldHeight
+                || renameTargetRect.width <= 0)
+            return Qt.rect(0, 0, 0, 0);
+        const slot = loader.item.renameActionSlot;
+        const name = renameNameSlot(renameTargetUri);
+        if (!name)
+            return Qt.rect(0, 0, 0, 0);
+        const point = slot.mapToItem(root, 0, 0);
+        const fieldHeight = creationEditor.fieldHeight;
+        const fieldTop = renameTargetRect.y + (renameTargetRect.height - fieldHeight) / 2;
+        const fieldBottom = fieldTop + fieldHeight;
         // The pane-owned editor does not inherit the ribbon's clip. Intersect
         // the actual ancestor clips before admitting either editing surface.
-        let left = 0, top = loader.y, right = root.width, bottom = root.height
+        let left = 0, top = loader.y, right = root.width, bottom = root.height;
         for (const item of [slot, name]) {
-            let ancestor = item
+            let ancestor = item;
             while (ancestor && ancestor !== root) {
-                ancestor.x; ancestor.y; ancestor.width; ancestor.height
+                ancestor.x;
+                ancestor.y;
+                ancestor.width;
+                ancestor.height;
                 if (ancestor.clip) {
-                    const clip = ancestor.mapToItem(root, 0, 0)
+                    const clip = ancestor.mapToItem(root, 0, 0);
                     if (item === name) {
-                        if (renameTargetRect.x < clip.x || renameTargetRect.x + name.width > clip.x + ancestor.width
-                                || fieldTop < clip.y || fieldBottom > clip.y + ancestor.height)
-                            return Qt.rect(0, 0, 0, 0)
+                        if (renameTargetRect.x < clip.x || renameTargetRect.x + name.width > clip.x
+                                + ancestor.width || fieldTop < clip.y || fieldBottom > clip.y
+                                + ancestor.height)
+                            return Qt.rect(0, 0, 0, 0);
                     } else {
-                        left = Math.max(left, clip.x)
-                        top = Math.max(top, clip.y)
-                        right = Math.min(right, clip.x + ancestor.width)
-                        bottom = Math.min(bottom, clip.y + ancestor.height)
+                        left = Math.max(left, clip.x);
+                        top = Math.max(top, clip.y);
+                        right = Math.min(right, clip.x + ancestor.width);
+                        bottom = Math.min(bottom, clip.y + ancestor.height);
                     }
                 }
-                ancestor = ancestor.parent
+                ancestor = ancestor.parent;
             }
         }
-        if (renameTargetRect.x < left || renameTargetRect.x + name.width > right
-                || fieldTop < top || fieldBottom > bottom)
-            return Qt.rect(0, 0, 0, 0)
-        if (point.x >= left && point.x + slot.width <= right
-                && point.y >= top && point.y + slot.height <= fieldTop)
-            return Qt.rect(point.x, point.y, slot.width, slot.height)
+        if (renameTargetRect.x < left || renameTargetRect.x + name.width > right || fieldTop < top
+                || fieldBottom > bottom)
+            return Qt.rect(0, 0, 0, 0);
+        if (point.x >= left && point.x + slot.width <= right && point.y >= top && point.y
+                + slot.height <= fieldTop)
+            return Qt.rect(point.x, point.y, slot.width, slot.height);
         // A short viewport can fit the field and controls while clipping the
         // normal toolbar. Reuse only this card's icon area, never its neighbours.
-        const entry = renameTargetEntryRect
-        const actionLeft = Math.max(left, entry.x)
-        const actionRight = Math.min(right, entry.x + entry.width)
-        const actionTop = fieldTop - Theme.small - creationEditor.actionBlockHeight
+        const entry = renameTargetEntryRect;
+        const actionLeft = Math.max(left, entry.x);
+        const actionRight = Math.min(right, entry.x + entry.width);
+        const actionTop = fieldTop - Theme.small - creationEditor.actionBlockHeight;
         if (actionTop < top || actionRight - actionLeft < creationEditor.actionBlockWidth)
-            return Qt.rect(0, 0, 0, 0)
-        return Qt.rect(actionLeft, actionTop, actionRight - actionLeft, creationEditor.actionBlockHeight)
+            return Qt.rect(0, 0, 0, 0);
+        return Qt.rect(actionLeft, actionTop, actionRight - actionLeft,
+                       creationEditor.actionBlockHeight);
     }
     function renameNameSlot(uri) {
-        const view = renameViewport
-        if (!view || !view.contentItem) return null
+        const view = renameViewport;
+        if (!view || !view.contentItem)
+            return null;
         for (const row of view.contentItem.children) {
-            if (row.renameAnchorUri === uri && row.renameNameSlot
-                && view.itemAtIndex(row.index) === row) return row.renameNameSlot
+            if (row.renameAnchorUri === uri && row.renameNameSlot && view.itemAtIndex(row.index)
+                    === row)
+                return row.renameNameSlot;
         }
-        return null
+        return null;
     }
     readonly property rect renameTargetRect: {
-        if (!renamingEntry) return Qt.rect(0, 0, 0, 0)
-        const slot = renameNameSlot(renameTargetUri)
-        if (!slot) return Qt.rect(0, 0, 0, 0)
-        const point = slot.mapToItem(root, 0, 0)
+        if (!renamingEntry)
+            return Qt.rect(0, 0, 0, 0);
+        const slot = renameNameSlot(renameTargetUri);
+        if (!slot)
+            return Qt.rect(0, 0, 0, 0);
+        const point = slot.mapToItem(root, 0, 0);
         // mapToItem itself is not observable. Read the geometry of every ancestor,
         // including nested Flickable content items and the Columns reveal transform.
-        let ancestor = slot
+        let ancestor = slot;
         while (ancestor && ancestor !== root) {
-            ancestor.x; ancestor.y; ancestor.width; ancestor.height
-            if (ancestor.revealOffset !== undefined) ancestor.revealOffset
+            ancestor.x;
+            ancestor.y;
+            ancestor.width;
+            ancestor.height;
+            if (ancestor.revealOffset !== undefined)
+                ancestor.revealOffset;
             if (ancestor.clip) {
-                const clipPoint = ancestor.mapToItem(root, 0, 0)
+                const clipPoint = ancestor.mapToItem(root, 0, 0);
                 if (point.x < clipPoint.x || point.x + slot.width > clipPoint.x + ancestor.width
-                    || point.y < clipPoint.y || point.y + slot.height > clipPoint.y + ancestor.height)
-                    return Qt.rect(0, 0, 0, 0)
+                        || point.y < clipPoint.y || point.y + slot.height > clipPoint.y
+                        + ancestor.height)
+                    return Qt.rect(0, 0, 0, 0);
             }
-            ancestor = ancestor.parent
+            ancestor = ancestor.parent;
         }
-        return Qt.rect(point.x, point.y, slot.width, slot.height)
+        return Qt.rect(point.x, point.y, slot.width, slot.height);
     }
     readonly property rect renameTargetEntryRect: {
         // The admitted name slot belongs to this exact live delegate, not its index
         // after a refresh. The full card also reserves its icon and metadata.
-        renameTargetRect
-        let entry = renameNameSlot(renameTargetUri)
+        renameTargetRect;
+        let entry = renameNameSlot(renameTargetUri);
         while (entry && entry !== root && entry.renameAnchorUri !== renameTargetUri)
-            entry = entry.parent
-        if (!entry || entry === root || renameTargetRect.width <= 0) return Qt.rect(0, 0, 0, 0)
-        entry.x; entry.y; entry.width; entry.height
-        const point = entry.mapToItem(root, 0, 0)
-        return Qt.rect(point.x, point.y, entry.width, entry.height)
+            entry = entry.parent;
+        if (!entry || entry === root || renameTargetRect.width <= 0)
+            return Qt.rect(0, 0, 0, 0);
+        entry.x;
+        entry.y;
+        entry.width;
+        entry.height;
+        const point = entry.mapToItem(root, 0, 0);
+        return Qt.rect(point.x, point.y, entry.width, entry.height);
     }
     property bool externalModalOpen: false
-    signal disposing()
-    Component.onDestruction: { directoryModel.finishSelectionPreview(false); disposing() }
+    signal disposing
+    Component.onDestruction: {
+        directoryModel.finishSelectionPreview(false);
+        disposing();
+    }
     // Keep the host stable across delegate recycling and layout changes.
     property bool dropAvailable: false
     signal transferProblem(string text)
     function startFileDrag(uri, index, selected) {
         if (!bandAvailable || band || newFolderEditing || contextMenuShowing || externalModalOpen
-            || directoryModel.busy || !uri.length || directoryModel.rowUri(index) !== uri) return
-        cancelPendingOpen()
-        const snapshot = selected ? directoryModel.selectedUrisJson() : ""
-        const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri]
-        offerFileDrag(uri, urls, selected ? directoryModel.selectedSourcesJson() : directoryModel.sourcesSnapshotForRows(JSON.stringify([index])))
+                || directoryModel.busy || !uri.length || directoryModel.rowUri(index) !== uri)
+            return;
+        cancelPendingOpen();
+        const snapshot = selected ? directoryModel.selectedUrisJson() : "";
+        const urls = selected ? (snapshot ? JSON.parse(snapshot) : []) : [uri];
+        offerFileDrag(uri, urls, selected ? directoryModel.selectedSourcesJson() :
+                                            directoryModel.sourcesSnapshotForRows(JSON.stringify(
+                                                                                      [index])));
     }
     function offerFileDrag(uri, urls, pinned = "") {
-        const owner = root.Window.window
-        if (!owner || owner.draggingUris) return
+        const owner = root.Window.window;
+        if (!owner || owner.draggingUris)
+            return;
         // Both panes share the native drag lifetime. This set only vetoes
         // unsafe hover targets. The actual drop payload is always revalidated.
-        owner.draggingUris = new Set(urls)
-        owner.dragSnapshot = pinned
+        owner.draggingUris = new Set(urls);
+        owner.dragSnapshot = pinned;
         try {
-            if (!owner.draggingUris.has(uri) || !Format.dragFiles(urls, Theme.primaryContainer, Theme.onPrimaryContainer))
-                transferProblem(qsTr("Cannot drag this selection. Try fewer files."))
+            if (!owner.draggingUris.has(uri) || !Format.dragFiles(urls, Theme.primaryContainer,
+                                                                  Theme.onPrimaryContainer))
+                transferProblem(qsTr("Cannot drag this selection. Try fewer files."));
         } finally {
-            if (owner) { owner.draggingUris = null; owner.dragSnapshot = "" }
+            if (owner) {
+                owner.draggingUris = null;
+                owner.dragSnapshot = "";
+            }
         }
     }
-    signal pasteRequested()
+    signal pasteRequested
     signal pasteIntoRequested(string destination, int row, string identity)
     function pasteIntoSelectedFolder() {
-        const model = activeDirectoryModel
-        const row = currentIndex
-        if (!model || model.selectedCount !== 1 || row < 0 || row >= model.count
-            || !model.isDirectoryRow(row) || !pasteEnabled || model.refreshing || model.busy
-            || model.trashing || model.creatingDirectory) return
-        const identity = model.rowIdentity(row)
-        const resolved = model.rowForIdentity(identity)
-        if (resolved < 0 || !model.isDirectoryRow(resolved)) return
-        pasteIntoRequested(model.rowUri(resolved), resolved, identity)
+        const model = activeDirectoryModel;
+        const row = currentIndex;
+        if (!model || model.selectedCount !== 1 || row < 0 || row >= model.count || !model.isDirectoryRow(
+                    row) || !pasteEnabled || model.refreshing || model.busy || model.trashing
+                || model.creatingDirectory)
+            return;
+        const identity = model.rowIdentity(row);
+        const resolved = model.rowForIdentity(identity);
+        if (resolved < 0 || !model.isDirectoryRow(resolved))
+            return;
+        pasteIntoRequested(model.rowUri(resolved), resolved, identity);
     }
     function closeContextMenus() {
-        contextMenu.close()
-        treeContext.close()
-        backgroundContext.close()
+        contextMenu.close();
+        treeContext.close();
+        backgroundContext.close();
     }
     function requestPaste() {
-        closeContextMenus()
-        pasteRequested()
+        closeContextMenus();
+        pasteRequested();
     }
-    signal cancelPasteRequested()
+    signal cancelPasteRequested
     property bool pasteReadPending: false
     signal pasteAsRequested(string mode)
     property var contextCommands: ({})
     property bool pasteEnabled: true
-    signal copyToRequested()
+    signal copyToRequested
     /// Move the selection to a destination chosen by the user (REQ-OPS-040/041).
-    signal moveToRequested()
+    signal moveToRequested
     // Capture the next entry before the mutation can move the edited row in
     // sort order. Receipts bind URI and identity; row indices are never retained.
     property var renameAdvance: null
     function armRenameAdvance(direction) {
-        renameAdvance = null
-        if (!direction) return true
-        if (!renamingEntry || entryEditOwner !== activeDirectoryModel || !entryEditSourceSnapshot.length) return false
-        const owner = entryEditOwner
-        if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory) return false
-        let snapshot = ""
+        renameAdvance = null;
+        if (!direction)
+            return true;
+        if (!renamingEntry || entryEditOwner !== activeDirectoryModel ||
+                !entryEditSourceSnapshot.length)
+            return false;
+        const owner = entryEditOwner;
+        if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory)
+            return false;
+        let snapshot = "";
         if (treeActive) {
-            if (!readyTreeItem) return false
-            const rows = readyTreeItem.rows
-            const current = rows.findIndex(item => item.sourceSnapshot === entryEditSourceSnapshot)
-            if (current < 0) return false
-            const next = current + direction
+            if (!readyTreeItem)
+                return false;
+            const rows = readyTreeItem.rows;
+            const current = rows.findIndex(item => item.sourceSnapshot === entryEditSourceSnapshot);
+            if (current < 0)
+                return false;
+            const next = current + direction;
             if (next >= 0 && next < rows.length) {
-                snapshot = rows[next].sourceSnapshot || ""
-                if (!snapshot.length) return false
+                snapshot = rows[next].sourceSnapshot || "";
+                if (!snapshot.length)
+                    return false;
             }
         } else {
-            const current = owner.rowForSourceSnapshot(entryEditSourceSnapshot)
-            if (current < 0) return false
-            const next = current + direction
+            const current = owner.rowForSourceSnapshot(entryEditSourceSnapshot);
+            if (current < 0)
+                return false;
+            const next = current + direction;
             if (next >= 0 && next < owner.count) {
-                snapshot = owner.rowSourceSnapshot(next)
-                if (!snapshot.length) return false
+                snapshot = owner.rowSourceSnapshot(next);
+                if (!snapshot.length)
+                    return false;
             }
         }
-        renameAdvance = { owner: owner, snapshot: snapshot, sourceSnapshot: entryEditSourceSnapshot,
-            sourceUri: renameTargetUri, generation: entryEditGeneration, location: owner.location,
-            mode: mode, tree: treeActive, finished: false, phase: "awaitingCommit" }
-        return true
+        renameAdvance = {
+            owner: owner,
+            snapshot: snapshot,
+            sourceSnapshot: entryEditSourceSnapshot,
+            sourceUri: renameTargetUri,
+            generation: entryEditGeneration,
+            location: owner.location,
+            mode: mode,
+            tree: treeActive,
+            finished: false,
+            phase: "awaitingCommit"
+        };
+        return true;
     }
     function remappedRenameReceipt(snapshot, sourceUri, targetUri) {
-        if (!snapshot.length) return snapshot
-        const sources = JSON.parse(snapshot)
+        if (!snapshot.length)
+            return snapshot;
+        const sources = JSON.parse(snapshot);
         for (const source of sources) {
             if (source.uri === sourceUri || source.uri.startsWith(sourceUri + "/"))
-                source.uri = targetUri + source.uri.slice(sourceUri.length)
+                source.uri = targetUri + source.uri.slice(sourceUri.length);
         }
-        return JSON.stringify(sources)
+        return JSON.stringify(sources);
     }
     function remapRenameAdvance(sourceUri, targetUri) {
-        const next = renameAdvance
-        if (!next || next.phase !== "awaitingCommit" || next.sourceUri !== sourceUri
-                || next.owner !== entryEditOwner || next.owner !== activeDirectoryModel
-                || next.generation !== entryEditGeneration || next.location !== next.owner.location
-                || next.mode !== mode || next.tree !== treeActive
-                || (!next.cancelled && (!newFolderEditing || !renamingEntry))) return
+        const next = renameAdvance;
+        if (!next || next.phase !== "awaitingCommit" || next.sourceUri !== sourceUri || next.owner
+                !== entryEditOwner || next.owner !== activeDirectoryModel || next.generation
+                !== entryEditGeneration || next.location !== next.owner.location || next.mode
+                !== mode || next.tree !== treeActive || (!next.cancelled && (!newFolderEditing ||
+                                                                             !renamingEntry)))
+            return;
         // Only the authoritative committed mapping can change frozen receipt URIs.
         // The identity remains the one admitted before the rename.
-        next.sourceSnapshot = remappedRenameReceipt(next.sourceSnapshot, sourceUri, targetUri)
-        if (next.tree) next.snapshot = remappedRenameReceipt(next.snapshot, sourceUri, targetUri)
-        next.phase = "awaitingProjection"
-        renameContinuation.restart()
+        next.sourceSnapshot = remappedRenameReceipt(next.sourceSnapshot, sourceUri, targetUri);
+        if (next.tree)
+            next.snapshot = remappedRenameReceipt(next.snapshot, sourceUri, targetUri);
+        next.phase = "awaitingProjection";
+        renameContinuation.restart();
     }
     // Completion may return focus only while the admitted input still owns it.
     // Capture mkdir here too: it shares the model busy/completion signal below.
     property real entryCompletionInputRevision: -1
     property real externalInputRevision: 0
     onExternalInputRevisionChanged: {
-        outsideRenamePress = null
-        outsideRenameAttempt = null
+        outsideRenamePress = null;
+        outsideRenameAttempt = null;
     }
     property bool paneActive: true
-    onPaneActiveChanged: if (!paneActive) outsideRenameAttempt = null
+    onPaneActiveChanged: if (!paneActive)
+                             outsideRenameAttempt = null
     onExternalModalOpenChanged: if (externalModalOpen) {
-        outsideRenameAttempt = null
-        if (band) cancelBand()
-    }
-    onContextMenuShowingChanged: if (contextMenuShowing) outsideRenameAttempt = null
+                                    outsideRenameAttempt = null;
+                                    if (band)
+                                        cancelBand();
+                                }
+    onContextMenuShowingChanged: if (contextMenuShowing)
+                                     outsideRenameAttempt = null
     property var outsideRenamePress: null
     property var outsideRenameAttempt: null
     function outsideRenameCurrent(intent) {
-        return intent && newFolderEditing && renamingEntry && visible && enabled
-            && !externalModalOpen && !contextMenuShowing && !creationEditor.nativeMenuVisible
-            && entryEditOwner === intent.owner && activeDirectoryModel === intent.owner
-            && intent.location === intent.owner.location && intent.mode === mode && intent.tree === treeActive
-            && intent.generation === entryEditGeneration && intent.uri === renameTargetUri
-            && intent.source === entryEditSourceSnapshot && root.Window.window && root.Window.window.active
+        return intent && newFolderEditing && renamingEntry && visible && enabled &&
+                !externalModalOpen && !contextMenuShowing && !creationEditor.nativeMenuVisible
+                && entryEditOwner === intent.owner && activeDirectoryModel === intent.owner
+                && intent.location === intent.owner.location && intent.mode === mode && intent.tree
+                === treeActive && intent.generation === entryEditGeneration && intent.uri
+                === renameTargetUri && intent.source === entryEditSourceSnapshot
+                && root.Window.window && root.Window.window.active;
     }
     function outsideRenameMayRestore() {
-        const intent = outsideRenameAttempt
-        return paneActive && outsideRenameCurrent(intent)
-            && intent.inputRevision === externalInputRevision && intent.focus === root.Window.window.activeFocusItem
+        const intent = outsideRenameAttempt;
+        return paneActive && outsideRenameCurrent(intent) && intent.inputRevision
+                === externalInputRevision && intent.focus === root.Window.window.activeFocusItem;
     }
     // The top-level passive handler observes the press before its target can
     // synchronously take the field's focus.
     function armOutsideRenamePress(scenePosition, buttons) {
-        outsideRenameAttempt = null
-        outsideRenamePress = null
-        if (buttons !== Qt.LeftButton || !newFolderEditing || !renamingEntry || !creationEditor.nameOwnsFocus
-                || creationEditor.inputMethodComposing || creationEditor.nativeMenuVisible
-                || creationEditor.containsEditingPoint(scenePosition)) return
-        const owner = entryEditOwner
-        if (!owner || owner.creatingDirectory || renameAdvance) return
-        const intent = { owner: owner, location: owner.location, mode: mode, tree: treeActive,
-            generation: entryEditGeneration, uri: renameTargetUri,
-            source: entryEditSourceSnapshot, selection: creationEditor.selectionSnapshot(),
-            inputRevision: externalInputRevision }
-        if (outsideRenameCurrent(intent)) outsideRenamePress = intent
+        outsideRenameAttempt = null;
+        outsideRenamePress = null;
+        if (buttons !== Qt.LeftButton || !newFolderEditing || !renamingEntry ||
+                !creationEditor.nameOwnsFocus || creationEditor.inputMethodComposing
+                || creationEditor.nativeMenuVisible || creationEditor.containsEditingPoint(
+                    scenePosition))
+            return;
+        const owner = entryEditOwner;
+        if (!owner || owner.creatingDirectory || renameAdvance)
+            return;
+        const intent = {
+            owner: owner,
+            location: owner.location,
+            mode: mode,
+            tree: treeActive,
+            generation: entryEditGeneration,
+            uri: renameTargetUri,
+            source: entryEditSourceSnapshot,
+            selection: creationEditor.selectionSnapshot(),
+            inputRevision: externalInputRevision
+        };
+        if (outsideRenameCurrent(intent))
+            outsideRenamePress = intent;
     }
     // A transparent surface above ordinary controls receives a passive grab
     // before those controls accept the press. Popup overlays remain above it.
@@ -494,66 +647,73 @@ FocusScope {
         anchors.fill: parent
         z: root.Overlay.overlay ? root.Overlay.overlay.z - 1 : 1
         visible: root.newFolderEditing && root.renamingEntry && root.visible && root.enabled
-        enabled: visible && !creationEditor.nativeMenuVisible
-            && !root.contextMenuShowing && !root.externalModalOpen
+        enabled: visible && !creationEditor.nativeMenuVisible && !root.contextMenuShowing &&
+                 !root.externalModalOpen
         containmentMask: QtObject {
             function contains(point: point): bool {
-                return !creationEditor.containsEditingPoint(
-                    outsideInputLayer.mapToItem(null, point.x, point.y))
+                return !creationEditor.containsEditingPoint(outsideInputLayer.mapToItem(null,
+                                                                                        point.x, point.y));
             }
         }
         PassiveTapObserver {
             objectName: "renameOutsideTapHandler"
             acceptedButtons: Qt.LeftButton
             gesturePolicy: TapHandler.DragThreshold
-            onPressedChanged: if (pressed) root.armOutsideRenamePress(point.scenePosition, point.pressedButtons)
+            onPressedChanged: if (pressed)
+                                  root.armOutsideRenamePress(point.scenePosition,
+                                                             point.pressedButtons)
             onCanceled: root.outsideRenamePress = null
             onTapped: (eventPoint, button) => {
-                const intent = root.outsideRenamePress
-                root.outsideRenamePress = null
+                const intent = root.outsideRenamePress;
+                root.outsideRenamePress = null;
                 if (button !== Qt.LeftButton || !root.outsideRenameCurrent(intent)
-                        || intent.inputRevision !== root.externalInputRevision || creationEditor.inputMethodComposing
-                        || intent.selection.text !== creationEditor.text
-                        || creationEditor.containsEditingPoint(point.scenePosition)) return
-                intent.focus = root.Window.window.activeFocusItem
-                root.outsideRenameAttempt = intent
-                creationEditor.submit(0, intent.selection)
+                        || intent.inputRevision !== root.externalInputRevision
+                        || creationEditor.inputMethodComposing || intent.selection.text
+                        !== creationEditor.text || creationEditor.containsEditingPoint(
+                            point.scenePosition))
+                    return;
+                intent.focus = root.Window.window.activeFocusItem;
+                root.outsideRenameAttempt = intent;
+                creationEditor.submit(0, intent.selection);
             }
         }
     }
     Connections {
         target: root.Window.window
         function onActiveFocusItemChanged() {
-            const intent = root.outsideRenameAttempt
+            const intent = root.outsideRenameAttempt;
             if (intent && intent.focus !== root.Window.window.activeFocusItem)
-                root.outsideRenameAttempt = null
+                root.outsideRenameAttempt = null;
         }
         function onActiveChanged() {
-            root.outsideRenameAttempt = null
-            root.outsideRenamePress = null
+            root.outsideRenameAttempt = null;
+            root.outsideRenamePress = null;
         }
     }
     function finishEntryEdit(noop = false) {
-        const next = renameAdvance
+        const next = renameAdvance;
         if (!next) {
-            let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
-            while (focusOwner && focusOwner !== creationEditor) focusOwner = focusOwner.parent
-            const editorOwnsFocus = focusOwner === creationEditor
-            const mayFocusContent = editorOwnsFocus && paneActive && visible && enabled
-                && !externalModalOpen && !contextMenuShowing && !creationEditor.nativeMenuVisible
-                && root.Window.window && root.Window.window.active
-                && entryCompletionInputRevision === externalInputRevision
-            outsideRenameAttempt = null
-            newFolderEditing = false
-            renamingEntry = false
-            if (mayFocusContent) focusContent()
-            return
+            let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null;
+            while (focusOwner && focusOwner !== creationEditor)
+                focusOwner = focusOwner.parent;
+            const editorOwnsFocus = focusOwner === creationEditor;
+            const mayFocusContent = editorOwnsFocus && paneActive && visible && enabled &&
+                  !externalModalOpen && !contextMenuShowing && !creationEditor.nativeMenuVisible
+                  && root.Window.window && root.Window.window.active
+                  && entryCompletionInputRevision === externalInputRevision;
+            outsideRenameAttempt = null;
+            newFolderEditing = false;
+            renamingEntry = false;
+            if (mayFocusContent)
+                focusContent();
+            return;
         }
-        next.finished = true
-        if (noop) next.phase = "awaitingProjection"
+        next.finished = true;
+        if (noop)
+            next.phase = "awaitingProjection";
         // The native success callback still has to reset its rename target and
         // start publication. Never admit a new rename reentrantly inside it.
-        renameContinuation.restart()
+        renameContinuation.restart();
     }
     Timer {
         id: renameContinuation
@@ -561,227 +721,314 @@ FocusScope {
         onTriggered: root.continueRename()
     }
     function continueRename() {
-        const next = renameAdvance
-        if (!next || !next.finished || next.phase !== "awaitingProjection") return
-        if ((!newFolderEditing && !next.cancelled) || entryEditOwner !== next.owner || activeDirectoryModel !== next.owner
-                || next.location !== next.owner.location || next.mode !== mode || next.tree !== treeActive
-                || next.generation !== entryEditGeneration) {
-            renameAdvance = null
-            newFolderEditing = false
-            renamingEntry = false
-            entryEditOwner = null
-            return
+        const next = renameAdvance;
+        if (!next || !next.finished || next.phase !== "awaitingProjection")
+            return;
+        if ((!newFolderEditing && !next.cancelled) || entryEditOwner !== next.owner
+                || activeDirectoryModel !== next.owner || next.location !== next.owner.location
+                || next.mode !== mode || next.tree !== treeActive || next.generation
+                !== entryEditGeneration) {
+            renameAdvance = null;
+            newFolderEditing = false;
+            renamingEntry = false;
+            entryEditOwner = null;
+            return;
         }
-        const owner = next.owner
-        if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory) return
-        let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null
-        while (focusOwner && focusOwner !== creationEditor) focusOwner = focusOwner.parent
-        const editorOwnsFocus = focusOwner === creationEditor
-        if (next.cancelled || !next.snapshot.length || !editorOwnsFocus || externalModalOpen || contextMenuVisible || !visible || !enabled) {
+        const owner = next.owner;
+        if (owner.busy || owner.refreshing || owner.sorting || owner.creatingDirectory)
+            return;
+        let focusOwner = root.Window.window ? root.Window.window.activeFocusItem : null;
+        while (focusOwner && focusOwner !== creationEditor)
+            focusOwner = focusOwner.parent;
+        const editorOwnsFocus = focusOwner === creationEditor;
+        if (next.cancelled || !next.snapshot.length || !editorOwnsFocus || externalModalOpen
+                || contextMenuVisible || !visible || !enabled) {
             // A click in another field cancels next-rename, but not the committed
             // entry's cursor. Do not select, move focus, or infer a new identity.
             if (visible && enabled && !externalModalOpen && !contextMenuVisible
                     && selectionSourcesJson() === next.sourceSnapshot) {
                 if (next.tree && readyTreeItem) {
-                    const committed = readyTreeItem.rows.findIndex(item => item.sourceSnapshot === next.sourceSnapshot)
-                    if (committed < 0 && readyTreeItem.rows.some(item => item.loading)) return
+                    const committed = readyTreeItem.rows.findIndex(item => item.sourceSnapshot
+                                                                           === next.sourceSnapshot);
+                    if (committed < 0 && readyTreeItem.rows.some(item => item.loading))
+                        return;
                     if (committed >= 0) {
-                        readyTreeItem.currentUri = readyTreeItem.rows[committed].uri
-                        readyTreeItem.currentIndex = committed
-                        readyTreeItem.positionViewAtIndex(committed, ListView.Contain)
+                        readyTreeItem.currentUri = readyTreeItem.rows[committed].uri;
+                        readyTreeItem.currentIndex = committed;
+                        readyTreeItem.positionViewAtIndex(committed, ListView.Contain);
                     }
                 } else if (!next.tree) {
-                    const committed = owner.rowForSourceSnapshot(next.sourceSnapshot)
-                    if (committed === -1) return
+                    const committed = owner.rowForSourceSnapshot(next.sourceSnapshot);
+                    if (committed === -1)
+                        return;
                     if (committed >= 0) {
-                        currentIndex = committed
-                        if ((columnsActive || galleryActive) && loader.item) loader.item.completeEntryEdit(owner, committed)
-                        else if (loader.item) loader.item.positionViewAtIndex(committed, ListView.Contain)
+                        currentIndex = committed;
+                        if ((columnsActive || galleryActive) && loader.item)
+                            loader.item.completeEntryEdit(owner, committed);
+                        else if (loader.item)
+                            loader.item.positionViewAtIndex(committed, ListView.Contain);
                     }
                 }
             }
-            renameAdvance = null
-            newFolderEditing = false
-            renamingEntry = false
-            entryEditOwner = null
-            if (editorOwnsFocus && !externalModalOpen && !contextMenuVisible) focusContent()
-            return
+            renameAdvance = null;
+            newFolderEditing = false;
+            renamingEntry = false;
+            entryEditOwner = null;
+            if (editorOwnsFocus && !externalModalOpen && !contextMenuVisible)
+                focusContent();
+            return;
         }
-        let row = -2
+        let row = -2;
         if (next.tree) {
-            if (!readyTreeItem) return
-            row = readyTreeItem.rows.findIndex(item => item.sourceSnapshot === next.snapshot)
-            if (row < 0 && readyTreeItem.rows.some(item => item.loading)) return
-        } else row = owner.rowForSourceSnapshot(next.snapshot)
-        if (row === -1 && !next.tree) return
-        renameAdvance = null
-        if (row < 0) { cancelNewFolder(); return }
+            if (!readyTreeItem)
+                return;
+            row = readyTreeItem.rows.findIndex(item => item.sourceSnapshot === next.snapshot);
+            if (row < 0 && readyTreeItem.rows.some(item => item.loading))
+                return;
+        } else
+            row = owner.rowForSourceSnapshot(next.snapshot);
+        if (row === -1 && !next.tree)
+            return;
+        renameAdvance = null;
+        if (row < 0) {
+            cancelNewFolder();
+            return;
+        }
         if (next.tree) {
-            if (owner.treeSelectSources(next.snapshot) !== 1) { cancelNewFolder(); return }
-            readyTreeItem.currentUri = readyTreeItem.rows[row].uri
-            readyTreeItem.currentIndex = row
-            readyTreeItem.positionViewAtIndex(row, ListView.Contain)
+            if (owner.treeSelectSources(next.snapshot) !== 1) {
+                cancelNewFolder();
+                return;
+            }
+            readyTreeItem.currentUri = readyTreeItem.rows[row].uri;
+            readyTreeItem.currentIndex = row;
+            readyTreeItem.positionViewAtIndex(row, ListView.Contain);
         } else {
-            owner.selectRow(row, 0)
-            currentIndex = row
-            if ((columnsActive || galleryActive) && loader.item) loader.item.completeEntryEdit(owner, row)
-            else if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+            owner.selectRow(row, 0);
+            currentIndex = row;
+            if ((columnsActive || galleryActive) && loader.item)
+                loader.item.completeEntryEdit(owner, row);
+            else if (loader.item)
+                loader.item.positionViewAtIndex(row, ListView.Contain);
         }
-        newFolderEditing = false
-        renamingEntry = false
-        beginRename()
+        newFolderEditing = false;
+        renamingEntry = false;
+        beginRename();
     }
-    signal batchUndoRequested()
+    signal batchUndoRequested
     signal batchRenameRequested(string sources, var owner)
     function batchRenameSourcesJson() {
-        const owner = activeDirectoryModel
-        if (!owner) return "[]"
+        const owner = activeDirectoryModel;
+        if (!owner)
+            return "[]";
         if (treeActive) {
-            if (!readyTreeItem) return "[]"
-            const selected = JSON.parse(treeSelectedSourcesJson())
-            const byUri = new Map(selected.map(source => [source.uri, source]))
-            return JSON.stringify(readyTreeItem.rows.filter(row => byUri.has(row.uri)).map(row => byUri.get(row.uri)))
+            if (!readyTreeItem)
+                return "[]";
+            const selected = JSON.parse(treeSelectedSourcesJson());
+            const byUri = new Map(selected.map(source => [source.uri, source]));
+            return JSON.stringify(readyTreeItem.rows.filter(row => byUri.has(row.uri)).map(row
+                                                                                           => byUri.get(
+                                                                                                  row.uri)));
         }
-        const rows = []
+        const rows = [];
         for (let row = 0; row < owner.count; ++row)
-            if (owner.isRowSelected(row)) rows.push(row)
-        return owner.sourcesSnapshotForRows(JSON.stringify(rows))
+            if (owner.isRowSelected(row))
+                rows.push(row);
+        return owner.sourcesSnapshotForRows(JSON.stringify(rows));
     }
     function beginRename() {
-        const owner = activeDirectoryModel
+        const owner = activeDirectoryModel;
         if (selectionCount > 1) {
-            if (!owner || owner.busy || owner.trashing || owner.creatingDirectory || externalModalOpen || newFolderEditing || renamingEntry) return
-            const location = owner.location
-            const sources = batchRenameSourcesJson()
-            if (JSON.parse(sources).length !== selectionCount) return
-            closeContextMenus()
-            if (owner !== activeDirectoryModel || location !== owner.location || externalModalOpen) return
-            clearTypeAhead()
-            batchRenameRequested(sources, owner)
-            return
+            if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
+                    || externalModalOpen || newFolderEditing || renamingEntry)
+                return;
+            const location = owner.location;
+            const sources = batchRenameSourcesJson();
+            if (JSON.parse(sources).length !== selectionCount)
+                return;
+            closeContextMenus();
+            if (owner !== activeDirectoryModel || location !== owner.location || externalModalOpen)
+                return;
+            clearTypeAhead();
+            batchRenameRequested(sources, owner);
+            return;
         }
-        if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
-            || externalModalOpen || newFolderEditing || renamingEntry || selectionCount !== 1) return
+        if (!owner || owner.busy || owner.trashing || owner.creatingDirectory || externalModalOpen
+                || newFolderEditing || renamingEntry || selectionCount !== 1)
+            return;
         // Freeze the visible selection before closing a focus-taking menu.
-        const tree = treeActive
-        const viewMode = mode
-        const location = owner.location
-        const sources = selectionSourcesJson()
-        const selected = JSON.parse(sources)
-        if (selected.length !== 1 || !selected[0].uri) return
-        cancelRepresentationCursor()
-        owner.clearCreationError()
-        if (!(tree ? owner.prepareTreeRename(sources) : owner.prepareRename())) return
-        clearTypeAhead()
-        closeContextMenus()
+        const tree = treeActive;
+        const viewMode = mode;
+        const location = owner.location;
+        const sources = selectionSourcesJson();
+        const selected = JSON.parse(sources);
+        if (selected.length !== 1 || !selected[0].uri)
+            return;
+        cancelRepresentationCursor();
+        owner.clearCreationError();
+        if (!(tree ? owner.prepareTreeRename(sources) : owner.prepareRename()))
+            return;
+        clearTypeAhead();
+        closeContextMenus();
         // Closing a popup can synchronously change the active pane/model.
-        if (owner !== activeDirectoryModel || tree !== treeActive || viewMode !== mode
-                || location !== owner.location || externalModalOpen) return
-        const generation = ++entryEditGeneration
-        renameAdvance = null
-        entryEditOwner = owner
-        renameTargetUri = selected[0].uri
-        entryEditSourceSnapshot = sources
-        newFileMode = false
-        renamingEntry = true
-        newFolderEditing = true
+        if (owner !== activeDirectoryModel || tree !== treeActive || viewMode !== mode || location
+                !== owner.location || externalModalOpen)
+            return;
+        const generation = ++entryEditGeneration;
+        renameAdvance = null;
+        entryEditOwner = owner;
+        renameTargetUri = selected[0].uri;
+        entryEditSourceSnapshot = sources;
+        newFileMode = false;
+        renamingEntry = true;
+        newFolderEditing = true;
         creationEditor.renameSelectBasenameOnly = typeof hicsPreferences === "undefined"
-            || hicsPreferences.renameSelectBasenameOnly
-        creationEditor.text = owner.renameName
+                || hicsPreferences.renameSelectBasenameOnly;
+        creationEditor.text = owner.renameName;
         // Native menus hand focus back before their exit transition. Finish the
         // synchronous admission before the next key can reach the old endpoint.
         if (generation === entryEditGeneration && newFolderEditing && renamingEntry
-                && entryEditOwner === owner && owner === activeDirectoryModel
-                && viewMode === mode && tree === treeActive && location === owner.location
-                && renameTargetUri === selected[0].uri && visible && enabled
-                && !externalModalOpen && !contextMenuVisible && root.Window.window)
-            creationEditor.focusName()
+                && entryEditOwner === owner && owner === activeDirectoryModel && viewMode === mode
+                && tree === treeActive && location === owner.location && renameTargetUri
+                === selected[0].uri && visible && enabled && !externalModalOpen &&
+                !contextMenuVisible && root.Window.window)
+            creationEditor.focusName();
     }
     signal searchEverywhere(string query)
     property var pendingSearchHit: null
     function revealSearchHit(hit) {
-        if (treeActive || columnsActive) setMode("list")
-        if (!navigateTo(hit.parentUri)) return
-        pendingSearchHit = {owner: activeDirectoryModel, hit: hit}
-        Qt.callLater(finishSearchHit)
+        if (treeActive || columnsActive)
+            setMode("list");
+        if (!navigateTo(hit.parentUri))
+            return;
+        pendingSearchHit = {
+            owner: activeDirectoryModel,
+            hit: hit
+        };
+        Qt.callLater(finishSearchHit);
     }
     function finishSearchHit() {
-        const pending = pendingSearchHit
-        if (!pending || switching) return
-        const owner = activeDirectoryModel
-        if (owner !== pending.owner || owner.canonicalLocation(owner.location) !== pending.hit.parentUri) {
-            pendingSearchHit = null
-            return
+        const pending = pendingSearchHit;
+        if (!pending || switching)
+            return;
+        const owner = activeDirectoryModel;
+        if (owner !== pending.owner || owner.canonicalLocation(owner.location)
+                !== pending.hit.parentUri) {
+            pendingSearchHit = null;
+            return;
         }
-        const row = owner.rowForSourceSnapshot(JSON.stringify([{uri: pending.hit.uri, identity: pending.hit.identity}]))
-        if (row === -1) return
-        pendingSearchHit = null
-        if (row >= 0) { currentIndex = row; moveCursor(row, Qt.NoModifier) }
+        const row = owner.rowForSourceSnapshot(JSON.stringify([
+                                                                  {
+                                                                      uri: pending.hit.uri,
+                                                                      identity: pending.hit.identity
+                                                                  }
+                                                              ]));
+        if (row === -1)
+            return;
+        pendingSearchHit = null;
+        if (row >= 0) {
+            currentIndex = row;
+            moveCursor(row, Qt.NoModifier);
+        }
     }
     Connections {
         target: root.activeDirectoryModel
-        function onBusyChanged() { if (root.pendingSearchHit) Qt.callLater(root.finishSearchHit) }
-        function onRefreshingChanged() { if (root.pendingSearchHit) Qt.callLater(root.finishSearchHit) }
-        function onSortingChanged() { if (root.pendingSearchHit) Qt.callLater(root.finishSearchHit) }
-    }
-    Connections { target: root; function onSwitchingChanged() { if (!root.switching && root.pendingSearchHit) Qt.callLater(root.finishSearchHit) } }
-    function handleEmptyAction(owner, action) {
-        if (!owner || owner !== activeDirectoryModel || owner.busy || owner.count || externalModalOpen || newFolderEditing) return
-        root.activated()
-        root.forceActiveFocus()
-        if (action === "search") root.searchEverywhere(JSON.parse(owner.filterStateJson()).text)
-        else if (action === "up") navigateUp()
-        else if (action === "properties") {
-            const uri = owner.canonicalLocation(owner.location)
-            if (uri.length) root.treePropertiesRequested(uri, owner.location)
+        function onBusyChanged() {
+            if (root.pendingSearchHit)
+                Qt.callLater(root.finishSearchHit);
         }
-        else if (action === "retry") owner.refresh()
-        else if (action === "clear") owner.clearFilter()
-        else if (action === "hidden") root.currentIndex = owner.toggleHidden(root.currentIndex)
-        else if (action === "paste" && pasteEnabled) requestPaste()
-        else if (action === "create") beginNewFolder()
+        function onRefreshingChanged() {
+            if (root.pendingSearchHit)
+                Qt.callLater(root.finishSearchHit);
+        }
+        function onSortingChanged() {
+            if (root.pendingSearchHit)
+                Qt.callLater(root.finishSearchHit);
+        }
     }
-    function beginNewFolder() { beginCreation(false) }
-    function beginNewFile() { beginCreation(true) }
+    Connections {
+        target: root
+        function onSwitchingChanged() {
+            if (!root.switching && root.pendingSearchHit)
+                Qt.callLater(root.finishSearchHit);
+        }
+    }
+    function handleEmptyAction(owner, action) {
+        if (!owner || owner !== activeDirectoryModel || owner.busy || owner.count
+                || externalModalOpen || newFolderEditing)
+            return;
+        root.activated();
+        root.forceActiveFocus();
+        if (action === "search")
+            root.searchEverywhere(JSON.parse(owner.filterStateJson()).text);
+        else if (action === "up")
+            navigateUp();
+        else if (action === "properties") {
+            const uri = owner.canonicalLocation(owner.location);
+            if (uri.length)
+                root.treePropertiesRequested(uri, owner.location);
+        } else if (action === "retry")
+            owner.refresh();
+        else if (action === "clear")
+            owner.clearFilter();
+        else if (action === "hidden")
+            root.currentIndex = owner.toggleHidden(root.currentIndex);
+        else if (action === "paste" && pasteEnabled)
+            requestPaste();
+        else if (action === "create")
+            beginNewFolder();
+    }
+    function beginNewFolder() {
+        beginCreation(false);
+    }
+    function beginNewFile() {
+        beginCreation(true);
+    }
     function beginCreation(file) {
-        const owner = activeDirectoryModel
-        const viewMode = mode
-        const tree = treeActive
-        const location = owner ? owner.location : ""
-        cancelRepresentationCursor()
-        if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing || externalModalOpen) return
-        clearTypeAhead()
-        owner.clearCreationError()
-        closeContextMenus()
-        if (owner !== activeDirectoryModel || viewMode !== mode || tree !== treeActive
-                || location !== owner.location || externalModalOpen) return
-        const generation = ++entryEditGeneration
-        renameAdvance = null
-        entryEditOwner = owner
-        renamingEntry = false
-        newFileMode = file
-        newFolderEditing = true
-        creationEditor.text = file ? qsTr("New file.txt") : qsTr("New folder")
+        const owner = activeDirectoryModel;
+        const viewMode = mode;
+        const tree = treeActive;
+        const location = owner ? owner.location : "";
+        cancelRepresentationCursor();
+        if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing
+                || externalModalOpen)
+            return;
+        clearTypeAhead();
+        owner.clearCreationError();
+        closeContextMenus();
+        if (owner !== activeDirectoryModel || viewMode !== mode || tree !== treeActive || location
+                !== owner.location || externalModalOpen)
+            return;
+        const generation = ++entryEditGeneration;
+        renameAdvance = null;
+        entryEditOwner = owner;
+        renamingEntry = false;
+        newFileMode = file;
+        newFolderEditing = true;
+        creationEditor.text = file ? qsTr("New file.txt") : qsTr("New folder");
         if (generation === entryEditGeneration && newFolderEditing && !renamingEntry
-                && entryEditOwner === owner && owner === activeDirectoryModel
-                && viewMode === mode && tree === treeActive && location === owner.location
-                && visible && enabled && !externalModalOpen && !contextMenuVisible && root.Window.window)
-            creationEditor.focusName()
+                && entryEditOwner === owner && owner === activeDirectoryModel && viewMode === mode
+                && tree === treeActive && location === owner.location && visible && enabled &&
+                !externalModalOpen && !contextMenuVisible && root.Window.window)
+            creationEditor.focusName();
     }
     function cancelNewFolder() {
-        if (entryEditOwner && entryEditOwner.creatingDirectory) return
-        const next = renameAdvance
-        if (next) next.cancelled = true
-        newFolderEditing = false
-        renamingEntry = false
-        if (entryEditOwner) entryEditOwner.clearCreationError()
+        if (entryEditOwner && entryEditOwner.creatingDirectory)
+            return;
+        const next = renameAdvance;
+        if (next)
+            next.cancelled = true;
+        newFolderEditing = false;
+        renamingEntry = false;
+        if (entryEditOwner)
+            entryEditOwner.clearCreationError();
         if (next) {
             // Escape cancels the next editor, not an already committed mutation.
             // Keep its original receipt and result listener through publication.
-            next.generation = entryEditGeneration
-            renameContinuation.restart()
-        } else entryEditOwner = null
-        root.focusContent()
+            next.generation = entryEditGeneration;
+            renameContinuation.restart();
+        } else
+            entryEditOwner = null;
+        root.focusContent();
     }
     // Keep the draft outside the recyclable content. Moving the viewport here
     // would change the very clipping decision which attaches the editor again.
@@ -809,26 +1056,33 @@ FocusScope {
         targetUri: root.renameTargetUri
         inputRevision: root.externalInputRevision
         readonly property rect targetRect: root.renameTargetRect
-        readonly property bool anchored: renameMode && targetRect.width > 0
-            && (!root.galleryActive || root.renameActionRect.width > 0)
-        x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : renameMode ? Theme.small : 0
+        readonly property bool anchored: renameMode && targetRect.width > 0 && (!root.galleryActive
+                                                                                || root.renameActionRect.width
+                                                                                > 0)
+        x: anchored ? Math.max(0, Math.min(root.width - width, targetRect.x)) : renameMode
+                      ? Theme.small : 0
         // Keep the input frame inside the viewport; the taller action row may
         // use the existing gap above the pane without displacing the name.
-        y: anchored ? Math.max(-fieldTop, Math.min(root.height - fieldBottom,
-            targetRect.y + targetRect.height / 2 - fieldCenter.y))
-            : renameMode ? loader.y + Theme.small : 0
-        width: anchored ? Math.min(root.width, targetRect.width, preferredRenameWidth)
-            : renameMode ? Math.min(Math.max(0, root.width - Theme.small * 2), preferredRenameWidth) : root.width
+        y: anchored ? Math.max(-fieldTop, Math.min(root.height - fieldBottom, targetRect.y
+                                                   + targetRect.height / 2 - fieldCenter.y)) :
+                      renameMode ? loader.y + Theme.small : 0
+        width: anchored ? Math.min(root.width, targetRect.width, preferredRenameWidth) : renameMode
+                          ? Math.min(Math.max(0, root.width - Theme.small * 2),
+                                     preferredRenameWidth) : root.width
         anchoredPlacement: anchored
         viewportHeight: root.height
         viewportWidth: root.width
-        sourceEntryRect: root.galleryActive && !anchored ? Qt.rect(0, 0, 0, 0) : root.renameTargetEntryRect
+        sourceEntryRect: root.galleryActive && !anchored ? Qt.rect(0, 0, 0, 0) :
+                                                           root.renameTargetEntryRect
         // A clipped ribbon never exports actions into window chrome. Keep the
         // same editor/draft in a measured, explicit pane surface until it fits.
-        reservedActionRect: !root.galleryActive || !renameMode ? Qt.rect(0, 0, 0, 0)
-            : anchored ? root.renameActionRect
-                : Qt.rect(Theme.small, y + fieldBottom + Theme.small,
-                    Math.max(0, root.width - Theme.small * 2), actionBlockHeight)
+        reservedActionRect: !root.galleryActive || !renameMode ? Qt.rect(0, 0, 0, 0) : anchored
+                                                                 ? root.renameActionRect : Qt.rect(
+                                                                       Theme.small, y + fieldBottom
+                                                                       + Theme.small, Math.max(0,
+                                                                                               root.width
+                                                                                               - Theme.small
+                                                                                               * 2), actionBlockHeight)
         viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
@@ -840,16 +1094,21 @@ FocusScope {
         onSynchronousRenameRejected: root.renameAdvance = null
         outsideFocusAdmission: () => root.outsideRenameMayRestore()
         renameSubmissionAdmission: (direction, outside) => {
-            if (!root.armRenameAdvance(direction)) return false
-            root.entryCompletionInputRevision = root.externalInputRevision
-            return true
+            if (!root.armRenameAdvance(direction))
+                return false;
+            root.entryCompletionInputRevision = root.externalInputRevision;
+            return true;
         }
     }
     /// Remembered column widths for this folder (REQ-VIEW-031): [name, size, modified,
     /// type]. A zero means "use the default". The header writes it and the rows read it.
     property var columnWidths: [0, 0, 0, 0]
     // The header and every delegate must resolve a missing column override identically.
-    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (propertyWidth ? Math.max(156, Math.min(512, width - fixedColumnsWidth)) : 512)
+    readonly property int nameColumnWidth: columnWidths[0] > 0 ? columnWidths[0] : (propertyWidth
+                                                                                    ? Math.max(156,
+                                                                                               Math.min(512,
+                                                                                                        width - fixedColumnsWidth)) :
+                                                                                      512)
     readonly property int sizeColumnWidth: columnWidths[1] > 0 ? columnWidths[1] : 90
     readonly property int modifiedColumnWidth: columnWidths[2] > 0 ? columnWidths[2] : 140
     readonly property int typeColumnWidth: columnWidths[3] > 0 ? columnWidths[3] : 150
@@ -861,20 +1120,21 @@ FocusScope {
     onReloadTickChanged: reloadColumnWidths()
     /// Re-read the folder's widths; called on navigation and after the model restores them.
     function reloadColumnWidths() {
-        let parsed = [0, 0, 0, 0]
+        let parsed = [0, 0, 0, 0];
         try {
-            const raw = activeDirectoryModel ? activeDirectoryModel.columnWidthsJson() : ""
-            const value = JSON.parse(raw)
+            const raw = activeDirectoryModel ? activeDirectoryModel.columnWidthsJson() : "";
+            const value = JSON.parse(raw);
             // A stored value is only useful if it is an array of four numbers; anything
             // else (empty string, older format) falls back to the defaults.
             if (Array.isArray(value) && value.length >= 4)
-                parsed = [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0, Number(value[3]) || 0]
+                parsed = [Number(value[0]) || 0, Number(value[1]) || 0, Number(value[2]) || 0, Number(
+                              value[3]) || 0];
         } catch (error) {
-            parsed = [0, 0, 0, 0]
+            parsed = [0, 0, 0, 0];
         }
-        columnWidths = parsed
-        propertyId = activeDirectoryModel ? activeDirectoryModel.propertyColumn() : ""
-        detailMask = activeDirectoryModel ? activeDirectoryModel.detailColumns() : 0
+        columnWidths = parsed;
+        propertyId = activeDirectoryModel ? activeDirectoryModel.propertyColumn() : "";
+        detailMask = activeDirectoryModel ? activeDirectoryModel.detailColumns() : 0;
     }
     /// The active view mode (REQ-VIEW-040, spec §14: Ctrl+1 icons, Ctrl+2 details,
     /// Ctrl+4 tree). A single mode value rather than a flag per view: with a flag per view
@@ -888,25 +1148,31 @@ FocusScope {
     function setMode(value) {
         // A Columns projection owns the edit model: keep it alive until the draft
         // is committed or discarded, even for callers outside the toolbar.
-        if (newFolderEditing) return
-        if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value)) return
-        cancelBand()
-        const previousLocation = activeLocation
-        const lead = directoryModel.selectionLeadUri
-        const visualCursor = readyTreeItem ? readyTreeItem.currentUri
-            : readyColumnsItem ? readyColumnsItem.currentUri : activeDirectoryModel.rowUri(currentIndex)
-        representationCursorUri = lead.length && !projectionContainsUri(lead) ? lead : visualCursor || lead
-        representationLeadAtStage = lead
-        beginViewCrossfade()
-        clearTypeAhead()
+        if (newFolderEditing)
+            return;
+        if (mode === value || !["list", "icons", "tree", "columns", "gallery"].includes(value))
+            return;
+        cancelBand();
+        const previousLocation = activeLocation;
+        const lead = directoryModel.selectionLeadUri;
+        const visualCursor = readyTreeItem ? readyTreeItem.currentUri : readyColumnsItem
+                                             ? readyColumnsItem.currentUri :
+                                               activeDirectoryModel.rowUri(currentIndex);
+        representationCursorUri = lead.length && !projectionContainsUri(lead) ? lead : visualCursor
+                                                                                || lead;
+        representationLeadAtStage = lead;
+        beginViewCrossfade();
+        clearTypeAhead();
         if (columnsActive && value !== "columns") {
-            if (!directoryModel.copyFilterFrom(activeDirectoryModel) || !directoryModel.loadProjection(previousLocation)) return
+            if (!directoryModel.copyFilterFrom(activeDirectoryModel) ||
+                    !directoryModel.loadProjection(previousLocation))
+                return;
         }
-        mode = value
+        mode = value;
     }
     /// Kept for the existing call sites and probes.
     function setIcons(value) {
-        setMode(value ? "icons" : "list")
+        setMode(value ? "icons" : "list");
     }
     /// Whether the icon grid is showing; kept for the existing call sites.
     readonly property bool icons: mode === "icons"
@@ -918,47 +1184,56 @@ FocusScope {
     // of the delegates, so this element can stay a plain Item.
     readonly property bool accessibilityTable: accessibilityContainerRole === "table"
     readonly property string accessibilityContainerRole: {
-        if (mode === "list") return "table"
-        if (mode === "tree") return "list"
-        return "list"
+        if (mode === "list")
+            return "table";
+        if (mode === "tree")
+            return "list";
+        return "list";
     }
     /// Name of the view for assistive technology: the folder being shown (spec 21 §3.2
     /// «Содержимое папки <имя>»). The folder name comes from the model, translated here.
     readonly property string accessibilityFolderName: activeLocation && directoryModel
-        ? directoryModel.folderLabel(activeLocation) : ""
-    readonly property string accessibilityName: accessibilityFolderName.length
-        //: %1 is a folder or file location. Preserve its spelling.
-        ? qsTr("Contents of folder %1").arg(Format.displayName(accessibilityFolderName))
-        : qsTr("Folder contents")
+                                                      ? directoryModel.folderLabel(activeLocation) :
+                                                        ""
+    readonly property string accessibilityName: accessibilityFolderName.length ?
+                                                    //: %1 is a folder or file location. Preserve its spelling.
+                                                    qsTr("Contents of folder %1").arg(
+                                                        Format.displayName(
+                                                            accessibilityFolderName)) : qsTr(
+                                                        "Folder contents")
     /// Description for assistive technology (spec 21 §3.2 and REQ-A11Y-018): how many
     /// entries are visible and by which field the view is sorted, so the state of the
     /// view is announced once with the folder instead of on every move.
     readonly property string accessibilityDescription: {
-        const count = entryCount
+        const count = entryCount;
         const sortField = activeDirectoryModel && activeDirectoryModel.sortField !== undefined
-            ? activeDirectoryModel.sortField : 0
-        const field = sortField === 3 ? qsTr("on disk") : sortField === 1 ? qsTr("size") : sortField === 2 ? qsTr("modified") : qsTr("name")
+              ? activeDirectoryModel.sortField : 0;
+        const field = sortField === 3 ? qsTr("on disk") : sortField === 1 ? qsTr("size") :
+                                                                            sortField === 2 ? qsTr(
+                                                                                                  "modified") :
+                                                                                              qsTr("name");
         //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-        const entries = qsTr("%n entries", "", count)
+        const entries = qsTr("%n entries", "", count);
         //: %1 describes the folder contents and %2 the current sort order.
-        return qsTr("%1, sorted by %2").arg(entries).arg(field)
+        return qsTr("%1, sorted by %2").arg(entries).arg(field);
     }
-    readonly property string zoomFolder: activeLocation.length
-        ? directoryModel.canonicalLocation(activeLocation) : ""
+    readonly property string zoomFolder: activeLocation.length ? directoryModel.canonicalLocation(
+                                                                     activeLocation) : ""
     property int zoomLevel: Theme.defaultZoom
     function restoreZoom(pixels) {
-        const index = Theme.iconSizes.indexOf(pixels)
-        zoomLevel = index < 0 ? Theme.defaultZoom : index
+        const index = Theme.iconSizes.indexOf(pixels);
+        zoomLevel = index < 0 ? Theme.defaultZoom : index;
     }
     onZoomFolderChanged: {
-        ++zoomGeneration
-        wheelRemainder = 0
-        zoomNotice.stop()
+        ++zoomGeneration;
+        wheelRemainder = 0;
+        zoomNotice.stop();
         restoreZoom(zoomFolder.length && typeof hicsPreferences !== "undefined"
-            ? hicsPreferences.folderZoom(zoomFolder) : 0)
+                    ? hicsPreferences.folderZoom(zoomFolder) : 0);
     }
     readonly property int iconSize: Theme.iconSizes[zoomLevel]
-    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(Theme.rowHeights[zoomLevel] * Theme.uiScale))
+    readonly property int rowHeight: Math.max(Theme.touchRowMinimum, Math.round(
+                                                  Theme.rowHeights[zoomLevel] * Theme.uiScale))
     /// Width of a row's type icon. The header leaves the same space empty in its Name
     /// column, so a name starts at the same x in the header and in every row
     /// (REQ-VIEW-031). It is measured on the row's own symbol font, not assumed.
@@ -972,66 +1247,94 @@ FocusScope {
     // Preserve every requested column on narrow panes; only the viewport shrinks.
     property string propertyId: ""
     readonly property var propertyLabels: ({
-        "tags": qsTr("Tags"), "rating": qsTr("Rating"), "xdg-rating": qsTr("XDG rating"),
-        "comment": qsTr("Comment"), "xdg-comment": qsTr("XDG comment"), "color": qsTr("Color"),
-        "opened": qsTr("Open count"), "resolution": qsTr("Resolution"),
-        "uid": qsTr("User ID"), "gid": qsTr("Group ID"), "mode": qsTr("Mode"),
-        "inode": qsTr("Inode"), "links": qsTr("Hard links")
-    })
-    readonly property string propertyHeading: propertyLabels[propertyId] || propertyId.replace(/^field:/, "")
-    readonly property bool propertyNumeric: !!propertyId && !!activeDirectoryModel && activeDirectoryModel.propertyClass(propertyId) === 1
+                                               "tags": qsTr("Tags"),
+                                               "rating": qsTr("Rating"),
+                                               "xdg-rating": qsTr("XDG rating"),
+                                               "comment": qsTr("Comment"),
+                                               "xdg-comment": qsTr("XDG comment"),
+                                               "color": qsTr("Color"),
+                                               "opened": qsTr("Open count"),
+                                               "resolution": qsTr("Resolution"),
+                                               "uid": qsTr("User ID"),
+                                               "gid": qsTr("Group ID"),
+                                               "mode": qsTr("Mode"),
+                                               "inode": qsTr("Inode"),
+                                               "links": qsTr("Hard links")
+                                           })
+    readonly property string propertyHeading: propertyLabels[propertyId] || propertyId.replace(
+                                                  /^field:/, "")
+    readonly property bool propertyNumeric: !!propertyId && !!activeDirectoryModel
+                                            && activeDirectoryModel.propertyClass(propertyId) === 1
     readonly property int propertyWidth: propertyId ? Theme.scaled(propertyNumeric ? 128 : 195) : 0
     function selectProperty(key) {
-        if (mode !== "list" || !activeDirectoryModel || activeDirectoryModel.busy || !activeDirectoryModel.rememberProperty(key)) return false
-        propertyId = key
-        ++detailRevision
-        return true
+        if (mode !== "list" || !activeDirectoryModel || activeDirectoryModel.busy ||
+                !activeDirectoryModel.rememberProperty(key))
+            return false;
+        propertyId = key;
+        ++detailRevision;
+        return true;
     }
     property int detailMask: 0
     readonly property bool showOwners: (detailMask & 1) !== 0
     readonly property bool showTargets: (detailMask & 2) !== 0
     function toggleDetailColumn(bit) {
-        if (!activeDirectoryModel || activeDirectoryModel.busy) return
-        detailMask ^= bit
-        activeDirectoryModel.rememberColumns(showOwners, showTargets)
+        if (!activeDirectoryModel || activeDirectoryModel.busy)
+            return;
+        detailMask ^= bit;
+        activeDirectoryModel.rememberColumns(showOwners, showTargets);
     }
     property int detailRevision: 0
     readonly property int ownerWidth: showOwners ? 156 : 0
     readonly property int targetWidth: showTargets ? 260 : 0
-    readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth
-        + propertyWidth + (propertyWidth ? columnGap : 0)
-        + ownerWidth + targetWidth + (showOwners ? columnGap : 0) + (showTargets ? columnGap : 0)
-        + typeColumnWidth + rowIconWidth + 3 * columnGap + resizeGap + 2 * Theme.rowInset
+    readonly property real fixedColumnsWidth: sizeColumnWidth + modifiedColumnWidth + propertyWidth
+                                              + (propertyWidth ? columnGap : 0) + ownerWidth
+                                              + targetWidth + (showOwners ? columnGap : 0) + (
+                                                  showTargets ? columnGap : 0) + typeColumnWidth
+                                              + rowIconWidth + 3 * columnGap + resizeGap + 2
+                                              * Theme.rowInset
     // Distribute the extra space once. Independent RowLayouts can otherwise
     // allocate different slack to a label and its header while resizing.
-    readonly property real detailsNameWidth: Math.max(nameColumnWidth, Math.floor(width - fixedColumnsWidth))
+    readonly property real detailsNameWidth: Math.max(nameColumnWidth, Math.floor(width
+                                                                                  - fixedColumnsWidth))
     readonly property real detailsContentWidth: detailsNameWidth + fixedColumnsWidth
     property real wheelRemainder: 0
     property int zoomGeneration: 0
-    function changeZoom(steps) { setZoom(zoomLevel + steps) }
-    function resetZoom() { setZoom(Theme.defaultZoom) }
-    function setZoom(level, pointerRow = -1) {
-        const next = Math.max(0, Math.min(Theme.iconSizes.length - 1, level))
-        if (zoomLevel === next) return
-        const generation = ++zoomGeneration
-        const identity = activeDirectoryModel.rowIdentity(pointerRow >= 0 ? pointerRow : currentIndex)
-        const owner = activeDirectoryModel
-        const pane = loader.item
-        zoomLevel = next
-        if (zoomFolder.length && typeof hicsPreferences !== "undefined")
-            hicsPreferences.setFolderZoom(zoomFolder, Theme.iconSizes[next])
-        if (loader.item) loader.item.forceLayout()
-        zoomNotice.restart()
-        Qt.callLater(() => {
-            if (generation !== zoomGeneration || owner !== activeDirectoryModel || pane !== loader.item) return
-            const row = activeDirectoryModel.rowForIdentity(identity)
-            if (loader.item && row >= 0) {
-                loader.item.forceLayout()
-                loader.item.positionViewAtIndex(row, ListView.Contain)
-            }
-        })
+    function changeZoom(steps) {
+        setZoom(zoomLevel + steps);
     }
-    Timer { id: zoomNotice; interval: 1200 }
+    function resetZoom() {
+        setZoom(Theme.defaultZoom);
+    }
+    function setZoom(level, pointerRow = -1) {
+        const next = Math.max(0, Math.min(Theme.iconSizes.length - 1, level));
+        if (zoomLevel === next)
+            return;
+        const generation = ++zoomGeneration;
+        const identity = activeDirectoryModel.rowIdentity(pointerRow >= 0 ? pointerRow :
+                                                                            currentIndex);
+        const owner = activeDirectoryModel;
+        const pane = loader.item;
+        zoomLevel = next;
+        if (zoomFolder.length && typeof hicsPreferences !== "undefined")
+            hicsPreferences.setFolderZoom(zoomFolder, Theme.iconSizes[next]);
+        if (loader.item)
+            loader.item.forceLayout();
+        zoomNotice.restart();
+        Qt.callLater(() => {
+            if (generation !== zoomGeneration || owner !== activeDirectoryModel || pane
+                    !== loader.item)
+                return;
+            const row = activeDirectoryModel.rowForIdentity(identity);
+            if (loader.item && row >= 0) {
+                loader.item.forceLayout();
+                loader.item.positionViewAtIndex(row, ListView.Contain);
+            }
+        });
+    }
+    Timer {
+        id: zoomNotice
+        interval: 1200
+    }
     Label {
         objectName: "zoomIndicator"
         z: 2
@@ -1042,48 +1345,79 @@ FocusScope {
         //: %1 is a pixel measurement. Keep the unit separate.
         text: qsTr("Icon size: %1 px").arg(Format.number(root.iconSize))
         color: Theme.mOnSurface
-        background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusMedium; border.width: 1; border.color: Theme.outline }
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusMedium
+            border.width: 1
+            border.color: Theme.outline
+        }
         Accessible.role: Accessible.StaticText
     }
     function handleZoomWheel(event, scenePoint = null) {
-        if (event.angleDelta.y !== 0) wheelRemainder += event.angleDelta.y / 120
-        else wheelRemainder += event.pixelDelta.y / 40
-        const steps = Math.trunc(wheelRemainder)
+        if (event.angleDelta.y !== 0)
+            wheelRemainder += event.angleDelta.y / 120;
+        else
+            wheelRemainder += event.pixelDelta.y / 40;
+        const steps = Math.trunc(wheelRemainder);
         if (steps !== 0) {
-            wheelRemainder -= steps
-            const grid = iconsActive && loader.item ? (loader.item.viewport || null) : null
-            const point = grid && scenePoint ? grid.contentItem.mapFromItem(null, scenePoint.x, scenePoint.y) : null
-            const row = point ? grid.indexAt(point.x, point.y) : -1
-            setZoom(zoomLevel + steps, row)
+            wheelRemainder -= steps;
+            const grid = iconsActive && loader.item ? (loader.item.viewport || null) : null;
+            const point = grid && scenePoint ? grid.contentItem.mapFromItem(null, scenePoint.x,
+                                                                            scenePoint.y) : null;
+            const row = point ? grid.indexAt(point.x, point.y) : -1;
+            setZoom(zoomLevel + steps, row);
         }
-        event.accepted = true
+        event.accepted = true;
     }
     readonly property string typeAheadText: typeInput.text
     readonly property bool typeAheadComposing: typeInput.inputMethodComposing
-    readonly property bool typeAheadActivationReady: !typeInput.text.length || (!activeDirectoryModel.typeAheadSearching && activeDirectoryModel.typeAheadMatch.length > 0 && !activeDirectoryModel.typeAheadError.length)
-    readonly property string typeAheadStatus: typeInput.inputMethodComposing
-        //: %1 and %2 are adjacent input fragments. Keep them together.
-        ? qsTr("Input: \"%1%2\"").arg(typeInput.text).arg(typeInput.preeditText)
-        //: %1 is the typed prefix and %2 the matching entry.
-        : typeInput.text.length ? qsTr("Prefix: \"%1\" → %2").arg(typeInput.text).arg(activeDirectoryModel.typeAheadError || activeDirectoryModel.typeAheadMatch || (activeDirectoryModel.typeAheadSearching ? qsTr("Search…") : qsTr("No matches"))) : ""
+    readonly property bool typeAheadActivationReady: !typeInput.text.length || (
+                                                         !activeDirectoryModel.typeAheadSearching
+                                                         && activeDirectoryModel.typeAheadMatch.length
+                                                         > 0 && !activeDirectoryModel.typeAheadError.length)
+    readonly property string typeAheadStatus: typeInput.inputMethodComposing ?
+                                                  //: %1 and %2 are adjacent input fragments. Keep them together.
+                                                  qsTr("Input: \"%1%2\"").arg(typeInput.text).arg(
+                                                      typeInput.preeditText) :
+                                                  //: %1 is the typed prefix and %2 the matching entry.
+                                                  typeInput.text.length ? qsTr(
+                                                                              "Prefix: \"%1\" → %2").arg(
+                                                                              typeInput.text).arg(
+                                                                              activeDirectoryModel.typeAheadError
+                                                                              || activeDirectoryModel.typeAheadMatch
+                                                                              || (activeDirectoryModel.typeAheadSearching
+                                                                                  ? qsTr("Search…") :
+                                                                                    qsTr("No matches"))) :
+                                                                          ""
     property int previousPrefixLength: 0
     property bool typeAheadReverse: false
     property bool typeAheadIncludeCurrent: false
     function clearTypeAhead() {
-        prefixTimer.stop()
-        typeInput.text = ""
-        previousPrefixLength = 0
-        activeDirectoryModel.clearTypeAhead()
+        prefixTimer.stop();
+        typeInput.text = "";
+        previousPrefixLength = 0;
+        activeDirectoryModel.clearTypeAhead();
     }
     function searchPrefix(includeCurrent, restartExpiry = true, reverse = false) {
-        if (!activeFocus || newFolderEditing || typeInput.inputMethodComposing || activeDirectoryModel.busy || activeDirectoryModel.sorting) return
-        if (!typeInput.text.length) { clearTypeAhead(); return }
-        if (restartExpiry) prefixTimer.restart()
-        typeAheadReverse = reverse
-        typeAheadIncludeCurrent = includeCurrent
-        activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent)
+        if (!activeFocus || newFolderEditing || typeInput.inputMethodComposing
+                || activeDirectoryModel.busy || activeDirectoryModel.sorting)
+            return;
+        if (!typeInput.text.length) {
+            clearTypeAhead();
+            return;
+        }
+        if (restartExpiry)
+            prefixTimer.restart();
+        typeAheadReverse = reverse;
+        typeAheadIncludeCurrent = includeCurrent;
+        activeDirectoryModel.findTypeAhead(typeInput.text, currentIndex, reverse, includeCurrent);
     }
-    Timer { id: prefixTimer; objectName: "typeAheadExpiry"; interval: 1000; onTriggered: root.clearTypeAhead() }
+    Timer {
+        id: prefixTimer
+        objectName: "typeAheadExpiry"
+        interval: 1000
+        onTriggered: root.clearTypeAhead()
+    }
     // REQ-A11Y-012: the type-ahead input is an implementation detail, not something a
     // screen reader should announce. `Accessible.ignored` on the TextInput itself has no
     // effect (Qt only reads the attached property from the item that owns a Control or a
@@ -1092,40 +1426,57 @@ FocusScope {
     Item {
         id: typeAheadInputHost
         objectName: "typeAheadHost"
-        width: 1; height: 1
+        width: 1
+        height: 1
         Accessible.ignored: true
         Keys.forwardTo: [typeInput]
-    TextInput {
-        id: typeInput
-        objectName: "typeAheadInput"
-        width: 1; height: 1
-        opacity: 0
-        focus: true
-        activeFocusOnTab: true // Disabled while editing; Qt already excludes disabled items from Tab.
-        enabled: !root.newFolderEditing && !root.treeActive && !root.columnsActive && !root.galleryActive
-        maximumLength: 1024
-        containmentMask: Item { }
-        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-        Keys.forwardTo: [root]
-    Keys.onPressed: event => {
-            // Commands are forwarded first; never let this internal input own clipboard/undo shortcuts.
-            if (!inputMethodComposing && (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) event.accepted = true
+        TextInput {
+            id: typeInput
+            objectName: "typeAheadInput"
+            width: 1
+            height: 1
+            opacity: 0
+            focus: true
+            activeFocusOnTab:
+                true // Disabled while editing; Qt already excludes disabled items from Tab.
+            enabled: !root.newFolderEditing && !root.treeActive && !root.columnsActive &&
+                     !root.galleryActive
+            maximumLength: 1024
+            containmentMask: Item {}
+            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+            Keys.forwardTo: [root]
+            Keys.onPressed: event => {
+                // Commands are forwarded first; never let this internal input own clipboard/undo shortcuts.
+                if (!inputMethodComposing && (event.modifiers & (Qt.ControlModifier
+                                                                 | Qt.AltModifier
+                                                                 | Qt.MetaModifier)))
+                    event.accepted = true;
+            }
+            onTextEdited: {
+                if (root.activeDirectoryModel.busy || root.activeDirectoryModel.sorting) {
+                    root.clearTypeAhead();
+                    return;
+                }
+                const editing = text.length < root.previousPrefixLength;
+                root.previousPrefixLength = text.length;
+                root.searchPrefix(editing);
+            }
+            onInputMethodComposingChanged: {
+                if (inputMethodComposing) {
+                    prefixTimer.stop();
+                    root.activeDirectoryModel.clearTypeAhead();
+                } else
+                    root.searchPrefix(false);
+            }
         }
-        onTextEdited: {
-            if (root.activeDirectoryModel.busy || root.activeDirectoryModel.sorting) { root.clearTypeAhead(); return }
-            const editing = text.length < root.previousPrefixLength
-            root.previousPrefixLength = text.length
-            root.searchPrefix(editing)
-        }
-        onInputMethodComposingChanged: {
-            if (inputMethodComposing) { prefixTimer.stop(); root.activeDirectoryModel.clearTypeAhead() }
-            else root.searchPrefix(false)
-        }
-    }
     }
     onActiveFocusChanged: {
-        if (activeFocus) activated()
-        else { resetVim(); clearTypeAhead() }
+        if (activeFocus)
+            activated();
+        else {
+            resetVim();
+            clearTypeAhead();
+        }
     }
     /// `view.single_click_open` (spec 13 §3.2). Off by default: a single click only selects
     /// and the row opens on a double click or a key (REQ-SEL-002). On: the click still
@@ -1133,17 +1484,21 @@ FocusScope {
     /// same gesture cannot open twice (REQ-SEL-006); move, gesture, key, scroll and wheel
     /// cancel that waiting activation (REQ-SEL-003). The stored setting is published by
     /// one application-owned PreferencesModel, including both split panels.
-    property bool singleClickOpen: typeof hicsPreferences !== "undefined" && hicsPreferences.singleClickOpen
+    property bool singleClickOpen: typeof hicsPreferences !== "undefined"
+                                   && hicsPreferences.singleClickOpen
     onSingleClickOpenChanged: cancelPendingOpen(false)
     Connections {
         target: typeof hicsPreferences !== "undefined" ? hicsPreferences : null
         function onFolderZoomChanged(uri, pixels) {
             if (uri === root.zoomFolder && pixels !== root.iconSize) {
-                ++root.zoomGeneration
-                root.restoreZoom(pixels)
+                ++root.zoomGeneration;
+                root.restoreZoom(pixels);
             }
         }
-        function onBusyChanged() { if (hicsPreferences.busy) root.cancelPendingOpen(false) }
+        function onBusyChanged() {
+            if (hicsPreferences.busy)
+                root.cancelPendingOpen(false);
+        }
     }
     /// The row waiting out the interval, or -1. Only one click can be pending at a time.
     property int pendingOpenRow: -1
@@ -1152,64 +1507,78 @@ FocusScope {
     property var pendingOpenModel: null
     property string pendingOpenSource: ""
     readonly property int doubleClickInterval: {
-        const hints = typeof hicsStyleHints !== "undefined" ? hicsStyleHints : null
-        return hints && hints.mouseDoubleClickInterval > 0 ? hints.mouseDoubleClickInterval : 400
+        const hints = typeof hicsStyleHints !== "undefined" ? hicsStyleHints : null;
+        return hints && hints.mouseDoubleClickInterval > 0 ? hints.mouseDoubleClickInterval : 400;
     }
     /// Flip the setting at runtime (the probe drives the same entry the settings will).
     function setSingleClickOpen(on) {
-        singleClickOpen = on
-        cancelPendingOpen()
-        return singleClickOpen
+        singleClickOpen = on;
+        cancelPendingOpen();
+        return singleClickOpen;
     }
     function cancelPendingOpen(cancelSelection) {
-        if (cancelSelection !== false) cancelRepresentationCursor()
-        pendingOpenRow = -1
-        pendingOpenModel = null
-        pendingOpenSource = ""
-        openTimer.stop()
+        if (cancelSelection !== false)
+            cancelRepresentationCursor();
+        pendingOpenRow = -1;
+        pendingOpenModel = null;
+        pendingOpenSource = "";
+        openTimer.stop();
     }
     /// The single-click model for one row: select now, open after the interval.
     function clickOpen(row) {
-        cancelPendingOpen()
-        const model = activeDirectoryModel
-        if (!singleClickOpen || row < 0 || model.busy || model.refreshing || model.sorting) return
-        const source = model.rowSourceSnapshot(row)
-        if (!source.length) return
-        pendingOpenModel = model
-        pendingOpenSource = source
-        pendingOpenRow = row
-        openTimer.interval = doubleClickInterval
-        openTimer.restart()
+        cancelPendingOpen();
+        const model = activeDirectoryModel;
+        if (!singleClickOpen || row < 0 || model.busy || model.refreshing || model.sorting)
+            return;
+        const source = model.rowSourceSnapshot(row);
+        if (!source.length)
+            return;
+        pendingOpenModel = model;
+        pendingOpenSource = source;
+        pendingOpenRow = row;
+        openTimer.interval = doubleClickInterval;
+        openTimer.restart();
     }
     Timer {
         id: openTimer
         objectName: "singleClickOpenTimer"
         repeat: false
         onTriggered: {
-            const model = root.pendingOpenModel
-            const source = root.pendingOpenSource
-            root.cancelPendingOpen()
-            if (!root.singleClickOpen || !model || model !== root.activeDirectoryModel || !source.length) return
-            const row = model.rowForSourceSnapshot(source)
-            if (row >= 0) root.activate(row)
+            const model = root.pendingOpenModel;
+            const source = root.pendingOpenSource;
+            root.cancelPendingOpen();
+            if (!root.singleClickOpen || !model || model !== root.activeDirectoryModel ||
+                    !source.length)
+                return;
+            const row = model.rowForSourceSnapshot(source);
+            if (row >= 0)
+                root.activate(row);
         }
     }
     // pointChanged also reports button/state updates. Only leaving the captured
     // entry cancels: movement or a release inside it must keep the pending click.
     function checkPendingOpenPointer(x, y) {
-        if (pendingOpenRow < 0) return
-        const model = pendingOpenModel
-        if (!model || model !== activeDirectoryModel) { cancelPendingOpen(); return }
-        const row = model.rowForSourceSnapshot(pendingOpenSource)
-        const item = row >= 0 && loader.item ? loader.item.itemAtIndex(row) : null
-        if (!item || !item.contains(item.mapFromItem(root, x, y))) cancelPendingOpen()
+        if (pendingOpenRow < 0)
+            return;
+        const model = pendingOpenModel;
+        if (!model || model !== activeDirectoryModel) {
+            cancelPendingOpen();
+            return;
+        }
+        const row = model.rowForSourceSnapshot(pendingOpenSource);
+        const item = row >= 0 && loader.item ? loader.item.itemAtIndex(row) : null;
+        if (!item || !item.contains(item.mapFromItem(root, x, y)))
+            cancelPendingOpen();
     }
     // New presses, wheel/scroll and keys retain their separate cancellation paths.
     HoverHandler {
         onPointChanged: root.checkPendingOpenPointer(point.position.x, point.position.y)
-        onHoveredChanged: if (!hovered) root.cancelPendingOpen(false)
+        onHoveredChanged: if (!hovered)
+                              root.cancelPendingOpen(false)
     }
-    WheelHandler { onWheel: root.cancelPendingOpen() }
+    WheelHandler {
+        onWheel: root.cancelPendingOpen()
+    }
     property int currentIndex: -1
     readonly property var selectionController: activeDirectoryModel
     property int filterRevision: 0
@@ -1217,37 +1586,46 @@ FocusScope {
     /// The row the keyboard cursor is on. REQ-SEL-022: a cursor exists whenever there are
     /// rows, even with nothing selected, so a key pressed before any navigation still has
     /// a target.
-    readonly property int cursorRow: currentIndex >= 0 ? currentIndex
-        : (activeDirectoryModel.count > 0 ? 0 : -1)
+    readonly property int cursorRow: currentIndex >= 0 ? currentIndex : (activeDirectoryModel.count
+                                                                         > 0 ? 0 : -1)
     readonly property Item currentItem: loader.item ? (loader.item.currentItem || null) : null
     readonly property int columns: icons ? Math.max(1, Math.floor(width / (iconSize + 80))) : 1
     readonly property real cellWidth: Math.floor(width / columns)
     readonly property real cellHeight: iconSize + 72
-    readonly property int pageStep: Math.max(1, Math.floor((loader.item ? loader.item.height : height) / (icons ? cellHeight : rowHeight + 2))) * columns
+    readonly property int pageStep: Math.max(1, Math.floor((loader.item ? loader.item.height : height)
+                                                           / (icons ? cellHeight : rowHeight + 2)))
+                                    * columns
     property bool switching: false
     property int viewGeneration: 0
-    signal modeReady()
+    signal modeReady
     signal activationRequested(int row)
     signal newTabRequested(int row)
     // View-specific middle click routes by URI so a mixed column never resolves
     // the click against another column's active model. It never pastes PRIMARY.
     signal newTabUriRequested(string uri, bool directory)
     function newTab(row) {
-        if (row >= 0 && row < activeDirectoryModel.count) newTabRequested(row)
+        if (row >= 0 && row < activeDirectoryModel.count)
+            newTabRequested(row);
     }
     signal treeActivationRequested(string uri, string name)
     signal treeQuickViewRequested(string uri, string name, bool directory)
     // A mode binding can update before Loader has replaced its previous component.
     // Read the tree projection only after the loaded object is actually a FolderTree.
-    readonly property FolderTree readyTreeItem: treeActive && loader.status === Loader.Ready && loader.item instanceof FolderTree ? loader.item : null
+    readonly property FolderTree readyTreeItem: treeActive && loader.status === Loader.Ready
+                                                && loader.item instanceof FolderTree ? loader.item :
+                                                                                       null
     readonly property int treeSelectionCount: readyTreeItem ? readyTreeItem.selectedCount : 0
     readonly property string treeCurrentUri: readyTreeItem ? readyTreeItem.currentUri : ""
-    function treeSelectedSourcesJson() { return readyTreeItem ? readyTreeItem.selectedSourcesJson() : "[]" }
-    readonly property int selectionCount: treeActive ? treeSelectionCount : activeDirectoryModel.selectedCount
+    function treeSelectedSourcesJson() {
+        return readyTreeItem ? readyTreeItem.selectedSourcesJson() : "[]";
+    }
+    readonly property int selectionCount: treeActive ? treeSelectionCount :
+                                                       activeDirectoryModel.selectedCount
     readonly property string selectionSizeBytes: (treeActive
-        ? activeDirectoryModel.treeSelectedSizeBytes
-        : activeDirectoryModel.selectedSizeBytes) || "0"
-    readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) : activeDirectoryModel.count
+                                                  ? activeDirectoryModel.treeSelectedSizeBytes :
+                                                    activeDirectoryModel.selectedSizeBytes) || "0"
+    readonly property int entryCount: treeActive ? (readyTreeItem ? readyTreeItem.count : 0) :
+                                                   activeDirectoryModel.count
     // The denominator follows the same projection as Select All, including tree expansion.
     readonly property int statusTotal: entryCount
     readonly property string treeCurrentName: readyTreeItem ? readyTreeItem.currentName : ""
@@ -1262,50 +1640,68 @@ FocusScope {
     property rect bandRect: Qt.rect(0, 0, 0, 0)
     readonly property bool bandActive: bandRect.width > 0 && bandRect.height > 0
     /// Pointer positions are viewport-local; all stored geometry is content-local.
-    readonly property int scrollLimit: typeof hicsPreferences === "undefined" ? 1200 : hicsPreferences.scrollLimit
+    readonly property int scrollLimit: typeof hicsPreferences === "undefined" ? 1200 :
+                                                                                hicsPreferences.scrollLimit
     property point bandTip: Qt.point(0, 0)
     readonly property real edgeSpeed: {
-        if (!band || !loader.item) return 0
-        const pane = loader.item
-        const zone = Math.min(40, pane.backgroundHeight / 2)
-        const bottom = pane.backgroundHeight - bandTip.y
-        const distance = Math.min(bandTip.y, bottom)
-        if (zone <= 0 || distance >= zone) return 0
-        const speed = Math.max(40, Math.min(2000, scrollLimit) * (1 - Math.max(0, distance) / zone))
-        return bandTip.y < bottom ? -speed : speed
+        if (!band || !loader.item)
+            return 0;
+        const pane = loader.item;
+        const zone = Math.min(40, pane.backgroundHeight / 2);
+        const bottom = pane.backgroundHeight - bandTip.y;
+        const distance = Math.min(bandTip.y, bottom);
+        if (zone <= 0 || distance >= zone)
+            return 0;
+        const speed = Math.max(40, Math.min(2000, scrollLimit) * (1 - Math.max(0, distance)
+                                                                  / zone));
+
+
+        return bandTip.y < bottom ? -speed : speed;
     }
     FrameAnimation {
         running: root.edgeSpeed !== 0 && root.visible && loader.item && (root.edgeSpeed < 0
-            ? loader.item.contentY > loader.item.originY
-            : loader.item.contentY < loader.item.originY + loader.item.viewport.contentHeight - loader.item.height)
+                                                                         ? loader.item.contentY
+                                                                           > loader.item.originY :
+                                                                           loader.item.contentY
+                                                                           < loader.item.originY
+                                                                           + loader.item.viewport.contentHeight
+                                                                           - loader.item.height)
         onTriggered: {
-            const pane = loader.item
-            if (!pane || !root.band) return
-            const last = pane.originY + Math.max(0, pane.viewport.contentHeight - pane.height)
-            pane.contentY = Math.max(pane.originY, Math.min(last,
-                pane.contentY + root.edgeSpeed * Math.min(frameTime, 0.05)))
-            root.bandPointer(root.bandTip.x, root.bandTip.y)
+            const pane = loader.item;
+            if (!pane || !root.band)
+                return;
+            const last = pane.originY + Math.max(0, pane.viewport.contentHeight - pane.height);
+            pane.contentY = Math.max(pane.originY, Math.min(last, pane.contentY + root.edgeSpeed
+                                                            * Math.min(frameTime, 0.05)));
+            root.bandPointer(root.bandTip.x, root.bandTip.y);
         }
     }
     function bandPointer(x, y) {
-        const viewport = loader.item
-        if (!band || !viewport) return
-        bandTip = Qt.point(x, y)
-        updateBand(Math.max(0, Math.min(x, viewport.backgroundWidth)) + viewport.contentX,
-            Math.max(0, Math.min(y, viewport.backgroundHeight)) + viewport.contentY)
+        const viewport = loader.item;
+        if (!band || !viewport)
+            return;
+        bandTip = Qt.point(x, y);
+        updateBand(Math.max(0, Math.min(x, viewport.backgroundWidth)) + viewport.contentX, Math.max(0,
+                                                                                                    Math.min(y,
+                                                                                                             viewport.backgroundHeight))
+                   + viewport.contentY);
     }
     function bandMayStartAt(x, y) {
-        const viewport = loader.item
-        if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
-        const inside = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height
-        if (!inside || x >= viewport.backgroundWidth || y >= viewport.backgroundHeight) return false
-        const index = viewport.indexAt(x + viewport.contentX, y + viewport.contentY)
-        if (index < 0) return true
+        const viewport = loader.item;
+        if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy)
+            return false;
+        const inside = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height;
+        if (!inside || x >= viewport.backgroundWidth || y >= viewport.backgroundHeight)
+            return false;
+        const index = viewport.indexAt(x + viewport.contentX, y + viewport.contentY);
+        if (index < 0)
+            return true;
         // GridView.indexAt covers the entire cell, including the gutter.
-        const item = viewport.itemAtIndex(index)
-        if (!icons || !item) return false
-        const point = item.mapFromItem(viewport, x, y)
-        return point.x < 0 || point.y < 0 || point.x >= item.width || point.y >= item.height
+        const item = viewport.itemAtIndex(index);
+        if (!icons || !item)
+            return false;
+        const point = item.mapFromItem(viewport, x, y);
+        return point.x < 0 || point.y < 0 || point.x >= item.width || point.y >= item.height;
     }
     /// Let go of a press the band declined to own.
     ///
@@ -1318,22 +1714,39 @@ FocusScope {
         // "Cannot assign to non-existent property", which aborted this handler mid-update,
         // left the band unusable and is why the drag never published a rectangle. Ending
         // the gesture is the handler's own business: `active` already went false.
-        bandStart = Qt.point(0, 0)
-        bandRect = Qt.rect(0, 0, 0, 0)
+        bandStart = Qt.point(0, 0);
+        bandRect = Qt.rect(0, 0, 0, 0);
     }
     /// Escape during a band: restore the selection as it stood when the drag began and
     /// drop the marker, without waiting for the button release (REQ-SEL-037).
     function cancelBand() {
-        if (!band) { bandCancelled = false; return }
-        endBand(false)
-        bandCancelled = true
+        if (!band) {
+            bandCancelled = false;
+            return;
+        }
+        endBand(false);
+        bandCancelled = true;
     }
-    function selectAllVisible() { if (treeActive) { if (readyTreeItem) readyTreeItem.selectAll() } else activeDirectoryModel.selectAll() }
-    function invertVisibleSelection() { if (treeActive) { if (readyTreeItem) readyTreeItem.invertSelection() } else activeDirectoryModel.invertSelection() }
+    function selectAllVisible() {
+        if (treeActive) {
+            if (readyTreeItem)
+                readyTreeItem.selectAll();
+        } else
+            activeDirectoryModel.selectAll();
+    }
+    function invertVisibleSelection() {
+        if (treeActive) {
+            if (readyTreeItem)
+                readyTreeItem.invertSelection();
+        } else
+            activeDirectoryModel.invertSelection();
+    }
     function clearVisibleSelection() {
-        const model = activeDirectoryModel
-        if (!model || model.busy || switching || newFolderEditing || externalModalOpen || typeAheadComposing) return
-        model.clearSelection()
+        const model = activeDirectoryModel;
+        if (!model || model.busy || switching || newFolderEditing || externalModalOpen
+                || typeAheadComposing)
+            return;
+        model.clearSelection();
     }
 
     /// Live state of one rubber-band drag (interaction spec §5).
@@ -1348,165 +1761,222 @@ FocusScope {
     /// of committing the band (REQ-SEL-037).
     property bool bandCancelled: false
     /// Height reserved for the Details header.
-    readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height + groupStrip.height : 0
+    readonly property real headerOffset: mode === "list" && listHeader ? listHeader.height
+                                                                         + groupStrip.height : 0
     function beginBand(startX, startY, modifiers) {
-        const viewport = loader.item
-        if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy) return false
+        const viewport = loader.item;
+        if (!viewport || !bandAvailable || newFolderEditing || activeDirectoryModel.busy)
+            return false;
         // Reactivation during the same press must never replace the original baseline.
-        if (band) return true
-        if (bandCancelled || (modifiers & (Qt.AltModifier | Qt.MetaModifier))) return false
-        cancelRepresentationCursor()
-        bandTip = Qt.point(startX - viewport.contentX, startY - viewport.contentY)
-        if (!activeDirectoryModel.beginSelectionPreview(!!(modifiers & (Qt.ControlModifier | Qt.ShiftModifier)))) return false
-        band = { model: activeDirectoryModel, startX: startX, startY: startY,
+        if (band)
+            return true;
+        if (bandCancelled || (modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+            return false;
+        cancelRepresentationCursor();
+        bandTip = Qt.point(startX - viewport.contentX, startY - viewport.contentY);
+        if (!activeDirectoryModel.beginSelectionPreview(!!(modifiers & (Qt.ControlModifier
+                                                                        | Qt.ShiftModifier))))
+            return false;
+        band = {
+            model: activeDirectoryModel,
+            startX: startX,
+            startY: startY,
             count: activeDirectoryModel.count,
-            modifiers: modifiers, hits: [] }
-        bandStart = Qt.point(startX, startY)
-        bandRect = Qt.rect(0, 0, 0, 0)
-        return true
+            modifiers: modifiers,
+            hits: []
+        };
+        bandStart = Qt.point(startX, startY);
+        bandRect = Qt.rect(0, 0, 0, 0);
+        return true;
     }
     /// Intersect loaded delegates in content coordinates, independent of viewport scroll.
     function updateBand(currentX, currentY) {
-        const live = band
-        if (!live) return
-        bandRect = Qt.rect(Math.min(live.startX, currentX), Math.min(live.startY, currentY),
-            Math.abs(currentX - live.startX), Math.abs(currentY - live.startY))
+        const live = band;
+        if (!live)
+            return;
+        bandRect = Qt.rect(Math.min(live.startX, currentX), Math.min(live.startY, currentY), Math.abs(currentX
+                                                                                                      - live.startX),
+                           Math.abs(currentY - live.startY));
         // A scrolled-out item has no delegate. Use the same fixed metrics as
         // FileDelegate and constrain iteration to the intersected rows.
-        const hit = []
-        const pane = loader.item
-        if (!pane) return
-        const stride = icons ? cellHeight : rowHeight + 2
-        const across = icons ? columns : 1
-        const first = Math.max(0, Math.floor((bandRect.y - pane.originY) / stride)) * across
-        const end = Math.min(live.count, Math.ceil((bandRect.y + bandRect.height - pane.originY) / stride) * across)
-        const w = icons ? cellWidth - 8 : detailsContentWidth
-        const h = icons ? cellHeight - 8 : rowHeight
+        const hit = [];
+        const pane = loader.item;
+        if (!pane)
+            return;
+        const stride = icons ? cellHeight : rowHeight + 2;
+        const across = icons ? columns : 1;
+        const first = Math.max(0, Math.floor((bandRect.y - pane.originY) / stride)) * across;
+        const end = Math.min(live.count, Math.ceil((bandRect.y + bandRect.height - pane.originY)
+                                                   / stride) * across);
+        const w = icons ? cellWidth - 8 : detailsContentWidth;
+        const h = icons ? cellHeight - 8 : rowHeight;
         for (let row = first; row < end; ++row) {
-            const y = pane.originY + Math.floor(row / across) * stride
-            const column = row % across
-            const rtl = pane.viewport.effectiveLayoutDirection === Qt.RightToLeft
-            const x = icons ? (rtl ? -(column + 1) : column) * cellWidth : 0
-            if (bandRect.x < x + w && x < bandRect.x + bandRect.width
-                && bandRect.y < y + h && y < bandRect.y + bandRect.height)
-                hit.push(row)
+            const y = pane.originY + Math.floor(row / across) * stride;
+            const column = row % across;
+            const rtl = pane.viewport.effectiveLayoutDirection === Qt.RightToLeft;
+            const x = icons ? (rtl ? -(column + 1) : column) * cellWidth : 0;
+            if (bandRect.x < x + w && x < bandRect.x + bandRect.width && bandRect.y < y + h && y
+                    < bandRect.y + bandRect.height)
+                hit.push(row);
         }
-        if (live.lastHits && hit.length === live.lastHits.length
-            && hit.every((row, i) => row === live.lastHits[i])) return
-        live.lastHits = hit
-        live.hits = hit
+        if (live.lastHits && hit.length === live.lastHits.length && hit.every((row, i) => row
+                                                                                          === live.lastHits[i]))
+            return;
+        live.lastHits = hit;
+        live.hits = hit;
         // Ctrl adds once at release; Shift uses the immutable start selection live.
         if (!(live.modifiers & Qt.ControlModifier))
-            live.model.previewRows(JSON.stringify(hit))
+            live.model.previewRows(JSON.stringify(hit));
     }
     function endBand(commit) {
-        const live = band
-        band = null
-        bandStart = Qt.point(0, 0)
-        bandRect = Qt.rect(0, 0, 0, 0)
-        if (!live) return
+        const live = band;
+        band = null;
+        bandStart = Qt.point(0, 0);
+        bandRect = Qt.rect(0, 0, 0, 0);
+        if (!live)
+            return;
         // Escape during the drag restores the selection as it stood at the start
         // (REQ-SEL-037). The rows were never modified, so this is an ordinary selection
         // write and leaves no journal record.
         // Model handoff must finish the owner that admitted the preview, not the
         // new active projection. Structural changes invalidate index-based hits.
-        if (!live.model) return
-        if (!commit || live.model !== activeDirectoryModel) { live.model.finishSelectionPreview(false); return }
+        if (!live.model)
+            return;
+        if (!commit || live.model !== activeDirectoryModel) {
+            live.model.finishSelectionPreview(false);
+            return;
+        }
         if (live.modifiers & Qt.ControlModifier)
-            live.model.previewRows(JSON.stringify(live.hits))
-        activeDirectoryModel.finishSelectionPreview(true)
-        const viewport = loader.item
-        if (!viewport) return
+            live.model.previewRows(JSON.stringify(live.hits));
+        activeDirectoryModel.finishSelectionPreview(true);
+        const viewport = loader.item;
+        if (!viewport)
+            return;
         // The cursor follows the first entry the band caught; a band over empty space
         // leaves both the selection and the anchor empty.
         for (let row = 0; row < activeDirectoryModel.count; ++row)
-            if (activeDirectoryModel.isRowSelected(row)) { currentIndex = row; return }
+            if (activeDirectoryModel.isRowSelected(row)) {
+                currentIndex = row;
+                return;
+            }
     }
     property var pendingPublication: null
     function stagePublished(directory, sources) {
-        const owner = activeDirectoryModel
-        if (!owner || !visible || owner.canonicalLocation(directory) !== owner.canonicalLocation(activeLocation)) return
-        pendingPublication = {owner, sources}
-        Qt.callLater(applyPublication)
+        const owner = activeDirectoryModel;
+        if (!owner || !visible || owner.canonicalLocation(directory) !== owner.canonicalLocation(
+                    activeLocation))
+            return;
+        pendingPublication = {
+            owner,
+            sources
+        };
+        Qt.callLater(applyPublication);
     }
     function applyPublication() {
-        const batch = pendingPublication
-        if (!batch || batch.owner !== activeDirectoryModel || !visible) return
-        const owner = batch.owner
-        if (owner.busy || owner.sorting || owner.refreshing || loader.status !== Loader.Ready) return
-        const row = owner.selectPublished(batch.sources)
-        if (row === -1) return
-        pendingPublication = null
-        if (row < 0) return
-        cancelRepresentationCursor()
+        const batch = pendingPublication;
+        if (!batch || batch.owner !== activeDirectoryModel || !visible)
+            return;
+        const owner = batch.owner;
+        if (owner.busy || owner.sorting || owner.refreshing || loader.status !== Loader.Ready)
+            return;
+        const row = owner.selectPublished(batch.sources);
+        if (row === -1)
+            return;
+        pendingPublication = null;
+        if (row < 0)
+            return;
+        cancelRepresentationCursor();
         if (readyTreeItem) {
-            owner.treeSelectSources(batch.sources)
-            const uri = owner.rowUri(row)
-            const index = readyTreeItem.indexOfUri(uri)
-            if (index < 0) return
-            readyTreeItem.currentUri = uri
-            readyTreeItem.currentIndex = index
-            readyTreeItem.positionViewAtIndex(index, ListView.Beginning)
+            owner.treeSelectSources(batch.sources);
+            const uri = owner.rowUri(row);
+            const index = readyTreeItem.indexOfUri(uri);
+            if (index < 0)
+                return;
+            readyTreeItem.currentUri = uri;
+            readyTreeItem.currentIndex = index;
+            readyTreeItem.positionViewAtIndex(index, ListView.Beginning);
         } else {
-            currentIndex = row
-            if (columnsActive || galleryActive) loader.item.completeEntryEdit(owner, row)
+            currentIndex = row;
+            if (columnsActive || galleryActive)
+                loader.item.completeEntryEdit(owner, row);
             else {
-                const viewport = loader.item
-                viewport.forceLayout()
-                viewport.positionViewAtIndex(row, ListView.Beginning)
+                const viewport = loader.item;
+                viewport.forceLayout();
+                viewport.positionViewAtIndex(row, ListView.Beginning);
                 // The selection footer can shrink the viewport during this layout.
                 Qt.callLater(() => {
                     if (viewport && loader.item === viewport && owner === activeDirectoryModel
-                        && currentIndex === row && owner.isRowSelected(row)) {
-                        viewport.forceLayout()
-                        viewport.positionViewAtIndex(row, ListView.Contain)
+                            && currentIndex === row && owner.isRowSelected(row)) {
+                        viewport.forceLayout();
+                        viewport.positionViewAtIndex(row, ListView.Contain);
                     }
-                })
+                });
             }
         }
     }
     Connections {
         target: root.pendingPublication ? root.pendingPublication.owner : null
-        function onRefreshingChanged() { Qt.callLater(root.applyPublication) }
-        function onSortingChanged() { Qt.callLater(root.applyPublication) }
-        function onBusyChanged() { Qt.callLater(root.applyPublication) }
+        function onRefreshingChanged() {
+            Qt.callLater(root.applyPublication);
+        }
+        function onSortingChanged() {
+            Qt.callLater(root.applyPublication);
+        }
+        function onBusyChanged() {
+            Qt.callLater(root.applyPublication);
+        }
     }
-    function selectionSourcesJson() { return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson() }
+    function selectionSourcesJson() {
+        return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson();
+    }
     function requestTrash() {
-        const owner = activeDirectoryModel
-        if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
-            || externalModalOpen || newFolderEditing || renamingEntry || selectionCount === 0) return
+        const owner = activeDirectoryModel;
+        if (!owner || owner.busy || owner.trashing || owner.creatingDirectory || externalModalOpen
+                || newFolderEditing || renamingEntry || selectionCount === 0)
+            return;
         // Freeze the visible tree selection before closing a focus-taking menu.
-        const tree = treeActive
-        const sources = tree ? root.selectionSourcesJson() : ""
-        closeContextMenus()
-        if (tree) owner.trashTreeSources(sources)
-        else owner.trashSelection()
+        const tree = treeActive;
+        const sources = tree ? root.selectionSourcesJson() : "";
+        closeContextMenus();
+        if (tree)
+            owner.trashTreeSources(sources);
+        else
+            owner.trashSelection();
     }
     function copySelectedFiles() {
-        if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 2) }
-        else activeDirectoryModel.copySelectionFiles()
+        if (treeActive) {
+            if (readyTreeItem)
+                activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 2);
+        } else
+            activeDirectoryModel.copySelectionFiles();
     }
     function cutSelectedFiles() {
-        if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 3) }
-        else activeDirectoryModel.cutSelectionFiles()
+        if (treeActive) {
+            if (readyTreeItem)
+                activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 3);
+        } else
+            activeDirectoryModel.cutSelectionFiles();
     }
     function copySelectedText(names) {
-        if (treeActive) { if (readyTreeItem) activeDirectoryModel.copyUris(readyTreeItem.selectedUris, names ? 1 : 0) }
-        else activeDirectoryModel.copySelectionText(names)
+        if (treeActive) {
+            if (readyTreeItem)
+                activeDirectoryModel.copyUris(readyTreeItem.selectedUris, names ? 1 : 0);
+        } else
+            activeDirectoryModel.copySelectionText(names);
     }
     signal treeOpenWithRequested(string uri, string name)
     signal treePropertiesRequested(string uri, string name)
     function showTreeContext(index, sceneX, sceneY) {
-        if (!readyTreeItem || !readyTreeItem.rows[index]) return
-        const row = readyTreeItem.rows[index]
-        contextMenu.close()
-        backgroundContext.close()
-        treeContext.targetUri = row.uri
-        treeContext.targetName = row.name
-        treeContext.targetDirectory = row.directory
-        const point = root.mapFromItem(null, sceneX, sceneY)
-        treeContext.popup(point.x, point.y)
+        if (!readyTreeItem || !readyTreeItem.rows[index])
+            return;
+        const row = readyTreeItem.rows[index];
+        contextMenu.close();
+        backgroundContext.close();
+        treeContext.targetUri = row.uri;
+        treeContext.targetName = row.name;
+        treeContext.targetDirectory = row.directory;
+        const point = root.mapFromItem(null, sceneX, sceneY);
+        treeContext.popup(point.x, point.y);
     }
     HicsMenu {
         id: treeContext
@@ -1518,63 +1988,214 @@ FocusScope {
         property string targetUri: ""
         property string targetName: ""
         property bool targetDirectory: false
-        HicsMenuItem { actionId: "open"; commands: root.contextCommands; text: qsTr("Open", "verb"); symbol: "folder_open"; onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName) }
-        HicsMenuItem { actionId: "openWith"; commands: root.contextCommands; visible: !treeContext.targetDirectory; height: visible ? implicitHeight : 0; text: qsTr("Open with…"); symbol: "open_in_new"; enabled: !treeContext.targetDirectory; onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName) }
-        HicsMenuItem { actionId: "quickView"; commands: root.contextCommands; text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName, treeContext.targetDirectory) }
+        HicsMenuItem {
+            actionId: "open"
+            commands: root.contextCommands
+            text: qsTr("Open", "verb")
+            symbol: "folder_open"
+            onTriggered: root.treeActivationRequested(treeContext.targetUri, treeContext.targetName)
+        }
+        HicsMenuItem {
+            actionId: "openWith"
+            commands: root.contextCommands
+            visible: !treeContext.targetDirectory
+            height: visible ? implicitHeight : 0
+            text: qsTr("Open with…")
+            symbol: "open_in_new"
+            enabled: !treeContext.targetDirectory
+            onTriggered: root.treeOpenWithRequested(treeContext.targetUri, treeContext.targetName)
+        }
+        HicsMenuItem {
+            actionId: "quickView"
+            commands: root.contextCommands
+            text: qsTr("Quick preview")
+            symbol: "visibility"
+            onTriggered: root.treeQuickViewRequested(treeContext.targetUri, treeContext.targetName,
+                                                     treeContext.targetDirectory)
+        }
         MenuSeparator {}
-        HicsMenuItem { actionId: "copy"; commands: root.contextCommands; text: qsTr("Copy"); symbol: "content_copy"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedFiles() }
-        HicsMenuItem { actionId: "cut"; commands: root.contextCommands; objectName: "treeCutFilesAction"; text: qsTr("Cut", "verb"); symbol: "content_cut"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
-        HicsMenuItem { actionId: "paste"; commands: root.contextCommands; objectName: "treePasteFilesAction"; text: qsTr("Paste"); symbol: "content_paste"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.requestPaste() }
+        HicsMenuItem {
+            actionId: "copy"
+            commands: root.contextCommands
+            text: qsTr("Copy")
+            symbol: "content_copy"
+            enabled: root.selectionCount > 0
+            onTriggered: root.copySelectedFiles()
+        }
+        HicsMenuItem {
+            actionId: "cut"
+            commands: root.contextCommands
+            objectName: "treeCutFilesAction"
+            text: qsTr("Cut", "verb")
+            symbol: "content_cut"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.busy
+            onTriggered: root.cutSelectedFiles()
+        }
+        HicsMenuItem {
+            actionId: "paste"
+            commands: root.contextCommands
+            objectName: "treePasteFilesAction"
+            text: qsTr("Paste")
+            symbol: "content_paste"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+            onTriggered: root.requestPaste()
+        }
         HicsMenu {
             objectName: "treePasteAsMenu"
             actionId: "pasteAs"
             title: qsTr("Paste as")
-            HicsMenuItem { actionId: "pasteMove"; text: qsTr("Move"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("move") }
-            HicsMenuItem { actionId: "pasteCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("copy") }
-            HicsMenuItem { actionId: "pasteLink"; text: qsTr("Link"); symbol: "link"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("link") }
+            HicsMenuItem {
+                actionId: "pasteMove"
+                text: qsTr("Move")
+                symbol: "drive_file_move"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("move")
+            }
+            HicsMenuItem {
+                actionId: "pasteCopy"
+                text: qsTr("Copy")
+                symbol: "content_copy"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("copy")
+            }
+            HicsMenuItem {
+                actionId: "pasteLink"
+                text: qsTr("Link")
+                symbol: "link"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("link")
+            }
         }
         MenuSeparator {}
-        HicsMenuItem { actionId: "rename"; commands: root.contextCommands; objectName: "treeRenameAction"; text: qsTr("Rename"); symbol: "edit"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing && !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry; onTriggered: root.beginRename() }
-        HicsMenuItem { actionId: "moveTo"; commands: root.contextCommands; objectName: "treeMoveToAction"; text: qsTr("Move to…"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        HicsMenuItem {
+            actionId: "rename"
+            commands: root.contextCommands
+            objectName: "treeRenameAction"
+            text: qsTr("Rename")
+            symbol: "edit"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing &&
+                     !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen &&
+                     !root.newFolderEditing && !root.renamingEntry
+            onTriggered: root.beginRename()
+        }
+        HicsMenuItem {
+            actionId: "moveTo"
+            commands: root.contextCommands
+            objectName: "treeMoveToAction"
+            text: qsTr("Move to…")
+            symbol: "drive_file_move"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            onTriggered: root.moveToRequested()
+        }
         HicsMenu {
             objectName: "treeContextTransferMenu"
             actionId: "transfer"
             title: qsTr("File actions")
-            HicsMenuItem { actionId: "copyTo"; commands: root.contextCommands; text: qsTr("Copy to…"); symbol: "file_copy"; enabled: root.selectionCount > 0; onTriggered: root.copyToRequested() }
-            HicsMenuItem { actionId: "copyPath"; commands: root.contextCommands; text: qsTr("Copy path"); symbol: "link"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(false) }
-            HicsMenuItem { actionId: "copyName"; commands: root.contextCommands; text: qsTr("Copy name"); symbol: "text_fields"; enabled: root.selectionCount > 0; onTriggered: root.copySelectedText(true) }
+            HicsMenuItem {
+                actionId: "copyTo"
+                commands: root.contextCommands
+                text: qsTr("Copy to…")
+                symbol: "file_copy"
+                enabled: root.selectionCount > 0
+                onTriggered: root.copyToRequested()
+            }
+            HicsMenuItem {
+                actionId: "copyPath"
+                commands: root.contextCommands
+                text: qsTr("Copy path")
+                symbol: "link"
+                enabled: root.selectionCount > 0
+                onTriggered: root.copySelectedText(false)
+            }
+            HicsMenuItem {
+                actionId: "copyName"
+                commands: root.contextCommands
+                text: qsTr("Copy name")
+                symbol: "text_fields"
+                enabled: root.selectionCount > 0
+                onTriggered: root.copySelectedText(true)
+            }
         }
         HicsMenu {
             objectName: "treeContextSelectionMenu"
             actionId: "selection"
             title: qsTr("Selection")
-            HicsMenuItem { actionId: "all"; commands: root.contextCommands; text: qsTr("Select all"); symbol: "select_all"; onTriggered: if (loader.item) loader.item.selectAll() }
-            HicsMenuItem { actionId: "invert"; commands: root.contextCommands; text: qsTr("Invert selection"); symbol: "flip_to_back"; onTriggered: if (loader.item) loader.item.invertSelection() }
-            HicsMenuItem { actionId: "clear"; commands: root.contextCommands; text: qsTr("Deselect"); symbol: "deselect"; enabled: root.retainedSelectionCount > 0; onTriggered: root.clearVisibleSelection() }
+            HicsMenuItem {
+                actionId: "all"
+                commands: root.contextCommands
+                text: qsTr("Select all")
+                symbol: "select_all"
+                onTriggered: if (loader.item)
+                                 loader.item.selectAll()
+            }
+            HicsMenuItem {
+                actionId: "invert"
+                commands: root.contextCommands
+                text: qsTr("Invert selection")
+                symbol: "flip_to_back"
+                onTriggered: if (loader.item)
+                                 loader.item.invertSelection()
+            }
+            HicsMenuItem {
+                actionId: "clear"
+                commands: root.contextCommands
+                text: qsTr("Deselect")
+                symbol: "deselect"
+                enabled: root.retainedSelectionCount > 0
+                onTriggered: root.clearVisibleSelection()
+            }
         }
         MenuSeparator {}
-        HicsMenuItem { actionId: "trash"; commands: root.contextCommands; objectName: "treeTrashAction"; text: qsTr("Move to trash"); symbol: "delete"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.requestTrash() }
-        HicsMenuItem { actionId: "deletePermanent"; commands: root.contextCommands; objectName: "treeDeletePermanentlyAction"; text: qsTr("Delete permanently…"); symbol: "delete_forever"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.permanentDeleteRequested() }
+        HicsMenuItem {
+            actionId: "trash"
+            commands: root.contextCommands
+            objectName: "treeTrashAction"
+            text: qsTr("Move to trash")
+            symbol: "delete"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            onTriggered: root.requestTrash()
+        }
+        HicsMenuItem {
+            actionId: "deletePermanent"
+            commands: root.contextCommands
+            objectName: "treeDeletePermanentlyAction"
+            text: qsTr("Delete permanently…")
+            symbol: "delete_forever"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            onTriggered: root.permanentDeleteRequested()
+        }
         MenuSeparator {}
-        HicsMenuItem { actionId: "properties"; commands: root.contextCommands; text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(treeContext.targetUri, treeContext.targetName) }
+        HicsMenuItem {
+            actionId: "properties"
+            commands: root.contextCommands
+            text: qsTr("Properties")
+            symbol: "info"
+            onTriggered: root.treePropertiesRequested(treeContext.targetUri, treeContext.targetName)
+        }
     }
 
-
     /// Shift+Delete: permanent removal, always confirmed by the window.
-    signal permanentDeleteRequested()
+    signal permanentDeleteRequested
     /// Space: preview the entry without launching anything (REQ-SEL-015).
     signal quickViewRequested(int row)
-    signal patternRequested()
+    signal patternRequested
     /// A pointer press landed inside; the window uses it to pick the active panel.
-    signal activated()
+    signal activated
     signal contextOpenRequested(int row, bool ask)
     signal propertiesRequested(int row)
-    function activate(row) { activationRequested(row) }
+    function activate(row) {
+        activationRequested(row);
+    }
     function hoverMenu(uri, name, directory, point) {
-        hoverActions.uri = uri
-        hoverActions.label = name
-        hoverActions.directory = directory
-        hoverActions.popup(point.x, point.y)
+        hoverActions.uri = uri;
+        hoverActions.label = name;
+        hoverActions.directory = directory;
+        hoverActions.popup(point.x, point.y);
     }
     HicsMenu {
         id: hoverActions
@@ -1583,59 +2204,130 @@ FocusScope {
         property string label
         property bool directory
         exitFocusTarget: root
-        HicsMenuItem { actionId: "quickView"; commands: root.contextCommands; text: qsTr("Quick preview"); symbol: "visibility"; onTriggered: root.treeQuickViewRequested(hoverActions.uri, hoverActions.label, hoverActions.directory) }
-        HicsMenuItem { actionId: "openWith"; commands: root.contextCommands; text: qsTr("Open with…"); visible: !hoverActions.directory; symbol: "open_in_new"; onTriggered: root.treeOpenWithRequested(hoverActions.uri, hoverActions.label) }
-        HicsMenuItem { actionId: "properties"; commands: root.contextCommands; text: qsTr("Properties"); symbol: "info"; onTriggered: root.treePropertiesRequested(hoverActions.uri, hoverActions.label) }
+        HicsMenuItem {
+            actionId: "quickView"
+            commands: root.contextCommands
+            text: qsTr("Quick preview")
+            symbol: "visibility"
+            onTriggered: root.treeQuickViewRequested(hoverActions.uri, hoverActions.label,
+                                                     hoverActions.directory)
+        }
+        HicsMenuItem {
+            actionId: "openWith"
+            commands: root.contextCommands
+            text: qsTr("Open with…")
+            visible: !hoverActions.directory
+            symbol: "open_in_new"
+            onTriggered: root.treeOpenWithRequested(hoverActions.uri, hoverActions.label)
+        }
+        HicsMenuItem {
+            actionId: "properties"
+            commands: root.contextCommands
+            text: qsTr("Properties")
+            symbol: "info"
+            onTriggered: root.treePropertiesRequested(hoverActions.uri, hoverActions.label)
+        }
     }
     function showContext(row, selected, x, y) {
-        if (activeDirectoryModel.busy || switching) return
+        if (activeDirectoryModel.busy || switching)
+            return;
         if (row < 0 || row >= activeDirectoryModel.count) {
-            clearTypeAhead()
-            forceActiveFocus()
-            contextMenu.close()
-            treeContext.close()
-            backgroundContext.popup(x, y)
-            return
+            clearTypeAhead();
+            forceActiveFocus();
+            contextMenu.close();
+            treeContext.close();
+            backgroundContext.popup(x, y);
+            return;
         }
-        clearTypeAhead()
-        forceActiveFocus()
-        currentIndex = row
-        if (!selected) activeDirectoryModel.selectRow(row, 0)
-        else activeDirectoryModel.moveSelectionCursor(row)
-        backgroundContext.close()
-        treeContext.close()
-        contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row)
-        contextMenu.popup(x, y)
+        clearTypeAhead();
+        forceActiveFocus();
+        currentIndex = row;
+        if (!selected)
+            activeDirectoryModel.selectRow(row, 0);
+        else
+            activeDirectoryModel.moveSelectionCursor(row);
+        backgroundContext.close();
+        treeContext.close();
+        contextMenu.targetIdentity = activeDirectoryModel.rowIdentity(row);
+        contextMenu.popup(x, y);
     }
     HicsMenu {
         id: backgroundContext
         objectName: "backgroundContextMenu"
         exitFocusTarget: root
-        HicsMenuItem { actionId: "paste"; commands: root.contextCommands; symbol: "content_paste"; objectName: "backgroundPasteFilesAction"; text: qsTr("Paste"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.requestPaste() }
+        HicsMenuItem {
+            actionId: "paste"
+            commands: root.contextCommands
+            symbol: "content_paste"
+            objectName: "backgroundPasteFilesAction"
+            text: qsTr("Paste")
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+            onTriggered: root.requestPaste()
+        }
         HicsMenu {
             objectName: "backgroundPasteAsMenu"
             actionId: "pasteAs"
             title: qsTr("Paste as")
-            HicsMenuItem { actionId: "pasteMove"; text: qsTr("Move"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("move") }
-            HicsMenuItem { actionId: "pasteCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("copy") }
-            HicsMenuItem { actionId: "pasteLink"; text: qsTr("Link"); symbol: "link"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("link") }
+            HicsMenuItem {
+                actionId: "pasteMove"
+                text: qsTr("Move")
+                symbol: "drive_file_move"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("move")
+            }
+            HicsMenuItem {
+                actionId: "pasteCopy"
+                text: qsTr("Copy")
+                symbol: "content_copy"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("copy")
+            }
+            HicsMenuItem {
+                actionId: "pasteLink"
+                text: qsTr("Link")
+                symbol: "link"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("link")
+            }
         }
         MenuSeparator {}
-        HicsMenuItem { actionId: "newFolder"; commands: root.contextCommands; symbol: "create_new_folder"; objectName: "backgroundCreateFolderAction"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-        HicsMenuItem { actionId: "newFile"; commands: root.contextCommands; objectName: "createFileAction"; text: qsTr("Create file"); symbol: "note_add"; enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFile() }
+        HicsMenuItem {
+            actionId: "newFolder"
+            commands: root.contextCommands
+            symbol: "create_new_folder"
+            objectName: "backgroundCreateFolderAction"
+            text: qsTr("Create folder")
+            enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
+                     && !root.activeDirectoryModel.creatingDirectory
+            onTriggered: root.beginNewFolder()
+        }
+        HicsMenuItem {
+            actionId: "newFile"
+            commands: root.contextCommands
+            objectName: "createFileAction"
+            text: qsTr("Create file")
+            symbol: "note_add"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
+                     && !root.activeDirectoryModel.creatingDirectory
+            onTriggered: root.beginNewFile()
+        }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
         enabled: !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
         onTapped: point => {
-            const item = loader.item
-            if (!item) return
+            const item = loader.item;
+            if (!item)
+                return;
             if (!root.treeActive && !root.columnsActive && !root.galleryActive) {
-                const local = item.mapFromItem(root, point.position.x, point.position.y)
-                if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height) return
-                if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0) return
-            } else if (root.entryCount > 0) return
-            root.showContext(-1, false, point.position.x, point.position.y)
+                const local = item.mapFromItem(root, point.position.x, point.position.y);
+                if (local.x < 0 || local.y < 0 || local.x >= item.width || local.y >= item.height)
+                    return;
+                if (item.indexAt(local.x + item.contentX, local.y + item.contentY) >= 0)
+                    return;
+            } else if (root.entryCount > 0)
+                return;
+            root.showContext(-1, false, point.position.x, point.position.y);
         }
     }
     HicsMenu {
@@ -1645,10 +2337,12 @@ FocusScope {
         property string targetIdentity: ""
         property int refreshRevision: 0
         readonly property int targetRow: {
-            const revision = refreshRevision
-            return root.activeDirectoryModel.rowForIdentity(targetIdentity)
+            const revision = refreshRevision;
+            return root.activeDirectoryModel.rowForIdentity(targetIdentity);
         }
-        readonly property bool singleTarget: targetRow >= 0 && root.activeDirectoryModel.selectedCount <= 1 && !root.activeDirectoryModel.busy
+        readonly property bool singleTarget: targetRow >= 0
+                                             && root.activeDirectoryModel.selectedCount <= 1 &&
+                                             !root.activeDirectoryModel.busy
         palette.window: Theme.surfaceContainerHigh
         palette.windowText: Theme.mOnSurface
         palette.text: Theme.mOnSurface
@@ -1656,116 +2350,300 @@ FocusScope {
         palette.highlightedText: Theme.mOnSurface
         font.family: Theme.fontFamily
         // Chrome (membrane plate, fillet, M03 transitions) comes from HicsMenu.
-        HicsMenuItem { actionId: "open"; commands: root.contextCommands; symbol: "folder_open"; text: qsTr("Open", "verb"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, false) }
-        HicsMenuItem { actionId: "openWith"; commands: root.contextCommands; symbol: "open_in_new"; visible: contextMenu.targetRow >= 0 && !root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow); height: visible ? implicitHeight : 0; text: qsTr("Open with…"); enabled: contextMenu.singleTarget; onTriggered: root.contextOpenRequested(contextMenu.targetRow, true) }
+        HicsMenuItem {
+            actionId: "open"
+            commands: root.contextCommands
+            symbol: "folder_open"
+            text: qsTr("Open", "verb")
+            enabled: contextMenu.singleTarget
+            onTriggered: root.contextOpenRequested(contextMenu.targetRow, false)
+        }
+        HicsMenuItem {
+            actionId: "openWith"
+            commands: root.contextCommands
+            symbol: "open_in_new"
+            visible: contextMenu.targetRow >= 0 && !root.activeDirectoryModel.isDirectoryRow(
+                         contextMenu.targetRow)
+            height: visible ? implicitHeight : 0
+            text: qsTr("Open with…")
+            enabled: contextMenu.singleTarget
+            onTriggered: root.contextOpenRequested(contextMenu.targetRow, true)
+        }
         MenuSeparator {}
-        HicsMenuItem { actionId: "copy"; commands: root.contextCommands; symbol: "content_copy"; objectName: "copyFilesAction"; text: qsTr("Copy"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionFiles() }
-        HicsMenuItem { actionId: "cut"; commands: root.contextCommands; symbol: "content_cut"; objectName: "cutFilesAction"; text: qsTr("Cut", "verb"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.cutSelectedFiles() }
-        HicsMenuItem { actionId: "paste"; commands: root.contextCommands; symbol: "content_paste"; objectName: "pasteFilesAction"; text: qsTr("Paste"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.requestPaste() }
+        HicsMenuItem {
+            actionId: "copy"
+            commands: root.contextCommands
+            symbol: "content_copy"
+            objectName: "copyFilesAction"
+            text: qsTr("Copy")
+            enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy
+            onTriggered: root.activeDirectoryModel.copySelectionFiles()
+        }
+        HicsMenuItem {
+            actionId: "cut"
+            commands: root.contextCommands
+            symbol: "content_cut"
+            objectName: "cutFilesAction"
+            text: qsTr("Cut", "verb")
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.busy
+            onTriggered: root.cutSelectedFiles()
+        }
+        HicsMenuItem {
+            actionId: "paste"
+            commands: root.contextCommands
+            symbol: "content_paste"
+            objectName: "pasteFilesAction"
+            text: qsTr("Paste")
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+            onTriggered: root.requestPaste()
+        }
         HicsMenu {
             objectName: "PasteAsMenu"
             actionId: "pasteAs"
             title: qsTr("Paste as")
-            HicsMenuItem { objectName: "pasteMoveAction"; actionId: "pasteMove"; text: qsTr("Move"); symbol: "drive_file_move"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("move") }
-            HicsMenuItem { objectName: "pasteCopyAction"; actionId: "pasteCopy"; text: qsTr("Copy"); symbol: "content_copy"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("copy") }
-            HicsMenuItem { objectName: "pasteLinkAction"; actionId: "pasteLink"; text: qsTr("Link"); symbol: "link"; enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled; onTriggered: root.pasteAsRequested("link") }
+            HicsMenuItem {
+                objectName: "pasteMoveAction"
+                actionId: "pasteMove"
+                text: qsTr("Move")
+                symbol: "drive_file_move"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("move")
+            }
+            HicsMenuItem {
+                objectName: "pasteCopyAction"
+                actionId: "pasteCopy"
+                text: qsTr("Copy")
+                symbol: "content_copy"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("copy")
+            }
+            HicsMenuItem {
+                objectName: "pasteLinkAction"
+                actionId: "pasteLink"
+                text: qsTr("Link")
+                symbol: "link"
+                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                onTriggered: root.pasteAsRequested("link")
+            }
         }
-        HicsMenuItem { actionId: "pasteInto"; commands: root.contextCommands; height: visible ? implicitHeight : 0
+        HicsMenuItem {
+            actionId: "pasteInto"
+            commands: root.contextCommands
+            height: visible ? implicitHeight : 0
             objectName: "pasteIntoFolderAction"
             text: qsTr("Paste into folder")
             symbol: "content_paste"
-            visible: contextMenu.singleTarget && root.activeDirectoryModel.isDirectoryRow(contextMenu.targetRow)
+            visible: contextMenu.singleTarget && root.activeDirectoryModel.isDirectoryRow(
+                         contextMenu.targetRow)
             enabled: visible && root.pasteEnabled && !root.activeDirectoryModel.refreshing
             onTriggered: {
-                const model = root.activeDirectoryModel
-                const row = model.rowForIdentity(contextMenu.targetIdentity)
+                const model = root.activeDirectoryModel;
+                const row = model.rowForIdentity(contextMenu.targetIdentity);
                 if (row < 0 || !model.isDirectoryRow(row)) {
-                    root.transferProblem(qsTr("The destination is unavailable."))
-                    return
+                    root.transferProblem(qsTr("The destination is unavailable."));
+                    return;
                 }
-                root.pasteIntoRequested(model.rowUri(row), row, contextMenu.targetIdentity)
+                root.pasteIntoRequested(model.rowUri(row), row, contextMenu.targetIdentity);
             }
         }
         MenuSeparator {}
-        HicsMenuItem { actionId: "rename"; commands: root.contextCommands; symbol: "edit"; objectName: "entryRenameAction"; text: qsTr("Rename"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginRename() }
-        HicsMenuItem { actionId: "moveTo"; commands: root.contextCommands; symbol: "drive_file_move"; objectName: "moveToAction"; text: qsTr("Move to…"); enabled: !root.activeDirectoryModel.volumeReadOnly && root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing; onTriggered: root.moveToRequested() }
+        HicsMenuItem {
+            actionId: "rename"
+            commands: root.contextCommands
+            symbol: "edit"
+            objectName: "entryRenameAction"
+            text: qsTr("Rename")
+            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+                     !root.activeDirectoryModel.creatingDirectory
+            onTriggered: root.beginRename()
+        }
+        HicsMenuItem {
+            actionId: "moveTo"
+            commands: root.contextCommands
+            symbol: "drive_file_move"
+            objectName: "moveToAction"
+            text: qsTr("Move to…")
+            enabled: !root.activeDirectoryModel.volumeReadOnly
+                     && root.activeDirectoryModel.selectedCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            onTriggered: root.moveToRequested()
+        }
         HicsMenu {
             objectName: "contextMenuTransferMenu"
             actionId: "transfer"
             title: qsTr("File actions")
-            HicsMenuItem { actionId: "copyTo"; commands: root.contextCommands; symbol: "file_copy"; objectName: "copyToAction"; text: qsTr("Copy to…"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.copyToRequested() }
-            HicsMenuItem { actionId: "newFolder"; commands: root.contextCommands; symbol: "create_new_folder"; text: qsTr("Create folder"); enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.creatingDirectory; onTriggered: root.beginNewFolder() }
-            HicsMenuItem { actionId: "copyPath"; commands: root.contextCommands; symbol: "link"; text: qsTr("Copy path"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(false) }
-            HicsMenuItem { actionId: "copyName"; commands: root.contextCommands; symbol: "text_fields"; text: qsTr("Copy name"); enabled: root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.copySelectionText(true) }
+            HicsMenuItem {
+                actionId: "copyTo"
+                commands: root.contextCommands
+                symbol: "file_copy"
+                objectName: "copyToAction"
+                text: qsTr("Copy to…")
+                enabled: root.activeDirectoryModel.selectedCount > 0 &&
+                         !root.activeDirectoryModel.busy
+                onTriggered: root.copyToRequested()
+            }
+            HicsMenuItem {
+                actionId: "newFolder"
+                commands: root.contextCommands
+                symbol: "create_new_folder"
+                text: qsTr("Create folder")
+                enabled: !root.activeDirectoryModel.volumeReadOnly &&
+                         !root.activeDirectoryModel.busy &&
+                         !root.activeDirectoryModel.creatingDirectory
+                onTriggered: root.beginNewFolder()
+            }
+            HicsMenuItem {
+                actionId: "copyPath"
+                commands: root.contextCommands
+                symbol: "link"
+                text: qsTr("Copy path")
+                enabled: root.activeDirectoryModel.selectedCount > 0 &&
+                         !root.activeDirectoryModel.busy
+                onTriggered: root.activeDirectoryModel.copySelectionText(false)
+            }
+            HicsMenuItem {
+                actionId: "copyName"
+                commands: root.contextCommands
+                symbol: "text_fields"
+                text: qsTr("Copy name")
+                enabled: root.activeDirectoryModel.selectedCount > 0 &&
+                         !root.activeDirectoryModel.busy
+                onTriggered: root.activeDirectoryModel.copySelectionText(true)
+            }
         }
         HicsMenu {
             objectName: "contextMenuSelectionMenu"
             actionId: "selection"
             title: qsTr("Selection")
-            HicsMenuItem { actionId: "all"; commands: root.contextCommands; symbol: "select_all"; text: qsTr("Select all"); onTriggered: root.activeDirectoryModel.selectAll() }
-            HicsMenuItem { actionId: "invert"; commands: root.contextCommands; symbol: "flip_to_back"; text: qsTr("Invert selection"); enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy; onTriggered: root.activeDirectoryModel.invertSelection() }
-            HicsMenuItem { actionId: "clear"; commands: root.contextCommands; symbol: "deselect"; text: qsTr("Deselect"); enabled: root.retainedSelectionCount > 0; onTriggered: root.clearVisibleSelection() }
+            HicsMenuItem {
+                actionId: "all"
+                commands: root.contextCommands
+                symbol: "select_all"
+                text: qsTr("Select all")
+                onTriggered: root.activeDirectoryModel.selectAll()
+            }
+            HicsMenuItem {
+                actionId: "invert"
+                commands: root.contextCommands
+                symbol: "flip_to_back"
+                text: qsTr("Invert selection")
+                enabled: root.activeDirectoryModel.count > 0 && !root.activeDirectoryModel.busy
+                onTriggered: root.activeDirectoryModel.invertSelection()
+            }
+            HicsMenuItem {
+                actionId: "clear"
+                commands: root.contextCommands
+                symbol: "deselect"
+                text: qsTr("Deselect")
+                enabled: root.retainedSelectionCount > 0
+                onTriggered: root.clearVisibleSelection()
+            }
         }
         MenuSeparator {}
-        HicsMenuItem { actionId: "trash"; commands: root.contextCommands; symbol: "delete"
+        HicsMenuItem {
+            actionId: "trash"
+            commands: root.contextCommands
+            symbol: "delete"
             objectName: "trashAction"
             text: qsTr("Move to trash")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            enabled: !root.activeDirectoryModel.volumeReadOnly
+                     && root.activeDirectoryModel.selectedCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
             onTriggered: root.requestTrash()
         }
-        HicsMenuItem { actionId: "deletePermanent"; commands: root.contextCommands; symbol: "delete_forever"
+        HicsMenuItem {
+            actionId: "deletePermanent"
+            commands: root.contextCommands
+            symbol: "delete_forever"
             objectName: "deletePermanentlyAction"
             // Permanent removal is never the default action (REQ-OPS-062): it asks
             // for explicit confirmation and lists the objects.
             text: qsTr("Delete permanently…")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.activeDirectoryModel.selectedCount > 0 && !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
+            enabled: !root.activeDirectoryModel.volumeReadOnly
+                     && root.activeDirectoryModel.selectedCount > 0 &&
+                     !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
             onTriggered: root.permanentDeleteRequested()
         }
         MenuSeparator {}
-        HicsMenuItem { actionId: "properties"; commands: root.contextCommands; symbol: "info"; text: qsTr("Properties"); enabled: contextMenu.singleTarget; onTriggered: root.propertiesRequested(contextMenu.targetRow) }
+        HicsMenuItem {
+            actionId: "properties"
+            commands: root.contextCommands
+            symbol: "info"
+            text: qsTr("Properties")
+            enabled: contextMenu.singleTarget
+            onTriggered: root.propertiesRequested(contextMenu.targetRow)
+        }
     }
     Connections {
         target: root.entryEditOwner
         function onCreatingDirectoryChanged() {
-            const owner = root.entryEditOwner
-            if (!owner) return
-            if (owner.creatingDirectory) root.entryCompletionInputRevision = root.externalInputRevision
-            if (!owner.creatingDirectory) Qt.callLater(() => { if (owner) owner.flushRefresh() })
-            if (!root.entryEditOwner.creatingDirectory && !root.entryEditOwner.creationError.length) {
-                root.finishEntryEdit()
+            const owner = root.entryEditOwner;
+            if (!owner)
+                return;
+            if (owner.creatingDirectory)
+                root.entryCompletionInputRevision = root.externalInputRevision;
+            if (!owner.creatingDirectory)
+                Qt.callLater(() => {
+                    if (owner)
+                        owner.flushRefresh();
+                });
+            if (!root.entryEditOwner.creatingDirectory &&
+                    !root.entryEditOwner.creationError.length) {
+                root.finishEntryEdit();
             } else if (!root.entryEditOwner.creatingDirectory && root.newFolderEditing) {
-                root.renameAdvance = null
-                creationEditor.focusAfterError()
+                root.renameAdvance = null;
+                creationEditor.focusAfterError();
             }
         }
-        function onEntryEditFinished() { root.finishEntryEdit(true) }
-        function onRenameCommitted(sourceUri, targetUri) { root.remapRenameAdvance(sourceUri, targetUri) }
-        function onRefreshApplied() { renameContinuation.restart() }
-        function onSortApplied() { renameContinuation.restart() }
-        function onTreeRowsChanged() { renameContinuation.restart() }
-        function onBusyChanged() { renameContinuation.restart() }
-        function onRefreshingChanged() { renameContinuation.restart() }
-        function onSortingChanged() { renameContinuation.restart() }
+        function onEntryEditFinished() {
+            root.finishEntryEdit(true);
+        }
+        function onRenameCommitted(sourceUri, targetUri) {
+            root.remapRenameAdvance(sourceUri, targetUri);
+        }
+        function onRefreshApplied() {
+            renameContinuation.restart();
+        }
+        function onSortApplied() {
+            renameContinuation.restart();
+        }
+        function onTreeRowsChanged() {
+            renameContinuation.restart();
+        }
+        function onBusyChanged() {
+            renameContinuation.restart();
+        }
+        function onRefreshingChanged() {
+            renameContinuation.restart();
+        }
+        function onSortingChanged() {
+            renameContinuation.restart();
+        }
         function onCreationErrorChanged() {
             if (root.entryEditOwner && root.entryEditOwner.creationError.length) {
-                root.renameAdvance = null
-                creationEditor.focusAfterError()
+                root.renameAdvance = null;
+                creationEditor.focusAfterError();
             }
         }
         function onDirectoryCreated(row) {
-            if (root.renameAdvance) return
-            if (root.entryEditOwner !== root.activeDirectoryModel) return
-            ++root.zoomGeneration
+            if (root.renameAdvance)
+                return;
+            if (root.entryEditOwner !== root.activeDirectoryModel)
+                return;
+            ++root.zoomGeneration;
             if ((root.columnsActive || root.galleryActive) && loader.item) {
-                loader.item.completeEntryEdit(root.entryEditOwner, row)
-                return
+                loader.item.completeEntryEdit(root.entryEditOwner, row);
+                return;
             }
             // Native views batch structural changes until layout. Settle them
             // before publishing this checked URI/identity result, even when its
             // row equals the cursor value before the model changed.
-            if (loader.item) loader.item.forceLayout()
-            root.currentIndex = row
-            if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+            if (loader.item)
+                loader.item.forceLayout();
+            root.currentIndex = row;
+            if (loader.item)
+                loader.item.positionViewAtIndex(row, ListView.Contain);
         }
     }
     Connections {
@@ -1773,63 +2651,131 @@ FocusScope {
         // dataChanged includes our own selection preview; only structural
         // about-to signals invalidate the row indices used by the gesture.
         function onFilterAboutToApply() {
-            root.filterCursorAnchor = null
-            if (root.treeActive || root.columnsActive || root.galleryActive || !loader.item) return
-            const owner = root.activeDirectoryModel
-            if (owner.busy || owner.refreshing || owner.sorting) return
-            root.filterCursorAnchor = {owner: owner, viewport: loader.item, generation: root.viewGeneration,
-                snapshot: owner.rowSourceSnapshot(root.currentIndex), scroll: root.scrollReceipt(loader.item)}
+            root.filterCursorAnchor = null;
+            if (root.treeActive || root.columnsActive || root.galleryActive || !loader.item)
+                return;
+            const owner = root.activeDirectoryModel;
+            if (owner.busy || owner.refreshing || owner.sorting)
+                return;
+            root.filterCursorAnchor = {
+                owner: owner,
+                viewport: loader.item,
+                generation: root.viewGeneration,
+                snapshot: owner.rowSourceSnapshot(root.currentIndex),
+                scroll: root.scrollReceipt(loader.item)
+            };
         }
         function onFilterStateChanged() {
-            ++root.filterRevision
-            const anchor = root.filterCursorAnchor
-            root.filterCursorAnchor = null
-            if (!anchor || anchor.owner !== root.activeDirectoryModel || anchor.viewport !== loader.item
-                || anchor.generation !== root.viewGeneration || root.treeActive || root.columnsActive || root.galleryActive
-                || anchor.owner.busy || anchor.owner.refreshing || anchor.owner.sorting || anchor.owner.filterError.length) return
+            ++root.filterRevision;
+            const anchor = root.filterCursorAnchor;
+            root.filterCursorAnchor = null;
+            if (!anchor || anchor.owner !== root.activeDirectoryModel || anchor.viewport
+                    !== loader.item || anchor.generation !== root.viewGeneration || root.treeActive
+                    || root.columnsActive || root.galleryActive || anchor.owner.busy
+                    || anchor.owner.refreshing || anchor.owner.sorting
+                    || anchor.owner.filterError.length)
+                return;
             // Resolve only the pre-publication receipt: a retained selection may be
             // off projection, and a numeric fallback could target a different file.
-            const row = anchor.snapshot.length ? Math.max(-1, anchor.owner.rowForSourceSnapshot(anchor.snapshot)) : -1
-            root.currentIndex = row
-            anchor.viewport.currentIndex = row
-            root.restoreScroll(anchor.viewport, anchor.scroll)
+            const row = anchor.snapshot.length ? Math.max(-1, anchor.owner.rowForSourceSnapshot(
+                                                              anchor.snapshot)) : -1;
+            root.currentIndex = row;
+            anchor.viewport.currentIndex = row;
+            root.restoreScroll(anchor.viewport, anchor.scroll);
         }
-        function onModelAboutToBeReset() { fileTarget.invalidateTarget(); root.cancelBand() }
-        function onLayoutAboutToBeChanged() { fileTarget.invalidateTarget(); root.cancelBand() }
-        function onRowsAboutToBeInserted() { fileTarget.invalidateTarget(); root.cancelBand() }
-        function onRowsAboutToBeRemoved() { fileTarget.invalidateTarget(); root.cancelBand() }
-        function onRowsAboutToBeMoved() { fileTarget.invalidateTarget(); root.cancelBand() }
-        function onLocationChanged() { root.cancelPendingOpen(false); backgroundContext.close(); contextMenu.close(); ++root.zoomGeneration; root.clearTypeAhead(); root.reloadColumnWidths(); if (!root.activeDirectoryModel.creatingDirectory) root.newFolderEditing = false }
+        function onModelAboutToBeReset() {
+            fileTarget.invalidateTarget();
+            root.cancelBand();
+        }
+        function onLayoutAboutToBeChanged() {
+            fileTarget.invalidateTarget();
+            root.cancelBand();
+        }
+        function onRowsAboutToBeInserted() {
+            fileTarget.invalidateTarget();
+            root.cancelBand();
+        }
+        function onRowsAboutToBeRemoved() {
+            fileTarget.invalidateTarget();
+            root.cancelBand();
+        }
+        function onRowsAboutToBeMoved() {
+            fileTarget.invalidateTarget();
+            root.cancelBand();
+        }
+        function onLocationChanged() {
+            root.cancelPendingOpen(false);
+            backgroundContext.close();
+            contextMenu.close();
+            ++root.zoomGeneration;
+            root.clearTypeAhead();
+            root.reloadColumnWidths();
+            if (!root.activeDirectoryModel.creatingDirectory)
+                root.newFolderEditing = false;
+        }
         function onCountChanged() {
             // A background refresh changes the row count. Closing the menu here starts an
             // exit transition, and when that transition finishes Qt hands the focus back to
             // the row list — even though an editor has taken the keyboard meanwhile
             // (REQ-KBD-021). While a name is being typed the menu is inert, so leave it
             // alone and let the editor keep the focus.
-            if (contextMenu.opened && !root.newFolderEditing) contextMenu.close()
-            if (!root.activeDirectoryModel.refreshing) { ++root.zoomGeneration; root.clearTypeAhead() }
+            if (contextMenu.opened && !root.newFolderEditing)
+                contextMenu.close();
+            if (!root.activeDirectoryModel.refreshing) {
+                ++root.zoomGeneration;
+                root.clearTypeAhead();
+            }
         }
-        function onBusyChanged() { if (root.activeDirectoryModel.busy) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
-        function onRefreshingChanged() { if (root.activeDirectoryModel.refreshing) root.cancelPendingOpen(false); else root.activeDirectoryModel.flushRefresh() }
-        function onSortAboutToApply() { root.cancelBand(); root.captureRefreshAnchor() }
-        function onSortApplied() { root.restoreRefreshAnchor() }
-        function onRefreshAboutToApply() { root.cancelBand(); root.captureRefreshAnchor() }
+        function onBusyChanged() {
+            if (root.activeDirectoryModel.busy)
+                root.cancelPendingOpen(false);
+            else
+                root.activeDirectoryModel.flushRefresh();
+        }
+        function onRefreshingChanged() {
+            if (root.activeDirectoryModel.refreshing)
+                root.cancelPendingOpen(false);
+            else
+                root.activeDirectoryModel.flushRefresh();
+        }
+        function onSortAboutToApply() {
+            root.cancelBand();
+            root.captureRefreshAnchor();
+        }
+        function onSortApplied() {
+            root.restoreRefreshAnchor();
+        }
+        function onRefreshAboutToApply() {
+            root.cancelBand();
+            root.captureRefreshAnchor();
+        }
         function onRefreshApplied() {
-            ++root.detailRevision
-            contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576
-            if (contextMenu.opened && contextMenu.targetRow < 0) contextMenu.close()
-            root.restoreRefreshAnchor()
+            ++root.detailRevision;
+            contextMenu.refreshRevision = (contextMenu.refreshRevision + 1) % 1048576;
+            if (contextMenu.opened && contextMenu.targetRow < 0)
+                contextMenu.close();
+            root.restoreRefreshAnchor();
             // A read epoch can cancel an in-flight query. Retry the current live input,
             // without extending its expiry on every background filesystem event.
-            if (typeInput.text.length && (root.activeDirectoryModel.typeAheadSearching || !root.activeDirectoryModel.typeAheadMatch.length || root.activeDirectoryModel.typeAheadError.length))
-                root.searchPrefix(root.typeAheadIncludeCurrent, false, root.typeAheadReverse)
+            if (typeInput.text.length && (root.activeDirectoryModel.typeAheadSearching ||
+                                          !root.activeDirectoryModel.typeAheadMatch.length
+                                          || root.activeDirectoryModel.typeAheadError.length))
+                root.searchPrefix(root.typeAheadIncludeCurrent, false, root.typeAheadReverse);
         }
-        function onSortingChanged() { if (root.activeDirectoryModel.sorting) { root.cancelPendingOpen(false); root.clearTypeAhead() } else root.activeDirectoryModel.flushRefresh() }
+        function onSortingChanged() {
+            if (root.activeDirectoryModel.sorting) {
+                root.cancelPendingOpen(false);
+                root.clearTypeAhead();
+            } else
+                root.activeDirectoryModel.flushRefresh();
+        }
         function onTypeAheadFound(row) {
-            if (!root.activeFocus || typeInput.inputMethodComposing || !typeInput.text.length) return
-            ++root.zoomGeneration
-            root.currentIndex = row
-            if (loader.item) loader.item.positionViewAtIndex(row, ListView.Contain)
+            if (!root.activeFocus || typeInput.inputMethodComposing || !typeInput.text.length)
+                return;
+            ++root.zoomGeneration;
+            root.currentIndex = row;
+            if (loader.item)
+                loader.item.positionViewAtIndex(row, ListView.Contain);
         }
     }
     // SelectionContext already maintains the 16 selections per pane. Keep
@@ -1838,248 +2784,326 @@ FocusScope {
     property var returnHistory: []
     property var pendingReturn: null
     function returnViewport() {
-        if (columnsActive || !loader.item) return null // Columns own a separate per-URI cache.
-        if (treeActive) return readyTreeItem
-        return galleryActive ? loader.item.renameViewport : loader.item.viewport
+        if (columnsActive || !loader.item)
+            return null; // Columns own a separate per-URI cache.
+        if (treeActive)
+            return readyTreeItem;
+        return galleryActive ? loader.item.renameViewport : loader.item.viewport;
     }
     function rememberDirectory() {
-        const owner = directoryModel
-        const pane = returnViewport()
-        if (!pane || owner !== activeDirectoryModel) return
-        const key = owner.canonicalLocation(owner.location)
-        if (!key.length) return
-        const snapshot = row => treeActive ? (pane.rows[row]?.sourceSnapshot || "") : owner.rowSourceSnapshot(row)
-        const x = pane.contentX
-        const y = pane.contentY
-        let first = -1
+        const owner = directoryModel;
+        const pane = returnViewport();
+        if (!pane || owner !== activeDirectoryModel)
+            return;
+        const key = owner.canonicalLocation(owner.location);
+        if (!key.length)
+            return;
+        const snapshot = row => treeActive ? (pane.rows[row]?.sourceSnapshot || "") : owner.rowSourceSnapshot(
+                                                 row);
+        const x = pane.contentX;
+        const y = pane.contentY;
+        let first = -1;
         for (let gap = 1; first < 0 && gap <= Math.max(10, pane.spacing || 0) + 1; ++gap) {
-            first = pane.indexAt(x + (iconsActive ? cellWidth / 2 : gap), y + gap)
+            first = pane.indexAt(x + (iconsActive ? cellWidth / 2 : gap), y + gap);
         }
-        const item = first >= 0 ? pane.itemAtIndex(first) : null
+        const item = first >= 0 ? pane.itemAtIndex(first) : null;
         const receipt = {
-            key: key, mode: mode,
+            key: key,
+            mode: mode,
             cursor: snapshot(treeActive ? pane.currentIndex : currentIndex),
             first: item ? snapshot(first) : "",
             offset: item ? (galleryActive ? item.x - x : item.y - y) : 0
-        }
-        returnHistory = [receipt].concat(returnHistory.filter(item => item.key !== key).slice(0, 16))
+        };
+        returnHistory = [receipt].concat(returnHistory.filter(item => item.key !== key).slice(0,
+                                                                                              16));
+
     }
     function prioritizeVisibleMetadata() {
-        const pane = returnViewport()
-        if (!pane || !activeDirectoryModel || (!iconsActive && mode !== "list")) return
-        const x = pane.contentX + (iconsActive ? cellWidth / 2 : 1)
+        const pane = returnViewport();
+        if (!pane || !activeDirectoryModel || (!iconsActive && mode !== "list"))
+            return;
+        const x = pane.contentX + (iconsActive ? cellWidth / 2 : 1);
         for (let gap = 1; gap <= rowHeight; gap += 4) {
-            const row = pane.indexAt(x, pane.contentY + gap)
+            const row = pane.indexAt(x, pane.contentY + gap);
             if (row >= 0) {
-                activeDirectoryModel.prioritizeMetadata(row)
-                return
+                activeDirectoryModel.prioritizeMetadata(row);
+                return;
             }
         }
     }
     function restoreDirectoryHistory() {
-        const owner = directoryModel
-        const pending = pendingReturn
-        const pane = returnViewport()
-        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing) return
-        pendingReturn = null
-        const saved = pending.receipt
+        const owner = directoryModel;
+        const pending = pendingReturn;
+        const pane = returnViewport();
+        if (!pending || !pane || owner !== activeDirectoryModel || owner.busy || owner.refreshing)
+            return;
+        pendingReturn = null;
+        const saved = pending.receipt;
         if (pending.input !== externalInputRevision || pendingSearchHit || saved.mode !== mode
-                || saved.key !== owner.canonicalLocation(owner.location)) return
+                || saved.key !== owner.canonicalLocation(owner.location))
+            return;
         if (treeActive && pane.rows.some(item => item.loading)) {
-            pendingReturn = pending
-            return
+            pendingReturn = pending;
+            return;
         }
-        const lookup = data => !data ? -1 : treeActive
-            ? pane.rows.findIndex(row => row.sourceSnapshot === data) : owner.rowForSourceSnapshot(data)
-        const cursor = lookup(saved.cursor)
-        const first = lookup(saved.first)
+        const lookup = data => !data ? -1 : treeActive ? pane.rows.findIndex(row => row.sourceSnapshot
+                                                                                    === data) :
+                                                         owner.rowForSourceSnapshot(data);
+        const cursor = lookup(saved.cursor);
+        const first = lookup(saved.first);
         if (cursor >= 0) {
-            if (treeActive) pane.currentUri = pane.rows[cursor].uri
-            else currentIndex = cursor
-            pane.currentIndex = cursor
+            if (treeActive)
+                pane.currentUri = pane.rows[cursor].uri;
+            else
+                currentIndex = cursor;
+            pane.currentIndex = cursor;
         }
-        if (first < 0) return
+        if (first < 0)
+            return;
         if (!treeActive && !galleryActive) {
-            restoreScroll(pane, {id: owner.rowIdentity(first), offset: saved.offset})
-            return
+            restoreScroll(pane, {
+                              id: owner.rowIdentity(first),
+                              offset: saved.offset
+                          });
+            return;
         }
-        pane.forceLayout()
-        pane.positionViewAtIndex(first, ListView.Beginning)
-        pane.forceLayout()
-        const item = pane.itemAtIndex(first)
-        if (!item) return
+        pane.forceLayout();
+        pane.positionViewAtIndex(first, ListView.Beginning);
+        pane.forceLayout();
+        const item = pane.itemAtIndex(first);
+        if (!item)
+            return;
         if (galleryActive) {
-            const end = pane.originX + Math.max(0, pane.contentWidth - pane.width)
-            pane.contentX = Math.max(pane.originX, Math.min(end, item.x - saved.offset))
+            const end = pane.originX + Math.max(0, pane.contentWidth - pane.width);
+            pane.contentX = Math.max(pane.originX, Math.min(end, item.x - saved.offset));
         } else {
-            const end = pane.originY + Math.max(0, pane.contentHeight - pane.height)
-            pane.contentY = Math.max(pane.originY, Math.min(end, item.y - saved.offset))
+            const end = pane.originY + Math.max(0, pane.contentHeight - pane.height);
+            pane.contentY = Math.max(pane.originY, Math.min(end, item.y - saved.offset));
         }
     }
     Connections {
         target: root.directoryModel
-        function onLeavingDirectory() { root.rememberDirectory() }
+        function onLeavingDirectory() {
+            root.rememberDirectory();
+        }
         function onLocationChanged() {
-            root.pendingReturn = null
-            const key = root.directoryModel.canonicalLocation(root.directoryModel.location)
-            const receipt = root.returnHistory.find(item => item.key === key)
-            if (!receipt || root.pendingSearchHit) return
-            root.pendingReturn = {receipt: receipt, input: root.externalInputRevision}
+            root.pendingReturn = null;
+            const key = root.directoryModel.canonicalLocation(root.directoryModel.location);
+            const receipt = root.returnHistory.find(item => item.key === key);
+            if (!receipt || root.pendingSearchHit)
+                return;
+            root.pendingReturn = {
+                receipt: receipt,
+                input: root.externalInputRevision
+            };
         }
         function onBusyChanged() {
-            if (root.directoryModel.busy || !root.pendingReturn) return
+            if (root.directoryModel.busy || !root.pendingReturn)
+                return;
             if (root.directoryModel.error.length || root.directoryModel.creatingDirectory)
-                root.pendingReturn = null
-            else Qt.callLater(root.restoreDirectoryHistory)
+                root.pendingReturn = null;
+            else
+                Qt.callLater(root.restoreDirectoryHistory);
         }
-        function onTreeRowsChanged() { if (root.pendingReturn) Qt.callLater(root.restoreDirectoryHistory) }
-        function onRefreshingChanged() { if (root.pendingReturn) Qt.callLater(root.restoreDirectoryHistory) }
+        function onTreeRowsChanged() {
+            if (root.pendingReturn)
+                Qt.callLater(root.restoreDirectoryHistory);
+        }
+        function onRefreshingChanged() {
+            if (root.pendingReturn)
+                Qt.callLater(root.restoreDirectoryHistory);
+        }
     }
     property var refreshAnchor: null
     function captureRefreshAnchor() {
         // Tree and Columns own their identity-based cursor/scroll restoration.
-        if (treeActive || columnsActive || galleryActive) { refreshAnchor = null; return }
-        const viewport = loader.item
-        if (!viewport) return
-        refreshAnchor = {cursor: activeDirectoryModel.rowIdentity(currentIndex), oldCursor: currentIndex,
-                         scroll: scrollReceipt(viewport), mode: viewGeneration}
+        if (treeActive || columnsActive || galleryActive) {
+            refreshAnchor = null;
+            return;
+        }
+        const viewport = loader.item;
+        if (!viewport)
+            return;
+        refreshAnchor = {
+            cursor: activeDirectoryModel.rowIdentity(currentIndex),
+            oldCursor: currentIndex,
+            scroll: scrollReceipt(viewport),
+            mode: viewGeneration
+        };
     }
     function scrollReceipt(viewport) {
-        let first = -1
+        let first = -1;
         for (let delta = 1; delta <= 10 && first < 0; ++delta)
-            first = viewport.indexAt(viewport.contentX + (iconsActive ? cellWidth / 2 : 1), viewport.contentY + delta)
-        const item = first >= 0 ? viewport.itemAtIndex(first) : null
-        return item ? {id: activeDirectoryModel.rowIdentity(first), offset: item.y - viewport.contentY} : null
+            first = viewport.indexAt(viewport.contentX + (iconsActive ? cellWidth / 2 : 1),
+                                     viewport.contentY + delta);
+        const item = first >= 0 ? viewport.itemAtIndex(first) : null;
+        return item ? {
+                          id: activeDirectoryModel.rowIdentity(first),
+                          offset: item.y - viewport.contentY
+                      } : null;
     }
     function restoreScroll(viewport, receipt) {
-        if (!receipt) return
-        const first = activeDirectoryModel.rowForIdentity(receipt.id)
+        if (!receipt)
+            return;
+        const first = activeDirectoryModel.rowForIdentity(receipt.id);
         // A vanished anchor cannot authorize restoring an unrelated pixel position.
-        if (first < 0) return
-        viewport.forceLayout()
-        viewport.positionViewAtIndex(first, ListView.Beginning)
-        viewport.forceLayout()
-        const item = viewport.itemAtIndex(first)
-        if (!item) return
-        const bottom = viewport.originY + Math.max(0, viewport.contentHeight - viewport.height)
-        viewport.contentY = Math.max(viewport.originY, Math.min(bottom, item.y - receipt.offset))
+        if (first < 0)
+            return;
+        viewport.forceLayout();
+        viewport.positionViewAtIndex(first, ListView.Beginning);
+        viewport.forceLayout();
+        const item = viewport.itemAtIndex(first);
+        if (!item)
+            return;
+        const bottom = viewport.originY + Math.max(0, viewport.contentHeight - viewport.height);
+        viewport.contentY = Math.max(viewport.originY, Math.min(bottom, item.y - receipt.offset));
     }
     function restoreRefreshAnchor() {
-        const anchor = refreshAnchor
-        refreshAnchor = null
-        if (!anchor || treeActive || columnsActive || galleryActive) return
-        const generation = ++zoomGeneration
-        const row = activeDirectoryModel.rowForIdentity(anchor.cursor)
-        currentIndex = row >= 0 ? row : Math.min(anchor.oldCursor, activeDirectoryModel.count - 1)
+        const anchor = refreshAnchor;
+        refreshAnchor = null;
+        if (!anchor || treeActive || columnsActive || galleryActive)
+            return;
+        const generation = ++zoomGeneration;
+        const row = activeDirectoryModel.rowForIdentity(anchor.cursor);
+        currentIndex = row >= 0 ? row : Math.min(anchor.oldCursor, activeDirectoryModel.count - 1);
         Qt.callLater(() => {
-            if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive || columnsActive || galleryActive || !loader.item) return
-            const viewport = loader.item
-            viewport.currentIndex = currentIndex
-            restoreScroll(viewport, anchor.scroll)
-        })
+            if (generation !== zoomGeneration || anchor.mode !== viewGeneration || treeActive
+                    || columnsActive || galleryActive || !loader.item)
+                return;
+            const viewport = loader.item;
+            viewport.currentIndex = currentIndex;
+            restoreScroll(viewport, anchor.scroll);
+        });
     }
     /// One place that performs the switch, whatever the target mode.
     onModeChanged: {
-        cancelPendingOpen(false)
-        clearTypeAhead()
-        const generation = ++viewGeneration
-        switching = true
+        cancelPendingOpen(false);
+        clearTypeAhead();
+        const generation = ++viewGeneration;
+        switching = true;
         Qt.callLater(() => {
-            if (generation !== viewGeneration) return
-            const index = currentIndex
+            if (generation !== viewGeneration)
+                return;
+            const index = currentIndex;
             if (loader.item && !treeActive && !columnsActive && !galleryActive) {
-                loader.item.forceLayout()
-                loader.item.currentIndex = index
-                if (index >= 0) loader.item.positionViewAtIndex(index, ListView.Contain)
+                loader.item.forceLayout();
+                loader.item.currentIndex = index;
+                if (index >= 0)
+                    loader.item.positionViewAtIndex(index, ListView.Contain);
             }
-            switching = false
+            switching = false;
             // A newer popup, field or pane owns its focus. The menu's guarded
             // onClosed handles explicit return after a pointer mode choice.
-            if (root.activeFocus && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry)
-                focusContent()
-            modeReady()
-        })
+            if (root.activeFocus && !root.externalModalOpen && !root.newFolderEditing &&
+                    !root.renamingEntry)
+                focusContent();
+            modeReady();
+        });
     }
     function selectionModifiers(modifiers) {
-        return ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 : 0)
+        return ((modifiers & Qt.ControlModifier) ? 1 : 0) | ((modifiers & Qt.ShiftModifier) ? 2 :
+                                                                                              0);
     }
     function moveCursor(target, modifiers) {
-        cancelRepresentationCursor()
-        if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching) return
-        clearTypeAhead()
-        const jumpOwner = root.Window.window
+        cancelRepresentationCursor();
+        if (!activeDirectoryModel.count || activeDirectoryModel.busy || switching)
+            return;
+        clearTypeAhead();
+        const jumpOwner = root.Window.window;
         if (jumpOwner && jumpOwner.vimMode && !jumpOwner.secondaryActive && currentIndex >= 0)
-            jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex))
-        if (modifiers & Qt.ShiftModifier) activeDirectoryModel.anchorRange(cursorRow)
-        currentIndex = currentIndex < 0 && !(modifiers & Qt.ShiftModifier) ? 0 : Math.max(0, Math.min(activeDirectoryModel.count - 1, target))
+            jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex));
+        if (modifiers & Qt.ShiftModifier)
+            activeDirectoryModel.anchorRange(cursorRow);
+        currentIndex = currentIndex < 0 && !(modifiers & Qt.ShiftModifier) ? 0 : Math.max(0,
+                                                                                          Math.min(activeDirectoryModel.count
+                                                                                                   - 1, target));
         if (!(modifiers & Qt.ControlModifier) || (modifiers & Qt.ShiftModifier))
-            activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers))
-        else activeDirectoryModel.moveSelectionCursor(currentIndex)
+            activeDirectoryModel.selectRow(currentIndex, selectionModifiers(modifiers));
+        else
+            activeDirectoryModel.moveSelectionCursor(currentIndex);
         if (jumpOwner && jumpOwner.vimMode && !jumpOwner.secondaryActive)
-            jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex))
-        if (loader.item) loader.item.positionViewAtIndex(currentIndex, ListView.Contain)
+            jumpOwner.rememberJump(activeDirectoryModel.rowUri(currentIndex));
+        if (loader.item)
+            loader.item.positionViewAtIndex(currentIndex, ListView.Contain);
     }
     function containVisibleCursorAfterShrink(viewport, previousHeight) {
         if (previousHeight <= 0 || viewport.height >= previousHeight || !root.activeFocus
-            || root.switching || root.activeDirectoryModel.busy || root.activeDirectoryModel.refreshing) return
-        const item = viewport.currentItem
+                || root.switching || root.activeDirectoryModel.busy
+                || root.activeDirectoryModel.refreshing)
+            return;
+        const item = viewport.currentItem;
         // Preserve a cursor that was visible before footer/layout shrink. A
         // manually scrolled-away cursor must not pull the viewport back to it.
-        if (!item || item.y < viewport.contentY - 1
-            || item.y + item.height > viewport.contentY + previousHeight + 1) return
-        viewport.forceLayout()
-        viewport.positionViewAtIndex(root.currentIndex, ListView.Contain)
+        if (!item || item.y < viewport.contentY - 1 || item.y + item.height > viewport.contentY
+                + previousHeight + 1)
+            return;
+        viewport.forceLayout();
+        viewport.positionViewAtIndex(root.currentIndex, ListView.Contain);
     }
-    onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item && loader.item.currentIndex !== currentIndex) loader.item.currentIndex = currentIndex
+    onCurrentIndexChanged: if (!root.columnsActive && !root.treeActive && loader.item
+                                   && loader.item.currentIndex !== currentIndex)
+                               loader.item.currentIndex = currentIndex
     property string appliedLocation: ""
     function applyPreferredMode() {
         if (!directoryModel || directoryModel.busy || !directoryModel.location.length
-            || appliedLocation === directoryModel.location) return
-        appliedLocation = directoryModel.location
-        const preferred = directoryModel.preferredMode()
-        if (preferred.length) setMode(preferred)
+                || appliedLocation === directoryModel.location)
+            return;
+        appliedLocation = directoryModel.location;
+        const preferred = directoryModel.preferredMode();
+        if (preferred.length)
+            setMode(preferred);
     }
     Component.onCompleted: {
-        reloadColumnWidths()
-        Qt.callLater(root.applyPreferredMode)
+        reloadColumnWidths();
+        Qt.callLater(root.applyPreferredMode);
     }
     // M06: a live texture displays the sole input/model projection. On replacement
     // its last rendered texture freezes; the second slot displays the new projection.
     // Recursive rendering is off: these layers never request idle animation frames.
     property bool softwareDirectRendering: false
-    readonly property bool viewEffectsVisible: visible && width > 0 && height > 0 && Motion.viewDuration > 0
-        // Software ShaderEffectSource can produce an opaque black viewport
-        // on scaled displays. Render the live surface directly in that case.
-        && !(GraphicsInfo.api === GraphicsInfo.Software && (softwareDirectRendering || Screen.devicePixelRatio > 1))
-        && root.Window.window && root.Window.window.visible
-        && root.Window.window.visibility !== Window.Minimized
+    readonly property bool viewEffectsVisible: visible && width > 0 && height > 0
+                                               && Motion.viewDuration > 0 &&
+                                               // Software ShaderEffectSource can produce an opaque black viewport
+                                               // on scaled displays. Render the live surface directly in that case.
+                                               !(GraphicsInfo.api === GraphicsInfo.Software && (
+                                                     softwareDirectRendering
+                                                     || Screen.devicePixelRatio > 1))
+                                               && root.Window.window && root.Window.window.visible
+                                               && root.Window.window.visibility !== Window.Minimized
     property int activeViewTexture: 0
     property int outgoingViewTexture: -1
     property real outgoingViewOpacity: 0
     function finishViewCrossfade() {
-        viewCrossfade.stop()
-        outgoingViewTexture = -1
-        outgoingViewOpacity = 0
+        viewCrossfade.stop();
+        outgoingViewTexture = -1;
+        outgoingViewOpacity = 0;
     }
     function beginViewCrossfade() {
-        if (!viewEffectsVisible) { finishViewCrossfade(); return }
+        if (!viewEffectsVisible) {
+            finishViewCrossfade();
+            return;
+        }
         // A burst changes the underlying projection immediately and keeps the current
         // alpha. It neither restarts the old image at 1 nor queues obsolete modes.
-        if (outgoingViewTexture >= 0) return
-        const slot = activeViewTexture === 0 ? viewTexture0 : viewTexture1
-        if (!slot.item || !slot.item.textureReady) return
-        outgoingViewTexture = activeViewTexture
-        activeViewTexture = 1 - activeViewTexture
-        outgoingViewOpacity = 1
-        viewCrossfade.start()
+        if (outgoingViewTexture >= 0)
+            return;
+        const slot = activeViewTexture === 0 ? viewTexture0 : viewTexture1;
+        if (!slot.item || !slot.item.textureReady)
+            return;
+        outgoingViewTexture = activeViewTexture;
+        activeViewTexture = 1 - activeViewTexture;
+        outgoingViewOpacity = 1;
+        viewCrossfade.start();
     }
-    onViewEffectsVisibleChanged: if (!viewEffectsVisible) finishViewCrossfade()
+    onViewEffectsVisibleChanged: if (!viewEffectsVisible)
+                                     finishViewCrossfade()
     NumberAnimation {
         id: viewCrossfade
         objectName: "viewContentCrossfade"
         target: root
         property: "outgoingViewOpacity"
-        from: 1; to: 0
+        from: 1
+        to: 0
         duration: Motion.viewDuration
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Motion.viewCurve
@@ -2089,7 +3113,8 @@ FocusScope {
         id: viewTexture0
         objectName: "viewTextureSlot0"
         property int textureIndex: 0
-        active: root.viewEffectsVisible && (root.activeViewTexture === 0 || root.outgoingViewTexture === 0)
+        active: root.viewEffectsVisible && (root.activeViewTexture === 0
+                                            || root.outgoingViewTexture === 0)
         anchors.fill: parent
         z: root.outgoingViewTexture === textureIndex ? 1 : 0
         sourceComponent: viewTextureComponent
@@ -2099,7 +3124,8 @@ FocusScope {
         id: viewTexture1
         objectName: "viewTextureSlot1"
         property int textureIndex: 1
-        active: root.viewEffectsVisible && (root.activeViewTexture === 1 || root.outgoingViewTexture === 1)
+        active: root.viewEffectsVisible && (root.activeViewTexture === 1
+                                            || root.outgoingViewTexture === 1)
         anchors.fill: parent
         z: root.outgoingViewTexture === textureIndex ? 1 : 0
         sourceComponent: viewTextureComponent
@@ -2110,7 +3136,8 @@ FocusScope {
         ShaderEffectSource {
             property int textureIndex: 0
             property bool textureReady: false
-            objectName: root.outgoingViewTexture === textureIndex ? "viewOutgoingSnapshot" : "viewLiveTexture"
+            objectName: root.outgoingViewTexture === textureIndex ? "viewOutgoingSnapshot" :
+                                                                    "viewLiveTexture"
             sourceItem: viewSurface
             hideSource: true
             live: root.activeViewTexture === textureIndex
@@ -2129,235 +3156,281 @@ FocusScope {
         anchors.fill: parent
         // Match the ApplicationWindow canvas. Opaque snapshots allow source-over
         // fading without dimming overlapping glyphs or exposing the live old view.
-        Rectangle { anchors.fill: parent; color: Theme.surface; z: -2 }
-    // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
-    ListHeader {
-        id: listHeader
-        paneFrameRadius: root.paneFrameRadius
-        objectName: "listHeaderHost"
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        visible: root.mode === "list"
-        directoryModel: root.directoryModel
-        // One source of truth for column widths: the header and the rows both read
-        // `root.columnWidths`, so a resize moves them together instead of leaving the
-        // header on the new width and the cells on their old built-in defaults.
-        widths: root.columnWidths
-        columnGap: root.columnGap
-        handleWidth: root.resizeGap
-        propertyWidth: root.propertyWidth
-        propertyHeading: root.propertyHeading
-        propertyNumeric: root.propertyNumeric
-        ownerWidth: root.ownerWidth
-        targetWidth: root.targetWidth
-        nameWidth: root.detailsNameWidth
-        iconWidth: root.rowIconWidth
-        contentWidth: root.detailsContentWidth
-        contentX: loader.item && root.mode === "list" ? loader.item.contentX : 0
-        columnDefaults: [root.sizeColumnWidth, root.modifiedColumnWidth, root.typeColumnWidth]
-        onColumnWidthsChanged: widths => {
-            // The rows read this same value, so a resize moves the cells with the header
-            // (REQ-VIEW-031) instead of leaving them on their built-in defaults.
-            root.columnWidths = widths
-            root.activeDirectoryModel.setColumnWidths(JSON.stringify(widths))
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.surface
+            z: -2
         }
-        onAutoFitRequested: index => {
-            const estimated = root.activeDirectoryModel.autoFitColumn(index)
-            if (estimated > 0) listHeader.setColumnWidth(index, estimated)
-        }
-    }
-    Rectangle {
-        id: groupStrip
-        objectName: "folderGroupHeader"
-        anchors.top: listHeader.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        color: Theme.surfaceContainerHigh
-        radius: Theme.radiusMedium
-        visible: root.mode === "list" && root.directoryModel.groupField > 0 && (root.directoryModel.count > 0 || folded > 0)
-        readonly property int folded: root.directoryModel.collapsedCount
-        readonly property bool ready: !root.directoryModel.busy && !root.directoryModel.sorting
-            && !root.directoryModel.refreshing && !root.directoryModel.filterError.length
-        height: visible ? Math.max(Theme.touchTargetSize, groupLabel.implicitHeight + 2 * Theme.spaceS) : 0
-        ToolbarButton {
-            id: collapse
-            objectName: "collapseGroup"
+        // The list view carries a column header (REQ-VIEW-032); the icon grid has none.
+        ListHeader {
+            id: listHeader
+            paneFrameRadius: root.paneFrameRadius
+            objectName: "listHeaderHost"
+            anchors.top: parent.top
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            visible: groupStrip.firstRow >= 0
-            enabled: groupStrip.ready && groupStrip.folded < 256
-            compact: true
-            symbol: "expand_less"
-            text: qsTr("Collapse group")
-            Accessible.name: text + " " + groupLabel.text
-            onClicked: root.directoryModel.foldGroup(groupStrip.firstRow)
-        }
-        ToolbarButton {
-            id: expand
-            objectName: "expandGroup"
             anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            visible: groupStrip.folded > 0
-            enabled: groupStrip.ready
-            compact: true
-            symbol: "expand_more"
-            text: qsTr("Restore last group")
-            onClicked: root.directoryModel.foldGroup(-1)
+            visible: root.mode === "list"
+            directoryModel: root.directoryModel
+            // One source of truth for column widths: the header and the rows both read
+            // `root.columnWidths`, so a resize moves them together instead of leaving the
+            // header on the new width and the cells on their old built-in defaults.
+            widths: root.columnWidths
+            columnGap: root.columnGap
+            handleWidth: root.resizeGap
+            propertyWidth: root.propertyWidth
+            propertyHeading: root.propertyHeading
+            propertyNumeric: root.propertyNumeric
+            ownerWidth: root.ownerWidth
+            targetWidth: root.targetWidth
+            nameWidth: root.detailsNameWidth
+            iconWidth: root.rowIconWidth
+            contentWidth: root.detailsContentWidth
+            contentX: loader.item && root.mode === "list" ? loader.item.contentX : 0
+            columnDefaults: [root.sizeColumnWidth, root.modifiedColumnWidth, root.typeColumnWidth]
+            onColumnWidthsChanged: widths => {
+                // The rows read this same value, so a resize moves the cells with the header
+                // (REQ-VIEW-031) instead of leaving them on their built-in defaults.
+                root.columnWidths = widths;
+                root.activeDirectoryModel.setColumnWidths(JSON.stringify(widths));
+            }
+            onAutoFitRequested: index => {
+                const estimated = root.activeDirectoryModel.autoFitColumn(index);
+                if (estimated > 0)
+                    listHeader.setColumnWidth(index, estimated);
+            }
         }
-        readonly property var viewport: visible && loader.item ? loader.item.viewport : null
-        property int revision: 0
-        Connections {
-            target: groupStrip.visible ? root.directoryModel : null
-            function onSortApplied() { ++groupStrip.revision }
-            function onRefreshApplied() { ++groupStrip.revision }
-            function onFilterStateChanged() { ++groupStrip.revision }
-            function onCountChanged() { ++groupStrip.revision }
+        Rectangle {
+            id: groupStrip
+            objectName: "folderGroupHeader"
+            anchors.top: listHeader.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusMedium
+            visible: root.mode === "list" && root.directoryModel.groupField > 0 && (
+                         root.directoryModel.count > 0 || folded > 0)
+            readonly property int folded: root.directoryModel.collapsedCount
+            readonly property bool ready: !root.directoryModel.busy && !root.directoryModel.sorting
+                                          && !root.directoryModel.refreshing &&
+                                          !root.directoryModel.filterError.length
+            height: visible ? Math.max(Theme.touchTargetSize, groupLabel.implicitHeight + 2 * Theme.spaceS) :
+                              0
+
+            ToolbarButton {
+                id: collapse
+                objectName: "collapseGroup"
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                visible: groupStrip.firstRow >= 0
+                enabled: groupStrip.ready && groupStrip.folded < 256
+                compact: true
+                symbol: "expand_less"
+                text: qsTr("Collapse group")
+                Accessible.name: text + " " + groupLabel.text
+                onClicked: root.directoryModel.foldGroup(groupStrip.firstRow)
+            }
+            ToolbarButton {
+                id: expand
+                objectName: "expandGroup"
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: groupStrip.folded > 0
+                enabled: groupStrip.ready
+                compact: true
+                symbol: "expand_more"
+                text: qsTr("Restore last group")
+                onClicked: root.directoryModel.foldGroup(-1)
+            }
+            readonly property var viewport: visible && loader.item ? loader.item.viewport : null
+            property int revision: 0
+            Connections {
+                target: groupStrip.visible ? root.directoryModel : null
+                function onSortApplied() {
+                    ++groupStrip.revision;
+                }
+                function onRefreshApplied() {
+                    ++groupStrip.revision;
+                }
+                function onFilterStateChanged() {
+                    ++groupStrip.revision;
+                }
+                function onCountChanged() {
+                    ++groupStrip.revision;
+                }
+            }
+            readonly property int firstRow: {
+                if (!viewport || !viewport.count)
+                    return -1;
+                const x = viewport.contentX + viewport.width / 2;
+                const y = Math.max(viewport.originY, viewport.contentY);
+                const at = viewport.indexAt(x, y);
+                return at >= 0 ? at : Math.max(0, viewport.indexAt(x, y + 3));
+            }
+            readonly property var info: {
+                if (firstRow < 0 || !root.directoryModel.groupField)
+                    return null;
+                const revisionAtRead = revision;
+                return JSON.parse(root.directoryModel.groupSummary(firstRow) || "null");
+            }
+            function title(data) {
+                if (!data)
+                    return "";
+                if (data.kind === "folders")
+                    return qsTr("Folders");
+                if (data.kind === "untagged")
+                    return qsTr("No tags");
+                if (data.kind === "none")
+                    return qsTr("No extension");
+                if (data.label === null)
+                    return qsTr("Not available");
+                if (data.kind !== "size")
+                    return data.label;
+                const bounds = ["0", "1", "1000", "1000000", "1000000000"];
+                const bucket = Number(data.label);
+                if (bucket === 0)
+                    return Format.dataSizeText("0");
+                const low = Format.dataSizeText(bounds[bucket]);
+                if (bucket === 4)
+                    return "≥ " + low;
+                return low + " – < " + Format.dataSizeText(bounds[bucket + 1]);
+            }
+            Label {
+                id: groupLabel
+                objectName: "folderGroupTitle"
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: collapse.visible ? collapse.right : parent.left
+                anchors.right: groupCount.left
+                anchors.margins: Theme.spaceM
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: groupStrip.info ? groupStrip.title(groupStrip.info) : qsTr("Collapsed groups")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                color: Theme.onSurface
+                Accessible.name: text + " · " + groupCount.text
+            }
+            Label {
+                id: groupCount
+                objectName: "folderGroupCount"
+                anchors.right: expand.visible ? expand.left : parent.right
+                anchors.rightMargin: Theme.spaceM
+                anchors.verticalCenter: parent.verticalCenter
+                text: groupStrip.info ? Format.number(groupStrip.info.count) : Format.number(
+                                            groupStrip.folded)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSmall
+                color: Theme.onSurface
+            }
         }
-        readonly property int firstRow: {
-            if (!viewport || !viewport.count) return -1
-            const x = viewport.contentX + viewport.width / 2
-            const y = Math.max(viewport.originY, viewport.contentY)
-            const at = viewport.indexAt(x, y)
-            return at >= 0 ? at : Math.max(0, viewport.indexAt(x, y + 3))
+        /// REQ-A11Y-011: the tree's accessible container. Details publishes itself as the
+        /// Table through `listHost` and the icon grid as the List through `gridHost`; the tree
+        /// is a bare `ListView`, and `Accessible.role` on a `ListView` would replace its row
+        /// children, so the container is a sibling `AccessibilityHost` that names the mode
+        /// instead. It is created only in tree mode: the tree itself is never wrapped, because
+        /// its delegate twisty must stay a direct child of the `ListView` for
+        /// `delegateModel.itemsIndex` (a second tree anywhere inside the first would be in that
+        /// scope, and opening a row would open the wrong tree).
+        Loader {
+            id: treeContainerLoader
+            active: root.treeActive
+            anchors.fill: parent
+            sourceComponent: AccessibilityHost {
+                id: treeContainer
+                objectName: "viewAccessibilityHost"
+                role: root.accessibilityContainerRole
+                Accessible.name: root.accessibilityName
+                Accessible.description: root.accessibilityDescription
+                Accessible.focusable: true
+                // The mode changes before Loader replaces the previous projection.
+                // Only a ready FolderTree implements this viewport contract.
+                viewport: root.readyTreeItem
+            }
         }
-        readonly property var info: {
-            if (firstRow < 0 || !root.directoryModel.groupField) return null
-            const revisionAtRead = revision
-            return JSON.parse(root.directoryModel.groupSummary(firstRow) || "null")
+        Loader {
+            id: loader
+            objectName: "activeViewLoader"
+            anchors.fill: parent
+            anchors.topMargin: (root.newFolderEditing && !root.renamingEntry
+                                ? creationEditor.height + Theme.small : 0) + root.headerOffset
+            enabled: !root.newFolderEditing || root.renamingEntry
+            sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive
+                                                                          ? columnsViewComponent : (
+                                                                                root.treeActive
+                                                                                ? tree : (
+                                                                                      root.iconsActive
+                                                                                      ? grid : list)))
+            onLoaded: {
+                Qt.callLater(root.restoreRepresentationCursor);
+                if (!root.columnsActive && !root.treeActive)
+                    item.currentIndex = root.currentIndex;
+                if (root.activeFocus && !root.externalModalOpen && !root.newFolderEditing &&
+                        !root.renamingEntry)
+                    root.focusContent();
+            }
         }
-        function title(data) {
-            if (!data) return ""
-            if (data.kind === "folders") return qsTr("Folders")
-            if (data.kind === "untagged") return qsTr("No tags")
-            if (data.kind === "none") return qsTr("No extension")
-            if (data.label === null) return qsTr("Not available")
-            if (data.kind !== "size") return data.label
-            const bounds = ["0","1","1000","1000000","1000000000"]
-            const bucket = Number(data.label)
-            if (bucket === 0) return Format.dataSizeText("0")
-            const low = Format.dataSizeText(bounds[bucket])
-            if (bucket === 4) return "≥ " + low
-            return low + " – < " + Format.dataSizeText(bounds[bucket + 1])
+        FileDrop {
+            id: fileTarget
+            objectName: "fileDropTarget"
+            anchors.fill: loader
+            z: 4
+            host: root.Window.window
+            ownerView: root
+            viewport: loader.item
+            enabled: (root.bandAvailable || !!root.readyTreeItem) && !root.newFolderEditing &&
+                     !root.externalModalOpen && !root.contextMenuShowing
         }
         Label {
-            id: groupLabel
-            objectName: "folderGroupTitle"
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: collapse.visible ? collapse.right : parent.left
-            anchors.right: groupCount.left
+            objectName: "dropMimeLabel"
+            visible: root.directoryModel && root.directoryModel.dropMime.length > 0
+            text: root.directoryModel ? root.directoryModel.dropMime : ""
+            color: Theme.onPrimaryContainer
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontLarger
+            padding: Theme.spaceS
+            z: 5
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
             anchors.margins: Theme.spaceM
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            text: groupStrip.info ? groupStrip.title(groupStrip.info) : qsTr("Collapsed groups")
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: Theme.onSurface
-            Accessible.name: text + " · " + groupCount.text
+            background: Rectangle {
+                color: Theme.primaryContainer
+                radius: Theme.radiusMedium
+            }
+            Accessible.name: text
         }
-        Label {
-            id: groupCount
-            objectName: "folderGroupCount"
-            anchors.right: expand.visible ? expand.left : parent.right
-            anchors.rightMargin: Theme.spaceM
-            anchors.verticalCenter: parent.verticalCenter
-            text: groupStrip.info ? Format.number(groupStrip.info.count) : Format.number(groupStrip.folded)
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSmall
-            color: Theme.onSurface
+        FolderPlaceholder {
+            anchors.fill: loader
+            owner: root.activeDirectoryModel
+            allowPaste: root.pasteEnabled
+            visible: !root.columnsActive && !root.newFolderEditing && owner && !owner.busy
+                     && owner.count === 0 && !owner.collapsedCount
+            enabled: !root.externalModalOpen && owner && !owner.creatingDirectory &&
+                     !owner.refreshing
+            onRequested: action => root.handleEmptyAction(owner, action)
         }
-    }
-    /// REQ-A11Y-011: the tree's accessible container. Details publishes itself as the
-    /// Table through `listHost` and the icon grid as the List through `gridHost`; the tree
-    /// is a bare `ListView`, and `Accessible.role` on a `ListView` would replace its row
-    /// children, so the container is a sibling `AccessibilityHost` that names the mode
-    /// instead. It is created only in tree mode: the tree itself is never wrapped, because
-    /// its delegate twisty must stay a direct child of the `ListView` for
-    /// `delegateModel.itemsIndex` (a second tree anywhere inside the first would be in that
-    /// scope, and opening a row would open the wrong tree).
-    Loader {
-        id: treeContainerLoader
-        active: root.treeActive
-        anchors.fill: parent
-        sourceComponent: AccessibilityHost {
-            id: treeContainer
-            objectName: "viewAccessibilityHost"
-            role: root.accessibilityContainerRole
-            Accessible.name: root.accessibilityName
-            Accessible.description: root.accessibilityDescription
-            Accessible.focusable: true
-            // The mode changes before Loader replaces the previous projection.
-            // Only a ready FolderTree implements this viewport contract.
-            viewport: root.readyTreeItem
+        LoadingSkeleton {
+            anchors.fill: loader
+            loading: !root.columnsActive && root.activeDirectoryModel.busy
+                     && root.activeDirectoryModel.count === 0
+            label: qsTr("Loading…")
         }
-    }
-    Loader {
-        id: loader
-        objectName: "activeViewLoader"
-        anchors.fill: parent
-        anchors.topMargin: (root.newFolderEditing && !root.renamingEntry ? creationEditor.height + Theme.small : 0)
-            + root.headerOffset
-        enabled: !root.newFolderEditing || root.renamingEntry
-        sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive ? columnsViewComponent : (root.treeActive ? tree : (root.iconsActive ? grid : list)))
-        onLoaded: {
-            Qt.callLater(root.restoreRepresentationCursor)
-            if (!root.columnsActive && !root.treeActive) item.currentIndex = root.currentIndex
-            if (root.activeFocus && !root.externalModalOpen && !root.newFolderEditing && !root.renamingEntry)
-                root.focusContent()
-        }
-    }
-    FileDrop {
-        id: fileTarget
-        objectName: "fileDropTarget"
-        anchors.fill: loader
-        z: 4
-        host: root.Window.window
-        ownerView: root
-        viewport: loader.item
-        enabled: (root.bandAvailable || !!root.readyTreeItem) && !root.newFolderEditing && !root.externalModalOpen && !root.contextMenuShowing
-    }
-    Label {
-        objectName: "dropMimeLabel"
-        visible: root.directoryModel && root.directoryModel.dropMime.length > 0
-        text: root.directoryModel ? root.directoryModel.dropMime : ""
-        color: Theme.onPrimaryContainer
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontLarger
-        padding: Theme.spaceS
-        z: 5
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.margins: Theme.spaceM
-        background: Rectangle { color: Theme.primaryContainer; radius: Theme.radiusMedium }
-        Accessible.name: text
-    }
-    FolderPlaceholder {
-        anchors.fill: loader
-        owner: root.activeDirectoryModel
-        allowPaste: root.pasteEnabled
-        visible: !root.columnsActive && !root.newFolderEditing && owner && !owner.busy && owner.count === 0 && !owner.collapsedCount
-        enabled: !root.externalModalOpen && owner && !owner.creatingDirectory && !owner.refreshing
-        onRequested: action => root.handleEmptyAction(owner, action)
-    }
-    LoadingSkeleton {
-        anchors.fill: loader
-        loading: !root.columnsActive && root.activeDirectoryModel.busy && root.activeDirectoryModel.count === 0
-        label: qsTr("Loading…")
-    }
     } // viewSurface: stable source, independent of Loader item lifetime
     Component {
         id: galleryViewComponent
         GalleryView {
             onStageImage: root.queueImage()
             interactionEnabled: !root.newFolderEditing && !root.externalModalOpen
-            renameEditingUri: root.newFolderEditing && root.renamingEntry ? root.renameTargetUri : ""
+            renameEditingUri: root.newFolderEditing && root.renamingEntry ? root.renameTargetUri :
+                                                                            ""
             renameActionHeight: creationEditor.actionBlockHeight
             renameActionsActive: root.newFolderEditing && root.renamingEntry
-            renameActionsCoverEntry: creationEditor.anchored
-                && root.renameActionRect.y + root.renameActionRect.height > root.renameTargetEntryRect.y
+            renameActionsCoverEntry: creationEditor.anchored && root.renameActionRect.y
+                                     + root.renameActionRect.height > root.renameTargetEntryRect.y
             pasteReadPending: root.pasteReadPending
             directoryModel: root.directoryModel
-            onInteracted: { root.activated(); root.cancelRepresentationCursor() }
+            onInteracted: {
+                root.activated();
+                root.cancelRepresentationCursor();
+            }
             currentIndex: root.currentIndex
             onCurrentIndexChanged: root.currentIndex = currentIndex
             onActivationRequested: row => root.activationRequested(row)
@@ -2365,8 +3438,8 @@ FocusScope {
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
             onContextMenuRequested: (row, sceneX, sceneY) => {
-                const point = root.mapFromItem(null, sceneX, sceneY)
-                root.showContext(row, true, point.x, point.y)
+                const point = root.mapFromItem(null, sceneX, sceneY);
+                root.showContext(row, true, point.x, point.y);
             }
         }
     }
@@ -2380,8 +3453,12 @@ FocusScope {
             Accessible.name: root.accessibilityName
             Accessible.description: root.accessibilityDescription
             Accessible.focusable: true
-            onViewportShrunk: (viewport, previousHeight) => root.containVisibleCursorAfterShrink(viewport, previousHeight)
-            onInteracted: { root.activated(); root.cancelRepresentationCursor() }
+            onViewportShrunk: (viewport, previousHeight) => root.containVisibleCursorAfterShrink(
+                                                                viewport, previousHeight)
+            onInteracted: {
+                root.activated();
+                root.cancelRepresentationCursor();
+            }
             initialLocation: root.directoryModel.location
             initialCursorUri: root.representationCursorUri
             pathResolver: root.directoryModel
@@ -2395,8 +3472,8 @@ FocusScope {
             onQuickViewRequested: row => root.quickViewRequested(row)
             onPropertiesRequested: row => root.propertiesRequested(row)
             onContextMenuRequested: (row, sceneX, sceneY) => {
-                const point = root.mapFromItem(null, sceneX, sceneY)
-                root.showContext(row, true, point.x, point.y)
+                const point = root.mapFromItem(null, sceneX, sceneY);
+                root.showContext(row, true, point.x, point.y);
             }
             onCopyToRequested: root.copyToRequested()
             onMoveToRequested: root.moveToRequested()
@@ -2413,33 +3490,42 @@ FocusScope {
             directoryModel: root.directoryModel
             onActivationRequested: (uri, name) => root.treeActivationRequested(uri, name)
             onNewTabUriRequested: (uri, directory) => root.newTabUriRequested(uri, directory)
-            onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name, directory)
-            onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX, sceneY)
+            onPreviewRequested: (uri, name, directory) => root.treeQuickViewRequested(uri, name,
+                                                                                      directory)
+            onContextMenuRequested: (index, sceneX, sceneY) => root.showTreeContext(index, sceneX,
+                                                                                    sceneY)
             onInteracted: root.activated()
             // REQ-VIEW-042: the tree renders only rows whose ancestors are open, so opening
             // a folder asks for its children instead of the tree walking the filesystem.
             Connections {
                 target: treeComponent
-                function onListingNeeded(uri) { root.listTreeChildren(uri) }
+                function onListingNeeded(uri) {
+                    root.listTreeChildren(uri);
+                }
             }
             Connections {
                 target: root.directoryModel
                 // Every rebuild of the projection rebuilds the tree root too: the tree shows
                 // the same entries, so it must not keep a snapshot from an earlier folder.
-                function onRefreshApplied() { root.resetTree() }
-                function onCountChanged() { root.resetTree() }
+                function onRefreshApplied() {
+                    root.resetTree();
+                }
+                function onCountChanged() {
+                    root.resetTree();
+                }
             }
         }
     }
     /// Rebuild the tree root from the current listing.
     function resetTree() {
-        activeDirectoryModel.treeReset()
-        if (readyTreeItem) readyTreeItem.refresh()
+        activeDirectoryModel.treeReset();
+        if (readyTreeItem)
+            readyTreeItem.refresh();
     }
     /// List one folder for the tree. The model lists it and delivers the children itself;
     /// the tree re-reads its rows on the model's change signals.
     function listTreeChildren(uri) {
-        activeDirectoryModel.treeList(uri)
+        activeDirectoryModel.treeList(uri);
     }
     // Associate the handler with the actual Flickable: Qt delivers its handlers before
     // ListView/GridView mousePressEvent acquires the exclusive grab. A sibling surface
@@ -2456,30 +3542,38 @@ FocusScope {
         // Observe passively so delegate buttons and the rubber-band drag keep their grabs.
         gesturePolicy: TapHandler.DragThreshold
         function isBackground(scenePosition) {
-            const local = viewport.mapFromItem(null, scenePosition.x, scenePosition.y)
-            if (local.x < 0 || local.y < 0 || local.x >= viewport.width || local.y >= viewport.height) return false
+            const local = viewport.mapFromItem(null, scenePosition.x, scenePosition.y);
+            if (local.x < 0 || local.y < 0 || local.x >= viewport.width || local.y
+                    >= viewport.height)
+                return false;
             for (const bar of [scrollBar, horizontalScrollBar]) {
-                if (!bar || !bar.visible) continue
-                const barPoint = bar.mapFromItem(null, scenePosition.x, scenePosition.y)
-                if (barPoint.x >= 0 && barPoint.y >= 0 && barPoint.x < bar.width && barPoint.y < bar.height) return false
+                if (!bar || !bar.visible)
+                    continue;
+                const barPoint = bar.mapFromItem(null, scenePosition.x, scenePosition.y);
+                if (barPoint.x >= 0 && barPoint.y >= 0 && barPoint.x < bar.width && barPoint.y
+                        < bar.height)
+                    return false;
             }
-            return viewport.indexAt(local.x + viewport.contentX, local.y + viewport.contentY) < 0
+            return viewport.indexAt(local.x + viewport.contentX, local.y + viewport.contentY) < 0;
         }
         onPressedChanged: {
-            if (pressed && isBackground(point.scenePosition)
-                && !(point.modifiers & (Qt.AltModifier | Qt.MetaModifier))) root.cancelPendingOpen()
+            if (pressed && isBackground(point.scenePosition) && !(point.modifiers & (Qt.AltModifier
+                                                                                     | Qt.MetaModifier)))
+                root.cancelPendingOpen();
         }
         onTapped: (eventPoint, button) => {
-            if (!isBackground(eventPoint.scenePosition)) return
-
-            if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-            root.clearTypeAhead()
-            root.cancelPendingOpen()
-            root.forceActiveFocus()
+            if (!isBackground(eventPoint.scenePosition))
+                return;
+            if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+                return;
+            root.clearTypeAhead();
+            root.cancelPendingOpen();
+            root.forceActiveFocus();
             if (point.modifiers & Qt.ShiftModifier)
-                root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1, root.selectionModifiers(point.modifiers))
+                root.activeDirectoryModel.selectRow(root.activeDirectoryModel.count - 1,
+                                                    root.selectionModifiers(point.modifiers));
             else if (!(point.modifiers & Qt.ControlModifier))
-                root.activeDirectoryModel.clearSelection()
+                root.activeDirectoryModel.clearSelection();
         }
     }
     Component {
@@ -2495,49 +3589,65 @@ FocusScope {
             viewport: listViewport
             verticalScrollBar: listScrollBar
             horizontalScrollBar: listHorizontalScrollBar
-        ListView {
-            id: listViewport
-            // Mouse drags belong to file transfer or band selection, never horizontal flicking.
-            acceptedButtons: Qt.NoButton
-            anchors.fill: parent
-            objectName: "listViewport"
-            // Start at the name column in RTL even when the canvas overflows.
-            // Preserve the distance from that edge while resizing a split pane.
-            readonly property real horizontalRange: Math.max(0, contentWidth - width)
-            property real previousRange: 0
-            onHorizontalRangeChanged: {
-                if (Qt.application.layoutDirection === Qt.RightToLeft) {
-                    const distance = Math.max(0, previousRange - contentX)
-                    contentX = Math.max(0, horizontalRange - distance)
+            ListView {
+                id: listViewport
+                // Mouse drags belong to file transfer or band selection, never horizontal flicking.
+                acceptedButtons: Qt.NoButton
+                anchors.fill: parent
+                objectName: "listViewport"
+                // Start at the name column in RTL even when the canvas overflows.
+                // Preserve the distance from that edge while resizing a split pane.
+                readonly property real horizontalRange: Math.max(0, contentWidth - width)
+                property real previousRange: 0
+                onHorizontalRangeChanged: {
+                    if (Qt.application.layoutDirection === Qt.RightToLeft) {
+                        const distance = Math.max(0, previousRange - contentX);
+                        contentX = Math.max(0, horizontalRange - distance);
+                    }
+                    previousRange = horizontalRange;
                 }
-                previousRange = horizontalRange
+                property real previousViewportHeight: 0
+                // A first selection reveals footer actions and can shrink this
+                // viewport after moveCursor positioned the row in the old geometry.
+                onHeightChanged: {
+                    const previous = previousViewportHeight;
+                    previousViewportHeight = height;
+                    root.containVisibleCursorAfterShrink(listViewport, previous);
+                }
+                WheelHandler {
+                    target: null
+                    acceptedModifiers: Qt.ControlModifier
+                    onWheel: event => root.handleZoomWheel(event)
+                }
+                clip: true
+                reuseItems: true
+                // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
+                cacheBuffer: Math.max(0, height)
+                keyNavigationEnabled: false
+                focus: false
+                spacing: Theme.rowGap
+                model: root.directoryModel
+                boundsBehavior: Flickable.StopAtBounds
+                contentWidth: root.detailsContentWidth
+                flickableDirection: Flickable.HorizontalAndVerticalFlick
+                ScrollBar.vertical: ScrollBar {
+                    id: listScrollBar
+                }
+                ScrollBar.horizontal: ScrollBar {
+                    id: listHorizontalScrollBar
+                    objectName: "detailsHorizontalScrollBar"
+                }
+                BackgroundTap {
+                    viewport: listViewport
+                    scrollBar: listScrollBar
+                    horizontalScrollBar: listHorizontalScrollBar
+                }
+                delegate: FileDelegate {
+                    controller: root
+                }
+                onCurrentIndexChanged: if (!root.switching)
+                                           root.currentIndex = currentIndex
             }
-            property real previousViewportHeight: 0
-            // A first selection reveals footer actions and can shrink this
-            // viewport after moveCursor positioned the row in the old geometry.
-            onHeightChanged: {
-                const previous = previousViewportHeight
-                previousViewportHeight = height
-                root.containVisibleCursorAfterShrink(listViewport, previous)
-            }
-            WheelHandler { target: null; acceptedModifiers: Qt.ControlModifier; onWheel: event => root.handleZoomWheel(event) }
-            clip: true
-            reuseItems: true
-            // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
-            cacheBuffer: Math.max(0, height)
-            keyNavigationEnabled: false
-            focus: false
-            spacing: Theme.rowGap
-            model: root.directoryModel
-            boundsBehavior: Flickable.StopAtBounds
-            contentWidth: root.detailsContentWidth
-            flickableDirection: Flickable.HorizontalAndVerticalFlick
-            ScrollBar.vertical: ScrollBar { id: listScrollBar }
-            ScrollBar.horizontal: ScrollBar { id: listHorizontalScrollBar; objectName: "detailsHorizontalScrollBar" }
-            BackgroundTap { viewport: listViewport; scrollBar: listScrollBar; horizontalScrollBar: listHorizontalScrollBar }
-            delegate: FileDelegate { controller: root }
-            onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
-        }
         }
     }
     Component {
@@ -2552,38 +3662,46 @@ FocusScope {
             Accessible.focusable: true
             viewport: gridViewport
             verticalScrollBar: gridScrollBar
-        GridView {
-            id: gridViewport
-            // Mouse drags belong to file transfer or band selection, never horizontal flicking.
-            acceptedButtons: Qt.NoButton
-            anchors.fill: parent
-            objectName: "gridViewport"
-            property real previousViewportHeight: 0
-            onHeightChanged: {
-                const previous = previousViewportHeight
-                previousViewportHeight = height
-                root.containVisibleCursorAfterShrink(gridViewport, previous)
+            GridView {
+                id: gridViewport
+                // Mouse drags belong to file transfer or band selection, never horizontal flicking.
+                acceptedButtons: Qt.NoButton
+                anchors.fill: parent
+                objectName: "gridViewport"
+                property real previousViewportHeight: 0
+                onHeightChanged: {
+                    const previous = previousViewportHeight;
+                    previousViewportHeight = height;
+                    root.containVisibleCursorAfterShrink(gridViewport, previous);
+                }
+                WheelHandler {
+                    target: null
+                    acceptedModifiers: Qt.ControlModifier
+                    onWheel: event => root.handleZoomWheel(event, point.scenePosition)
+                }
+                clip: true
+                reuseItems: true
+                // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
+                cacheBuffer: Math.max(0, height)
+                keyNavigationEnabled: false
+                focus: false
+                cellWidth: root.cellWidth
+                cellHeight: root.cellHeight
+                model: root.directoryModel
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {
+                    id: gridScrollBar
+                }
+                BackgroundTap {
+                    viewport: gridViewport
+                    scrollBar: gridScrollBar
+                }
+                delegate: FileDelegate {
+                    controller: root
+                }
+                onCurrentIndexChanged: if (!root.switching)
+                                           root.currentIndex = currentIndex
             }
-            WheelHandler {
-                target: null
-                acceptedModifiers: Qt.ControlModifier
-                onWheel: event => root.handleZoomWheel(event, point.scenePosition)
-            }
-            clip: true
-            reuseItems: true
-            // One screen of cache (REQ-VIEW-020); guarded because a negative value is an error.
-            cacheBuffer: Math.max(0, height)
-            keyNavigationEnabled: false
-            focus: false
-            cellWidth: root.cellWidth
-            cellHeight: root.cellHeight
-            model: root.directoryModel
-            boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { id: gridScrollBar }
-            BackgroundTap { viewport: gridViewport; scrollBar: gridScrollBar }
-            delegate: FileDelegate { controller: root }
-            onCurrentIndexChanged: if (!root.switching) root.currentIndex = currentIndex
-        }
         }
     }
     /// Background drag surface for the rubber band (§5). Background taps are handled
@@ -2597,7 +3715,8 @@ FocusScope {
         // reach the row's own TapHandler before this surface's handlers consider it, and a
         // surface declared after the Loader would otherwise sit on top of every row.
         z: -1
-        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive && !root.externalModalOpen
+        enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
+                 && !root.externalModalOpen
         // Admission must exclude the header before a handler can steal a grab.
         // Checking bandMayStartAt after activeChanged is too late for its controls.
         Item {
@@ -2605,7 +3724,8 @@ FocusScope {
             anchors.top: parent.top
             anchors.topMargin: root.headerOffset
             width: root.bandAvailable && loader.item ? loader.item.backgroundWidth : parent.width
-            height: root.bandAvailable && loader.item ? loader.item.backgroundHeight : parent.height - root.headerOffset
+            height: root.bandAvailable && loader.item ? loader.item.backgroundHeight :
+                                                        parent.height - root.headerOffset
             DragHandler {
                 id: backgroundDrag
                 objectName: "rubberBandDrag"
@@ -2624,48 +3744,62 @@ FocusScope {
                 onGrabChanged: (transition, point) => {
                     // A selection change can resize the footer before the drag
                     // threshold is crossed. Hit-test the original viewport now.
-                    if (transition === PointerDevice.GrabPassive && point.state === EventPoint.Pressed) {
-                        root.bandCancelled = false
-                        const viewport = loader.item
-                        admitted = false
-                        if (!viewport) return
-                        const start = viewport.mapFromItem(null, point.scenePosition.x, point.scenePosition.y)
-                        admitted = root.bandMayStartAt(start.x, start.y)
-                        if (admitted) admittedStart = Qt.point(start.x + viewport.contentX, start.y + viewport.contentY)
+                    if (transition === PointerDevice.GrabPassive && point.state
+                            === EventPoint.Pressed) {
+                        root.bandCancelled = false;
+                        const viewport = loader.item;
+                        admitted = false;
+                        if (!viewport)
+                            return;
+                        const start = viewport.mapFromItem(null, point.scenePosition.x,
+                                                           point.scenePosition.y);
+                        admitted = root.bandMayStartAt(start.x, start.y);
+                        if (admitted)
+                            admittedStart = Qt.point(start.x + viewport.contentX, start.y
+                                                     + viewport.contentY);
                     }
-                    if ((transition === PointerDevice.UngrabExclusive || transition === PointerDevice.UngrabPassive)
-                        && point.state === EventPoint.Released) {
+                    if ((transition === PointerDevice.UngrabExclusive || transition
+                         === PointerDevice.UngrabPassive) && point.state === EventPoint.Released) {
                         if (root.band && !root.bandCancelled && loader.item) {
-                            const local = loader.item.mapFromItem(null, point.scenePosition.x, point.scenePosition.y)
-                            root.bandPointer(local.x, local.y)
+                            const local = loader.item.mapFromItem(null, point.scenePosition.x,
+                                                                  point.scenePosition.y);
+                            root.bandPointer(local.x, local.y);
                         }
-                        if (root.band) root.endBand(!root.bandCancelled)
-                        root.bandCancelled = false
-                        root.bandPointerRelease()
+                        if (root.band)
+                            root.endBand(!root.bandCancelled);
+                        root.bandCancelled = false;
+                        root.bandPointerRelease();
                     } else if (transition === PointerDevice.CancelGrabExclusive) {
-                        if (root.band) root.cancelBand()
+                        if (root.band)
+                            root.cancelBand();
                     }
                 }
                 onActiveChanged: {
-                    const item = loader.item
-                    if (!active || !item || root.bandCancelled) return
+                    const item = loader.item;
+                    if (!active || !item || root.bandCancelled)
+                        return;
                     if (!root.band) {
-                        if (!admitted || !root.beginBand(admittedStart.x, admittedStart.y, centroid.modifiers)) return
-                        root.clearTypeAhead()
-                        root.cancelPendingOpen()
-                        root.forceActiveFocus()
+                        if (!admitted || !root.beginBand(admittedStart.x, admittedStart.y,
+                                                         centroid.modifiers))
+                            return;
+                        root.clearTypeAhead();
+                        root.cancelPendingOpen();
+                        root.forceActiveFocus();
                     }
-                    const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
-                    root.bandPointer(local.x, local.y)
+                    const local = item.mapFromItem(null, centroid.scenePosition.x,
+                                                   centroid.scenePosition.y);
+                    root.bandPointer(local.x, local.y);
                 }
                 onCentroidChanged: {
-                    const item = loader.item
+                    const item = loader.item;
                     // Qt resets the centroid when the released point becomes ineligible,
                     // before grabChanged. That reset is not a pointer move. The release
                     // branch samples its actual QEventPoint instead.
-                    if (!item || !root.band || !(centroid.pressedButtons & Qt.LeftButton)) return
-                    const local = item.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y)
-                    root.bandPointer(local.x, local.y)
+                    if (!item || !root.band || !(centroid.pressedButtons & Qt.LeftButton))
+                        return;
+                    const local = item.mapFromItem(null, centroid.scenePosition.x,
+                                                   centroid.scenePosition.y);
+                    root.bandPointer(local.x, local.y);
                 }
             }
         }
@@ -2693,324 +3827,508 @@ FocusScope {
     property int vimPrefix: 0
     property string vimSelection: ""
     property bool vimRange: false
-    Timer { id: vimTimeout; interval: 1500; onTriggered: root.resetVimPrefix() }
-    function resetVimPrefix() {
-        vimTimeout.stop()
-        vimPrefix = 0
-        vimCount = 0
-        vimSelection = ""
+    Timer {
+        id: vimTimeout
+        interval: 1500
+        onTriggered: root.resetVimPrefix()
     }
-    function resetVim() { resetVimPrefix(); vimRange = false }
+    function resetVimPrefix() {
+        vimTimeout.stop();
+        vimPrefix = 0;
+        vimCount = 0;
+        vimSelection = "";
+    }
+    function resetVim() {
+        resetVimPrefix();
+        vimRange = false;
+    }
     function vimKey(event) {
-        const owner = root.Window.window
-        if (!owner || !owner.vimMode || externalModalOpen || contextMenuShowing || band || newFolderEditing) return false
-        if (event.modifiers === Qt.ControlModifier && (event.key === Qt.Key_O || event.key === Qt.Key_I)
-            && !typeInput.inputMethodComposing && !typeInput.text.length && !owner.secondaryActive) {
-            owner.revisit(event.key === Qt.Key_O ? -1 : 1)
-            return true
+        const owner = root.Window.window;
+        if (!owner || !owner.vimMode || externalModalOpen || contextMenuShowing || band
+                || newFolderEditing)
+            return false;
+        if (event.modifiers === Qt.ControlModifier && (event.key === Qt.Key_O || event.key
+                                                       === Qt.Key_I) &&
+                !typeInput.inputMethodComposing && !typeInput.text.length &&
+                !owner.secondaryActive) {
+            owner.revisit(event.key === Qt.Key_O ? -1 : 1);
+            return true;
         }
-        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.GroupSwitchModifier)) {
-            resetVimPrefix()
-            return false
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier
+                               | Qt.GroupSwitchModifier)) {
+            resetVimPrefix();
+            return false;
         }
         if (event.key === Qt.Key_Escape) {
-            resetVim()
-            owner.vimMode = false
-            return true
+            resetVim();
+            owner.vimMode = false;
+            return true;
         }
-        if (!bandAvailable || typeInput.text.length || typeInput.inputMethodComposing) return false
-        const scan = event.nativeScanCode
-        if (event.key === Qt.Key_Shift) return false
-        const shift = !!(event.modifiers & Qt.ShiftModifier)
+        if (!bandAvailable || typeInput.text.length || typeInput.inputMethodComposing)
+            return false;
+        const scan = event.nativeScanCode;
+        if (event.key === Qt.Key_Shift)
+            return false;
+        const shift = !!(event.modifiers & Qt.ShiftModifier);
         if (!shift && scan >= 10 && scan <= 19) {
-            vimCount = Math.min(1000000, vimCount * 10 + (scan - 9) % 10)
-            vimTimeout.restart()
-            return true
+            vimCount = Math.min(1000000, vimCount * 10 + (scan - 9) % 10);
+            vimTimeout.restart();
+            return true;
         }
-        const prefix = vimPrefix
-        const receipt = vimSelection
-        const count = vimCount
-        resetVimPrefix()
-        if (!shift && (scan === 40 || scan === 29 || scan === 42 || scan === 52)
-            && scan !== prefix) {
+        const prefix = vimPrefix;
+        const receipt = vimSelection;
+        const count = vimCount;
+        resetVimPrefix();
+        if (!shift && (scan === 40 || scan === 29 || scan === 42 || scan === 52) && scan
+                !== prefix) {
+
             if (!event.isAutoRepeat) {
-                vimPrefix = scan
-                vimSelection = activeDirectoryModel.selectionRevision
-                vimTimeout.restart()
+                vimPrefix = scan;
+                vimSelection = activeDirectoryModel.selectionRevision;
+                vimTimeout.restart();
             }
-            return true
+            return true;
         }
         if (!shift && (scan === 40 || scan === 29)) {
-            if (!event.isAutoRepeat && receipt === activeDirectoryModel.selectionRevision && selectionCount > 0) {
-                if (scan === 40) requestTrash()
-                else copySelectedFiles()
+            if (!event.isAutoRepeat && receipt === activeDirectoryModel.selectionRevision
+                    && selectionCount > 0) {
+                if (scan === 40)
+                    requestTrash();
+                else
+                    copySelectedFiles();
             }
-            return true
+            return true;
         }
         if (shift && scan === 49 || !shift && prefix === 42 && scan === 43) {
-            navigateHome()
-            return true
+            navigateHome();
+            return true;
         }
-        if (!shift && prefix === 52 && scan === 32) { changeZoom(1); return true }
-        if (!shift && scan === 61) { owner.vimFilter(); return true }
-        if (!shift && scan === 33) { if (!event.isAutoRepeat) requestPaste(); return true }
-        if (shift && scan === 27) { if (!event.isAutoRepeat) beginRename(); return true }
+        if (!shift && prefix === 52 && scan === 32) {
+            changeZoom(1);
+            return true;
+        }
+        if (!shift && scan === 61) {
+            owner.vimFilter();
+            return true;
+        }
+        if (!shift && scan === 33) {
+            if (!event.isAutoRepeat)
+                requestPaste();
+            return true;
+        }
+        if (shift && scan === 27) {
+            if (!event.isAutoRepeat)
+                beginRename();
+            return true;
+        }
         if (scan === 55 && !shift) {
-            if (!event.isAutoRepeat) vimRange = !vimRange
-            return true
+            if (!event.isAutoRepeat)
+                vimRange = !vimRange;
+            return true;
         }
         if (!shift && !icons && (scan === 43 || scan === 46)) {
             if (!event.isAutoRepeat) {
-                if (scan === 43) navigateUp()
-                else if (cursorRow >= 0) activate(cursorRow)
+                if (scan === 43)
+                    navigateUp();
+                else if (cursorRow >= 0)
+                    activate(cursorRow);
             }
-            return true
+            return true;
         }
-        let target = cursorRow
+        let target = cursorRow;
         if (scan === 42 && (shift || prefix === 42))
-            target = count ? count - 1 : shift ? activeDirectoryModel.count - 1 : 0
-        else if (shift && scan === 55) target = activeDirectoryModel.count - 1
+            target = count ? count - 1 : shift ? activeDirectoryModel.count - 1 : 0;
+        else if (shift && scan === 55)
+            target = activeDirectoryModel.count - 1;
         else if (!shift && scan >= 43 && scan <= 46)
-            target += (count || 1) * (scan === 44 ? columns : scan === 45 ? -columns : scan === 43 ? -1 : 1)
-        else return false
+            target += (count || 1) * (scan === 44 ? columns : scan === 45 ? -columns : scan === 43 ?
+                                                                                -1 : 1);
+        else
+            return false;
         if (cursorRow >= 0) {
-            if (currentIndex < 0) currentIndex = cursorRow
-            moveCursor(target, vimRange || scan === 55 ? Qt.ShiftModifier : Qt.NoModifier)
+            if (currentIndex < 0)
+                currentIndex = cursorRow;
+            moveCursor(target, vimRange || scan === 55 ? Qt.ShiftModifier : Qt.NoModifier);
         }
-        return true
+        return true;
     }
     Keys.onPressed: event => {
         // Escape dismisses only the topmost layer. Capture ownership before
         // invalidation clears the delegate's preview flag.
-        const dismissPreview = event.key === Qt.Key_Escape && root.hoverPreviewOwner !== null
-        ++root.hoverEpoch
-        root.lastPlainClick = ""
+        const dismissPreview = event.key === Qt.Key_Escape && root.hoverPreviewOwner !== null;
+        ++root.hoverEpoch;
+        root.lastPlainClick = "";
         if (dismissPreview) {
-            event.accepted = true
-            return
+            event.accepted = true;
+            return;
         }
         // REQ-SEL-003: any key cancels a single-click opening that is still waiting, so a
         // user who starts typing or navigating is not launched somewhere mid-keystroke.
-        if (root.pendingOpenRow >= 0) root.cancelPendingOpen()
+        if (root.pendingOpenRow >= 0)
+            root.cancelPendingOpen();
         if (newFolderEditing) {
             // Escape can arrive before the queued focus handoff to the name field.
-            event.accepted = event.key === Qt.Key_Escape && !creationEditor.inputMethodComposing
-            if (event.accepted) cancelNewFolder()
-            return
+            event.accepted = event.key === Qt.Key_Escape && !creationEditor.inputMethodComposing;
+            if (event.accepted)
+                cancelNewFolder();
+            return;
         }
-        if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) { event.accepted = false; return }
-        if (event.key === root.windowKey("typeAheadPreviousKey") && typeInput.text.length && !root.externalModalOpen
-                && (event.modifiers === Qt.ControlModifier || event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier))) {
-            if (!event.isAutoRepeat) root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
-            event.accepted = true
-            return
+        if (typeInput.inputMethodComposing && event.key !== Qt.Key_Escape) {
+            event.accepted = false;
+            return;
         }
-        if (root.vimKey(event)) { event.accepted = true; return }
+        if (event.key === root.windowKey("typeAheadPreviousKey") && typeInput.text.length &&
+                !root.externalModalOpen && (event.modifiers === Qt.ControlModifier
+                                            || event.modifiers === (Qt.ControlModifier
+                                                                    | Qt.ShiftModifier))) {
+            if (!event.isAutoRepeat)
+                root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier));
+            event.accepted = true;
+            return;
+        }
+        if (root.vimKey(event)) {
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_S && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
                 && !root.externalModalOpen) {
-            event.accepted = true
+            event.accepted = true;
             if (!event.isAutoRepeat) {
-                root.clearTypeAhead()
-                root.patternRequested()
+                root.clearTypeAhead();
+                root.patternRequested();
             }
-            return
+            return;
         }
-        if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier
-                && !typeInput.text.length && !root.externalModalOpen && !event.isAutoRepeat) {
-            root.batchUndoRequested()
-            event.accepted = true
-            return
+        if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier &&
+                !typeInput.text.length && !root.externalModalOpen && !event.isAutoRepeat) {
+            root.batchUndoRequested();
+            event.accepted = true;
+            return;
         }
         if (event.key === Qt.Key_Escape && root.pasteReadPending) {
-            root.cancelPasteRequested()
-            event.accepted = true
-            return
+            root.cancelPasteRequested();
+            event.accepted = true;
+            return;
         }
-        if (root.galleryActive && loader.item && loader.item.handleKey(event)) { event.accepted = true; return }
-        if (root.readyTreeItem && root.readyTreeItem.handleKey(event)) { event.accepted = true; return }
+        if (root.galleryActive && loader.item && loader.item.handleKey(event)) {
+            event.accepted = true;
+            return;
+        }
+        if (root.readyTreeItem && root.readyTreeItem.handleKey(event)) {
+            event.accepted = true;
+            return;
+        }
         // Modal returnFocusItem can put focus on this scope rather than the
         // Columns child. A key already consumed by that child must not run twice.
-        if (root.columnsActive && loader.item && !event.accepted && loader.item.handleKey(event)) { event.accepted = true; return }
-        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & (Qt.AltModifier | Qt.MetaModifier))) {
-            if (event.key === Qt.Key_Equal || event.key === Qt.Key_Plus || event.key === Qt.Key_Minus || event.key === Qt.Key_0) {
-                if (event.key === Qt.Key_0) resetZoom()
-                else changeZoom(event.key === Qt.Key_Minus ? -1 : 1)
-                event.accepted = true
-                return
+        if (root.columnsActive && loader.item && !event.accepted && loader.item.handleKey(event)) {
+            event.accepted = true;
+            return;
+        }
+        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & (Qt.AltModifier
+                                                                           | Qt.MetaModifier))) {
+            if (event.key === Qt.Key_Equal || event.key === Qt.Key_Plus || event.key
+                    === Qt.Key_Minus || event.key === Qt.Key_0) {
+                if (event.key === Qt.Key_0)
+                    resetZoom();
+                else
+                    changeZoom(event.key === Qt.Key_Minus ? -1 : 1);
+                event.accepted = true;
+                return;
             }
         }
-        if (event.matches(StandardKey.Paste) || (event.key === Qt.Key_Insert && event.modifiers === Qt.ShiftModifier)) {
-            if (!event.isAutoRepeat && root.pasteEnabled && !root.externalModalOpen) root.requestPaste()
-            event.accepted = true
-            return
+        if (event.matches(StandardKey.Paste) || (event.key === Qt.Key_Insert && event.modifiers
+                                                 === Qt.ShiftModifier)) {
+            if (!event.isAutoRepeat && root.pasteEnabled && !root.externalModalOpen)
+                root.requestPaste();
+            event.accepted = true;
+            return;
         }
         // REQ-OPS-062: on this platform `QKeySequence::Cut` is bound to Shift+Delete, so
         // `matches(StandardKey.Cut)` swallowed the permanent-delete gesture before it could
         // reach the Delete case: the dialog never opened, and Delete did nothing at all.
         // The explicit Delete key is therefore handled first, and Ctrl+X keeps working.
         if (event.matches(StandardKey.Cut) && event.key !== Qt.Key_Delete) {
-            if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0) root.cutSelectedFiles()
-            event.accepted = true
-            return
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0)
+                root.cutSelectedFiles();
+            event.accepted = true;
+            return;
         }
         if (event.matches(StandardKey.Copy)) {
-            if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0) root.copySelectedFiles()
-            event.accepted = true
-            return
+            if (!event.isAutoRepeat && !activeDirectoryModel.busy && root.selectionCount > 0)
+                root.copySelectedFiles();
+            event.accepted = true;
+            return;
         }
-        if (event.key === Qt.Key_C && (event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier) || event.modifiers === (Qt.ControlModifier | Qt.AltModifier))) {
-            if (!event.isAutoRepeat) root.copySelectedText(event.modifiers === (Qt.ControlModifier | Qt.AltModifier))
-            event.accepted = true
-            return
+        if (event.key === Qt.Key_C && (event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)
+                                       || event.modifiers === (Qt.ControlModifier
+                                                               | Qt.AltModifier))) {
+            if (!event.isAutoRepeat)
+                root.copySelectedText(event.modifiers === (Qt.ControlModifier | Qt.AltModifier));
+            event.accepted = true;
+            return;
         }
-        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return
-        if (event.key === root.windowKey("contextMenuKey")
-                || (event.key === root.windowKey("contextMenuKeyAlt") && event.modifiers === Qt.ShiftModifier)) {
-            if (!event.isAutoRepeat) root.showKeyboardContext()
-            event.accepted = true
-            return
+        if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier))
+            return;
+        if (event.key === root.windowKey("contextMenuKey") || (event.key === root.windowKey(
+                                                                   "contextMenuKeyAlt")
+                                                               && event.modifiers
+                                                               === Qt.ShiftModifier)) {
+            if (!event.isAutoRepeat)
+                root.showKeyboardContext();
+            event.accepted = true;
+            return;
         }
         if (event.key === root.windowKey("typeAheadNextKey")) {
-            if (!typeInput.text.length || typeInput.inputMethodComposing) return
-            root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier))
-            event.accepted = true
-            return
+            if (!typeInput.text.length || typeInput.inputMethodComposing)
+                return;
+            root.searchPrefix(false, true, !!(event.modifiers & Qt.ShiftModifier));
+            event.accepted = true;
+            return;
         }
         if (arrowRepeat.consume(event)) {
-            event.accepted = true
-            return
+            event.accepted = true;
+            return;
         }
         switch (event.key) {
         case Qt.Key_Down:
             if (event.modifiers & Qt.ShiftModifier) {
                 // In a one-row grid there is no cell below. Extend in display order.
-                const delta = icons && columns < activeDirectoryModel.count ? columns : 1
-                moveCursor(cursorRow + delta, event.modifiers)
-                break
+                const delta = icons && columns < activeDirectoryModel.count ? columns : 1;
+                moveCursor(cursorRow + delta, event.modifiers);
+                break;
             }
-            if (icons && currentIndex >= 0 && Math.floor(currentIndex / columns) === Math.floor((activeDirectoryModel.count - 1) / columns)) break
-            moveCursor(currentIndex + columns, event.modifiers); break
+            if (icons && currentIndex >= 0 && Math.floor(currentIndex / columns) === Math.floor((
+                                                                                                    activeDirectoryModel.count
+                                                                                                    - 1) / columns))
+                break;
+            moveCursor(currentIndex + columns, event.modifiers);
+            break;
         case Qt.Key_Up:
-            if (icons && currentIndex >= 0 && currentIndex < columns) break
-            moveCursor(currentIndex - columns, event.modifiers); break
+            if (icons && currentIndex >= 0 && currentIndex < columns)
+                break;
+            moveCursor(currentIndex - columns, event.modifiers);
+            break;
         case Qt.Key_Right:
-            if (!icons) return
-            moveCursor(currentIndex + 1, event.modifiers); break
+            if (!icons)
+                return;
+            moveCursor(currentIndex + 1, event.modifiers);
+            break;
         case Qt.Key_Left:
-            if (!icons) return
-            moveCursor(currentIndex - 1, event.modifiers); break
+            if (!icons)
+                return;
+            moveCursor(currentIndex - 1, event.modifiers);
+            break;
         case Qt.Key_PageDown:
-            if (event.modifiers & Qt.ControlModifier) return // Reserved for next tab.
-            moveCursor(currentIndex + pageStep, event.modifiers); break
+            if (event.modifiers & Qt.ControlModifier)
+                // Reserved for next tab.
+                return;
+            moveCursor(currentIndex + pageStep, event.modifiers);
+            break;
         case Qt.Key_PageUp:
-            if (event.modifiers & Qt.ControlModifier) return // Reserved for previous tab.
-            moveCursor(currentIndex - pageStep, event.modifiers); break
+            if (event.modifiers & Qt.ControlModifier)
+                // Reserved for previous tab.
+                return;
+            moveCursor(currentIndex - pageStep, event.modifiers);
+            break;
         case Qt.Key_Backspace:
-            if (typeInput.text.length || event.modifiers !== Qt.NoModifier) return
+            if (typeInput.text.length || event.modifiers !== Qt.NoModifier)
+                return;
             if (!event.isAutoRepeat && !activeDirectoryModel.busy && !switching) {
-                if (!root.columnsActive || !loader.item || !loader.item.dismissRightColumns()) root.navigateUp()
+                if (!root.columnsActive || !loader.item || !loader.item.dismissRightColumns())
+                    root.navigateUp();
             }
-            break
-        case Qt.Key_Home: moveCursor(0, event.modifiers); break
-        case Qt.Key_End: moveCursor(activeDirectoryModel.count - 1, event.modifiers); break
+            break;
+        case Qt.Key_Home:
+            moveCursor(0, event.modifiers);
+            break;
+        case Qt.Key_End:
+            moveCursor(activeDirectoryModel.count - 1, event.modifiers);
+            break;
         case Qt.Key_A:
-            if (!(event.modifiers & Qt.ControlModifier)) return
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            clearTypeAhead()
-            if (event.modifiers & Qt.ShiftModifier) activeDirectoryModel.invertSelection()
-            else activeDirectoryModel.selectAll()
-            break
+            if (!(event.modifiers & Qt.ControlModifier))
+                return;
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
+            clearTypeAhead();
+            if (event.modifiers & Qt.ShiftModifier)
+                activeDirectoryModel.invertSelection();
+            else
+                activeDirectoryModel.selectAll();
+            break;
         case Qt.Key_H:
             // Ctrl+H toggles hidden entries (§7); the model keeps the remembered state.
-            if (event.modifiers !== Qt.ControlModifier) return
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            clearTypeAhead()
+            if (event.modifiers !== Qt.ControlModifier)
+                return;
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
+            clearTypeAhead();
             // The model returns the cursor to keep; dropping it loses the selection.
-            root.currentIndex = root.activeDirectoryModel.toggleHidden(root.currentIndex)
-            break
+            root.currentIndex = root.activeDirectoryModel.toggleHidden(root.currentIndex);
+            break;
         case Qt.Key_Space:
             if (!(event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
                 // Plain Space previews the entry and must never launch it (REQ-SEL-015).
                 // IME must win while a composition is active (REQ-SEL-018).
-                if (event.isAutoRepeat || typeInput.inputMethodComposing) return
-                if (cursorRow < 0) return
-                root.quickViewRequested(cursorRow)
-                break
+                if (event.isAutoRepeat || typeInput.inputMethodComposing)
+                    return;
+                if (cursorRow < 0)
+                    return;
+                root.quickViewRequested(cursorRow);
+                break;
             }
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            clearTypeAhead()
-            if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) root.clearVisibleSelection()
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
+            clearTypeAhead();
+            if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier))
+                root.clearVisibleSelection();
             else {
-                if (event.modifiers & Qt.ControlModifier) activeDirectoryModel.anchorRange(currentIndex)
-                activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier) ? 1 : 2)
+                if (event.modifiers & Qt.ControlModifier)
+                    activeDirectoryModel.anchorRange(currentIndex);
+                activeDirectoryModel.selectRow(currentIndex, (event.modifiers & Qt.ControlModifier)
+                                               ? 1 : 2);
             }
-            break
+            break;
         case Qt.Key_F8:
             // REQ-KBD-040: F8 is the alternative to Delete for moving to the trash.
-            if (event.modifiers !== Qt.NoModifier) return
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            if (typeInput.text.length || root.selectionCount === 0) return
-            clearTypeAhead()
-            root.requestTrash()
-            break
+            if (event.modifiers !== Qt.NoModifier)
+                return;
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
+            if (typeInput.text.length || root.selectionCount === 0)
+                return;
+            clearTypeAhead();
+            root.requestTrash();
+            break;
         case Qt.Key_Delete:
             // Delete means "move to the trash" (REQ-OPS-060). Shift+Delete is
             // permanent and therefore goes through an explicit confirmation dialog
             // opened by the window; the view only reports the intent.
-            if (event.isAutoRepeat) { event.accepted = true; return }
-            if (typeInput.text.length || root.selectionCount === 0) return
-            clearTypeAhead()
-            if (event.modifiers & Qt.ShiftModifier) root.permanentDeleteRequested()
-            else root.requestTrash()
-            break
-        case Qt.Key_Escape: {
+            if (event.isAutoRepeat) {
+                event.accepted = true;
+                return;
+            }
+            if (typeInput.text.length || root.selectionCount === 0)
+                return;
+            clearTypeAhead();
+            if (event.modifiers & Qt.ShiftModifier)
+                root.permanentDeleteRequested();
+            else
+                root.requestTrash();
+            break;
+        case Qt.Key_Escape:
+        {
             // REQ-KBD-013: exactly one layer per press, in the documented order. The order
             // lives in the model so it can be tested; this switch only performs it.
             // Bit values match `escape_flags` in the model: filter, quick view, dialog,
             // menu, rename, new folder, type-ahead.
-            let flags = 0
-            if (root.externalModalOpen) flags |= 4
-            if (root.contextMenuVisible) flags |= 8
-            if (root.renamingEntry) flags |= 16
-            if (root.newFolderEditing) flags |= 32
-            if (typeInput.text.length > 0) flags |= 64
-            const layer = activeDirectoryModel.escapeLayer(flags)
-            if (layer === 7) { clearTypeAhead(); Qt.inputMethod.reset() }
-            // Both the rename and the new-folder field are the same editor; dismissing it
-            // is one action either way.
-            else if (layer === 5 || layer === 6) { cancelNewFolder() }
-            else if (layer === 8 || layer === 0) {
-                // A band in progress is the innermost layer: Escape restores the selection
-                // it started from and keeps everything else untouched (REQ-SEL-037).
-                if (root.band) { root.cancelBand(); event.accepted = true; return }
-                if (!cutLifecycle.cancelCut()) {
-                    if (root.treeActive) { if (root.readyTreeItem) root.readyTreeItem.clearSelection() }
-                    else if (root.retainedSelectionCount > 0) activeDirectoryModel.clearSelection()
-                }
-            }
-            else return
-            break
+            let flags = 0;
+            if (root.externalModalOpen)
+                flags |= 4;
+            if (root.contextMenuVisible)
+                flags |= 8;
+            if (root.renamingEntry)
+                flags |= 16;
+            if (root.newFolderEditing)
+                flags |= 32;
+            if (typeInput.text.length > 0)
+                flags |= 64;
+            const layer = activeDirectoryModel.escapeLayer(flags);
+            if (layer === 7) {
+                clearTypeAhead();
+                Qt.inputMethod.reset();
+            } else
+                // Both the rename and the new-folder field are the same editor; dismissing it
+                // is one action either way.
+                if (layer === 5 || layer === 6) {
+                    cancelNewFolder();
+                } else if (layer === 8 || layer === 0) {
+                    // A band in progress is the innermost layer: Escape restores the selection
+                    // it started from and keeps everything else untouched (REQ-SEL-037).
+                    if (root.band) {
+                        root.cancelBand();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (!cutLifecycle.cancelCut()) {
+                        if (root.treeActive) {
+                            if (root.readyTreeItem)
+                                root.readyTreeItem.clearSelection();
+                        } else if (root.retainedSelectionCount > 0)
+                            activeDirectoryModel.clearSelection();
+                    }
+                } else
+                    return;
+            break;
         }
-        default: return
+        default:
+            return;
         }
-        event.accepted = true
+        event.accepted = true;
     }
     Keys.onReturnPressed: event => {
-        if (newFolderEditing) { event.accepted = false; return }
-        if (typeInput.inputMethodComposing) { event.accepted = false; return }
-        if (event.isAutoRepeat) { event.accepted = true; return }
-        if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) { event.accepted = false; return }
-        if (root.readyTreeItem) { root.readyTreeItem.activateCurrent(); event.accepted = true; return }
-        if (!typeAheadActivationReady) { event.accepted = true; return }
-        activate(currentIndex)
+        if (newFolderEditing) {
+            event.accepted = false;
+            return;
+        }
+        if (typeInput.inputMethodComposing) {
+            event.accepted = false;
+            return;
+        }
+        if (event.isAutoRepeat) {
+            event.accepted = true;
+            return;
+        }
+        if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier
+                               | Qt.MetaModifier)) {
+            event.accepted = false;
+            return;
+        }
+        if (root.readyTreeItem) {
+            root.readyTreeItem.activateCurrent();
+            event.accepted = true;
+            return;
+        }
+        if (!typeAheadActivationReady) {
+            event.accepted = true;
+            return;
+        }
+        activate(currentIndex);
     }
     Keys.onEnterPressed: event => {
-        if (newFolderEditing) { event.accepted = false; return }
-        if (typeInput.inputMethodComposing) { event.accepted = false; return }
-        if (event.isAutoRepeat) { event.accepted = true; return }
-        if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) { event.accepted = false; return }
-        if (root.readyTreeItem) { root.readyTreeItem.activateCurrent(); event.accepted = true; return }
-        if (!typeAheadActivationReady) { event.accepted = true; return }
-        activate(currentIndex)
+        if (newFolderEditing) {
+            event.accepted = false;
+            return;
+        }
+        if (typeInput.inputMethodComposing) {
+            event.accepted = false;
+            return;
+        }
+        if (event.isAutoRepeat) {
+            event.accepted = true;
+            return;
+        }
+        if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier
+                               | Qt.MetaModifier)) {
+            event.accepted = false;
+            return;
+        }
+        if (root.readyTreeItem) {
+            root.readyTreeItem.activateCurrent();
+            event.accepted = true;
+            return;
+        }
+        if (!typeAheadActivationReady) {
+            event.accepted = true;
+            return;
+        }
+        activate(currentIndex);
     }
 }

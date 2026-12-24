@@ -15,13 +15,16 @@ MenuItem {
     arrow: null
     padding: Theme.padM
     horizontalPadding: Theme.padL
-    implicitWidth: metrics.advanceWidth + horizontalPadding * 2 + (Theme.iconSizes[1] + Theme.spaceM) * 2
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight + topPadding + bottomPadding)
+    implicitWidth: metrics.advanceWidth + horizontalPadding * 2 + (Theme.iconSizes[1] + Theme.spaceM)
+                   * 2
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.space4XL, contentItem.implicitHeight
+                             + topPadding + bottomPadding)
     Accessible.role: Accessible.MenuItem
     Accessible.name: text
     Accessible.checkable: checkable
     Accessible.checked: checked
-    Accessible.description: enabled ? "" : qsTranslate("HicsMenuItem", "Action unavailable in the current state")
+    Accessible.description: enabled ? "" : qsTranslate("HicsMenuItem",
+                                                       "Action unavailable in the current state")
 
     TextMetrics {
         id: metrics
@@ -30,7 +33,9 @@ MenuItem {
     }
     contentItem: RowLayout {
         id: line
-        readonly property color ink: !option.enabled ? Qt.alpha(Theme.onSurface, 0.72) : option.checked ? Theme.onTertiaryContainer : Theme.onSurface
+        readonly property color ink: !option.enabled ? Qt.alpha(Theme.onSurface, 0.72) :
+                                                       option.checked ? Theme.onTertiaryContainer :
+                                                                        Theme.onSurface
         spacing: Theme.spaceM
         MaterialIcon {
             symbol: option.symbol

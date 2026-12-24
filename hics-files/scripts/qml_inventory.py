@@ -9,7 +9,10 @@ from presentation_contracts import QT, parse, objects, require
 def inspect(path):
     roots = parse(path)
     source = path.read_text()
-    formatted = subprocess.check_output([QT/"qmlformat", "-w", "4", path], text=True)
+    formatted = subprocess.check_output(
+        [QT/"qmlformat", "-s", str(Path(__file__).resolve().parents[1] / "qmlformat.ini"), path],
+        text=True,
+    )
     dynamic = [name for root in roots for obj in objects(root)
                for name, defs in obj["propertyDefs"].items() if defs[0]["typeName"] == "var"]
     return len(roots)-1, int(source != formatted), len(dynamic), len(late_required(source))

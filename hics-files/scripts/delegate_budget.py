@@ -53,8 +53,10 @@ def inspect():
                 for node in objects([row,base] if base else [row]):
                     for handler in node["bindings"].get("Component.onCompleted", []):
                         code = handler["value"]["code"].strip()
-                        require(re.fullmatch(r"Qt\.callLater\(\w+\)|\{ initialized = true; settle\.start\(\) \}",code),
-                                f"{key}: review synchronous completion {code}")
+                        require(re.fullmatch(
+                                    r"Qt\.callLater\(\w+\)|\{\s*initialized = true;\s*settle\.start\(\);\s*\}",
+                                    code,
+                                ), f"{key}: review synchronous completion {code}")
     require(len(rows) >= 50, "missing delegate coverage")
     return rows
 

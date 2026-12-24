@@ -23,7 +23,8 @@ Dialog {
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(Theme.scaled(620), parent.width - Theme.spaceXL)
-    height: Math.min(parent.height - Theme.spaceXL, titleLabel.implicitHeight + body.implicitHeight + dismiss.implicitHeight + 2 * padding + 2 * Theme.spaceM + Theme.spaceXS)
+    height: Math.min(parent.height - Theme.spaceXL, titleLabel.implicitHeight + body.implicitHeight
+                     + dismiss.implicitHeight + 2 * padding + 2 * Theme.spaceM + Theme.spaceXS)
     padding: Theme.spaceL
     modal: true
     closePolicy: Popup.CloseOnEscape
@@ -83,7 +84,8 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     wrapMode: Text.Wrap
-                    text: qsTr("Reports stay on this device. Nothing is sent. Review the data before sharing it yourself.")
+                    text: qsTr(
+                              "Reports stay on this device. Nothing is sent. Review the data before sharing it yourself.")
                     color: Theme.mOnSurfaceVariant
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontBodyLarge
@@ -94,7 +96,7 @@ Dialog {
                     label: qsTr("Last Rust panic")
                     value: dialog.describe(dialog.rustRecord)
                     onActiveFocusChanged: if (activeFocus)
-                        viewport.contentY = 0
+                                              viewport.contentY = 0
                 }
                 PropertyField {
                     objectName: "nativeCrashReport"
@@ -102,7 +104,9 @@ Dialog {
                     label: qsTr("Last native crash")
                     value: dialog.describe(dialog.nativeRecord)
                     onActiveFocusChanged: if (activeFocus)
-                        viewport.contentY = Math.max(0, viewport.contentHeight - viewport.height)
+                                              viewport.contentY = Math.max(0,
+                                                                           viewport.contentHeight
+                                                                           - viewport.height)
                 }
             }
         }

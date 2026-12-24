@@ -18,13 +18,17 @@ Image {
     QtObject {
         id: density
         readonly property real ratio: previewImage.Screen.devicePixelRatio
-        readonly property int edge: Math.max(1, Math.min(256, Math.ceil(Math.max(previewImage.width, previewImage.height) * ratio)))
+        readonly property int edge: Math.max(1, Math.min(256, Math.ceil(Math.max(previewImage.width,
+                                                                                 previewImage.height)
+                                                                        * ratio)))
         property bool resetting: false
         onRatioChanged: {
-            resetting = true
-            Qt.callLater(restore)
+            resetting = true;
+            Qt.callLater(restore);
         }
-        function restore() { resetting = false }
+        function restore() {
+            resetting = false;
+        }
     }
     fillMode: Image.PreserveAspectFit
 }

@@ -16,27 +16,23 @@ Dialog {
     readonly property var extra: metadata.inspection.length ? JSON.parse(metadata.inspection) : ({})
     readonly property var own: extra.own || ({})
     readonly property var annotations: own.values || ({})
-    readonly property bool hasSecurity: metadata.owner.length > 0
-        || metadata.permissions.length > 0
-        || metadata.acl.length > 0
-        || metadata.aclDefaultText.length > 0
-        || metadata.aclAvailable
-        || metadata.specialBits
-        || !!dialog.extra.label
-        || (dialog.extra.flags?.length || 0) > 0
-        || (dialog.extra.capabilities?.permitted?.length || 0) + (dialog.extra.capabilities?.inheritable?.length || 0) > 0
-        || dialog.extra.capabilities?.rootId != null
-        || !!dialog.extra.capabilityIssue
-    readonly property bool hasStorage: metadata.kind === 2
-        || (metadata.kind === 1 && !metadata.cloudFolder)
-        || metadata.links.length > 0
-        || !!dialog.extra.allocated
-        || (dialog.extra.regions?.length || 0) > 0
-    readonly property bool hasAdditional: !!dialog.extra.attributes?.length
-        || dialog.extra.project != null
-        || metadata.device.length > 0
-        || metadata.ioBlockSize.length > 0
-        || metadata.nameBytes.length > 0
+    readonly property bool hasSecurity: metadata.owner.length > 0 || metadata.permissions.length > 0
+                                        || metadata.acl.length > 0
+                                        || metadata.aclDefaultText.length > 0
+                                        || metadata.aclAvailable || metadata.specialBits || !
+                                        !dialog.extra.label || (dialog.extra.flags?.length || 0)
+                                        > 0 || (dialog.extra.capabilities?.permitted?.length || 0)
+                                        + (dialog.extra.capabilities?.inheritable?.length || 0) > 0
+                                        || dialog.extra.capabilities?.rootId != null || !
+                                        !dialog.extra.capabilityIssue
+    readonly property bool hasStorage: metadata.kind === 2 || (metadata.kind === 1 &&
+                                                               !metadata.cloudFolder)
+                                       || metadata.links.length > 0 || !!dialog.extra.allocated || (
+                                           dialog.extra.regions?.length || 0) > 0
+    readonly property bool hasAdditional: !!dialog.extra.attributes?.length || dialog.extra.project
+                                          != null || metadata.device.length > 0
+                                          || metadata.ioBlockSize.length > 0
+                                          || metadata.nameBytes.length > 0
     property bool showRegions: false
     property bool showNameBytes: false
     property bool usageRevealPending: false
@@ -83,21 +79,25 @@ Dialog {
         Connections {
             target: metadata
             function onRequestedUriChanged() {
-                scroll.contentItem.cancelFlick()
-                scroll.contentItem.contentY = scroll.contentItem.originY
+                scroll.contentItem.cancelFlick();
+                scroll.contentItem.contentY = scroll.contentItem.originY;
             }
         }
         Connections {
             target: scroll.contentItem
             function onContentHeightChanged() {
                 if (dialog.usageRevealPending)
-                    usageLabel.revealUsage()
+                    usageLabel.revealUsage();
             }
         }
 
         clip: true
         contentWidth: availableWidth
-        implicitHeight: Math.min(fields.implicitHeight, Math.max(Theme.space4XL * 3, dialog.parent ? dialog.parent.height - Theme.space4XL * 4 - Theme.space2XL : Theme.space4XL * 8))
+        implicitHeight: Math.min(fields.implicitHeight, Math.max(Theme.space4XL * 3, dialog.parent
+                                                                 ? dialog.parent.height
+                                                                   - Theme.space4XL * 4
+                                                                   - Theme.space2XL :
+                                                                   Theme.space4XL * 8))
         objectName: "propertiesScroll"
 
         ColumnLayout {
@@ -169,7 +169,9 @@ Dialog {
                             Layout.fillWidth: true
                             objectName: "propertiesTypeField"
                             label: qsTr("Type")
-                            value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr("File"), qsTr("Symbolic link"), qsTr("Special file")][metadata.kind]
+                            value: metadata.fileType || [qsTr("Unknown"), qsTr("Folder"), qsTr(
+                                                             "File"), qsTr("Symbolic link"), qsTr(
+                                                             "Special file")][metadata.kind]
                         }
                         ToolbarButton {
                             objectName: "detectTypeButton"
@@ -183,7 +185,8 @@ Dialog {
                             compact: false
                             wrapText: true
                             visible: metadata.kind === 2
-                            enabled: metadata.typeDetectionAvailable && !metadata.busy && !metadata.typeDetecting
+                            enabled: metadata.typeDetectionAvailable && !metadata.busy &&
+                                     !metadata.typeDetecting
                             onClicked: metadata.detectType()
                         }
                     }
@@ -208,14 +211,17 @@ Dialog {
                         label: qsTr("Size")
                         objectName: "propertiesSizeField"
                         value: {
-                            if (metadata.cloudFolder) return "—";
+                            if (metadata.cloudFolder)
+                                return "—";
                             const exact = Format.exactBytesText(metadata.size);
                             if (!exact.length)
                                 return qsTr("Unavailable");
                             const human = Format.dataSizeText(metadata.size);
-                            if (Format.usesExactSizes()) return human;
+                            if (Format.usesExactSizes())
+                                return human;
                             //: %1 is the human-readable size, %2 the exact byte count.
-                            return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr("Unavailable");
+                            return human.length ? qsTr("%1 (%2 bytes)").arg(human).arg(exact) : qsTr(
+                                                      "Unavailable");
                         }
                         visible: metadata.kind !== 1
                     }
@@ -234,7 +240,8 @@ Dialog {
                         checked: dialog.showNameBytes
                         enabled: metadata.nameBytes.length > 0
                         objectName: "showNameBytes"
-                        text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr("Show name bytes")
+                        text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr(
+                                                         "Show name bytes")
 
                         onClicked: dialog.showNameBytes = !dialog.showNameBytes
                     }
@@ -278,9 +285,11 @@ Dialog {
 
                                 required property string modelData
                                 required property int index
-                                readonly property string tone: (dialog.own.tagColors || [])[index] || ""
+                                readonly property string tone: (dialog.own.tagColors || [])[index]
+                                || ""
 
-                                width: Math.min(tagFlow.width, tagLabel.implicitWidth + Theme.medium * 2 + (tone ? Theme.medium * 2 : 0))
+                                width: Math.min(tagFlow.width, tagLabel.implicitWidth
+                                                + Theme.medium * 2 + (tone ? Theme.medium * 2 : 0))
                                 height: tagLabel.implicitHeight + Theme.small * 2
                                 color: Theme.primaryContainer
                                 radius: Theme.radiusFull
@@ -300,7 +309,8 @@ Dialog {
                                     id: tagLabel
 
                                     anchors.left: parent.left
-                                    anchors.leftMargin: Theme.medium + (tagChip.tone ? Theme.medium * 2 : 0)
+                                    anchors.leftMargin: Theme.medium + (tagChip.tone ? Theme.medium
+                                                                                       * 2 : 0)
                                     anchors.right: parent.right
                                     anchors.rightMargin: Theme.medium
                                     anchors.verticalCenter: parent.verticalCenter
@@ -319,14 +329,17 @@ Dialog {
                         visible: value.length > 0
                         label: qsTr("Rating")
                         //: %1 is a file rating on the indicated scale.
-                        value: dialog.annotations.rating ? qsTr("%1 of 5").arg(dialog.annotations.rating) : ""
+                        value: dialog.annotations.rating ? qsTr("%1 of 5").arg(
+                                                               dialog.annotations.rating) : ""
                     }
                     PropertyField {
                         Layout.fillWidth: true
                         visible: value.length > 0
                         label: qsTr("XDG rating")
                         //: %1 is a file rating on the indicated scale.
-                        value: dialog.annotations["xdg-rating"] ? qsTr("%1 of 10").arg(dialog.annotations["xdg-rating"]) : ""
+                        value: dialog.annotations["xdg-rating"] ? qsTr("%1 of 10").arg(
+                                                                      dialog.annotations["xdg-rating"]) :
+                                                                  ""
                     }
                     PropertyField {
                         Layout.fillWidth: true
@@ -344,20 +357,24 @@ Dialog {
                     objectName: "propertiesTimeSection"
                     title: qsTr("Time")
                     visible: metadata.created.length > 0 || metadata.modified.length > 0
-                        || metadata.accessed.length > 0 || metadata.changed.length > 0
+                             || metadata.accessed.length > 0 || metadata.changed.length > 0
 
                     // REQ-META-011: an absent creation time hides the row instead of showing a
                     // dash, because the filesystem cannot answer at all.
                     PropertyField {
                         Layout.fillWidth: true
                         label: qsTr("Created")
-                        value: Format.exactTimeText(metadata.created, metadata.createdNsec) || qsTr("Unavailable")
+                        value: Format.exactTimeText(metadata.created, metadata.createdNsec) || qsTr(
+                                   "Unavailable")
                         visible: metadata.created.length > 0
                     }
                     PropertyField {
                         Layout.fillWidth: true
                         label: qsTr("Modified")
-                        value: metadata.modified.length ? (Format.exactTimeText(metadata.modified, metadata.modifiedNsec) || qsTr("Unavailable")) : qsTr("Unavailable")
+                        value: metadata.modified.length ? (Format.exactTimeText(metadata.modified,
+                                                                                metadata.modifiedNsec)
+                                                           || qsTr("Unavailable")) : qsTr(
+                                                              "Unavailable")
                         visible: metadata.modified.length > 0
                     }
                     PropertyField {
@@ -365,14 +382,16 @@ Dialog {
                         objectName: "propertiesAccessedField"
                         label: qsTr("Last accessed")
                         visible: metadata.accessed.length > 0
-                        value: visible ? Format.exactTimeText(metadata.accessed, metadata.accessedNsec) : ""
+                        value: visible ? Format.exactTimeText(metadata.accessed,
+                                                              metadata.accessedNsec) : ""
                     }
                     // REQ-META-010: "changed" is the inode change time, which moves when
                     // permissions or ownership change even though the contents do not.
                     PropertyField {
                         Layout.fillWidth: true
                         label: qsTr("Changed")
-                        value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr("Unavailable")
+                        value: Format.exactTimeText(metadata.changed, metadata.changedNsec) || qsTr(
+                                   "Unavailable")
                         visible: metadata.changed.length > 0
                     }
                 }
@@ -395,12 +414,18 @@ Dialog {
                         Layout.fillWidth: true
                         objectName: "propertiesPermissionsField"
                         label: qsTr("Permissions")
-                        HoverHandler { id: modeHover }
+                        HoverHandler {
+                            id: modeHover
+                        }
                         MetadataTip {
-                            visible: modeHover.hovered && metadata.permissions.length > 0 && dialog.opened
+                            visible: modeHover.hovered && metadata.permissions.length > 0
+                                     && dialog.opened
                             objectName: "propertiesPermissionsTip"
                             //: %1 is the ACL summary. Keep the line break before the explanation.
-                            text: metadata.kind === 1 ? qsTr("%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(metadata.permissions) : metadata.permissions
+                            text: metadata.kind === 1 ? qsTr(
+                                                            "%1\nDefault ACLs apply only to newly created items. Existing items keep their permissions.").arg(
+                                                            metadata.permissions) :
+                                                        metadata.permissions
                         }
                         value: metadata.permissions || qsTr("Unavailable")
                     }
@@ -413,7 +438,8 @@ Dialog {
                         id: permissionsEditor
 
                         Layout.fillWidth: true
-                        onVisibleChanged: if (!visible && octalPaste) octalPaste.invalidateScope()
+                        onVisibleChanged: if (!visible && octalPaste)
+                                              octalPaste.invalidateScope()
                         objectName: "permissionsEditor"
                         spacing: Theme.small
                         visible: metadata.modeEditable
@@ -438,10 +464,12 @@ Dialog {
                             enabled: !metadata.saving
                             opacity: metadata.saving ? 0.6 : 1
                             function permissionName(bit: int): string {
-                                const action = [qsTr("read"), qsTr("write"), qsTr("execute")][(8 - bit) % 3]
-                                const owner = [qsTr("Owner"), qsTr("Group"), qsTr("Others")][Math.floor((8 - bit) / 3)]
+                                const action = [qsTr("read"), qsTr("write"), qsTr("execute")][(8
+                                                                                               - bit) % 3];
+                                const owner = [qsTr("Owner"), qsTr("Group"), qsTr(
+                                                   "Others")][Math.floor((8 - bit) / 3)];
                                 //: %1 is the permission class and %2 the action.
-                                return qsTr("%1: %2").arg(owner).arg(action)
+                                return qsTr("%1: %2").arg(owner).arg(action);
                             }
 
                             Repeater {
@@ -508,12 +536,15 @@ Dialog {
                                 delegate: Rectangle {
                                     id: permissionBit
 
-                                    readonly property bool granted: (metadata.mode & (1 << permissionBit.modelData)) !== 0
+                                    readonly property bool granted: (metadata.mode & (1
+                                                                                      << permissionBit.modelData))
+                                                                    !== 0
                                     required property int modelData
 
                                     Accessible.checkable: true
                                     Accessible.checked: permissionBit.granted
-                                    Accessible.name: permissionGrid.permissionName(permissionBit.modelData)
+                                    Accessible.name: permissionGrid.permissionName(
+                                                         permissionBit.modelData)
                                     // A screen reader hears the bit as a checkbox with its current
                                     // state; the keyboard reaches it through `activeFocusOnTab` and
                                     // the space key. Neither path can produce a special bit, because
@@ -521,18 +552,32 @@ Dialog {
                                     Accessible.role: Accessible.CheckBox
                                     Layout.alignment: Qt.AlignCenter
                                     Layout.column: (8 - permissionBit.modelData) % 3 + 1
-                                    Layout.preferredHeight: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
-                                    Layout.preferredWidth: Math.max(Theme.touchTargetSize, Theme.scaled(Theme.touchTargetSize), Theme.scaled(Theme.rowHeights[3]))
+                                    Layout.preferredHeight: Math.max(Theme.touchTargetSize,
+                                                                     Theme.scaled(
+                                                                         Theme.touchTargetSize),
+                                                                     Theme.scaled(
+                                                                         Theme.rowHeights[3]))
+                                    Layout.preferredWidth: Math.max(Theme.touchTargetSize,
+                                                                    Theme.scaled(
+                                                                        Theme.touchTargetSize),
+                                                                    Theme.scaled(
+                                                                        Theme.rowHeights[3]))
                                     Layout.row: Math.floor((8 - permissionBit.modelData) / 3) + 1
                                     activeFocusOnTab: true
                                     border.color: Theme.focusRingColor
-                                    border.width: permissionBit.activeFocus ? Theme.focusStrokeWidth : permissionBitMouse.hovered ? Theme.focusStrokeWidth : 0
-                                    color: permissionBit.granted ? Theme.primaryContainer : Theme.surfaceContainer
+                                    border.width: permissionBit.activeFocus
+                                                  ? Theme.focusStrokeWidth :
+                                                    permissionBitMouse.hovered
+                                                    ? Theme.focusStrokeWidth : 0
+                                    color: permissionBit.granted ? Theme.primaryContainer :
+                                                                   Theme.surfaceContainer
                                     objectName: "permissionBit" + permissionBit.modelData
                                     radius: Theme.radiusSmall
 
-                                    Accessible.onPressAction: metadata.togglePermission(permissionBit.modelData)
-                                    Keys.onSpacePressed: metadata.togglePermission(permissionBit.modelData)
+                                    Accessible.onPressAction: metadata.togglePermission(
+                                                                  permissionBit.modelData)
+                                    Keys.onSpacePressed: metadata.togglePermission(
+                                                             permissionBit.modelData)
 
                                     Label {
                                         Accessible.ignored: true
@@ -559,7 +604,8 @@ Dialog {
                             Accessible.role: Accessible.StaticText
                             Layout.fillWidth: true
                             color: Theme.mOnSurfaceVariant
-                            text: qsTr("This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.")
+                            text: qsTr(
+                                      "This object also has set-user-ID, set-group-ID or sticky bits. They are kept when you change the permissions above.")
                             visible: metadata.specialBits
                             wrapMode: Text.Wrap
                         }
@@ -578,7 +624,10 @@ Dialog {
 
                             TextField {
                                 id: octalField
-                                ContextMenu.menu: TextPasteMenu { editor: octalField; policy: octalPaste }
+                                ContextMenu.menu: TextPasteMenu {
+                                    editor: octalField
+                                    policy: octalPaste
+                                }
 
                                 Accessible.name: qsTr("Octal mode")
                                 Layout.fillWidth: true
@@ -597,7 +646,8 @@ Dialog {
 
                                 background: Rectangle {
                                     border.color: Theme.focusRingColor
-                                    border.width: octalField.activeFocus ? Theme.focusStrokeWidth : 0
+                                    border.width: octalField.activeFocus ? Theme.focusStrokeWidth :
+                                                                           0
                                     color: Theme.surfaceContainer
                                     radius: Theme.radiusSmall
                                 }
@@ -651,7 +701,8 @@ Dialog {
                         Layout.fillWidth: true
                         color: Theme.mOnSurfaceVariant
                         objectName: "symlinkPermissionsNote"
-                        text: qsTr("A symbolic link does not have permissions of its own, so they cannot be changed.")
+                        text: qsTr(
+                                  "A symbolic link does not have permissions of its own, so they cannot be changed.")
                         visible: metadata.kind === 3
                         wrapMode: Text.Wrap
                     }
@@ -660,7 +711,8 @@ Dialog {
                         Layout.fillWidth: true
                         color: Theme.mOnSurfaceVariant
                         objectName: "specialFilePermissionsNote"
-                        text: qsTr("Permissions of special files are shown but cannot be changed here.")
+                        text: qsTr(
+                                  "Permissions of special files are shown but cannot be changed here.")
                         visible: metadata.kind === 4
                         wrapMode: Text.Wrap
                     }
@@ -698,13 +750,15 @@ Dialog {
                             text: qsTr("Edit ACL…")
                             symbol: "edit"
                             compact: true
-                            enabled: metadata.aclAvailable && !metadata.saving && !metadata.aclSaving
+                            enabled: metadata.aclAvailable && !metadata.saving &&
+                                     !metadata.aclSaving
                             onClicked: aclEditor.open()
                         }
                         Label {
                             Layout.fillWidth: true
                             Accessible.role: Accessible.StaticText
-                            visible: (metadata.kind === 1 || metadata.kind === 2) && !metadata.aclAvailable
+                            visible: (metadata.kind === 1 || metadata.kind === 2) &&
+                                     !metadata.aclAvailable
                             text: qsTr("ACL editing is not available for this object.")
                             color: Theme.mOnSurfaceVariant
                             wrapMode: Text.Wrap
@@ -720,22 +774,29 @@ Dialog {
                                 return "";
                             switch (dialog.extra.capabilityIssue) {
                             case "unsupported":
-                                return qsTr("File capabilities are not supported by this filesystem.")
+                                return qsTr(
+                                            "File capabilities are not supported by this filesystem.");
                             case "denied":
-                                return qsTr("File capabilities could not be read: permission denied.")
+                                return qsTr(
+                                            "File capabilities could not be read: permission denied.");
                             case "invalid":
-                                return qsTr("File capabilities metadata is malformed.")
+                                return qsTr("File capabilities metadata is malformed.");
                             default:
-                                return qsTr("File capabilities could not be read.")
+                                return qsTr("File capabilities could not be read.");
                             }
                         }
-                        color: dialog.extra.capabilityIssue === "unsupported" ? Theme.mOnSurfaceVariant : Theme.error
+                        color: dialog.extra.capabilityIssue === "unsupported"
+                               ? Theme.mOnSurfaceVariant : Theme.error
                         wrapMode: Text.Wrap
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: Theme.small
-                        visible: !!dialog.extra.capabilities && ((dialog.extra.capabilities.permitted?.length || 0) + (dialog.extra.capabilities.inheritable?.length || 0) > 0)
+                        visible: !!dialog.extra.capabilities && ((
+                                                                     dialog.extra.capabilities.permitted
+                                                                     ?.length || 0) + (
+                                                                     dialog.extra.capabilities.inheritable
+                                                                     ?.length || 0) > 0)
 
                         Label {
                             text: qsTr("File capabilities")
@@ -750,10 +811,20 @@ Dialog {
                             Accessible.name: qsTr("File capabilities")
                             Repeater {
                                 model: {
-                                    const capabilities = dialog.extra.capabilities || ({})
-                                    const permitted = (capabilities.permitted || []).map(name => ({ name: name, kind: "permitted", effective: capabilities.effective === true }))
-                                    const inheritable = (capabilities.inheritable || []).map(name => ({ name: name, kind: "inheritable", effective: false }))
-                                    return permitted.concat(inheritable)
+                                    const capabilities = dialog.extra.capabilities || ({});
+                                    const permitted = (capabilities.permitted || []).map(name => ({
+                                        name: name,
+                                        kind: "permitted",
+                                        effective: capabilities.effective === true
+                                    }));
+                                    const inheritable = (capabilities.inheritable || []).map(name
+                                                                                             => ({
+                                                                                                 name: name,
+                                                                                                 kind: "inheritable",
+                                                                                                 effective:
+                                                                                                 false
+                                                                                             }));
+                                    return permitted.concat(inheritable);
                                 }
                                 delegate: Label {
                                     required property var modelData
@@ -762,8 +833,11 @@ Dialog {
                                     objectName: "propertiesCapabilityBadge"
                                     //: %1 is a Linux capability name such as cap_setuid, %2 its state. Preserve the name.
                                     text: modelData.kind === "inheritable" || modelData.effective
-                                        ? qsTr("%1 — %2").arg(modelData.name).arg(modelData.kind === "inheritable" ? qsTr("inheritable") : qsTr("effective"))
-                                        : modelData.name
+                                          ? qsTr("%1 — %2").arg(modelData.name).arg(modelData.kind
+                                                                                    === "inheritable"
+                                                                                    ? qsTr("inheritable") :
+                                                                                      qsTr("effective")) :
+                                            modelData.name
                                     width: Math.min(implicitWidth, parent.width)
                                     padding: Theme.small
                                     font.family: Theme.fontFamily
@@ -803,9 +877,13 @@ Dialog {
                                 model: dialog.extra.flags || []
                                 delegate: Label {
                                     required property string modelData
-                                    text: modelData === "immutable" ? qsTr("Immutable")
-                                        : modelData === "append" ? qsTr("Append only")
-                                        : modelData === "compressed" ? qsTr("Compressed") : qsTr("Exclude from dump")
+                                    text: modelData === "immutable" ? qsTr("Immutable") : modelData
+                                                                      === "append" ? qsTr(
+                                                                                         "Append only") :
+                                                                                     modelData
+                                                                                     === "compressed"
+                                                                                     ? qsTr("Compressed") :
+                                                                                       qsTr("Exclude from dump")
                                     padding: Theme.small
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontNormal
@@ -870,7 +948,8 @@ Dialog {
                         spacing: Theme.small
                         ToolbarButton {
                             objectName: "folderMeasure"
-                            text: metadata.measuring ? qsTr("Cancel calculation") : qsTr("Calculate space used")
+                            text: metadata.measuring ? qsTr("Cancel calculation") : qsTr(
+                                                           "Calculate space used")
                             symbol: metadata.measuring ? "close" : "calculate"
                             onClicked: metadata.measure()
                         }
@@ -879,59 +958,74 @@ Dialog {
                             objectName: "folderUsage"
                             onTextChanged: {
                                 if (usageLabel.text.length && metadata.kind === 1) {
-                                    dialog.usageRevealPending = true
-                                    Qt.callLater(revealUsage)
+                                    dialog.usageRevealPending = true;
+                                    Qt.callLater(revealUsage);
                                 }
                             }
                             // The first text change may be laid out with the previous height;
                             // a wrapped pseudolocale or narrow label needs a second reveal.
                             onHeightChanged: {
                                 if (usageLabel.text.length && metadata.kind === 1) {
-                                    dialog.usageRevealPending = true
-                                    Qt.callLater(revealUsage)
+                                    dialog.usageRevealPending = true;
+                                    Qt.callLater(revealUsage);
                                 }
                             }
                             function revealUsage() {
-                                if (!visible || !dialog.opened || !dialog.usageRevealPending) return
-                                fields.ensurePolished()
-                                const viewport = scroll.contentItem
-                                const top = mapToItem(viewport, 0, 0).y
-                                const bottom = top + height
-                                let target = viewport.contentY
+                                if (!visible || !dialog.opened || !dialog.usageRevealPending)
+                                    return;
+                                fields.ensurePolished();
+                                const viewport = scroll.contentItem;
+                                const top = mapToItem(viewport, 0, 0).y;
+                                const bottom = top + height;
+                                let target = viewport.contentY;
                                 if (top < 0)
-                                    target += top
+                                    target += top;
                                 else if (bottom > viewport.height)
-                                    target += bottom - viewport.height
-                                const maximum = Math.max(0, viewport.contentHeight - viewport.height)
-                                target = Math.max(0, Math.min(maximum, target))
-                                viewport.contentY = target
-                                const afterTop = mapToItem(viewport, 0, 0).y
-                                const afterBottom = afterTop + height
+                                    target += bottom - viewport.height;
+                                const maximum = Math.max(0, viewport.contentHeight
+                                                         - viewport.height);
+                                target = Math.max(0, Math.min(maximum, target));
+                                viewport.contentY = target;
+                                const afterTop = mapToItem(viewport, 0, 0).y;
+                                const afterBottom = afterTop + height;
                                 if (afterTop >= -0.5 && afterBottom <= viewport.height + 0.5)
-                                    dialog.usageRevealPending = false
+                                    dialog.usageRevealPending = false;
                             }
                             Layout.fillWidth: true
-                            color: metadata.usage === "error" || metadata.skipped > 0 ? Theme.error : Theme.mOnSurfaceVariant
+                            color: metadata.usage === "error" || metadata.skipped > 0 ? Theme.error :
+                                                                                        Theme.mOnSurfaceVariant
+
                             visible: metadata.measuring || metadata.usage.length > 0
                             wrapMode: Text.Wrap
                             text: {
-                                if (metadata.measuring) return qsTr("Calculating space used…")
-                                if (metadata.usage === "error") return qsTr("Could not measure all items. Try again.")
-                                if (!metadata.usage.length) return ""
-                                const size = Format.dataSizeText(metadata.usage)
+                                if (metadata.measuring)
+                                    return qsTr("Calculating space used…");
+                                if (metadata.usage === "error")
+                                    return qsTr("Could not measure all items. Try again.");
+                                if (!metadata.usage.length)
+                                    return "";
+                                const size = Format.dataSizeText(metadata.usage);
                                 //: %1 is the exact total including the localized byte unit.
-                                const exact = qsTr("Space used (unique files): %1").arg(size)
+                                const exact = qsTr("Space used (unique files): %1").arg(size);
                                 //: %1 is the human-readable size, %2 the exact byte count.
-                                const total = Format.usesExactSizes() ? exact : qsTr("Space used (unique files): %1 (%2 bytes)").arg(size).arg(Format.exactBytesText(metadata.usage))
+                                const total = Format.usesExactSizes() ? exact : qsTr(
+                                                                            "Space used (unique files): %1 (%2 bytes)").arg(
+                                                                            size).arg(
+                                                                            Format.exactBytesText(
+                                                                                metadata.usage));
                                 //: %1 is the subtotal with units, %2 counts skipped folders.
-                                return metadata.skipped > 0 ? qsTr("%1\nPartial result. Unavailable folders: %2").arg(total).arg(metadata.skipped) : total
+                                return metadata.skipped > 0 ? qsTr(
+                                                                  "%1\nPartial result. Unavailable folders: %2").arg(
+                                                                  total).arg(metadata.skipped) :
+                                                              total;
                             }
                         }
                     }
                     ToolbarButton {
                         objectName: "propertiesChecksumButton"
                         visible: metadata.canChecksum
-                        text: metadata.checking ? qsTr("Cancel calculation") : qsTr("Calculate CRC32C")
+                        text: metadata.checking ? qsTr("Cancel calculation") : qsTr(
+                                                      "Calculate CRC32C")
                         symbol: metadata.checking ? "close" : "calculate"
                         onClicked: metadata.calculateChecksum()
                     }
@@ -945,7 +1039,8 @@ Dialog {
                     ToolbarButton {
                         objectName: "propertiesLayoutToggle"
                         visible: !!dialog.extra.regions?.length
-                        text: dialog.showRegions ? qsTr("Hide file layout") : qsTr("Show file layout")
+                        text: dialog.showRegions ? qsTr("Hide file layout") : qsTr(
+                                                       "Show file layout")
                         symbol: dialog.showRegions ? "expand_less" : "expand_more"
                         onClicked: dialog.showRegions = !dialog.showRegions
                     }
@@ -955,9 +1050,12 @@ Dialog {
                         label: qsTr("File layout (byte offsets)")
                         visible: dialog.showRegions && !!dialog.extra.regions?.length
                         //: %1 is the exact byte offset and %2 the human-readable length.
-                        value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr("Hole at %1 · %2") :
-                            //: %1 is a byte offset and %2 the length of the data extent.
-                            qsTr("Data at %1 · %2")).arg(Format.exactBytesText(r.offset)).arg(Format.dataSizeText(r.length))).join("\n") : ""
+                        value: visible ? dialog.extra.regions.map(r => (r.hole ? qsTr(
+                                                                                     "Hole at %1 · %2") :
+                                                                                 //: %1 is a byte offset and %2 the length of the data extent.
+                                                                                 qsTr("Data at %1 · %2")).arg(
+                                             Format.exactBytesText(r.offset)).arg(
+                                             Format.dataSizeText(r.length))).join("\n") : ""
                     }
                 }
 
@@ -995,7 +1093,8 @@ Dialog {
                         Layout.fillWidth: true
                         objectName: "propertiesAttributesField"
                         //: %1 is the number of attribute names on this file.
-                        label: qsTr("Extended attributes (%1)").arg(dialog.extra.attributes?.length || 0)
+                        label: qsTr("Extended attributes (%1)").arg(dialog.extra.attributes?.length
+                                                                    || 0)
                         visible: !!dialog.extra.attributes?.length
                         value: {
                             if (!visible)
@@ -1052,8 +1151,9 @@ Dialog {
             // Mirroring anchors makes x depend on width. Budget by sibling
             // widths instead so the footer works in both layout directions.
             width: Math.min(implicitWidth, Math.max(0, parent.width - 2 * Theme.space2XL
-                - closeButton.width - Theme.spaceS
-                - (editMetadata.visible ? editMetadata.width + Theme.spaceS : 0)))
+                                                    - closeButton.width - Theme.spaceS - (
+                                                        editMetadata.visible ? editMetadata.width
+                                                                               + Theme.spaceS : 0)))
             enabled: !metadata.busy && !metadata.error.length
             text: qsTr("Extensions")
             onClicked: extensions.open()
@@ -1065,9 +1165,15 @@ Dialog {
             anchors.rightMargin: Theme.spaceS
             anchors.verticalCenter: parent.verticalCenter
             visible: !!dialog.own.revision
-            enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving && !metadata.typeDetecting && metadata.annotationStatus !== 1
-            TextMetrics { id: editLabel; font: editMetadata.font; text: editMetadata.text }
-            compact: editLabel.advanceWidth + closeButton.implicitWidth + showExtensions.implicitWidth + Theme.space4XL * 3 > parent.width
+            enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving &&
+                     !metadata.typeDetecting && metadata.annotationStatus !== 1
+            TextMetrics {
+                id: editLabel
+                font: editMetadata.font
+                text: editMetadata.text
+            }
+            compact: editLabel.advanceWidth + closeButton.implicitWidth
+                     + showExtensions.implicitWidth + Theme.space4XL * 3 > parent.width
             symbol: "edit"
             text: qsTr("Edit metadata")
             onClicked: annotationEditor.open()
@@ -1128,7 +1234,8 @@ Dialog {
         id: extensions
         objectName: "extensionDialog"
         readonly property string accessibleName: title
-        readonly property var catalog: metadata.extensions.length ? JSON.parse(metadata.extensions) : ({})
+        readonly property var catalog: metadata.extensions.length ? JSON.parse(metadata.extensions) :
+                                                                    ({})
         readonly property string response: metadata.extensionResult
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -1139,12 +1246,12 @@ Dialog {
         closePolicy: Popup.CloseOnEscape
         title: qsTr("Extensions")
         onOpened: {
-            metadata.extensionRequest(-1)
-            extensionsClose.forceActiveFocus()
+            metadata.extensionRequest(-1);
+            extensionsClose.forceActiveFocus();
         }
         onClosed: {
-            metadata.extensionRequest(-2)
-            showExtensions.forceActiveFocus()
+            metadata.extensionRequest(-2);
+            showExtensions.forceActiveFocus();
         }
         background: Rectangle {
             radius: Theme.radiusDialog
@@ -1184,13 +1291,19 @@ Dialog {
                 color: Theme.mOnSurface
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontNormal
-                text: metadata.extensionBusy ? qsTr("Working…")
-                    : extensions.response === "timeout" ? qsTr("The extension timed out.")
-                    : extensions.response === "error" ? qsTr("Cannot run the extension.")
-                    //: %1 is the output of the selected extension.
-                    : extensions.response.length ? qsTr("Result: %1").arg(JSON.parse(extensions.response).text.trim())
-                    : extensions.catalog.rows?.length ? qsTr("Allow the listed permissions for one run only.")
-                    : qsTr("No matching actions")
+                text: metadata.extensionBusy ? qsTr("Working…") : extensions.response === "timeout"
+                                               ? qsTr("The extension timed out.") :
+                                                 extensions.response === "error" ? qsTr(
+                                                                                       "Cannot run the extension.") :
+                                                                                   //: %1 is the output of the selected extension.
+                                                                                   extensions.response.length
+                                                                                   ? qsTr("Result: %1").arg(
+                                                                                         JSON.parse(
+                                                                                             extensions.response).text.trim(
+                                                                                             )) : extensions.catalog.rows
+                                                                                     ?.length ? qsTr(
+                                                                                                    "Allow the listed permissions for one run only.") :
+                                                                                                qsTr("No matching actions")
             }
             ScrollView {
                 id: actionScroll
@@ -1225,7 +1338,9 @@ Dialog {
                                     font.family: Theme.fontFamily
                                     font.pixelSize: Theme.fontLarger
                                     color: Theme.mOnSurface
-                                    text: actionCard.modelData.source === "builtin" ? qsTr("File name") : actionCard.modelData.title
+                                    text: actionCard.modelData.source === "builtin" ? qsTr(
+                                                                                          "File name") :
+                                                                                      actionCard.modelData.title
                                 }
                                 Label {
                                     Layout.fillWidth: true
@@ -1235,29 +1350,40 @@ Dialog {
                                     font.pixelSize: Theme.fontNormal
                                     color: Theme.mOnSurface
                                     readonly property var entry: actionCard.modelData
-                                    readonly property string origin: entry.source === "builtin" ? qsTr("Built-in")
-                                        : entry.source === "system" ? qsTr("System") : qsTr("User")
+                                    readonly property string origin: entry.source === "builtin"
+                                                                     ? qsTr("Built-in") :
+                                                                       entry.source === "system"
+                                                                       ? qsTr("System") : qsTr(
+                                                                             "User")
                                     //: %1 is the list of requested capabilities.
-                                    readonly property string grants: qsTr("Permissions: %1").arg(entry.permissions.join(", "))
-                                    text: [entry.name, entry.version || qsTr("Version unknown"), entry.author || qsTr("Author unknown"), origin].join(" · ")
-                                        + "\n" + entry.plugin + " · API " + entry.api_version
-                                        + "\n" + grants
+                                    readonly property string grants: qsTr("Permissions: %1").arg(
+                                                                         entry.permissions.join(
+                                                                             ", "))
+                                    text: [entry.name, entry.version || qsTr("Version unknown"),
+                                        entry.author || qsTr("Author unknown"), origin].join(" · ")
+                                    + "\n" + entry.plugin + " · API " + entry.api_version + "\n"
+                                    + grants
+
                                 }
                                 ToolbarButton {
                                     objectName: "runExtension" + actionCard.index
                                     Layout.maximumWidth: actionDetails.width
                                     wrapText: true
-                                    enabled: !metadata.extensionBusy && !actionCard.modelData.disabled
-                                    text: actionCard.modelData.disabled ? qsTr("Disabled after three failures") : qsTr("Allow once and run")
+                                    enabled: !metadata.extensionBusy &&
+                                             !actionCard.modelData.disabled
+                                    text: actionCard.modelData.disabled ? qsTr(
+                                                                              "Disabled after three failures") :
+                                                                          qsTr("Allow once and run")
                                     onActiveFocusChanged: {
-                                        if (!activeFocus) return
-                                        const view = actionScroll.contentItem
-                                        const top = actionCard.mapToItem(view.contentItem, 0, 0).y
-                                        const bottom = top + actionCard.height
+                                        if (!activeFocus)
+                                            return;
+                                        const view = actionScroll.contentItem;
+                                        const top = actionCard.mapToItem(view.contentItem, 0, 0).y;
+                                        const bottom = top + actionCard.height;
                                         if (bottom > view.contentY + view.height)
-                                            view.contentY = bottom - view.height
+                                            view.contentY = bottom - view.height;
                                         else if (top < view.contentY)
-                                            view.contentY = top
+                                            view.contentY = top;
                                     }
                                     onClicked: metadata.extensionRequest(actionCard.index)
                                 }
@@ -1275,8 +1401,10 @@ Dialog {
                             font.pixelSize: Theme.fontNormal
                             color: Theme.mOnSurface
                             //: %1 identifies a rejected extension and the cause.
-                            text: qsTr("Unavailable: %1").arg(modelData.endsWith(": unsupported api_version (expected 1.0)")
-                                ? qsTr("This extension requires a different API version.") : modelData)
+                            text: qsTr("Unavailable: %1").arg(modelData.endsWith(
+                                                                  ": unsupported api_version (expected 1.0)")
+                                                              ? qsTr("This extension requires a different API version.") :
+                                                                modelData)
                         }
                     }
                 }

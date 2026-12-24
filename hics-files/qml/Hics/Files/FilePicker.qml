@@ -8,39 +8,57 @@ import Hics.Native
 // A picker owns its own FolderModel. Only the host acts on the frozen result.
 Dialog {
     id: dialog
-    enum Mode { SelectFolder, OpenFile, OpenFiles }
+    enum Mode {
+        SelectFolder,
+        OpenFile,
+        OpenFiles
+    }
     property int mode: FilePicker.OpenFile
     property bool localOnly: false
     // The host owns authentication and connection lifetime. Borrow a dedicated session.
     property StorageModel remoteModel: null
     readonly property bool network: !!remoteModel && !localOnly
-    readonly property var listing: network && remoteModel.remote ? JSON.parse(remoteModel.remote) : null
+    readonly property var listing: network && remoteModel.remote ? JSON.parse(remoteModel.remote) :
+                                                                   null
+
     property var remoteRows: []
     property string pendingStart: ""
     property bool startFailed: false
     property int startSteps: 0
     function advanceStart() {
-        if (!opened || !network || !pendingStart || remoteModel.busy) return
-        const status = remoteModel.failure || startSteps >= 129 ? -1 : remoteModel.pickerStep(pendingStart)
+        if (!opened || !network || !pendingStart || remoteModel.busy)
+            return;
+        const status = remoteModel.failure || startSteps >= 129 ? -1 : remoteModel.pickerStep(
+                                                                      pendingStart);
+
+
         if (status === 1 && remoteModel.busy) {
-            ++startSteps
-            return
+            ++startSteps;
+            return;
         }
-        startFailed = status !== 0
-        pendingStart = ""
+        startFailed = status !== 0;
+        pendingStart = "";
     }
     readonly property int selectionCount: network ? remoteRows.length : picker.selectedCount
-    onRemoteModelChanged: if (visible) reject()
+    onRemoteModelChanged: if (visible)
+                              reject()
     Connections {
         target: dialog.remoteModel
         function onBusyChanged() {
-            dialog.remoteRows = []
-            if (dialog.pendingStart) Qt.callLater(dialog.advanceStart)
+            dialog.remoteRows = [];
+            if (dialog.pendingStart)
+                Qt.callLater(dialog.advanceStart);
         }
-        function onRemoteChanged() { dialog.remoteRows = [] }
+        function onRemoteChanged() {
+            dialog.remoteRows = [];
+        }
     }
     readonly property bool inArchive: picker.location.startsWith("archive://")
-    readonly property string currentUri: network ? (settled && !startFailed && listing ? remoteModel.pickerUri(-1) : "") : inArchive && !localOnly ? picker.location : picker.canonicalLocation(picker.location)
+    readonly property string currentUri: network ? (settled && !startFailed && listing
+                                                    ? remoteModel.pickerUri(-1) : "") : inArchive
+                                                   && !localOnly ? picker.location :
+                                                                   picker.canonicalLocation(
+                                                                       picker.location)
     property string category: ""
     property string startDirectory: ""
     property string controlPrefix: "picker"
@@ -52,62 +70,81 @@ Dialog {
     readonly property FolderModel destination: picker
     property bool pathEdited: false
     property string previousFolder: ""
-    readonly property bool settled: network ? !pendingStart && !remoteModel.busy && !remoteModel.waiting : !picker.busy && !picker.refreshing && !picker.sorting
+    readonly property bool settled: network ? !pendingStart && !remoteModel.busy &&
+                                              !remoteModel.waiting : !picker.busy &&
+                                              !picker.refreshing && !picker.sorting
     signal picked(var uris, string sources)
     function navigate(path, enterContainer = false) {
-        if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked) return
-        picker.clearSelection()
-        pathEdited = !((enterContainer || path.startsWith("archive://")) && !localOnly
-            ? picker.openPickerArchive(path, enterContainer) : picker.openDirectory(path))
-        if (!pathEdited) destinationInput.text = picker.location
+        if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked)
+            return;
+        picker.clearSelection();
+        pathEdited = !((enterContainer || path.startsWith("archive://")) && !localOnly ? picker.openPickerArchive(
+                                                                                             path, enterContainer) :
+                                                                                         picker.openDirectory(
+                                                                                             path));
+        if (!pathEdited)
+            destinationInput.text = picker.location;
     }
     function activate(row, toggle) {
-        if (!settled || row < 0) return
+        if (!settled || row < 0)
+            return;
         if (network) {
-            const item = listing?.items[row]
-            if (!item || !currentUri.length) return
-            if (item.folder) remoteModel.visit(row)
+            const item = listing?.items[row];
+            if (!item || !currentUri.length)
+                return;
+            if (item.folder)
+                remoteModel.visit(row);
             else if (!foldersOnly && remoteModel.pickerUri(row)) {
-                if (mode !== FilePicker.OpenFiles || !toggle) remoteRows = [row]
-                else if (remoteRows.includes(row)) remoteRows = remoteRows.filter(i => i !== row)
-                else if (remoteRows.length < 10000) remoteRows = remoteRows.concat([row])
+                if (mode !== FilePicker.OpenFiles || !toggle)
+                    remoteRows = [row];
+                else if (remoteRows.includes(row))
+                    remoteRows = remoteRows.filter(i => i !== row);
+                else if (remoteRows.length < 10000)
+                    remoteRows = remoteRows.concat([row]);
             }
-            return
+            return;
         }
         if (picker.isDirectoryRow(row)) {
-            pathEdited = false
-            picker.clearSelection()
-            picker.openRow(row)
+            pathEdited = false;
+            picker.clearSelection();
+            picker.openRow(row);
         } else if (!foldersOnly && picker.isFileRow(row)) {
-            picker.selectRow(row, mode === FilePicker.OpenFiles && toggle ? 1 : 0)
+            picker.selectRow(row, mode === FilePicker.OpenFiles && toggle ? 1 : 0);
         }
     }
     function submit() {
-        if (!confirmButton.enabled || !opened) return
+        if (!confirmButton.enabled || !opened)
+            return;
         if (network) {
-            const result = foldersOnly ? [currentUri] : []
-            let size = 0
+            const result = foldersOnly ? [currentUri] : [];
+            let size = 0;
             if (!foldersOnly) {
-                for (const index of remoteRows.slice().sort((a,b) => a-b)) {
-                    const address = remoteModel.pickerUri(index)
-                    size += address.length
-                    if (!address || size > 4 * 1024 * 1024) return
-                    result.push(address)
+                for (const index of remoteRows.slice().sort((a, b) => a - b)) {
+                    const address = remoteModel.pickerUri(index);
+                    size += address.length;
+                    if (!address || size > 4 * 1024 * 1024)
+                        return;
+                    result.push(address);
                 }
             }
-            if (!result.length || !currentUri) return
-            picked(result, "[]")
-            close()
-            return
+            if (!result.length || !currentUri)
+                return;
+            picked(result, "[]");
+            close();
+            return;
         }
-        const folder = currentUri
-        const sources = foldersOnly || inArchive ? "[]" : picker.selectedSourcesJson()
-        const uris = foldersOnly ? [folder] : JSON.parse(picker.selectedUrisJson() || "[]")
-        if (!folder || !sources || !uris.length || (!foldersOnly && uris.length !== picker.selectedCount)) return
-        if (!foldersOnly && !inArchive && JSON.parse(sources).length !== uris.length) return
-        if (!inArchive) picker.rememberPickerFolder(category)
-        picked(uris, sources)
-        close()
+        const folder = currentUri;
+        const sources = foldersOnly || inArchive ? "[]" : picker.selectedSourcesJson();
+        const uris = foldersOnly ? [folder] : JSON.parse(picker.selectedUrisJson() || "[]");
+        if (!folder || !sources || !uris.length || (!foldersOnly && uris.length
+                                                    !== picker.selectedCount))
+            return;
+        if (!foldersOnly && !inArchive && JSON.parse(sources).length !== uris.length)
+            return;
+        if (!inArchive)
+            picker.rememberPickerFolder(category);
+        picked(uris, sources);
+        close();
     }
     // REQ-UX-023: product-owned bounded async clipboard publication/paste for
     // the destination text.
@@ -135,30 +172,38 @@ Dialog {
     }
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: {
-        pathEdited = false
-        picker.clearSelection()
-        remoteRows = []
+        pathEdited = false;
+        picker.clearSelection();
+        remoteRows = [];
         if (network) {
-            previousFolder = ""
-            startSteps = 0
-            startFailed = false
-            pendingStart = startDirectory
-            advanceStart()
-            cancelButton.forceActiveFocus()
-            return
+            previousFolder = "";
+            startSteps = 0;
+            startFailed = false;
+            pendingStart = startDirectory;
+            advanceStart();
+            cancelButton.forceActiveFocus();
+            return;
         }
-        previousFolder = picker.pickerFolder(category)
-        if (startDirectory.length) navigate(startDirectory)
-        else if (previousFolder.length) picker.restoreDirectory(previousFolder)
-        else picker.goHome()
-        destinationInput.text = picker.location
-        cancelButton.forceActiveFocus()
+        previousFolder = picker.pickerFolder(category);
+        if (startDirectory.length)
+            navigate(startDirectory);
+        else if (previousFolder.length)
+            picker.restoreDirectory(previousFolder);
+        else
+            picker.goHome();
+        destinationInput.text = picker.location;
+        cancelButton.forceActiveFocus();
     }
     onAboutToHide: {
-        pendingStart = ""
-        destinationPaste.invalidateScope()
+        pendingStart = "";
+        destinationPaste.invalidateScope();
     }
-    onClosed: { destinationPaste.invalidateScope(); picker.stopWatching(); if (returnFocusItem) returnFocusItem.forceActiveFocus() }
+    onClosed: {
+        destinationPaste.invalidateScope();
+        picker.stopWatching();
+        if (returnFocusItem)
+            returnFocusItem.forceActiveFocus();
+    }
 
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -185,7 +230,10 @@ Dialog {
             TextField {
                 id: destinationInput
                 objectName: dialog.controlPrefix + "DestinationInput"
-                ContextMenu.menu: TextPasteMenu { editor: destinationInput; policy: destinationPaste }
+                ContextMenu.menu: TextPasteMenu {
+                    editor: destinationInput
+                    policy: destinationPaste
+                }
                 Layout.fillWidth: true
                 implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
                 placeholderText: qsTr("Folder path")
@@ -196,7 +244,13 @@ Dialog {
                 selectedTextColor: Theme.mOnPrimaryContainer
                 selectionColor: Theme.primaryContainer
                 font.family: Theme.fontFamily
-                background: Rectangle { color: Theme.surfaceContainer; radius: Theme.radiusSmall; border.color: destinationInput.activeFocus ? Theme.focusRingColor : Theme.outline; border.width: destinationInput.activeFocus ? Theme.focusStrokeWidth : 1 }
+                background: Rectangle {
+                    color: Theme.surfaceContainer
+                    radius: Theme.radiusSmall
+                    border.color: destinationInput.activeFocus ? Theme.focusRingColor :
+                                                                 Theme.outline
+                    border.width: destinationInput.activeFocus ? Theme.focusStrokeWidth : 1
+                }
                 onTextEdited: dialog.pathEdited = true
                 onAccepted: dialog.navigate(text)
             }
@@ -205,7 +259,8 @@ Dialog {
                 text: qsTr("Go")
                 symbol: "arrow_forward"
                 compact: true
-                enabled: dialog.settled && destinationInput.text.length > 0 && !destinationPaste.confirmationBlocked
+                enabled: dialog.settled && destinationInput.text.length > 0 &&
+                         !destinationPaste.confirmationBlocked
                 onClicked: dialog.navigate(destinationInput.text)
             }
         }
@@ -218,14 +273,30 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spaceS
-            ToolbarButton { objectName: dialog.controlPrefix + "UpButton"; text: qsTr("Up"); symbol: "arrow_upward"; compact: true; enabled: dialog.settled && (dialog.network ? !!dialog.currentUri && !!dialog.listing?.back : picker.location !== "/"); onClicked: { if (dialog.network) dialog.remoteModel.visit(-1); else { dialog.pathEdited = false; picker.clearSelection(); picker.goUp() } } }
+            ToolbarButton {
+                objectName: dialog.controlPrefix + "UpButton"
+                text: qsTr("Up")
+                symbol: "arrow_upward"
+                compact: true
+                enabled: dialog.settled && (dialog.network ? !!dialog.currentUri && !!dialog.listing
+                                                             ?.back : picker.location !== "/")
+                onClicked: {
+                    if (dialog.network)
+                        dialog.remoteModel.visit(-1);
+                    else {
+                        dialog.pathEdited = false;
+                        picker.clearSelection();
+                        picker.goUp();
+                    }
+                }
+            }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
                 Layout.fillWidth: true
-                text: !dialog.network ? picker.location
-                    : dialog.listing?.scheme === "mtp" && dialog.currentUri
-                        ? Format.displayPath(dialog.listing.displayPath || "MTP")
-                        : dialog.currentUri
+                text: !dialog.network ? picker.location : dialog.listing?.scheme === "mtp"
+                                        && dialog.currentUri ? Format.displayPath(
+                                                                   dialog.listing.displayPath
+                                                                   || "MTP") : dialog.currentUri
                 textFormat: Text.PlainText
                 color: Theme.mOnSurfaceVariant
                 elide: Text.ElideMiddle
@@ -240,12 +311,19 @@ Dialog {
                 onClicked: dialog.navigate(dialog.previousFolder)
             }
         }
-        ArchiveEncodingBar { listing: picker }
+        ArchiveEncodingBar {
+            listing: picker
+        }
         Label {
             Layout.fillWidth: true
             visible: text.length > 0
-            text: dialog.network ? (dialog.remoteModel.failure || (!dialog.currentUri && dialog.settled)
-                ? qsTr("Remote folder unavailable") : "") : picker.error || (picker.archiveTruncated ? qsTr("Damaged archive. Showing recovered entries. Integrity is not guaranteed.") : "")
+            text: dialog.network ? (dialog.remoteModel.failure || (!dialog.currentUri
+                                                                   && dialog.settled) ? qsTr(
+                                                                                            "Remote folder unavailable") :
+                                                                                        "") : picker.error
+                                   || (picker.archiveTruncated ? qsTr(
+                                                                     "Damaged archive. Showing recovered entries. Integrity is not guaranteed.") :
+                                                                 "")
             textFormat: Text.PlainText
             maximumLineCount: 3
             elide: Text.ElideRight
@@ -267,19 +345,24 @@ Dialog {
                 keyNavigationEnabled: true
                 currentIndex: count > 0 ? 0 : -1
                 Keys.onRightPressed: event => {
-                    event.accepted = !!currentItem && currentItem.canEnter
-                    if (event.accepted) currentItem.enterArchive()
+                    event.accepted = !!currentItem && currentItem.canEnter;
+                    if (event.accepted)
+                        currentItem.enterArchive();
                 }
                 Keys.onReturnPressed: dialog.activate(currentIndex, false)
                 Keys.onEnterPressed: dialog.activate(currentIndex, false)
                 Keys.onSpacePressed: dialog.activate(currentIndex, true)
-                Keys.onEscapePressed: event => { event.accepted = true; dialog.reject() }
+                Keys.onEscapePressed: event => {
+                    event.accepted = true;
+                    dialog.reject();
+                }
                 // One focus outline follows the cursor, independently of selection.
                 highlightMoveDuration: 0
                 highlightResizeDuration: 0
                 highlight: Rectangle {
                     z: 2
-                    visible: moveFolderList.activeFocus && !!moveFolderList.currentItem && moveFolderList.currentItem.visible
+                    visible: moveFolderList.activeFocus && !!moveFolderList.currentItem
+                             && moveFolderList.currentItem.visible
                     color: "transparent"
                     radius: Theme.radiusSmall
                     border.width: Theme.focusStrokeWidth
@@ -290,39 +373,55 @@ Dialog {
                     id: folderRow
                     required property int index
                     required property var model
-                    readonly property bool canEnter: !!dialog && !dialog.network && !dialog.localOnly && !isDirectory && enabled
-                        && picker.archiveCandidate(model.entryUri)
+                    readonly property bool canEnter: !!dialog && !dialog.network &&
+                                                     !dialog.localOnly && !isDirectory && enabled
+                                                     && picker.archiveCandidate(model.entryUri)
                     function enterArchive() {
-                        if (!canEnter) return
-                        moveFolderList.forceActiveFocus()
-                        dialog.navigate(model.entryUri, true)
+                        if (!canEnter)
+                            return;
+                        moveFolderList.forceActiveFocus();
+                        dialog.navigate(model.entryUri, true);
                     }
-                    readonly property bool isDirectory: dialog.network ? model.modelData.folder : model.isDirectory
-                    readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(index) : model.isSelected
+                    readonly property bool isDirectory: dialog.network ? model.modelData.folder :
+                                                                         model.isDirectory
+                    readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
+                                                                            index) : model.isSelected
                     objectName: dialog.controlPrefix + "Row" + index
                     visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
-                    enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (folderRow.isDirectory || picker.isFileRow(index)))
+                    enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (
+                                                                                 folderRow.isDirectory
+                                                                                 || picker.isFileRow(
+                                                                                     index)))
                     Accessible.selected: isSelected
                     Accessible.onPressAction: dialog.activate(index, true)
                     height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
                     width: ListView.view.width
                     radius: Theme.radiusSmall
-                    color: isSelected ? Theme.primaryContainer : folderHover.hovered ? Theme.surfaceContainer : "transparent"
+                    color: isSelected ? Theme.primaryContainer : folderHover.hovered
+                                        ? Theme.surfaceContainer : "transparent"
                     Accessible.role: Accessible.ListItem
                     Accessible.name: rowLabel.text
-                    HoverHandler { id: folderHover }
+                    HoverHandler {
+                        id: folderHover
+                    }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.spaceM
                         anchors.rightMargin: Theme.spaceM
                         spacing: Theme.spaceS
-                        MaterialIcon { symbol: folderRow.isDirectory ? "folder" : "description"; color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary; font.pixelSize: Theme.iconMedium }
+                        MaterialIcon {
+                            symbol: folderRow.isDirectory ? "folder" : "description"
+                            color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.primary
+                            font.pixelSize: Theme.iconMedium
+                        }
                         Label {
-                            Layout.fillWidth: true
                             id: rowLabel
-                            text: dialog.network ? folderRow.model.modelData.label : folderRow.model.name
+                            Layout.fillWidth: true
+                            text: dialog.network ? folderRow.model.modelData.label :
+                                                   folderRow.model.name
                             textFormat: Text.PlainText
-                            color: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.mOnSurface
+                            color: folderRow.isSelected ? Theme.onPrimaryContainer :
+                                                          Theme.mOnSurface
                             elide: Text.ElideMiddle
                             font.family: Theme.fontFamily
                         }
@@ -333,19 +432,23 @@ Dialog {
                             symbol: "chevron_right"
                             toolTipText: qsTr("Browse archive")
                             Accessible.name: toolTipText
-                            contentColor: folderRow.isSelected ? Theme.onPrimaryContainer : Theme.mOnSurface
+                            contentColor: folderRow.isSelected ? Theme.onPrimaryContainer :
+                                                                 Theme.mOnSurface
                             onClicked: folderRow.enterArchive()
                         }
                     }
                     Item {
                         anchors.fill: parent
-                        anchors.rightMargin: archiveButton.visible ? archiveButton.width + Theme.spaceM : 0
+                        anchors.rightMargin: archiveButton.visible ? archiveButton.width
+                                                                     + Theme.spaceM : 0
                         TapHandler {
                             onTapped: {
-                                moveFolderList.currentIndex = folderRow.index
-                                moveFolderList.forceActiveFocus()
-                                if (dialog.foldersOnly && folderRow.canEnter) folderRow.enterArchive()
-                                else dialog.activate(folderRow.index, true)
+                                moveFolderList.currentIndex = folderRow.index;
+                                moveFolderList.forceActiveFocus();
+                                if (dialog.foldersOnly && folderRow.canEnter)
+                                    folderRow.enterArchive();
+                                else
+                                    dialog.activate(folderRow.index, true);
                             }
                         }
                     }
@@ -360,7 +463,9 @@ Dialog {
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
             spacing: Theme.spaceS
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
             ToolbarButton {
                 id: cancelButton
                 objectName: dialog.controlPrefix + "Cancel"
@@ -368,14 +473,19 @@ Dialog {
                 onClicked: dialog.reject()
             }
             ToolbarButton {
-                objectName: dialog.controlPrefix + "Confirm"
                 id: confirmButton
+                objectName: dialog.controlPrefix + "Confirm"
                 text: dialog.confirmText
-                enabled: dialog.confirmationAllowed && dialog.settled && (dialog.network ? !dialog.remoteModel.failure : !picker.error.length)
-                    && !dialog.pathEdited && !destinationPaste.confirmationBlocked && !destinationInput.inputMethodComposing
-                    && dialog.currentUri.length > 0
-                    && (dialog.foldersOnly || (dialog.mode === FilePicker.OpenFile && dialog.selectionCount === 1)
-                        || (dialog.mode === FilePicker.OpenFiles && dialog.selectionCount > 0))
+                enabled: dialog.confirmationAllowed && dialog.settled && (dialog.network ?
+                                                                              !dialog.remoteModel.failure :
+                                                                              !picker.error.length)
+                         && !dialog.pathEdited && !destinationPaste.confirmationBlocked &&
+                         !destinationInput.inputMethodComposing && dialog.currentUri.length > 0 && (
+                             dialog.foldersOnly || (dialog.mode === FilePicker.OpenFile
+                                                    && dialog.selectionCount === 1) || (dialog.mode
+                                                                                        === FilePicker.OpenFiles
+                                                                                        && dialog.selectionCount
+                                                                                        > 0))
                 onClicked: dialog.submit()
             }
         }
@@ -383,8 +493,27 @@ Dialog {
     FolderModel {
         id: picker
         objectName: dialog.controlPrefix + "DestinationModel"
-        onLocationChanged: if (!dialog.pathEdited) destinationInput.text = location
+        onLocationChanged: if (!dialog.pathEdited)
+                               destinationInput.text = location
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
 }

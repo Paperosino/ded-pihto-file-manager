@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
 import Hics.Native
+
 Dialog {
     id: dialog
     objectName: "batchRenameDialog"
@@ -16,12 +17,26 @@ Dialog {
     readonly property var presets: JSON.parse(hicsPreferences.renamePresetsJson)
     property var sourceOwner: null
     property string sourceFolder: ""
-    readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing || replacement.inputMethodComposing
-    readonly property bool pasteBusy: (presetName ? presetName.pasteBusy : false) || (pattern ? pattern.pasteBusy : false) || (find ? find.pasteBusy : false) || (replacement ? replacement.pasteBusy : false)
-    readonly property bool pasteFailed: (presetName ? presetName.pasteFailed : false) || (pattern ? pattern.pasteFailed : false) || (find ? find.pasteFailed : false) || (replacement ? replacement.pasteFailed : false)
-    readonly property var report: renameModel.previewJson.length ? JSON.parse(renameModel.previewJson) : ({})
+    readonly property bool composing: pattern.inputMethodComposing || find.inputMethodComposing
+                                      || replacement.inputMethodComposing
+    readonly property bool pasteBusy: (presetName ? presetName.pasteBusy : false) || (pattern
+                                                                                      ? pattern.pasteBusy :
+                                                                                        false) || (
+                                          find ? find.pasteBusy : false) || (replacement
+                                                                             ? replacement.pasteBusy :
+                                                                               false)
+    readonly property bool pasteFailed: (presetName ? presetName.pasteFailed : false) || (pattern
+                                                                                          ? pattern.pasteFailed :
+                                                                                            false) || (
+                                            find ? find.pasteFailed : false) || (replacement
+                                                                                 ? replacement.pasteFailed :
+                                                                                   false)
+    readonly property var report: renameModel.previewJson.length ? JSON.parse(
+                                                                       renameModel.previewJson) : (
+                                                                       {})
     readonly property var rows: report.rows || []
-    readonly property bool canSubmit: !initializing && !composing && !renameModel.busy && renameModel.canApply
+    readonly property bool canSubmit: !initializing && !composing && !renameModel.busy
+                                      && renameModel.canApply
     title: qsTr("Rename selected items")
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -53,19 +68,30 @@ Dialog {
         border.color: ownerActiveFocus ? Theme.focusRingColor : Theme.outline
         Behavior on color {
             enabled: Motion.effectsEnabled
-            ColorAnimation { duration: Motion.hoverDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.hoverCurve }
+            ColorAnimation {
+                duration: Motion.hoverDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.hoverCurve
+            }
         }
     }
     component Field: TextField {
         id: field
         readonly property bool pasteBusy: fieldPaste ? fieldPaste.busy : false
-        readonly property bool pasteFailed: fieldPaste ? fieldPaste.readError.length > 0 || fieldPaste.pasteRejected : false
-        function cancelPaste() { if (fieldPaste) fieldPaste.invalidateScope() }
+        readonly property bool pasteFailed: fieldPaste ? fieldPaste.readError.length > 0
+                                                         || fieldPaste.pasteRejected : false
+        function cancelPaste() {
+            if (fieldPaste)
+                fieldPaste.invalidateScope();
+        }
         leftPadding: Theme.padM
         rightPadding: Theme.padM
         color: Theme.onSurface
         placeholderTextColor: Theme.onSurfaceVariant
-        background: FieldSurface { ownerHovered: field.hovered; ownerActiveFocus: field.activeFocus }
+        background: FieldSurface {
+            ownerHovered: field.hovered
+            ownerActiveFocus: field.activeFocus
+        }
         // REQ-UX-023: every batch-rename text field (preset name, pattern,
         // find and replacement) uses the bounded async clipboard policy.
         FilenamePastePolicy {
@@ -73,7 +99,10 @@ Dialog {
             target: field
             plainText: true
         }
-        ContextMenu.menu: TextPasteMenu { editor: field; policy: fieldPaste }
+        ContextMenu.menu: TextPasteMenu {
+            editor: field
+            policy: fieldPaste
+        }
     }
     component Choice: ComboBox {
         id: choice
@@ -84,7 +113,10 @@ Dialog {
         focusPolicy: Qt.StrongFocus
         leftPadding: Theme.padM
         rightPadding: Theme.rowHeights[3]
-        background: FieldSurface { ownerHovered: choice.hovered; ownerActiveFocus: choice.activeFocus }
+        background: FieldSurface {
+            ownerHovered: choice.hovered
+            ownerActiveFocus: choice.activeFocus
+        }
         indicator: MaterialIcon {
             x: choice.width - width - Theme.padS
             anchors.verticalCenter: parent.verticalCenter
@@ -143,7 +175,8 @@ Dialog {
     component StepIndicator: Rectangle {
         required property string glyph
         required property bool pressed
-        width: Math.max(Theme.touchTargetSize, Theme.rowHeights[2], Theme.iconStandard + Theme.spaceXS * 2)
+        width: Math.max(Theme.touchTargetSize, Theme.rowHeights[2], Theme.iconStandard
+                        + Theme.spaceXS * 2)
         height: width
         anchors.verticalCenter: parent.verticalCenter
         radius: width / 2
@@ -161,13 +194,24 @@ Dialog {
         focusPolicy: Qt.StrongFocus
         Layout.fillWidth: true
         implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
-            implicitContentHeight + topPadding + bottomPadding,
-            down.indicator?.height || 0, up.indicator?.height || 0)
+                                 implicitContentHeight + topPadding + bottomPadding, down.indicator
+                                 ?.height || 0, up.indicator?.height || 0)
         leftPadding: Math.max(Theme.rowHeights[3], (down.indicator?.width || 0) + Theme.spaceXS)
         rightPadding: Math.max(Theme.rowHeights[3], (up.indicator?.width || 0) + Theme.spaceXS)
-        background: FieldSurface { ownerHovered: counter.hovered; ownerActiveFocus: counter.activeFocus }
-        down.indicator: StepIndicator { glyph: "remove"; pressed: counter.down.pressed; x: Theme.spaceXS }
-        up.indicator: StepIndicator { glyph: "add"; pressed: counter.up.pressed; x: counter.width - width - Theme.spaceXS }
+        background: FieldSurface {
+            ownerHovered: counter.hovered
+            ownerActiveFocus: counter.activeFocus
+        }
+        down.indicator: StepIndicator {
+            glyph: "remove"
+            pressed: counter.down.pressed
+            x: Theme.spaceXS
+        }
+        up.indicator: StepIndicator {
+            glyph: "add"
+            pressed: counter.up.pressed
+            x: counter.width - width - Theme.spaceXS
+        }
         contentItem: Text {
             text: counter.displayText
             color: Theme.onSurface
@@ -183,8 +227,10 @@ Dialog {
         id: toggle
         focusPolicy: Qt.StrongFocus
         spacing: Theme.spaceS
-        implicitWidth: Math.max(Theme.touchTargetSize, contentItem.implicitWidth + leftPadding + rightPadding)
-        implicitHeight: Math.max(Theme.touchTargetSize, contentItem.implicitHeight + topPadding + bottomPadding)
+        implicitWidth: Math.max(Theme.touchTargetSize, contentItem.implicitWidth + leftPadding
+                                + rightPadding)
+        implicitHeight: Math.max(Theme.touchTargetSize, contentItem.implicitHeight + topPadding
+                                 + bottomPadding)
         indicator: Rectangle {
             x: toggle.leftPadding
             anchors.verticalCenter: parent.verticalCenter
@@ -193,7 +239,8 @@ Dialog {
             radius: Theme.radiusXS
             color: toggle.checked ? Theme.primary : Theme.surfaceContainerLow
             border.width: toggle.activeFocus ? Theme.focusStrokeWidth : 1
-            border.color: toggle.activeFocus ? Theme.focusRingColor : toggle.checked || toggle.hovered ? Theme.primary : Theme.outline
+            border.color: toggle.activeFocus ? Theme.focusRingColor : toggle.checked
+                                               || toggle.hovered ? Theme.primary : Theme.outline
             MaterialIcon {
                 visible: toggle.checked
                 anchors.centerIn: parent
@@ -219,109 +266,186 @@ Dialog {
         contentColor: prominent && enabled ? Theme.onPrimary : Theme.onSurface
         background: Rectangle {
             radius: batchButton.down ? Theme.radiusMedium : height / 2
-            color: batchButton.prominent && batchButton.enabled ? Theme.primary : batchButton.hovered && batchButton.enabled ? Theme.surfaceContainerHighest : Theme.surfaceContainer
-            border.color: batchButton.activeFocus
-                ? (batchButton.prominent && batchButton.enabled ? Theme.onPrimary : Theme.focusRingColor)
-                : "transparent"
+            color: batchButton.prominent && batchButton.enabled ? Theme.primary :
+                                                                  batchButton.hovered
+                                                                  && batchButton.enabled
+                                                                  ? Theme.surfaceContainerHighest :
+                                                                    Theme.surfaceContainer
+            border.color: batchButton.activeFocus ? (batchButton.prominent && batchButton.enabled
+                                                     ? Theme.onPrimary : Theme.focusRingColor) :
+                                                    "transparent"
             border.width: Theme.focusStrokeWidth
             Behavior on radius {
                 enabled: Motion.effectsEnabled
-                NumberAnimation { duration: Motion.pressDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.pressCurve }
+                NumberAnimation {
+                    duration: Motion.pressDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Motion.pressCurve
+                }
             }
         }
     }
     function describeIssue(reason) {
         switch (reason) {
-        case "rename.reserved_device": return qsTr("This name is reserved by the file system.")
-        case "rename.forbidden_character": return qsTr("This character is not allowed on this file system.")
-        case "rename.invalid_range": return qsTr("Use a range from 1 to the last character, for example {name:1-3}.")
-        case "rename.invalid_width": return qsTr("Use a counter width from 1 to 128, for example {n:03}.")
+        case "rename.reserved_device":
+            return qsTr("This name is reserved by the file system.");
+        case "rename.forbidden_character":
+            return qsTr("This character is not allowed on this file system.");
+        case "rename.invalid_range":
+            return qsTr("Use a range from 1 to the last character, for example {name:1-3}.");
+        case "rename.invalid_width":
+            return qsTr("Use a counter width from 1 to 128, for example {n:03}.");
         case "rename.unclosed_token":
         case "rename.unescaped_brace":
-        case "rename.unknown_token": return qsTr("Check the pattern tokens and braces.")
-        case "rename.byte_limit": return qsTr("The resulting name exceeds the folder’s byte limit.")
-        case "rename.bidi": return qsTr("Remove bidirectional controls from the name.")
-        case "rename.empty": return qsTr("The transformation left the name empty.")
-        case "rename.utf8_required": return qsTr("This transformation requires a UTF-8 name.")
-        case "rename.conflict": return qsTr("The target name is already taken.")
-        case "rename.number_overflow": return qsTr("The number is outside the supported range.")
-        case "rename.date_missing": return qsTr("The modification date is unavailable.")
-        case "rename.date_invalid": return qsTr("The modification date is invalid.")
-        case "rename.expansion_limit": return qsTr("The expanded name is too long.")
-        case "rename.source_limit": return qsTr("The original name is too long.")
-        case "rename.excluded": return qsTr("Skipped because of a name conflict.")
-        case "rename.transform_failed": return qsTr("Could not transform the name.")
-        case "name.reserved": return qsTr("Enter a name other than “.” or “..”.")
-        case "name.separator": return qsTr("A name cannot contain a slash or NUL.")
-        default: return reason || ""
+        case "rename.unknown_token":
+            return qsTr("Check the pattern tokens and braces.");
+        case "rename.byte_limit":
+            return qsTr("The resulting name exceeds the folder’s byte limit.");
+        case "rename.bidi":
+            return qsTr("Remove bidirectional controls from the name.");
+        case "rename.empty":
+            return qsTr("The transformation left the name empty.");
+        case "rename.utf8_required":
+            return qsTr("This transformation requires a UTF-8 name.");
+        case "rename.conflict":
+            return qsTr("The target name is already taken.");
+        case "rename.number_overflow":
+            return qsTr("The number is outside the supported range.");
+        case "rename.date_missing":
+            return qsTr("The modification date is unavailable.");
+        case "rename.date_invalid":
+            return qsTr("The modification date is invalid.");
+        case "rename.expansion_limit":
+            return qsTr("The expanded name is too long.");
+        case "rename.source_limit":
+            return qsTr("The original name is too long.");
+        case "rename.excluded":
+            return qsTr("Skipped because of a name conflict.");
+        case "rename.transform_failed":
+            return qsTr("Could not transform the name.");
+        case "name.reserved":
+            return qsTr("Enter a name other than “.” or “..”.");
+        case "name.separator":
+            return qsTr("A name cannot contain a slash or NUL.");
+        default:
+            return reason || "";
         }
     }
     function settings() {
-        return { mode: ["Pattern", "FindReplace", "Numbering", "Case"][mode.currentIndex],
-            pattern: pattern.text, find: find.text, replacement: replacement.text, regex: regex.checked,
-            start: start.value, step: step.value, padding: numberPadding.value, reverse: reverse.checked,
+        return {
+            mode: ["Pattern", "FindReplace", "Numbering", "Case"][mode.currentIndex],
+            pattern: pattern.text,
+            find: find.text,
+            replacement: replacement.text,
+            regex: regex.checked,
+            start: start.value,
+            step: step.value,
+            padding: numberPadding.value,
+            reverse: reverse.checked,
             case: ["None", "Upper", "Lower", "Title", "Sentence"][letterCase.currentIndex],
-            scope: ["Name", "Ext", "Both"][scope.currentIndex], translit: translit.checked,
-            conflict: ["Block", "Suffix", "Exclude"][conflicts.currentIndex], locale: transformLocale }
+            scope: ["Name", "Ext", "Both"][scope.currentIndex],
+            translit: translit.checked,
+            conflict: ["Block", "Suffix", "Exclude"][conflicts.currentIndex],
+            locale: transformLocale
+        };
     }
     function updatePreview() {
-        if (initializing || !visible) return
-        page = 0
+        if (initializing || !visible)
+            return;
+        page = 0;
         // No debounce window: invalidation and worker admission happen in the edit's stack.
-        if (composing) { renameModel.preview("{"); return }
-        renameModel.preview(JSON.stringify(settings()))
+        if (composing) {
+            renameModel.preview("{");
+            return;
+        }
+        renameModel.preview(JSON.stringify(settings()));
     }
     function loadPreset(index) {
-        const saved = presets[index]
-        if (!saved) return
-        const spec = saved.spec
-        transformLocale = spec.locale || Qt.locale().name
-        initializing = true
-        mode.currentIndex = Math.max(0, ["Pattern", "FindReplace", "Numbering", "Case"].indexOf(spec.mode))
-        pattern.text = spec.pattern || ""
-        find.text = spec.find || ""
-        replacement.text = spec.replacement || ""
-        regex.checked = !!spec.regex
-        start.value = spec.start === undefined ? 1 : spec.start
-        step.value = spec.step === undefined ? 1 : spec.step
-        numberPadding.value = spec.padding || 0
-        reverse.checked = !!spec.reverse
-        letterCase.currentIndex = Math.max(0, ["None", "Upper", "Lower", "Title", "Sentence"].indexOf(spec.case))
-        scope.currentIndex = Math.max(0, ["Name", "Ext", "Both"].indexOf(spec.scope))
-        translit.checked = !!spec.translit
-        conflicts.currentIndex = Math.max(0, ["Block", "Suffix", "Exclude"].indexOf(spec.conflict))
-        initializing = false
-        updatePreview()
+        const saved = presets[index];
+        if (!saved)
+            return;
+        const spec = saved.spec;
+        transformLocale = spec.locale || Qt.locale().name;
+        initializing = true;
+        mode.currentIndex = Math.max(0, ["Pattern", "FindReplace", "Numbering", "Case"].indexOf(
+                                         spec.mode));
+
+
+        pattern.text = spec.pattern || "";
+        find.text = spec.find || "";
+        replacement.text = spec.replacement || "";
+        regex.checked = !!spec.regex;
+        start.value = spec.start === undefined ? 1 : spec.start;
+        step.value = spec.step === undefined ? 1 : spec.step;
+        numberPadding.value = spec.padding || 0;
+        reverse.checked = !!spec.reverse;
+        letterCase.currentIndex = Math.max(0, ["None", "Upper", "Lower", "Title", "Sentence"].indexOf(
+                                               spec.case));
+        scope.currentIndex = Math.max(0, ["Name", "Ext", "Both"].indexOf(spec.scope));
+        translit.checked = !!spec.translit;
+        conflicts.currentIndex = Math.max(0, ["Block", "Suffix", "Exclude"].indexOf(spec.conflict));
+        initializing = false;
+        updatePreview();
     }
-    function submit() { if (canSubmit) renameModel.apply() }
+    function submit() {
+        if (canSubmit)
+            renameModel.apply();
+    }
     function showFor(sources, owner, folder) {
-        if (renameModel.busy) return
-        initializing = true
-        sourceOwner = owner
-        sourceFolder = folder
-        page = 0
-        renameModel.begin(sources)
-        open()
-        initializing = false
-        updatePreview()
+        if (renameModel.busy)
+            return;
+        initializing = true;
+        sourceOwner = owner;
+        sourceFolder = folder;
+        page = 0;
+        renameModel.begin(sources);
+        open();
+        initializing = false;
+        updatePreview();
     }
     onOpened: {
         // REQ-A11Y-015/016/070: focus a visible control; the pattern field is hidden
         // when the dialog reopens in Find-and-replace mode.
-        if (pattern.visible && pattern.enabled) pattern.forceActiveFocus()
-        else if (find.visible && find.enabled) find.forceActiveFocus()
-        else if (mode.visible && mode.enabled) mode.forceActiveFocus()
-        else closeButton.forceActiveFocus()
+        if (pattern.visible && pattern.enabled)
+            pattern.forceActiveFocus();
+        else if (find.visible && find.enabled)
+            find.forceActiveFocus();
+        else if (mode.visible && mode.enabled)
+            mode.forceActiveFocus();
+        else
+            closeButton.forceActiveFocus();
     }
-    onAboutToHide: { presetName.cancelPaste(); pattern.cancelPaste(); find.cancelPaste(); replacement.cancelPaste() }
+    onAboutToHide: {
+        presetName.cancelPaste();
+        pattern.cancelPaste();
+        find.cancelPaste();
+        replacement.cancelPaste();
+    }
     onClosed: {
-        presetName.cancelPaste(); pattern.cancelPaste(); find.cancelPaste(); replacement.cancelPaste()
-        if (sourceOwner && sourceOwner.visible) sourceOwner.forceActiveFocus()
-        if (!renameModel.busy) renameModel.reset(); sourceOwner = null
+        presetName.cancelPaste();
+        pattern.cancelPaste();
+        find.cancelPaste();
+        replacement.cancelPaste();
+        if (sourceOwner && sourceOwner.visible)
+            sourceOwner.forceActiveFocus();
+        if (!renameModel.busy)
+            renameModel.reset();
+        sourceOwner = null;
     }
     onComposingChanged: updatePreview()
-    background: Rectangle { color: Theme.surfaceContainerHigh; radius: Theme.radiusLarge; border.color: Theme.outline }
-    header: Label { text: dialog.title; font.family: Theme.fontFamily; font.pixelSize: Theme.fontExtraLarge; color: Theme.mOnSurface; padding: Theme.padXL; wrapMode: Text.Wrap }
+    background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusLarge
+        border.color: Theme.outline
+    }
+    header: Label {
+        text: dialog.title
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontExtraLarge
+        color: Theme.mOnSurface
+        padding: Theme.padXL
+        wrapMode: Text.Wrap
+    }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         ScrollView {
@@ -337,61 +461,254 @@ Dialog {
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
-                    Choice { id: presetPicker; displayText: currentIndex < 0 ? Accessible.name : currentText; objectName: "batchRenamePresets"; width: Math.min(Theme.scaled(220), settingsColumn.width); model: dialog.presets.map(preset => preset.name); Accessible.name: qsTr("Rename presets"); onActivated: index => dialog.loadPreset(index) }
-                    Field { id: presetName; objectName: "batchRenamePresetName"; width: Math.min(Theme.scaled(180), settingsColumn.width); placeholderText: qsTr("Preset name"); Accessible.name: placeholderText; selectByMouse: true }
-                    ActionButton { objectName: "batchRenameSavePreset"; text: qsTr("Save preset"); enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy && !dialog.composing; onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(dialog.settings())) }
-                    ActionButton { symbol: "delete"; text: qsTr("Delete preset"); enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy; onClicked: hicsPreferences.removeRenamePreset(dialog.presets[presetPicker.currentIndex].name) }
+                    Choice {
+                        id: presetPicker
+                        displayText: currentIndex < 0 ? Accessible.name : currentText
+                        objectName: "batchRenamePresets"
+                        width: Math.min(Theme.scaled(220), settingsColumn.width)
+                        model: dialog.presets.map(preset => preset.name)
+                        Accessible.name: qsTr("Rename presets")
+                        onActivated: index => dialog.loadPreset(index)
+                    }
+                    Field {
+                        id: presetName
+                        objectName: "batchRenamePresetName"
+                        width: Math.min(Theme.scaled(180), settingsColumn.width)
+                        placeholderText: qsTr("Preset name")
+                        Accessible.name: placeholderText
+                        selectByMouse: true
+                    }
+                    ActionButton {
+                        objectName: "batchRenameSavePreset"
+                        text: qsTr("Save preset")
+                        enabled: presetName.text.trim().length > 0 && !hicsPreferences.busy &&
+                                 !dialog.composing
+                        onClicked: hicsPreferences.saveRenamePreset(presetName.text, JSON.stringify(
+                                                                        dialog.settings()))
+                    }
+                    ActionButton {
+                        symbol: "delete"
+                        text: qsTr("Delete preset")
+                        enabled: presetPicker.currentIndex >= 0 && !hicsPreferences.busy
+                        onClicked: hicsPreferences.removeRenamePreset(
+                                       dialog.presets[presetPicker.currentIndex].name)
+                    }
                 }
-                Label { Layout.fillWidth: true; visible: hicsPreferences.error.length > 0; text:
+                Label {
+                    Layout.fillWidth: true
+                    visible: hicsPreferences.error.length > 0
                     //: %1 is diagnostic detail supplied by the operation or system service.
-                    qsTr("Could not save or load rename presets: %1").arg(hicsPreferences.details); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                    text: qsTr("Could not save or load rename presets: %1").arg(
+                              hicsPreferences.details)
+                    color: Theme.error
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { id: modeLabel; text: qsTr("Mode"); color: Theme.mOnSurfaceVariant }
-                    Choice { id: mode; Accessible.name: modeLabel.text; Accessible.labelledBy: modeLabel; objectName: "batchRenameMode"; Layout.fillWidth: true; model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr("Letter case")]; enabled: !dialog.renameModel.busy || dialog.renameModel.canApply; onActivated: dialog.updatePreview() }
-                    Label { id: scopeLabel; text: qsTr("Apply to"); color: Theme.mOnSurfaceVariant }
-                    Choice { id: scope; Accessible.name: scopeLabel.text; Accessible.labelledBy: scopeLabel; objectName: "batchRenameScope"; Layout.fillWidth: true; model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]; onActivated: dialog.updatePreview() }
+                    Label {
+                        id: modeLabel
+                        text: qsTr("Mode")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Choice {
+                        id: mode
+                        Accessible.name: modeLabel.text
+                        Accessible.labelledBy: modeLabel
+                        objectName: "batchRenameMode"
+                        Layout.fillWidth: true
+                        model: [qsTr("Pattern"), qsTr("Find and replace"), qsTr("Numbering"), qsTr(
+                                "Letter case")]
+                        enabled: !dialog.renameModel.busy || dialog.renameModel.canApply
+                        onActivated: dialog.updatePreview()
+                    }
+                    Label {
+                        id: scopeLabel
+                        text: qsTr("Apply to")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Choice {
+                        id: scope
+                        Accessible.name: scopeLabel.text
+                        Accessible.labelledBy: scopeLabel
+                        objectName: "batchRenameScope"
+                        Layout.fillWidth: true
+                        model: [qsTr("Name"), qsTr("Extension"), qsTr("Name and extension")]
+                        onActivated: dialog.updatePreview()
+                    }
                 }
-                Label { visible: mode.currentIndex === 0; text: qsTr("Pattern"); color: Theme.mOnSurfaceVariant }
-                Field { id: pattern; objectName: "batchRenamePattern"; Layout.fillWidth: true; visible: mode.currentIndex === 0; text: dialog.defaultPatternTemplate; selectByMouse: true; Accessible.name: qsTr("Pattern"); onVisibleChanged: if (!visible) cancelPaste(); onTextChanged: dialog.updatePreview() }
-                Label { visible: mode.currentIndex === 0; Layout.fillWidth: true; text: qsTr("Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces."); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
+                Label {
+                    visible: mode.currentIndex === 0
+                    text: qsTr("Pattern")
+                    color: Theme.mOnSurfaceVariant
+                }
+                Field {
+                    id: pattern
+                    objectName: "batchRenamePattern"
+                    Layout.fillWidth: true
+                    visible: mode.currentIndex === 0
+                    text: dialog.defaultPatternTemplate
+                    selectByMouse: true
+                    Accessible.name: qsTr("Pattern")
+                    onVisibleChanged: if (!visible)
+                                          cancelPaste()
+                    onTextChanged: dialog.updatePreview()
+                }
+                Label {
+                    visible: mode.currentIndex === 0
+                    Layout.fillWidth: true
+                    text: qsTr(
+                              "Tokens: {name}, {ext}, #, ##, {n}, {nn}, {date}, {parent}. Use {n:03} for 001 and {name:1-3} or {ext:1-3} for the first three characters. Use {{ and }} for braces.")
+                    color: Theme.mOnSurfaceVariant
+                    wrapMode: Text.Wrap
+                }
                 GridLayout {
                     visible: mode.currentIndex === 1
-                    onVisibleChanged: if (!visible) { if (find) find.cancelPaste(); if (replacement) replacement.cancelPaste() }
+                    onVisibleChanged: if (!visible) {
+                                          if (find)
+                                              find.cancelPaste();
+                                          if (replacement)
+                                              replacement.cancelPaste();
+                                      }
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { text: qsTr("Find"); color: Theme.mOnSurfaceVariant }
-                    Field { id: find; objectName: "batchRenameFind"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Find"); onTextChanged: dialog.updatePreview() }
-                    Label { text: qsTr("Replace with"); color: Theme.mOnSurfaceVariant }
-                    Field { id: replacement; objectName: "batchRenameReplacement"; Layout.fillWidth: true; selectByMouse: true; Accessible.name: qsTr("Replace with"); onTextChanged: dialog.updatePreview() }
-                    Toggle { id: regex; Layout.columnSpan: parent.columns; text: qsTr("Regular expression"); onToggled: dialog.updatePreview() }
+                    Label {
+                        text: qsTr("Find")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Field {
+                        id: find
+                        objectName: "batchRenameFind"
+                        Layout.fillWidth: true
+                        selectByMouse: true
+                        Accessible.name: qsTr("Find")
+                        onTextChanged: dialog.updatePreview()
+                    }
+                    Label {
+                        text: qsTr("Replace with")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Field {
+                        id: replacement
+                        objectName: "batchRenameReplacement"
+                        Layout.fillWidth: true
+                        selectByMouse: true
+                        Accessible.name: qsTr("Replace with")
+                        onTextChanged: dialog.updatePreview()
+                    }
+                    Toggle {
+                        id: regex
+                        Layout.columnSpan: parent.columns
+                        text: qsTr("Regular expression")
+                        onToggled: dialog.updatePreview()
+                    }
                 }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 850 ? 6 : dialog.width > 450 ? 2 : 1
-                    Label { id: startLabel; text: qsTr("Start"); color: Theme.mOnSurfaceVariant }
-                    Counter { id: start; Accessible.name: startLabel.text; Accessible.labelledBy: startLabel; objectName: "batchRenameStart"; from: -1000000000; to: 1000000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
-                    Label { id: stepLabel; text: qsTr("Step"); color: Theme.mOnSurfaceVariant }
-                    Counter { id: step; Accessible.name: stepLabel.text; Accessible.labelledBy: stepLabel; objectName: "batchRenameStep"; from: -1000000; to: 1000000; value: 1; editable: false; onValueModified: dialog.updatePreview() }
-                    Label { id: paddingLabel; text: qsTr("Padding"); color: Theme.mOnSurfaceVariant }
-                    Counter { id: numberPadding; Accessible.name: paddingLabel.text; Accessible.labelledBy: paddingLabel; objectName: "batchRenamePadding"; from: 0; to: 32; value: 0; editable: false; onValueModified: dialog.updatePreview() }
+                    Label {
+                        id: startLabel
+                        text: qsTr("Start")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Counter {
+                        id: start
+                        Accessible.name: startLabel.text
+                        Accessible.labelledBy: startLabel
+                        objectName: "batchRenameStart"
+                        from: -1000000000
+                        to: 1000000000
+                        value: 1
+                        editable: false
+                        onValueModified: dialog.updatePreview()
+                    }
+                    Label {
+                        id: stepLabel
+                        text: qsTr("Step")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Counter {
+                        id: step
+                        Accessible.name: stepLabel.text
+                        Accessible.labelledBy: stepLabel
+                        objectName: "batchRenameStep"
+                        from: -1000000
+                        to: 1000000
+                        value: 1
+                        editable: false
+                        onValueModified: dialog.updatePreview()
+                    }
+                    Label {
+                        id: paddingLabel
+                        text: qsTr("Padding")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Counter {
+                        id: numberPadding
+                        Accessible.name: paddingLabel.text
+                        Accessible.labelledBy: paddingLabel
+                        objectName: "batchRenamePadding"
+                        from: 0
+                        to: 32
+                        value: 0
+                        editable: false
+                        onValueModified: dialog.updatePreview()
+                    }
                 }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.spaceS
-                    Toggle { id: reverse; text: qsTr("Reverse numbering"); onToggled: dialog.updatePreview() }
-                    Toggle { id: translit; text: qsTr("Transliterate"); onToggled: dialog.updatePreview() }
+                    Toggle {
+                        id: reverse
+                        text: qsTr("Reverse numbering")
+                        onToggled: dialog.updatePreview()
+                    }
+                    Toggle {
+                        id: translit
+                        text: qsTr("Transliterate")
+                        onToggled: dialog.updatePreview()
+                    }
                 }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: dialog.width > 720 ? 4 : dialog.width > 450 ? 2 : 1
-                    Label { id: caseLabel; text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") :
-                        //: %1 is the locale used for case conversion.
-                        qsTr("Letter case (%1)").arg(dialog.transformLocale); textFormat: Text.PlainText; Layout.maximumWidth: settingsColumn.width / 3; elide: Text.ElideRight; color: Theme.mOnSurfaceVariant }
-                    Choice { id: letterCase; Accessible.name: caseLabel.text; Accessible.labelledBy: caseLabel; objectName: "batchRenameCase"; Layout.fillWidth: true; model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr("Title Case"), qsTr("Sentence case")]; onActivated: dialog.updatePreview() }
-                    Label { id: conflictsLabel; text: qsTr("Conflicts"); color: Theme.mOnSurfaceVariant }
-                    Choice { id: conflicts; Accessible.name: conflictsLabel.text; Accessible.labelledBy: conflictsLabel; objectName: "batchRenameConflicts"; Layout.fillWidth: true; model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr("Exclude conflicting items")]; onActivated: dialog.updatePreview() }
+                    Label {
+                        id: caseLabel
+                        text: dialog.transformLocale === Qt.locale().name ? qsTr("Letter case") :
+                                                                            //: %1 is the locale used for case conversion.
+                                                                            qsTr("Letter case (%1)").arg(
+                                                                                dialog.transformLocale)
+                        textFormat: Text.PlainText
+                        Layout.maximumWidth: settingsColumn.width / 3
+                        elide: Text.ElideRight
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Choice {
+                        id: letterCase
+                        Accessible.name: caseLabel.text
+                        Accessible.labelledBy: caseLabel
+                        objectName: "batchRenameCase"
+                        Layout.fillWidth: true
+                        model: [qsTr("Unchanged"), qsTr("UPPERCASE"), qsTr("lowercase"), qsTr(
+                                "Title Case"), qsTr("Sentence case")]
+                        onActivated: dialog.updatePreview()
+                    }
+                    Label {
+                        id: conflictsLabel
+                        text: qsTr("Conflicts")
+                        color: Theme.mOnSurfaceVariant
+                    }
+                    Choice {
+                        id: conflicts
+                        Accessible.name: conflictsLabel.text
+                        Accessible.labelledBy: conflictsLabel
+                        objectName: "batchRenameConflicts"
+                        Layout.fillWidth: true
+                        model: [qsTr("Block application"), qsTr("Add a suffix"), qsTr(
+                                "Exclude conflicting items")]
+                        onActivated: dialog.updatePreview()
+                    }
                 }
             }
         }
@@ -400,11 +717,33 @@ Dialog {
             busy: dialog.pasteBusy
             failed: dialog.pasteFailed
         }
-        Label { Layout.fillWidth: true; text:
+        Label {
+            Layout.fillWidth: true
             //: %Ln counts all rename candidates, %1 unchanged names and %2 conflicts.
-            qsTr("%Ln items · %1 unchanged · %2 conflicts", "", Number(dialog.report.total || 0) || 0).arg(Format.number(dialog.report.unchanged || 0)).arg(Format.number(dialog.report.conflicts || 0)); color: Theme.mOnSurfaceVariant; wrapMode: Text.Wrap }
-        Label { Layout.fillWidth: true; visible: dialog.renameModel.error.length > 0; text: dialog.renameModel.error; color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-        Label { Layout.fillWidth: true; visible: !!dialog.report.outcome; text: dialog.report.outcome === "undone" ? qsTr("All renames were undone.") : qsTr("All items were renamed. You can undo the entire operation."); color: Theme.mOnSurface; wrapMode: Text.Wrap }
+            text: qsTr("%Ln items · %1 unchanged · %2 conflicts", "", Number(dialog.report.total
+                                                                             || 0) || 0).arg(
+                      Format.number(dialog.report.unchanged || 0)).arg(Format.number(
+                                                                           dialog.report.conflicts
+                                                                           || 0))
+            color: Theme.mOnSurfaceVariant
+            wrapMode: Text.Wrap
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: dialog.renameModel.error.length > 0
+            text: dialog.renameModel.error
+            color: Theme.error
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+        }
+        Label {
+            Layout.fillWidth: true
+            visible: !!dialog.report.outcome
+            text: dialog.report.outcome === "undone" ? qsTr("All renames were undone.") : qsTr(
+                                                           "All items were renamed. You can undo the entire operation.")
+            color: Theme.mOnSurface
+            wrapMode: Text.Wrap
+        }
         ListView {
             id: preview
             spacing: Theme.spaceXS
@@ -420,40 +759,95 @@ Dialog {
                 required property var modelData
                 width: preview.width
                 height: row.implicitHeight + Theme.spaceM * 2
-                color: modelData.verdict === "Conflict" || modelData.verdict === "Error" ? Theme.errorContainer : Theme.surfaceContainer
+                color: modelData.verdict === "Conflict" || modelData.verdict === "Error"
+                       ? Theme.errorContainer : Theme.surfaceContainer
                 radius: Theme.radiusSmall
                 ColumnLayout {
                     id: row
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.spaceM }
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: parent.verticalCenter
+                        margins: Theme.spaceM
+                    }
                     spacing: Theme.spaceXS
-                    Label { Layout.fillWidth: true; text: Format.pair(
-                        //: %1 is the original name and %2 the proposed name.
-                        qsTr("%1 → %2"), modelData.old, modelData.new === null ? "—" : modelData.new); color: modelData.verdict === "Unchanged" || modelData.verdict === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Label { Layout.fillWidth: true; visible: !!modelData.error; text:
+                    Label {
+                        Layout.fillWidth: true
+                        text: Format.pair(
+                                  //: %1 is the original name and %2 the proposed name.
+                                  qsTr("%1 → %2"), modelData.old, modelData.new === null ? "—" :
+                                                                                           modelData.new)
+                        color: modelData.verdict === "Unchanged" || modelData.verdict
+                               === "Excluded" ? Theme.mOnSurfaceVariant : Theme.mOnSurface
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: !!modelData.error
                         //: %1 is diagnostic detail supplied by the operation or system service.
-                        qsTr("Cannot rename this item: %1").arg(dialog.describeIssue(modelData.error)); color: Theme.error; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-                    Label { visible: modelData.verdict === "Excluded"; text: qsTr("Excluded"); color: Theme.mOnSurfaceVariant }
+                        text: qsTr("Cannot rename this item: %1").arg(dialog.describeIssue(
+                                                                          modelData.error))
+                        color: Theme.error
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                    Label {
+                        visible: modelData.verdict === "Excluded"
+                        text: qsTr("Excluded")
+                        color: Theme.mOnSurfaceVariant
+                    }
                 }
             }
         }
         RowLayout {
             visible: dialog.rows.length > 200
             Layout.fillWidth: true
-            ActionButton { text: qsTr("Previous"); enabled: dialog.page > 0; onClicked: { --dialog.page; preview.positionViewAtBeginning() } }
+            ActionButton {
+                text: qsTr("Previous")
+                enabled: dialog.page > 0
+                onClicked: {
+                    --dialog.page;
+                    preview.positionViewAtBeginning();
+                }
+            }
             //: %1 is the page number. %Ln counts pages unless %2 gives the page count, then it counts entries.
-            Label { text: qsTr("Page %1 of %Ln", "", Number(Math.ceil(dialog.rows.length / 200)) || 0).arg(Format.number(dialog.page + 1)); color: Theme.mOnSurfaceVariant; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter }
-            ActionButton { text: qsTr("Next"); enabled: (dialog.page + 1) * 200 < dialog.rows.length; onClicked: { ++dialog.page; preview.positionViewAtBeginning() } }
+            Label {
+                text: qsTr("Page %1 of %Ln", "", Number(Math.ceil(dialog.rows.length / 200))
+                           || 0).arg(Format.number(dialog.page + 1))
+                color: Theme.mOnSurfaceVariant
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+            }
+            ActionButton {
+                text: qsTr("Next")
+                enabled: (dialog.page + 1) * 200 < dialog.rows.length
+                onClicked: {
+                    ++dialog.page;
+                    preview.positionViewAtBeginning();
+                }
+            }
         }
         RowLayout {
             visible: dialog.renameModel.busy
             Layout.alignment: Qt.AlignHCenter
-            BusyIndicator { running: dialog.renameModel.busy && !Motion.reduced; visible: !Motion.reduced; implicitHeight: Theme.space3XL; implicitWidth: Theme.space3XL }
+            BusyIndicator {
+                running: dialog.renameModel.busy && !Motion.reduced
+                visible: !Motion.reduced
+                implicitHeight: Theme.space3XL
+                implicitWidth: Theme.space3XL
+            }
             Label {
-                text: dialog.renameModel.undoPercent === -1 ? qsTr("Processing…")
-                    : dialog.renameModel.undoPercent === -2 ? qsTr("Restoring names after interruption…")
-                    : dialog.renameModel.undoPercent === 100 ? qsTr("Verifying changes…")
-                    //: %1 is a percentage without the percent sign.
-                    : qsTr("Undoing changes — %1%").arg(Format.number(dialog.renameModel.undoPercent))
+                text: dialog.renameModel.undoPercent === -1 ? qsTr("Processing…") :
+                                                              dialog.renameModel.undoPercent === -2
+                                                              ? qsTr("Restoring names after interruption…") :
+                                                                dialog.renameModel.undoPercent
+                                                                === 100 ? qsTr(
+                                                                              "Verifying changes…") :
+                                                                          //: %1 is a percentage without the percent sign.
+                                                                          qsTr("Undoing changes — %1%").arg(
+                                                                              Format.number(
+                                                                                  dialog.renameModel.undoPercent))
                 color: Theme.mOnSurfaceVariant
             }
         }
@@ -462,9 +856,34 @@ Dialog {
         spacing: Theme.spaceS
         padding: Theme.padXL
         layoutDirection: Qt.RightToLeft
-        ActionButton { objectName: "batchRenameClose"; text: qsTr("Close"); enabled: !dialog.renameModel.busy; onClicked: dialog.close() }
-        ActionButton { objectName: "batchRenameApply"; prominent: true; text: qsTr("Apply"); symbol: "check"; enabled: dialog.canSubmit; onClicked: dialog.submit() }
-        ActionButton { objectName: "batchRenameUndo"; text: dialog.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") : dialog.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
-        ActionButton { text: qsTr("Cancel operation"); enabled: dialog.renameModel.undoPercent !== -2 && dialog.renameModel.undoPercent !== 100; visible: dialog.renameModel.busy; onClicked: dialog.renameModel.cancel() }
+        ActionButton {
+            objectName: "batchRenameClose"
+            text: qsTr("Close")
+            enabled: !dialog.renameModel.busy
+            onClicked: dialog.close()
+        }
+        ActionButton {
+            objectName: "batchRenameApply"
+            prominent: true
+            text: qsTr("Apply")
+            symbol: "check"
+            enabled: dialog.canSubmit
+            onClicked: dialog.submit()
+        }
+        ActionButton {
+            objectName: "batchRenameUndo"
+            text: dialog.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") :
+                                                 dialog.renameModel.moveUndo ? qsTr("Undo move") :
+                                                                               qsTr("Undo all renames")
+            symbol: "undo"
+            enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy
+            onClicked: dialog.renameModel.undo()
+        }
+        ActionButton {
+            text: qsTr("Cancel operation")
+            enabled: dialog.renameModel.undoPercent !== -2 && dialog.renameModel.undoPercent !== 100
+            visible: dialog.renameModel.busy
+            onClicked: dialog.renameModel.cancel()
+        }
     }
 }

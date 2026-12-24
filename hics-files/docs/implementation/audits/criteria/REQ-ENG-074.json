@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-074",
   "spec": "| REQ-ENG-074 | Отступ MUST быть 4 пробела; форматирование MUST выполняться `qmlformat`. | MUST | диффы без шума | job `qmlformat --check` |",
-  "build": "c1e276a91b94f554b2234caf473995ba7854b3d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: все 62 production QML файла приведены qmlformat 6.12 с qmlformat.ini (4 пробела, 100 колонок); повторный qmlformat точен; AST/переводы проверены presentation/display stages.",
   "criteria": [
     {
       "condition": "Новые файлы идентичны выводу qmlformat с отступом 4",
@@ -31,8 +31,15 @@
     },
     {
       "condition": "Отступ MUST быть 4 пробела; форматирование MUST выполняться `qmlformat`.",
-      "verdict": "NOT RUN",
-      "reason": "54 файла из 62 отличаются от qmlformat."
+      "verdict": "PASS",
+      "route": "scripts/presentation_contracts.py → qmlformat -s qmlformat.ini для всех 62 QML",
+      "check": "python3 -B scripts/presentation_contracts.py",
+      "expected": "Каждый файл байт-в-байт равен выводу qmlformat с профилем 4/100",
+      "observed": "62/62 файла точны; 52 файла переформатированы; повторный запуск qmlformat не меняет байты; inventory обновлён до 1.4.0",
+      "probes": [
+        "script:presentation",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Просмотр локальных отчётов в интерфейсе, прежние ограничения сохранены."

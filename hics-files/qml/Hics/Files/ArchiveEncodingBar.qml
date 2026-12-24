@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Hics.Files 1.0
+
 Flow {
     id: encodingBar
     required property var listing
@@ -11,7 +12,7 @@ Flow {
     enabled: visible && !listing.busy && !listing.sorting
     spacing: Theme.medium
     Label {
-        text: qsTranslate("HicsFileManager","Check filename encoding")
+        text: qsTranslate("HicsFileManager", "Check filename encoding")
         color: Theme.onSurfaceVariant
         width: Math.min(implicitWidth, encodingBar.width)
         wrapMode: Text.Wrap
@@ -22,7 +23,7 @@ Flow {
             required property int index
             required property string modelData
             objectName: "archiveEncoding" + index
-            text: index === 0 ? qsTranslate("HicsFileManager","Automatic") : modelData
+            text: index === 0 ? qsTranslate("HicsFileManager", "Automatic") : modelData
             symbol: encodingBar.listing?.archiveEncoding === index ? "check" : "translate"
             Accessible.checked: encodingBar.listing?.archiveEncoding === index
             onClicked: encodingBar.listing.chooseArchiveEncoding(index)

@@ -14,9 +14,12 @@ Dialog {
     objectName: "permanentDeleteDialog"
     // REQ-A11Y-016/026: destructive confirmation is announced as an alert.
     property bool otherLinks: false
-    readonly property string linkWarning: qsTr("This selection includes hard links. Unselected links will still give access to the file data.")
+    readonly property string linkWarning: qsTr(
+                                              "This selection includes hard links. Unselected links will still give access to the file data.")
     //: %1 explains that unselected hard links still reference the data.
-    readonly property string accessibleName: otherLinks ? qsTr("Delete permanently? %1").arg(linkWarning) : qsTr("Delete permanently?")
+    readonly property string accessibleName: otherLinks ? qsTr("Delete permanently? %1").arg(
+                                                              linkWarning) : qsTr(
+                                                              "Delete permanently?")
     property var names: []
     // Captured before open; confirmation must never read the live selection.
     property string sourcesJson: ""
@@ -25,10 +28,11 @@ Dialog {
 
     readonly property int count: names.length
     readonly property string summary: {
-        if (count === 0) return ""
-        const listed = names.slice(0, 5).map(name => Format.displayName(name)).join(", ")
+        if (count === 0)
+            return "";
+        const listed = names.slice(0, 5).map(name => Format.displayName(name)).join(", ");
         //: %1 summarizes the visible names. %Ln counts additional entries.
-        return count > 5 ? qsTr("%1 and %Ln more", "", Number(count - 5) || 0).arg(listed) : listed
+        return count > 5 ? qsTr("%1 and %Ln more", "", Number(count - 5) || 0).arg(listed) : listed;
     }
 
     parent: Overlay.overlay
@@ -37,8 +41,11 @@ Dialog {
     padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnEscape
-    onOpened: { cancelButton.forceActiveFocus() }
-    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    onOpened: {
+        cancelButton.forceActiveFocus();
+    }
+    onClosed: if (returnFocusItem)
+                  returnFocusItem.forceActiveFocus()
 
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -68,7 +75,10 @@ Dialog {
             visible: dialog.otherLinks
             text: dialog.linkWarning
             color: Theme.mOnErrorContainer
-            background: Rectangle { radius: Theme.radiusMedium; color: Theme.mErrorContainer }
+            background: Rectangle {
+                radius: Theme.radiusMedium
+                color: Theme.mErrorContainer
+            }
             padding: Theme.spaceM
             wrapMode: Text.Wrap
         }
@@ -78,10 +88,10 @@ Dialog {
             textFormat: Text.PlainText
             Layout.fillWidth: true
             //: %n is the number of objects; %1 is the list of their names.
-            text: dialog.summary.length
-                ? qsTr("To be deleted: %n — %1", "", dialog.count).arg(dialog.summary)
-                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-                : qsTr("To be deleted: %n", "", dialog.count)
+            text: dialog.summary.length ? qsTr("To be deleted: %n — %1", "", dialog.count).arg(
+                                              dialog.summary) :
+                                          //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                                          qsTr("To be deleted: %n", "", dialog.count)
             color: Theme.mOnSurface
             wrapMode: Text.WrapAnywhere
             maximumLineCount: 6
@@ -92,7 +102,9 @@ Dialog {
             objectName: "permanentDeleteNames"
             visible: dialog.count > 5 || summaryLabel.truncated
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(Theme.scaled(180), Math.max(Theme.scaled(64), dialog.parent.height * 0.2))
+            Layout.preferredHeight: Math.min(Theme.scaled(180), Math.max(Theme.scaled(64),
+                                                                         dialog.parent.height
+                                                                         * 0.2))
             clip: true
             activeFocusOnTab: visible
             model: visible ? dialog.names : []
@@ -108,9 +120,10 @@ Dialog {
                 background: Rectangle {
                     radius: Theme.medium
                     color: parent.ListView.isCurrentItem && allNames.activeFocus
-                        ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                           ? Theme.primaryContainer : Theme.surfaceContainerHigh
                     // REQ-A11Y-037: the focus stop keeps a visible >= 2 px ring.
-                    border.width: parent.ListView.isCurrentItem && allNames.activeFocus ? Theme.focusStrokeWidth : 0
+                    border.width: parent.ListView.isCurrentItem && allNames.activeFocus
+                                  ? Theme.focusStrokeWidth : 0
                     border.color: Theme.focusRingColor
                 }
             }
@@ -123,7 +136,9 @@ Dialog {
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceS
             spacing: Theme.spaceS
-            Item { Layout.fillWidth: true }
+            Item {
+                Layout.fillWidth: true
+            }
             ToolbarButton {
                 id: cancelButton
                 objectName: "permanentDeleteCancel"
@@ -135,14 +150,32 @@ Dialog {
                 destructive: true
                 text: qsTr("Delete forever")
                 enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
-                onClicked: { const sources = dialog.sourcesJson; dialog.confirmed(sources); dialog.close() }
+                onClicked: {
+                    const sources = dialog.sourcesJson;
+                    dialog.confirmed(sources);
+                    dialog.close();
+                }
             }
         }
     }
     enter: Transition {
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve }
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
     }
     exit: Transition {
-        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve }
+        NumberAnimation {
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
     }
 }

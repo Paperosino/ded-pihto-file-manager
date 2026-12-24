@@ -31,8 +31,8 @@ Item {
         plainText: true
     }
     function open() {
-        visibleBar = true
-        needle.forceActiveFocus()
+        visibleBar = true;
+        needle.forceActiveFocus();
     }
     // A draft belongs to the model being edited, even while directoryModel changes.
     property var editedOwner: null
@@ -40,58 +40,74 @@ Item {
     property bool loadingState: false
     property bool draftPending: false
     function loadState() {
-        if (!editedOwner || loadingState || draftPending) return
-        const state = JSON.parse(editedOwner.filterStateJson())
-        loadingState = true
+        if (!editedOwner || loadingState || draftPending)
+            return;
+        const state = JSON.parse(editedOwner.filterStateJson());
+        loadingState = true;
         // Avoid resetting the caret/selection when our own apply emits the signal.
-        if (needle.text !== state.text) needle.text = state.text
-        if (modeBox.currentIndex !== state.mode) modeBox.currentIndex = state.mode
-        caseSensitive = state.caseSensitive
-        if (state.text.length > 0) visibleBar = true
-        loadingState = false
+        if (needle.text !== state.text)
+            needle.text = state.text;
+        if (modeBox.currentIndex !== state.mode)
+            modeBox.currentIndex = state.mode;
+        caseSensitive = state.caseSensitive;
+        if (state.text.length > 0)
+            visibleBar = true;
+        loadingState = false;
     }
     function handoff() {
-        debounce.stop()
-        if (editedOwner && draftPending) applyNow()
-        draftPending = false
-        editedOwner = directoryModel
-        loadState()
+        debounce.stop();
+        if (editedOwner && draftPending)
+            applyNow();
+        draftPending = false;
+        editedOwner = directoryModel;
+        loadState();
     }
-    onDirectoryModelChanged: if (stateReady) handoff()
-    Component.onCompleted: { stateReady = true; handoff() }
+    onDirectoryModelChanged: if (stateReady)
+                                 handoff()
+    Component.onCompleted: {
+        stateReady = true;
+        handoff();
+    }
     Connections {
         target: bar.editedOwner
-        function onFilterStateChanged() { bar.loadState() }
+        function onFilterStateChanged() {
+            bar.loadState();
+        }
         function onLocationChanged() {
             // A timer started in the previous directory cannot own this draft.
-            debounce.stop()
-            bar.draftPending = false
-            bar.loadState()
+            debounce.stop();
+            bar.draftPending = false;
+            bar.loadState();
         }
         function onFilterFlushRequested() {
-            if (bar.draftPending) bar.applyNow()
+            if (bar.draftPending)
+                bar.applyNow();
         }
     }
     function clear() {
-        debounce.stop()
-        draftPending = false
-        if (editedOwner) editedOwner.clearFilter()
+        debounce.stop();
+        draftPending = false;
+        if (editedOwner)
+            editedOwner.clearFilter();
     }
     function close() {
         // Escape clears only this owner's filter, without touching its selection.
-        const focusItem = returnFocusItem
-        visibleBar = false
-        filterPaste.invalidateScope()
-        clear()
-        needle.deselect()
-        if (focusItem) focusItem.forceActiveFocus()
+        const focusItem = returnFocusItem;
+        visibleBar = false;
+        filterPaste.invalidateScope();
+        clear();
+        needle.deselect();
+        if (focusItem)
+            focusItem.forceActiveFocus();
     }
-    onVisibleChanged: if (!visible && filterPaste) filterPaste.invalidateScope()
+    onVisibleChanged: if (!visible && filterPaste)
+                          filterPaste.invalidateScope()
     function applyNow() {
-        debounce.stop()
-        if (!editedOwner || loadingState) return
-        draftPending = false
-        editedOwner.setFilter(needle.text, modeBox.currentIndex, caseSensitive)
+        debounce.stop();
+        if (!editedOwner || loadingState)
+            return;
+        draftPending = false;
+        editedOwner.setFilter(needle.text, modeBox.currentIndex, caseSensitive);
     }
     /// Byte range of the failing text, already converted by the model into the units of
     /// the needle string (REQ-SEARCH-002). -1 means "no particular text".
@@ -105,16 +121,17 @@ Item {
         // A range that runs to the end of the text is drawn up to the last drawn
         // character: an unclosed quote is highlighted from its opening quote onwards,
         // and the edit cursor itself sits past that.
-        var x0 = Math.max(0, needle.positionToRectangle(start).x)
-        var x1 = start + length >= needle.text.length
-                ? needle.positionToRectangle(Math.max(0, needle.text.length - 1)).x
-                    + needle.cursorRectangle.width
-                : needle.positionToRectangle(start + length).x
+        var x0 = Math.max(0, needle.positionToRectangle(start).x);
+        var x1 = start + length >= needle.text.length ? needle.positionToRectangle(Math.max(0,
+                                                                                            needle.text.length
+                                                                                            - 1)).x + needle.cursorRectangle.width :
+                                                        needle.positionToRectangle(start
+                                                                                   + length).x;
         return {
             "x": x0,
             "width": Math.max(2, x1 - x0),
             "height": needle.contentHeight
-        }
+        };
     }
     RowLayout {
         id: row
@@ -124,7 +141,11 @@ Item {
         anchors.topMargin: Theme.spaceM
         anchors.bottomMargin: Theme.spaceM
         spacing: Theme.spaceS
-        MaterialIcon { symbol: "search"; color: Theme.primary; font.pixelSize: Theme.fontLarge }
+        MaterialIcon {
+            symbol: "search"
+            color: Theme.primary
+            font.pixelSize: Theme.fontLarge
+        }
         Rectangle {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
@@ -143,9 +164,12 @@ Item {
                 id: errorWash
                 objectName: "filterErrorRange"
                 visible: bar.errorHasRange
-                x: bar.errorHasRange ? needle.x + bar.rangeRect(bar.errorStart, bar.errorLength).x - 1 : 0
-                y: needle.y + (needle.height - bar.rangeRect(bar.errorStart, bar.errorLength).height) / 2
-                width: bar.errorHasRange ? bar.rangeRect(bar.errorStart, bar.errorLength).width + 2 : 0
+                x: bar.errorHasRange ? needle.x + bar.rangeRect(bar.errorStart, bar.errorLength).x
+                                       - 1 : 0
+                y: needle.y + (needle.height - bar.rangeRect(bar.errorStart,
+                                                             bar.errorLength).height) / 2
+                width: bar.errorHasRange ? bar.rangeRect(bar.errorStart, bar.errorLength).width + 2 :
+                                           0
                 height: bar.errorHasRange ? needle.contentHeight : 0
                 radius: Theme.radiusSmall
                 color: Theme.errorContainer
@@ -162,36 +186,42 @@ Item {
             TextInput {
                 id: needle
                 objectName: "filterNeedle"
-                ContextMenu.menu: TextPasteMenu { editor: needle; policy: filterPaste }
+                ContextMenu.menu: TextPasteMenu {
+                    editor: needle
+                    policy: filterPaste
+                }
                 anchors.fill: parent
                 anchors.leftMargin: Theme.spaceS
                 anchors.rightMargin: Theme.spaceS
-            color: Theme.mOnSurface
-            selectionColor: Theme.primaryContainer
-            selectedTextColor: Theme.mOnPrimaryContainer
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontLarger
+                color: Theme.mOnSurface
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.mOnPrimaryContainer
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontLarger
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
                 onTextChanged: {
-                    if (!bar.stateReady || bar.loadingState) return
-                    bar.draftPending = true
-                    debounce.restart()
+                    if (!bar.stateReady || bar.loadingState)
+                        return;
+                    bar.draftPending = true;
+                    debounce.restart();
                 }
                 /// Select the offending range so a click or F3-like navigation lands on
                 /// the text the message is about, then keep typing over it.
                 function focusError() {
-                    if (!bar.errorHasRange) return
-                    forceActiveFocus()
-                    cursorPosition = Math.min(bar.errorStart, text.length)
-                    select(Math.min(bar.errorStart, text.length),
-                        Math.min(bar.errorLength, Math.max(0, text.length - bar.errorStart)))
+                    if (!bar.errorHasRange)
+                        return;
+                    forceActiveFocus();
+                    cursorPosition = Math.min(bar.errorStart, text.length);
+                    select(Math.min(bar.errorStart, text.length), Math.min(bar.errorLength, Math.max(0,
+                                                                                                     text.length
+                                                                                                     - bar.errorStart)));
                 }
                 Keys.onEscapePressed: {
                     if (text.length > 0) {
-                        bar.clear()
+                        bar.clear();
                     } else {
-                        bar.close()
+                        bar.close();
                     }
                 }
             }
@@ -214,10 +244,12 @@ Item {
                 objectName: "filterErrorRangeClick"
                 width: Math.max(Theme.touchTargetSize, errorWash.width)
                 height: Math.max(Theme.touchTargetSize, errorWash.height)
-                x: Math.max(0, Math.min(Math.max(0, parent.width - width),
-                    errorWash.x - (width - errorWash.width) / 2))
-                y: Math.max(0, Math.min(Math.max(0, parent.height - height),
-                    errorWash.y - (height - errorWash.height) / 2))
+                x: Math.max(0, Math.min(Math.max(0, parent.width - width), errorWash.x - (width
+                                                                                          - errorWash.width)
+                                        / 2))
+                y: Math.max(0, Math.min(Math.max(0, parent.height - height), errorWash.y - (height
+                                                                                            - errorWash.height)
+                                        / 2))
                 enabled: bar.errorHasRange
                 visible: enabled
                 cursorShape: Qt.IBeamCursor
@@ -230,14 +262,19 @@ Item {
             text: qsTr("Aa")
             checkable: true
             checked: bar.caseSensitive
-            onClicked: { bar.caseSensitive = checked; bar.applyNow() }
+            onClicked: {
+                bar.caseSensitive = checked;
+                bar.applyNow();
+            }
         }
         Basic.ComboBox {
             id: modeBox
             objectName: "filterMode"
             font.family: Theme.fontFamily
             font.pointSize: Theme.menuTextPointSize
-            font.variableAxes: ({ "opsz": Theme.menuTextPointSize })
+            font.variableAxes: ({
+                                    "opsz": Theme.menuTextPointSize
+                                })
             padding: Theme.spaceM
             spacing: Theme.spaceS
             hoverEnabled: true
@@ -278,8 +315,9 @@ Item {
             }
             popup.padding: Theme.spaceS
             popup.height: Math.min(modeBox.popup.contentItem.implicitHeight
-                + modeBox.popup.topPadding + modeBox.popup.bottomPadding,
-                modeBox.Window.height - modeBox.popup.topMargin - modeBox.popup.bottomMargin)
+                                   + modeBox.popup.topPadding + modeBox.popup.bottomPadding,
+                                   modeBox.Window.height - modeBox.popup.topMargin
+                                   - modeBox.popup.bottomMargin)
             popup.background: Rectangle {
                 color: Theme.surfaceContainerHigh
                 radius: Theme.radiusMedium
@@ -298,7 +336,8 @@ Item {
             Layout.maximumWidth: bar.width / 4
             elide: Text.ElideRight
             //: Number of visible entries followed by the total in the folder.
-            text: qsTr("%1 of %2").arg(Format.number(bar.directoryModel.count)).arg(Format.number(bar.directoryModel.filterCandidateCount))
+            text: qsTr("%1 of %2").arg(Format.number(bar.directoryModel.count)).arg(Format.number(
+                                                                                        bar.directoryModel.filterCandidateCount))
             color: Theme.mOnSurfaceVariant
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSmall

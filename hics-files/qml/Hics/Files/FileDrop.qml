@@ -28,29 +28,36 @@ DropArea {
     property bool pending: false
     property bool invalidated: false
     property int rowIndex: -1
-    property point pointer: Qt.point(0,0)
+    property point pointer: Qt.point(0, 0)
     property rect bounds: Qt.rect(0, 0, width, height)
     property string lastRaw: ""
     property string lastSources: ""
     property string lastReason: ""
     property string lastDeferredRaw: ""
     property bool lastDeferredRequested: false
-    readonly property string effectLabel: reason ? "⊘  " + reason
-        : pending ? qsTr("Checking folder…") : mode === "link" ? qsTr("Create link here")
-        : mode === "move" ? qsTr("Move here") : qsTr("Copy here")
+    readonly property string effectLabel: reason ? "⊘  " + reason : pending ? qsTr(
+                                                                                  "Checking folder…") :
+                                                                              mode === "link" ? qsTr(
+                                                                                                    "Create link here") :
+                                                                                                mode === "move"
+                                                                                                ? qsTr("Move here") :
+                                                                                                  qsTr("Copy here")
     function invalidateTarget() {
-        if (!containsDrag || !destination) return
-        invalidated = true
-        rejectTarget(qsTr("The destination is unavailable."))
+        if (!containsDrag || !destination)
+            return;
+        invalidated = true;
+        rejectTarget(qsTr("The destination is unavailable."));
     }
     readonly property var tree: viewport && ownerView ? ownerView.readyTreeItem : null
     function stopHold() {
-        hold.stop()
-        if (tree) tree.waitingUri = ""
+        hold.stop();
+        if (tree)
+            tree.waitingUri = "";
     }
     function leaveTree() {
-        stopHold()
-        if (tree) tree.finishSpring()
+        stopHold();
+        if (tree)
+            tree.finishSpring();
     }
     Timer {
         id: hold
@@ -58,19 +65,22 @@ DropArea {
         repeat: true
         property double started: 0
         onTriggered: {
-            const list = target.tree
-            const row = list?.rows[target.rowIndex]
-            if (!list || !target.containsDrag || !row || row.uri !== target.destination
-                || row.expanded || row.sourceSnapshot !== target.identity
-                || list.indexAt(target.pointer.x + list.contentX, target.pointer.y + list.contentY) !== target.rowIndex) {
-                target.stopHold()
-                return
+            const list = target.tree;
+            const row = list?.rows[target.rowIndex];
+            if (!list || !target.containsDrag || !row || row.uri !== target.destination || row.expanded
+                    || row.sourceSnapshot !== target.identity || list.indexAt(target.pointer.x
+                                                                              + list.contentX,
+                                                                              target.pointer.y
+                                                                              + list.contentY)
+                    !== target.rowIndex) {
+                target.stopHold();
+                return;
             }
-            const elapsed = Format.dragClockMs() - started
-            list.waitProgress = Math.min(1, elapsed / hicsPreferences.dragOpenFolderMs)
+            const elapsed = Format.dragClockMs() - started;
+            list.waitProgress = Math.min(1, elapsed / hicsPreferences.dragOpenFolderMs);
             if (list.waitProgress >= 1) {
-                target.stopHold()
-                list.springOpen(target.rowIndex)
+                target.stopHold();
+                list.springOpen(target.rowIndex);
             }
         }
     }
@@ -78,190 +88,218 @@ DropArea {
         sequence: "Escape"
         enabled: target.containsDrag && !!target.tree
         onActivated: {
-            target.invalidated = true
-            target.leaveTree()
-            target.clearTarget()
+            target.invalidated = true;
+            target.leaveTree();
+            target.clearTarget();
         }
     }
     function clearTarget() {
-        stopHold()
-        if (host && host.dropReceiver === target) host.inspectDrop(null, "")
-        destination = ""
-        identity = ""
-        capture = ""
-        observed = ""
-        sameDevice = false
-        reason = ""
-        mode = ""
-        pending = false
-        rowIndex = -1
+        stopHold();
+        if (host && host.dropReceiver === target)
+            host.inspectDrop(null, "");
+        destination = "";
+        identity = "";
+        capture = "";
+        observed = "";
+        sameDevice = false;
+        reason = "";
+        mode = "";
+        pending = false;
+        rowIndex = -1;
     }
     function rejectTarget(message) {
-        clearTarget()
-        reason = message
+        clearTarget();
+        reason = message;
     }
     function checked(uri, snapshot, readOnly, sources, same) {
-        if (uri !== destination || !pending) return
-        pending = false
+        if (uri !== destination || !pending)
+            return;
+        pending = false;
         if (!snapshot) {
-            invalidated = true
-            rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr("The destination is unavailable."))
+            invalidated = true;
+            rejectTarget(readOnly ? qsTr("Read-only folder") : qsTr(
+                                        "The destination is unavailable."));
         } else {
-            capture = snapshot
-            observed = sources
-            sameDevice = same
-            mode = effect(allowedActions)
+            capture = snapshot;
+            observed = sources;
+            sameDevice = same;
+            mode = effect(allowedActions);
             if (tree && rowIndex >= 0 && !tree.rows[rowIndex]?.expanded) {
-                tree.waitingUri = destination
-                tree.waitProgress = 0
-                hold.started = Format.dragClockMs()
-                hold.start()
+                tree.waitingUri = destination;
+                tree.waitProgress = 0;
+                hold.started = Format.dragClockMs();
+                hold.start();
             }
         }
     }
     function recursiveTarget(uri) {
-        const sources = host.draggingUris
-        if (!sources) return false
+        const sources = host.draggingUris;
+        if (!sources)
+            return false;
         for (let path = uri; path.length > 7; path = path.slice(0, path.lastIndexOf("/")))
-            if (sources.has(path)) return true
-        return false
+            if (sources.has(path))
+                return true;
+        return false;
     }
     function effect(actions) {
-        if (portalDrag) return "copy"
-        const ctrl = !!(Format.dragModifiers() & Qt.ControlModifier)
-        const shift = !!(Format.dragModifiers() & Qt.ShiftModifier)
-        const local = !!host.draggingUris
-        if (ctrl && shift && (local || (actions & Qt.LinkAction))) return "link"
-        if (ctrl) return "copy"
-        if (cut) return "move"
-        return (sameDevice || shift) && (local || (actions & Qt.MoveAction)) ? "move" : "copy"
+        if (portalDrag)
+            return "copy";
+        const ctrl = !!(Format.dragModifiers() & Qt.ControlModifier);
+        const shift = !!(Format.dragModifiers() & Qt.ShiftModifier);
+        const local = !!host.draggingUris;
+        if (ctrl && shift && (local || (actions & Qt.LinkAction)))
+            return "link";
+        if (ctrl)
+            return "copy";
+        if (cut)
+            return "move";
+        return (sameDevice || shift) && (local || (actions & Qt.MoveAction)) ? "move" : "copy";
     }
     function locate(event) {
-        pointer = Qt.point(event.x, event.y)
-        if (invalidated) return
-        if (!folder || host.dropQueue.length >= 8 || host.otherModalOpen || folder.busy || folder.refreshing
-            || folder.trashing || ownerView.newFolderEditing) {
-            rejectTarget(qsTr("Wait for the current operation to finish."))
-            return
+        pointer = Qt.point(event.x, event.y);
+        if (invalidated)
+            return;
+        if (!folder || host.dropQueue.length >= 8 || host.otherModalOpen || folder.busy
+                || folder.refreshing || folder.trashing || ownerView.newFolderEditing) {
+            rejectTarget(qsTr("Wait for the current operation to finish."));
+            return;
         }
         if (!(event.supportedActions & Qt.CopyAction)) {
-            rejectTarget(qsTr("No safe transfer is available."))
-            return
+            rejectTarget(qsTr("No safe transfer is available."));
+            return;
         }
-        let uri = folderUri
-        let index = -1
-        let key = ""
-        let rect = Qt.rect(0, 0, width, height)
+        let uri = folderUri;
+        let index = -1;
+        let key = "";
+        let rect = Qt.rect(0, 0, width, height);
         if (viewport) {
-            index = viewport.indexAt(event.x + viewport.contentX, event.y + viewport.contentY)
+            index = viewport.indexAt(event.x + viewport.contentX, event.y + viewport.contentY);
             if (index >= 0) {
-                const row = viewport.itemAtIndex(index)
-                const node = tree ? tree.rows[index] : null
+                const row = viewport.itemAtIndex(index);
+                const node = tree ? tree.rows[index] : null;
                 if (!row || !(tree ? node?.directory : folder.isDirectoryRow(index))) {
-                    rejectTarget(qsTr("Drop files on a folder."))
-                    return
+                    rejectTarget(qsTr("Drop files on a folder."));
+                    return;
                 }
-                const pos = row.mapToItem(target, 0, 0)
-                rect = Qt.rect(pos.x, pos.y, row.width, row.height)
-                key = tree ? node.sourceSnapshot : folder.rowIdentity(index)
-                uri = tree ? node.uri : folder.rowUri(index)
-            } else uri = folder.canonicalLocation(folder.location)
+                const pos = row.mapToItem(target, 0, 0);
+                rect = Qt.rect(pos.x, pos.y, row.width, row.height);
+                key = tree ? node.sourceSnapshot : folder.rowIdentity(index);
+                uri = tree ? node.uri : folder.rowUri(index);
+            } else
+                uri = folder.canonicalLocation(folder.location);
         }
         if (!uri || (index >= 0 && !key) || recursiveTarget(uri)) {
-            rejectTarget(qsTr("The destination is unavailable."))
-            return
+            rejectTarget(qsTr("The destination is unavailable."));
+            return;
         }
         if (destination !== uri || identity !== key) {
-            clearTarget()
-            destination = uri
-            identity = key
-            rowIndex = index
-            pending = true
-            host.inspectDrop(target, uri)
+            clearTarget();
+            destination = uri;
+            identity = key;
+            rowIndex = index;
+            pending = true;
+            host.inspectDrop(target, uri);
         }
-        bounds = rect
-        allowedActions = event.supportedActions
-        mode = effect(allowedActions)
-        event.action = Qt.CopyAction
+        bounds = rect;
+        allowedActions = event.supportedActions;
+        mode = effect(allowedActions);
+        event.action = Qt.CopyAction;
     }
     function portalOffer(event) {
         return event.formats.includes("application/vnd.portal.filetransfer")
-            || event.formats.includes("application/vnd.portal.files")
+                || event.formats.includes("application/vnd.portal.files");
     }
     onEntered: drag => {
-        portalDrag = portalOffer(drag)
+        portalDrag = portalOffer(drag);
         if (portalDrag) {
-            invalidated = false
-            offered = ""
-            cut = false
-            clearTarget()
-            locate(drag)
-            return
+            invalidated = false;
+            offered = "";
+            cut = false;
+            clearTarget();
+            locate(drag);
+            return;
         }
-        if (drag.formats.indexOf("application/x-hics-archive-lease") >= 0) { drag.accepted = false; return }
-        invalidated = false
-        offered = drag.getDataAsString("text/uri-list")
-        cut = !host.draggingUris && ((drag.formats.indexOf("application/x-kde-cutselection") >= 0
-            && /^1(\r?\n)?$/.test(drag.getDataAsString("application/x-kde-cutselection")))
-            || (drag.formats.indexOf("x-special/gnome-copied-files") >= 0
-            && /^cut\r?\n/.test(drag.getDataAsString("x-special/gnome-copied-files"))))
-        clearTarget()
-        locate(drag)
+        if (drag.formats.indexOf("application/x-hics-archive-lease") >= 0) {
+            drag.accepted = false;
+            return;
+        }
+        invalidated = false;
+        offered = drag.getDataAsString("text/uri-list");
+        cut = !host.draggingUris && ((drag.formats.indexOf("application/x-kde-cutselection") >= 0 &&
+                                      /^1(\r?\n)?$/.test(drag.getDataAsString(
+                                                             "application/x-kde-cutselection"))) || (
+                                         drag.formats.indexOf("x-special/gnome-copied-files") >= 0
+                                         && /^cut\r?\n/.test(drag.getDataAsString(
+                                                                 "x-special/gnome-copied-files"))));
+        clearTarget();
+        locate(drag);
     }
     onPositionChanged: drag => locate(drag)
-    onExited: { leaveTree(); clearTarget() }
-    onEnabledChanged: if (!enabled) { leaveTree(); clearTarget() }
+    onExited: {
+        leaveTree();
+        clearTarget();
+    }
+    onEnabledChanged: if (!enabled) {
+                          leaveTree();
+                          clearTarget();
+                      }
     onDropped: drop => {
         if (portalDrag || portalOffer(drop)) {
-            const previous = destination
-            const pinned = identity
-            locate(drop)
-            drop.accepted = false
-            const key = portalDrag && drop.formats.includes(transferMime)
-                ? drop.getDataAsString(transferMime) : ""
+            const previous = destination;
+            const pinned = identity;
+            locate(drop);
+            drop.accepted = false;
+            const key = portalDrag && drop.formats.includes(transferMime) ? drop.getDataAsString(
+                                                                                transferMime) : "";
             if (!reason && capture && previous === destination && pinned === identity &&
-                /^[!-~]{1,256}$/.test(key) && host.importPortal(key, destination, capture))
-                drop.accept(Qt.CopyAction)
-            else ownerView.transferProblem(reason || qsTr("No safe transfer is available."))
-            leaveTree()
-            clearTarget()
-            return
+                    /^[!-~]{1,256}$/.test(key) && host.importPortal(key, destination, capture))
+                drop.accept(Qt.CopyAction);
+            else
+                ownerView.transferProblem(reason || qsTr("No safe transfer is available."));
+            leaveTree();
+            clearTarget();
+            return;
         }
-        const web = Format.webDrop(drop.getDataAsString("text/uri-list"))
+        const web = Format.webDrop(drop.getDataAsString("text/uri-list"));
         if (web.length && web === Format.webDrop(offered)) {
-            drop.accepted = false
-            leaveTree()
-            clearTarget()
-            host.offerDownload(web)
-            return
+            drop.accepted = false;
+            leaveTree();
+            clearTarget();
+            host.offerDownload(web);
+            return;
         }
-        const previous = destination
-        const pinned = identity
-        const shown = mode
-        locate(drop)
-        drop.accepted = false
-        if (!reason && (!capture || previous !== destination || pinned !== identity || shown !== mode))
-            reason = qsTr("The destination is unavailable.")
+        const previous = destination;
+        const pinned = identity;
+        const shown = mode;
+        locate(drop);
+        drop.accepted = false;
+        if (!reason && (!capture || previous !== destination || pinned !== identity || shown
+                        !== mode))
+            reason = qsTr("The destination is unavailable.");
         if (!reason) {
-            const raw = drop.getDataAsString("text/uri-list")
-            lastRaw = raw
+            const raw = drop.getDataAsString("text/uri-list");
+            lastRaw = raw;
             const gnome = drop.formats.indexOf("x-special/gnome-copied-files") >= 0
-                ? drop.getDataAsString("x-special/gnome-copied-files") || "invalid" : ""
+                  ? drop.getDataAsString("x-special/gnome-copied-files") || "invalid" : "";
             const kde = drop.formats.indexOf("application/x-kde-cutselection") >= 0
-                ? drop.getDataAsString("application/x-kde-cutselection") || "invalid" : ""
-            const sources = raw ? folder.dropSources(raw, destination, gnome, kde, cut) : ""
-            lastSources = sources || ""
-            if (!sources || offered !== raw || (host.dragSnapshot && !observed)) reason = qsTr("Cannot copy this file list here. Use local files and a different folder.")
+                  ? drop.getDataAsString("application/x-kde-cutselection") || "invalid" : "";
+            const sources = raw ? folder.dropSources(raw, destination, gnome, kde, cut) : "";
+            lastSources = sources || "";
+            if (!sources || offered !== raw || (host.dragSnapshot && !observed))
+                reason = qsTr(
+                            "Cannot copy this file list here. Use local files and a different folder.");
             else {
-                drop.accept(Qt.CopyAction)
-                folder.probeDropMime(sources)
-                host.commitDrop(ownerView, sources, destination, rowIndex, identity, mode, capture, observed)
+                drop.accept(Qt.CopyAction);
+                folder.probeDropMime(sources);
+                host.commitDrop(ownerView, sources, destination, rowIndex, identity, mode, capture,
+                                observed);
             }
         }
-        leaveTree()
-        lastReason = reason
-        if (reason) ownerView.transferProblem(reason)
-        clearTarget()
+        leaveTree();
+        lastReason = reason;
+        if (reason)
+            ownerView.transferProblem(reason);
+        clearTarget();
     }
     Rectangle {
         visible: target.containsDrag && !target.reason && !!target.destination
@@ -285,16 +323,18 @@ DropArea {
         width: 16
         height: 16
         radius: width / 2
-        readonly property point pos: visible && parent
-            ? target.mapToItem(parent, target.pointer.x, target.pointer.y) : Qt.point(0,0)
+        readonly property point pos: visible && parent ? target.mapToItem(parent, target.pointer.x,
+                                                                          target.pointer.y) :
+                                                         Qt.point(0, 0)
         x: pos.x + 96 + width <= (parent?.width || 0) ? pos.x + 96 : Math.max(0, pos.x - width)
         y: Math.min(Math.max(0, pos.y + 48 - height), (parent?.height || 0) - height)
         color: target.reason ? Theme.errorContainer : Theme.primaryContainer
         MaterialIcon {
             anchors.centerIn: parent
             font.pixelSize: Theme.fontBodyLarge
-            symbol: target.reason ? "block" : target.pending ? "schedule"
-                : target.mode === "move" ? "arrow_forward" : target.mode === "link" ? "link" : "add"
+            symbol: target.reason ? "block" : target.pending ? "schedule" : target.mode === "move"
+                                                               ? "arrow_forward" : target.mode
+                                                                 === "link" ? "link" : "add"
             color: target.reason ? Theme.onErrorContainer : Theme.onPrimaryContainer
         }
     }
@@ -306,7 +346,12 @@ DropArea {
         visible: target.containsDrag && target.enabled && (!!target.reason || !!target.destination)
         z: 100
         readonly property point pos: visible && parent ? target.mapToItem(parent, target.width / 2,
-            target.viewport ? target.height - height - Theme.spaceM : target.height + Theme.spaceXS) : Qt.point(0,0)
+                                                                          target.viewport
+                                                                          ? target.height - height
+                                                                            - Theme.spaceM :
+                                                                            target.height
+                                                                            + Theme.spaceXS) :
+                                                         Qt.point(0, 0)
         x: Math.max(0, Math.min(pos.x - width / 2, (parent?.width || 0) - width))
         y: Math.max(0, Math.min(pos.y, (parent?.height || 0) - height))
         radius: Theme.radiusLarge

@@ -14,17 +14,26 @@ import Hics.Files 1.0
 Dialog {
     id: panel
     objectName: "trashPanel"
-    readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible || conflictDialog.visible
+    readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible
+                                       || conflictDialog.visible
     readonly property string accessibleName: qsTr("Trash")
     property Item returnFocusItem
     /// Signal payload: the entry name to restore.
     signal openOriginal(string original)
 
     readonly property var entries: {
-        try { return JSON.parse(trashModel.entries) } catch (error) { return [] }
+        try {
+            return JSON.parse(trashModel.entries);
+        } catch (error) {
+            return [];
+        }
     }
     readonly property var problems: {
-        try { return JSON.parse(trashModel.problems) } catch (error) { return [] }
+        try {
+            return JSON.parse(trashModel.problems);
+        } catch (error) {
+            return [];
+        }
     }
     // Opaque record key. Display names may collide across mounts and raw byte sequences.
     property string pendingKey: ""
@@ -38,51 +47,65 @@ Dialog {
     padding: 0
     modal: true
     closePolicy: Popup.CloseOnEscape
-    onOpened: { trashModel.refresh(); closeButton.forceActiveFocus() }
-    onClosed: if (returnFocusItem) returnFocusItem.forceActiveFocus()
+    onOpened: {
+        trashModel.refresh();
+        closeButton.forceActiveFocus();
+    }
+    onClosed: if (returnFocusItem)
+                  returnFocusItem.forceActiveFocus()
     function findVisualItem(item, name) {
-        if (!item) return null
-        if (item.objectName === name) return item
-        const children = item.children !== undefined ? item.children : item.childItems
-        if (!children) return null
+        if (!item)
+            return null;
+        if (item.objectName === name)
+            return item;
+        const children = item.children !== undefined ? item.children : item.childItems;
+        if (!children)
+            return null;
         for (let i = 0; i < children.length; ++i) {
-            const found = findVisualItem(children[i], name)
-            if (found) return found
+            const found = findVisualItem(children[i], name);
+            if (found)
+                return found;
         }
-        return null
+        return null;
     }
     function focusRow(index) {
-        if (index < 0 || index >= entries.length) return false
-        const rowItem = entryList.itemAtIndex(index)
-        const restore = rowItem ? findVisualItem(rowItem, "trashRestore-" + index) : null
-        const purge = rowItem ? findVisualItem(rowItem, "trashPurge-" + index) : null
+        if (index < 0 || index >= entries.length)
+            return false;
+        const rowItem = entryList.itemAtIndex(index);
+        const restore = rowItem ? findVisualItem(rowItem, "trashRestore-" + index) : null;
+        const purge = rowItem ? findVisualItem(rowItem, "trashPurge-" + index) : null;
         for (const target of [restore, purge]) {
             if (target && target.visible && target.enabled) {
-                target.forceActiveFocus()
-                return true
+                target.forceActiveFocus();
+                return true;
             }
         }
-        return false
+        return false;
     }
     function focusNeighbourAfterRemoval(index) {
-        if (!opened) return
-        const count = entries.length
-        const neighbour = count > 0 ? Math.min(Math.max(0, index), count - 1) : -1
-        if (!focusRow(neighbour)) closeButton.forceActiveFocus()
+        if (!opened)
+            return;
+        const count = entries.length;
+        const neighbour = count > 0 ? Math.min(Math.max(0, index), count - 1) : -1;
+        if (!focusRow(neighbour))
+            closeButton.forceActiveFocus();
     }
     function ensureFocusAfterModelChange() {
-        if (!opened) return
-        const host = panel.contentItem.Window.window
-        const active = host ? host.activeFocusItem : null
+        if (!opened)
+            return;
+        const host = panel.contentItem.Window.window;
+        const active = host ? host.activeFocusItem : null;
         if (!active || active === panel.contentItem || active === panel.contentItem.parent) {
-            const index = removedIndex >= 0 ? removedIndex : 0
-            removedIndex = -1
-            focusNeighbourAfterRemoval(index)
+            const index = removedIndex >= 0 ? removedIndex : 0;
+            removedIndex = -1;
+            focusNeighbourAfterRemoval(index);
         }
     }
     Connections {
         target: trashModel
-        function onEntriesChanged() { Qt.callLater(panel.ensureFocusAfterModelChange) }
+        function onEntriesChanged() {
+            Qt.callLater(panel.ensureFocusAfterModelChange);
+        }
     }
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -101,7 +124,11 @@ Dialog {
             anchors.rightMargin: Theme.spaceXL
             anchors.topMargin: Theme.space2XL
             spacing: Theme.spaceM
-            MaterialIcon { symbol: "delete"; color: Theme.primary; font.pixelSize: Theme.iconStandard }
+            MaterialIcon {
+                symbol: "delete"
+                color: Theme.primary
+                font.pixelSize: Theme.iconStandard
+            }
             Label {
                 text: qsTr("Trash")
                 font.pixelSize: Theme.fontLarge
@@ -114,10 +141,14 @@ Dialog {
                 // The size comes from the `directorysizes` cache (Trash spec §7), so it is
                 // cheap to show and does not walk every trashed tree on each refresh.
                 // `totalSize` is bound asynchronously; an undefined read must not throw.
-                text: (trashModel.totalSize || "").length > 0 && trashModel.totalSize !== "0"
-                    ? qsTr("Items: %n · %1", "", trashModel.count).arg(Format.dataSizeText(trashModel.totalSize))
-                    //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
-                    : qsTr("Items: %n", "", trashModel.count)
+                text: (trashModel.totalSize || "").length > 0 && trashModel.totalSize !== "0" ? qsTr(
+                                                                                                    "Items: %n · %1",
+                                                                                                    "", trashModel.count).arg(
+                                                                                                    Format.dataSizeText(
+                                                                                                        trashModel.totalSize)) :
+                                                                                                //: The numerus argument counts entries in this operation or view. Use the plural forms of the target language.
+                                                                                                qsTr("Items: %n",
+                                                                                                     "", trashModel.count)
                 color: Theme.mOnSurfaceVariant
             }
         }
@@ -148,7 +179,8 @@ Dialog {
             Layout.rightMargin: Theme.space2XL
             visible: panel.problems.length > 0
             //: %n is the number of unreadable records; the list below is shown without restore.
-            text: qsTr("%n records could not be read: they are listed below without restore.", "", panel.problems.length)
+            text: qsTr("%n records could not be read: they are listed below without restore.", "",
+                       panel.problems.length)
             color: Theme.mOnSurfaceVariant
             wrapMode: Text.Wrap
         }
@@ -183,7 +215,9 @@ Dialog {
                     radius: Theme.radiusMedium
                     color: rowHover.hovered ? Theme.surfaceContainer : "transparent"
 
-                    HoverHandler { id: rowHover }
+                    HoverHandler {
+                        id: rowHover
+                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -205,9 +239,11 @@ Dialog {
                             }
                             //: %1 is the original path, %2 the trash directory it lives in.
                             Label {
-                                text: row.modelData.scope
-                                    ? qsTr("%1 (in %2)").arg(Format.displayPath(row.modelData.original)).arg(row.modelData.scope)
-                                    : row.modelData.original
+                                text: row.modelData.scope ? qsTr("%1 (in %2)").arg(
+                                                                Format.displayPath(
+                                                                    row.modelData.original)).arg(
+                                                                row.modelData.scope) :
+                                                            row.modelData.original
                                 color: Theme.mOnSurfaceVariant
                                 elide: Text.ElideMiddle
                                 Layout.fillWidth: true
@@ -216,7 +252,8 @@ Dialog {
                             }
                             Label {
                                 visible: row.modelData.conflict === true
-                                text: qsTr("The original path is taken — restoring will offer a new name")
+                                text: qsTr(
+                                          "The original path is taken — restoring will offer a new name")
                                 color: Theme.tertiary
                                 wrapMode: Text.Wrap
                                 Layout.fillWidth: true
@@ -231,15 +268,18 @@ Dialog {
                             enabled: !trashModel.busy
                             onClicked: {
                                 // Preserve the exact trash record across confirmation.
-                                panel.pendingKey = row.modelData.key
-                                panel.pendingOriginal = row.modelData.original
-                                panel.removedIndex = row.index
+                                panel.pendingKey = row.modelData.key;
+                                panel.pendingOriginal = row.modelData.original;
+                                panel.removedIndex = row.index;
                                 if (row.modelData.conflict === true) {
-                                    conflictDialog.open()
+                                    conflictDialog.open();
                                 } else {
-                                    trashModel.restore(panel.pendingKey, "")
+                                    trashModel.restore(panel.pendingKey, "");
                                     // REQ-A11Y-017: if this row disappears, move focus to its neighbour.
-                                    Qt.callLater(() => { if (panel.opened) panel.focusNeighbourAfterRemoval(row.index) })
+                                    Qt.callLater(() => {
+                                        if (panel.opened)
+                                            panel.focusNeighbourAfterRemoval(row.index);
+                                    });
                                 }
                             }
                         }
@@ -253,10 +293,10 @@ Dialog {
                             compact: true
                             enabled: !trashModel.busy
                             onClicked: {
-                                panel.pendingKey = row.modelData.key
-                                panel.pendingOriginal = row.modelData.original
-                                panel.removedIndex = row.index
-                                purgeDialog.open()
+                                panel.pendingKey = row.modelData.key;
+                                panel.pendingOriginal = row.modelData.original;
+                                panel.removedIndex = row.index;
+                                purgeDialog.open();
                             }
                         }
                     }
@@ -266,7 +306,8 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            visible: panel.entries.length === 0 && !trashModel.busy && !trashModel.error.length && !panel.problems.length
+            visible: panel.entries.length === 0 && !trashModel.busy && !trashModel.error.length &&
+                     !panel.problems.length
             text: qsTr("The trash is empty.")
             color: Theme.mOnSurfaceVariant
             horizontalAlignment: Text.AlignHCenter
@@ -321,7 +362,8 @@ Dialog {
     Dialog {
         id: confirmEmpty
         onOpened: emptyCancel.forceActiveFocus()
-        onClosed: if (panel.opened) closeButton.forceActiveFocus()
+        onClosed: if (panel.opened)
+                      closeButton.forceActiveFocus()
         closePolicy: Popup.CloseOnEscape
         objectName: "trashEmptyConfirm"
         parent: Overlay.overlay
@@ -330,7 +372,10 @@ Dialog {
         width: Math.min(420, parent ? parent.width - 32 : 420)
         padding: Theme.space2XL
         standardButtons: Dialog.NoButton
-        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.blobLargeRadius }
+        background: Rectangle {
+            color: Theme.surfaceContainerHighest
+            radius: Theme.blobLargeRadius
+        }
         contentItem: ColumnLayout {
             spacing: Theme.spaceM
             Label {
@@ -343,26 +388,57 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { id: emptyCancel; objectName: "trashEmptyCancel"; text: qsTr("Cancel"); onClicked: confirmEmpty.close() }
+                ToolbarButton {
+                    id: emptyCancel
+                    objectName: "trashEmptyCancel"
+                    text: qsTr("Cancel")
+                    onClicked: confirmEmpty.close()
+                }
                 ToolbarButton {
                     objectName: "trashEmptyConfirmButton"
                     destructive: true
                     contentColor: Theme.error
                     symbol: "delete_forever"
                     text: qsTr("Clear")
-                    onClicked: { confirmEmpty.close(); trashModel.emptyAll(); Qt.callLater(() => { if (panel.opened) closeButton.forceActiveFocus() }) }
+                    onClicked: {
+                        confirmEmpty.close();
+                        trashModel.emptyAll();
+                        Qt.callLater(() => {
+                            if (panel.opened)
+                                closeButton.forceActiveFocus();
+                        });
+                    }
                 }
             }
         }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Motion.popupEffectsDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.popupEffectsCurve
+            }
+        }
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: Motion.popupEffectsDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.popupEffectsCurve
+            }
+        }
     }
 
     // Permanent removal of a single trashed object.
     Dialog {
         id: purgeDialog
         onOpened: purgeCancel.forceActiveFocus()
-        onClosed: if (panel.opened) closeButton.forceActiveFocus()
+        onClosed: if (panel.opened)
+                      closeButton.forceActiveFocus()
         closePolicy: Popup.CloseOnEscape
         objectName: "trashPurgeConfirm"
         parent: Overlay.overlay
@@ -371,13 +447,17 @@ Dialog {
         width: Math.min(460, parent ? parent.width - 32 : 460)
         padding: Theme.space2XL
         standardButtons: Dialog.NoButton
-        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.blobLargeRadius }
+        background: Rectangle {
+            color: Theme.surfaceContainerHighest
+            radius: Theme.blobLargeRadius
+        }
         contentItem: ColumnLayout {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
                 //: %1 is a displayed file or folder name.
-                text: qsTr("Delete \"%1\" permanently? It cannot be restored.").arg(Format.displayPath(panel.pendingOriginal))
+                text: qsTr("Delete \"%1\" permanently? It cannot be restored.").arg(
+                          Format.displayPath(panel.pendingOriginal))
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
                 maximumLineCount: 6
@@ -387,21 +467,47 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { id: purgeCancel; objectName: "trashPurgeCancel"; text: qsTr("Cancel"); onClicked: purgeDialog.close() }
+                ToolbarButton {
+                    id: purgeCancel
+                    objectName: "trashPurgeCancel"
+                    text: qsTr("Cancel")
+                    onClicked: purgeDialog.close()
+                }
                 ToolbarButton {
                     objectName: "trashPurgeConfirmButton"
                     destructive: true
                     text: qsTr("Delete forever")
                     onClicked: {
-                        purgeDialog.close()
-                        trashModel.purge(panel.pendingKey)
-                        Qt.callLater(() => { if (panel.opened) panel.focusNeighbourAfterRemoval(panel.removedIndex) })
+                        purgeDialog.close();
+                        trashModel.purge(panel.pendingKey);
+                        Qt.callLater(() => {
+                            if (panel.opened)
+                                panel.focusNeighbourAfterRemoval(panel.removedIndex);
+                        });
                     }
                 }
             }
         }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Motion.popupEffectsDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.popupEffectsCurve
+            }
+        }
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: Motion.popupEffectsDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.popupEffectsCurve
+            }
+        }
     }
 
     // Occupied original path: offer an alternative name, never rename silently.
@@ -409,7 +515,8 @@ Dialog {
         id: conflictDialog
         objectName: "trashRestoreConflict"
         onOpened: conflictCancel.forceActiveFocus()
-        onClosed: if (panel.opened) closeButton.forceActiveFocus()
+        onClosed: if (panel.opened)
+                      closeButton.forceActiveFocus()
         closePolicy: Popup.CloseOnEscape
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -417,13 +524,17 @@ Dialog {
         width: Math.min(480, parent ? parent.width - 32 : 480)
         padding: Theme.space2XL
         standardButtons: Dialog.NoButton
-        background: Rectangle { color: Theme.surfaceContainerHighest; radius: Theme.blobLargeRadius }
+        background: Rectangle {
+            color: Theme.surfaceContainerHighest
+            radius: Theme.blobLargeRadius
+        }
         contentItem: ColumnLayout {
             spacing: Theme.spaceM
             Label {
                 Layout.fillWidth: true
                 //: %1 is a displayed file or folder name.
-                text: qsTr("\"%1\" already exists. Restore under a different name?").arg(Format.displayPath(panel.pendingOriginal))
+                text: qsTr("\"%1\" already exists. Restore under a different name?").arg(
+                          Format.displayPath(panel.pendingOriginal))
                 color: Theme.mOnSurface
                 wrapMode: Text.WrapAnywhere
                 font.family: Theme.fontFamily
@@ -431,22 +542,65 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 spacing: Theme.spaceS
-                ToolbarButton { id: conflictCancel; text: qsTr("Cancel"); onClicked: conflictDialog.close() }
+                ToolbarButton {
+                    id: conflictCancel
+                    text: qsTr("Cancel")
+                    onClicked: conflictDialog.close()
+                }
                 ToolbarButton {
                     objectName: "trashRestoreAlternative"
                     text: qsTr("Under a new name")
                     onClicked: {
-                        conflictDialog.close()
-                        trashModel.restoreWithAlternative(panel.pendingKey)
-                        Qt.callLater(() => { if (panel.opened) closeButton.forceActiveFocus() })
+                        conflictDialog.close();
+                        trashModel.restoreWithAlternative(panel.pendingKey);
+                        Qt.callLater(() => {
+                            if (panel.opened)
+                                closeButton.forceActiveFocus();
+                        });
                     }
                 }
             }
         }
-        enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-        exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+        enter: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 0
+                to: 1
+                duration: Motion.popupEffectsDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.popupEffectsCurve
+            }
+        }
+        exit: Transition {
+            NumberAnimation {
+                property: "opacity"
+                from: 1
+                to: 0
+                duration: Motion.popupEffectsDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Motion.popupEffectsCurve
+            }
+        }
     }
 
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
 }

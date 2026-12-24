@@ -25,11 +25,13 @@ Item {
     /// an incrementally updated element would be re-evaluated over the assignment), so the
     /// text is spoken from here, exactly once per new message.
     function speak(text, assertiveness) {
-        message = text
-        assertive = assertiveness
-        if (text.length > 0) bridge.announced(text, assertiveness)
+        message = text;
+        assertive = assertiveness;
+        if (text.length > 0)
+            bridge.announced(text, assertiveness);
     }
     onMessageChanged: {
-        if (message.length > 0) bridge.announced(message, assertive)
+        if (message.length > 0)
+            bridge.announced(message, assertive);
     }
 }

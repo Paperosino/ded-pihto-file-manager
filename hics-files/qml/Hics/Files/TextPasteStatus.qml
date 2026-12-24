@@ -14,8 +14,8 @@ Label {
     property bool failed: policy ? (policy.readError.length > 0 || policy.pasteRejected) : false
     Layout.fillWidth: true
     visible: busy || failed
-    text: busy ? qsTranslate("NewFolderEditor", "Reading clipboard…")
-        : qsTranslate("NewFolderEditor", "Could not read clipboard. Try copying the text again.")
+    text: busy ? qsTranslate("NewFolderEditor", "Reading clipboard…") : qsTranslate(
+                     "NewFolderEditor", "Could not read clipboard. Try copying the text again.")
     color: busy ? Theme.mOnSurfaceVariant : Theme.error
     font.family: Theme.fontFamily
     textFormat: Text.PlainText

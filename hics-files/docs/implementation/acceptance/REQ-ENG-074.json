@@ -1,0 +1,131 @@
+{
+  "id": "REQ-ENG-074",
+  "schema": 2,
+  "sources": "89da0e9a6125f552855e5a3eeb1932ec9a345595ee686b33eaf7d4f66f2e39bb",
+  "requirement": "1e603733c9820f88121419cd82a03f382f6aa38bdd202874eed145bb0ec8dad4",
+  "matrix": "41b891ca30973544dd279bab4f6b36508c6d9df9c6bfd2c94fdf67b70243fa97",
+  "spec": "2bc3b7bb4bd961fd797f014613223e93a7cf13ddf35b16fd0c005a6501590f3f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "12b47feb21c13daf7d1f24ca86575a0707d3285d",
+  "binary": "37fd885b2bd4c611cc1d2318bf8fdf5dbff6019f3b9e9aa59dd0069ed6dbc5fb",
+  "cli": "11d7a41d9f833e2e7d06b5f573d0986a411fbf17bd10f450e4af8355bda4addc",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "212152eaf00657526e0d04a6ea5c01fc51a33e36b0ff86d78fd4cd4a9e6e0615"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ceb3c09361b8aae0b913b2f5c333e4305be68c5fc1fdfb11fe6f47484d644abe",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "76c039baddb43d9fecb53e72ae3aba7ee3540faaffc0bbce5a1523d83a7f70b1",
+      "cacheKey": "86c79472e4353c4052239c35edb6e15b0162fc27981c28d2315388f14fded256",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "79eff219229c562893e81a028070c7ef6c1219d17d07d0dfb94b6c6f344015db",
+      "cacheKey": "13e4507094b5dedab87b42721daf66310c265d19017f84e6d6fb7569b2d85f2d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d3d56cf48880f50952a4a1bad331b7a2d9403d5faf4a6e8799b072441023c0ce",
+      "cacheKey": "0a54cddcf8b0e41783f18d7ec0cc6eb04ea012fad5a398c4c63681ebb7607759",
+      "reused": false
+    },
+    "script:crash-viewer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed29be00b7fcc7ad97b3e4b2502714ad5b22972d8708279ffbc099bc17e0f23f"
+    },
+    "script:display-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6dfdc2e0bbb79aa01bfc764d767d2cd2fc135f3cb527927af43c7938429e2b02"
+    },
+    "script:presentation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "546a6aba3cce90299b48978947273d97c45ee26b9833016a7aca89b7c20306e2"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "a9eaf33172828f5df84fde8e9f264c8268f7d9b7771407db53fe064b06906fc1",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "0cfb41f02dcace4815aa799d6a097e53212a39168381baa4772c079048ef2089",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "bd9060514d26e081b323e70b332aa9c703417a1e5ab1f524d45d301be44a4e86",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "99c58e8888eee2534f2eea57df1afbc6cbe42f6fcf7fa7072311f57250f208f1",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "72fc9f17822a581c527d267b03f16ea6cd077679226d74ebf6e0cc2b2f4be995",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3f175102b0cb01d90a9e7ffcf40d6f8eeb6cf4b24eba0912094ce21347777733"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1939db733b1af168fb53e3ac4c124634af48a0e3c7c869aa73464a0d2a903c63"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3a8ac32d6b05271ebf95a4ad8bd160d85aa06adcd0dcf5228adce69f5b371e04"
+    }
+  },
+  "frames": {
+    "CRASH_REPORTS": {
+      "path": "CRASH_REPORTS/frames/1876601-6.png",
+      "png": "5940e04044a76fccae34345b09988a9192469d502bb88c956c810a4972bdd2e4",
+      "observation": "Открыт диалог «Отчёты о сбоях» в тёмной теме: заголовок, оба образца JSON и кнопка «Закрыть» полностью видимы, текст не выходит за скруглённые границы, фокус на кнопке; перекрытий и обрезаний нет."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/1876679-6.png",
+      "png": "4fcd9d180ba9857993aec5c37e533dd698c03b9d9abf00170f7ab7ca5ac92752",
+      "observation": "Сетка «Значки» в светлой теме: три элемента (папка, два txt) с подписями, шапка и боковая панель не перекрываются, нижняя подсказка и статус читаемы; видимое обрезание списка слева соответствует прокручиваемой области, не элементу."
+    }
+  }
+}

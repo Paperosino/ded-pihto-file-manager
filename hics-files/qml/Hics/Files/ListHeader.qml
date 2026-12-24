@@ -95,7 +95,8 @@ Item {
             Item {
                 id: nameSlot
                 objectName: "headerNameSlot"
-                x: parent.rtl ? iconSlot.x - parent.gap - width : iconSlot.x + iconSlot.width + parent.gap
+                x: parent.rtl ? iconSlot.x - parent.gap - width : iconSlot.x + iconSlot.width
+                                + parent.gap
                 width: header.nameWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -105,10 +106,13 @@ Item {
                     field: 0
                     active: header.directoryModel.sortField === 0
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
-                    descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
+                    descending: secondary ? header.directoryModel.secondarySort < 0 :
+                                            header.directoryModel.sortDescending
                     onActivated: additive => {
-                        if (additive) header.directoryModel.addSortKey(field)
-                        else header.directoryModel.sortBy(field, header.nextDirection(field))
+                        if (additive)
+                            header.directoryModel.addSortKey(field);
+                        else
+                            header.directoryModel.sortBy(field, header.nextDirection(field));
                     }
                 }
             }
@@ -117,10 +121,13 @@ Item {
                 objectName: "headingproperty"
                 width: header.propertyWidth
                 visible: width > 0
-                x: parent.rtl ? nameSlot.x - parent.gap - width : nameSlot.x + nameSlot.width + parent.gap
+                x: parent.rtl ? nameSlot.x - parent.gap - width : nameSlot.x + nameSlot.width
+                                + parent.gap
                 anchors.verticalCenter: parent.verticalCenter
                 font.family: Theme.fontFamily
-                horizontalAlignment: header.propertyNumeric ? Text.AlignRight : (parent.rtl ? Text.AlignRight : Text.AlignLeft)
+                horizontalAlignment: header.propertyNumeric ? Text.AlignRight : (parent.rtl
+                                                                                 ? Text.AlignRight :
+                                                                                   Text.AlignLeft)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.mOnSurfaceVariant
@@ -128,10 +135,11 @@ Item {
                 font.pixelSize: Theme.fontSmall
             }
             Item {
-                objectName: "headerSizeSlot"
                 id: sizeSlot
+                objectName: "headerSizeSlot"
                 readonly property Item preceding: propertySlot.visible ? propertySlot : nameSlot
-                x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width + parent.gap
+                x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width
+                                + parent.gap
                 width: header.sizeWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -141,17 +149,21 @@ Item {
                     field: header.directoryModel.sortField === 3 ? 3 : 1
                     active: header.directoryModel.sortField === field
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
-                    descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
+                    descending: secondary ? header.directoryModel.secondarySort < 0 :
+                                            header.directoryModel.sortDescending
                     onActivated: additive => {
-                        if (additive) header.directoryModel.addSortKey(field)
-                        else header.directoryModel.sortBy(field, header.nextDirection(field))
+                        if (additive)
+                            header.directoryModel.addSortKey(field);
+                        else
+                            header.directoryModel.sortBy(field, header.nextDirection(field));
                     }
                 }
             }
             Item {
                 id: modifiedSlot
                 objectName: "headerModifiedSlot"
-                x: parent.rtl ? sizeSlot.x - header.handleWidth - width : sizeSlot.x + sizeSlot.width + header.handleWidth
+                x: parent.rtl ? sizeSlot.x - header.handleWidth - width : sizeSlot.x
+                                + sizeSlot.width + header.handleWidth
                 width: header.modifiedWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
@@ -161,17 +173,21 @@ Item {
                     field: 2
                     active: header.directoryModel.sortField === 2
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
-                    descending: secondary ? header.directoryModel.secondarySort < 0 : header.directoryModel.sortDescending
+                    descending: secondary ? header.directoryModel.secondarySort < 0 :
+                                            header.directoryModel.sortDescending
                     onActivated: additive => {
-                        if (additive) header.directoryModel.addSortKey(field)
-                        else header.directoryModel.sortBy(field, header.nextDirection(field))
+                        if (additive)
+                            header.directoryModel.addSortKey(field);
+                        else
+                            header.directoryModel.sortBy(field, header.nextDirection(field));
                     }
                 }
             }
             Item {
-                objectName: "headerTypeSlot"
                 id: typeSlot
-                x: parent.rtl ? modifiedSlot.x - parent.gap - width : modifiedSlot.x + modifiedSlot.width + parent.gap
+                objectName: "headerTypeSlot"
+                x: parent.rtl ? modifiedSlot.x - parent.gap - width : modifiedSlot.x
+                                + modifiedSlot.width + parent.gap
                 width: header.typeWidth
                 implicitHeight: header.implicitHeight
                 Label {
@@ -195,7 +211,8 @@ Item {
                 objectName: "headingowner"
                 width: header.ownerWidth
                 visible: width > 0
-                x: parent.rtl ? typeSlot.x - parent.gap - width : typeSlot.x + typeSlot.width + parent.gap
+                x: parent.rtl ? typeSlot.x - parent.gap - width : typeSlot.x + typeSlot.width
+                                + parent.gap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 anchors.verticalCenter: parent.verticalCenter
@@ -210,7 +227,8 @@ Item {
                 readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
                 width: header.targetWidth
                 visible: width > 0
-                x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width + parent.gap
+                x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width
+                                + parent.gap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSmall
                 anchors.verticalCenter: parent.verticalCenter
@@ -228,7 +246,8 @@ Item {
             objectName: "sizeResizeHandle"
             // Read the layout positions explicitly so its later geometry changes invalidate
             // this binding. mapToItem alone does not subscribe to the slot's changing x.
-            x: row.x + modifiedSlot.x + (row.rtl ? modifiedSlot.width + header.handleWidth / 2 : -header.handleWidth / 2) - header.handleWidth / 2
+            x: row.x + modifiedSlot.x + (row.rtl ? modifiedSlot.width + header.handleWidth / 2 :
+                                                   -header.handleWidth / 2) - header.handleWidth / 2
             width: header.handleWidth
             height: header.implicitHeight
             z: 1
@@ -255,12 +274,12 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Size")
                 Keys.onLeftPressed: event => {
-                    event.accepted = true
-                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? 8 : -8))
+                    event.accepted = true;
+                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? 8 : -8));
                 }
                 Keys.onRightPressed: event => {
-                    event.accepted = true
-                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? -8 : 8))
+                    event.accepted = true;
+                    header.setColumnWidth(1, header.sizeWidth + (row.rtl ? -8 : 8));
                 }
                 Keys.onReturnPressed: header.autoFit(1)
                 Keys.onEnterPressed: header.autoFit(1)
@@ -274,13 +293,15 @@ Item {
                 // The handle itself may move during resize: measure both events in the
                 // fixed header row, so a second move does not subtract that movement again.
                 onPressed: mouse => {
-                    startX = handle.mapToItem(header, mouse.x, mouse.y).x
-                    startWidth = header.sizeWidth
+                    startX = handle.mapToItem(header, mouse.x, mouse.y).x;
+                    startWidth = header.sizeWidth;
                 }
                 onPositionChanged: mouse => {
-                    if (!pressed) return
-                    const currentX = handle.mapToItem(header, mouse.x, mouse.y).x
-                    header.setColumnWidth(1, startWidth + (row.rtl ? startX - currentX : currentX - startX))
+                    if (!pressed)
+                        return;
+                    const currentX = handle.mapToItem(header, mouse.x, mouse.y).x;
+                    header.setColumnWidth(1, startWidth + (row.rtl ? startX - currentX : currentX
+                                                                     - startX));
                 }
                 onDoubleClicked: header.autoFit(1)
             }
@@ -290,19 +311,19 @@ Item {
     /// ascending for a column that is not active.
     /// Store a width for one column, clamped to a readable minimum.
     function setColumnWidth(index, value) {
-        const next = widths.slice()
-        next[index] = Math.max(Theme.scaled(48), Math.round(value))
+        const next = widths.slice();
+        next[index] = Math.max(Theme.scaled(48), Math.round(value));
         // FileView owns widths; assigning here would remove its input binding and
         // leave this header on the old folder's values after navigation.
-        columnWidthsChanged(next)
+        columnWidthsChanged(next);
     }
     /// Auto-fit a column: the widest visible cell plus padding.
     function autoFit(index) {
-        autoFitRequested(index)
+        autoFitRequested(index);
     }
     signal columnWidthsChanged(var widths)
     signal autoFitRequested(int index)
     function nextDirection(field) {
-        return directoryModel.sortField === field ? !directoryModel.sortDescending : false
+        return directoryModel.sortField === field ? !directoryModel.sortDescending : false;
     }
 }

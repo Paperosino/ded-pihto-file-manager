@@ -50,8 +50,9 @@ Item {
                     }
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(0, parent.width - Theme.iconSizes[0] - parent.spacing)
-                               * (0.45 + (parent.index % 4) * 0.1)
+                        width: Math.max(0, parent.width - Theme.iconSizes[0] - parent.spacing) * (0.45
+                                                                                                  + (parent.index
+                                                                                                     % 4) * 0.1)
                         height: Theme.spaceM
                         radius: Theme.radiusFull
                         color: Theme.surfaceContainerHighest

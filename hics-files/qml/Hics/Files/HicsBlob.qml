@@ -27,7 +27,8 @@ Item {
     readonly property alias shapeCount: blobGroup.activeShapeCount
     /// True when the running renderer can execute the SDF shader. Without it (software
     /// rasterizer) BlobShape paints a plain rounded rectangle instead (VIS-188).
-    readonly property bool shaderAvailable: typeof hicsBlobShaders !== "undefined" && hicsBlobShaders
+    readonly property bool shaderAvailable: typeof hicsBlobShaders !== "undefined"
+                                            && hicsBlobShaders
 
     BlobGroup {
         id: blobGroup

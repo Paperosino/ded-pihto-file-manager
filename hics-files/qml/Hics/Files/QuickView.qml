@@ -13,59 +13,86 @@ Dialog {
     property string entryUri: ""
     property bool directory: false
     readonly property var host: parent ? parent.Window.window : null
-    readonly property bool canBrowse: !!returnFocusItem && !returnFocusItem.activeDirectoryModel.busy
-        && (returnFocusItem.treeActive ? !!returnFocusItem.readyTreeItem && returnFocusItem.readyTreeItem.rows.length > 1
-                                      : returnFocusItem.activeDirectoryModel.count > 1)
+    readonly property bool canBrowse: !!returnFocusItem &&
+                                      !returnFocusItem.activeDirectoryModel.busy && (
+                                          returnFocusItem.treeActive ? !
+                                                                       !returnFocusItem.readyTreeItem
+                                                                       && returnFocusItem.readyTreeItem.rows.length
+                                                                       > 1 : returnFocusItem.activeDirectoryModel.count
+                                                                       > 1)
     property bool playing: false
     function advance(delta, wrap) {
-        const view = returnFocusItem
-        if (!view || !opened || !canBrowse) return false
-        const model = view.activeDirectoryModel
-        const tree = view.readyTreeItem
-        const count = tree ? tree.rows.length : model.count
-        const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex
-        if (row < 0) return false
-        const next = wrap ? (row + delta + count) % count : row + delta
-        if (next < 0 || next >= count) return false
+        const view = returnFocusItem;
+        if (!view || !opened || !canBrowse)
+            return false;
+        const model = view.activeDirectoryModel;
+        const tree = view.readyTreeItem;
+        const count = tree ? tree.rows.length : model.count;
+        const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex;
+        if (row < 0)
+            return false;
+        const next = wrap ? (row + delta + count) % count : row + delta;
+        if (next < 0 || next >= count)
+            return false;
         if (tree) {
-            const item = tree.rows[next]
-            if (!item || !item.uri) return false
-            tree.currentIndex = next
-            tree.currentUri = item.uri
-            tree.directoryModel.treeSelectUri(item.uri, 0)
-            tree.positionViewAtIndex(next, ListView.Contain)
-            showFor(item.name, item.uri, item.directory)
-            return true
+            const item = tree.rows[next];
+            if (!item || !item.uri)
+                return false;
+            tree.currentIndex = next;
+            tree.currentUri = item.uri;
+            tree.directoryModel.treeSelectUri(item.uri, 0);
+            tree.positionViewAtIndex(next, ListView.Contain);
+            showFor(item.name, item.uri, item.directory);
+            return true;
         }
-        if (row >= count || model.rowUri(row) !== entryUri) return false
-        const uri = model.rowUri(next)
-        if (!uri.length) return false
-        model.selectRow(next, 0)
-        view.currentIndex = next
-        showFor(model.rowName(next), uri, model.isDirectoryRow(next))
-        return true
+        if (row >= count || model.rowUri(row) !== entryUri)
+            return false;
+        const uri = model.rowUri(next);
+        if (!uri.length)
+            return false;
+        model.selectRow(next, 0);
+        view.currentIndex = next;
+        showFor(model.rowName(next), uri, model.isDirectoryRow(next));
+        return true;
     }
     Connections {
         target: quickView.host
-        function onActiveChanged() { if (!quickView.host.active) quickView.playing = false }
+        function onActiveChanged() {
+            if (!quickView.host.active)
+                quickView.playing = false;
+        }
     }
     Timer {
         interval: 4000
         repeat: true
         running: quickView.opened && quickView.playing
         onTriggered: {
-            if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true))) quickView.playing = false
+            if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true)))
+                quickView.playing = false;
         }
     }
-    Shortcut { sequence: "Space"; autoRepeat: false; enabled: quickView.visible; onActivated: quickView.close() }
-    Shortcut { sequences: ["Left", "Up"]; enabled: quickView.opened; onActivated: quickView.advance(-1, false) }
-    Shortcut { sequences: ["Right", "Down"]; enabled: quickView.opened; onActivated: quickView.advance(1, false) }
+    Shortcut {
+        sequence: "Space"
+        autoRepeat: false
+        enabled: quickView.visible
+        onActivated: quickView.close()
+    }
+    Shortcut {
+        sequences: ["Left", "Up"]
+        enabled: quickView.opened
+        onActivated: quickView.advance(-1, false)
+    }
+    Shortcut {
+        sequences: ["Right", "Down"]
+        enabled: quickView.opened
+        onActivated: quickView.advance(1, false)
+    }
     signal openRequested(string uri, string name)
     function openExternal() {
-        const uri = entryUri
-        const name = entryName
-        close()
-        openRequested(uri, name)
+        const uri = entryUri;
+        const name = entryName;
+        close();
+        openRequested(uri, name);
     }
     Shortcut {
         sequences: ["Return", "Enter"]
@@ -74,84 +101,116 @@ Dialog {
     }
     /// The name a screen reader hears: the dialog kind and the file being previewed.
     //: %1 is a displayed file or folder name.
-    readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(Format.displayName(entryName)) : qsTr("Quick view")
+    readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(
+                                                                    Format.displayName(entryName)) :
+                                                                qsTr("Quick view")
     property bool imageFailed: false
     property bool mediaFailed: false
     property Item returnFocusItem
     readonly property bool cachedAvailable: cachedPreview.kind === "image"
-        && cachedPreview.imageSource.length > 0
-    readonly property bool cachedImageReady: cachedAvailable && image.source === cachedPreview.imageSource
-        && image.status === Image.Ready
-    readonly property bool mediaPreview: !directory && !preview.busy
-        && (preview.kind === "video" || preview.kind === "audio")
-    readonly property bool mediaLoading: mediaPreview && !mediaFailed
-        && mediaPlayer.mediaStatus !== MediaPlayer.LoadedMedia
-        && mediaPlayer.mediaStatus !== MediaPlayer.BufferingMedia
-        && mediaPlayer.mediaStatus !== MediaPlayer.BufferedMedia
-        && mediaPlayer.mediaStatus !== MediaPlayer.StalledMedia
-        && mediaPlayer.mediaStatus !== MediaPlayer.EndOfMedia
-    readonly property string bodyText: directory
-        ? qsTr("A folder. Open it to see what is inside.")
-        : (preview.busy || (preview.kind === "image" && image.status === Image.Loading) || quickView.mediaLoading) ? qsTr("Preparing preview…")
-        : preview.kind === "text" ? preview.text
-        : preview.kind === "image" ? (imageFailed ? qsTr("The image could not be decoded.") : qsTr("Image preview"))
-        : (preview.kind === "audio" || preview.kind === "video") ? entryName
-        : errorText(preview.errorCode)
+                                            && cachedPreview.imageSource.length > 0
+    readonly property bool cachedImageReady: cachedAvailable && image.source
+                                             === cachedPreview.imageSource && image.status
+                                             === Image.Ready
+    readonly property bool mediaPreview: !directory && !preview.busy && (preview.kind === "video"
+                                                                         || preview.kind
+                                                                         === "audio")
+    readonly property bool mediaLoading: mediaPreview && !mediaFailed && mediaPlayer.mediaStatus
+                                         !== MediaPlayer.LoadedMedia && mediaPlayer.mediaStatus
+                                         !== MediaPlayer.BufferingMedia && mediaPlayer.mediaStatus
+                                         !== MediaPlayer.BufferedMedia && mediaPlayer.mediaStatus
+                                         !== MediaPlayer.StalledMedia && mediaPlayer.mediaStatus
+                                         !== MediaPlayer.EndOfMedia
+    readonly property string bodyText: directory ? qsTr("A folder. Open it to see what is inside.") :
+                                                   (preview.busy || (preview.kind === "image"
+                                                                     && image.status
+                                                                     === Image.Loading)
+                                                    || quickView.mediaLoading) ? qsTr(
+                                                                                     "Preparing preview…") :
+                                                                                 preview.kind
+                                                                                 === "text"
+                                                                                 ? preview.text :
+                                                                                   preview.kind
+                                                                                   === "image" ? (
+                                                                                                     imageFailed
+                                                                                                     ? qsTr("The image could not be decoded.") :
+                                                                                                       qsTr("Image preview")) :
+                                                                                                 (preview.kind
+                                                                                                  === "audio"
+                                                                                                  || preview.kind
+                                                                                                  === "video")
+                                                                                                 ? entryName :
+                                                                                                   errorText(
+                                                                                                       preview.errorCode)
     function errorText(code) {
         switch (code) {
-        case "": return qsTr("No preview is available for this type. Open the file to view it.")
-        case "unsupported": return qsTr("No preview is available for this type. Open the file to view it.")
-        case "encoding_unsupported": return qsTr("This text encoding is not supported by quick preview.")
-        case "image_too_large": return qsTr("The image is too large for quick preview.")
-        case "source_changed": return qsTr("The file changed while the preview was being prepared. Try again.")
-        case "not_regular": return qsTr("Quick preview supports regular files. Symbolic links and special files are not followed.")
-        case "invalid_media": return qsTr("This media file is damaged or unsupported.")
-        case "timeout": return qsTr("Preparing the preview took too long. Try again.")
-        case "helper_unavailable": return qsTr("The preview helper is not installed or could not be started.")
-        case "read_failed": return qsTr("The file could not be read for preview.")
-        case "decode_failed": return qsTr("The image could not be decoded.")
-        default: return qsTr("The preview could not be prepared.")
+        case "":
+            return qsTr("No preview is available for this type. Open the file to view it.");
+        case "unsupported":
+            return qsTr("No preview is available for this type. Open the file to view it.");
+        case "encoding_unsupported":
+            return qsTr("This text encoding is not supported by quick preview.");
+        case "image_too_large":
+            return qsTr("The image is too large for quick preview.");
+        case "source_changed":
+            return qsTr("The file changed while the preview was being prepared. Try again.");
+        case "not_regular":
+            return qsTr(
+                        "Quick preview supports regular files. Symbolic links and special files are not followed.");
+        case "invalid_media":
+            return qsTr("This media file is damaged or unsupported.");
+        case "timeout":
+            return qsTr("Preparing the preview took too long. Try again.");
+        case "helper_unavailable":
+            return qsTr("The preview helper is not installed or could not be started.");
+        case "read_failed":
+            return qsTr("The file could not be read for preview.");
+        case "decode_failed":
+            return qsTr("The image could not be decoded.");
+        default:
+            return qsTr("The preview could not be prepared.");
         }
     }
     function stopMedia() {
-        mediaPlayer.stop()
-        mediaPlayer.source = ""
-        mediaFailed = false
+        mediaPlayer.stop();
+        mediaPlayer.source = "";
+        mediaFailed = false;
     }
     function reportMediaFailure() {
         if (preview.mediaSource.length > 0) {
-            mediaFailed = true
-            preview.mediaFailed(preview.mediaSource)
+            mediaFailed = true;
+            preview.mediaFailed(preview.mediaSource);
         }
     }
     function isMediaUri(uri) {
-        const mediaPattern = new RegExp("[.](mp4|m4v|mov|mkv|avi|webm|mp3|ogg|oga|" +
-            "flac|wav|m4a|m4b|m4p|aac|f4a|f4b|3gp|3g2)$", "i")
-        return mediaPattern.test(uri)
+        const mediaPattern = new RegExp("[.](mp4|m4v|mov|mkv|avi|webm|mp3|ogg|oga|"
+                                        + "flac|wav|m4a|m4b|m4p|aac|f4a|f4b|3gp|3g2)$", "i");
+        return mediaPattern.test(uri);
     }
     function showFor(name, uri, isDirectory) {
         // Stop rendering the old source before either of the new identifying fields changes.
-        stopMedia()
-        fullPreviewDelay.stop()
-        preview.cancel()
-        cachedPreview.cancel()
-        imageFailed = false
-        entryName = name
-        entryUri = uri
-        directory = isDirectory
+        stopMedia();
+        fullPreviewDelay.stop();
+        preview.cancel();
+        cachedPreview.cancel();
+        imageFailed = false;
+        entryName = name;
+        entryUri = uri;
+        directory = isDirectory;
         if (!directory) {
             if (isMediaUri(uri)) {
                 // Audio/video must reach QtMultimedia immediately; there is no
                 // thumbnail-first path for the MediaPlayer route (THM-073).
-                preview.inspectPlayback(uri)
+                preview.inspectPlayback(uri);
             } else {
                 // Publish a cached TMS/L2 thumbnail first; the full decoder starts
                 // only after the cached frame can be presented (THM-071). A cache
                 // miss starts the full preview immediately from the handler below.
-                cachedPreview.inspectCached(uri)
+                cachedPreview.inspectCached(uri);
             }
         }
-        if (!visible) open()
+        if (!visible)
+            open();
     }
     /// Reported once the dialog is open: whether the keyboard focus really moved inside
     /// it. The probe and the accessibility bridge use this instead of reading focus
@@ -163,54 +222,68 @@ Dialog {
     /// named object: the column below is the dialog body, and the title names the entry.
     /// The header is where the visible dialog title lives, so both say the same thing.
     onOpened: {
-        forceActiveFocus()
+        forceActiveFocus();
         // `Qt.callLater` waits for the content to be laid out, then reports the focus.
-        Qt.callLater(() => quickView.a11yOpened(quickView.activeFocus || (quickView.contentItem && quickView.contentItem.activeFocus)))
+        Qt.callLater(() => quickView.a11yOpened(quickView.activeFocus || (quickView.contentItem
+                                                                          && quickView.contentItem.activeFocus)));
     }
-    PreviewModel { id: preview; objectName: "previewModel" }
-    PreviewModel { id: cachedPreview; objectName: "quickViewCachedPreview" }
+    PreviewModel {
+        id: preview
+        objectName: "previewModel"
+    }
+    PreviewModel {
+        id: cachedPreview
+        objectName: "quickViewCachedPreview"
+    }
     Timer {
         id: fullPreviewDelay
         interval: 250
         repeat: false
         onTriggered: {
             if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
-                preview.inspectPlayback(quickView.entryUri)
+                preview.inspectPlayback(quickView.entryUri);
         }
     }
     Connections {
         target: cachedPreview
         function onImageSourceChanged() {
-            if (cachedPreview.imageSource.length > 0) fullPreviewDelay.restart()
+            if (cachedPreview.imageSource.length > 0)
+                fullPreviewDelay.restart();
         }
         function onErrorCodeChanged() {
             if (cachedPreview.errorCode.length > 0) {
-                fullPreviewDelay.stop()
+                fullPreviewDelay.stop();
                 if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
-                    preview.inspectPlayback(quickView.entryUri)
+                    preview.inspectPlayback(quickView.entryUri);
             }
         }
     }
-    AudioOutput { id: audioOutput; objectName: "quickViewAudioOutput" }
+    AudioOutput {
+        id: audioOutput
+        objectName: "quickViewAudioOutput"
+    }
     MediaPlayer {
         id: mediaPlayer
         objectName: "quickViewMedia"
         audioOutput: audioOutput
         videoOutput: videoSurface.item
         autoPlay: true
-        onMediaStatusChanged: (status) => {
-            if (status === MediaPlayer.InvalidMedia) quickView.reportMediaFailure()
+        onMediaStatusChanged: status => {
+            if (status === MediaPlayer.InvalidMedia)
+                quickView.reportMediaFailure();
         }
         onErrorOccurred: (error, errorString) => {
-            if (error !== MediaPlayer.NoError) quickView.reportMediaFailure()
+            if (error !== MediaPlayer.NoError)
+                quickView.reportMediaFailure();
         }
     }
     Connections {
         target: preview
         function onMediaSourceChanged() {
-            mediaPlayer.stop()
-            mediaPlayer.source = preview.mediaSource
-            if (preview.mediaSource.length > 0) quickView.mediaFailed = false
+            mediaPlayer.stop();
+            mediaPlayer.source = preview.mediaSource;
+            if (preview.mediaSource.length > 0)
+                quickView.mediaFailed = false;
         }
     }
     parent: Overlay.overlay
@@ -221,15 +294,16 @@ Dialog {
     modal: true
     closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
     onAboutToHide: {
-        playing = false
-        stopMedia()
+        playing = false;
+        stopMedia();
     }
     onClosed: {
-        fullPreviewDelay.stop()
-        stopMedia()
-        preview.cancel()
-        cachedPreview.cancel()
-        if (returnFocusItem) returnFocusItem.forceActiveFocus()
+        fullPreviewDelay.stop();
+        stopMedia();
+        preview.cancel();
+        cachedPreview.cancel();
+        if (returnFocusItem)
+            returnFocusItem.forceActiveFocus();
     }
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -252,7 +326,8 @@ Dialog {
         spacing: Theme.spaceM
         BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
-            running: (preview.busy || image.status === Image.Loading || quickView.mediaLoading) && !Motion.reduced
+            running: (preview.busy || image.status === Image.Loading || quickView.mediaLoading) &&
+                     !Motion.reduced
             visible: preview.busy || image.status === Image.Loading || quickView.mediaLoading
             Accessible.name: qsTr("Preparing preview")
         }
@@ -263,17 +338,18 @@ Dialog {
                 id: image
                 objectName: "quickViewImage"
                 anchors.fill: parent
-                visible: !quickView.directory && !quickView.imageFailed
-                    && ((preview.kind === "image" && preview.imageSource.length > 0)
-                        || quickView.cachedAvailable)
-                source: (preview.kind === "image" && preview.imageSource.length > 0)
-                    ? preview.imageSource : cachedPreview.imageSource
+                visible: !quickView.directory && !quickView.imageFailed && ((preview.kind
+                                                                             === "image"
+                                                                             && preview.imageSource.length
+                                                                             > 0) || quickView.cachedAvailable)
+                source: (preview.kind === "image" && preview.imageSource.length > 0) ? preview.imageSource :
+                                                                                       cachedPreview.imageSource
                 asynchronous: true
                 cache: false
                 onStatusChanged: {
                     if (status === Image.Error) {
-                        quickView.imageFailed = true
-                        source = ""
+                        quickView.imageFailed = true;
+                        source = "";
                     }
                 }
                 fillMode: Image.PreserveAspectFit
@@ -293,10 +369,14 @@ Dialog {
                     readOnly: true
                     selectByMouse: true
                     persistentSelection: true
-                    FontMetrics { id: quickMetrics; font: quickText.font }
-                    implicitHeight: Math.min(
-                        Math.max(Theme.touchTargetSize, contentHeight + topPadding + bottomPadding),
-                        Math.max(Theme.touchTargetSize, 40 * quickMetrics.height + topPadding + bottomPadding))
+                    FontMetrics {
+                        id: quickMetrics
+                        font: quickText.font
+                    }
+                    implicitHeight: Math.min(Math.max(Theme.touchTargetSize, contentHeight
+                                                      + topPadding + bottomPadding), Math.max(
+                                                 Theme.touchTargetSize, 40 * quickMetrics.height
+                                                 + topPadding + bottomPadding))
                     height: implicitHeight
                     font.pixelSize: Theme.fontNormal
                     wrapMode: TextEdit.Wrap
@@ -318,7 +398,8 @@ Dialog {
                 id: videoSurface
                 objectName: "quickViewVideoSurface"
                 anchors.fill: parent
-                active: !quickView.directory && !preview.busy && preview.kind === "video" && !quickView.mediaFailed
+                active: !quickView.directory && !preview.busy && preview.kind === "video" &&
+                        !quickView.mediaFailed
                 sourceComponent: Component {
                     VideoOutput {
                         objectName: "quickViewVideo"
@@ -331,7 +412,8 @@ Dialog {
                 objectName: "quickViewAudio"
                 anchors.centerIn: parent
                 width: Math.min(parent.width, Theme.scaled(480))
-                visible: !quickView.directory && !preview.busy && preview.kind === "audio" && !quickView.mediaFailed
+                visible: !quickView.directory && !preview.busy && preview.kind === "audio" &&
+                         !quickView.mediaFailed
                 spacing: Theme.spaceM
                 MaterialIcon {
                     Layout.alignment: Qt.AlignHCenter
@@ -353,8 +435,15 @@ Dialog {
             Label {
                 objectName: "quickViewBody"
                 anchors.fill: parent
-                visible: quickView.directory || preview.busy || image.status === Image.Loading || quickView.imageFailed || quickView.mediaLoading
-                    || (preview.kind !== "image" && preview.kind !== "text" && preview.kind !== "audio" && preview.kind !== "video")
+                visible: quickView.directory || preview.busy || image.status === Image.Loading
+                         || quickView.imageFailed || quickView.mediaLoading || (preview.kind
+                                                                                !== "image"
+                                                                                && preview.kind
+                                                                                !== "text"
+                                                                                && preview.kind
+                                                                                !== "audio"
+                                                                                && preview.kind
+                                                                                !== "video")
                 text: quickView.bodyText
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
@@ -365,10 +454,13 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            visible: !quickView.directory && !preview.busy && preview.truncated && !quickView.imageFailed
+            visible: !quickView.directory && !preview.busy && preview.truncated &&
+                     !quickView.imageFailed
+
             objectName: "quickViewLimitNotice"
-            text: preview.kind === "image" ? qsTr("Image too large. Showing an enlarged thumbnail.")
-                : qsTr("Only the first 64 KiB or 40 lines are shown.")
+            text: preview.kind === "image" ? qsTr(
+                                                 "Image too large. Showing an enlarged thumbnail.") :
+                                             qsTr("Only the first 64 KiB or 40 lines are shown.")
             Accessible.role: Accessible.StaticText
             Accessible.name: text
             font.pixelSize: Theme.fontSmall
@@ -393,8 +485,9 @@ Dialog {
                 readonly property string frame: preview.imageSource
                 onFrameChanged: failed = false
                 visible: preview.kind === "image" && !preview.busy && !quickView.directory
-                    && image.status === Image.Ready && image.source.toString() === frame
-                    && preview.requestedUri === quickView.entryUri && frame.startsWith("image://hics/")
+                         && image.status === Image.Ready && image.source.toString() === frame
+                         && preview.requestedUri === quickView.entryUri && frame.startsWith(
+                             "image://hics/")
                 text: qsTr("Copy preview image")
                 symbol: "content_copy"
                 compact: true
@@ -402,7 +495,10 @@ Dialog {
             }
         }
     }
-    FontMetrics { id: externalMetrics; font: externalAction.font }
+    FontMetrics {
+        id: externalMetrics
+        font: externalAction.font
+    }
     footer: Item {
         objectName: "quickViewFooter"
         implicitHeight: Theme.scaled(64)
@@ -410,7 +506,13 @@ Dialog {
             anchors.fill: parent
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
-            ToolbarButton { compact: true; symbol: "chevron_left"; text: qsTranslate("GalleryView", "Previous"); enabled: quickView.canBrowse; onClicked: quickView.advance(-1, true) }
+            ToolbarButton {
+                compact: true
+                symbol: "chevron_left"
+                text: qsTranslate("GalleryView", "Previous")
+                enabled: quickView.canBrowse
+                onClicked: quickView.advance(-1, true)
+            }
             ToolbarButton {
                 objectName: "quickSlide"
                 symbol: quickView.playing ? "pause" : "play_arrow"
@@ -420,15 +522,25 @@ Dialog {
                 enabled: quickView.canBrowse
                 onClicked: quickView.playing = !quickView.playing
             }
-            ToolbarButton { compact: true; symbol: "chevron_right"; text: qsTranslate("GalleryView", "Next"); enabled: quickView.canBrowse; onClicked: quickView.advance(1, true) }
-            Item { Layout.fillWidth: true }
+            ToolbarButton {
+                compact: true
+                symbol: "chevron_right"
+                text: qsTranslate("GalleryView", "Next")
+                enabled: quickView.canBrowse
+                onClicked: quickView.advance(1, true)
+            }
+            Item {
+                Layout.fillWidth: true
+            }
             ToolbarButton {
                 id: externalAction
                 objectName: "quickViewExternal"
                 compact: externalMetrics.advanceWidth(text) + Theme.scaled(360) > quickView.width
                 symbol: compact ? "open_in_new" : ""
                 text: qsTr("Open externally")
-                visible: !quickView.directory && !preview.busy && (preview.errorCode === "timeout" || preview.errorCode === "invalid_media")
+                visible: !quickView.directory && !preview.busy && (preview.errorCode === "timeout"
+                                                                   || preview.errorCode
+                                                                   === "invalid_media")
                 onClicked: quickView.openExternal()
             }
             ToolbarButton {
@@ -436,16 +548,41 @@ Dialog {
                 compact: externalAction.visible
                 symbol: compact ? "refresh" : ""
                 text: qsTr("Retry")
-                visible: !quickView.directory && !preview.busy && (preview.kind === "error" || quickView.imageFailed)
+                visible: !quickView.directory && !preview.busy && (preview.kind === "error"
+                                                                   || quickView.imageFailed)
                 onClicked: {
-                    quickView.imageFailed = false
-                    quickView.stopMedia()
-                    preview.inspectPlayback(quickView.entryUri)
+                    quickView.imageFailed = false;
+                    quickView.stopMedia();
+                    preview.inspectPlayback(quickView.entryUri);
                 }
             }
-            ToolbarButton { objectName: "quickViewClose"; compact: externalAction.visible; symbol: compact ? "close" : ""; text: qsTr("Close"); onClicked: quickView.close() }
+            ToolbarButton {
+                objectName: "quickViewClose"
+                compact: externalAction.visible
+                symbol: compact ? "close" : ""
+                text: qsTr("Close")
+                onClicked: quickView.close()
+            }
         }
     }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Motion.popupEffectsDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.popupEffectsCurve } }
+    enter: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
+    exit: Transition {
+        NumberAnimation {
+            property: "opacity"
+            from: 1
+            to: 0
+            duration: Motion.popupEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
 }
