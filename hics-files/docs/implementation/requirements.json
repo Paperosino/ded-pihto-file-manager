@@ -1703,9 +1703,22 @@
       "source": "docs/spec/04-architecture.md",
       "line": 358,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-core/Cargo.toml",
+        "crates/hics-fm-core/src/lib.rs",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/src/mime.rs",
+        "crates/hics-fm-backend-local/src/thumbnails.rs",
+        "scripts/core_isolation.py",
+        "docs/implementation/CORE_ISOLATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-ARC-004.json",
+        "script:core-isolation",
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+        "docs/implementation/acceptance/REQ-ARC-004.json"
+      ]
     },
     {
       "id": "REQ-ARC-005",
@@ -5493,12 +5506,18 @@
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
         "crates/hics-fm-core/src/filter.rs",
-        "crates/hics-fm-core/src/selection_context.rs"
+        "crates/hics-fm-core/src/selection_context.rs",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
         "script:rust-contracts",
-        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor"
+        "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
       ],
       "remaining": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
     },
@@ -5527,11 +5546,16 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
-        "qa/operation-contract/run.py"
+        "qa/operation-contract/run.py",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-102.json",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
       ],
       "remaining": "Проверить смысл групп утверждений в остальных тестах workspace."
     },
@@ -5543,11 +5567,16 @@
       "status": "partial",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
-        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs"
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-103.json",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:core-isolation"
       ],
       "remaining": "Нужен прогон всех тестов в изолированном окружении и при разных порядках обхода."
     },
@@ -5578,11 +5607,16 @@
       "status": "partial",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
-        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs"
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-105.json",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
       ],
       "remaining": "Проверить владение каталогами в остальных наборах и при ранних отказах."
     },
@@ -5594,11 +5628,16 @@
       "status": "partial",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
-        "tests/fixtures/operations/buffered.json"
+        "tests/fixtures/operations/buffered.json",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-106.json",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
       ],
       "remaining": "Остаётся перенос и проверка остальных малых фикстур."
     },
@@ -5642,12 +5681,17 @@
         "crates/hics-fm-vfs/tests/support/scheduler.rs",
         "crates/hics-fm-vfs/tests/contracts.rs",
         "scripts/test-oracles.py",
-        "crates/hics-fm-ops/tests/copy.rs"
+        "crates/hics-fm-ops/tests/copy.rs",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-109.json",
         "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
-        "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy"
+        "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy",
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold"
       ],
       "remaining": "Проверить зависимости остальных логических тестов, включая реальные часы и планировщики."
     },
@@ -5867,13 +5911,18 @@
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
         "scripts/acceptance_contract.py",
-        "scripts/test-acceptance.py"
+        "scripts/test-acceptance.py",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
         "docs/implementation/audits/criteria/REQ-ENG-122.json",
-        "script:ci-reports"
+        "script:ci-reports",
+        "script:core-isolation"
       ],
       "remaining": "Все ревизии PR проходят через проверку ядра. Нет доказательства для всего workspace до слияния и исторически сломанного 013676c8."
     },
@@ -25522,11 +25571,16 @@
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
         "scripts/acceptance_contract.py",
-        "scripts/test-acceptance.py"
+        "scripts/test-acceptance.py",
+        "docs/implementation/CORE_ISOLATION.md",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-core/src/size_format.rs",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-010.json",
-        "script:ci-reports"
+        "script:ci-reports",
+        "script:core-isolation"
       ],
       "remaining": "Не измерено полное время критического пути PR с тёплым кэшем."
     },
@@ -25535,9 +25589,19 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 284,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-core/Cargo.toml",
+        "scripts/core_isolation.py",
+        "crates/hics-fm-backend-local/tests/core_metadata.rs",
+        "crates/hics-fm-backend-local/tests/diagnostic_audit.rs",
+        "docs/implementation/CORE_ISOLATION.md"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-TEST-020.json",
+        "script:core-isolation",
+        "docs/implementation/acceptance/REQ-TEST-020.json"
+      ]
     },
     {
       "id": "REQ-TEST-021",

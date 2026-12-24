@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "REQ-TEST-020",
+  "spec": "| REQ-TEST-020 | `hics-fm-core` MUST NOT использовать файловую систему в тестах: только `&[u8]`, `&str`, структуры. | MUST |",
+  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "criteria": [
+    {
+      "condition": "В модульных тестах ядра только проверки в памяти",
+      "expected": "В модульных тестах ядра только проверки в памяти",
+      "observed": "Реальные inode перенесены в локальные интеграционные тесты. Проверен весь libtest ядра с отслеживанием потоков.",
+      "route": "script:core-isolation",
+      "check": "script:core-isolation",
+      "probes": [
+        "script:core-isolation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Интеграционные тесты ядра не используют файловую систему",
+      "expected": "Интеграционные тесты ядра не используют файловую систему",
+      "observed": "Запуск внешнего процесса перенесён. Все цели tests проверены в отдельном профиле, контрольное открытие обнаружено.",
+      "route": "script:core-isolation",
+      "check": "script:core-isolation",
+      "probes": [
+        "script:core-isolation"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

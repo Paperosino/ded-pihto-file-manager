@@ -1,0 +1,62 @@
+{
+  "id": "REQ-ARC-004",
+  "schema": 2,
+  "sources": "1611eca9a32990a2e08ffacf268f3c82fdee32f515d5f80d7a9a1c6c88ac9ad6",
+  "requirement": "fe2486f06b54b5b984fecf3ad368b5c7f634ffe55592afdda89ae6f12585da35",
+  "matrix": "a75e4319e0ff19aee521390682154d91d94d21076cbf5edd627aed0c7d83afe0",
+  "spec": "36cb19f76c837e75433a3155674d2322db62e447982f48ba06e584168465518a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "ea21b402239656a3bfec0db8ab956f30060efc73",
+  "binary": "b952f8eb8b4fb882cb9f122f33f36dd1df09e47e61f8d113a9f26aab3eef919a",
+  "cli": "965c0f03235eb6992d193c9db4c2878667249f54ed267086712491b38c3c0eb1",
+  "environment": "afbda6ff8468932ad865d0fdaa0a268310927caf7c732d2e1be3b2593bc86465",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f6650c7375624a3e3e903087c50b7630bc43cbc367e5f225ba5064b0cd6bba98"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "49c89d94ba20dca6cf2912c929f7ddb4e1b5812424f4251cdb96f79decb31fd0",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e4a0fa49b18090b973a663a8ab127c8d1b2e8aaa4be2756694c1a196a7907887",
+      "cacheKey": "35429950c1b168300ca30224867b0ae002aab689cea9d1ccced86155d1f46bdf",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4c822904a440d136bdaac8bd54d1f1d56e3ee92bf94fd05c4736cdec5fd70ce4",
+      "cacheKey": "478f53bae44184b4daaad278b98f23773216b574bb390ab00e969f049ff1daca",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ebdd7fdeab711e02ff28022697df356f7d33aea479dd1b4907c9fc7822b90580",
+      "cacheKey": "b55cb8b713fd84103eecfe4455077b53768aedc3cff413a75ebba71de7aaec01",
+      "reused": false
+    },
+    "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9a323388671c8d890b8ca5c8e2df2be947050e52c684a888620e01acd184d963",
+      "cacheKey": "0602900fa8915a20b0371659ea8d731d833e0f271f34e5d77958c5a824c4e5d9",
+      "reused": false
+    },
+    "script:core-isolation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "41ea523729c055e71c15aa06437e578c3a9e907093eb3bb053670ac7e0a51985"
+    }
+  },
+  "frames": {}
+}

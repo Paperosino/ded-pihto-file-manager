@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "REQ-ARC-004",
+  "spec": "| REQ-ARC-004 | `hics-fm-core` MUST NOT содержать I/O: ни одного `std::fs`, `std::net`, `libc`. | MUST |",
+  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "criteria": [
+    {
+      "condition": "Исходники ядра не обращаются к std::fs, std::net или libc",
+      "expected": "Исходники ядра не обращаются к std::fs, std::net или libc",
+      "observed": "Проверены зависимости и исходники. Дисковые адаптеры и их примеры вынесены в backend-local.",
+      "route": "script:core-isolation",
+      "check": "script:core-isolation",
+      "probes": [
+        "script:core-isolation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Учёт размещения принимает значения без Metadata",
+      "expected": "Учёт размещения принимает значения без Metadata",
+      "observed": "Ядро вычисляет объём из чисел с насыщением при переполнении.",
+      "route": "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+      "check": "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+      "probes": [
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Исполняемые пути ядра не открывают файлы и сетевые соединения",
+      "expected": "Исполняемые пути ядра не открывают файлы и сетевые соединения",
+      "observed": "Трасса после начала тестов проверена с контролем открытия файла.",
+      "route": "script:core-isolation",
+      "check": "script:core-isolation",
+      "probes": [
+        "script:core-isolation"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

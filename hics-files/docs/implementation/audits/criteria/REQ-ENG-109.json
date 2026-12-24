@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ENG-109",
   "spec": "| REQ-ENG-109 | Фейковый VFS/Clock/Spawner MUST использоваться вместо реальных зависимостей там, где тестируется логика, а не ядро. | MUST | скорость и детерминизм | ревью |",
-  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
   "criteria": [
     {
       "condition": "Логика очереди без реального диска и времени",
       "route": "FakeVfs, ManualClock и FakeSpawner в одном контракте",
       "expected": "Управляемая последовательность и две записи включая исходную",
-      "observed": "Ранее на 4f137991. Прочитано содержимое после каждого запуска, сверены число событий и момент последней записи.",
+      "observed": "Ранее на 3719dc94. Ранее на 4f137991. Прочитано содержимое после каждого запуска, сверены число событий и момент последней записи.",
       "check": "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
       "verdict": "PASS",
       "probes": [
@@ -19,11 +19,22 @@
     {
       "condition": "Изолировать логику проверки результатов",
       "expected": "Изолировать логику проверки результатов",
-      "observed": "Синтетические отчёты для границ 120 мс и 1.5×cp, тест подставного backend с hardlink. Нативный ввод-вывод оставлен для фактических операций.",
+      "observed": "Ранее на 3719dc94. Синтетические отчёты для границ 120 мс и 1.5×cp, тест подставного backend с hardlink. Нативный ввод-вывод оставлен для фактических операций.",
       "route": "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy",
       "check": "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy",
       "probes": [
         "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Для расчёта размера отсутствует зависимость от реального inode",
+      "expected": "Для расчёта размера отсутствует зависимость от реального inode",
+      "observed": "Переданы значения блоков и длины, проверены граничные значения.",
+      "route": "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+      "check": "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+      "probes": [
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold"
       ],
       "verdict": "PASS"
     },
@@ -33,5 +44,5 @@
       "reason": "Проверить зависимости остальных логических тестов, включая реальные часы и планировщики."
     }
   ],
-  "criteria_change": "Проверка операций и повторная проверка исходных наблюдений, прежние ограничения сохранены."
+  "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."
 }

@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-ENG-106",
   "spec": "| REQ-ENG-106 | Маленькие фикстуры MUST лежать в `tests/fixtures/` и быть детерминированными (фиксированные mtime, права). | MUST | сравнение «побайтово» требует стабильных метаданных | тест `fixtures_metadata_stable` |",
-  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
   "criteria": [
     {
       "condition": "Малая фикстура воспроизводима",
       "expected": "Малая фикстура воспроизводима",
-      "observed": "Параметры содержимого, 0600 и mtime 1700000000 в tests/fixtures/operations/buffered.json.",
+      "observed": "Ранее на 3719dc94. Параметры содержимого, 0600 и mtime 1700000000 в tests/fixtures/operations/buffered.json.",
       "route": "script:operation-inventory",
       "check": "script:operation-inventory",
       "probes": [
@@ -17,9 +17,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Для проверки chmod фиксированы содержимое, время и начальные права",
+      "expected": "Для проверки chmod фиксированы содержимое, время и начальные права",
+      "observed": "Файл tests/fixtures/metadata.txt, Unix 1600000000, режим 0640 до смены на 0600.",
+      "route": "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime",
+      "check": "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime",
+      "probes": [
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Маленькие фикстуры MUST лежать в `tests/fixtures/` и быть детерминированными (фиксированные mtime, права).",
       "verdict": "NOT RUN",
       "reason": "Остаётся перенос и проверка остальных малых фикстур."
     }
-  ]
+  ],
+  "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."
 }

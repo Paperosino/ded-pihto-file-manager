@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ENG-100",
   "spec": "| REQ-ENG-100 | Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`. | MUST | юнит-тест рядом виден при правке; интеграционный не тянет приватные детали | `cargo nextest list` |",
-  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
   "criteria": [
     {
       "condition": "Различение вложенных тестов и подключаемых файлов",
       "route": "script:rust-contracts → rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
       "expected": "Различение вложенных тестов и подключаемых файлов",
-      "observed": "Обнаружены 216 встроенных и 35 внешних модулей под тестовыми атрибутами.",
+      "observed": "Ранее на c79efc4c. Обнаружены 216 встроенных и 35 внешних модулей под тестовыми атрибутами.",
       "check": "script:rust-contracts",
       "probes": [
         "script:rust-contracts",
@@ -18,9 +18,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Новые модульная и дисковые проверки размещены раздельно",
+      "expected": "Новые модульная и дисковые проверки размещены раздельно",
+      "observed": "Арифметика рядом с реализацией, реальные метаданные в tests/core_metadata.rs.",
+      "route": "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold → rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime",
+      "check": "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+      "probes": [
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`.",
       "verdict": "NOT RUN",
       "reason": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
     }
-  ]
+  ],
+  "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."
 }
