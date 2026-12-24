@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-OPS-141",
   "spec": "| REQ-OPS-141 | Ни один syscall, способный заблокироваться, не выполняется на Qt main thread | MUST | F-10 | статический анализ + тест «зависшее монтирование не фризит UI» |",
-  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "build": "e935ad882b513ef66a3cb6436e463a6f90d769ac",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
   "criteria": [
     {
       "condition": "Вынести работу с метаданными каталога из потока интерфейса.",
       "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
       "expected": "Вынести работу с метаданными каталога из потока интерфейса.",
-      "observed": "Отдельные разрешения и пул для MIME на монтируемых сетевых ресурсах. В локальном резервном режиме на GUI нет statx с флагами листинга. Проба чтения 100 ролей проверяет отсутствие I/O.",
+      "observed": "Ранее на 0fb70788. Отдельные разрешения и пул для MIME на монтируемых сетевых ресурсах. В локальном резервном режиме на GUI нет statx с флагами листинга. Проба чтения 100 ролей проверяет отсутствие I/O.",
       "check": "script:listing-delivery",
       "probes": [
         "script:listing-delivery",
@@ -19,9 +19,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Измерить statx в трассируемом пути листинга",
+      "expected": "Измерить statx в трассируемом пути листинга",
+      "observed": "0 на GUI, 8226 в рабочих потоках в пробе listing-delivery.",
+      "route": "script:listing-delivery",
+      "check": "script:listing-delivery",
+      "probes": [
+        "script:listing-delivery"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Ни один syscall, способный заблокироваться, не выполняется на Qt main thread",
       "verdict": "NOT RUN",
       "reason": "Проверены роли и запросы метаданных листинга, остаются остальные пути ввода-вывода GUI."
     }
-  ]
+  ],
+  "criteria_change": "Проверка окна метаданных, прежние ограничения сохранены."
 }

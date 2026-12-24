@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-UI-105",
   "spec": "| REQ-UI-105 | Приложение MUST держать p99 кадра ≤ 16.7 мс при скролле 100 000 строк. | MUST |",
-  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
+  "build": "e935ad882b513ef66a3cb6436e463a6f90d769ac",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
   "criteria": [
     {
       "condition": "Кадры при движении по списку из 100000 файлов",
       "expected": "Собрать распределение интервалов между кадрами",
-      "observed": "Ранее на dccf08a3. p99 14.84 мс за 80192 интервалов",
+      "observed": "Ранее на 3f0b0771. Ранее на dccf08a3. p99 14.84 мс за 80192 интервалов",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -19,7 +19,7 @@
     {
       "condition": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
       "expected": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
-      "observed": "Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
+      "observed": "Ранее на 3f0b0771. Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -28,10 +28,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Собрать интервалы 100 кадров на 100000 файлов",
+      "expected": "Собрать интервалы 100 кадров на 100000 файлов",
+      "observed": "p99 12288743 нс при программной прокрутке offscreen.",
+      "route": "qa/listing/window.sh",
+      "check": "qa/listing/window.sh",
+      "probes": [
+        "qa/listing/window.sh"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Приложение MUST держать p99 кадра ≤ 16.7 мс при скролле 100 000 строк.",
       "verdict": "NOT RUN",
-      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. scroll_p99_ms=14.25 (порог 16.7)"
+      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. p99 12288743 нс при программной прокрутке offscreen. Debug offscreen."
     }
   ],
-  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
+  "criteria_change": "Проверка окна метаданных, прежние ограничения сохранены."
 }

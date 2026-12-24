@@ -3307,7 +3307,10 @@
         "scripts/check-vfs-listing.py",
         "docs/implementation/VFS_TELEMETRY.md",
         "crates/hics-fm-backend-local/tests/listing_contract.rs",
-        "crates/hics-fm-vfs/src/lib.rs"
+        "crates/hics-fm-vfs/src/lib.rs",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-010.json",
@@ -17401,7 +17404,10 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "qa/listing/delivery.cpp",
-        "qa/listing/run.sh"
+        "qa/listing/run.sh",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-141.json",
@@ -17854,14 +17860,20 @@
         "crates/hics-fm-backend-local/src/copy/admission.rs",
         "crates/hics-fm-backend-local/examples/listing_budget.rs",
         "scripts/check-vfs-listing.py",
-        "docs/implementation/VFS_TELEMETRY.md"
+        "docs/implementation/VFS_TELEMETRY.md",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
         "script:ci-reports",
         "script:view-perf",
         "script:operation-inventory",
-        "script:vfs-listing"
+        "script:vfs-listing",
+        "script:metadata-window"
       ],
       "remaining": "Остальные бюджеты за пределами листинга не покрыты полностью."
     },
@@ -17945,13 +17957,19 @@
         "crates/hics-fm-backend-local/src/copy/admission.rs",
         "crates/hics-fm-backend-local/examples/listing_budget.rs",
         "scripts/check-vfs-listing.py",
-        "docs/implementation/VFS_TELEMETRY.md"
+        "docs/implementation/VFS_TELEMETRY.md",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
         "script:view-perf",
         "script:operation-inventory",
-        "script:vfs-listing"
+        "script:vfs-listing",
+        "qa/listing/window.sh"
       ],
       "remaining": "Полный набор бюджетов §4 для релиза не проверен."
     },
@@ -17999,7 +18017,10 @@
         "docs/implementation/FIRST_FRAME_OBSERVERS.md",
         "crates/hics-fm-backend-local/examples/listing_budget.rs",
         "scripts/check-vfs-listing.py",
-        "docs/implementation/VFS_TELEMETRY.md"
+        "docs/implementation/VFS_TELEMETRY.md",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
@@ -18009,9 +18030,12 @@
         "qa/listing/projection.cpp",
         "script:view-perf",
         "script:virtual-rows",
-        "script:vfs-listing"
+        "script:vfs-listing",
+        "script:metadata-window",
+        "script:projection",
+        "rust:hics-fm-backend-local:metadata_deferral_is_only_for_explicit_provisional_views"
       ],
-      "remaining": "Qt запрашивает stat_all. Для ленивой загрузки нужны поддержка сортировки и доставка видимых метаданных."
+      "remaining": "Сортировка по времени по умолчанию, размеру, группировка и вторичный ключ ещё требуют полной начальной выборки."
     },
     {
       "id": "REQ-PERF-013",
@@ -18118,7 +18142,10 @@
         "docs/implementation/FIRST_FRAME_OBSERVERS.md",
         "crates/hics-fm-backend-local/examples/listing_budget.rs",
         "scripts/check-vfs-listing.py",
-        "docs/implementation/VFS_TELEMETRY.md"
+        "docs/implementation/VFS_TELEMETRY.md",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
@@ -18131,7 +18158,8 @@
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
         "script:copy-perf",
         "script:virtual-rows",
-        "script:vfs-listing"
+        "script:vfs-listing",
+        "script:metadata-window"
       ],
       "remaining": "Нет покрытия сравнением с базой всех оптимизаций проекта."
     },
@@ -18203,16 +18231,20 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "qa/listing/projection.cpp"
+        "qa/listing/projection.cpp",
+        "script:metadata-window"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. navigation_ms=136.23 (порог 100)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. 258258762 нс на 10000, выше бюджета. Debug offscreen."
     },
     {
       "id": "REQ-PERF-174",
@@ -18234,16 +18266,20 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-174.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "qa/listing/projection.cpp"
+        "qa/listing/projection.cpp",
+        "qa/listing/window.sh"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. rss_delta_kib=156672.00 (порог 61440)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. 203276 КиБ в stress, выше бюджета. Debug offscreen."
     },
     {
       "id": "REQ-PERF-175",
@@ -30383,13 +30419,17 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "qa/listing/delivery.cpp",
-        "qa/listing/run.sh"
+        "qa/listing/run.sh",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-104.json",
         "script:listing-delivery",
         "script:model-contracts",
-        "gui:VIEWS"
+        "gui:VIEWS",
+        "script:metadata-window"
       ],
       "remaining": "Остальные мутации, включая роли и выделение, проверены не полностью."
     },
@@ -30410,15 +30450,19 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "crates/hics-fm-qt/src/model/window.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "qml/Hics/Files/FileView.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-105.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json"
+        "docs/implementation/sessions/20261221T210314Z-evidence.json",
+        "qa/listing/window.sh"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. scroll_p99_ms=14.25 (порог 16.7)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. p99 12288743 нс при программной прокрутке offscreen. Debug offscreen."
     },
     {
       "id": "REQ-UX-001",

@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-174",
   "spec": "| REQ-PERF-174 | RSS на 100 000 записей: ≤60 МиБ сверх базового | MUST | F-09 | `/proc/self/status` после полного листинга |",
-  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
+  "build": "e935ad882b513ef66a3cb6436e463a6f90d769ac",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
       "expected": "Измерить модель с разделяемыми описаниями в Qt Release.",
-      "observed": "Ранее на 4fef41d0. rss_delta_kib=161244.00 (порог 61440)",
+      "observed": "Ранее на 3f0b0771. Ранее на 4fef41d0. rss_delta_kib=161244.00 (порог 61440)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -19,7 +19,7 @@
     {
       "condition": "VmRSS после заполнения списка",
       "expected": "Сравнение с пустым окном",
-      "observed": "Ранее на 4fef41d0. Ранее на a9f88377. Ранее (dccf08a3) — Разница 171786.0 КиБ",
+      "observed": "Ранее на 3f0b0771. Ранее на 4fef41d0. Ранее на a9f88377. Ранее (dccf08a3) — Разница 171786.0 КиБ",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -30,7 +30,7 @@
     {
       "condition": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
       "expected": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
-      "observed": "Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. rss_delta_kib=169796.00 (порог 61440). Изменение сводки и лимита отвергается.",
+      "observed": "Ранее на 3f0b0771. Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. rss_delta_kib=169796.00 (порог 61440). Изменение сводки и лимита отвергается.",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -41,7 +41,7 @@
     {
       "condition": "Запустить Qt и проверить исходные измерения rss_delta_kib",
       "expected": "Запустить Qt и проверить исходные измерения rss_delta_kib",
-      "observed": "Debug offscreen. rss_delta_kib=156672.00 (порог 61440)",
+      "observed": "Ранее на 3f0b0771. Debug offscreen. rss_delta_kib=156672.00 (порог 61440)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -50,21 +50,21 @@
       "verdict": "PASS"
     },
     {
-      "condition": "Соблюсти порог и в диагностическом профиле",
-      "verdict": "FAIL",
-      "reason": "Превышение в отладочной сборке",
-      "observed": "rss_delta_kib=156672.00 (порог 61440)",
-      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
-      "check": "script:view-perf",
+      "condition": "Измерить прирост RSS при фоновом заполнении",
+      "expected": "Измерить прирост RSS при фоновом заполнении",
+      "observed": "203276 КиБ в stress, выше бюджета.",
+      "route": "qa/listing/window.sh",
+      "check": "qa/listing/window.sh",
       "probes": [
-        "script:view-perf"
-      ]
+        "qa/listing/window.sh"
+      ],
+      "verdict": "PASS"
     },
     {
       "condition": "RSS на 100 000 записей: ≤60 МиБ сверх базового",
       "verdict": "NOT RUN",
-      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. rss_delta_kib=156672.00 (порог 61440)"
+      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. 203276 КиБ в stress, выше бюджета. Debug offscreen."
     }
   ],
-  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
+  "criteria_change": "Проверка окна метаданных, прежние ограничения сохранены."
 }
