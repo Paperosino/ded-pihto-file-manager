@@ -53,6 +53,27 @@ def visible_menu(node, depth=0):
     return any(visible_menu(node.get_child_at_index(i),depth+1) for i in range(node.get_child_count()))
 
 
+def visible_named(node, role, name, depth=0):
+    if not node or depth > 16:
+        return None
+    if (node.get_role() == role and node.get_name() == name
+            and node.get_state_set().contains(Atspi.StateType.SHOWING)):
+        return node
+    for i in range(node.get_child_count()):
+        found = visible_named(node.get_child_at_index(i), role, name, depth+1)
+        if found:
+            return found
+
+
+def activate_named(desktop, role, name):
+    node = until(lambda: visible_named(desktop, role, name))
+    actions = [node.get_action_name(i).casefold() for i in range(node.get_n_actions())]
+    for action in ('click', 'press'):
+        if action in actions and node.do_action(actions.index(action)):
+            return
+    raise RuntimeError((name, actions))
+
+
 def activation(env, home, trace):
     import re
     def packets():
@@ -192,6 +213,11 @@ def run(root, rtl, check_activation=False):
         until(lambda: inside.get_state_set().contains(Atspi.StateType.SELECTED))
         until(lambda: visible_menu(desktop))
         print('PASS menu selection',rtl,flush=True)
+        activate_named(desktop, Atspi.Role.MENU_ITEM, 'Properties')
+        until(lambda: visible_named(desktop, Atspi.Role.PUSH_BUTTON, 'Extensions'))
+        activate_named(desktop, Atspi.Role.PUSH_BUTTON, 'Close')
+        until(lambda: not visible_named(desktop, Atspi.Role.PUSH_BUTTON, 'Extensions'))
+        print('PASS AT-SPI properties',rtl,flush=True)
 
 
 for direction in (0,1):

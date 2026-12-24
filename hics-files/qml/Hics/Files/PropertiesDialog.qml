@@ -1049,7 +1049,11 @@ Dialog {
             anchors.left: parent.left
             anchors.leftMargin: Theme.space2XL
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, (editMetadata.visible ? editMetadata.x : closeButton.x) - x - Theme.spaceS))
+            // Mirroring anchors makes x depend on width. Budget by sibling
+            // widths instead so the footer works in both layout directions.
+            width: Math.min(implicitWidth, Math.max(0, parent.width - 2 * Theme.space2XL
+                - closeButton.width - Theme.spaceS
+                - (editMetadata.visible ? editMetadata.width + Theme.spaceS : 0)))
             enabled: !metadata.busy && !metadata.error.length
             text: qsTr("Extensions")
             onClicked: extensions.open()
@@ -1070,6 +1074,7 @@ Dialog {
         }
         ToolbarButton {
             id: closeButton
+            objectName: "propertiesClose"
 
             anchors.right: parent.right
             anchors.rightMargin: Theme.space2XL

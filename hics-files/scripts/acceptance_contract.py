@@ -378,6 +378,8 @@ def plan(key, matrix, paths, strict=True):
         "REQ-KBD-031": ("script:arrow-repeat","gui:VIEWS","gui:COLUMNS","gui:TREE","gui:GALLERY"),
         "REQ-SEL-917": ("script:preview-clipboard","gui:QUICKVIEW","gui:QUICKVIEW_NARROW"),
         "REQ-SEL-941": ("script:case-rename","rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link","gui:RENAME"),
+        "REQ-SEL-989": ("script:interaction-map","script:interaction-lifecycle","gui:PROPERTIES","gui:TRASH"),
+        "REQ-SEL-990": ("script:interaction-map","script:interaction-lifecycle","gui:RENAME"),
         "REQ-SEL-991": ("script:interaction-map","gui:PALETTE"),
         "REQ-SEL-972": (
             "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",

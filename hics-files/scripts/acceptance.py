@@ -499,6 +499,10 @@ def audit_script(stage,text):
     elif stage=="script:arrow-repeat":
         exact_lines(text,["PASS repeat cadence acceleration reversal modifiers idle",
                           "PASS repeat list 100 rows Home End bounds burst fresh reverse"])
+    elif stage=="script:interaction-lifecycle":
+        cases=re.findall(r"^PASS lifecycle (mouse|keyboard) rtl=([01]) properties rename trash undo$",text,re.M)
+        require(cases==[(channel,rtl) for rtl in ("0","1") for channel in ("keyboard","mouse")],
+                "missing or repeated interaction lifecycle")
     elif stage=="script:interaction-map":
         exact_lines(text,["PASS interaction map rows=43 commands=53","PASS touch selection button and file row",
                           *[f"PASS {channel} selection 1 5 3 7 0 31 0" for channel in ("mouse","keyboard","registry")]])
@@ -533,7 +537,7 @@ def audit_script(stage,text):
                           "PASS first swap before XDG watches","PASS first swap before entry statx","PASS virtual insertion ranges",
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
-                            for check in ("AT-SPI order","offscreen focus","menu selection"))])
+                            for check in ("AT-SPI order","offscreen focus","menu selection","AT-SPI properties"))])
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
@@ -1110,6 +1114,7 @@ def commands(out,binary,cases,selected,base):
         "script:crash-viewer":PY+["qa/privacy/viewer.py","--binary",binary,"--output",out/"reports"],
         "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
+        "script:interaction-lifecycle":["bash","qa/interaction/lifecycle.sh",str(binary),str(out/"interaction-lifecycle")],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],
         "script:case-rename":["bash","qa/interaction/case.sh",str(binary),str(out/"case-rename")],

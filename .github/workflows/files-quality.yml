@@ -62,6 +62,7 @@ jobs:
           flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/window.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/metadata-window" stress
           flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/run.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/listing-delivery"
           flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/listing/projection.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/projection"
+          flock -w 1800 /var/tmp/dpfm/qa.lock bash qa/interaction/lifecycle.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/interaction-lifecycle"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/privacy/run.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/privacy"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/test-ux009-network.py --binary "$CARGO_TARGET_DIR/debug/hics-fm-app"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/sec-140/acceptance.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
