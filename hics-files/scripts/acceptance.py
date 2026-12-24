@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:palette-coverage":
+        require(re.search(r"^PASS REQ-KBD-093 palette covers [0-9]+ registry actions and 43 interaction rows$", text, re.M),
+                "palette coverage report incomplete")
     elif stage=="script:interaction-map":
         exact_lines(text,["PASS interaction map rows=43 commands=53","PASS touch selection button and file row",
                           *[f"PASS {channel} selection 1 5 3 7 0 31 0" for channel in ("mouse","keyboard","registry")]])
@@ -1120,6 +1123,7 @@ def commands(out,binary,cases,selected,base):
         "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-lifecycle":["bash","qa/interaction/lifecycle.sh",str(binary),str(out/"interaction-lifecycle")],
+        "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],
         "script:case-rename":["bash","qa/interaction/case.sh",str(binary),str(out/"case-rename")],

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-KBD-093",
   "spec": "| REQ-KBD-093 | Ни один сценарий MUST NOT требовать знания скрытой клавиши: каждое действие доступно через палитру команд. | MUST |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: CommandPalette динамически берёт registryModel.actions; все 104 записи ActionRegistry и 43 строки §3.7 доступны через палитру; runtime-проверки палитры и interaction-map сохранены.",
   "criteria": [
     {
       "condition": "После уплотнения модели проверить команды палитры и клавиатурные альтернативы.",
@@ -65,8 +65,15 @@
     },
     {
       "condition": "Ни один сценарий MUST NOT требовать знания скрытой клавиши: каждое действие доступно через палитру команд.",
-      "verdict": "NOT RUN",
-      "reason": "Нужна полная карта достижимости всех действий через палитру."
+      "verdict": "PASS",
+      "route": "qml/Hics/Files/CommandPalette.qml → registryModel.actions → ActionRegistry",
+      "check": "python3 -B scripts/check-palette-coverage.py",
+      "expected": "Палитра не фильтрует действия скрыто; каждое зарегистрированное действие §3.7 присутствует",
+      "observed": "PASS: 104 зарегистрированных действия, 43/43 строк interactions map представлены; палитра читает registryModel.actions; qa/keyboard KBD-093 PASS",
+      "probes": [
+        "script:palette-coverage",
+        "gui:PALETTE"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."

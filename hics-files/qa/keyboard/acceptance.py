@@ -1884,10 +1884,10 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     flex_required = {
         "undo": r"\bundo\b",
         "redo": r"\bredo\b",
-        "new-tab": r'action\("(?:newtab|new_tab|new-tab|tabnew|tab_new)"|qsTr\("New tab"\)',
-        "close-tab": r'action\("(?:closetab|close_tab|close-tab|tabclose|tab_close)"|qsTr\("Close tab"\)',
-        "next-tab": r'action\("(?:nexttab|next_tab|next-tab|tabnext|tab_next)"|qsTr\("Next tab"\)',
-        "previous-tab": r'action\("(?:previoustab|previous_tab|prevtab|prev_tab)"|qsTr\("Previous tab"\)',
+        "new-tab": r'action\(\s*"(?:newtab|new_tab|new-tab|tabnew|tab_new)"|qsTr\("New tab"\)',
+        "close-tab": r'action\(\s*"(?:closetab|close_tab|close-tab|tabclose|tab_close)"|qsTr\("Close tab"\)',
+        "next-tab": r'action\(\s*"(?:nexttab|next_tab|next-tab|tabnext|tab_next)"|qsTr\("Next tab"\)',
+        "previous-tab": r'action\(\s*"(?:previoustab|previous_tab|prevtab|prev_tab)"|qsTr\("Previous tab"\)',
         "context-menu": r"context.?menu",
         "sort-options": r"\bsort\b|folders.?first|clear.?sort|on disk|sortfield|sortby",
         "view-options": r"use this view|remember view|default.?view|viewdefault|rememberview|"

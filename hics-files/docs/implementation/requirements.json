@@ -11281,7 +11281,7 @@
       "source": "docs/spec/14-keyboard.md",
       "line": 925,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/CrashReportsDialog.qml",
         "qml/Hics/Files/HicsFileManager.qml",
@@ -11310,16 +11310,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-093.json",
-        "script:crash-viewer",
-        "gui:CRASH_REPORTS",
-        "qa/listing/projection.cpp",
-        "script:command-palette",
-        "script:interaction-map",
-        "script:interaction-lifecycle",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-search-palette.py"
-      ],
-      "remaining": "Сверить полный перечень действий с реально достижимыми командами палитры."
+        "docs/implementation/acceptance/REQ-KBD-093.json"
+      ]
     },
     {
       "id": "REQ-KBD-094",
