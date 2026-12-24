@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:error-context":
+        require("PASS REQ-ENG-039 no anyhow in runtime crates; typed context and source fields present" in text,
+                "error context audit incomplete")
     elif stage=="script:palette-coverage":
         require(re.search(r"^PASS REQ-KBD-093 palette covers [0-9]+ registry actions and 43 interaction rows$", text, re.M),
                 "palette coverage report incomplete")
@@ -1123,6 +1126,7 @@ def commands(out,binary,cases,selected,base):
         "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-lifecycle":["bash","qa/interaction/lifecycle.sh",str(binary),str(out/"interaction-lifecycle")],
+        "script:error-context":PY+["scripts/check-error-context.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],

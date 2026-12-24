@@ -4483,19 +4483,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 482,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-vfs/src/diagnostics.rs",
         "crates/hics-fm-backend-local/src/copy.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-039.json",
-        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
-        "rust:hics-fm-backend-local:copy::tests::capacity_failure_stops_at_first_rejected_offset",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "crates/hics-fm-backend-local/src/blocking.rs"
-      ],
-      "remaining": "Проверить поля контекста остальных операций и использование anyhow за пределами бинарников."
+        "docs/implementation/acceptance/REQ-ENG-039.json"
+      ]
     },
     {
       "id": "REQ-ENG-040",
