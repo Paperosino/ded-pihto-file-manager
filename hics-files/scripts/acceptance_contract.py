@@ -578,6 +578,9 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:artifact-privacy")
     if key in {"REQ-TEST-100","REQ-TEST-101"}:
         names.add("script:uri-replay")
+    if key in {"REQ-SEC-104","REQ-API-030","REQ-INT-167","REQ-API-005"}:
+        names.update(("script:actions","script:action-permissions"))
+        cases.add("EXTENSIONS")
     if key in {"REQ-ENG-026","REQ-ENG-027","REQ-ENG-029","REQ-ENG-046","REQ-ENG-047","REQ-ENG-048",
                "REQ-ENG-050","REQ-ENG-051","REQ-ENG-060","REQ-ENG-061","REQ-ENG-099","REQ-ENG-100"}:
         names.add("script:rust-contracts")

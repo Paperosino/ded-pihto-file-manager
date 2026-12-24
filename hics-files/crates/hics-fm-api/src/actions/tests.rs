@@ -332,3 +332,67 @@ fn projection_checks_grants_before_reading_selection() -> Test {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn consent_belongs_to_one_action() -> Test {
+    let source = GOOD.replace("permissions=[", "permissions=[\"spawn:printf\",\"read:uri\",");
+    let catalog = catalog(&format!(
+        "{source}{}",
+        r#"
+[[action]]
+id="show"
+title="Show"
+mime=["text/*"]
+schemes=["file"]
+program="printf"
+argv=[{selection="uri"}]
+"#
+    ));
+    let uri = Uri::parse("file:///name")?;
+    let rows = catalog.matching(&uri, "text/plain");
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].permissions, ["read:path", "spawn:basename"]);
+    assert_eq!(rows[1].permissions, ["spawn:printf", "read:uri"]);
+    for (index, row) in rows.iter().enumerate() {
+        let own = row.permissions.to_vec();
+        let other = rows[1 - index].permissions.to_vec();
+        for wrong in [other.clone(), [own.clone(), other].concat(), [own.clone(), own].concat()] {
+            let result = catalog.invoke_once("paths", row.action, &uri, "text/plain", &wrong).await;
+            assert!(
+                result.is_err_and(|e| e.kind() == io::ErrorKind::PermissionDenied),
+                "incorrect grants accepted for {}",
+                row.action
+            );
+        }
+        let bytes =
+            catalog.invoke_once("paths", row.action, &uri, "text/plain", row.permissions).await?;
+        assert_eq!(bytes, if index == 0 { b"name\n".as_slice() } else { b"file:///name\n" });
+    }
+    Ok(())
+}
+
+#[test]
+fn rejected_manifest_does_not_log_directory_name() -> Test {
+    let root = tempfile::tempdir()?;
+    let entry = root.path().join("fixture-secret-check");
+    fs::create_dir(&entry)?;
+    fs::write(entry.join("plugin.toml"), "invalid syntax")?;
+    let mut c = Catalog::default();
+    c.scan(root.path(), false)?;
+    assert_eq!(c.rejected().len(), 1);
+    assert!(!c.rejected()[0].contains("fixture-secret-check"), "private name in diagnostic");
+    Ok(())
+}
+
+#[test]
+fn manifest_input_has_wiping_owner() -> Test {
+    fn requires_wipe<T: zeroize::ZeroizeOnDrop>(_: &T) {}
+    let root = tempfile::tempdir()?;
+    fs::create_dir(root.path().join("entry"))?;
+    fs::write(root.path().join("entry/plugin.toml"), GOOD)?;
+    let dir = File::open(root.path())?;
+    let data = read_manifest(&dir, std::ffi::OsStr::new("entry"), false)?;
+    requires_wipe(&data);
+    assert_eq!(data.as_slice(), GOOD.as_bytes());
+    Ok(())
+}

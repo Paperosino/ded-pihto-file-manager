@@ -202,6 +202,9 @@ def audit_script(stage,text):
     elif stage=="script:cli-history":
         exact_lines(text,["PASS journal export matches independent disk records",
                           "PASS dry-run, all four exit codes, partial batch, symlink, raw bytes and shared journal"])
+    elif stage=="script:action-permissions":
+        exact_lines(text,["PASS action grants and exact exec sequence",
+                          "PASS denied actions preserve selection and private diagnostics"])
     elif stage=="script:actions":
         exact_lines(text,["PASS actions system and XDG resolution",
                           "PASS actions production deadline"])
@@ -1017,6 +1020,7 @@ def commands(out,binary,cases,selected,base):
         "script:own-metadata":PY+["scripts/test-own-metadata.py",binary.with_name("hics-fm-cli")],
         "script:tag-rename":PY+["scripts/test-tag-rename.py",binary.with_name("hics-fm-cli")],
         "script:cli-history":PY+["scripts/test-headless-cli.py",binary.with_name("hics-fm-cli")],
+        "script:action-permissions":PY+["qa/actions/permissions.py",binary.with_name("hics-fm-cli")],
         "script:actions":PY+["qa/actions/acceptance.py",binary.with_name("hics-fm-cli")],
         "script:ux009-network":PY+["scripts/test-ux009-network.py","--binary",binary],
         "script:interprogram":PY+["scripts/test-interprogram.py","--binary",binary,"--output",out/"interprogram"],

@@ -14,6 +14,7 @@ use std::{
     time::Duration,
 };
 use tokio::{io::AsyncReadExt, process::Command};
+use zeroize::Zeroizing;
 
 const LIMIT: usize = 65536;
 const DEADLINE: Duration = Duration::from_secs(2);
@@ -48,6 +49,8 @@ struct Action {
     schemes: Vec<String>,
     program: String,
     argv: Vec<Argument>,
+    #[serde(skip)]
+    consent: Option<Vec<String>>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "snake_case")]
@@ -79,7 +82,7 @@ fn valid_mime(value: &str, pattern: bool) -> bool {
 
 impl Manifest {
     fn parse(text: &str) -> Result<Self, &'static str> {
-        let value: Self = toml::from_str(text).map_err(|_| "invalid plugin.toml")?;
+        let mut value: Self = toml::from_str(text).map_err(|_| "invalid plugin.toml")?;
         let p = &value.plugin;
         if p.api_version != "1.0" {
             return Err("unsupported api_version (expected 1.0)");
@@ -121,6 +124,9 @@ impl Manifest {
             {
                 return Err("invalid action or filters");
             }
+        }
+        for action in &mut value.action {
+            action.consent = action.scope(&p.permissions);
         }
         Ok(value)
     }
@@ -180,7 +186,11 @@ pub struct Catalog {
     rejected: Vec<String>,
 }
 
-fn read_manifest(root: &File, name: &std::ffi::OsStr, system: bool) -> io::Result<String> {
+fn read_manifest(
+    root: &File,
+    name: &std::ffi::OsStr,
+    system: bool,
+) -> io::Result<Zeroizing<Vec<u8>>> {
     let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::NONBLOCK;
     let folder = File::from(openat(root, name, flags | OFlags::DIRECTORY, Mode::empty())?);
     let file = File::from(openat(&folder, "plugin.toml", flags, Mode::empty())?);
@@ -193,8 +203,8 @@ fn read_manifest(root: &File, name: &std::ffi::OsStr, system: bool) -> io::Resul
     if !file.metadata()?.is_file() {
         return Err(io::ErrorKind::InvalidInput.into());
     }
-    let mut text = String::new();
-    file.take(65537).read_to_string(&mut text)?;
+    let mut text = Zeroizing::new(Vec::with_capacity(LIMIT + 1));
+    file.take(65537).read_to_end(&mut text)?;
     if text.len() > LIMIT {
         return Err(io::ErrorKind::InvalidData.into());
     }
@@ -331,12 +341,20 @@ impl Catalog {
             return Err(io::Error::other("too many plugin entries"));
         }
         entries.sort_by_key(|e| e.file_name());
-        for entry in entries {
+        for (index, entry) in entries.into_iter().enumerate() {
             let name = entry.file_name();
             let result = read_manifest(&root, &name, system)
                 .map_err(|_| "unreadable manifest")
-                .and_then(|text| Manifest::parse(&text));
-            self.register(if system { "system" } else { "user" }, &format!("{name:?}"), result);
+                .and_then(|text| {
+                    Manifest::parse(
+                        std::str::from_utf8(&text).map_err(|_| "invalid manifest encoding")?,
+                    )
+                });
+            self.register(
+                if system { "system" } else { "user" },
+                &format!("entry #{}", index + 1),
+                result,
+            );
         }
         Ok(())
     }
@@ -352,13 +370,14 @@ impl Catalog {
         for m in self.plugins.values() {
             let p = &m.plugin;
             for a in &m.action {
+                let Some(permissions) = a.consent.as_deref() else { continue };
                 if a.applies(uri, mime) {
                     rows.push(MenuEntry {
                         plugin: &p.id,
                         name: &p.name,
                         action: &a.id,
                         title: &a.title,
-                        permissions: &p.permissions,
+                        permissions,
                         source: p.source,
                         version: &p.version,
                         author: &p.author,
@@ -388,6 +407,10 @@ impl Catalog {
         let a = m.action.iter().find(|a| a.id == action).ok_or(io::ErrorKind::NotFound)?;
         if !a.applies(uri, mime) {
             return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let required = a.consent.as_ref().ok_or(io::ErrorKind::PermissionDenied)?;
+        if grants.len() != required.len() || !required.iter().all(|key| grants.contains(key)) {
+            return Err(io::ErrorKind::PermissionDenied.into());
         }
         let spec = a.command(uri, &m.plugin.permissions, grants)?;
         self.host.guarded(plugin, spec.run(DEADLINE)).await
@@ -427,6 +450,22 @@ struct CommandSpec {
 }
 
 impl Action {
+    // Retain declaration order for display. Never union sibling permissions.
+    fn scope(&self, declared: &[String]) -> Option<Vec<String>> {
+        let spawn = format!("spawn:{}", self.program);
+        let path = self.argv.iter().any(|a| matches!(a, Argument::Selection(Field::Path)));
+        let uri = self.argv.iter().any(|a| matches!(a, Argument::Selection(Field::Uri)));
+        let mut keys = Vec::new();
+        for key in declared {
+            if (key == &spawn || (path && key == "read:path") || (uri && key == "read:uri"))
+                && !keys.contains(key)
+            {
+                keys.push(key.clone());
+            }
+        }
+        (keys.len() == 1 + usize::from(path) + usize::from(uri)).then_some(keys)
+    }
+
     fn applies(&self, uri: &Uri, mime: &str) -> bool {
         valid_mime(mime, false)
             && self.schemes.iter().any(|s| s == uri.scheme().as_str())
@@ -498,7 +537,7 @@ impl CommandSpec {
 
     async fn collect(child: &mut tokio::process::Child, limit: Duration) -> io::Result<Vec<u8>> {
         let mut output = child.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?.take(65537);
-        let mut bytes = Vec::new();
+        let mut bytes = Zeroizing::new(Vec::with_capacity(LIMIT + 1));
         let result = tokio::time::timeout(limit, async {
             output.read_to_end(&mut bytes).await?;
             if bytes.len() > LIMIT {
@@ -507,7 +546,7 @@ impl CommandSpec {
             if !child.wait().await?.success() {
                 return Err(io::Error::other("action failed"));
             }
-            Ok(bytes)
+            Ok(std::mem::take(&mut *bytes))
         })
         .await
         .unwrap_or_else(|_| Err(io::ErrorKind::TimedOut.into()));

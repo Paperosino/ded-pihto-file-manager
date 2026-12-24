@@ -49,6 +49,7 @@ jobs:
           cargo fetch --locked --manifest-path qa/loom/Cargo.toml
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/isolated_contracts.py
           flock -w 1800 /var/tmp/dpfm/qa.lock cargo build --locked --offline -p hics-fm-app -p hics-fm-cli
+          flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B qa/actions/permissions.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/archive_boundary.py "$CARGO_TARGET_DIR/debug/hics-fm-cli"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/rust_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app"
           flock -w 1800 /var/tmp/dpfm/qa.lock python3 -B scripts/model_contracts.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$OUT/model"
