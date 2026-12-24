@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-175",
   "spec": "| REQ-PERF-175 | Скролл 100 000 записей: p99 кадра ≤16.7 мс | MUST | F-09 | трассировка кадров |",
-  "build": "09887cfde1da74ff1d460527096eca900bd55d54",
+  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
   "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
       "expected": "Измерить модель с разделяемыми описаниями в Qt Release.",
-      "observed": "Ранее на 3f0b0771. Ранее на 4fef41d0. scroll_p99_ms=13.56 (порог 16.7)",
+      "observed": "Ранее на 09887cfd. Ранее на 3f0b0771. Ранее на 4fef41d0. scroll_p99_ms=13.56 (порог 16.7)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -19,7 +19,7 @@
     {
       "condition": "Кадры при движении по списку из 100000 файлов",
       "expected": "Собрать распределение интервалов между кадрами",
-      "observed": "Ранее на 3f0b0771. Ранее на 4fef41d0. Ранее на a9f88377. Ранее (dccf08a3) — p99 14.84 мс за 80192 интервалов",
+      "observed": "Ранее на 09887cfd. Ранее на 3f0b0771. Ранее на 4fef41d0. Ранее на a9f88377. Ранее (dccf08a3) — p99 14.84 мс за 80192 интервалов",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -30,7 +30,7 @@
     {
       "condition": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
       "expected": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
-      "observed": "Ранее на 3f0b0771. Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. scroll_p99_ms=16.47 (порог 16.7). Изменение сводки и лимита отвергается.",
+      "observed": "Ранее на 09887cfd. Ранее на 3f0b0771. Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. scroll_p99_ms=16.47 (порог 16.7). Изменение сводки и лимита отвергается.",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -41,7 +41,7 @@
     {
       "condition": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
       "expected": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
-      "observed": "Ранее на 3f0b0771. Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
+      "observed": "Ранее на 09887cfd. Ранее на 3f0b0771. Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -52,7 +52,18 @@
     {
       "condition": "Получить интервалы кадров для 100000 после перехода на выдачу MIME пакетами",
       "expected": "Получить интервалы кадров для 100000 после перехода на выдачу MIME пакетами",
-      "observed": "100 интервалов, p99 11,09 мс в Qt software.",
+      "observed": "Ранее на 09887cfd. 100 интервалов, p99 11,09 мс в Qt software.",
+      "route": "qa/listing/window.sh",
+      "check": "qa/listing/window.sh",
+      "probes": [
+        "qa/listing/window.sh"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Повторить программную прокрутку после полной сверки",
+      "expected": "Повторить программную прокрутку после полной сверки",
+      "observed": "100 интервалов, p99 10,66 мс.",
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
@@ -63,8 +74,8 @@
     {
       "condition": "Скролл 100 000 записей: p99 кадра ≤16.7 мс",
       "verdict": "NOT RUN",
-      "reason": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 100 интервалов, p99 11,09 мс в Qt software."
+      "reason": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 100 интервалов, p99 10,66 мс."
     }
   ],
-  "criteria_change": "Проверка MIME на каждой поставке, прежние ограничения сохранены."
+  "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."
 }

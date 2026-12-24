@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-UI-105",
   "spec": "| REQ-UI-105 | Приложение MUST держать p99 кадра ≤ 16.7 мс при скролле 100 000 строк. | MUST |",
-  "build": "09887cfde1da74ff1d460527096eca900bd55d54",
+  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
   "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
   "criteria": [
     {
       "condition": "Кадры при движении по списку из 100000 файлов",
       "expected": "Собрать распределение интервалов между кадрами",
-      "observed": "Ранее на e935ad88. Ранее на 3f0b0771. Ранее на dccf08a3. p99 14.84 мс за 80192 интервалов",
+      "observed": "Ранее на 09887cfd. Ранее на e935ad88. Ранее на 3f0b0771. Ранее на dccf08a3. p99 14.84 мс за 80192 интервалов",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -19,7 +19,7 @@
     {
       "condition": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
       "expected": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
-      "observed": "Ранее на e935ad88. Ранее на 3f0b0771. Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
+      "observed": "Ранее на 09887cfd. Ранее на e935ad88. Ранее на 3f0b0771. Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -30,7 +30,7 @@
     {
       "condition": "Собрать интервалы 100 кадров на 100000 файлов",
       "expected": "Собрать интервалы 100 кадров на 100000 файлов",
-      "observed": "Ранее на e935ad88. p99 12288743 нс при программной прокрутке offscreen.",
+      "observed": "Ранее на 09887cfd. Ранее на e935ad88. p99 12288743 нс при программной прокрутке offscreen.",
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
@@ -41,7 +41,18 @@
     {
       "condition": "Сопоставить диагностику p99 на старой и новой сборках",
       "expected": "Сопоставить диагностику p99 на старой и новой сборках",
-      "observed": "11,63 и 11,09 мс offscreen на программной прокрутке.",
+      "observed": "Ранее на 09887cfd. 11,63 и 11,09 мс offscreen на программной прокрутке.",
+      "route": "qa/listing/window.sh",
+      "check": "qa/listing/window.sh",
+      "probes": [
+        "qa/listing/window.sh"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Сопоставить кадры после сверки на 100000",
+      "expected": "Сопоставить кадры после сверки на 100000",
+      "observed": "p99 10,57 и 10,66 мс до и после в software.",
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
@@ -52,8 +63,8 @@
     {
       "condition": "Приложение MUST держать p99 кадра ≤ 16.7 мс при скролле 100 000 строк.",
       "verdict": "NOT RUN",
-      "reason": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 11,63 и 11,09 мс offscreen на программной прокрутке."
+      "reason": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. p99 10,57 и 10,66 мс до и после в software."
     }
   ],
-  "criteria_change": "Проверка MIME на каждой поставке, прежние ограничения сохранены."
+  "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."
 }
