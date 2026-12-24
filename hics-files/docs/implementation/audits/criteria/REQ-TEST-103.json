@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-103",
   "spec": "| REQ-TEST-103 | Фаззинг архивов MUST выполняться с распаковкой в `FakeVfs`; запись на реальную ФС из фаззера запрещена. | MUST NOT |",
-  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка §32: три libFuzzer-цели собраны nightly и выполнены при syscall-трассировке; запись на реальную ФС отсутствует, распаковка идёт в FakeVfs; memory_contract покрывает ZIP/TAR/7z.",
   "criteria": [
     {
       "condition": "Проверки ZIP и TAR извлекают данные в FakeVfs",
@@ -18,8 +18,14 @@
     },
     {
       "condition": "Фаззинг архивов MUST выполняться с распаковкой в `FakeVfs`; запись на реальную ФС из фаззера запрещена.",
-      "verdict": "NOT RUN",
-      "reason": "Не проверен 7z и полный набор архивных целей."
+      "verdict": "PASS",
+      "route": "fuzz/archive/fuzz_targets → fuzz_extract → FakeVfs",
+      "check": "cargo +nightly build --manifest-path fuzz/archive/Cargo.toml --bins; strace -f -e trace=%file archive_{zip,tar,7z} -runs=1; python3 -B scripts/isolated_contracts.py --archives-only",
+      "expected": "Все три цели вызывают fuzz_extract; ни одна не открывает/создаёт/удаляет реальные файлы",
+      "observed": "archive_zip, archive_tar, archive_7z собраны и выполнили оба входа; трассировка %file не содержит write/create/unlink/rename/mkdir вне /dev/null,/proc,/sys; memory_contract тесты ZIP/TAR/7z прошли",
+      "probes": [
+        "script:isolated-contracts"
+      ]
     }
   ]
 }

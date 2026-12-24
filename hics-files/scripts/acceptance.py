@@ -77,7 +77,8 @@ def audit_script(stage,text):
         require(re.search(r"^PASS F-07 [1-9][0-9]* names$",text,re.M),"missing URI replay")
         exact_lines(text,["PASS tab profile compatibility"])
     elif stage=="script:isolated-contracts":
-        exact_lines(text,["PASS watch interleavings","PASS archive memory effects"])
+        exact_lines(text,["PASS watch interleavings","PASS archive memory effects",
+                          "PASS archive fuzz targets use FakeVfs"])
     elif stage=="script:artifact-privacy":
         exact_lines(text,["PASS private artifact encodings and boundaries"])
     elif stage=="script:core-isolation":

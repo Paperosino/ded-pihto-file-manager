@@ -51,6 +51,40 @@ def archives():
     print("PASS archive memory effects")
 
 
+def archive_fuzz_targets():
+    """Run the three libFuzzer binaries and reject real filesystem writes."""
+    root = Path(__file__).resolve().parents[1]
+    targets = root / "fuzz/archive/fuzz_targets"
+    for name in ("archive_zip", "archive_tar", "archive_7z"):
+        source = targets / f"{name}.rs"
+        text = source.read_text()
+        if "fuzz_extract" not in text or "std::fs" in text or "File::" in text:
+            raise ValueError(f"{name}: target must use the bounded FakeVfs path")
+    with tempfile.TemporaryDirectory(prefix="archive-fuzz-", dir="/var/tmp/dpfm/tmp") as tmp:
+        work = Path(tmp)
+        target_dir = work / "target"
+        env = {**os.environ, "CARGO_TARGET_DIR": str(target_dir), "CARGO_BUILD_JOBS": "1",
+               "RUSTFLAGS": "-C debuginfo=0"}
+        subprocess.run([
+            "cargo", "+nightly", "build", "--offline", "--locked",
+            "--manifest-path", str(root / "fuzz/archive/Cargo.toml"), "--bins",
+        ], cwd=root, env=env, check=True, timeout=600, stdout=subprocess.PIPE)
+        for name in ("archive_zip", "archive_tar", "archive_7z"):
+            binary = target_dir / "debug" / name
+            log = work / f"{name}.trace"
+            run = subprocess.run([
+                "strace", "-f", "-qq", "-e", "trace=%file", "-o", str(log),
+                str(binary), "-runs=1", "-seed=31415", "-rss_limit_mb=2048", "-timeout=25",
+            ], cwd=work, env=env, check=True, timeout=60, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if b"Done 2 runs" not in run.stdout:
+                raise ValueError(f"{name}: target did not execute both inputs")
+            for line in log.read_text(errors="replace").splitlines():
+                if re.search(r"O_WRONLY|O_RDWR|O_CREAT|\bcreat\(|\bunlink\(|\brename\(|\bmkdir\(", line):
+                    if not re.search(r"/dev/null|/proc/|/sys/", line):
+                        raise ValueError(f"{name}: real filesystem write: {line[:200]}")
+    print("PASS archive fuzz targets use FakeVfs")
+
+
 if __name__ == "__main__":
     if os.geteuid() == 0:
         raise SystemExit("unprivileged runner required")
@@ -59,3 +93,4 @@ if __name__ == "__main__":
     if not parser.parse_args().archives_only:
         models()
     archives()
+    archive_fuzz_targets()
