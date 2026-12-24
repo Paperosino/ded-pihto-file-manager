@@ -348,6 +348,23 @@ pub struct DirEntry {
 }
 
 impl DirEntry {
+    /// Apply no-follow metadata identically to eager and visible-window rows.
+    pub fn apply_observation(&mut self, meta: &StatxLike) {
+        if meta.kind != EntryKind::Unknown {
+            self.kind = meta.kind;
+        }
+        self.size = meta.size;
+        self.uid = meta.uid;
+        self.gid = meta.gid;
+        self.nlink = meta.nlink;
+        // REQ-META-004: the allocated size is what a sparse file actually
+        // occupies; the logical size alone overstates it by the size of
+        // every hole.
+        self.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
+        self.modified = meta.mtime;
+        self.local_identity = meta.local_identity;
+    }
+
     /// Prefer the backend target, deriving an ordinary child only when absent.
     pub fn resolve_uri(&self, parent: &Uri) -> Result<Uri, hics_fm_core::UriError> {
         self.resolve_with(|| parent.join(self.name.as_bytes()))
@@ -426,6 +443,9 @@ pub struct ListOptions {
     pub include_hidden: bool,
     /// Query metadata for all entries; otherwise only DT_UNKNOWN needs a stat.
     pub stat_all: bool,
+    /// Opt-in signal for a provisional local UI listing. Use a fresh false
+    /// flag per request. A true result requires a complete background refresh.
+    pub defer_large_view: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Request birth time and unique mount identity on observed entries for
     /// persistent selection across refreshes. Does not force a stat by itself.
     pub persistent_identity: bool,
@@ -444,6 +464,7 @@ impl Default for ListOptions {
             batch_max: 1024,
             include_hidden: true,
             stat_all: false,
+            defer_large_view: None,
             persistent_identity: false,
             allow_missing_metadata: false,
             stat_sync: StatSync::Cached,

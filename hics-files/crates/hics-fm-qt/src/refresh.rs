@@ -423,6 +423,7 @@ impl qobject::FolderModel {
                     model.resume_listing(uri, projection);
                     return;
                 }
+                model.as_mut().rust_mut().metadata_window = None;
                 model.as_mut().set_refreshing(false);
                 // Destination pickers need the same coalesced drain without a FileView host.
                 model.flush_refresh();

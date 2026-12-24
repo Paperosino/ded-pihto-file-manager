@@ -599,6 +599,9 @@ def plan(key, matrix, paths, strict=True):
         names.add("script:delegate-reuse")
     if key=="REQ-TEST-124":
         names.update(("script:sway-views","script:wayland"))
+    if key == "REQ-PERF-012":
+        names.update(("script:metadata-window","script:listing-delivery","script:projection",
+                      "rust:hics-fm-backend-local:metadata_deferral_is_only_for_explicit_provisional_views"))
     if key == "REQ-VFS-093":
         names.add("rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges")
     if key == "REQ-VFS-095":

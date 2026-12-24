@@ -120,10 +120,10 @@ pub(crate) async fn collect(
     use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
     context.check()?;
     if uri.is_archive() {
-        return collect_once(uri, context, sort, refresh, false, mime_rows).await;
+        return collect_once(uri, context, sort, refresh, false, mime_rows, None).await;
     }
     let Some((kind, id)) = mounts::listing_mount(uri).await else {
-        return collect_once(uri, context, sort, refresh, false, mime_rows).await;
+        return collect_once(uri, context, sort, refresh, false, mime_rows, None).await;
     };
     let _visible = mounts::Foreground::start(id);
     let mut child = context.child();
@@ -135,14 +135,14 @@ pub(crate) async fn collect(
     let token = child.cancellation.clone();
     let work = async {
         let result =
-            collect_once(uri, child.child(), sort, false, true, Arc::clone(&mime_rows)).await;
+            collect_once(uri, child.child(), sort, false, true, Arc::clone(&mime_rows), None).await;
         if kind == MountedKind::Nfs
             && matches!(&result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ESTALE))
         {
             mounts::mark(id, Some(MountIssue::Stale));
             mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
             tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-            let retry = collect_once(uri, child.child(), sort, false, true, mime_rows).await;
+            let retry = collect_once(uri, child.child(), sort, false, true, mime_rows, None).await;
             if retry.is_ok() {
                 mounts::mark(id, None);
             }
@@ -165,6 +165,96 @@ pub(crate) async fn collect(
     }
 }
 
+/// Avoid provisional sort keys and never downgrade refreshes, archives or mounts.
+pub(super) async fn initial(
+    uri: &Uri,
+    context: OpContext,
+    sort: EntrySort,
+    show_hidden: bool,
+    mimes: Arc<crate::row::MimeRows>,
+) -> Result<(Vec<DirEntry>, bool), VfsError> {
+    if uri.is_archive()
+        || sort.field != hics_fm_core::SortField::Name
+        || sort.group != 0
+        || sort.secondary.is_some()
+        || hics_fm_vfs::mounts::listing_kind(uri).await.is_some()
+    {
+        return collect(uri, context, sort, false, mimes).await.map(|rows| (rows, false));
+    }
+    let signal = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let entries = collect_once(
+        uri,
+        context,
+        sort,
+        false,
+        false,
+        mimes,
+        Some((Arc::clone(&signal), show_hidden)),
+    )
+    .await?;
+    let deferred = signal.load(std::sync::atomic::Ordering::Acquire);
+    Ok((entries, deferred))
+}
+
+/// Select the first visible names after sorting, including hidden files only
+/// when shown. An observation never grants authority for a later mutation.
+pub(super) async fn fill_window(
+    uri: &Uri,
+    entries: &mut Vec<DirEntry>,
+    show_hidden: bool,
+    context: &OpContext,
+) -> Result<(), VfsError> {
+    let mut indices = Vec::new();
+    let mut targets = Vec::new();
+    for (i, entry) in entries.iter().enumerate() {
+        context.check()?;
+        if !show_hidden && entry.name.is_hidden() {
+            continue;
+        }
+        targets.push(entry.resolve_uri(uri).map_err(|e| VfsError::InvalidInput(e.to_string()))?);
+        indices.push(i);
+        if targets.len() == 200 {
+            break;
+        }
+    }
+    let stats = match targets.as_slice() {
+        [] => return Ok(()),
+        [one] => vec![
+            LocalBackend
+                .stat(one, hics_fm_vfs::Follow::NoFollow, StatSync::Cached, context.child())
+                .await,
+        ],
+        _ => {
+            LocalBackend
+                .stat_siblings(&targets, StatSync::Cached, 128, context.child())
+                .ok_or_else(|| VfsError::Worker("invalid metadata window".into()))?
+                .await?
+        },
+    };
+    context.check()?;
+    if stats.len() != indices.len() {
+        return Err(VfsError::Worker("missing window observation".into()));
+    }
+    let mut vanished = Vec::new();
+    for (index, stat) in indices.into_iter().zip(stats) {
+        match stat {
+            Ok(meta) => entries[index].apply_observation(&meta),
+            Err(VfsError::NotFound { .. }) => vanished.push(index),
+            Err(VfsError::PermissionDenied { .. }) => {},
+            Err(error) => return Err(error),
+        }
+    }
+    if !vanished.is_empty() {
+        let mut i = 0;
+        entries.retain(|_| {
+            let keep = vanished.binary_search(&i).is_err();
+            i += 1;
+            keep
+        });
+    }
+    Ok(())
+}
+
 async fn collect_once(
     uri: &Uri,
     context: OpContext,
@@ -172,11 +262,11 @@ async fn collect_once(
     refresh: bool,
     mounted: bool,
     mime_rows: Arc<crate::row::MimeRows>,
+    deferred: Option<(Arc<std::sync::atomic::AtomicBool>, bool)>,
 ) -> Result<Vec<DirEntry>, VfsError> {
     let mut options = ListOptions::default();
     options.include_hidden = true;
-    // Size and modification-time columns need the metadata for every entry, not only when
-    // sorting by one of those fields.
+    options.defer_large_view = deferred.as_ref().map(|(signal, _)| Arc::clone(signal));
     options.stat_all = true;
     options.persistent_identity = true;
     options.allow_missing_metadata = true;
@@ -233,6 +323,22 @@ async fn collect_once(
         _ = wait_deadline => return Err(VfsError::Timeout),
         permit = workers.acquire() => permit.map_err(|_| VfsError::Cancelled)?,
     };
+    // The MIME cache key contains identity, size and timestamps. Populate
+    // the initial window before fingerprinting it, never on the GUI thread.
+    let window = deferred.filter(|(flag, _)| flag.load(std::sync::atomic::Ordering::Acquire));
+    let presorted = window.is_some();
+    if let Some((_, show_hidden)) = window {
+        let task = context.child();
+        entries = tokio::task::spawn_blocking(move || {
+            task.check()?;
+            entries.sort_by(|a, b| compare_entries(sort, a, b));
+            task.check()?;
+            Ok::<_, VfsError>(entries)
+        })
+        .await
+        .map_err(|e| VfsError::Worker(e.to_string()))??;
+        fill_window(uri, &mut entries, show_hidden, &context).await?;
+    }
     let uri = uri.clone();
     crate::network_runtime::listing(mounted, || {
         tokio::task::spawn_blocking(move || {
@@ -264,7 +370,9 @@ async fn collect_once(
                     crate::row::group_mime(values.get(key.as_str())?, entry)
                 },
             )?;
-            entries.sort_by(|a, b| compare_entries(sort, a, b));
+            if !presorted {
+                entries.sort_by(|a, b| compare_entries(sort, a, b));
+            }
             context.check()?;
             let mut cache = mime_rows.write().unwrap_or_else(std::sync::PoisonError::into_inner);
             context.check()?;

@@ -26,6 +26,7 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().loading_projection = false;
     }
     pub(super) fn start_listing(mut self: Pin<&mut Self>, uri: Uri) {
+        self.as_mut().rust_mut().metadata_window = None;
         self.rust().filter_cancel.cancel();
         if !self.rust().tabs.switching {
             self.as_mut().rust_mut().tabs.incoming = None;
@@ -136,6 +137,7 @@ impl qobject::FolderModel {
         };
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         let collapsed = self.rust().collapsed_groups.clone();
+        let show_hidden = self.rust().show_hidden;
         let cancellation = context.cancellation.clone();
         runtime.spawn(async move {
             use hics_fm_vfs::view_cache;
@@ -159,16 +161,18 @@ impl qobject::FolderModel {
             };
             let provisional = cached.is_some();
             let result = if let Some(rows) = cached {
-                Ok(rows)
+                Ok((rows, false))
             } else {
-                let result = collect(&uri, context, sort, false, Arc::clone(&mime_rows)).await;
-                if let Ok(rows) = &result {
+                let result =
+                    collection::initial(&uri, context, sort, show_hidden, Arc::clone(&mime_rows))
+                        .await;
+                if let Ok((rows, false)) = &result {
                     view_cache::publish(ticket, &uri, &order, rows);
                 }
                 result
             };
             match result {
-                Ok(entries) => {
+                Ok((entries, deferred)) => {
                     let total = entries.len();
                     let mut iter = entries.into_iter();
                     let mut next_delivery = None;
@@ -222,6 +226,10 @@ impl qobject::FolderModel {
                                 crate::require_gui_thread();
                                 if model.rust().generation == generation {
                                     let offset = model.rust().entries.len();
+                                    if offset == 0 && deferred {
+                                        model.as_mut().rust_mut().metadata_window =
+                                            Some(window::Request::initial(generation));
+                                    }
                                     if offset == 0 {
                                         if let Some(n) =
                                             batch.first().and_then(|e| e.archive_names.as_ref())
@@ -353,6 +361,10 @@ impl qobject::FolderModel {
                                 return;
                             }
                             model.as_mut().publish_pending_created(generation);
+                            if deferred && model.rust().generation == generation {
+                                model.as_mut().rust_mut().refresh_pending = true;
+                                model.flush_refresh();
+                            }
                         }
                     });
                 },

@@ -606,19 +606,7 @@ fn observe_entries(
         };
         match reply {
             Ok(meta) => {
-                if meta.kind != EntryKind::Unknown {
-                    entry.kind = meta.kind;
-                }
-                entry.size = meta.size;
-                entry.uid = meta.uid;
-                entry.gid = meta.gid;
-                entry.nlink = meta.nlink;
-                // REQ-META-004: the allocated size is what a sparse file actually
-                // occupies; the logical size alone overstates it by the size of
-                // every hole.
-                entry.allocated = meta.blocks.and_then(|blocks| blocks.checked_mul(512));
-                entry.modified = meta.mtime;
-                entry.local_identity = meta.local_identity;
+                entry.apply_observation(&meta);
             },
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 keep.push(false);
@@ -801,6 +789,17 @@ fn list_directory(
     let mut entries = Vec::with_capacity(options.batch_max);
     let mut next_id = 0_u64;
     let mut batch = sys::stat_batch::Batch::default();
+    // Only the interactive view opts in. Keep one bounded prefix until the
+    // threshold is known, without a second directory walk or a path reopen.
+    let mut adaptive = options.stat_all
+        && options.allow_missing_metadata
+        && options.defer_large_view.is_some()
+        && options.expected_directory.is_none()
+        && !remote
+        && maintenance.is_none()
+        && anchor.is_none();
+    let mut policy = options.clone();
+    let mut prefix = Vec::new();
     loop {
         context.blocking_copy_step()?;
         if let Some(scan) = maintenance {
@@ -809,7 +808,7 @@ fn list_directory(
         let count = read(fd, &mut buffer).map_err(|error| VfsError::from_io(error, uri))?;
         observe(ListStep::Read);
         context.check()?;
-        if count == 0 {
+        if count == 0 && prefix.is_empty() {
             break;
         }
         let records =
@@ -818,7 +817,8 @@ fn list_directory(
             })?)?;
         observe(ListStep::Decoded);
         context.check()?;
-        let mut pending = Vec::with_capacity(records.len());
+        let mut pending = std::mem::take(&mut prefix);
+        pending.reserve(records.len());
         for (bytes, raw_type) in records {
             context.blocking_copy_step()?;
             if bytes == b"." || bytes == b".." {
@@ -836,6 +836,17 @@ fn list_directory(
         }
         observe(ListStep::Names);
         context.check()?;
+        if adaptive && count != 0 {
+            if pending.len() <= 5000 {
+                prefix = pending;
+                continue;
+            }
+            adaptive = false;
+            policy.stat_all = false;
+            if let Some(deferred) = &policy.defer_large_view {
+                deferred.store(true, std::sync::atomic::Ordering::Release);
+            }
+        }
         let mut pending = pending.into_iter();
         while !pending.as_slice().is_empty() {
             let width = if remote { 1 } else { pending.len().min(sys::stat_batch::WIDTH) };
@@ -847,7 +858,7 @@ fn list_directory(
                     fd,
                     &mut chunk,
                     uri,
-                    options,
+                    &policy,
                     maintenance,
                     context,
                 )?;
@@ -924,6 +935,9 @@ fn list_directory(
                     )))?;
                 }
             }
+        }
+        if count == 0 {
+            break;
         }
     }
     context.blocking_copy_step()?;

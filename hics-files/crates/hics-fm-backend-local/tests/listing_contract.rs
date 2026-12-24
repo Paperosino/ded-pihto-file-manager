@@ -52,3 +52,46 @@ async fn paired_listing_admission_and_missing_path() -> Result<(), Box<dyn std::
     assert!(missing.next().await.is_none(), "missing directory produced false success");
     Ok(())
 }
+
+#[tokio::test]
+async fn metadata_deferral_is_only_for_explicit_provisional_views()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    let dir = tempfile::tempdir()?;
+    let uri = Uri::from_absolute_bytes(dir.path().as_os_str().as_encoded_bytes())?;
+    for index in 0..5000 {
+        std::fs::File::create_new(dir.path().join(index.to_string()))?;
+    }
+    for (count, presentation, expected) in
+        [(5000, true, false), (5001, true, true), (5001, false, false)]
+    {
+        if expected {
+            std::fs::File::create_new(dir.path().join("extra"))?;
+        }
+        let flag = Arc::new(AtomicBool::new(false));
+        let mut options = ListOptions::default();
+        options.stat_all = true;
+        options.allow_missing_metadata = presentation;
+        options.defer_large_view = Some(Arc::clone(&flag));
+        let mut stream = LocalBackend.list(&uri, options, OpContext::new(DirGeneration(1)))?;
+        let mut total = 0;
+        let mut complete = false;
+        while let Some(batch) = stream.next().await {
+            let batch = batch?;
+            assert!(!complete, "data after EOF");
+            assert_eq!(flag.load(Ordering::Acquire), expected, "flag not visible before delivery");
+            assert!(batch.entries.len() <= 1024, "oversized delivery");
+            if !expected {
+                assert!(batch.entries.iter().all(|e| e.size == Some(0)), "lost eager observations");
+            }
+            total += batch.entries.len();
+            complete = batch.complete;
+        }
+        assert!(complete, "missing EOF");
+        assert_eq!(total, count);
+    }
+    Ok(())
+}

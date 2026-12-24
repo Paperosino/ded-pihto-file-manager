@@ -27,7 +27,11 @@ FocusScope {
     Connections {
         target: loader.item && (root.mode === "list" || root.icons) ? (loader.item.viewport || null) : null
         ignoreUnknownSignals: true
-        function onContentYChanged() { ++root.hoverEpoch }
+        function onContentYChanged() {
+            ++root.hoverEpoch
+            if (root.activeDirectoryModel && root.activeDirectoryModel.count > 5000)
+                Qt.callLater(root.prioritizeVisibleMetadata)
+        }
         function onContentXChanged() { ++root.hoverEpoch }
     }
     property real paneFrameRadius: 0
@@ -1855,6 +1859,18 @@ FocusScope {
             offset: item ? (galleryActive ? item.x - x : item.y - y) : 0
         }
         returnHistory = [receipt].concat(returnHistory.filter(item => item.key !== key).slice(0, 16))
+    }
+    function prioritizeVisibleMetadata() {
+        const pane = returnViewport()
+        if (!pane || !activeDirectoryModel || (!iconsActive && mode !== "list")) return
+        const x = pane.contentX + (iconsActive ? cellWidth / 2 : 1)
+        for (let gap = 1; gap <= rowHeight; gap += 4) {
+            const row = pane.indexAt(x, pane.contentY + gap)
+            if (row >= 0) {
+                activeDirectoryModel.prioritizeMetadata(row)
+                return
+            }
+        }
     }
     function restoreDirectoryHistory() {
         const owner = directoryModel

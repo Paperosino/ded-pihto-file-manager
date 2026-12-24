@@ -88,6 +88,11 @@ def audit_script(stage,text):
         exact_lines(text,["PASS seven Criterion distributions"])
     elif stage=="script:projection":
         exact_lines(text,["PASS independent projection, link updates and selected identity after sort"])
+    elif stage=="script:metadata-window":
+        matches=re.findall(r"^PASS metadata window rows=(\d+) batches=(\d+) lazy=([01]) frame_ns=([1-9]\d*) rss_delta_kib=(-?\d+)$",text,re.M)
+        require([(int(n),int(b),int(lazy)) for n,b,lazy,_,_ in matches]==
+                [(5001,5,1),(5000,5,0),(5001,5,0),(10000,10,1)],"missing metadata window cases")
+        exact_lines(text,["PASS viewport metadata before full refresh"])
     elif stage=="script:listing-delivery":
         require(text.splitlines().count("PASS synchronous navigation resets, spaced batches and cancelled listing")==2
                 and text.splitlines().count("PASS intact before first swap")==1
@@ -1001,6 +1006,7 @@ def commands(out,binary,cases,selected,base):
         "script:runtime-contracts":PY+["scripts/runtime_contracts.py"],
         "script:directory-bench":PY+["scripts/directory_bench.py"],
         "script:projection":["bash","qa/listing/projection.sh",binary,out/"projection"],
+        "script:metadata-window":["bash","qa/listing/window.sh",binary,out/"metadata-window"],
         "script:listing-delivery":["bash","qa/listing/run.sh",binary,out/"listing-delivery"],
         "script:model-contracts":PY+["scripts/model_contracts.py",binary,out/"model-contracts"],
         "script:quality-routes":PY+["scripts/quality_routes.py"],

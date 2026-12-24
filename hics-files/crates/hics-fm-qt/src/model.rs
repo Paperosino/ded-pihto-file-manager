@@ -533,6 +533,9 @@ pub(crate) mod qobject {
         #[cxx_name = "isRowSelected"]
         fn is_row_selected(self: &FolderModel, row: i32) -> bool;
         #[qinvokable]
+        #[cxx_name = "prioritizeMetadata"]
+        fn prioritize_metadata(self: Pin<&mut FolderModel>, first: i32);
+        #[qinvokable]
         #[cxx_name = "rowName"]
         fn row_name(self: &FolderModel, row: i32) -> QString;
         #[qinvokable]
@@ -971,6 +974,7 @@ pub struct FolderModelRust {
     watch_gate: watch_model::WatchGate,
     watch_cancellation: CancellationToken,
     refresh_pending: bool,
+    pub(crate) metadata_window: Option<window::Request>,
     refresh_serial: u64,
     entry_serial: u64,
     refresh_cancellation: CancellationToken,
@@ -1081,6 +1085,8 @@ mod tree;
 mod type_ahead;
 #[path = "model/views.rs"]
 mod views;
+#[path = "model/window.rs"]
+mod window;
 
 fn listing_failure_kind(error: &VfsError) -> &'static str {
     match error {
