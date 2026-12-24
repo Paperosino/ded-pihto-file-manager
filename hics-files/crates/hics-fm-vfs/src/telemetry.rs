@@ -2,6 +2,7 @@
 use crate::{DirStream, DirectoryBatch, VfsError, WatchMechanism};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
+use std::{future::Future, pin::Pin};
 
 /// Only protocol names can reach the recorder, never a path or authority.
 #[derive(Clone, Copy)]
@@ -19,21 +20,79 @@ struct Span {
     scheme: &'static str,
 }
 
+impl Span {
+    fn start(scheme: ListingScheme) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        Self {
+            start: Instant::now(),
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+            scheme: match scheme {
+                ListingScheme::File => "file",
+                ListingScheme::Archive => "archive",
+            },
+        }
+    }
+}
+
+/// Stable operation names; input paths and remote authorities are never labels.
+#[derive(Clone, Copy)]
+pub enum RequestOperation {
+    /// Inspect a file or directory.
+    Stat,
+    /// Open an ordinary read handle.
+    OpenRead,
+    /// Open a stream together with its declared identity.
+    OpenStreamSource,
+    /// Observe available filesystem capacity.
+    FilesystemSpace,
+    /// Copy one file.
+    CopyFile,
+    /// Rename an observed file.
+    Rename,
+}
+impl RequestOperation {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Stat => "stat",
+            Self::OpenRead => "open_read",
+            Self::OpenStreamSource => "open_stream_source",
+            Self::FilesystemSpace => "filesystem_space",
+            Self::CopyFile => "copy_file",
+            Self::Rename => "rename",
+        }
+    }
+}
+
+type Request<T> = Pin<Box<dyn Future<Output = Result<T, VfsError>> + Send + Sync>>;
+
 impl ListingScheme {
+    /// Measure an asynchronous backend request exactly once. Dropping its
+    /// future is not evidence that the underlying operation was cancelled.
+    pub fn measure_request<T: 'static>(
+        self,
+        operation: RequestOperation,
+        request: Request<T>,
+    ) -> Request<T> {
+        if !tracing::enabled!(target: "hics_fm_vfs", tracing::Level::DEBUG) {
+            return request;
+        }
+        let mut timer = RequestTimer { span: Some(Span::start(self)), operation };
+        crate::boxed_request(async move {
+            let result = request.await;
+            timer.finish(match &result {
+                Ok(_) => "ok",
+                Err(error) => outcome(error),
+            });
+            result
+        })
+    }
+
     /// Include synchronous admission in the measurement, then transfer ownership to the stream.
     pub fn measure(
         self,
         open: impl FnOnce() -> Result<DirStream, VfsError>,
     ) -> Result<DirStream, VfsError> {
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let mut timer = Listing(Some(Span {
-            start: Instant::now(),
-            id: NEXT.fetch_add(1, Ordering::Relaxed),
-            scheme: match self {
-                Self::File => "file",
-                Self::Archive => "archive",
-            },
-        }));
+        let mut timer = Listing(Some(Span::start(self)));
         match open() {
             Ok(mut stream) => {
                 stream.listing = timer;
@@ -51,7 +110,26 @@ fn outcome(error: &VfsError) -> &'static str {
     match error {
         VfsError::Cancelled => "cancelled",
         VfsError::Timeout => "timeout",
+        VfsError::Published { .. } => "published",
         _ => "error",
+    }
+}
+
+struct RequestTimer {
+    span: Option<Span>,
+    operation: RequestOperation,
+}
+impl RequestTimer {
+    fn finish(&mut self, result: &'static str) {
+        if let Some(span) = self.span.take() {
+            let duration = span.start.elapsed().as_secs_f64();
+            tracing::debug!(target:"hics_fm_vfs", op_id=span.id, scheme=span.scheme, duration, result, operation=self.operation.label());
+        }
+    }
+}
+impl Drop for RequestTimer {
+    fn drop(&mut self) {
+        self.finish("unobserved");
     }
 }
 

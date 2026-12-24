@@ -221,16 +221,18 @@ impl VfsBackend for ArchiveBackend {
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
         let backend = self.clone();
         let uri = uri.clone();
-        hics_fm_vfs::blocking::run(cx, move |worker| {
+        let request = hics_fm_vfs::blocking::run(cx, move |worker| {
             let (bytes, _) = backend.open_bytes(&uri, &worker, "open_read")?;
             Ok(FileHandle::new(ArchiveFile { bytes }))
-        })
+        });
+        hics_fm_vfs::telemetry::ListingScheme::Archive
+            .measure_request(hics_fm_vfs::telemetry::RequestOperation::OpenRead, request)
     }
 
     fn open_stream_source(&self, uri: &Uri, cx: OpContext) -> StreamSourceRequest {
         let backend = self.clone();
         let uri = uri.clone();
-        hics_fm_vfs::blocking::run(cx, move |worker| {
+        let request = hics_fm_vfs::blocking::run(cx, move |worker| {
             worker.check()?;
             let address = backend.address(&uri, "open_stream_source")?;
             if !address.chain.is_empty() {
@@ -276,7 +278,9 @@ impl VfsBackend for ArchiveBackend {
                 logical_bytes: size,
                 evidence,
             })
-        })
+        });
+        hics_fm_vfs::telemetry::ListingScheme::Archive
+            .measure_request(hics_fm_vfs::telemetry::RequestOperation::OpenStreamSource, request)
     }
 
     fn stat(
@@ -288,7 +292,7 @@ impl VfsBackend for ArchiveBackend {
     ) -> Pin<Box<dyn Future<Output = Result<StatxLike, VfsError>> + Send + Sync>> {
         let backend = self.clone();
         let uri = uri.clone();
-        hics_fm_vfs::blocking::run(context, move |worker| {
+        let request = hics_fm_vfs::blocking::run(context, move |worker| {
             worker.check()?;
             let mut address = backend.address(&uri, "stat")?;
             let selected = address.select_parent();
@@ -306,7 +310,9 @@ impl VfsBackend for ArchiveBackend {
             };
             worker.check()?;
             Ok(metadata)
-        })
+        });
+        hics_fm_vfs::telemetry::ListingScheme::Archive
+            .measure_request(hics_fm_vfs::telemetry::RequestOperation::Stat, request)
     }
 
     fn list(

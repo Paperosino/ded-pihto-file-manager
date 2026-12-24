@@ -1,6 +1,24 @@
 //! Bounded ELF classification for already-available magic bytes. No secondary reads.
 //! Layout and constants follow the Elf32/Elf64 structures in Linux elf.h.
 pub(super) fn classify(bytes: &[u8]) -> Option<&'static str> {
+    let role = classify_role(bytes)?;
+    // shared-mime-info AppImage magic: ELF + AI at offsets 8/9 + type at
+    // offset 10. The executable container is more specific than the ELF
+    // role. Require an actual valid ELF observation, never the filename.
+    if matches!(
+        role,
+        "application/x-executable" | "application/x-pie-executable" | "application/x-sharedlib"
+    ) {
+        return Some(match bytes.get(8..11) {
+            Some(b"AI\x01") => "application/x-iso9660-appimage",
+            Some(b"AI\x02") => "application/vnd.appimage",
+            _ => role,
+        });
+    }
+    Some(role)
+}
+
+fn classify_role(bytes: &[u8]) -> Option<&'static str> {
     if !bytes.starts_with(b"\x7fELF") || bytes.get(6) != Some(&1) {
         return None;
     }
@@ -73,6 +91,61 @@ pub(super) fn classify(bytes: &[u8]) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn appimage_marker_refines_elf_without_filename_heuristic() {
+        for (kind, interp, ordinary) in [
+            (2, false, "application/x-executable"),
+            (3, true, "application/x-pie-executable"),
+            (3, false, "application/x-sharedlib"),
+        ] {
+            let mut elf = [0u8; 120];
+            elf[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");
+            elf[16] = kind;
+            elf[32] = 64;
+            elf[54] = 56;
+            elf[56] = 1;
+            elf[64] = if interp { 3 } else { 1 };
+            for name in ["no-extension", "renamed.AppImage"] {
+                assert_eq!(
+                    super::super::resolve(None, super::super::ObjectKind::File, name, Some(&elf)),
+                    ordinary,
+                    "ordinary ELF with name {name}, type {kind}"
+                );
+            }
+            for (marker, expected) in [
+                (b"AI\x01", "application/x-iso9660-appimage"),
+                (b"AI\x02", "application/vnd.appimage"),
+                (b"AI\x03", ordinary),
+            ] {
+                elf[8..11].copy_from_slice(marker);
+                assert_eq!(
+                    super::super::resolve(
+                        None,
+                        super::super::ObjectKind::File,
+                        "no-extension",
+                        Some(&elf)
+                    ),
+                    expected,
+                    "marker {marker:?}, type {kind}"
+                );
+                assert_eq!(super::classify(&elf[..10]), None, "truncated ELF marker {marker:?}");
+            }
+            elf[8..11].copy_from_slice(b"AI\x02");
+            elf[16] = 1;
+            assert_eq!(
+                super::classify(&elf),
+                Some("application/x-object"),
+                "relocatable object with stray marker"
+            );
+            elf[16] = 4;
+            assert_eq!(
+                super::classify(&elf),
+                Some("application/x-coredump"),
+                "core with stray marker"
+            );
+        }
+    }
+
     #[test]
     fn five_elf_roles_and_malformed_offsets() {
         for (kind, interp, mime) in [

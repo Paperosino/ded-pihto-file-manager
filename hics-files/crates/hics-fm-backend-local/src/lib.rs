@@ -156,7 +156,10 @@ impl VfsBackend for LocalBackend {
         Box::pin(acl_edit::set_acl_checked(uri.clone(), expected, kind, previous, entries, context))
     }
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
-        handle::open(uri.clone(), cx)
+        hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+            hics_fm_vfs::telemetry::RequestOperation::OpenRead,
+            handle::open(uri.clone(), cx),
+        )
     }
     fn watcher(&self) -> Option<&dyn hics_fm_vfs::Watcher> {
         Some(self)
@@ -194,7 +197,10 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        space::query(directory.clone(), context)
+        hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+            hics_fm_vfs::telemetry::RequestOperation::FilesystemSpace,
+            space::query(directory.clone(), context),
+        )
     }
 
     fn copy_file(
@@ -210,7 +216,10 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        copy::copy(from.clone(), to.clone(), options, context)
+        hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+            hics_fm_vfs::telemetry::RequestOperation::CopyFile,
+            copy::copy(from.clone(), to.clone(), options, context),
+        )
     }
 
     fn rename(
@@ -221,7 +230,10 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        rename::rename(from.clone(), to.clone(), flags, context)
+        hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+            hics_fm_vfs::telemetry::RequestOperation::Rename,
+            rename::rename(from.clone(), to.clone(), flags, context),
+        )
     }
 
     fn trash_checked(
@@ -465,7 +477,10 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        metadata::stat(uri.clone(), follow, sync, context)
+        hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+            hics_fm_vfs::telemetry::RequestOperation::Stat,
+            metadata::stat(uri.clone(), follow, sync, context),
+        )
     }
 
     fn set_mode(
