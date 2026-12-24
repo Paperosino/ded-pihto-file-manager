@@ -1,4 +1,34 @@
 use super::*;
+
+static MIME_WORKERS: std::sync::LazyLock<tokio::sync::Semaphore> =
+    std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(8));
+
+/// Do not hold a permit during Qt backpressure. Only the acknowledged prefix
+/// plus one pending batch may have descriptions ready for this generation.
+pub(super) async fn describe_batch(
+    uri: Uri,
+    batch: Vec<DirEntry>,
+    context: OpContext,
+    cache: Arc<crate::row::MimeRows>,
+) -> Result<Vec<DirEntry>, VfsError> {
+    let permit = tokio::select! {
+        biased;
+        _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled),
+        result = MIME_WORKERS.acquire() => result.map_err(|_| VfsError::Cancelled)?,
+    };
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        context.check()?;
+        let values = crate::row::collect_mimes(&uri, &batch, &context)?;
+        let mut rows = cache.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        context.check()?;
+        rows.extend(values);
+        Ok(batch)
+    })
+    .await
+    .map_err(|e| VfsError::Worker(e.to_string()))?
+}
+
 /// Bounded one-level listing with exact URIs and getdents type information.
 pub(super) async fn list_tree_children(
     uri: &Uri,
@@ -172,14 +202,10 @@ pub(super) async fn initial(
     sort: EntrySort,
     show_hidden: bool,
     mimes: Arc<crate::row::MimeRows>,
-) -> Result<(Vec<DirEntry>, bool), VfsError> {
-    if uri.is_archive()
-        || sort.field != hics_fm_core::SortField::Name
-        || sort.group != 0
-        || sort.secondary.is_some()
-        || hics_fm_vfs::mounts::listing_kind(uri).await.is_some()
+) -> Result<(Vec<DirEntry>, bool, bool), VfsError> {
+    if uri.is_archive() || sort.group != 0 || hics_fm_vfs::mounts::listing_kind(uri).await.is_some()
     {
-        return collect(uri, context, sort, false, mimes).await.map(|rows| (rows, false));
+        return collect(uri, context, sort, false, mimes).await.map(|rows| (rows, false, false));
     }
     let signal = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let entries = collect_once(
@@ -193,7 +219,8 @@ pub(super) async fn initial(
     )
     .await?;
     let deferred = signal.load(std::sync::atomic::Ordering::Acquire);
-    Ok((entries, deferred))
+    let batched = entries.len() > 5000 || deferred;
+    Ok((entries, deferred, batched))
 }
 
 /// Select the first visible names after sorting, including hidden files only
@@ -266,7 +293,9 @@ async fn collect_once(
 ) -> Result<Vec<DirEntry>, VfsError> {
     let mut options = ListOptions::default();
     options.include_hidden = true;
-    options.defer_large_view = deferred.as_ref().map(|(signal, _)| Arc::clone(signal));
+    if sort.field == hics_fm_core::SortField::Name && sort.secondary.is_none() {
+        options.defer_large_view = deferred.as_ref().map(|(signal, _)| Arc::clone(signal));
+    }
     options.stat_all = true;
     options.persistent_identity = true;
     options.allow_missing_metadata = true;
@@ -305,8 +334,7 @@ async fn collect_once(
     closed?;
     context.check()?;
     // Bound concurrent MIME/sniff workers across all cached columns and windows.
-    static MIME_WORKERS: std::sync::LazyLock<tokio::sync::Semaphore> =
-        std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(8));
+
     // Slow network MIME reads must not occupy local permits or local workers.
     static REMOTE_MIME: std::sync::LazyLock<tokio::sync::Semaphore> =
         std::sync::LazyLock::new(|| tokio::sync::Semaphore::new(4));
@@ -325,13 +353,14 @@ async fn collect_once(
     };
     // The MIME cache key contains identity, size and timestamps. Populate
     // the initial window before fingerprinting it, never on the GUI thread.
+    let batch_mime = deferred.is_some() && entries.len() > 5000;
     let window = deferred.filter(|(flag, _)| flag.load(std::sync::atomic::Ordering::Acquire));
     let presorted = window.is_some();
     if let Some((_, show_hidden)) = window {
         let task = context.child();
         entries = tokio::task::spawn_blocking(move || {
             task.check()?;
-            entries.sort_by(|a, b| compare_entries(sort, a, b));
+            entries.sort_unstable_by(|a, b| compare_entries(sort, a, b));
             task.check()?;
             Ok::<_, VfsError>(entries)
         })
@@ -344,7 +373,11 @@ async fn collect_once(
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
             context.check()?;
-            let values = if uri.is_archive() {
+            // Groups that depend on MIME never take this path. Sorting uses
+            // complete keys and ends with the unique entry ID.
+            let values = if batch_mime || presorted {
+                Default::default()
+            } else if uri.is_archive() {
                 if let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref()) {
                     let mode = crate::view_store::archive_encoding(&first.key, None);
                     for e in &mut entries {
@@ -370,7 +403,9 @@ async fn collect_once(
                     crate::row::group_mime(values.get(key.as_str())?, entry)
                 },
             )?;
-            if !presorted {
+            if batch_mime && !presorted {
+                entries.sort_unstable_by(|a, b| compare_entries(sort, a, b));
+            } else if !presorted {
                 entries.sort_by(|a, b| compare_entries(sort, a, b));
             }
             context.check()?;

@@ -11,10 +11,13 @@ run_window() {
     printf '{"version":1,"global":{"sortField":%d,"sortDescending":false,"mode":"details"}}' "$field" >"$base/config/hics-fm/views.json"
     python3 - "$base/home/items" "$n" <<'PY'
 from pathlib import Path
-import sys
+import os, sys
 root = Path(sys.argv[1])
 for i in reversed(range(int(sys.argv[2]))):
-    (root / f"{i:06}.txt").write_bytes(b"x" * (i % 11))
+    path = root / f"{i:06}.txt"
+    path.write_bytes(b"x" * (i % 11))
+    stamp = 1700000000 + int(sys.argv[2]) - i
+    os.utime(path, (stamp, stamp))
 PY
     (cd "$base/home"
      timeout 150 env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_RUNTIME_DIR="$base/run" \
@@ -28,4 +31,5 @@ run_window 5001 0
 run_window 5000 0
 run_window 5001 1
 run_window 10000 0
+run_window 10000 2
 if [[ ${3:-} == stress ]]; then run_window 100000 0; fi

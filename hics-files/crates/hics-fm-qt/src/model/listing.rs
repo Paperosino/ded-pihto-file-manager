@@ -161,18 +161,23 @@ impl qobject::FolderModel {
             };
             let provisional = cached.is_some();
             let result = if let Some(rows) = cached {
-                Ok((rows, false))
+                Ok((rows, false, false))
             } else {
-                let result =
-                    collection::initial(&uri, context, sort, show_hidden, Arc::clone(&mime_rows))
-                        .await;
-                if let Ok((rows, false)) = &result {
+                let result = collection::initial(
+                    &uri,
+                    context.child(),
+                    sort,
+                    show_hidden,
+                    Arc::clone(&mime_rows),
+                )
+                .await;
+                if let Ok((rows, false, _)) = &result {
                     view_cache::publish(ticket, &uri, &order, rows);
                 }
                 result
             };
             match result {
-                Ok((entries, deferred)) => {
+                Ok((entries, deferred, batch_mime)) => {
                     let total = entries.len();
                     let mut iter = entries.into_iter();
                     let mut next_delivery = None;
@@ -184,6 +189,39 @@ impl qobject::FolderModel {
                         if batch.is_empty() {
                             break;
                         }
+                        let batch = if batch_mime {
+                            match collection::describe_batch(
+                                uri.clone(),
+                                batch,
+                                context.child(),
+                                Arc::clone(&mime_rows),
+                            )
+                            .await
+                            {
+                                Ok(batch) => batch,
+                                Err(error) => {
+                                    let failure = listing_failure_kind(&error);
+                                    let message = crate::model::message(
+                                        "action_location",
+                                        &[&error.to_string()],
+                                    )
+                                    .to_string();
+                                    let _ = qt_thread.queue(move |mut model| {
+                                        crate::require_gui_thread();
+                                        if model.rust().generation == generation {
+                                            model
+                                                .as_mut()
+                                                .set_listing_failure(QString::from(failure));
+                                            model.as_mut().set_error(QString::from(&message));
+                                            model.as_mut().set_busy(false);
+                                        }
+                                    });
+                                    return;
+                                },
+                            }
+                        } else {
+                            batch
+                        };
                         let rows = match batch
                             .iter()
                             .map(|entry| {

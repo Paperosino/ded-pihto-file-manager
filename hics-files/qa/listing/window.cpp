@@ -47,7 +47,7 @@ static void probe() {
                 check(key >= 0,"missing role");
                 return m->index(i,0).data(key);
             };
-            if (stage==1 && n>=10000 && delivered>=5120 && !moved) {
+            if (stage==1 && lazy && n>=10000 && delivered>=5120 && !moved) {
                 auto list = w->findChild<QQuickItem *>("listViewport");
                 check(list && QMetaObject::invokeMethod(list,"positionViewAtIndex",Q_ARG(int,700),Q_ARG(int,0)),"scroll");
                 moved=true;
@@ -82,6 +82,8 @@ static void probe() {
                     [m,role](const QModelIndex &,int first,int last){
                     if (stage!=1) return;
                     check(first==delivered && last>=first && last-first<1024,"noncontiguous batch");
+                    for (int i=first;i<=last;++i)
+                        check(role(i,"mime").toString()==(role(i,"sizeBytes").toString()=="0" ? "application/x-zerosize":"text/plain"),"wrong MIME at delivery");
                     if (!first) {
                         fprintf(stderr,"sort=%d head=%s tail=%s\n",m->property("sortField").toInt(),
                             qPrintable(role(0,"name").toString()),qPrintable(role(200,"sizeBytes").toString()));
@@ -120,11 +122,12 @@ static void probe() {
             }
             if (m->property("refreshing").toBool() || !frame ||
                 role(n-1,"sizeBytes").toString().isEmpty()) return;
-            if(n>=10000) {
+            if(lazy && n>=10000) {
                 check(priority,"scrolled row did not precede background refresh");
                 puts("PASS viewport metadata before full refresh");
             }
             check(m->rowCount()==n,"refresh lost rows");
+            if (qEnvironmentVariableIntValue("FIELD")==2) check(!lazy,"time sort needs complete keys");
             check(role(24,"entryUri").toString()==selected && role(24,"isSelected").toBool(),"selection changed");
             for(int i=0;i<n;++i) {
                 const auto name=QUrl(role(i,"entryUri").toString()).fileName();
@@ -132,6 +135,11 @@ static void probe() {
                 const int number=name.left(6).toInt(&parsed);
                 check(parsed && number>=0 && number<n,"unexpected name");
                 check(role(i,"sizeBytes").toString()==QString::number(number%11),"wrong final size");
+                check(role(i,"mime").toString()==(number%11 ? "text/plain":"application/x-zerosize"),"wrong final MIME");
+                if(qEnvironmentVariableIntValue("FIELD")==2) {
+                    check(role(i,"modified").toLongLong()==1700000000+n-number,"wrong timestamp");
+                    check(number==n-1-i,"wrong chronological order");
+                }
                 if(lazy) check(number==i,"wrong name order");
                 else if (qEnvironmentVariableIntValue("FIELD")==1 && i)
                     check(role(i-1,"size").toLongLong()<=number%11,"wrong size order");

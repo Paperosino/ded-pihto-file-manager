@@ -91,7 +91,7 @@ def audit_script(stage,text):
     elif stage=="script:metadata-window":
         matches=re.findall(r"^PASS metadata window rows=(\d+) batches=(\d+) lazy=([01]) frame_ns=([1-9]\d*) rss_delta_kib=(-?\d+)$",text,re.M)
         require([(int(n),int(b),int(lazy)) for n,b,lazy,_,_ in matches]==
-                [(5001,5,1),(5000,5,0),(5001,5,0),(10000,10,1)],"missing metadata window cases")
+                [(5001,5,1),(5000,5,0),(5001,5,0),(10000,10,1),(10000,10,0)],"missing metadata window cases")
         exact_lines(text,["PASS viewport metadata before full refresh"])
     elif stage=="script:listing-delivery":
         require(text.splitlines().count("PASS synchronous navigation resets, spaced batches and cancelled listing")==2
