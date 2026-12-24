@@ -142,7 +142,7 @@ fn a_permission_change_moves_ctime_but_not_mtime() -> Result<(), std::io::Error>
     // remain distinguishable from the current inode change time even then.
     assert_eq!(before.mode() & 0o777, 0o640);
     assert_eq!(after.mode() & 0o777, 0o600);
-    assert!(after.ctime() >= before.ctime());
+    assert!(after.ctime() >= before.ctime(), "ctime regressed after chmod {before:?} -> {after:?}");
     assert_ne!(after.ctime(), after.mtime());
     assert_eq!(after.modified()?, fixed, "chmod must not look like an edit");
     Ok(())
