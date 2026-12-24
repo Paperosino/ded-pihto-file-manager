@@ -53,13 +53,34 @@ impl OperationEngine {
             else {
                 return Ok(Vec::new());
             };
-            let Ok(states) = probe.await else { return Ok(Vec::new()) };
+            let Ok(states) = wait(&ctx, probe).await? else { return Ok(Vec::new()) };
             if states.len() != names.len()
                 || !states.iter().all(|r| matches!(r, Err(VfsError::NotFound { .. })))
             {
                 return Ok(Vec::new());
             }
             ctx.copy_step().await?;
+            // Admission only. The local worker still measures the pinned directory
+            // again immediately before staging each file. A decline leaves the
+            // entire request available to the ordinary interactive path.
+            let space =
+                wait(&ctx, engine.0.backend.filesystem_space(&directory, ctx.child())).await?;
+            ctx.copy_step().await?;
+            let Ok(space) = space else { return Ok(Vec::new()) };
+            let need = requests.iter().fold(0u128, |sum, (_, _, _, size)| {
+                sum.saturating_add(hics_fm_core::needed_bytes(
+                    u128::from(*size),
+                    space.allocation_unit,
+                ))
+            });
+            if space.read_only
+                || space.allocation_unit == 0
+                || hics_fm_core::choose_mode(need, Some(space.available_bytes), space.total_bytes)
+                    .mode
+                    != hics_fm_core::CopyMode::Safe
+            {
+                return Ok(Vec::new());
+            }
             let count = requests.len();
             if !recent.is_empty() {
                 engine
@@ -71,23 +92,9 @@ impl OperationEngine {
             }
             let mut pending_commit = None;
             let mut results = Vec::with_capacity(requests.len());
-            for (source, target, options, size) in requests {
+            for (source, target, options, _) in requests {
                 if let Err(e) = ctx.copy_step().await {
                     results.push(Err(e.into()));
-                    break;
-                }
-                let space = engine.0.backend.filesystem_space(&directory, ctx.child()).await;
-                let Ok(space) = space else { break };
-                let need = hics_fm_core::needed_bytes(u128::from(size), space.allocation_unit);
-                if space.read_only
-                    || hics_fm_core::choose_mode(
-                        need,
-                        Some(space.available_bytes),
-                        space.total_bytes,
-                    )
-                    .mode
-                        == hics_fm_core::CopyMode::Direct
-                {
                     break;
                 }
                 let result = engine
