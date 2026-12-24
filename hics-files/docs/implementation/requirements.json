@@ -737,7 +737,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-141.json",
@@ -11289,7 +11292,13 @@
         "docs/implementation/TAB_SESSION.md",
         "qa/interaction/actions.json",
         "qa/interaction/probe.cpp",
-        "scripts/test-command-palette.sh"
+        "scripts/test-command-palette.sh",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-KBD-093.json",
@@ -11297,7 +11306,8 @@
         "gui:CRASH_REPORTS",
         "qa/listing/projection.cpp",
         "script:command-palette",
-        "script:interaction-map"
+        "script:interaction-map",
+        "script:interaction-lifecycle"
       ],
       "remaining": "Нужна полная карта достижимости всех действий через палитру."
     },
@@ -24403,7 +24413,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-965.json",
@@ -24811,7 +24824,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-989.json",
@@ -24839,7 +24855,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-990.json",
@@ -26538,7 +26557,13 @@
       "status": "partial",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
-        "scripts/test-virtual-rows.sh"
+        "scripts/test-virtual-rows.sh",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml",
+        "qa/interaction/lifecycle.cpp",
+        "qa/interaction/lifecycle.sh",
+        "docs/implementation/INTERACTION_LIFECYCLE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-080.json",
@@ -26590,7 +26615,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-083.json",
@@ -26638,7 +26666,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-086.json",
@@ -27064,7 +27095,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-122.json",
@@ -30617,7 +30651,10 @@
         "qa/interaction/lifecycle.cpp",
         "qa/interaction/lifecycle.sh",
         "qml/Hics/Files/PropertiesDialog.qml",
-        "docs/implementation/INTERACTION_LIFECYCLE.md"
+        "docs/implementation/INTERACTION_LIFECYCLE.md",
+        "crates/hics-fm-ops/src/engine/move_undo.rs",
+        "crates/hics-fm-qt/src/batch_rename.rs",
+        "qml/Hics/Files/BatchUndoBar.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-004.json",

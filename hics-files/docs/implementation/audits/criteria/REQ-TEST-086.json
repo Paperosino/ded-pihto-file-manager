@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-TEST-086",
   "spec": "| REQ-TEST-086 | При падении UI-теста MUST сохраняться: скриншот, дамп дерева AT-SPI и лог приложения. | MUST |",
-  "build": "26358e85dca4273e0f008626e40be176a9708c10",
+  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
   "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
   "criteria": [
     {
       "condition": "Диагностика при ошибке после получения таблицы",
       "expected": "Диагностика при ошибке после получения таблицы",
-      "observed": "Ранее на 9e5d50b3. Инъекция after-table в labwc сохранила window.png, atspi.json и app.log, штатный повтор прошёл.",
+      "observed": "Ранее на 26358e85. Ранее на 9e5d50b3. Инъекция after-table в labwc сохранила window.png, atspi.json и app.log, штатный повтор прошёл.",
       "route": "script:virtual-rows",
       "check": "script:virtual-rows",
       "probes": [
@@ -19,11 +19,22 @@
     {
       "condition": "Убедиться в наличии диагностических файлов при реальном отказе поиска действия",
       "expected": "Убедиться в наличии диагностических файлов при реальном отказе поиска действия",
-      "observed": "Ошибка распознавания Press дала atspi.json, app.log и window.png. Ранний замер скрытого поля дал снимок, лог и дерево QAccessible.",
+      "observed": "Ранее на 26358e85. Ошибка распознавания Press дала atspi.json, app.log и window.png. Ранний замер скрытого поля дал снимок, лог и дерево QAccessible.",
       "route": "script:virtual-rows → script:interaction-lifecycle",
       "check": "script:virtual-rows",
       "probes": [
         "script:virtual-rows",
+        "script:interaction-lifecycle"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Проверить материалы отказа при неверной локали",
+      "expected": "Проверить материалы отказа при неверной локали",
+      "observed": "В restart-keyboard-0 сохранены failure.png, accessible.txt и app.log. Дерево Qt не заменяет AT-SPI.",
+      "route": "script:interaction-lifecycle",
+      "check": "script:interaction-lifecycle",
+      "probes": [
         "script:interaction-lifecycle"
       ],
       "verdict": "PASS"
@@ -34,5 +45,5 @@
       "reason": "Не охвачены ранний запуск и прочие наборы UI."
     }
   ],
-  "criteria_change": "Проверка связанных действий в обоих направлениях интерфейса, прежние ограничения сохранены."
+  "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."
 }
