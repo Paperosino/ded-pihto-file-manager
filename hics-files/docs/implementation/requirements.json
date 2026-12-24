@@ -3267,7 +3267,10 @@
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
         "crates/hics-fm-backend-local/src/copy/admission.rs",
-        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs"
+        "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-010.json",
@@ -3275,7 +3278,9 @@
         "script:model-contracts",
         "gui:VIEWS",
         "rust:hics-fm-backend-local:cancel_at_10_50_90",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin"
       ],
       "remaining": "Нет измерения 50 мс для всех операций, включая сортировку."
     },
@@ -3305,14 +3310,19 @@
         "qa/listing/delivery.cpp",
         "qa/listing/run.sh",
         "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
-        "crates/hics-fm-ops/tests/copy.rs"
+        "crates/hics-fm-ops/tests/copy.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-012.json",
         "script:listing-delivery",
         "script:model-contracts",
         "gui:VIEWS",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+        "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit"
       ],
       "remaining": "Остались прочие мутации и отмена на всех стадиях, включая прямую запись."
     },
@@ -3371,11 +3381,17 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-vfs/src/blocking.rs",
-        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
+        "crates/hics-fm-vfs/tests/stream_deadlines.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-021.json",
-        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation"
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+        "rust:hics-fm-ops:stalled_sibling_probe_obeys_deadline",
+        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin"
       ],
       "remaining": "Остались spawn_blocking без доказанного срока или токена, включая открытие журнала."
     },
@@ -16111,12 +16127,16 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-ops/tests/journal.rs",
-        "crates/hics-fm-ops/src/engine/copy_batch_undo.rs"
+        "crates/hics-fm-ops/src/engine/copy_batch_undo.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-007.json",
         "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:copy-barriers"
       ],
       "remaining": "Отказ при повторном Begin не обеспечивает resume=true для всех операций. Перезапуск копии в тесте начинает передачу заново."
     },
@@ -17061,14 +17081,20 @@
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
         "crates/hics-fm-backend-local/src/copy/admission.rs",
-        "crates/hics-fm-cli/src/commands.rs"
+        "crates/hics-fm-cli/src/commands.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
         "script:slow-copy",
         "gui:COPY",
         "rust:hics-fm-backend-local:private_window_stops_at_conflict_and_keeps_prefix",
-        "rust:hics-fm-cli:cli_batch_copy_preserves_conflict_and_reports_distinct_commits"
+        "rust:hics-fm-cli:cli_batch_copy_preserves_conflict_and_reports_distinct_commits",
+        "rust:hics-fm-ops:window_rounds_each_file_before_admission",
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:grouped-copy"
       ],
       "remaining": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования."
     },
@@ -17082,13 +17108,18 @@
         "crates/hics-fm-qt/src/copy_job.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
         "scripts/acceptance.py",
-        "scripts/test-oracles.py"
+        "scripts/test-oracles.py",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
         "script:progress",
         "script:desktop-progress",
-        "gui:COPY"
+        "gui:COPY",
+        "script:copy-perf",
+        "script:grouped-copy"
       ],
       "remaining": "Фоновая навигация. Число сигналов и максимальный интервал в мс [('214', '150'), ('212', '139')]. Нужна стабильная доставка до 117 мс."
     },
@@ -17891,12 +17922,17 @@
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
         "crates/hics-fm-backend-local/src/copy/admission.rs",
-        "crates/hics-fm-backend-local/src/copy.rs"
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-017.json",
         "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:copy-barriers",
+        "script:copy-perf"
       ],
       "remaining": "Не установлено отсутствие барьеров в остальных горячих путях, включая журнал."
     },
@@ -17917,7 +17953,10 @@
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
@@ -17926,7 +17965,9 @@
         "script:view-perf",
         "script:view-memory",
         "qa/listing/projection.cpp",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:copy-perf"
       ],
       "remaining": "Не проверено покрытие сравнениями остальных оптимизаций."
     },
@@ -17964,15 +18005,19 @@
         "docs/implementation/JOURNAL.md",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
         "scripts/copy_perf.py",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-172.json",
         "script:long-pause",
         "gui:COPY",
-        "script:copy-perf"
+        "script:copy-perf",
+        "script:grouped-copy"
       ],
-      "remaining": "При бюджете 250 мс получено [118697, 155245, 117829] мс. Нет приёмки Release на референсном стенде."
+      "remaining": "После изменения F5 129791 мс при бюджете 250 мс, debug offscreen. Требуется Release на эталоне."
     },
     {
       "id": "REQ-PERF-173",
@@ -18110,12 +18155,17 @@
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "docs/implementation/WINDOW_ADMISSION.md",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-ops/tests/window_capacity.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-201.json",
         "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:grouped-copy"
       ],
       "remaining": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс."
     },

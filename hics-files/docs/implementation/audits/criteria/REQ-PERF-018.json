@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-018",
   "spec": "| REQ-PERF-018 | Все оптимизации MUST иметь тест, доказывающий эффект (сравнение с baseline). | SHOULD |",
-  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Сравнить до и после в четырёх парах с чередованием.",
       "expected": "Сравнить до и после в четырёх парах с чередованием.",
-      "observed": "Ранее на 4fef41d0. Экономия в КиБ [6164, 14316, -6392, 10456], медиана 8310.0.",
+      "observed": "Ранее на 47034285. Ранее на 4fef41d0. Экономия в КиБ [6164, 14316, -6392, 10456], медиана 8310.0.",
       "route": "script:view-memory → script:view-perf",
       "check": "script:view-memory",
       "probes": [
@@ -20,7 +20,7 @@
     {
       "condition": "Сравнение с предыдущей версией",
       "expected": "Баланс порядка и отдельная база пустого окна",
-      "observed": "Ранее на 4fef41d0. Ранее на dccf08a3. Медианная экономия 28480 КиБ, знаковая разность и неполные выборки проверены отдельно.",
+      "observed": "Ранее на 47034285. Ранее на 4fef41d0. Ранее на dccf08a3. Медианная экономия 28480 КиБ, знаковая разность и неполные выборки проверены отдельно.",
       "verdict": "PASS",
       "route": "Листинг → проекция строк → сравнение выборок",
       "check": "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities + script:view-perf",
@@ -32,7 +32,7 @@
     {
       "condition": "Сравнение памяти проверяет фактическую последовательность запусков в паре.",
       "expected": "Сравнение памяти проверяет фактическую последовательность запусков в паре.",
-      "observed": "Ранее на 4fef41d0. Ранее на 20a3c067. Три теста. Отказ при нарушении чередования, неверном RSS или неполной выборке. Знаковая регрессия не теряется.",
+      "observed": "Ранее на 47034285. Ранее на 4fef41d0. Ранее на 20a3c067. Три теста. Отказ при нарушении чередования, неверном RSS или неполной выборке. Знаковая регрессия не теряется.",
       "route": "script:view-memory",
       "check": "script:view-memory",
       "probes": [
@@ -43,11 +43,23 @@
     {
       "condition": "Сопоставить последовательные варианты с одной фикстурой",
       "expected": "Сопоставить последовательные варианты с одной фикстурой",
-      "observed": "Одинаковый seed, по три замера, медианы VFS 519,07 / 389,71 / 319,37 мс.",
+      "observed": "Ранее на 47034285. Одинаковый seed, по три замера, медианы VFS 519,07 / 389,71 / 319,37 мс.",
       "route": "script:operation-inventory",
       "check": "script:operation-inventory",
       "probes": [
         "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Сравнить количество запросов при общем каталоге",
+      "expected": "Сравнить количество запросов при общем каталоге",
+      "observed": "На старом коде 3 запроса, на новом 1, на диске три результата. Время одного профиля не доказывает ускорение.",
+      "route": "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts → script:copy-perf",
+      "check": "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+      "probes": [
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:copy-perf"
       ],
       "verdict": "PASS"
     },

@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-OPS-007",
   "spec": "| REQ-OPS-007 | Все операции MUST быть идемпотентны при повторном запуске с тем же `op_id` и `resume=true`. | MUST |",
-  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Повтор идентификатора не меняет байты журнала",
       "expected": "Повтор идентификатора не меняет байты журнала",
-      "observed": "После открытия проверены committed, pending и aborted, повтор Begin отвергнут. Повтор Undo не удаляет источник.",
+      "observed": "Ранее на 3719dc94. После открытия проверены committed, pending и aborted, повтор Begin отвергнут. Повтор Undo не удаляет источник.",
       "route": "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations → script:operation-inventory",
       "check": "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations",
       "probes": [
@@ -18,9 +18,21 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Дважды открыть журнал после прерывания процесса без повторной публикации",
+      "expected": "Дважды открыть журнал после прерывания процесса без повторной публикации",
+      "observed": "После синхронизаций 1/2/65/408 на диске 0/1/64/401 файлов. При EIO опубликовано 64, подтверждено 63.",
+      "route": "script:copy-barriers",
+      "check": "script:copy-barriers",
+      "probes": [
+        "script:copy-barriers"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции MUST быть идемпотентны при повторном запуске с тем же `op_id` и `resume=true`.",
       "verdict": "NOT RUN",
       "reason": "Отказ при повторном Begin не обеспечивает resume=true для всех операций. Перезапуск копии в тесте начинает передачу заново."
     }
-  ]
+  ],
+  "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
 }

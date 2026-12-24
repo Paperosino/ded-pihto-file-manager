@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ASY-012",
   "spec": "| REQ-ASY-012 | После отмены MUST выполняться очистка: удаление temp-файлов, закрытие fd, запись `op.abort` в журнал. | MUST |",
-  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Прервать публикацию старого листинга на границе очередного пакета.",
       "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
       "expected": "Прервать публикацию старого листинга на границе очередного пакета.",
-      "observed": "Ранее на 0fb70788. После первой пачки переключение на каталог с единственным файлом. Прежние строки отсутствуют, новая выдача завершена.",
+      "observed": "Ранее на 3719dc94. Ранее на 0fb70788. После первой пачки переключение на каталог с единственным файлом. Прежние строки отсутствуют, новая выдача завершена.",
       "check": "script:listing-delivery",
       "probes": [
         "script:listing-delivery",
@@ -21,11 +21,23 @@
     {
       "condition": "Отмена локальной копии",
       "expected": "Отмена локальной копии",
-      "observed": "10, 50, 90 процентов. Дескрипторы по /proc/self/fd и лишние записи отсутствуют. Отдельно после остановки на паузе прочитана пара Begin и Abort одного op_id.",
+      "observed": "Ранее на 3719dc94. 10, 50, 90 процентов. Дескрипторы по /proc/self/fd и лишние записи отсутствуют. Отдельно после остановки на паузе прочитана пара Begin и Abort одного op_id.",
       "route": "script:operation-inventory",
       "check": "script:operation-inventory",
       "probes": [
         "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Отмена до начала не оставляет публикаций и записей журнала",
+      "expected": "Отмена до начала не оставляет публикаций и записей журнала",
+      "observed": "После закрытия движка повторно открытый журнал и каталог назначения пусты. После публикации отмена не теряет Commit.",
+      "route": "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin → rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
+      "check": "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+      "probes": [
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+        "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit"
       ],
       "verdict": "PASS"
     },
@@ -35,5 +47,5 @@
       "reason": "Остались прочие мутации и отмена на всех стадиях, включая прямую запись."
     }
   ],
-  "criteria_change": "Проверка операций и повторная проверка исходных наблюдений, прежние ограничения сохранены."
+  "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
 }

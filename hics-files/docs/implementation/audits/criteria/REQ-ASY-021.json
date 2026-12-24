@@ -2,17 +2,30 @@
   "version": 1,
   "id": "REQ-ASY-021",
   "spec": "| REQ-ASY-021 | Все `spawn_blocking`-задачи MUST иметь таймаут или токен отмены. | MUST |",
-  "build": "798e39fd98db2df9afe06d929822432d69641652",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Отменённая ожидающая задача VFS не изменяет данные",
       "route": "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
       "expected": "Отменённая ожидающая задача VFS не изменяет данные",
-      "observed": "Удержание очереди и отмена родителя проверены до начала работы.",
+      "observed": "Ранее на 798e39fd. Удержание очереди и отмена родителя проверены до начала работы.",
       "check": "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
       "probes": [
         "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ограничить ожидание обоих запросов контекстом",
+      "expected": "Ограничить ожидание обоих запросов контекстом",
+      "observed": "Подтверждены отмена до запроса места и дедлайн 100 мс на зависшем чтении имён. Остановка системного вызова не заявлена.",
+      "route": "rust:hics-fm-ops:stalled_sibling_probe_obeys_deadline → rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity → rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+      "check": "rust:hics-fm-ops:stalled_sibling_probe_obeys_deadline",
+      "probes": [
+        "rust:hics-fm-ops:stalled_sibling_probe_obeys_deadline",
+        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin"
       ],
       "verdict": "PASS"
     },
@@ -21,5 +34,6 @@
       "verdict": "NOT RUN",
       "reason": "Остались spawn_blocking без доказанного срока или токена, включая открытие журнала."
     }
-  ]
+  ],
+  "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
 }

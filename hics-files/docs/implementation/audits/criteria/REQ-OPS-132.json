@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-OPS-132",
   "spec": "| REQ-OPS-132 | Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой | MUST | F-01 п. 4, G-02 | 5000×4 КиБ ≤120 мс; при подмене бэкенда на «медленный» — корректный per-file прогресс |",
-  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Медленная ФС",
       "expected": "При превышении 5 мс отключить переиспользование дескриптора, сохранить прогресс и отмену",
-      "observed": "Ранее на d0a2d0dd. Задержка fstatfs для папки назначения 12 мс. Промежуточный прогресс монотонен. Отмена подтверждена для 401 цели.",
+      "observed": "Ранее на 47034285. Ранее на d0a2d0dd. Задержка fstatfs для папки назначения 12 мс. Промежуточный прогресс монотонен. Отмена подтверждена для 401 цели.",
       "verdict": "PASS",
       "probes": [
         "script:slow-copy",
@@ -20,7 +20,7 @@
     {
       "condition": "Конфликт не перезаписывает файл и не повторяет успешный префикс",
       "expected": "Конфликт не перезаписывает файл и не повторяет успешный префикс",
-      "observed": "Отказ на втором имени. CLI сохранил оба независимых результата и байты занятого файла. Подмена родителя остановила окно.",
+      "observed": "Ранее на 47034285. Отказ на втором имени. CLI сохранил оба независимых результата и байты занятого файла. Подмена родителя остановила окно.",
       "route": "rust:hics-fm-backend-local:private_window_stops_at_conflict_and_keeps_prefix → rust:hics-fm-cli:cli_batch_copy_preserves_conflict_and_reports_distinct_commits",
       "check": "rust:hics-fm-backend-local:private_window_stops_at_conflict_and_keeps_prefix",
       "probes": [
@@ -30,15 +30,29 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Отклонить всю группу до Begin при нехватке одного байта после округления",
+      "expected": "Отклонить всю группу до Begin при нехватке одного байта после округления",
+      "observed": "Три файла по байту, фрагмент 4096. При 12287 сверх резерва без мутаций. При 12288 три Commit. Для 401 файлов один Undo сохранил оригиналы.",
+      "route": "rust:hics-fm-ops:window_rounds_each_file_before_admission → rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts → script:grouped-copy",
+      "check": "rust:hics-fm-ops:window_rounds_each_file_before_admission",
+      "probes": [
+        "rust:hics-fm-ops:window_rounds_each_file_before_admission",
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:grouped-copy"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Local→local copy идёт batch-путём; при любой аномалии (сеть, FAT/NTFS, конфликт с диалогом, зависшее монтирование) — падение на per-file путь с той же семантикой",
       "verdict": "FAIL",
       "reason": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования.",
       "observed": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования.",
-      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-      "check": "Фактические замеры",
+      "route": "docs/implementation/WINDOW_ADMISSION.md",
+      "check": "Замеры",
       "probes": [
-        "rust:hics-fm-backend-local:private_window_stops_at_conflict_and_keeps_prefix",
-        "rust:hics-fm-cli:cli_batch_copy_preserves_conflict_and_reports_distinct_commits"
+        "rust:hics-fm-ops:window_rounds_each_file_before_admission",
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:grouped-copy"
       ]
     }
   ],

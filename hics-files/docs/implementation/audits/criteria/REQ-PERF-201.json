@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-201",
   "spec": "| REQ-PERF-201 | Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE` | MUST | B1, B3 | бенч ≤120 мс (F-09) |",
-  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Передать несколько запросов private_data одному исполнителю с остановкой на ошибке",
       "expected": "Передать несколько запросов private_data одному исполнителю с остановкой на ошибке",
-      "observed": "Проверены префикс, граница в 65 запросов и отказ от разных каталогов.",
+      "observed": "Ранее на 47034285. Проверены префикс, граница в 65 запросов и отказ от разных каталогов.",
       "route": "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel → script:operation-inventory",
       "check": "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
       "probes": [
@@ -18,16 +18,29 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Сохранить групповую передачу при едином запросе места на группу",
+      "expected": "Сохранить групповую передачу при едином запросе места на группу",
+      "observed": "79 окон на 5000 файлов. Каждый результат фиксируется отдельно.",
+      "route": "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts → script:grouped-copy",
+      "check": "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+      "probes": [
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:grouped-copy"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Копирование 5000 × 4 КиБ local→local идёт batch-путём: один вызов на пачку, внутри `copy_file_range`/`FICLONE`",
       "verdict": "FAIL",
       "reason": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс.",
       "observed": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс.",
-      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-      "check": "Фактические замеры",
+      "route": "docs/implementation/WINDOW_ADMISSION.md",
+      "check": "Замеры",
       "probes": [
-        "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
-        "script:operation-inventory"
+        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
+        "script:grouped-copy"
       ]
     }
-  ]
+  ],
+  "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
 }

@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-017",
   "spec": "| REQ-PERF-017 | `fsync` MUST быть вынесен из горячего пути (режим `normal`). | MUST |",
-  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Сравнить контрольную точку синхронизации данных normal и strict",
       "expected": "Сравнить контрольную точку синхронизации данных normal и strict",
-      "observed": "При автоматическом измерении места наблюдалось 0 и 1 синхронизаций данных соответственно.",
+      "observed": "Ранее на 47034285. При автоматическом измерении места наблюдалось 0 и 1 синхронизаций данных соответственно.",
       "route": "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode → script:operation-inventory",
       "check": "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
       "probes": [
@@ -18,9 +18,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Отдельно измерить барьеры журнала в строгом F5",
+      "expected": "Отдельно измерить барьеры журнала в строгом F5",
+      "observed": "Число вызовов журнала 5080. Режим strict оставлен. Это не профиль normal.",
+      "route": "script:copy-barriers → script:copy-perf",
+      "check": "script:copy-barriers",
+      "probes": [
+        "script:copy-barriers",
+        "script:copy-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "`fsync` MUST быть вынесен из горячего пути (режим `normal`).",
       "verdict": "NOT RUN",
       "reason": "Не установлено отсутствие барьеров в остальных горячих путях, включая журнал."
     }
-  ]
+  ],
+  "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
 }

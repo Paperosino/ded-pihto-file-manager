@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ASY-010",
   "spec": "| REQ-ASY-010 | Каждая долгая операция MUST проверять токен не реже, чем раз в 50 мс, либо на каждой границе шага, что наступит раньше. | MUST |",
-  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Прервать публикацию старого листинга на границе очередного пакета.",
       "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
       "expected": "Прервать публикацию старого листинга на границе очередного пакета.",
-      "observed": "Ранее на 0fb70788. После первой пачки переключение на каталог с единственным файлом. Прежние строки отсутствуют, новая выдача завершена.",
+      "observed": "Ранее на 47034285. Ранее на 0fb70788. После первой пачки переключение на каталог с единственным файлом. Прежние строки отсутствуют, новая выдача завершена.",
       "check": "script:listing-delivery",
       "probes": [
         "script:listing-delivery",
@@ -21,12 +21,24 @@
     {
       "condition": "Отмена измеряемой копии на 10, 50 и 90 процентах",
       "expected": "Отмена измеряемой копии на 10, 50 и 90 процентах",
-      "observed": "Проверены границы буферной передачи после измерения места на дескрипторе и отмена до старта окна.",
+      "observed": "Ранее на 47034285. Проверены границы буферной передачи после измерения места на дескрипторе и отмена до старта окна.",
       "route": "rust:hics-fm-backend-local:cancel_at_10_50_90 → script:operation-inventory",
       "check": "rust:hics-fm-backend-local:cancel_at_10_50_90",
       "probes": [
         "rust:hics-fm-backend-local:cancel_at_10_50_90",
         "script:operation-inventory"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Прервать ожидание до первого изменения каталога при отмене",
+      "expected": "Прервать ожидание до первого изменения каталога при отмене",
+      "observed": "Зависшие наблюдение имён и запрос места прерваны по токену. Старый запрос места превысил контрольный таймаут.",
+      "route": "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity → rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
+      "check": "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
+      "probes": [
+        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
+        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin"
       ],
       "verdict": "PASS"
     },

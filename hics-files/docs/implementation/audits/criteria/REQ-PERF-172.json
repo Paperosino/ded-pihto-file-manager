@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-172",
   "spec": "| REQ-PERF-172 | 5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс | MUST | F-09 | e2e-бенч с включённым прогрессом |",
-  "build": "4703428568227bdf9f4cdb4fa1f91e03e2a19fb7",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в BATCH_COPY_MEASUREMENTS.md.",
+  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
   "criteria": [
     {
       "condition": "Работа интерфейса при передаче",
       "expected": "Наблюдать частичный прогресс и продолжить копирование",
-      "observed": "Ранее на d0a2d0dd. Длинная операция прошла паузу и возобновление с проверкой целей.",
+      "observed": "Ранее на 47034285. Ранее на d0a2d0dd. Длинная операция прошла паузу и возобновление с проверкой целей.",
       "verdict": "PASS",
       "probes": [
         "script:long-pause",
@@ -20,7 +20,7 @@
     {
       "condition": "Сверить 79 окон и 5000 файлов после F5 с прогрессом",
       "expected": "Сверить 79 окон и 5000 файлов после F5 с прогрессом",
-      "observed": "Debug offscreen, три запуска, проверены содержимое и счётчики прогресса.",
+      "observed": "Ранее на 47034285. Debug offscreen, три запуска, проверены содержимое и счётчики прогресса.",
       "route": "script:copy-perf",
       "check": "script:copy-perf",
       "probes": [
@@ -29,14 +29,27 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Выполнить F5 на 79 окнах со сверкой байтов",
+      "expected": "Выполнить F5 на 79 окнах со сверкой байтов",
+      "observed": "До 127303 мс, после 129791 мс, оба прогона завершены.",
+      "route": "script:copy-perf → script:grouped-copy",
+      "check": "script:copy-perf",
+      "probes": [
+        "script:copy-perf",
+        "script:grouped-copy"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "5000 × 4 КиБ через UI-пайплайн с прогрессом: ≤250 мс",
       "verdict": "FAIL",
-      "reason": "При бюджете 250 мс получено [118697, 155245, 117829] мс. Нет приёмки Release на референсном стенде.",
-      "observed": "При бюджете 250 мс получено [118697, 155245, 117829] мс. Нет приёмки Release на референсном стенде.",
-      "route": "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-      "check": "Фактические замеры",
+      "reason": "После изменения F5 129791 мс при бюджете 250 мс, debug offscreen. Требуется Release на эталоне.",
+      "observed": "После изменения F5 129791 мс при бюджете 250 мс, debug offscreen. Требуется Release на эталоне.",
+      "route": "docs/implementation/WINDOW_ADMISSION.md",
+      "check": "Замеры",
       "probes": [
-        "script:copy-perf"
+        "script:copy-perf",
+        "script:grouped-copy"
       ]
     }
   ],
