@@ -1159,7 +1159,7 @@ Dialog {
             Label {
                 id: actionStatus
                 objectName: "extensionStatus"
-                activeFocusOnTab: metadata.extensionBusy
+                activeFocusOnTab: metadata.extensionBusy || activeFocus
                 Accessible.role: Accessible.StaticText
                 Accessible.name: text
                 padding: Theme.spaceS
@@ -1168,10 +1168,6 @@ Dialog {
                     radius: Theme.radiusSmall
                     border.width: actionStatus.activeFocus ? Theme.focusStrokeWidth : 0
                     border.color: Theme.focusRingColor
-                }
-                onActiveFocusOnTabChanged: {
-                    if (!activeFocusOnTab && activeFocus && extensions.opened)
-                        extensionsClose.forceActiveFocus()
                 }
                 Layout.fillWidth: true
                 Layout.maximumHeight: extensions.availableHeight / 4
