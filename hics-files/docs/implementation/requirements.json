@@ -17848,16 +17848,22 @@
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "qa/listing/delivery.cpp",
         "qa/listing/run.sh",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
         "script:listing-delivery",
         "script:model-contracts",
         "gui:VIEWS",
-        "qa/listing/projection.cpp"
+        "qa/listing/projection.cpp",
+        "script:view-perf",
+        "script:virtual-rows"
       ],
-      "remaining": "В Qt по-прежнему stat_all. Необходимо ленивое заполнение с сохранением идентичности."
+      "remaining": "Qt запрашивает stat_all. Отложенный старт не заменяет ленивую загрузку для каталогов больше 5000."
     },
     {
       "id": "REQ-PERF-013",
@@ -17956,7 +17962,12 @@
         "crates/hics-fm-backend-local/src/copy/admission.rs",
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
-        "crates/hics-fm-ops/tests/window_capacity.rs"
+        "crates/hics-fm-ops/tests/window_capacity.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
@@ -17967,9 +17978,10 @@
         "qa/listing/projection.cpp",
         "script:operation-inventory",
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
-        "script:copy-perf"
+        "script:copy-perf",
+        "script:virtual-rows"
       ],
-      "remaining": "Не проверено покрытие сравнениями остальных оптимизаций."
+      "remaining": "Нет покрытия сравнением с базой всех оптимизаций проекта."
     },
     {
       "id": "REQ-PERF-171",
@@ -18034,7 +18046,12 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/view_perf_oracle.py",
         "scripts/test-oracles.py",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
@@ -18043,7 +18060,7 @@
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. navigation_ms=75.57 (порог 100)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. navigation_ms=136.23 (порог 100)"
     },
     {
       "id": "REQ-PERF-174",
@@ -18060,7 +18077,12 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/view_perf_oracle.py",
         "scripts/test-oracles.py",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-174.json",
@@ -18069,7 +18091,7 @@
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. rss_delta_kib=161244.00 (порог 61440)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. rss_delta_kib=156672.00 (порог 61440)"
     },
     {
       "id": "REQ-PERF-175",
@@ -18086,7 +18108,12 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/view_perf_oracle.py",
         "scripts/test-oracles.py",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-175.json",
@@ -18095,7 +18122,7 @@
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. scroll_p99_ms=13.56 (порог 16.7)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. scroll_p99_ms=14.25 (порог 16.7)"
     },
     {
       "id": "REQ-PERF-176",
@@ -18111,7 +18138,12 @@
         "docs/implementation/VIEW_BUDGETS.md",
         "scripts/view_perf_oracle.py",
         "scripts/test-oracles.py",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-176.json",
@@ -18119,7 +18151,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. startup_ms=2507.40 (порог 400), interactive_ms=2531.71 (порог 400)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2447.90 (порог 400), interactive_ms=2519.86 (порог 400)"
     },
     {
       "id": "REQ-PERF-177",
@@ -18135,7 +18167,12 @@
         "docs/implementation/VIEW_BUDGETS.md",
         "scripts/view_perf_oracle.py",
         "scripts/test-oracles.py",
-        "crates/hics-fm-qt/cpp/folder_model_shim.h"
+        "crates/hics-fm-qt/cpp/folder_model_shim.h",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-177.json",
@@ -18143,7 +18180,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. empty_tab_ms=23.86 (порог 120), large_tab_ms=235.12 (порог 120)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=23.06 (порог 120), large_tab_ms=307.79 (порог 120)"
     },
     {
       "id": "REQ-PERF-201",
@@ -30074,7 +30111,12 @@
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
         "docs/implementation/VIEW_BUDGETS.md",
-        "crates/hics-fm-qt/src/model/collection.rs"
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-105.json",
@@ -30082,7 +30124,7 @@
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Проверить бюджет 16,7 мс при настоящей прокрутке."
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. scroll_p99_ms=14.25 (порог 16.7)"
     },
     {
       "id": "REQ-UX-001",
@@ -30095,14 +30137,19 @@
         "crates/hics-fm-qt/src/row.rs",
         "qa/view-perf/probe.cpp",
         "scripts/view-perf.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-001.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить интерактивность в пределах 400 мс."
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2519.86 (порог 400)"
     },
     {
       "id": "REQ-UX-002",
@@ -30114,13 +30161,19 @@
         "crates/hics-fm-app/src/main.rs",
         "qml/Hics/Files/HicsFileManager.qml",
         "crates/hics-fm-qt/src/model/listing.rs",
-        "qa/listing/first.py"
+        "qa/listing/first.py",
+        "crates/hics-fm-qt/src/host_runtime.rs",
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "scripts/test-virtual-rows.sh"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-002.json",
-        "script:listing-delivery"
+        "script:listing-delivery",
+        "script:virtual-rows",
+        "script:places-xdg",
+        "rust:hics-fm-qt:host_controls_dispatch_and_rebinding"
       ],
-      "remaining": "Наблюдение за важными местами стартует до кадра. Требуется полная трасса обращений к ФС и сети."
+      "remaining": "Нет полной классификации всех системных и сетевых обращений до первого кадра. Трасса проверяет подмножество."
     },
     {
       "id": "REQ-UX-003",

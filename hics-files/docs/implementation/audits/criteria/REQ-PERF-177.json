@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-177",
   "spec": "| REQ-PERF-177 | Открытие нового окна или вкладки: ≤120 мс | MUST | F-09 | замер на пустом каталоге и на 10 000 записей |",
-  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
-  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
+  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
       "expected": "Измерить модель с разделяемыми описаниями в Qt Release.",
-      "observed": "empty_tab_ms=23.86 (порог 120), large_tab_ms=235.12 (порог 120)",
+      "observed": "Ранее на 4fef41d0. empty_tab_ms=23.86 (порог 120), large_tab_ms=235.12 (порог 120)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -19,7 +19,7 @@
     {
       "condition": "Открытие вкладки по Ctrl+T",
       "expected": "Новая активная вкладка в обоих каталогах",
-      "observed": "Ранее на a9f88377. Ранее (a94ff9d5) — Пустой 21.83 мс, 10000 строк 103.90 мс",
+      "observed": "Ранее на 4fef41d0. Ранее на a9f88377. Ранее (a94ff9d5) — Пустой 21.83 мс, 10000 строк 103.90 мс",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -30,7 +30,7 @@
     {
       "condition": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
       "expected": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
-      "observed": "Ранее на 20a3c067. Release, короткая серия программного Qt. empty_tab_ms=26.84 (порог 120), large_tab_ms=251.04 (порог 120). Изменение сводки и лимита отвергается.",
+      "observed": "Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. empty_tab_ms=26.84 (порог 120), large_tab_ms=251.04 (порог 120). Изменение сводки и лимита отвергается.",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -39,10 +39,32 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Запустить Qt и проверить исходные измерения empty_tab_ms large_tab_ms",
+      "expected": "Запустить Qt и проверить исходные измерения empty_tab_ms large_tab_ms",
+      "observed": "Debug offscreen. empty_tab_ms=23.06 (порог 120), large_tab_ms=307.79 (порог 120)",
+      "route": "script:view-perf",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Соблюсти порог и в диагностическом профиле",
+      "verdict": "FAIL",
+      "reason": "Превышение в отладочной сборке",
+      "observed": "empty_tab_ms=23.06 (порог 120), large_tab_ms=307.79 (порог 120)",
+      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ]
+    },
+    {
       "condition": "Открытие нового окна или вкладки: ≤120 мс",
       "verdict": "NOT RUN",
-      "reason": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. empty_tab_ms=26.84 (порог 120), large_tab_ms=251.04 (порог 120)"
+      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=23.06 (порог 120), large_tab_ms=307.79 (порог 120)"
     }
   ],
-  "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."
+  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
 }

@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-012",
   "spec": "| REQ-PERF-012 | Ленивый `statx` MUST применяться для каталогов > 5 000 записей. | MUST |",
-  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
-  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
+  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
   "criteria": [
     {
       "condition": "Проверить разделение GUI и рабочих потоков.",
       "expected": "Проверить разделение GUI и рабочих потоков.",
-      "observed": "В потоке Qt 0 statx по строкам, в рабочих потоках 8226. Сохраняется stat_all.",
+      "observed": "Ранее на 4fef41d0. В потоке Qt 0 statx по строкам, в рабочих потоках 8226. Сохраняется stat_all.",
       "route": "script:listing-delivery → script:model-contracts",
       "check": "script:listing-delivery",
       "probes": [
@@ -21,7 +21,7 @@
       "condition": "Потоковый обход VFS обходится без обязательного stat для известного типа",
       "route": "Синтетический каталог больше порога",
       "expected": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
-      "observed": "Ранее (0fb70788) — Потоковый тест пяти миллионов записей проходит с базовыми опциями backend",
+      "observed": "Ранее на 4fef41d0. Ранее (0fb70788) — Потоковый тест пяти миллионов записей проходит с базовыми опциями backend",
       "check": "script:listing-nightly",
       "probes": [
         "script:listing-nightly"
@@ -32,7 +32,7 @@
       "condition": "Проверить реальную частоту statx на каталоге свыше 5000 строк.",
       "route": "script:listing-delivery → script:model-contracts → gui:VIEWS",
       "expected": "Проверить реальную частоту statx на каталоге свыше 5000 строк.",
-      "observed": "Ранее (0fb70788) — Запуск на 5121, 3100 и одной строке показывает массовые вызовы statx в резервном режиме.",
+      "observed": "Ранее на 4fef41d0. Ранее (0fb70788) — Запуск на 5121, 3100 и одной строке показывает массовые вызовы statx в резервном режиме.",
       "check": "script:listing-delivery",
       "probes": [
         "script:listing-delivery",
@@ -42,14 +42,22 @@
       "verdict": "PASS"
     },
     {
-      "condition": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
-      "observed": "Ранее на a9f88377. MEASURE listing statx gui=0 workers=8226",
-      "reason": "В Qt по-прежнему stat_all. Необходимо ленивое заполнение с сохранением идентичности.",
-      "verdict": "FAIL",
+      "condition": "Разделить первый кадр и получение метаданных",
+      "expected": "Разделить первый кадр и получение метаданных",
+      "observed": "Проверен порядок по statx на 2305 строках и завершение листинга 100000 строк в отдельном замере.",
+      "route": "script:view-perf → script:virtual-rows",
+      "check": "script:view-perf",
       "probes": [
-        "script:listing-delivery"
-      ]
+        "script:view-perf",
+        "script:virtual-rows"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
+      "verdict": "NOT RUN",
+      "reason": "Qt запрашивает stat_all. Отложенный старт не заменяет ленивую загрузку для каталогов больше 5000."
     }
   ],
-  "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."
+  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
 }

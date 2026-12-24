@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-175",
   "spec": "| REQ-PERF-175 | Скролл 100 000 записей: p99 кадра ≤16.7 мс | MUST | F-09 | трассировка кадров |",
-  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
-  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
+  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
       "expected": "Измерить модель с разделяемыми описаниями в Qt Release.",
-      "observed": "scroll_p99_ms=13.56 (порог 16.7)",
+      "observed": "Ранее на 4fef41d0. scroll_p99_ms=13.56 (порог 16.7)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -19,7 +19,7 @@
     {
       "condition": "Кадры при движении по списку из 100000 файлов",
       "expected": "Собрать распределение интервалов между кадрами",
-      "observed": "Ранее на a9f88377. Ранее (dccf08a3) — p99 14.84 мс за 80192 интервалов",
+      "observed": "Ранее на 4fef41d0. Ранее на a9f88377. Ранее (dccf08a3) — p99 14.84 мс за 80192 интервалов",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -30,7 +30,18 @@
     {
       "condition": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
       "expected": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
-      "observed": "Ранее на 20a3c067. Release, короткая серия программного Qt. scroll_p99_ms=16.47 (порог 16.7). Изменение сводки и лимита отвергается.",
+      "observed": "Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. scroll_p99_ms=16.47 (порог 16.7). Изменение сводки и лимита отвергается.",
+      "route": "script:view-perf",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
+      "expected": "Запустить Qt и проверить исходные измерения scroll_p99_ms",
+      "observed": "Debug offscreen. scroll_p99_ms=14.25 (порог 16.7)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -41,8 +52,8 @@
     {
       "condition": "Скролл 100 000 записей: p99 кадра ≤16.7 мс",
       "verdict": "NOT RUN",
-      "reason": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. scroll_p99_ms=16.47 (порог 16.7)"
+      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. scroll_p99_ms=14.25 (порог 16.7)"
     }
   ],
-  "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."
+  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
 }

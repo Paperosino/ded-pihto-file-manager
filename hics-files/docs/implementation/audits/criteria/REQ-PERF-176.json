@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-PERF-176",
   "spec": "| REQ-PERF-176 | Старт приложения до интерактивности: ≤400 мс | MUST | F-09 | замер от `execve` до первого кадра |",
-  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
-  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
+  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
       "expected": "Измерить модель с разделяемыми описаниями в Qt Release.",
-      "observed": "startup_ms=2507.40 (порог 400), interactive_ms=2531.71 (порог 400)",
+      "observed": "Ранее на 4fef41d0. startup_ms=2507.40 (порог 400), interactive_ms=2531.71 (порог 400)",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -19,7 +19,7 @@
     {
       "condition": "Тёплый запуск до первого кадра",
       "expected": "30 измерений до frameSwapped",
-      "observed": "Ранее на a9f88377. Ранее (a94ff9d5) — Медиана 608.25 мс",
+      "observed": "Ранее на 4fef41d0. Ранее на a9f88377. Ранее (a94ff9d5) — Медиана 608.25 мс",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -30,7 +30,7 @@
     {
       "condition": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
       "expected": "Пересчитать показатель и проверить фиксацию превышения по исходным замерам.",
-      "observed": "Ранее на 20a3c067. Release, короткая серия программного Qt. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400). Изменение сводки и лимита отвергается.",
+      "observed": "Ранее на 4fef41d0. Ранее на 20a3c067. Release, короткая серия программного Qt. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400). Изменение сводки и лимита отвергается.",
       "route": "script:view-perf",
       "check": "script:view-perf",
       "probes": [
@@ -39,10 +39,32 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Запустить Qt и проверить исходные измерения startup_ms interactive_ms",
+      "expected": "Запустить Qt и проверить исходные измерения startup_ms interactive_ms",
+      "observed": "Debug offscreen. startup_ms=2447.90 (порог 400), interactive_ms=2519.86 (порог 400)",
+      "route": "script:view-perf",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Соблюсти порог и в диагностическом профиле",
+      "verdict": "FAIL",
+      "reason": "Превышение в отладочной сборке",
+      "observed": "startup_ms=2447.90 (порог 400), interactive_ms=2519.86 (порог 400)",
+      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ]
+    },
+    {
       "condition": "Старт приложения до интерактивности: ≤400 мс",
       "verdict": "NOT RUN",
-      "reason": "Нужен Release на эталоне §3 под Wayland на обеих ФС. Информационный прогон Qt offscreen. startup_ms=2672.13 (порог 400), interactive_ms=2698.47 (порог 400)"
+      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2447.90 (порог 400), interactive_ms=2519.86 (порог 400)"
     }
   ],
-  "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."
+  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
 }

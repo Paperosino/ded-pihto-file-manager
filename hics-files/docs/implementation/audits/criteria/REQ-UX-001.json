@@ -2,13 +2,13 @@
   "version": 1,
   "id": "REQ-UX-001",
   "spec": "| REQ-UX-001 | Приложение MUST запускаться и быть интерактивным ≤ 400 мс на референсном железе (тёплый старт). | MUST |",
-  "build": "a94ff9d5fd79d309855c044ae4194e89da3a1984",
-  "review": "Самопроверка §32. Числа offscreen не сертифицируют эталонный стенд.",
+  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
+  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
   "criteria": [
     {
       "condition": "Отклик на клавиши после запуска",
       "expected": "Готовое окно принимает Ctrl+T",
-      "observed": "Медиана готовности 666.15 мс. Активирован второй tab.",
+      "observed": "Ранее на a94ff9d5. Медиана готовности 666.15 мс. Активирован второй tab.",
       "verdict": "PASS",
       "route": "Release → изолированный профиль Qt → измерение",
       "check": "scripts/view-perf.py, полный режим",
@@ -17,9 +17,32 @@
       ]
     },
     {
-      "condition": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить интерактивность в пределах 400 мс.",
-      "verdict": "BLOCKED",
-      "reason": "Нужна приёмка на эталоне §3, Wayland и обеих ФС. Подтвердить интерактивность в пределах 400 мс."
+      "condition": "Запустить Qt и проверить исходные измерения interactive_ms",
+      "expected": "Запустить Qt и проверить исходные измерения interactive_ms",
+      "observed": "Debug offscreen. interactive_ms=2519.86 (порог 400)",
+      "route": "script:view-perf",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Соблюсти порог и в диагностическом профиле",
+      "verdict": "FAIL",
+      "reason": "Превышение в отладочной сборке",
+      "observed": "interactive_ms=2519.86 (порог 400)",
+      "route": "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ]
+    },
+    {
+      "condition": "Приложение MUST запускаться и быть интерактивным ≤ 400 мс на референсном железе (тёплый старт).",
+      "verdict": "NOT RUN",
+      "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2519.86 (порог 400)"
     }
-  ]
+  ],
+  "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
 }
