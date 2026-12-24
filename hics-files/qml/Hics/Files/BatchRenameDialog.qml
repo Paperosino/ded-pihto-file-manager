@@ -452,7 +452,7 @@ Dialog {
         layoutDirection: Qt.RightToLeft
         ActionButton { objectName: "batchRenameClose"; text: qsTr("Close"); enabled: !dialog.renameModel.busy; onClicked: dialog.close() }
         ActionButton { objectName: "batchRenameApply"; prominent: true; text: qsTr("Apply"); symbol: "check"; enabled: dialog.canSubmit; onClicked: dialog.submit() }
-        ActionButton { objectName: "batchRenameUndo"; text: dialog.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
+        ActionButton { objectName: "batchRenameUndo"; text: dialog.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") : dialog.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames"); symbol: "undo"; enabled: dialog.renameModel.canUndo && !dialog.renameModel.busy; onClicked: dialog.renameModel.undo() }
         ActionButton { text: qsTr("Cancel operation"); enabled: dialog.renameModel.undoPercent !== -2 && dialog.renameModel.undoPercent !== 100; visible: dialog.renameModel.busy; onClicked: dialog.renameModel.cancel() }
     }
 }

@@ -77,6 +77,7 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
     assert_eq!(std::fs::read(&raw_target)?, b"raw");
     close(engine).await;
     assert_eq!(Journal::latest_batch(&journal)?, Some(receipt.op));
+    assert_eq!(Journal::undo_state(&journal)?.kind, Some(hics_fm_ops::UndoKind::RenameGroup));
     let engine =
         OperationEngine::open(journal.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     let undo = engine.undo_batch(receipt.op, context()).await?;
@@ -580,7 +581,11 @@ async fn move_inverse_is_guarded_across_restart_conflict_and_parent_swap() -> Te
         strong.then_some((op, true)),
         "active writer must see latest move"
     );
+    let active = engine.undo_state().await?;
+    assert_eq!(active.kind, strong.then_some(hics_fm_ops::UndoKind::Move));
     close(engine).await;
+    assert_eq!(Journal::undo_state(&log)?, active);
+
     assert_eq!(
         Journal::latest_move(&log)?,
         strong.then_some(op),

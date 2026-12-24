@@ -138,7 +138,7 @@ Rectangle {
                 id: message
                 objectName: "batchUndoMessage"
                 width: scroller.availableWidth
-                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (bar.renameModel.canRedo && !bar.renameModel.canUndo) ? qsTr("Changes undone.") : bar.renameModel.groupedMove ? qsTr("Items moved.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
+                text: bar.awaitingUndo ? bar.progressText : bar.failure || (bar.undone || (bar.renameModel.canRedo && !bar.renameModel.canUndo) ? qsTr("Changes undone.") : bar.renameModel.trashUndo ? qsTr("Moved to Trash.") : bar.renameModel.groupedMove ? qsTr("Items moved.") : bar.renameModel.moveUndo ? qsTr("Item moved.") : qsTr("Items renamed."))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: bar.failure.length ? Theme.onErrorContainer : Theme.inverseOnSurface
@@ -168,7 +168,7 @@ Rectangle {
             id: action
             visible: !bar.awaitingUndo && bar.renameModel.canUndo
             objectName: "batchUndoAction"
-            text: bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
+            text: bar.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") : bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr("Undo all renames")
             symbol: "undo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45

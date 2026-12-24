@@ -503,6 +503,10 @@ def audit_script(stage,text):
         cases=re.findall(r"^PASS lifecycle (mouse|keyboard) rtl=([01]) properties rename trash undo$",text,re.M)
         require(cases==[(channel,rtl) for rtl in ("0","1") for channel in ("keyboard","mouse")],
                 "missing or repeated interaction lifecycle")
+        restores=re.findall(r"^PASS restored trash offer (mouse|keyboard) rtl=([01]) ru$",text,re.M)
+        require(restores==[("keyboard","0"),("mouse","1")] and
+                text.splitlines().count("PASS trash offer before restart")==2,
+                "missing or repeated post-restart trash offer")
     elif stage=="script:interaction-map":
         exact_lines(text,["PASS interaction map rows=43 commands=53","PASS touch selection button and file row",
                           *[f"PASS {channel} selection 1 5 3 7 0 31 0" for channel in ("mouse","keyboard","registry")]])
@@ -537,7 +541,7 @@ def audit_script(stage,text):
                           "PASS first swap before XDG watches","PASS first swap before entry statx","PASS virtual insertion ranges",
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
-                            for check in ("AT-SPI order","offscreen focus","menu selection","AT-SPI properties"))])
+                            for check in ("AT-SPI order","offscreen focus","menu selection","AT-SPI properties","AT-SPI trash restore"))])
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",

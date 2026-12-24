@@ -5339,6 +5339,10 @@ Details: %2</source>
             <translation>Изменения отменены.</translation>
         </message>
         <message>
+            <source>Moved to Trash.</source>
+            <translation>Перемещено в корзину.</translation>
+        </message>
+        <message>
             <source>Stop undo</source>
             <translation>Остановить отмену</translation>
         </message>
@@ -5361,6 +5365,10 @@ Details: %2</source>
         <message>
             <source>Items renamed.</source>
             <translation>Объекты переименованы.</translation>
+        </message>
+        <message>
+            <source>Restore from Trash</source>
+            <translation>Восстановить из корзины</translation>
         </message>
     </context>
     <context>

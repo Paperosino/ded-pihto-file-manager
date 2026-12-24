@@ -62,14 +62,10 @@ impl Journal {
     /// Read undo, redo and operation kind from the same snapshot before
     /// the application opens its exclusive journal writer.
     pub fn undo_offers(path: &std::path::Path) -> Result<UndoOffers, JournalError> {
-        let j = Self::open_snapshot(path, Limits::default())?;
-        if let Some(plan) = j.last_move()? {
-            return Ok((Some((plan.op, true)), None, false));
-        }
-        let undo = j.last_batch()?;
-        let redo = j.last_redo()?;
-        let grouped = undo.or(redo).is_some_and(|id| j.is_move_group(id));
-        Ok((undo.map(|id| (id, grouped)), redo, grouped))
+        let offer = Self::undo_state(path)?;
+        let grouped = offer.kind == Some(UndoKind::MoveGroup);
+        let moved = offer.kind != Some(UndoKind::RenameGroup);
+        Ok((offer.undo.map(|id| (id, moved)), offer.redo, grouped))
     }
 
     /// Identify a persisted cross-directory group before opening a writer.

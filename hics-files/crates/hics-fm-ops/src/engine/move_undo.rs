@@ -17,7 +17,54 @@ pub(super) struct Plan {
     parents: [ObjectIdentity; 2],
 }
 
+/// Presentation of a validated journal offer. Never infer this from a pathname.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum UndoKind {
+    /// A reversible removal with a pinned trash metadata receipt.
+    Trash,
+    /// One cross-directory rename.
+    Move,
+    /// Multiple items covered by a single move plan.
+    MoveGroup,
+    /// Batch name edits in one directory.
+    RenameGroup,
+}
+
+/// Consistent offer IDs and presentation from a single journal read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub struct UndoState {
+    /// Latest permitted inverse.
+    pub undo: Option<OpId>,
+    /// Latest permitted replay.
+    pub redo: Option<OpId>,
+    /// Describes the inverse, or the replay if no inverse is available.
+    pub kind: Option<UndoKind>,
+}
+
 impl Journal {
+    /// Read the offer before a writer is attached.
+    ///
+    /// # Errors
+    /// Returns journal validation and snapshot read errors.
+    pub fn undo_state(path: &std::path::Path) -> Result<UndoState, JournalError> {
+        Self::open_snapshot(path, Limits::default())?.read_undo_state()
+    }
+
+    pub(super) fn read_undo_state(&self) -> Result<UndoState, JournalError> {
+        if let Some(plan) = self.last_move()? {
+            let kind = if plan.trash_info.is_some() { UndoKind::Trash } else { UndoKind::Move };
+            return Ok(UndoState { undo: Some(plan.op), redo: None, kind: Some(kind) });
+        }
+        let undo = self.last_batch()?;
+        let redo = self.last_redo()?;
+        let kind = undo.or(redo).map(|id| {
+            if self.is_move_group(id) { UndoKind::MoveGroup } else { UndoKind::RenameGroup }
+        });
+        Ok(UndoState { undo, redo, kind })
+    }
+
     /// Offer only the last committed, fully observed move. Older journal
     /// versions have no parent observations and are deliberately ineligible.
     pub fn latest_move(path: &std::path::Path) -> Result<Option<OpId>, JournalError> {
@@ -80,6 +127,14 @@ fn parse(raw: &str) -> Result<Uri, VfsError> {
 }
 
 impl OperationEngine {
+    /// Query both commands under the same writer lock.
+    ///
+    /// # Errors
+    /// Returns an error if the journal is unavailable or invalid.
+    pub async fn undo_state(&self) -> Result<UndoState, OperationError> {
+        self.journal(|j| Ok(j.read_undo_state()?)).await
+    }
+
     /// Query the active writer without reopening its exclusively locked file.
     /// The boolean distinguishes a single move from a rename group.
     pub async fn latest_undo(&self) -> Result<Option<(OpId, bool)>, OperationError> {

@@ -151,7 +151,7 @@ def run(root, rtl, check_activation=False):
         (root/name).mkdir(mode=0o700)
     (root/'config/rc.xml').write_text('<labwc_config/>')
     (home/'folder').mkdir()
-    (home/'folder/inside.txt').touch()
+    (home/'folder/inside.txt').write_bytes(b'AT-SPI file')
     names = ['folder'] + [f'file{i:03}.txt' for i in range(120)]
     for name in names[1:]:
         (home/name).touch()
@@ -218,6 +218,21 @@ def run(root, rtl, check_activation=False):
         activate_named(desktop, Atspi.Role.PUSH_BUTTON, 'Close')
         until(lambda: not visible_named(desktop, Atspi.Role.PUSH_BUTTON, 'Extensions'))
         print('PASS AT-SPI properties',rtl,flush=True)
+        if not inside.do_action(actions.index('showMenu')):
+            raise RuntimeError('menu dispatch after properties')
+        activate_named(desktop, Atspi.Role.MENU_ITEM, 'Move to trash')
+        source = home/'folder/inside.txt'
+        trashed = root/'data/Trash/files/inside.txt'
+        receipt = root/'data/Trash/info/inside.txt.trashinfo'
+        until(lambda: not source.exists() and trashed.is_file() and receipt.is_file())
+        if trashed.read_bytes() != b'AT-SPI file':
+            raise RuntimeError('unexpected trash contents')
+        activate_named(desktop, Atspi.Role.PUSH_BUTTON, 'Restore from Trash')
+        until(lambda: source.is_file() and not trashed.exists() and not receipt.exists()
+              and table.get_child_count() == 1 and 'inside.txt' in table.get_child_at_index(0).get_name())
+        if source.read_bytes() != b'AT-SPI file':
+            raise RuntimeError('unexpected restored contents')
+        print('PASS AT-SPI trash restore',rtl,flush=True)
 
 
 for direction in (0,1):

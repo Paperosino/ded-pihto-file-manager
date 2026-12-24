@@ -5305,6 +5305,10 @@ Details: %2</translation>
             <translation>Changes undone.</translation>
         </message>
         <message>
+            <source>Moved to Trash.</source>
+            <translation>Moved to Trash.</translation>
+        </message>
+        <message>
             <source>Stop undo</source>
             <translation>Stop undo</translation>
         </message>
@@ -5327,6 +5331,10 @@ Details: %2</translation>
         <message>
             <source>Items renamed.</source>
             <translation>Items renamed.</translation>
+        </message>
+        <message>
+            <source>Restore from Trash</source>
+            <translation>Restore from Trash</translation>
         </message>
     </context>
     <context>

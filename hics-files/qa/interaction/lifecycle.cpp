@@ -93,6 +93,13 @@ static void run() {
       auto key = [&](Qt::Key k, Qt::KeyboardModifiers mod = Qt::NoModifier) {
         QTest::keyClick(w, k, mod);
       };
+      const auto phase = qEnvironmentVariable("PHASE");
+      const bool resumed = phase == "resumed";
+      if (resumed && step == 0) {
+        w->setGeometry(rtl ? 47 : 23, rtl ? 31 : 17, rtl ? 1040 : 1280, 760);
+        step = 9;
+        return;
+      }
       switch (step) {
       case 0:
         if (model->rowCount() != 1)
@@ -261,6 +268,38 @@ static void run() {
         if (!item("batchUndoAction") || !item("batchUndoAction")->isVisible() ||
             !item("batchUndoAction")->isEnabled())
           return;
+        auto action = item("batchUndoAction");
+        auto caption = item("batchUndoMessage");
+        auto iface = QAccessible::queryAccessibleInterface(action);
+        const auto expected = resumed
+                                  ? QStringLiteral("Восстановить из корзины")
+                                  : QStringLiteral("Restore from Trash");
+        const auto message = resumed ? QStringLiteral("Перемещено в корзину.")
+                                     : QStringLiteral("Moved to Trash.");
+        // A previous offer may remain visible until the journal reply arrives.
+        if (!caption || caption->property("text").toString() != message ||
+            action->property("text").toString() != expected || !iface ||
+            iface->text(QAccessible::Name) != expected) {
+          if (ticks > 50)
+            fail("wrong trash undo label");
+          return;
+        }
+        const auto box = action->mapRectToScene(action->boundingRect());
+        const auto bar = item("batchUndoBar");
+        if (!bar ||
+            !bar->mapRectToScene(bar->boundingRect())
+                 .adjusted(-1, -1, 1, 1)
+                 .contains(box) ||
+            box.width() < 44 || box.height() < 44) {
+          fail("undo outside bar");
+          return;
+        }
+        if (phase == "checkpoint") {
+          puts("PASS trash offer before restart");
+          timer->stop();
+          QCoreApplication::quit();
+          return;
+        }
         if (!w->grabWindow().save(base + "undo.png")) {
           fail("undo frame");
           return;
@@ -281,8 +320,12 @@ static void run() {
         if (QFile::exists(qEnvironmentVariable("XDG_DATA_HOME") +
                           "/Trash/info/done.txt.trashinfo"))
           return;
-        printf("PASS lifecycle %s rtl=%d properties rename trash undo\n",
-               qPrintable(channel), rtl);
+        if (resumed)
+          printf("PASS restored trash offer %s rtl=%d ru\n",
+                 qPrintable(channel), rtl);
+        else
+          printf("PASS lifecycle %s rtl=%d properties rename trash undo\n",
+                 qPrintable(channel), rtl);
         timer->stop();
         QCoreApplication::quit();
         return;

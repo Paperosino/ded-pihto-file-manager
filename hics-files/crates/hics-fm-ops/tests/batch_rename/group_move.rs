@@ -50,6 +50,8 @@ async fn multiple_parents_raw_name_hardlinks_restart_undo_redo() -> TestResult {
     assert!(Journal::is_grouped_move(&journal, receipt.op)?, "lost move kind during replay");
     let engine = open(p).await?;
     assert_eq!(engine.latest_undo().await?, Some((receipt.op, true)));
+    let active = engine.undo_state().await?;
+    assert_eq!(active.kind, Some(hics_fm_ops::UndoKind::MoveGroup));
     let inverse = engine.undo_batch(receipt.op, context()).await?;
     assert_eq!(input(&[&x, &y, &link, &folder]).await?, before);
     assert_eq!(fs::read_dir(&c)?.count(), 0);

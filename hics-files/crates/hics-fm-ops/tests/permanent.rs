@@ -247,7 +247,13 @@ async fn trash_undo_verifies_both_names_across_restart() -> Test {
     }
     assert_ne!(receipts[0].target, receipts[1].target);
     let id = receipts[1].op;
+    let active = engine.undo_state().await?;
+    assert_eq!(active.undo, Some(id));
+    assert_eq!(active.kind, Some(hics_fm_ops::UndoKind::Trash));
+    assert_eq!(active.redo, None);
     drop(engine);
+    assert_eq!(hics_fm_ops::Journal::undo_state(&state)?, active);
+
     let engine =
         OperationEngine::open(state.clone(), Arc::new(LocalBackend), Limits::default()).await?;
     assert_eq!(engine.latest_undo().await?, Some((id, true)));

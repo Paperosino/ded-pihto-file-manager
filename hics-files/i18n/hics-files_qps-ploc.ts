@@ -5339,6 +5339,10 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥáńĝéš úńđóńé.·····</translation>
         </message>
         <message>
+            <source>Moved to Trash.</source>
+            <translation>Ĥíĉš Fíĺéš: Móṽéđ ţó Ţŕášĥ.·····</translation>
+        </message>
+        <message>
             <source>Stop undo</source>
             <translation>Ĥíĉš Fíĺéš: Šţóṕ úńđó···</translation>
         </message>
@@ -5361,6 +5365,10 @@ Details: %2</source>
         <message>
             <source>Items renamed.</source>
             <translation>Ĥíĉš Fíĺéš: Íţémš ŕéńáméđ.····</translation>
+        </message>
+        <message>
+            <source>Restore from Trash</source>
+            <translation>Ĥíĉš Fíĺéš: Ŕéšţóŕé ƒŕóm Ţŕášĥ······</translation>
         </message>
     </context>
     <context>

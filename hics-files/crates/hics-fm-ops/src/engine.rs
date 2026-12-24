@@ -18,6 +18,7 @@ use std::{
 use tokio::sync::{Mutex, Semaphore};
 mod annotations;
 mod move_undo;
+pub use move_undo::{UndoKind, UndoState};
 mod providers;
 mod storage;
 pub use storage::{StorageAttempt, StorageOutcome};
