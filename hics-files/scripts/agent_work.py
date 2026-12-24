@@ -30,6 +30,28 @@ def revision(ref):
     return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
 
 
+def historical_ref(ref, tip="HEAD"):
+    """Resolve a pre-publication SHA only when the publication map preserves its tree."""
+    try:
+        git("merge-base", "--is-ancestor", ref, tip)
+        return ref
+    except subprocess.CalledProcessError:
+        pass
+    mapping = Path(git("rev-parse", "--absolute-git-dir").strip()) / "publication/main-map.tsv"
+    if not mapping.is_file():
+        raise ValueError(f"historical base {ref} is not an ancestor and no publication map exists")
+    for line in mapping.read_text(encoding="utf-8").splitlines():
+        old, _, new = line.partition("\t")
+        if old != ref or not new:
+            continue
+        new = revision(new.split()[0])
+        if git("rev-parse", old + "^{tree}").strip() != git("rev-parse", new + "^{tree}").strip():
+            raise ValueError(f"historical base {ref} maps to {new} with a different tree")
+        git("merge-base", "--is-ancestor", new, tip)
+        return new
+    raise ValueError(f"historical base {ref} is not an ancestor and is absent from the publication map")
+
+
 def unique(pairs):
     result = {}
     for key, value in pairs:
@@ -259,13 +281,13 @@ def verify_closed(name, tip):
     start=re.search(r"^База Git — ([0-9a-f]{40,64})$",body,re.M)
     if not start or start[1]==commit:
         raise ValueError("missing or circular session base")
-    git("merge-base","--is-ancestor",start[1],commit)
-    check(snapshot,Snapshot(start[1]))
+    historical = historical_ref(start[1], commit)
+    check(snapshot,Snapshot(historical))
     print("SEALED",name,commit)
 
 
 def audit_history(base):
-    git("merge-base","--is-ancestor",base,"HEAD")
+    base = historical_ref(base, "HEAD")
     from acceptance_contract import TRANSITION, REFRESH
     for sha in git("rev-list","--reverse","--first-parent",f"{base}..HEAD","--",SESSIONS).splitlines():
         parent=revision(sha+"^")

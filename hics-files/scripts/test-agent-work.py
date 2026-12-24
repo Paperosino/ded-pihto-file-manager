@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import agent_work as work
 
@@ -181,6 +182,42 @@ w.create(c.RECEIPTS+"/"+key+".json",json.dumps(d))
             write(f"{work.SESSIONS}/21000101T010000Z.md",preview)
             git("add",".")
             run("check","--staged",error="previous session must be closed")
+
+
+class HistoricalBase(unittest.TestCase):
+    def test_publication_map_requires_same_tree_and_ancestor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = lambda *a, **k: subprocess.run(["git", *a], cwd=root, check=True, capture_output=True, text=True, **k).stdout.strip()
+            run("init", "-q")
+            run("config", "user.email", "fixture@example.invalid")
+            run("config", "user.name", "Fixture")
+            (root / "x").write_text("one")
+            run("add", "x")
+            run("commit", "-qm", "old")
+            old = run("rev-parse", "HEAD")
+            run("checkout", "-q", "--orphan", "published")
+            (root / "x").write_text("one")
+            run("add", "x")
+            run("commit", "-qm", "published base")
+            base = run("rev-parse", "HEAD")
+            run("commit", "-q", "--allow-empty", "-m", "tip")
+            tip = run("rev-parse", "HEAD")
+            mapping = root / ".git/publication/main-map.tsv"
+            mapping.parent.mkdir(parents=True)
+            mapping.write_text(f"{old}\t{base}\n")
+            with patch.object(work, "ROOT", root):
+                self.assertEqual(work.historical_ref(old, tip), base)
+                (root / "x").write_text("different tree")
+                run("add", "x")
+                run("commit", "-qm", "tree changed")
+                tip2 = run("rev-parse", "HEAD")
+                mapping.write_text(f"{old}\t{tip2}\n")
+                with self.assertRaises(ValueError):
+                    work.historical_ref(old, tip2)
+                mapping.write_text("")
+                with self.assertRaises(ValueError):
+                    work.historical_ref(old, tip2)
 
 
 if __name__ == "__main__":

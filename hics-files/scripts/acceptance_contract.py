@@ -744,7 +744,7 @@ def archived(current, key, root):
     base = proof.get("base","")
     if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}",base) or base==sha:
         return False
-    work.git("merge-base","--is-ancestor",base,sha)
+    base = work.historical_ref(base, sha)
     needed = plan(key, recorded.load(f"{MATRIX}/{key}.json"), changes(recorded,snapshot(base),root))
     validate(proof,expected,needed)
     print("ARCHIVED",key,sha,"historical only; CI replays current sources")
