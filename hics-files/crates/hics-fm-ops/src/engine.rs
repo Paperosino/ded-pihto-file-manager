@@ -231,6 +231,25 @@ pub enum OperationError {
     /// Worker failed; callers must not infer successful mutation.
     #[error("operation worker failed: {0}")]
     Worker(String),
+    /// Worker failed with its original cause preserved for diagnostics.
+    #[error("operation worker failed at {op}: {source}")]
+    WorkerFailure {
+        /// Stable operation stage; never user-controlled text.
+        op: &'static str,
+        /// Original asynchronous or serialization failure.
+        #[source]
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+}
+
+impl OperationError {
+    /// Preserve a worker/serialization cause while adding a static operation stage.
+    pub fn worker_failure(
+        op: &'static str,
+        source: impl std::error::Error + Send + Sync + 'static,
+    ) -> Self {
+        Self::WorkerFailure { op, source: Box::new(source) }
+    }
 }
 struct Inner {
     spawner: Arc<dyn hics_fm_vfs::spawner::Spawner>,
@@ -311,7 +330,7 @@ impl OperationEngine {
             Journal::open(&path, limits)
         })
         .await
-        .map_err(|error| OperationError::Worker(error.to_string()))??;
+        .map_err(|error| OperationError::worker_failure("operation", error))??;
         if journal.tail_offset().is_some() || journal.unresolved().next().is_some() {
             return Err(OperationError::RecoveryRequired);
         }
@@ -363,7 +382,7 @@ impl OperationEngine {
         let queued = self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
         let running = wait(&context, self.0.running.clone().acquire_owned())
             .await?
-            .map_err(|error| OperationError::Worker(error.to_string()))?;
+            .map_err(|error| OperationError::worker_failure("operation", error))?;
         self.ready()?;
         context.check()?;
         let engine = self.clone();
@@ -379,7 +398,7 @@ impl OperationEngine {
             Ok(result) => result,
             Err(error) => {
                 self.0.paused.store(true, Ordering::Release);
-                return Err(OperationError::Worker(error.to_string()));
+                return Err(OperationError::worker_failure("operation", error));
             },
         };
         drop(guard);
@@ -434,7 +453,7 @@ impl OperationEngine {
             Ok(result) => result,
             Err(error) => {
                 self.0.paused.store(true, Ordering::Release);
-                return Err(OperationError::Worker(error.to_string()));
+                return Err(OperationError::worker_failure("operation", error));
             },
         };
         if matches!(

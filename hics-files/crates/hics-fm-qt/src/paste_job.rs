@@ -576,7 +576,7 @@ impl qobject::PasteJob {
                             let stop = matches!(&error,
                                 hics_fm_ops::OperationError::Backend(VfsError::DestinationChanged { .. } | VfsError::Cancelled | VfsError::Timeout)
                                 | hics_fm_ops::OperationError::Uncertain { .. }
-                                | hics_fm_ops::OperationError::Worker(_)
+                                | hics_fm_ops::OperationError::Worker(_) | hics_fm_ops::OperationError::WorkerFailure { .. }
                                 | hics_fm_ops::OperationError::Journal(_)
                                 | hics_fm_ops::OperationError::RecoveryRequired);
                             ("error", crate::model::message("paste_failed", &[&error.to_string()]).to_string(), stop)

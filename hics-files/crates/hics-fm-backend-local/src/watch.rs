@@ -55,7 +55,7 @@ async fn budget() -> Result<&'static Budget, VfsError> {
     if BUDGET.get().is_none() {
         tokio::task::spawn_blocking(initialize_watch_budget)
             .await
-            .map_err(|e| VfsError::Worker(e.to_string()))?;
+            .map_err(|e| VfsError::worker_failure("local.watch.budget", e))?;
     }
     BUDGET.get().ok_or_else(|| VfsError::Worker("missing watch budget".into()))
 }

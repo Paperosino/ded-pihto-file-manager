@@ -86,6 +86,11 @@ fn retirement_failure(
             recovery.disposition = None;
             format!("retirement worker: {error}")
         },
+        hics_fm_ops::RetirementExecutionError::WorkerFailure { op, source } => {
+            recovery.payload = None;
+            recovery.disposition = None;
+            format!("retirement worker at {op}: {source}")
+        },
         // A newer engine may have completed the mutation. Do not infer either
         // removal or a safe retry from a variant this UI does not recognize.
         _ => {

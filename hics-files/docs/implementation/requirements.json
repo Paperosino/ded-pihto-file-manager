@@ -4449,19 +4449,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 480,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-vfs/src/diagnostics.rs",
         "crates/hics-fm-backend-local/src/copy.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-037.json",
-        "rust:hics-fm-vfs:diagnostics::tests::capacity_context_preserves_source_and_publication",
-        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "crates/hics-fm-vfs/tests/stream_deadlines.rs"
-      ],
-      "remaining": "Проверить остальные обёртки чужих ошибок и цепочки source() за пределами проверенных задач."
+        "docs/implementation/acceptance/REQ-ENG-037.json"
+      ]
     },
     {
       "id": "REQ-ENG-038",

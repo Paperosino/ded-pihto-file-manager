@@ -184,7 +184,7 @@ impl OperationEngine {
         // add ordered directory leases only if measured batch contention needs it.
         let running = wait(&context, self.0.running.clone().acquire_many_owned(RUNNING))
             .await?
-            .map_err(|e| OperationError::Worker(e.to_string()))?;
+            .map_err(|e| OperationError::worker_failure("operation", e))?;
         self.ready()?;
         let engine = self.clone();
         let (sender, receiver) = tokio::sync::oneshot::channel();
@@ -207,7 +207,7 @@ impl OperationEngine {
             drop((queued, running));
             let _ = sender.send(result);
         }));
-        let result = receiver.await.map_err(|e| OperationError::Worker(e.to_string()))?;
+        let result = receiver.await.map_err(|e| OperationError::worker_failure("operation", e))?;
         drop(guard);
         result
     }

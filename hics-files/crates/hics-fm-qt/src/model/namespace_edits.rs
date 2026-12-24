@@ -282,6 +282,9 @@ impl qobject::FolderModel {
                         Err(hics_fm_ops::OperationError::Worker(error)) => {
                             message(codes::NAMESPACE_WORKER_FAILED, &[error])
                         },
+                        Err(hics_fm_ops::OperationError::WorkerFailure { op, source }) => {
+                            message(codes::NAMESPACE_WORKER_FAILED, &[&format!("{op}: {source}")])
+                        },
                         Err(hics_fm_ops::OperationError::RecoveryRequired) => {
                             message(codes::NAMESPACE_RECOVERY_REQUIRED, &[])
                         },

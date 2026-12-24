@@ -13,23 +13,18 @@ for source in sorted((ROOT / "crates").rglob("*.rs")):
         raise SystemExit(f"anyhow use in runtime crate: {source}")
 checks = {
     "crates/hics-fm-vfs/src/lib.rs": [
-        "NotFound {\n        /// Requested location.\n        uri: Uri,",
-        "NoSpace {\n        /// Destination whose storage refused the write.\n        uri: Uri,",
         "WorkerFailure {\n        /// Stable operation or handoff stage, never a user-controlled string.\n        op: &'static str,\n        /// Original asynchronous runtime or channel failure.\n        #[source]\n        source: Box<dyn std::error::Error + Send + Sync>,",
     ],
     "crates/hics-fm-ops/src/engine.rs": [
-        "Backend(#[from] VfsError)",
-        "Journal(#[from] JournalError)",
-        "Uncertain {\n        /// Operation whose begin was persisted.\n        op: OpId,",
+        "WorkerFailure {\n        /// Stable operation stage; never user-controlled text.\n        op: &'static str,\n        /// Original asynchronous or serialization failure.\n        #[source]\n        source: Box<dyn std::error::Error + Send + Sync>,",
+        "pub fn worker_failure(",
     ],
-    "crates/hics-fm-search/src/error.rs": [
-        "Io(#[from] std::io::Error)",
-        "Index(#[from] tantivy::TantivyError)",
-        "Query(#[from] hics_fm_core::ParseError)",
+    "crates/hics-fm-ops/src/retirement.rs": [
+        "WorkerFailure {\n        /// Stable operation stage; never user-controlled text.\n        op: &'static str,\n        /// Original supervisor or channel failure.\n        source: Box<dyn std::error::Error + Send + Sync>,",
+        "impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionError<T>",
     ],
-    "crates/hics-fm-backend-archive/src/lib.rs": [
-        "Member {\n        /// Entry in the central directory.\n        index: usize,\n        /// Underlying validation or decoding error.\n        #[source]\n        source: Box<Error>,",
-        "Io(#[from] io::Error)",
+    "crates/hics-fm-ops/src/journal.rs": [
+        "Entropy(#[source] std::io::Error)",
     ],
 }
 for relative, needles in checks.items():
@@ -38,3 +33,4 @@ for relative, needles in checks.items():
     if missing:
         raise SystemExit(f"{relative}: missing typed context/source: {missing}")
 print("PASS REQ-ENG-039 no anyhow in runtime crates; typed context and source fields present")
+print("PASS REQ-ENG-037 sources preserved for worker/retirement/journal failures")

@@ -295,7 +295,7 @@ impl qobject::PropertiesModel {
             let result = match result {
                 Ok(Ok(value)) => Ok(value),
                 Ok(Err(error)) => Err(error),
-                Err(error) => Err(VfsError::Worker(error.to_string())),
+                Err(error) => Err(VfsError::worker_failure("qt.properties.join", error)),
             };
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
@@ -810,9 +810,10 @@ impl qobject::PropertiesModel {
                     Err(hics_fm_ops::OperationError::Busy) => {
                         model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[]))
                     },
-                    Err(hics_fm_ops::OperationError::Worker(_)) => {
-                        model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[]))
-                    },
+                    Err(
+                        hics_fm_ops::OperationError::Worker(_)
+                        | hics_fm_ops::OperationError::WorkerFailure { .. },
+                    ) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
                     Err(_) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
                 }
             });

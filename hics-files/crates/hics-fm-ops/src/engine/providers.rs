@@ -25,7 +25,7 @@ impl OperationEngine {
             Journal::open(&path, limits)
         })
         .await
-        .map_err(|error| OperationError::Worker(error.to_string()))??;
+        .map_err(|error| OperationError::worker_failure("operation", error))??;
         if journal.tail_offset().is_some() || journal.unresolved().next().is_some() {
             return Err(OperationError::RecoveryRequired);
         }
@@ -73,7 +73,7 @@ impl OperationEngine {
         let path = path.as_ref().to_path_buf();
         let journal = tokio::task::spawn_blocking(move || Journal::open_existing(&path, limits))
             .await
-            .map_err(|error| OperationError::Worker(error.to_string()))??;
+            .map_err(|error| OperationError::worker_failure("operation", error))??;
         if journal.tail_offset().is_some() {
             return Err(JournalError::TornTail.into());
         }
@@ -160,7 +160,7 @@ impl OperationEngine {
             self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
         let exclusive = wait(&context, self.0.running.clone().acquire_many_owned(RUNNING))
             .await?
-            .map_err(|error| OperationError::Worker(error.to_string()))?;
+            .map_err(|error| OperationError::worker_failure("operation", error))?;
         if self.0.closing.load(Ordering::Acquire) {
             return Err(VfsError::Cancelled.into());
         }

@@ -313,7 +313,7 @@ impl qobject::FolderModel {
                     ))
                 })
                 .await
-                .map_err(|error| VfsError::Worker(error.to_string()))?
+                .map_err(|error| VfsError::worker_failure("qt.refresh.join", error))?
             }
             .await;
             let _ = qt.queue(move |mut model| {

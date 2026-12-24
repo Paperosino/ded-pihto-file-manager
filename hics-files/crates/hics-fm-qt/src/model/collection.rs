@@ -26,7 +26,7 @@ pub(super) async fn describe_batch(
         Ok(batch)
     })
     .await
-    .map_err(|e| VfsError::Worker(e.to_string()))?
+    .map_err(|e| VfsError::worker_failure("qt.listing.join", e))?
 }
 
 /// Bounded one-level listing with exact URIs and getdents type information.
@@ -127,10 +127,10 @@ pub(super) async fn list_tree_children(
             serde_json::to_string(&rows).map_err(|e| VfsError::InvalidInput(e.to_string()))
         })
         .await
-        .map_err(|e| VfsError::Worker(e.to_string()))?
+        .map_err(|e| VfsError::worker_failure("qt.listing.join", e))?
     }
     .await;
-    let closed = stream.close().await.map_err(|e| VfsError::Worker(e.to_string()));
+    let closed = stream.close().await.map_err(|e| VfsError::worker_failure("qt.listing.join", e));
     match result {
         Ok(rows) => {
             closed?;
@@ -365,7 +365,7 @@ async fn collect_once(
             Ok::<_, VfsError>(entries)
         })
         .await
-        .map_err(|e| VfsError::Worker(e.to_string()))??;
+        .map_err(|e| VfsError::worker_failure("qt.listing.join", e))??;
         fill_window(uri, &mut entries, show_hidden, &context).await?;
     }
     let uri = uri.clone();

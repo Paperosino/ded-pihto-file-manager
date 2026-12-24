@@ -108,6 +108,7 @@ impl qobject::PropertiesModel {
                 Err(
                     OperationError::Uncertain { .. }
                     | OperationError::Worker(_)
+                    | OperationError::WorkerFailure { .. }
                     | OperationError::RecoveryRequired,
                 ) => Status::Review,
                 _ => Status::Unavailable,

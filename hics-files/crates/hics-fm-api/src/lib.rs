@@ -101,7 +101,7 @@ impl<'host> FileManager<'host> {
             backend.stat(&uri, Follow::NoFollow, StatSync::Refresh, context).await
         }))
         .await
-        .map_err(|e| VfsError::Worker(e.to_string()))?
+        .map_err(|e| VfsError::worker_failure("api.task", e))?
     }
 
     /// Register before listing. Cancelling registration also drops its eventual subscription.
@@ -117,7 +117,7 @@ impl<'host> FileManager<'host> {
             self.runtime.spawn(async move { backend.observe(&uri, mode, context).await }),
         )
         .await
-        .map_err(|e| VfsError::Worker(e.to_string()))??;
+        .map_err(|e| VfsError::worker_failure("api.task", e))??;
         Ok(WatchHandle { cancel: guard.disarm(), source: Some(source), _host: self })
     }
 
@@ -261,7 +261,7 @@ impl JobHandle<'_> {
     /// # Errors
     /// Reports cancellation, engine or worker failures.
     pub async fn finish(mut self) -> Result<Receipt, OperationError> {
-        (&mut self.task).await.map_err(|e| OperationError::Worker(e.to_string()))?
+        (&mut self.task).await.map_err(|e| OperationError::worker_failure("api.task", e))?
     }
 }
 impl Drop for JobHandle<'_> {

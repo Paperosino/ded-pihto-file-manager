@@ -17,7 +17,6 @@ use std::{
 };
 
 mod validation;
-
 /// Globally unique operation identity, using canonical ULID serialization.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -69,7 +68,11 @@ impl OpId {
             return Err(JournalError::Clock);
         }
         let mut random = [0; 16];
-        getrandom::fill(&mut random).map_err(|error| JournalError::Entropy(error.to_string()))?;
+        getrandom::fill(&mut random).map_err(|error| {
+            JournalError::Entropy(std::io::Error::from_raw_os_error(
+                error.raw_os_error().unwrap_or(libc::EIO),
+            ))
+        })?;
         Ok(Self(ulid::Ulid::from_parts(millis, u128::from_be_bytes(random))))
     }
 }
@@ -133,7 +136,6 @@ pub(crate) fn storage_action(action: &str) -> bool {
             | "portalTrash"
     )
 }
-
 impl MutationKind {
     /// Whether a completed operation of this kind may be assumed whole (REQ-OPS-950).
     ///
@@ -445,9 +447,9 @@ pub enum JournalError {
     /// Wall time is outside the supported UTC range.
     #[error("unsupported wall clock")]
     Clock,
-    /// The OS random source failed.
+    /// The OS random source failed; the native cause is preserved.
     #[error("operation ID entropy: {0}")]
-    Entropy(String),
+    Entropy(#[source] std::io::Error),
 }
 mod retention;
 const IMAGE_LIMIT: usize = 2 * 1024 * 1024;
@@ -727,7 +729,6 @@ impl Journal {
                     && self.state(e.op) != Some(State::RolledBack)
             }))
     }
-
     /// Valid preceding events, in original order.
     pub fn events(&self) -> &[Event] {
         &self.events
@@ -860,7 +861,6 @@ impl Journal {
     pub fn append(&mut self, event: Event) -> Result<(), JournalError> {
         self.append_record(event, false)
     }
-
     /// The window owns this unpublished receipt until another durable Begin
     /// or an explicit final barrier. Ordinary append never defers a Commit.
     pub(crate) fn append_window_commit(&mut self, event: Event) -> Result<(), JournalError> {

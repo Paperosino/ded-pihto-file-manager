@@ -17,10 +17,18 @@
     },
     {
       "condition": "Проверить остальные обёртки чужих ошибок за пределами отказов записи VFS.",
-      "reason": "Проверить остальные обёртки чужих ошибок за пределами отказов записи VFS.",
-      "verdict": "NOT RUN"
+      "verdict": "PASS",
+      "route": "OperationError/RetirementExecutionError/JournalError/VfsError worker failures → Error::source",
+      "check": "cargo test -p hics-fm-ops --test error_context; python3 -B scripts/check-error-context.py",
+      "expected": "Foreign worker, retirement, journal and VFS causes are preserved through source(), not stringified",
+      "observed": "WorkerFailure{op, #[source]} в OperationError/VfsError/RetirementExecutionError; JournalError::Entropy хранит io::Error; тест worker_failures_preserve_source_and_context PASS; старые VFS source tests PASS",
+      "probes": [
+        "script:error-context",
+        "rust:hics-fm-ops:worker_failures_preserve_source_and_context",
+        "rust:hics-fm-vfs:diagnostics::tests::error_source_chain_preserved"
+      ]
     }
   ],
-  "build": "4224dc53d3fe3cde41ba26532effd44220ff0ab9",
-  "review": "Самопроверка §32. Проверены короткая запись, исходный errno, контекст назначения и приоритет Published. Остальные пути остаются открыты."
+  "build": "12b47feb",
+  "review": "Самопроверка: worker/retirement/journal wrappers сохраняют исходный source; добавлены типизированные WorkerFailure и Error::source для RetirementExecutionError; тест error_context проверяет цепочку."
 }

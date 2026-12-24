@@ -44,7 +44,7 @@ pub(crate) fn access_acl(
             Ok(Some(snapshot(&entries)))
         },
         Err(error) if error.raw_os_error() == Some(libc::EOPNOTSUPP) => Ok(None),
-        Err(error) => Err(VfsError::Worker(error.to_string())),
+        Err(error) => Err(VfsError::worker_failure("local.acl.read", error)),
     }
 }
 
@@ -124,7 +124,8 @@ mod tests {
     /// (we looked and found none). A caller that confuses them prints a wrong fact.
     #[test]
     fn an_unsupported_filesystem_is_not_a_minimal_acl() -> Result<(), VfsError> {
-        let root = tempfile::tempdir().map_err(|error| VfsError::Worker(error.to_string()))?;
+        let root = tempfile::tempdir()
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         let path = root.path().join("plain.txt");
         // `fgetxattr` needs a real descriptor: an `O_PATH` handle answers EBADF.
         let mut file = OpenOptions::new()
@@ -133,8 +134,9 @@ mod tests {
             .read(true)
             .write(true)
             .open(&path)
-            .map_err(|error| VfsError::Worker(error.to_string()))?;
-        file.write_all(b"plain").map_err(|error| VfsError::Worker(error.to_string()))?;
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
+        file.write_all(b"plain")
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         match access_acl(&file, &context())? {
             // Either the filesystem does not store ACLs (`None`: we did not look) or it
             // answers with an ACL that grants nothing beyond the mode.
@@ -145,7 +147,7 @@ mod tests {
         // held descriptor must describe the link itself and not fail on it.
         let link = root.path().join("link");
         std::os::unix::fs::symlink("plain.txt", &link)
-            .map_err(|error| VfsError::Worker(error.to_string()))?;
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         let held = OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW).open(&link);
         // Opening a link without following it is refused by the kernel (ELOOP), which is
         // exactly the refusal `EntryPath::open_entry_readable` expects from its fallback.
@@ -162,14 +164,16 @@ mod tests {
             // No oracle on this host: the unit tests above still pin the decoder.
             return Ok(());
         }
-        let root = tempfile::tempdir().map_err(|error| VfsError::Worker(error.to_string()))?;
+        let root = tempfile::tempdir()
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         let path = root.path().join("shared.txt");
-        std::fs::write(&path, b"shared").map_err(|error| VfsError::Worker(error.to_string()))?;
+        std::fs::write(&path, b"shared")
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         let held = OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NOFOLLOW)
             .open(&path)
-            .map_err(|error| VfsError::Worker(error.to_string()))?;
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         let before = access_acl(&held, &context())?;
         let Some(before) = before else {
             // The filesystem of the temporary directory stores no ACLs; nothing to prove.
@@ -180,7 +184,7 @@ mod tests {
             .args(["-m", "u:nobody:r"])
             .arg(&path)
             .status()
-            .map_err(|error| VfsError::Worker(error.to_string()))?;
+            .map_err(|error| VfsError::worker_failure("local.acl.read", error))?;
         if !applied.success() {
             // Unprivileged or unsupported: the same host could not have created the ACL.
             return Ok(());

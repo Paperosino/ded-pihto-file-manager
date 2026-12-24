@@ -131,6 +131,23 @@ pub enum RetirementExecutionError<T> {
     },
     /// Owned supervisor failed; marker remains review-required.
     Worker(String),
+    /// Owned supervisor failed with its original cause preserved.
+    WorkerFailure {
+        /// Stable operation stage; never user-controlled text.
+        op: &'static str,
+        /// Original supervisor or channel failure.
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
+}
+impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionError<T> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Backend(error) => Some(error),
+            Self::Journal { error, .. } => Some(error),
+            Self::WorkerFailure { source, .. } => Some(source.as_ref()),
+            Self::Worker(_) => None,
+        }
+    }
 }
 impl<T: std::fmt::Debug> std::fmt::Display for RetirementExecutionError<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -140,6 +157,9 @@ impl<T: std::fmt::Debug> std::fmt::Display for RetirementExecutionError<T> {
                 write!(f, "retirement retained={outcome:?}; journal={error}")
             },
             Self::Worker(error) => write!(f, "retirement worker: {error}"),
+            Self::WorkerFailure { op, source } => {
+                write!(f, "retirement worker at {op}: {source}")
+            },
         }
     }
 }
@@ -180,8 +200,10 @@ impl RetirementReview {
             };
             let _ = sender.send(result);
         }));
-        let result =
-            receiver.await.map_err(|error| RetirementExecutionError::Worker(error.to_string()));
+        let result = receiver.await.map_err(|error| RetirementExecutionError::WorkerFailure {
+            op: "retirement",
+            source: Box::new(error),
+        });
         drop(cancellation);
         result?
     }
@@ -462,7 +484,7 @@ impl OperationEngine {
             if self.0.closing.load(Ordering::Acquire) { return Err(OperationError::Backend(hics_fm_vfs::VfsError::Cancelled)); }
             let admission = self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
             let running = wait(&context, self.0.running.clone().acquire_many_owned(super::RUNNING)).await?
-                .map_err(|error| OperationError::Worker(error.to_string()))?;
+                .map_err(|error| OperationError::worker_failure("operation", error))?;
             let op = OpId::new()?;
             let armed = Arc::new(AtomicBool::new(false));
             let dropped = Arc::new(AtomicBool::new(false));
@@ -496,7 +518,7 @@ impl OperationEngine {
                 })?;
                 begin.v = 2; begin.retirement = Some(RetirementIntent::RestoreSource);
                 begin.restore_of = Some(original); begin.restore_claim = Some(claim.to_string());
-                let length = serde_json::to_vec(&begin).map_err(|e| OperationError::Worker(e.to_string()))?.len();
+                let length = serde_json::to_vec(&begin).map_err(|e| OperationError::worker_failure("operation", e))?.len();
                 journal.reserve(op, 3, length.saturating_mul(3).saturating_add(16384))?;
                 armed.store(true, Ordering::SeqCst);
                 if dropped.load(Ordering::SeqCst) { shared.paused.store(true, Ordering::Release); }
@@ -504,7 +526,7 @@ impl OperationEngine {
                 Ok(RetainedSourceRestoreRequest { source, payload, anchor, claim_name })
             }).await?;
             Ok::<_, OperationError>((guard, request))
-        }.await.map_err(|error| RetirementExecutionError::Worker(error.to_string()))?;
+        }.await.map_err(|error| RetirementExecutionError::WorkerFailure { op: "retirement", source: Box::new(error) })?;
         let (guard, request) = admit;
         let context = context.child();
         let cancellation = super::CancelOnDrop(context.clone());
@@ -590,7 +612,10 @@ impl OperationEngine {
             drop(guard);
             let _ = sender.send(result);
         }));
-        let result = receiver.await.map_err(|e| RetirementExecutionError::Worker(e.to_string()));
+        let result = receiver.await.map_err(|e| RetirementExecutionError::WorkerFailure {
+            op: "retirement",
+            source: Box::new(e),
+        });
         drop(cancellation);
         result?
     }
@@ -619,7 +644,7 @@ impl OperationEngine {
                 self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
             let running = wait(&context, self.0.running.clone().acquire_many_owned(super::RUNNING))
                 .await?
-                .map_err(|error| OperationError::Worker(error.to_string()))?;
+                .map_err(|error| OperationError::worker_failure("operation", error))?;
             let op = OpId::new()?;
             let armed = Arc::new(AtomicBool::new(false));
             let dropped = Arc::new(AtomicBool::new(false));
@@ -720,7 +745,7 @@ impl OperationEngine {
                     begin.retirement = Some(RetirementIntent::PurgeSource);
                     begin.restore_of = Some(original);
                     let length = serde_json::to_vec(&begin)
-                        .map_err(|e| OperationError::Worker(e.to_string()))?
+                        .map_err(|e| OperationError::worker_failure("operation", e))?
                         .len();
                     journal.reserve(op, 3, length.saturating_mul(3).saturating_add(16384))?;
                     armed.store(true, Ordering::SeqCst);
@@ -735,7 +760,10 @@ impl OperationEngine {
             Ok::<_, OperationError>((guard, request))
         }
         .await
-        .map_err(|error| RetirementExecutionError::Worker(error.to_string()))?;
+        .map_err(|error| RetirementExecutionError::WorkerFailure {
+            op: "retirement",
+            source: Box::new(error),
+        })?;
         let (guard, request) = admit;
         let context = context.child();
         let cancellation = super::CancelOnDrop(context.clone());
@@ -817,7 +845,10 @@ impl OperationEngine {
             drop(guard);
             let _ = sender.send(result);
         }));
-        let result = receiver.await.map_err(|e| RetirementExecutionError::Worker(e.to_string()));
+        let result = receiver.await.map_err(|e| RetirementExecutionError::WorkerFailure {
+            op: "retirement",
+            source: Box::new(e),
+        });
         drop(cancellation);
         result?
     }
@@ -837,7 +868,7 @@ impl OperationEngine {
             self.0.queue.clone().try_acquire_owned().map_err(|_| OperationError::Busy)?;
         let running = wait(&context, self.0.running.clone().acquire_owned())
             .await?
-            .map_err(|error| OperationError::Worker(error.to_string()))?;
+            .map_err(|error| OperationError::worker_failure("operation", error))?;
         self.ready()?;
         context.check()?;
         let op = OpId::new()?;
@@ -874,7 +905,7 @@ impl OperationEngine {
             begin.v = 2;
             begin.retirement = Some(RetirementIntent::RetainedSource);
             let length = serde_json::to_vec(&begin)
-                .map_err(|error| OperationError::Worker(error.to_string()))?
+                .map_err(|error| OperationError::worker_failure("operation", error))?
                 .len();
             // Begin, retained observation and later explicit Reviewed record. Refusal
             // here precedes all namespace changes. Existing journal limits still apply.

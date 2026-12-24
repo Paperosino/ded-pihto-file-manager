@@ -849,6 +849,7 @@ pub(super) async fn run_batch(
                     OperationError::Backend(VfsError::DestinationChanged { .. })
                         | OperationError::Uncertain { .. }
                         | OperationError::Worker(_)
+                        | OperationError::WorkerFailure { .. }
                         | OperationError::Journal(_)
                         | OperationError::RecoveryRequired
                 );
