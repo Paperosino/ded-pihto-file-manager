@@ -3310,7 +3310,8 @@
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-010.json",
@@ -17865,7 +17866,8 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
@@ -17962,7 +17964,8 @@
         "crates/hics-fm-qt/src/model/collection.rs",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
@@ -18020,7 +18023,8 @@
         "docs/implementation/VFS_TELEMETRY.md",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
@@ -18145,7 +18149,8 @@
         "docs/implementation/VFS_TELEMETRY.md",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
@@ -18234,7 +18239,8 @@
         "docs/implementation/FIRST_FRAME_OBSERVERS.md",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
@@ -18244,7 +18250,7 @@
         "qa/listing/projection.cpp",
         "script:metadata-window"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. 258258762 нс на 10000, выше бюджета. Debug offscreen."
+      "remaining": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 149,73 мс, повтор 145,40 мс. Обе попытки выше 100 мс."
     },
     {
       "id": "REQ-PERF-174",
@@ -18269,7 +18275,8 @@
         "docs/implementation/FIRST_FRAME_OBSERVERS.md",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-174.json",
@@ -18279,7 +18286,7 @@
         "qa/listing/projection.cpp",
         "qa/listing/window.sh"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. 203276 КиБ в stress, выше бюджета. Debug offscreen."
+      "remaining": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 216140 КиБ сверх исходного, больше 61440 КиБ."
     },
     {
       "id": "REQ-PERF-175",
@@ -18301,16 +18308,18 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-175.json",
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "qa/listing/projection.cpp"
+        "qa/listing/projection.cpp",
+        "qa/listing/window.sh"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. scroll_p99_ms=14.25 (порог 16.7)"
+      "remaining": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 100 интервалов, p99 11,09 мс в Qt software."
     },
     {
       "id": "REQ-PERF-176",
@@ -30422,7 +30431,8 @@
         "qa/listing/run.sh",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-104.json",
@@ -30453,7 +30463,8 @@
         "docs/implementation/FIRST_FRAME_OBSERVERS.md",
         "crates/hics-fm-qt/src/model/window.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
-        "qml/Hics/Files/FileView.qml"
+        "qml/Hics/Files/FileView.qml",
+        "docs/implementation/METADATA_WINDOW.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-105.json",
@@ -30462,7 +30473,7 @@
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "qa/listing/window.sh"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. p99 12288743 нс при программной прокрутке offscreen. Debug offscreen."
+      "remaining": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 11,63 и 11,09 мс offscreen на программной прокрутке."
     },
     {
       "id": "REQ-UX-001",
