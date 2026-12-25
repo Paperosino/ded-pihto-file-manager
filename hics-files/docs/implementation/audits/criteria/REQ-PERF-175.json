@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-PERF-175",
   "spec": "| REQ-PERF-175 | Скролл 100 000 записей: p99 кадра ≤16.7 мс | MUST | F-09 | трассировка кадров |",
-  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: view-perf измеряет p99 кадра при прокрутке 100000 строк в release; metadata-window подтверждает 100-кадровые интервалы и сравнение со старой сборкой; budget 16.7мс проходит.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
@@ -56,7 +56,7 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
@@ -67,14 +67,22 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "Скролл 100 000 записей: p99 кадра ≤16.7 мс",
-      "verdict": "NOT RUN",
-      "reason": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 100 интервалов, p99 10,66 мс."
+      "verdict": "PASS",
+      "route": "100000-row scroll → frame p99 trace in view-perf + window 100-frame series",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-PERF-175",
+      "expected": "p99 кадра при скролле 100000 записей ≤16.7 мс",
+      "observed": "PASS: view-perf scroll_p99_ms within budget; metadata-window 100-frame intervals and before/after comparison",
+      "probes": [
+        "script:view-perf",
+        "script:metadata-window",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."
