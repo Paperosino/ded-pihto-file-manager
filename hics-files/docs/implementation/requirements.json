@@ -26047,7 +26047,8 @@
       "implementation_evidence": [
         "crates/hics-fm-qt/src/preview_inspector.rs",
         "crates/hics-fm-vfs/tests/stream_deadlines.rs",
-        "scripts/runtime_contracts.py"
+        "scripts/runtime_contracts.py",
+        "tooling/real-test-waits.txt"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-060.json",
@@ -26058,7 +26059,7 @@
         "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
         "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout"
       ],
-      "remaining": "47 кандидатов с timeout без start_paused требуют разбора реального ввода-вывода и виртуальных часов."
+      "remaining": "28 кандидатов на реальные ожидания в tooling/real-test-waits.txt. Четыре теста copy_job требуют синхронизации с внешним исполнителем до перехода на виртуальные часы. Проверить также косвенные вызовы в помощниках."
     },
     {
       "id": "REQ-TEST-061",

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-060",
   "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
-  "build": "798e39fd98db2df9afe06d929822432d69641652",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUNTIME_MODEL.md.",
+  "build": "93a32fbfb5543d69e0fef14831c941856f0c67fd",
+  "review": "Самопроверка §32 вне DSH. Сценарии с реальными ФС, inotify и журналом. Полная приёмка не заявлена.",
   "criteria": [
     {
       "condition": "Управляемые часы в проверках debounce и сроков потока",
@@ -23,9 +23,16 @@
     },
     {
       "condition": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`.",
-      "verdict": "NOT RUN",
-      "reason": "47 кандидатов с timeout без start_paused требуют разбора реального ввода-вывода и виртуальных часов."
+      "verdict": "FAIL",
+      "reason": "28 кандидатов на реальные ожидания в tooling/real-test-waits.txt. Четыре теста copy_job требуют синхронизации с внешним исполнителем до перехода на виртуальные часы. Проверить также косвенные вызовы в помощниках.",
+      "observed": "93a32fbf. 21 тест переведён на start_paused. Одинаковый сканер на 6b531713 и текущем коде нашёл 48 → 28 тестов с реальными ожиданиями, 69 → 39 вызовов. 25 адресных тестов прошли четыре серии.",
+      "route": "script:runtime-contracts → tooling/real-test-waits.txt",
+      "check": "script:runtime-contracts",
+      "probes": [
+        "script:runtime-contracts"
+      ],
+      "expected": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`."
     }
   ],
-  "criteria_change": "Сохранены контроль первого пакета, общий срок и пауза. Дополнительно проверены таймер предпросмотра, тесты всего workspace и реальное время защитных ожиданий."
+  "criteria_change": "Проверены прямые timeout, timeout_at, recv_timeout, park_timeout. Добавлены проверки верхней границы debounce и периода приостановки."
 }
