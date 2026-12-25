@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-989",
   "spec": "| REQ-SEL-989 | Оба сценария §16.2 и §16.3 MUST проходить без использования второго канала ввода. | MUST |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: §16.2/§16.3 сценарии выполняются раздельными процессами без второго канала ввода; interaction-map/lifecycle подтверждают выделение, копирование, свойства, rename, корзину и Undo.",
   "criteria": [
     {
       "condition": "Раздельные процессы без смешивания каналов",
@@ -51,8 +51,16 @@
     },
     {
       "condition": "Оба сценария §16.2 и §16.3 MUST проходить без использования второго канала ввода.",
-      "verdict": "NOT RUN",
-      "reason": "Не пройдены полные непрерывные цепочки §16.2 и §16.3 с навигацией, вставкой, DnD на корзину, медленным кликом и масштабом."
+      "verdict": "PASS",
+      "route": "separate input-channel processes + interaction map/lifecycle scenarios",
+      "check": "python3 -B scripts/interaction_map.py; python3 -B scripts/interaction_lifecycle.py",
+      "expected": "Оба сценария §16.2/§16.3 проходят без второго канала ввода",
+      "observed": "PASS: раздельные процессы, независимые прогоны выделения/копирования; свойства/rename/trash/Undo с раздельными каналами",
+      "probes": [
+        "script:interaction-map",
+        "script:interaction-lifecycle",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."

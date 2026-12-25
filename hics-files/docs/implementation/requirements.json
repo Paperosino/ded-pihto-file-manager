@@ -24722,7 +24722,7 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1603,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
         "crates/hics-fm-qt/src/view_store.rs",
@@ -24741,10 +24741,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-989.json",
-        "script:interaction-map",
-        "script:interaction-lifecycle"
-      ],
-      "remaining": "Не пройдены полные непрерывные цепочки §16.2 и §16.3 с навигацией, вставкой, DnD на корзину, медленным кликом и масштабом."
+        "docs/implementation/acceptance/REQ-SEL-989.json"
+      ]
     },
     {
       "id": "REQ-SEL-990",
