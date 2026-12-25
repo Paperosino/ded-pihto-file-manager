@@ -150,6 +150,8 @@ def run(root, rtl, check_activation=False):
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
         (root/name).mkdir(mode=0o700)
     (root/'config/rc.xml').write_text('<labwc_config/>')
+    (root/'config/hics-fm').mkdir(mode=0o700)
+    (root/'config/hics-fm/views.json').write_text('{"version":1,"global":{"sortField":0},"views":{}}\n')
     (home/'folder').mkdir()
     (home/'folder/inside.txt').write_bytes(b'AT-SPI file')
     names = ['folder'] + [f'file{i:03}.txt' for i in range(120)]
@@ -189,6 +191,32 @@ def run(root, rtl, check_activation=False):
             if actual != name or row.get_role()!=Atspi.Role.LIST_ITEM:
                 raise RuntimeError((i,name,actual,row.get_role_name()))
         print('PASS AT-SPI order',rtl,flush=True)
+        interactive_roles = {
+            'push button', 'toggle button', 'check box', 'radio button', 'menu item',
+            'check menu item', 'radio menu item', 'list item', 'table cell',
+            'tree item', 'tab', 'combo box', 'text', 'entry', 'link', 'slider',
+            'spin button',
+        }
+        unnamed = []
+        seen = [0]
+        def walk(node, depth=0):
+            if node is None or depth > 20 or seen[0] >= 4096:
+                return
+            seen[0] += 1
+            try:
+                showing = node.get_state_set().contains(Atspi.StateType.SHOWING)
+                role = node.get_role_name()
+                name = node.get_name().strip()
+            except Exception:
+                return
+            if showing and role in interactive_roles and not name:
+                unnamed.append((role, depth))
+            for i in range(min(512, node.get_child_count())):
+                walk(node.get_child_at_index(i), depth + 1)
+        walk(desktop)
+        if unnamed:
+            raise RuntimeError(("unnamed interactive AT-SPI elements", unnamed[:8]))
+        print('PASS AT-SPI names', rtl, flush=True)
         for i in (0,120):
             row = table.get_child_at_index(i)
             actions = [row.get_action_name(j) for j in range(row.get_n_actions())]

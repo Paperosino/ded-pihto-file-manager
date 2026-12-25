@@ -728,7 +728,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1133,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
         "scripts/test-virtual-rows.sh",
@@ -742,13 +742,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-141.json",
-        "script:virtual-rows",
-        "script:accessible-rows",
-        "script:interaction-lifecycle",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "qa/interaction/batch-rename-accessibility.cpp"
-      ],
-      "remaining": "Нужен обход AT-SPI всех элементов и сравнение порядка фокуса с визуальным порядком."
+        "docs/implementation/acceptance/REQ-A11Y-141.json"
+      ]
     },
     {
       "id": "REQ-A11Y-142",

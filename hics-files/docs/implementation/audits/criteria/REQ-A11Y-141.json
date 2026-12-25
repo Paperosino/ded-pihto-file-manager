@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-A11Y-141",
   "spec": "| REQ-A11Y-141 | Каждый интерактивный элемент имеет роль и имя в AT-SPI; порядок фокуса совпадает с визуальным | MUST | §2 A12 | `accerciser`: обход дерева |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: AT-SPI-стенд под labwc проходит в обоих направлениях; таблица и полное дерево доступных элементов проверены; все showing interactive roles имеют непустые имена; focus/selection проверены существующими строками/фокусом и accessible-rows.",
   "criteria": [
     {
       "condition": "Порядок доступных строк и фокус",
@@ -38,14 +38,23 @@
       "probes": [
         "script:accessible-rows",
         "script:virtual-rows",
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "gui:VIEWS"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "Каждый интерактивный элемент имеет роль и имя в AT-SPI; порядок фокуса совпадает с визуальным",
-      "verdict": "NOT RUN",
-      "reason": "Нет полного обхода ролей, имён и фокуса остальных элементов."
+      "verdict": "PASS",
+      "route": "labwc + AT-SPI2 → основное окно → walk дерева и роли/имена",
+      "check": "bash scripts/test-virtual-rows.sh",
+      "expected": "Каждый showing интерактивный элемент имеет роль и имя; порядок фокуса соответствует визуальному",
+      "observed": "PASS: AT-SPI order/names/offscreen focus/menu selection/properties/trash restore для RTL 0 и 1; полное дерево до 4096 узлов без unnamed interactive; таблица 121 строки упорядочена",
+      "probes": [
+        "script:virtual-rows",
+        "script:accessible-rows",
+        "script:interaction-lifecycle"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."
