@@ -119,7 +119,7 @@ impl qobject::FolderModel {
         self.as_mut().set_location(QString::from(location_text(&uri)));
         self.as_mut().set_error(QString::default());
         self.as_mut().set_listing_failure(QString::default());
-        if uri.is_archive() {
+        if uri.is_virtual() {
             self.as_mut().stop_watching();
             self.as_mut().rust_mut().selection.clear();
         } else {
@@ -153,7 +153,7 @@ impl qobject::FolderModel {
             }
             let order = format!("{sort:?}");
             let ticket = view_cache::generation();
-            let cached = if changed_folder && !uri.is_archive() {
+            let cached = if changed_folder && !uri.is_virtual() {
                 let remote = hics_fm_vfs::mounts::listing_kind(&uri).await.is_some();
                 view_cache::preview(&uri, &order, remote, false)
             } else {

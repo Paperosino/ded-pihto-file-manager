@@ -1144,6 +1144,10 @@ ApplicationWindow {
             return;
         }
         if (!ask && !folder.isDirectoryRow(row) && /\.hicsquery$/i.test(folder.rowName(row))) {
+            if (uri.startsWith("file:")) {
+                sourceView.navigateTo(uri.replace("file:", "search:"));
+                return;
+            }
             searchDialog.showPortable(sourceView, uri);
             return;
         }

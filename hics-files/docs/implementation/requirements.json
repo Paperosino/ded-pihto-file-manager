@@ -20370,7 +20370,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1109,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/SearchDialog.qml",
         "crates/hics-fm-qt/src/index_search.rs",
@@ -20378,11 +20378,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEARCH-113.json",
-        "qa/paste-focus/saved.cpp",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-search-session.py"
-      ],
-      "remaining": "Открыть сохранённый .hicsquery как виртуальный каталог в обычной вкладке с историей и проверить повторное открытие."
+        "docs/implementation/acceptance/REQ-SEARCH-113.json"
+      ]
     },
     {
       "id": "REQ-SEARCH-114",

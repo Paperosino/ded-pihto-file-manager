@@ -13,6 +13,7 @@ cxx.workspace = true
 gio = {version="~0.20.12", features=["v2_66"]}
 hics-fm-core.workspace = true
 hics-fm-backend-local.workspace = true
+hics-fm-vfs.workspace = true
 hics-fm-unicode = { version = "0.1", path = "../hics-fm-unicode" }
 tantivy = { version = "~0.22.1", default-features = false, features = ["mmap", "lz4-compression"] }
 ignore = "~0.4.23"
@@ -28,6 +29,7 @@ rustix = { version = "~1.1.2", features = ["fs", "process"] }
 tempfile.workspace = true
 
 [dev-dependencies]
+tokio.workspace = true
 tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
 
 [lints]

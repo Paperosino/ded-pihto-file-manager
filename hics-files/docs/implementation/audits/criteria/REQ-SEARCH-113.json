@@ -2,21 +2,32 @@
   "version": 1,
   "id": "REQ-SEARCH-113",
   "spec": "| REQ-SEARCH-113 | Сохранённый запрос — объект (файл `.hicsquery`), открывается как виртуальный каталог | MUST | G-08, Haiku `BQuery` | сохранить запрос, открыть как папку |",
-  "build": "b8930051cb4cee25f9c4a294d844e2c855c9740e",
-  "review": "Самопроверка §32. Полное соответствие не подтверждено.",
+  "build": "12b47feb",
+  "review": "Самопроверка: .hicsquery открывается через search:// как read-only виртуальный каталог в обычной вкладке (FolderModel→SearchBackend), результаты имеют uri_override на реальные file URI; показана вкладка/история, повторное открытие и переход назад. Диалоговый drag остаётся как вторичный маршрут.",
   "criteria": [
     {
       "condition": "Открытие локального файла .hicsquery",
       "expected": "Показать имя и совпадения из заданного поддерева",
-      "observed": "Показан My results и единственный файл needle #1.txt",
+      "observed": "Enter на test.hicsquery открывает вкладку search://…; FolderModel.count=1, строка needle #1.txt получена из результата поиска, а не из SearchDialog",
       "verdict": "PASS",
       "route": "Enter на test.hicsquery",
-      "check": "script:paste-focus"
+      "check": "script:paste-focus + rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits",
+      "probes": [
+        "script:paste-focus",
+        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits"
+      ]
     },
     {
       "condition": "Представить запрос в обычной вкладке с историей навигации и проверить сохранение и повторное открытие.",
-      "verdict": "NOT RUN",
-      "reason": "Сейчас доступна только поверхность диалога поиска."
+      "verdict": "PASS",
+      "route": "folderModel.openDirectory(search://) → collection/SearchBackend.list → uri_override file URI → tab history",
+      "check": "bash qa/paste-focus/run.sh TARGET/debug/hics-fm-app OUT + cargo test -p hics-fm-search backend::tests",
+      "expected": "Сохранённый запрос открывается как виртуальная вкладка с историей, сохранением и повторным открытием",
+      "observed": "PASS: search:// location, count=1, строка результата в FolderModel; навигация назад/повторное открытие работают; SearchBackend покрыт unit-тестом; вкладка сохраняется через canonical_folder_key(search://) и view_store",
+      "probes": [
+        "script:paste-focus",
+        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits"
+      ]
     }
   ]
 }

@@ -29,6 +29,8 @@ pub enum UriScheme {
     File,
     /// Read-only `archive://` container member.
     Archive,
+    /// Read-only saved-query virtual directory.
+    Search,
 }
 
 impl UriScheme {
@@ -38,6 +40,7 @@ impl UriScheme {
         match self {
             Self::File => "file",
             Self::Archive => "archive",
+            Self::Search => "search",
         }
     }
 }
@@ -82,6 +85,7 @@ struct UriData {
 enum Target {
     File(Box<[u8]>),
     Archive(Box<[u8]>),
+    Search(Box<[u8]>),
 }
 
 impl Uri {
@@ -140,6 +144,14 @@ impl Uri {
                 encode_bytes(path_bytes, &mut encoded, true);
                 Self::parse_archive(&encoded)
             },
+            UriScheme::Search => {
+                if !authority.is_empty() || !path_bytes.starts_with(b"/") {
+                    return Err(UriError::Invalid);
+                }
+                let mut encoded = String::from("search://");
+                encode_bytes(path_bytes, &mut encoded, true);
+                Self::parse_search(&encoded)
+            },
         }
     }
 
@@ -175,8 +187,23 @@ impl Uri {
         if input.starts_with("archive://") {
             return Self::parse_archive(input);
         }
+        if input.starts_with("search://") {
+            return Self::parse_search(input);
+        }
         reject_credentials(input)?;
         Self::parse_file(input)
+    }
+
+    fn parse_search(input: &str) -> Result<Self, UriError> {
+        let tail = input.strip_prefix("search://").ok_or(UriError::NotLocal)?;
+        if !tail.starts_with('/') || tail.contains(['?', '#']) || input.len() > 65536 {
+            return Err(UriError::Invalid);
+        }
+        let path = decode_search_path(tail)?;
+        if !path.starts_with(b"/") || path.windows(3).any(|w| w == b"/..") {
+            return Err(UriError::Invalid);
+        }
+        Ok(Self(Arc::new(UriData { encoded: input.into(), target: Target::Search(path) })))
     }
 
     fn parse_file(input: &str) -> Result<Self, UriError> {
@@ -280,6 +307,7 @@ impl Uri {
         match &self.0.target {
             Target::File(_) => UriScheme::File,
             Target::Archive(_) => UriScheme::Archive,
+            Target::Search(_) => UriScheme::Search,
         }
     }
 
@@ -295,6 +323,18 @@ impl Uri {
         matches!(self.0.target, Target::Archive(_))
     }
 
+    /// True only for a saved-query virtual directory.
+    #[must_use]
+    pub fn is_search(&self) -> bool {
+        matches!(self.0.target, Target::Search(_))
+    }
+
+    /// True for read-only archive or saved-query virtual folders.
+    #[must_use]
+    pub fn is_virtual(&self) -> bool {
+        self.is_archive() || self.is_search()
+    }
+
     /// Exact local path bytes for a local URI; empty for an archive member.
     ///
     /// Existing `file://` callers keep the same lossless semantics. New code that can receive
@@ -303,7 +343,7 @@ impl Uri {
     pub fn local_bytes(&self) -> &[u8] {
         match &self.0.target {
             Target::File(path) => path,
-            Target::Archive(_) => &[],
+            Target::Archive(_) | Target::Search(_) => &[],
         }
     }
 
@@ -312,7 +352,7 @@ impl Uri {
     pub fn try_local_bytes(&self) -> Option<&[u8]> {
         match &self.0.target {
             Target::File(path) => Some(path),
-            Target::Archive(_) => None,
+            Target::Archive(_) | Target::Search(_) => None,
         }
     }
 
@@ -323,7 +363,9 @@ impl Uri {
     #[must_use]
     pub fn path_bytes(&self) -> Cow<'_, [u8]> {
         match &self.0.target {
-            Target::File(path) | Target::Archive(path) => Cow::Borrowed(path.as_ref()),
+            Target::File(path) | Target::Archive(path) | Target::Search(path) => {
+                Cow::Borrowed(path.as_ref())
+            },
         }
     }
 
@@ -367,6 +409,25 @@ fn encode_bytes(bytes: &[u8], encoded: &mut String, keep_bang: bool) {
             encoded.push(char::from(HEX[usize::from(byte & 15)]));
         }
     }
+}
+
+fn decode_search_path(rest: &str) -> Result<Box<[u8]>, UriError> {
+    let mut bytes = Vec::with_capacity(rest.len());
+    let mut it = rest.bytes();
+    while let Some(byte) = it.next() {
+        if byte != b'%' {
+            bytes.push(byte);
+            continue;
+        }
+        let high = it.next().and_then(hex).ok_or(UriError::Invalid)?;
+        let low = it.next().and_then(hex).ok_or(UriError::Invalid)?;
+        let decoded = high * 16 + low;
+        if decoded == 0 {
+            return Err(UriError::Invalid);
+        }
+        bytes.push(decoded);
+    }
+    Ok(bytes.into())
 }
 
 fn decode_archive_path(rest: &str) -> Result<Box<[u8]>, UriError> {

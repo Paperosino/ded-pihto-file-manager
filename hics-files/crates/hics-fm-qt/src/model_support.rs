@@ -25,6 +25,9 @@ pub(crate) fn local_uri_bytes(uri: &Uri) -> Result<&[u8], UriError> {
 
 /// A cache/navigation key, not a filesystem canonicalization or symlink resolution.
 pub(crate) fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
+    if text.starts_with("search://") {
+        return Uri::parse(text);
+    }
     let parsed = if text.starts_with("file://") {
         Uri::parse(text)?
     } else {
@@ -95,7 +98,7 @@ pub(crate) fn matching_visible_source_ids(
 
 /// The address-bar text for a folder: exact bytes when they are printable, else the URI.
 pub(crate) fn location_text(uri: &Uri) -> &str {
-    if uri.is_archive() {
+    if uri.is_virtual() {
         return uri.as_str();
     }
     std::str::from_utf8(uri.local_bytes())

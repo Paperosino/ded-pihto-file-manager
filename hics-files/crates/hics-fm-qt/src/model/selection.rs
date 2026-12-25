@@ -189,7 +189,7 @@ impl qobject::FolderModel {
         let Some(id) = self.entry_at_row(row).map(|entry| entry.id) else {
             return;
         };
-        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+        if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             // Archive entry IDs live only within this listing generation.
             let order = self.visible_order();
             let selection = &mut self.as_mut().rust_mut().selection;
@@ -328,7 +328,7 @@ impl qobject::FolderModel {
         if self.rust().busy || self.rust().projecting {
             return;
         }
-        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+        if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             let order = self.visible_order();
             self.as_mut().rust_mut().selection.select_all(&order);
             self.sync_selection_context();
@@ -443,7 +443,7 @@ impl qobject::FolderModel {
         if self.rust().busy || self.rust().projecting {
             return;
         }
-        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+        if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             let order = self.visible_order();
             self.as_mut().rust_mut().selection.invert(&order);
             self.sync_selection_context();
@@ -462,7 +462,7 @@ impl qobject::FolderModel {
         if self.rust().projecting {
             return;
         }
-        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+        if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             self.as_mut().rust_mut().selection.clear();
             self.sync_selection_context();
             return;
@@ -583,7 +583,7 @@ impl qobject::FolderModel {
         self.sync_selection_context();
     }
     pub fn sync_selection_context(mut self: Pin<&mut Self>) {
-        if self.rust().uri.as_ref().is_some_and(Uri::is_archive) {
+        if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             let state = self.rust();
             let changes: Vec<_> = state
                 .row_by_id

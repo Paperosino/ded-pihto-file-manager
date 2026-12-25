@@ -19,6 +19,9 @@ pub(super) async fn describe_batch(
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         context.check()?;
+        if uri.is_virtual() {
+            return Ok(batch);
+        }
         let values = crate::row::collect_mimes(&uri, &batch, &context)?;
         let mut rows = cache.write().unwrap_or_else(std::sync::PoisonError::into_inner);
         context.check()?;
@@ -149,7 +152,7 @@ pub(crate) async fn collect(
 ) -> Result<Vec<DirEntry>, VfsError> {
     use hics_fm_vfs::mounts::{self, MountIssue, MountedKind};
     context.check()?;
-    if uri.is_archive() {
+    if uri.is_virtual() {
         return collect_once(uri, context, sort, refresh, false, mime_rows, None).await;
     }
     let Some((kind, id)) = mounts::listing_mount(uri).await else {
@@ -203,7 +206,7 @@ pub(super) async fn initial(
     show_hidden: bool,
     mimes: Arc<crate::row::MimeRows>,
 ) -> Result<(Vec<DirEntry>, bool, bool), VfsError> {
-    if uri.is_archive() || sort.group != 0 || hics_fm_vfs::mounts::listing_kind(uri).await.is_some()
+    if uri.is_virtual() || sort.group != 0 || hics_fm_vfs::mounts::listing_kind(uri).await.is_some()
     {
         return collect(uri, context, sort, false, mimes).await.map(|rows| (rows, false, false));
     }
@@ -302,6 +305,8 @@ async fn collect_once(
     options.stat_sync = if refresh { StatSync::Refresh } else { StatSync::Cached };
     let mut stream = if uri.is_archive() {
         hics_fm_backend_archive::ArchiveBackend::default().list(uri, options, context.child())?
+    } else if uri.is_search() {
+        hics_fm_search::SearchBackend::default().list(uri, options, context.child())?
     } else {
         crate::network_runtime::listing(mounted, || {
             LocalBackend.list(uri, options, context.child())
@@ -377,11 +382,13 @@ async fn collect_once(
             // complete keys and ends with the unique entry ID.
             let values = if batch_mime || presorted {
                 Default::default()
-            } else if uri.is_archive() {
-                if let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref()) {
-                    let mode = crate::view_store::archive_encoding(&first.key, None);
-                    for e in &mut entries {
-                        hics_fm_backend_archive::select_encoding(e, mode);
+            } else if uri.is_virtual() {
+                if uri.is_archive() {
+                    if let Some(first) = entries.first().and_then(|e| e.archive_names.as_ref()) {
+                        let mode = crate::view_store::archive_encoding(&first.key, None);
+                        for e in &mut entries {
+                            hics_fm_backend_archive::select_encoding(e, mode);
+                        }
                     }
                 }
                 for entry in &entries {

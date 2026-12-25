@@ -6,10 +6,16 @@ fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
             .map_err(|_| hics_fm_core::UriError::Invalid)?;
         return Uri::parse(text);
     }
+    if text.starts_with("search://") {
+        return Uri::parse(text);
+    }
     canonical_location_uri(text)
 }
 
 pub(super) fn parent_of(uri: &Uri) -> Option<Uri> {
+    if uri.is_search() {
+        return None;
+    }
     if uri.is_archive() {
         use hics_fm_backend_archive::{Address, MAX_ARCHIVE_CHAIN_DEPTH};
         return Address::parse(uri.as_str(), MAX_ARCHIVE_CHAIN_DEPTH)
@@ -53,6 +59,9 @@ pub(super) fn crumb_labels_for(uri: &Uri) -> Vec<String> {
         .collect()
 }
 pub(super) fn ancestor_at(uri: &Uri, levels: i32) -> Option<Uri> {
+    if uri.is_search() {
+        return None;
+    }
     if uri.is_archive() {
         if levels < 0 {
             return None;
@@ -110,7 +119,7 @@ impl qobject::FolderModel {
             }
         });
         match parsed {
-            Some(uri) if uri.is_archive() => {
+            Some(uri) if uri.is_virtual() => {
                 self.start_listing(uri);
                 true
             },
@@ -141,7 +150,7 @@ impl qobject::FolderModel {
         self.entry_at_row(row).is_some_and(|entry| {
             entry.kind == EntryKind::File
                 && (entry.local_identity.is_some()
-                    || self.rust().uri.as_ref().is_some_and(Uri::is_archive))
+                    || self.rust().uri.as_ref().is_some_and(Uri::is_virtual))
         })
     }
 
@@ -341,7 +350,10 @@ impl qobject::FolderModel {
     }
     pub fn begin_selection_navigation(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
-        let uri = if text.starts_with("file://") || text.starts_with("archive://") {
+        let uri = if text.starts_with("file://")
+            || text.starts_with("archive://")
+            || text.starts_with("search://")
+        {
             Uri::parse(&text)
         } else {
             Uri::from_absolute_bytes(text.as_bytes())
@@ -358,7 +370,10 @@ impl qobject::FolderModel {
     #[must_use = "check whether the requested location was accepted"]
     pub fn open_directory(mut self: Pin<&mut Self>, path: &QString) -> bool {
         let text = path.to_string();
-        let parsed = if text.starts_with("file://") || text.starts_with("archive://") {
+        let parsed = if text.starts_with("file://")
+            || text.starts_with("archive://")
+            || text.starts_with("search://")
+        {
             Uri::parse(&text)
         } else {
             Uri::from_absolute_bytes(text.as_bytes())
@@ -664,7 +679,7 @@ impl qobject::FolderModel {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
         };
-        if uri.is_archive() {
+        if uri.is_virtual() {
             self.as_mut().set_volume_free_bytes(QString::default());
             self.set_volume_read_only(true);
             return;

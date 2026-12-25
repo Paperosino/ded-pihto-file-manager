@@ -42,6 +42,9 @@ fn canonical_folder_key(path: &str) -> Option<String> {
         hics_fm_backend_archive::Address::parse(path, 2).ok()?;
         return Some(hics_fm_core::Uri::parse(path).ok()?.to_string());
     }
+    if path.starts_with("search://") {
+        return Some(hics_fm_core::Uri::parse(path).ok()?.to_string());
+    }
     let uri = if path.starts_with("file://") {
         hics_fm_core::Uri::parse(path)
     } else {
@@ -839,7 +842,7 @@ fn runtime_store() -> &'static std::sync::Mutex<RuntimeStore> {
 /// Canonical persistent key; a trailing slash does not create a second Home record.
 /// Raw path bytes and every component are preserved; no filesystem resolution occurs.
 pub(crate) fn folder_key(uri: &hics_fm_core::Uri) -> String {
-    if uri.is_archive() {
+    if uri.is_virtual() {
         return uri.to_string();
     }
     let bytes = uri.local_bytes();
