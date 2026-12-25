@@ -17,4 +17,4 @@ for test in tests:
     if result.returncode:
         sys.stdout.write(result.stdout.decode(errors="replace"))
         raise SystemExit(f"scale-200 regression failed: {test}")
-print("PASS scale 200 screens=empty-state,palette,typeahead,batch-rename dialogs=properties-shared")
+print("PASS scale 200 screens=empty-state,palette,typeahead,batch-rename")

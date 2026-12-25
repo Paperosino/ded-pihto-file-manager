@@ -1,0 +1,121 @@
+{
+  "id": "REQ-A11Y-033",
+  "schema": 2,
+  "sources": "f7c94fbec35565977de60604eef4a5d14611476d75380425f76d4f3fb22e8847",
+  "requirement": "2467c03df23bdb736b0745ce839d265a7812113b80b18567cdd217767f3f19de",
+  "matrix": "ba4e35e90644fcff17d1a457fcf6f6c466afe4ec853cbf18d876271c6407a352",
+  "spec": "d052775967eb7306f45fd8da9299d907f7b1ae1f1e7c51d4ad1c202d12f07198",
+  "status": "PASS",
+  "mode": "development",
+  "base": "9f27630094f3c718f8599b47138787fa8e974285",
+  "binary": "3139437034c2da2b34764f636094fa7630a336558aef25c3c1b77025a7feae29",
+  "cli": "583eeaa9987077fefd6dfeb782922f94d46e8ec530bd7e8c5c10a2de253d9e20",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "95bc4240cf2091803fad3f4819fec9683d8d4a33618b1d6d9354ad90159c74f3"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "cc2ec7b04e7d190aa4aa18df19ca5c902783d425b963028d4dd2d2d2969218fa",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8d1a4f43b22c949c846a212f512ec842fb8f34fa0c35a598f628ef69ab2094c6",
+      "cacheKey": "24273d2d433538f2e9145d401a915bd533c675944143d65253e49a2f5c577da9",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bb299463ef183d83ee8f8367c18396234cf1c9f605bdd6d71e4d518cb60dfb32",
+      "cacheKey": "14e3bee053fdefb4f27d03f2f5a796e1bd32cf4318b4c0ad77227891c915f50a",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "63ebc8a8e40a738ff979f147c60f9b055f20703c37b2d6b3fe37bf35cf42cb49",
+      "cacheKey": "18e65f283ab162372e4d322601ea9cc030942273103f9ca04b75ab6204c9273e",
+      "reused": false
+    },
+    "script:crash-viewer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed29be00b7fcc7ad97b3e4b2502714ad5b22972d8708279ffbc099bc17e0f23f"
+    },
+    "script:scale-200": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0773c62f227aab20373663a4e31101bf6884e6141ea8a7a8abd85985b2215c33"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "694de499d0a694db5109afaf47ae8607f4b5da16901b7482bbf72ffcfb74481d",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "21df0f3976e7b5d4d2fdc8356dce945f71c81071daf958813d4430ec77f530e7",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "66978384c2f601d3e6c02daed2d17f8a841dda48ea80564bff915a233f20309f",
+      "cacheKey": "da3f84da524d2df30dc457af70c4372c3532daad97479d867b587f5b4f39ae52",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "e60d37a3463015a9da6bc1dce6f45933b53a036b77bdd60115f75f8d1e593991",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "8dd8f16231174dc7a662425a5b1cc920ca70af4731fd56f55e06f96f0aeba829",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "90e6a0eb9abfa65bd8c0f4aef624183b71e0bdf0e272b24bb01d29df7a06f427"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0469b8319adf2fa4d1402e626f7bee68604fb8291c7b508a6e43005f88fd7f46"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ddfea535365ff92d7a041be1555a58bbe2b28faf032a1e01fa12fed91f2b3e0b"
+    }
+  },
+  "frames": {
+    "CRASH_REPORTS": {
+      "path": "CRASH_REPORTS/frames/2286200-11.png",
+      "png": "51641bc25d7630f7f235efc045f3151748a434e244ed2ecef3b106827d59d192",
+      "observation": "Диалог «Отчёты о сбоях» при 200% масштабе в тёмной теме: заголовок, оба образца и кнопка «Закрыть» полностью видимы внутри скруглённой панели, текст не обрезан, фокус на кнопке."
+    }
+  }
+}

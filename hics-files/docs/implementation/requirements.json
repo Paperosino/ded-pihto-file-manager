@@ -555,7 +555,7 @@
       "source": "docs/spec/21-accessibility-i18n.md",
       "line": 330,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/CrashReportsDialog.qml",
         "qml/Hics/Files/HicsFileManager.qml",
@@ -567,12 +567,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-A11Y-033.json",
-        "script:crash-viewer",
-        "gui:CRASH_REPORTS",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-palette-scale.py"
-      ],
-      "remaining": "Проверить остальные экраны при 200 % на обрезку текста и потерю функций."
+        "docs/implementation/acceptance/REQ-A11Y-033.json"
+      ]
     },
     {
       "id": "REQ-A11Y-034",

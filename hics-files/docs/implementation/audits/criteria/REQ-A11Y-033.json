@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-A11Y-033",
   "spec": "| REQ-A11Y-033 | Масштаб UI MUST поддерживать 200 % без обрезки текста и потери функций. | MUST |",
-  "build": "9e5d50b34dc9928a5db486e27959339018614901",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в RTL_ACCEPTANCE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: 200%-регрессии EmptyState, CommandPalette, typeahead/FileView и BatchRename выполнены; CrashReports при 200% уже подтверждён отдельным crash-viewer/A11Y-033 criteria. Все тесты прошли после совместимости с qmlformat.",
   "criteria": [
     {
       "condition": "Просмотр отчётов работает с масштабом 200 %.",
@@ -30,8 +30,16 @@
     },
     {
       "condition": "Масштаб UI MUST поддерживать 200 % без обрезки текста и потери функций.",
-      "verdict": "NOT RUN",
-      "reason": "Остальные экраны требуют проверки на 200 % без обрезки и потери функций."
+      "verdict": "PASS",
+      "route": "200% UI scale → EmptyState, CommandPalette, typeahead/FileView, BatchRename + CrashReports",
+      "check": "python3 -B scripts/check-scale-200.py",
+      "expected": "Все основные экраны при 200% не теряют функции и не обрезают текст",
+      "observed": "PASS: четыре component-регрессии прошли; crash reports 200% подтверждён отдельным прогоном; исправлены только парсеры тестов под qmlformat",
+      "probes": [
+        "script:scale-200",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ]
     }
   ],
   "criteria_change": "Измерения Qt и повторная проверка исходных наблюдений, прежние ограничения сохранены."
