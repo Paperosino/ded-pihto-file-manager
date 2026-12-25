@@ -17194,7 +17194,7 @@
         "docs/implementation/audits/criteria/REQ-OPS-135.json",
         "docs/implementation/acceptance/REQ-OPS-135.json"
       ],
-      "remaining": "acceptance падает: gui CONFLICT_DECISIONS «missing individual decision and reset»; нужно разобрать сценарий/регрессию."
+      "remaining": "gui CONFLICT_DECISIONS стабильно падает: compare click failed (кнопка copyCompare не нажимается) → missing individual decision and reset; нужен разбор scroll/visibility в probe."
     },
     {
       "id": "REQ-OPS-136",
