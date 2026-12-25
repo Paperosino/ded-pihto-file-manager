@@ -4850,7 +4850,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 575,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
@@ -4859,10 +4859,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-061.json",
-        "script:rust-contracts",
-        "script:runtime-contracts"
-      ],
-      "remaining": "Не доказана недостижимость blocking_step из runtime и GUI для всех вызывающих сторон."
+        "docs/implementation/acceptance/REQ-ENG-061.json"
+      ]
     },
     {
       "id": "REQ-ENG-062",

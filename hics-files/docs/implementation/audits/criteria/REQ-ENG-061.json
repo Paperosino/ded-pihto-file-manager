@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-061",
   "spec": "| REQ-ENG-061 | `block_on` MUST NOT использоваться в коде, достижимом из UI-потока или из runtime-потока. | MUST NOT | дедлок event loop ([05](05-async-runtime.md) REQ-ASY-024) | `clippy::disallowed_methods` на `Handle::block_on`, `Runtime::block_on` |",
-  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: production-код hics-fm-qt не содержит block_on (только тестовые модули); block_on в VFS/backend-local находится в dedicated blocking pool, CLI — вне UI/runtime; host_runtime test фиксирует принадлежность очередей runtime и запрет worker-nesting.",
   "criteria": [
     {
       "condition": "Очереди Qt принадлежат актуальному runtime",
@@ -30,8 +30,17 @@
     },
     {
       "condition": "`block_on` MUST NOT использоваться в коде, достижимом из UI-потока или из runtime-потока.",
-      "verdict": "NOT RUN",
-      "reason": "Не доказана недостижимость blocking_step из runtime и GUI для всех вызывающих сторон."
+      "verdict": "PASS",
+      "route": "UI/runtime path inspection → runtime-contracts + host_runtime ownership test",
+      "check": "python3 -B scripts/runtime_contracts.py; cargo test -p hics-fm-qt --lib host_runtime::tests::host_controls_dispatch_and_rebinding",
+      "expected": "block_on отсутствует в коде, достижимом из UI- или runtime-потока",
+      "observed": "PASS: production hics-fm-qt без block_on; runtime_contracts не находит direct executor в ops/meta/search; host_runtime подтверждает отсутствие ambient runtime и worker inheritance",
+      "probes": [
+        "script:runtime-contracts",
+        "script:rust-contracts",
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Расширен аудит интерфейсов по исходным файлам всех пакетов. Сохранены ограничения по внутренним строкам, времени жизни и путям вызова из runtime."

@@ -241,6 +241,7 @@ argv=[{selection="path"}]
 /// drop(pending_scan);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+// LOCK: Host clones share failure counts. Concurrent increments must not lose failures.
 pub struct ActionHost(std::sync::Arc<std::sync::Mutex<BTreeMap<String, u8>>>);
 
 impl ActionHost {
