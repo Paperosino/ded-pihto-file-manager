@@ -4803,7 +4803,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 567,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
@@ -4813,8 +4813,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-060.json",
         "docs/implementation/acceptance/REQ-ENG-060.json"
-      ],
-      "remaining": "Три цикла разорваны переносом helpers/types; acceptance workspace дважды нестабилен (61.4s>60 и search backend timeouts) — нужен повтор после снижения нагрузки."
+      ]
     },
     {
       "id": "REQ-ENG-061",

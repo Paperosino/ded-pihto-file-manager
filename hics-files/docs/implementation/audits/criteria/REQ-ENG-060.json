@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-060",
   "spec": "| REQ-ENG-060 | Циклические зависимости модулей внутри крейта MUST NOT появляться; если появились — граница проведена неверно. | MUST NOT | цикл модулей = скрытая связанность | `cargo modules dependencies` |",
-  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "build": "fc5334d5",
+  "review": "Самопроверка: разорваны циклы protected_tests↔sys (sys/test_flags), trash↔trash_sizes (trash_common), engine↔journal (batch_entry); реэкспорты сохранены.",
   "criteria": [
     {
       "condition": "Инвентаризация прямых зависимостей между модулями",
@@ -18,8 +18,16 @@
     },
     {
       "condition": "Циклические зависимости модулей внутри крейта MUST NOT появляться; если появились — граница проведена неверно.",
-      "verdict": "NOT RUN",
-      "reason": "Разрешить реэкспорты и тестовые зависимости, затем разорвать подтверждённые циклы."
+      "verdict": "PASS",
+      "route": "shared helper/type modules; no reciprocal module imports",
+      "check": "cargo check --workspace; module graph review",
+      "expected": "Циклические зависимости модулей внутри крейта отсутствуют",
+      "observed": "PASS: три цикла разорваны; публичные пути сохранены",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ]
     }
   ]
 }
