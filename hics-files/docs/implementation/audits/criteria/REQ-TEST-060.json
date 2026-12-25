@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-060",
   "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
-  "build": "93a32fbfb5543d69e0fef14831c941856f0c67fd",
-  "review": "Самопроверка §32 вне DSH. Сценарии с реальными ФС, inotify и журналом. Полная приёмка не заявлена.",
+  "build": "ae6568f7fc6d7df8fe23d262f16f01d3a672b520",
+  "review": "Самопроверка §32 вне DSH. Точечные Rust-прогоны, проверка runtime-contracts и три GUI-пробы. Общий результат CI см. в журнале.",
   "criteria": [
     {
       "condition": "Управляемые часы в проверках debounce и сроков потока",
@@ -24,15 +24,16 @@
     {
       "condition": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`.",
       "verdict": "FAIL",
-      "reason": "28 кандидатов на реальные ожидания в tooling/real-test-waits.txt. Четыре теста copy_job требуют синхронизации с внешним исполнителем до перехода на виртуальные часы. Проверить также косвенные вызовы в помощниках.",
-      "observed": "93a32fbf. 21 тест переведён на start_paused. Одинаковый сканер на 6b531713 и текущем коде нашёл 48 → 28 тестов с реальными ожиданиями, 69 → 39 вызовов. 25 адресных тестов прошли четыре серии.",
+      "reason": "15 кандидатов в tooling/real-test-waits.txt. Остались интеграция copy_job, inotify, реальные процессы и D-Bus, синхронные каналы, FIFO, остановка runtime и восстановление индекса. Проверить также вызовы через помощников и сохранить внешние ограничения зависших операций.",
+      "observed": "ae6568f7. Прямые ожидания — 28 → 15 тестов, 39 → 20 вызовов. 14 сценариев переведены на паузу часов. Добавлена отдельная проверка трёх тиков preflight без диска.",
       "route": "script:runtime-contracts → tooling/real-test-waits.txt",
       "check": "script:runtime-contracts",
       "probes": [
-        "script:runtime-contracts"
+        "script:runtime-contracts",
+        "rust:hics-fm-qt:copy_job::batch::timing_tests::pending_preflight_publishes_once_per_virtual_period"
       ],
       "expected": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`."
     }
   ],
-  "criteria_change": "Проверены прямые timeout, timeout_at, recv_timeout, park_timeout. Добавлены проверки верхней границы debounce и периода приостановки."
+  "criteria_change": "Порогов не меняли. Добавлена проверка явного стартового состояния часов собственного runtime API."
 }
