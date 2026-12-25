@@ -616,7 +616,7 @@ impl qobject::CopyJob {
                         if job.rust().serial == serial && *job.busy() {
                             job.as_mut().set_snapshot(QString::from(&snapshot));
                             // Receiver may already be gone during runtime shutdown.
-                            let _ = ack.send(tokio::time::Instant::now());
+                            if ack.send(tokio::time::Instant::now()).is_err() { tracing::debug!(target:"hics_files", component="copy_job", "Request closed before reply"); }
                         }
                     })
                     .is_err()

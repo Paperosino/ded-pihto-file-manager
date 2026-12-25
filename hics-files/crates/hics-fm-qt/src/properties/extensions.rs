@@ -28,11 +28,9 @@ impl Session {
             Err(e) if e.kind() == std::io::ErrorKind::TimedOut => "timeout".into(),
             Err(e) => {
                 use std::io::Write;
-                let _ = writeln!(
-                    std::io::stderr().lock(),
-                    "extension execution failed: {:?}",
-                    e.kind()
-                );
+                // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+                writeln!(std::io::stderr().lock(), "extension execution failed: {:?}", e.kind())
+                    .ok();
                 "error".into()
             },
         }
@@ -79,7 +77,8 @@ impl qobject::PropertiesModel {
                 } else if let Ok(catalog) = host.discover().await {
                     for issue in catalog.rejected() {
                         use std::io::Write;
-                        let _ = writeln!(std::io::stderr().lock(), "extension rejected: {issue}");
+                        // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+                        writeln!(std::io::stderr().lock(), "extension rejected: {issue}").ok();
                     }
                     let mime = if folder {
                         "inode/directory".to_owned()

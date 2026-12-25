@@ -198,7 +198,7 @@ impl RetirementReview {
                     Err(RetirementExecutionError::Backend(error))
                 },
             };
-            let _ = sender.send(result);
+            crate::deliver_terminal(sender, result);
         }));
         let result = receiver.await.map_err(|error| RetirementExecutionError::WorkerFailure {
             op: "retirement",
@@ -617,7 +617,7 @@ impl OperationEngine {
             };
             // Unknown or remaining pending history keeps the guard armed for review.
             drop(guard);
-            let _ = sender.send(result);
+            crate::deliver_terminal(sender, result);
         }));
         let result = receiver.await.map_err(|e| RetirementExecutionError::WorkerFailure {
             op: "retirement",
@@ -851,7 +851,7 @@ impl OperationEngine {
                 },
             };
             drop(guard);
-            let _ = sender.send(result);
+            crate::deliver_terminal(sender, result);
         }));
         let result = receiver.await.map_err(|e| RetirementExecutionError::WorkerFailure {
             op: "retirement",

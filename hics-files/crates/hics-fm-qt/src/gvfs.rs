@@ -60,7 +60,7 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
                                 model.as_mut().set_gvfs_rows(QString::from(&rows));
                             }
                         }
-                        let _ = sent.send(());
+                        if sent.send(()).is_err() { tracing::debug!(target:"hics_files", component="gvfs", "Request closed before reply"); }
                     })
                     .is_err()
                     || received.await.is_err()

@@ -104,10 +104,12 @@ fn parse(data: &[u8], cancel: &impl Fn() -> bool) -> Result<String> {
         }
     }
     if partial {
-        let _ = writeln!(
+        // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+        writeln!(
             std::io::stderr().lock(),
             "hics-fm: incomplete XBEL, retaining complete bookmarks"
-        );
+        )
+        .ok();
     }
     let mut ordered: Vec<_> = records.into_iter().collect();
     ordered.sort_by_key(|r| std::cmp::Reverse(r.1));

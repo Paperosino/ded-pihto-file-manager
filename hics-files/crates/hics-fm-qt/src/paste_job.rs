@@ -328,7 +328,9 @@ impl qobject::PasteJob {
 
     pub fn resolve_move(mut self: Pin<&mut Self>, proceed: bool) {
         if let Some(reply) = self.as_mut().rust_mut().decision.take() {
-            let _ = reply.send(proceed);
+            if reply.send(proceed).is_err() {
+                tracing::debug!(target:"hics_files", component="paste_job", "Request closed before reply");
+            }
         }
     }
     pub fn cancel(mut self: Pin<&mut Self>) {

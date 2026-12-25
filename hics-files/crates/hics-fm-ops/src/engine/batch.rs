@@ -171,7 +171,7 @@ impl OperationEngine {
             }
             drop(engine);
             drop((queued, running));
-            let _ = sender.send(result);
+            crate::deliver_terminal(sender, result);
         }));
         let result = receiver.await.map_err(|e| OperationError::worker_failure("operation", e))?;
         drop(guard);

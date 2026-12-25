@@ -44,7 +44,8 @@ fn work(paths: &crate::SearchPaths) -> Result<(), Box<dyn std::error::Error + Se
     let owner = std::thread::current();
     std::thread::Builder::new().name("index-cancel".into()).stack_size(128 * 1024).spawn(
         move || {
-            let _ = io::stdin().read(&mut [0]);
+            // Any input, EOF or pipe failure cancels the worker.
+            io::stdin().read_exact(&mut [0]).ok();
             flag.store(true, Ordering::Release);
             owner.unpark();
         },
@@ -160,8 +161,16 @@ async fn finish_worker(child: &mut tokio::process::Child, token: &CancellationTo
         }
     }
     // kill_on_drop remains armed if the OS cannot reap the process promptly.
-    let _ = child.start_kill();
-    let _ = tokio::time::timeout(Duration::from_millis(25), child.wait()).await;
+    if let Err(error) = child.start_kill() {
+        tracing::warn!(target:"hics_files", reason=?error.kind(), "Index worker termination failed");
+    }
+    match tokio::time::timeout(Duration::from_millis(25), child.wait()).await {
+        Ok(Ok(_)) => (),
+        Ok(Err(error)) => {
+            tracing::warn!(target:"hics_files", reason=?error.kind(), "Index worker wait failed")
+        },
+        Err(_) => tracing::warn!(target:"hics_files", "Index worker exceeded reap budget"),
+    }
     false
 }
 

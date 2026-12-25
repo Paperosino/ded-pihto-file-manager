@@ -152,10 +152,15 @@ impl qobject::StorageModel {
     fn answer_mount(mut self: Pin<&mut Self>, user: QString, password: QString) {
         let Some(reply) = self.as_mut().rust_mut().mount_reply.take() else { return };
         self.as_mut().set_mount_prompt(0);
-        let _ = reply.send(hics_fm_storage::mount_prompt::Answer {
-            user: user.to_string(),
-            password: zeroize::Zeroizing::new(password.to_string()),
-        });
+        if reply
+            .send(hics_fm_storage::mount_prompt::Answer {
+                user: user.to_string(),
+                password: zeroize::Zeroizing::new(password.to_string()),
+            })
+            .is_err()
+        {
+            tracing::debug!(target:"hics_files", "Mount request expired before reply");
+        }
     }
     fn cancel(mut self: Pin<&mut Self>) {
         self.as_mut().rust_mut().mount_reply = None;

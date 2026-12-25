@@ -396,7 +396,7 @@ impl OperationEngine {
             let (_queued, _running) = (queued, running);
             let result = work(engine, context).await;
             drop((_queued, _running));
-            let _ = sender.send(result);
+            crate::deliver_terminal(sender, result);
         }));
         let result = match receiver.await {
             Ok(result) => result,

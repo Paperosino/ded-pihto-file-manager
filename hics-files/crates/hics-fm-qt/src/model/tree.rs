@@ -242,15 +242,12 @@ impl qobject::FolderModel {
         // first time; every later reset was silently dropped by `let _ =`, and the tree then
         // kept the snapshot from whichever folder happened to be current first. Replacing
         // the guarded value is what makes a reset actually reset.
-        match state.tree.get() {
-            Some(cell) => match cell.lock() {
-                Ok(mut current) => *current = fresh,
-                Err(poisoned) => *poisoned.into_inner() = fresh,
-            },
-            None => {
-                // Reached only from the `None` branch above, so this set cannot fail.
-                let _ = state.tree.set(std::sync::Mutex::new(fresh));
-            },
+        if let Err(pending) = state.tree.set(std::sync::Mutex::new(fresh)) {
+            // OnceLock::set returns the unconsumed update if already initialized.
+            if let Some(cell) = state.tree.get() {
+                *cell.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+                    pending.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
         }
         self.as_mut().sync_selection_context();
     }

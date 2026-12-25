@@ -8,10 +8,10 @@ use std::{path::Path, process::Command};
 fn compile_blob_shaders() -> Result<(), Box<dyn std::error::Error>> {
     // The output lives in the crate directory because ui.qrc must name a fixed path.
     let target = std::path::PathBuf::from("shaders");
+    std::fs::create_dir_all(&target)?;
     for (name, _stage) in [("dpfm_blob.vert", "vertex"), ("dpfm_blob.frag", "fragment")] {
         let source = format!("cpp/blobs/shaders/{name}");
         println!("cargo:rerun-if-changed={source}");
-        let _ = std::fs::create_dir_all(&target);
         let file_name = format!("{name}.qsb");
         let destination = target.join(&file_name);
         // ui.qrc stops at the first existing candidate, so keep one fixed path in sync.

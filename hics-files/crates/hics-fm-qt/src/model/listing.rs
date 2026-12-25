@@ -343,7 +343,7 @@ impl qobject::FolderModel {
                                         model.as_mut().set_busy(false);
                                     }
                                 }
-                                let _ = ack.send(());
+                                if ack.send(()).is_err() { tracing::debug!(target:"hics_files", component="model/listing", "Request closed before reply"); }
                             })
                             .is_err()
                         {

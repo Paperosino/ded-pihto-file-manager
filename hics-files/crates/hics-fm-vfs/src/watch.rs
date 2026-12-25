@@ -119,13 +119,16 @@ impl RegisteredWatch {
     fn report(&self) {
         if self.debug {
             use std::io::Write;
-            let _ = writeln!(std::io::stderr().lock(), "watch {}: {:?}", self.id, self.reported);
+            // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+            writeln!(std::io::stderr().lock(), "watch {}: {:?}", self.id, self.reported).ok();
             if let Some((native, polling)) = self.tree_coverage() {
-                let _ = writeln!(
+                // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+                writeln!(
                     std::io::stderr().lock(),
                     "tree {} native={native} polling={polling}",
                     self.id
-                );
+                )
+                .ok();
             }
         }
     }

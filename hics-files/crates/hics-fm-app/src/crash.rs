@@ -103,10 +103,12 @@ pub(super) fn install() {
             uptime_s: start.elapsed().as_secs(),
         };
         let saved = destination.as_ref().is_some_and(|p| save(p, &report).is_ok());
-        let _ = writeln!(
+        // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+        writeln!(
             io::stderr().lock(),
             "HICS Files Rust panic. Local report saved={saved}. No upload."
-        );
+        )
+        .ok();
     }));
 }
 

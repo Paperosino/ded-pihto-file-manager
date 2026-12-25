@@ -337,12 +337,15 @@ def failure_file_problems(runtime: str, runtime_raw: str, thumbnails: str,
                           thumbnails_raw: str) -> list[str]:
     problems: list[str] = []
     launch_at = runtime.find("let output = match run_helper_observed(")
-    arm_at = runtime.find("Err(error) =>")
-    if not (0 <= launch_at < arm_at):
-        problems.append(
-            "helper result Err(error) arm is not part of the run_helper_observed match"
-        )
-    arm = block_from_marker(runtime, "Err(error) =>")
+    # Ignore unrelated Err arms before the call and after the matching brace.
+    match = re.search(r"\)\s*(\{)\s*Ok\(output\)\s*=>\s*output,", runtime[launch_at:]) if launch_at >= 0 else None
+    body = ""
+    if match:
+        opening = launch_at + match.start(1)
+        closing = find_matching_brace(runtime, opening)
+        if closing is not None and closing > opening:
+            body = runtime[opening:closing]
+    arm = block_from_marker(body, "Err(error) =>")
     if not arm:
         problems.append("helper failure Err(error) arm not found")
     else:
@@ -479,7 +482,7 @@ def app_survival_problems(preview: str, runtime: str,
         (
             'tokio::task::spawn_blocking(move || {',
             '.unwrap_or(Err("worker_failed"))',
-            'let _=tx.send(Some(outcome));',
+            'tx.send(Some(outcome)).ok();',
             'rx.borrow().clone().unwrap_or(Err("worker_failed"))',
         ),
     ))

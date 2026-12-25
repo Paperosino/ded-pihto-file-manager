@@ -10,13 +10,18 @@ pub(super) struct Lease {
 }
 impl Drop for Lease {
     fn drop(&mut self) {
-        if let (Some(request), Ok(runtime)) =
-            (self.release.take(), tokio::runtime::Handle::try_current())
-        {
+        if let Some(request) = self.release.take() {
+            let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+                tracing::warn!(target:"hics_files", "DAV lock left to server timeout outside runtime");
+                return;
+            };
             let host = self.host.clone();
             runtime.spawn(async move {
                 let _host = host;
-                let _ = request.send().await;
+                if !request.send().await.is_ok_and(|response| response.status().is_success()) {
+    // Neither the URL nor the lock token belongs in diagnostics.
+    tracing::warn!(target:"hics_files", "DAV lock release unconfirmed during cleanup");
+}
             });
         }
     }

@@ -1319,10 +1319,12 @@ fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_j
     .ok()?;
     if own["warnings"].as_array().is_some_and(|fields| !fields.is_empty()) {
         use std::io::Write;
-        let _ = writeln!(
+        // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+        writeln!(
             std::io::stderr().lock(),
             "hics-fm: invalid metadata, check rating or custom fields"
-        );
+        )
+        .ok();
     }
     if let (Some(tags), Some(config)) =
         (own["values"]["tags"].as_array(), crate::view_store::views_path())

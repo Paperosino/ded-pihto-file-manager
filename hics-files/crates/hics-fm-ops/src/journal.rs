@@ -476,11 +476,11 @@ pub struct Journal {
 }
 impl Drop for Journal {
     fn drop(&mut self) {
-        // A fork before exec can keep a duplicate alive after close. Release
-        // the lock in the owning process only, never from an inherited copy.
+        // Only the owner may unlock. A fork can retain a duplicate after close.
         if self.owner_pid == std::process::id() {
             if let Err(error) = rustix::fs::flock(&self.file, rustix::fs::FlockOperation::Unlock) {
-                let _ = writeln!(std::io::stderr().lock(), "journal unlock failed: {error}");
+                // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+                writeln!(std::io::stderr().lock(), "journal unlock failed: {error}").ok();
             }
         }
     }

@@ -130,7 +130,9 @@ where
                 }
             },
             Err(error) => {
-                let _ = send(Err(error));
+                if send(Err(error)).is_err() {
+                    tracing::debug!(target:"hics_files", "Directory stream closed before error delivery");
+                }
             },
         }
     });

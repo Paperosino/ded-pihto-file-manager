@@ -69,3 +69,18 @@ pub use retirement_coverage::{RetirementCoverage, retirement_coverage};
 // Public wire rows allow recovery consumers to display every exact group name.
 pub use batch_entry::{BatchIdentity, PersistedEntry};
 pub use journal::CopyBatchEntry;
+
+// The caller may have gone away after publication. Only the worker owns
+// finalization. A missing receiver never authorizes replay or rollback.
+fn deliver_terminal<T, E>(
+    sender: tokio::sync::oneshot::Sender<Result<T, E>>,
+    result: Result<T, E>,
+) {
+    if let Err(undelivered) = sender.send(result) {
+        if undelivered.is_err() {
+            tracing::warn!(target: "hics_files", component="ops", "Operation failed after receiver closed");
+        } else {
+            tracing::debug!(target: "hics_files", component="ops", "Operation completed after receiver closed");
+        }
+    }
+}

@@ -11,14 +11,17 @@ fn main() -> ExitCode {
     // Refuse privileged GUI and worker entry points before any runtime or user files.
     let uid = rustix::process::getuid();
     if uid.is_root() || uid != rustix::process::geteuid() {
-        let _ = writeln!(io::stderr().lock(), "HICS Files requires an unprivileged user session");
+        // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+        writeln!(io::stderr().lock(), "HICS Files requires an unprivileged user session").ok();
         return ExitCode::FAILURE;
     }
     if let Err(release) = hics_fm_vfs::check_linux_release() {
-        let _ = writeln!(
+        // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
+        writeln!(
             io::stderr().lock(),
             "HICS Files requires Linux 6.18 or newer (uname -r: {release})"
-        );
+        )
+        .ok();
         return ExitCode::FAILURE;
     }
     // Never install a subscriber for dependency targets or noisy debug events.
@@ -208,8 +211,8 @@ fn run_session(
         // The binding outlives run_gui, so early exit must also wake this wait.
         tokio::select! {
             biased;
-            _ = &mut shutdown => return,
-            ready = frame.wait_for(|shown| *shown) => if ready.is_err() { return },
+            _ = &mut shutdown => return Ok(()),
+            ready = frame.wait_for(|shown| *shown) => if ready.is_err() { return Ok(()) },
         }
         let places = async {
             match hics_fm_qt::start_important_places_watch().await {
@@ -224,23 +227,27 @@ fn run_session(
         let (watch, ()) = tokio::join!(places, async {
             tokio::select! {
                 _ = &mut shutdown => {},
-                () = hics_fm_qt::monitor_mounts() => { let _ = shutdown.await; },
+                () = hics_fm_qt::monitor_mounts() => { // Sender drop also ends observation during unwinding.
+                shutdown.await.ok(); },
             }
         });
         if let Some(watch) = watch {
-            watch.shutdown().await;
+            watch.shutdown_checked().await?;
         }
+        Ok::<(),tokio::task::JoinError>(())
     });
     let signal_time = std::sync::Arc::new(std::sync::OnceLock::new());
     let gui = run_gui(runtime, signal_time.clone());
-    let _ = stop.send(());
+    // Early GUI exit may already have closed the presentation channel.
+    // The JoinHandle below is authoritative for the observer outcome.
+    stop.send(()).ok();
     // Include Qt event-loop exit and QObject teardown in the signal budget.
     let started = signal_time.get().copied().unwrap_or_else(std::time::Instant::now);
     let budget = *remaining;
     let watch_stopped = runtime.block_on(async {
         match tokio::time::timeout(budget.saturating_sub(started.elapsed()), &mut observers).await {
-            Ok(Ok(())) => true,
-            Ok(Err(error)) => {
+            Ok(Ok(Ok(()))) => true,
+            Ok(Err(error) | Ok(Err(error))) => {
                 tracing::warn!(target:"hics_files",component="main",detail=%error,"observer task failed");
                 false
             },

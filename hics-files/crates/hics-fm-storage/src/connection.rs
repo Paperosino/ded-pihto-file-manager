@@ -49,7 +49,9 @@ impl ConnectionId {
             "event":event, "net_connection_active":u8::from(active),
             "lifetime_ms":self.start.elapsed().as_millis()
         });
-        let _ = writeln!(out, "{row}");
+        if let Err(error) = writeln!(out, "{row}") {
+            tracing::debug!(target:"hics_files", reason=?error.kind(), "Connection trace unavailable");
+        }
     }
 }
 impl Drop for ConnectionId {

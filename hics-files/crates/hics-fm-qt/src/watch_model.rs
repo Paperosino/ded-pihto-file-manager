@@ -142,7 +142,7 @@ impl qobject::FolderModel {
                             model.as_mut().watch_hint();
                         }
                     }
-                    let _ = ack.send(());
+                    if ack.send(()).is_err() { tracing::debug!(target:"hics_files", component="watch_model", "Request closed before reply"); }
                 })
                 .is_err()
             {
@@ -228,7 +228,7 @@ impl qobject::FolderModel {
                                 model.as_mut().set_watch_error(QString::from(&message));
                             }
                         }
-                        let _ = ack.send(());
+                        if ack.send(()).is_err() { tracing::debug!(target:"hics_files", component="watch_model", "Request closed before reply"); }
                     })
                     .is_err()
                 {

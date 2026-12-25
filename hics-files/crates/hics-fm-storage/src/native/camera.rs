@@ -170,12 +170,19 @@ impl Browser {
             // Closing the pipes lets libmtp release the device on cancellation.
             // Retain the admission until the worker is actually reaped.
             tokio::select! {
-                _=end.cancelled()=>{
-                    if tokio::time::timeout(Duration::from_secs(1),child.wait()).await.is_err(){
-                        let _=child.kill().await;
+                () = end.cancelled() => {
+                    if !matches!(tokio::time::timeout(Duration::from_secs(1), child.wait()).await, Ok(Ok(_))) {
+                        if let Err(error) = child.kill().await {
+                            tracing::warn!(target:"hics_files", reason=?error.kind(), "Camera worker termination failed");
+                        }
                     }
                 },
-                _=child.wait()=>{changed.cancel();}
+                result = child.wait() => {
+                    changed.cancel();
+                    if let Err(error) = result {
+                        tracing::warn!(target:"hics_files", reason=?error.kind(), "Camera worker wait failed");
+                    }
+                }
             }
         });
         let root = Folder { parent: 0, label: String::new(), children: Vec::new() };

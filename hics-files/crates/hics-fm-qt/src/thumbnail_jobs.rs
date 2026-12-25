@@ -80,7 +80,8 @@ async fn run(
                         if let Ok(mut jobs)=JOBS.lock(){
                             jobs.remove(&key);
                         }
-                        let _=tx.send(Some(outcome));
+                        // All subscribers can disappear between completion and publication.
+                        tx.send(Some(outcome)).ok();
                         return;
                     }
                     ()=tx.closed()=>{

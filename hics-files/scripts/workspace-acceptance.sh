@@ -14,6 +14,8 @@ bash .githooks/pre-commit
 bash scripts/update-translations.sh --check
 python3 -B scripts/test-check-translations.py
 python3 -B scripts/test-fixture-checks.py
+# REQ-ENG-032: check production binaries and libraries separately from test fixtures.
+cargo clippy --workspace --lib --bins --offline --locked -- -D warnings -D clippy::let_underscore_must_use
 cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
 cargo test --locked --offline -p hics-fm-vfs --example registry
 cargo test --locked --offline -p hics-fm-vfs --doc

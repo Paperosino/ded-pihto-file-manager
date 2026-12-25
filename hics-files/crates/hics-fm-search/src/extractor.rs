@@ -55,8 +55,9 @@ fn finish(
             Err(_) => break,
         }
     }
-    let _ = child.kill();
+    let killed = child.kill();
     child.wait()?;
+    killed?;
     Ok(false)
 }
 

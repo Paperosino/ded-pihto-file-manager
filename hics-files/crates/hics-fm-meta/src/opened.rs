@@ -16,7 +16,9 @@ const XATTR_OPENED_AT: &str = "user.hics.opened-at-ns";
 struct FileLock<'a>(&'a File);
 impl Drop for FileLock<'_> {
     fn drop(&mut self) {
-        let _ = flock(self.0, FlockOperation::Unlock);
+        if let Err(error) = flock(self.0, FlockOperation::Unlock) {
+            tracing::warn!(target:"hics_files", errno=error.raw_os_error(), "Open metadata unlock failed");
+        }
     }
 }
 fn lock_file(file: &File) -> Result<FileLock<'_>> {

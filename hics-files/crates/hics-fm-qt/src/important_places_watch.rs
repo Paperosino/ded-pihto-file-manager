@@ -151,11 +151,22 @@ pub struct ImportantPlacesWatch {
 }
 impl ImportantPlacesWatch {
     /// Cancel observation and await any already-started bounded configuration read.
-    pub async fn shutdown(mut self) {
+    pub async fn shutdown(self) {
+        if let Err(error) = self.shutdown_checked().await {
+            tracing::warn!(target:"hics_files", cancelled=error.is_cancelled(), "Places observer stopped unexpectedly");
+        }
+    }
+
+    /// Cancel and join the observer, propagating failure to the session supervisor.
+    ///
+    /// # Errors
+    /// Returns the worker join error if the worker panicked or was aborted.
+    pub async fn shutdown_checked(mut self) -> Result<(), tokio::task::JoinError> {
         self.cancellation.cancel();
         if let Some(task) = self.task.as_mut() {
-            let _ = task.await;
+            task.await?;
         }
+        Ok(())
     }
 }
 impl Drop for ImportantPlacesWatch {
@@ -250,6 +261,18 @@ mod tests {
     use std::time::Duration;
 
     #[tokio::test]
+    async fn shutdown_reports_lost_worker() {
+        let task = tokio::spawn(std::future::pending::<()>());
+        task.abort();
+        let observer =
+            ImportantPlacesWatch { cancellation: CancellationToken::new(), task: Some(task) };
+        assert!(
+            observer.shutdown_checked().await.is_err_and(|e| e.is_cancelled()),
+            "lost observer reported successful shutdown"
+        );
+    }
+
+    #[tokio::test]
     async fn interrupted_shutdown_aborts_pending_observer() -> io::Result<()> {
         let (held, released) = tokio::sync::oneshot::channel::<()>();
         let task = tokio::spawn(async move {
@@ -339,7 +362,7 @@ mod tests {
         // Release even on timeout so a failed test cannot strand its blocking worker.
         *gate.released.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
         gate.release.notify_all();
-        tokio::time::timeout(Duration::from_secs(5), guard.shutdown()).await?;
+        tokio::time::timeout(Duration::from_secs(5), guard.shutdown_checked()).await??;
         entered?;
         assert!(
             !receiver.borrow().contains("file:///late-result"),
@@ -428,7 +451,7 @@ mod tests {
             snapshot,
             "policy changes do not touch view fields, selection/scroll or LRU ages"
         );
-        guard.shutdown().await;
+        guard.shutdown_checked().await?;
         assert!(
             receiver.has_changed().is_err(),
             "shutdown awaited the task and dropped its publisher"

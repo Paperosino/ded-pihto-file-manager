@@ -686,7 +686,9 @@ fn start_listing(
             anchor.as_ref(),
             (sys::read_directory, |_| {}),
         ) {
-            let _ = send(Err(error));
+            if send(Err(error)).is_err() {
+                tracing::debug!(target:"hics_files", "Directory stream closed before error delivery");
+            }
         }
     });
     Ok(DirStream::new(receiver, stream_context, worker).with_admission(slot))

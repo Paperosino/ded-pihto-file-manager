@@ -59,6 +59,7 @@ impl EntryName {
                 return Cow::Borrowed(text);
             }
         }
+        // Writes below target String. Formatting scalar values into it is infallible.
         let mut out = String::new();
         for chunk in self.as_bytes().utf8_chunks() {
             for c in chunk.valid().chars() {
@@ -68,16 +69,16 @@ impl EntryName {
                     '\r' => out.push_str("\\r"),
                     '\t' => out.push_str("\\t"),
                     c if escaped_char(c) => {
-                        let _ = write!(out, "\\u{{{:X}}}", u32::from(c));
+                        write!(out, "\\u{{{:X}}}", u32::from(c)).ok();
                     },
                     c => out.push(c),
                 }
             }
             for byte in chunk.invalid() {
                 if editor {
-                    let _ = write!(out, "\\x{byte:02X}");
+                    write!(out, "\\x{byte:02X}").ok();
                 } else {
-                    let _ = write!(out, "\u{FFFD}[{byte:02X}]");
+                    write!(out, "\u{FFFD}[{byte:02X}]").ok();
                 }
             }
         }
