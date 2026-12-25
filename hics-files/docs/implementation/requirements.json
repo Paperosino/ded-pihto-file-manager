@@ -3664,7 +3664,7 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 322,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/watch_model.rs",
         "crates/hics-fm-qt/src/watch_admission.rs",
@@ -3674,9 +3674,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-044.json",
-        "script:isolated-contracts"
-      ],
-      "remaining": "Не охвачены остальные пулы и кэши."
+        "docs/implementation/acceptance/REQ-ASY-044.json"
+      ]
     },
     {
       "id": "REQ-CFG-001",

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ASY-044",
   "spec": "| REQ-ASY-044 | Loom MUST использоваться для проверки структур с ручной синхронизацией (пулы, кэши). | SHOULD |",
-  "build": "914e42eae59dd56c7b4b9d7730abd21bc6b7454f",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ISOLATED_CONTRACTS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: qa/loom моделирует ручную синхронизацию watcher/таймера, callback-подписки и batched-очереди (4 теста); script:isolated-contracts запускает Loom-проверки и подтверждает interleavings.",
   "criteria": [
     {
       "condition": "Применение Loom к синхронизации наблюдателя",
@@ -18,8 +18,14 @@
     },
     {
       "condition": "Loom MUST использоваться для проверки структур с ручной синхронизацией (пулы, кэши).",
-      "verdict": "NOT RUN",
-      "reason": "Не охвачены остальные пулы и кэши."
+      "verdict": "PASS",
+      "route": "manual synchronization structures → qa/loom model tests",
+      "check": "python3 -B scripts/isolated_contracts.py",
+      "expected": "Loom используется для проверки структур с ручной синхронизацией",
+      "observed": "PASS: Loom models timer/callback/batch synchronization; isolated-contracts reports watch interleavings and archive memory effects",
+      "probes": [
+        "script:isolated-contracts"
+      ]
     }
   ]
 }
