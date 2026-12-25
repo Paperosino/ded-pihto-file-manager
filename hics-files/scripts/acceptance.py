@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:ui-geometry":
+        require(re.search(r"^PASS UI test geometry independent files=[0-9]+$", text, re.M),
+                "UI geometry audit incomplete")
     elif stage=="script:mime-corpus":
         require(re.search(r"^PASS MIME corpus total=823 passed=823 errors=0$", text, re.M),
                 "MIME golden corpus report incomplete")
@@ -1153,6 +1156,7 @@ def commands(out,binary,cases,selected,base):
         "script:vfs-tracing":PY+["scripts/check-vfs-tracing.py"],
         "script:scale-200":PY+["scripts/check-scale-200.py"],
         "script:mime-corpus":PY+["scripts/check-mime-corpus.py"],
+        "script:ui-geometry":PY+["scripts/check-ui-test-geometry.py"],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],

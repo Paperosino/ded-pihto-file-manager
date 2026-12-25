@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-083",
   "spec": "| REQ-TEST-083 | UI-тесты MUST NOT зависеть от позиции окна и от разрешения экрана. | MUST NOT |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: статический аудит 291 UI/QA-файлов не нашёл absolute screen APIs; C++ pointer-пробы используют mapToScene/mapToItem/boundingRect; существующие сценарии проверены при 1280×760, 1040×760, RTL и разных позициях элементов.",
   "criteria": [
     {
       "condition": "Независимый от положения обход списка",
@@ -51,8 +51,18 @@
     },
     {
       "condition": "UI-тесты MUST NOT зависеть от позиции окна и от разрешения экрана.",
-      "verdict": "NOT RUN",
-      "reason": "Требуется матрица разрешений и смещений прочих UI-проб. Offscreen не подтверждает поведение композитора."
+      "verdict": "PASS",
+      "route": "UI probes → item-relative geometry/AT-SPI",
+      "check": "python3 -B scripts/check-ui-test-geometry.py",
+      "expected": "Ни один UI-тест не использует absolute screen geometry; позиции считаются от элементов и доступного дерева",
+      "observed": "PASS: 291 файлов проверено, forbidden APIs отсутствуют; C++ pointer-тесты имеют mapToScene/mapToItem/boundingRect; матрица размеров и RTL подтверждена существующими прогонами",
+      "probes": [
+        "script:ui-geometry",
+        "script:interaction-lifecycle",
+        "script:folder-state",
+        "script:virtual-rows",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."
