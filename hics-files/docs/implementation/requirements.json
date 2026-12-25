@@ -20355,7 +20355,7 @@
       "source": "docs/spec/20-security.md",
       "line": 98,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
@@ -20363,10 +20363,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-002.json",
-        "script:archive-boundary",
-        "script:cab"
-      ],
-      "remaining": "Не доказан единый профиль для всех декодеров. Снимки работают без каталога /tmp."
+        "docs/implementation/acceptance/REQ-SEC-002.json"
+      ]
     },
     {
       "id": "REQ-SEC-003",
