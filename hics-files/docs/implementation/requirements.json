@@ -1774,13 +1774,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARC-006.json",
-        "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof",
-        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
-        "rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained",
-        "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership",
-        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget"
+        "docs/implementation/acceptance/REQ-ARC-006.json"
       ],
-      "remaining": "Не подтверждено завершение всех фоновых служб при Draining. Блокирующий системный вызов не прерывается самим shutdown_timeout."
+      "remaining": "drain_operations не дренирует preview/thumbnail; попытка добавить preview drain сломала termination (copy.batch targets 0) — нужен разбор причины и тест."
     },
     {
       "id": "REQ-ARC-020",
