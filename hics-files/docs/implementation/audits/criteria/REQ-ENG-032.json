@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-032",
   "spec": "| REQ-ENG-032 | `let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием). | MUST NOT | «проглатывание» ошибок — источник тихих отказов | `clippy::let_underscore_must_use` |",
-  "build": "fe4fe5f8e7f03883b471376821123a69353bfa8f",
-  "review": "Самопроверка §32 вне DSH. Проверены пути отказа, замена объектов, ранний EOF и отказ записи. Синтетические проверки отделены от пользовательских маршрутов.",
+  "build": "099d3058779f15d03926cd0a40c9c0e11e1941fc",
+  "review": "Самопроверка §32 вне DSH. Тесты ошибок вывода на старом CLI упали, исправленный CLI прошёл. Отдельно проверены отмена наблюдателя и запрет let_underscore_must_use в production. Отказ Qt InvokeMethodFailed не инжектировался.",
   "criteria": [
     {
       "condition": "Очистка не удаляет уже подменённую ссылку",
@@ -58,10 +58,46 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Ошибка записи CLI",
+      "expected": "Диагностика не сообщает успех, код ошибки аргументов сохраняется.",
+      "observed": "Обе пробы падали на старом бинарнике. /dev/full теперь даёт код 3 для --diagnose и 2 для некорректного запроса JSON. Аргументы не утекли в stderr.",
+      "route": "Командная строка → stdout и резервный stderr",
+      "check": "rust:hics-fm-cli:diagnostic_requires_written_report",
+      "probes": [
+        "rust:hics-fm-cli:diagnostic_requires_written_report",
+        "rust:hics-fm-cli:failed_json_preserves_usage_status_without_leaking_arguments"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Остановка наблюдателя XDG",
+      "expected": "Отличать присоединение штатно завершившейся задачи от её потери.",
+      "observed": "Отменённая задача возвращает JoinError. Отмена ожидания сохраняет защиту Drop.",
+      "route": "ImportantPlacesWatch::shutdown_checked → run_session",
+      "check": "rust:hics-fm-qt:view_store::important_places_watch::tests::shutdown_reports_lost_worker",
+      "probes": [
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::shutdown_reports_lost_worker",
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::interrupted_shutdown_aborts_pending_observer"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Получатель исчез после публикации",
+      "expected": "Движок завершает запись журнала независимо от получателя.",
+      "observed": "Обе пробы прошли в диагностическом прогоне с четырьмя потоками.",
+      "route": "OperationEngine → deliver_terminal",
+      "check": "rust:hics-fm-ops:dropped_copy_caller_still_gets_durable_terminal_after_publication",
+      "probes": [
+        "rust:hics-fm-ops:dropped_copy_caller_still_gets_durable_terminal_after_publication",
+        "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "`let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием).",
       "verdict": "NOT RUN",
-      "reason": "Разобрать ещё необработанные результаты CLI, каналов операций и завершения служб. Отдельно проверить реальные отказы очереди Qt. Между проверкой inode и unlinkat остаётся окно подмены."
+      "reason": "Нужна единая приёмка с полным набором стендов. Не считать ошибку доставки равнозначной откату. Реальный отказ InvokeMethodFailed не инжектировался."
     }
   ],
-  "criteria_change": "Разделены очистка аренды, корзина, доставка Qt и работа кодировщика. Исходный общий критерий сохранён."
+  "criteria_change": "Добавлены проверки CLI, наблюдателя XDG и обработки потерянных получателей. Итоговый критерий сохранён."
 }

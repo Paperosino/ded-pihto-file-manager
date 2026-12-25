@@ -34,6 +34,13 @@ invalid, unreadable or oversized source files are preserved, not silently replac
 Repair the file and restart (or retry initialization before preferences are edited).
 The reader limits `user-dirs.dirs` to 64 KiB and `views.json` to 64 MiB.
 
+The session supervisor uses `ImportantPlacesWatch::shutdown_checked`. A lost
+worker propagates its join error even if the outer observer task completed normally.
+Closing the stop channel is only a wakeup. The session still checks the join result
+within the shared deadline. Existing callers of `shutdown()` keep their unit return
+type and receive a diagnostic on worker failure. Interrupting either wait drops the
+guard and aborts the pending task.
+
 `start_important_places_watch().await` installs one application-owned Linux inotify
 observer after initialization and before Qt construction. Its guard is cancelled and
 joined at shutdown. The raw absolute HOME/config location is snapshotted at startup;

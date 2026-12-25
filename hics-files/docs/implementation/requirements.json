@@ -4345,7 +4345,14 @@
         "crates/hics-fm-backend-archive/src/mount_runtime.rs",
         "crates/hics-fm-qt/src/lib.rs",
         "crates/hics-fm-qt/src/thumbnail_encoder.rs",
-        "crates/hics-fm-qt/src/preview.rs"
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-cli/src/lib.rs",
+        "crates/hics-fm-app/src/main.rs",
+        "crates/hics-fm-ops/src/lib.rs",
+        "crates/hics-fm-qt/src/important_places_watch.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-storage/src/native/camera.rs",
+        "crates/hics-fm-storage/src/native/transfer/locking.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-032.json",
@@ -4361,9 +4368,16 @@
         "script:thumbnail-isolation",
         "script:sec-008",
         "script:sec-009",
-        "scripts/test-check-test-suite.py"
+        "scripts/test-check-test-suite.py",
+        "rust:hics-fm-cli:diagnostic_requires_written_report",
+        "rust:hics-fm-cli:failed_json_preserves_usage_status_without_leaking_arguments",
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::shutdown_reports_lost_worker",
+        "rust:hics-fm-qt:view_store::important_places_watch::tests::interrupted_shutdown_aborts_pending_observer",
+        "rust:hics-fm-ops:dropped_copy_caller_still_gets_durable_terminal_after_publication",
+        "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task",
+        "scripts/workspace-acceptance.sh"
       ],
-      "remaining": "Разобрать ещё необработанные результаты CLI, каналов операций и завершения служб. Отдельно проверить реальные отказы очереди Qt. Между проверкой inode и unlinkat остаётся окно подмены."
+      "remaining": "Нужна единая приёмка с полным набором стендов. Не считать ошибку доставки равнозначной откату. Реальный отказ InvokeMethodFailed не инжектировался."
     },
     {
       "id": "REQ-ENG-033",
