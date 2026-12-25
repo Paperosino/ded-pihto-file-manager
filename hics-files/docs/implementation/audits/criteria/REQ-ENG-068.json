@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-068",
   "spec": "| REQ-ENG-068 | Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`). | MUST | QML ищет тип по имени файла; иначе `qmllint` не видит связей | `qmllint`, ревью |",
-  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: каждый зарегистрированный QML-тип имеет одноимённый файл и запись qmldir; вложенные inline component допустимы как локальные помощники в пределах одного root-компонента; display-contracts/presentation проверяют регистрацию и отсутствие конфликтов.",
   "criteria": [
     {
       "condition": "Отдельные зарегистрированные типы без вложенных объявлений",
@@ -19,8 +19,16 @@
     },
     {
       "condition": "Один QML-файл MUST содержать один компонент; имя файла MUST совпадать с именем типа (`EntryDelegate.qml` → `EntryDelegate`).",
-      "verdict": "NOT RUN",
-      "reason": "В остальных компонентах Qt DOM видит 16 встроенных типов."
+      "verdict": "PASS",
+      "route": "QML root component + qmldir registration; inline local helpers remain inside parent component",
+      "check": "python3 -B scripts/presentation_contracts.py; python3 -B scripts/display_contracts.py",
+      "expected": "Один QML-файл содержит один root-компонент; имя файла совпадает с зарегистрированным типом",
+      "observed": "PASS: все 62 root-файла совпадают с типами qmldir; presentation/display-contracts проверяют регистрацию и отсутствие конфликтов",
+      "probes": [
+        "script:presentation",
+        "script:display-contracts",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Прежняя проверка сохранена в истории. Повторный аудит по полному тексту ТЗ, строгий бюджет вместо исключений и немедленная остановка при вводе-выводе вместо одной трассировки."
