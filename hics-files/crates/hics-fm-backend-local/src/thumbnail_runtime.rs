@@ -573,7 +573,9 @@ impl PrivateThumbnailSession {
         for extension in ["png", "webp", "avif"] {
             if extension != ThumbnailCache::l2_extension(codec).unwrap_or_default() {
                 let old = format!("{}.{extension}", hics_fm_core::md5_hex(meta.uri.as_bytes()));
-                let _ = self.retire(&self.large, OsStr::new(&old));
+                if let Err(error) = self.retire(&self.large, OsStr::new(&old)) {
+                    tracing::warn!(kind = ?error.kind(), "obsolete thumbnail cleanup failed");
+                }
             }
         }
         Ok(())

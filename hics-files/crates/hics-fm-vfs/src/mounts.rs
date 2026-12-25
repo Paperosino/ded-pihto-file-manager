@@ -1,4 +1,5 @@
 //! Shared Linux mount classification for watch and listing scheduling.
+pub mod lease;
 use std::{
     ffi::OsStr,
     fs::File,

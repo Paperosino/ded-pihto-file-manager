@@ -47,21 +47,16 @@ fn root() -> std::io::Result<PathBuf> {
 struct Mount {
     path: PathBuf,
     marker: PathBuf,
-    _lock: File,
+    lock: File,
 }
 impl Drop for Mount {
     fn drop(&mut self) {
-        // Never traverse, force-unmount, or remove contents. A live mount is EBUSY.
-        match fs::remove_dir(&self.path) {
-            Ok(()) => {},
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
-            Err(_) => return,
-        }
-        let _ = fs::remove_file(&self.marker);
+        hics_fm_vfs::mounts::lease::release_on_drop(&self.path, &self.marker, &self.lock);
     }
 }
 fn reap(dir: &Path) -> std::io::Result<()> {
-    for entry in fs::read_dir(dir)?.take(1024).flatten() {
+    for entry in fs::read_dir(dir)?.take(1024) {
+        let entry = entry?;
         let marker = entry.path();
         let Some(id) =
             marker.file_name().and_then(|s| s.to_str()).and_then(|s| s.strip_suffix(".bridge"))
@@ -80,22 +75,34 @@ fn reap(dir: &Path) -> std::io::Result<()> {
         }
         let Ok(lock) = OpenOptions::new()
             .read(true)
-            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+            .custom_flags(
+                rustix::fs::OFlags::NOFOLLOW.bits() as i32
+                    | rustix::fs::OFlags::NONBLOCK.bits() as i32,
+            )
             .open(&marker)
         else {
             continue;
         };
+        let meta = lock.metadata()?;
+        if !meta.is_file()
+            || meta.uid() != rustix::process::geteuid().as_raw()
+            || meta.mode() & 0o077 != 0
+            || meta.nlink() != 1
+            || meta.len() != 0
+        {
+            continue;
+        }
         if flock(&lock, FlockOperation::NonBlockingLockExclusive).is_ok() {
             let path = dir.join(id);
-            drop(Mount { path, marker, _lock: lock });
+            drop(Mount { path, marker, lock });
         }
     }
     Ok(())
 }
 /// Reap empty directories left after libfuse released a dead bridge.
 pub fn cleanup() {
-    if let Ok(dir) = root() {
-        let _ = reap(&dir);
+    if let Err(error) = root().and_then(|dir| reap(&dir)) {
+        tracing::warn!(kind = ?error.kind(), "bridge cleanup failed");
     }
 }
 #[cfg(feature = "native-sftp")]
@@ -121,7 +128,7 @@ fn allocate() -> std::io::Result<Mount> {
         return Err(std::io::ErrorKind::Interrupted.into());
     }
     fs::DirBuilder::new().mode(0o700).create(&path)?;
-    Ok(Mount { path, marker, _lock: lock })
+    Ok(Mount { path, marker, lock })
 }
 
 pub(super) struct Bridge(CancellationToken);
@@ -255,10 +262,18 @@ impl Browser {
             tokio::select! {_=cancel.cancelled()=>{},_=serve=>{}}
             cancel.cancel();
             drop(tx);
-            if tokio::time::timeout(Duration::from_secs(2), child.wait()).await.is_err() {
-                let _ = child.kill().await;
+            match tokio::time::timeout(Duration::from_secs(2), child.wait()).await {
+                Ok(Ok(_)) => {},
+                Ok(Err(error)) => tracing::warn!(kind = ?error.kind(), "bridge wait failed"),
+                Err(_) => {
+                    if let Err(error) = child.kill().await {
+                        tracing::warn!(kind = ?error.kind(), "bridge termination failed");
+                    }
+                },
             }
-            let _ = tokio::task::spawn_blocking(move || drop(mount)).await;
+            if let Err(error) = tokio::task::spawn_blocking(move || drop(mount)).await {
+                tracing::warn!(panic = error.is_panic(), "bridge cleanup task failed");
+            }
         });
         Ok(path)
     }
@@ -326,5 +341,38 @@ impl Browser {
             self.release_export();
         }
         launched.map(Some)
+    }
+}
+
+#[cfg(test)]
+mod lease_tests {
+    use super::*;
+
+    #[test]
+    fn sweep_keeps_locked_nonempty_and_substituted_leases() -> std::io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let id = "00000000-0000-4000-8000-000000000001";
+        let path = root.path().join(id);
+        let marker = root.path().join(format!("{id}.bridge"));
+        fs::create_dir(&path)?;
+        let lock = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&marker)?;
+        flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
+        reap(root.path())?;
+        assert!(path.is_dir() && marker.is_file());
+        drop(lock);
+        let data = path.join("data");
+        fs::write(&data, b"preserve")?;
+        reap(root.path())?;
+        assert_eq!(fs::read(&data)?, b"preserve");
+        assert!(marker.is_file());
+        fs::remove_file(data)?;
+        fs::write(&marker, b"not a marker")?;
+        reap(root.path())?;
+        assert!(path.is_dir());
+        assert_eq!(fs::read(&marker)?, b"not a marker");
+        fs::write(&marker, b"")?;
+        reap(root.path())?;
+        assert!(!path.try_exists()? && !marker.try_exists()?);
+        Ok(())
     }
 }

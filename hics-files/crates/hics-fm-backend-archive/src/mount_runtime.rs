@@ -65,12 +65,7 @@ pub fn sweep() -> io::Result<()> {
         if flock(&file, FlockOperation::NonBlockingLockExclusive).is_err() {
             continue;
         }
-        match fs::remove_dir(base.join(id)) {
-            Ok(()) => {},
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {},
-            Err(_) => continue,
-        }
-        fs::remove_file(item.path())?;
+        hics_fm_vfs::mounts::lease::release_on_drop(&base.join(id), &item.path(), &file);
     }
     Ok(())
 }
@@ -79,7 +74,7 @@ pub fn sweep() -> io::Result<()> {
 pub struct Lease {
     path: PathBuf,
     marker: PathBuf,
-    _file: File,
+    lock: File,
 }
 impl Lease {
     /// Reserve a fresh owner-only directory and a separate crash marker.
@@ -97,7 +92,7 @@ impl Lease {
             fs::remove_file(marker)?;
             return Err(e);
         }
-        Ok(Self { path, marker, _file: file })
+        Ok(Self { path, marker, lock: file })
     }
     /// The mount directory. Never use as an output directory.
     #[must_use]
@@ -112,8 +107,56 @@ impl Lease {
 }
 impl Drop for Lease {
     fn drop(&mut self) {
-        if fs::remove_dir(&self.path).is_ok() {
-            let _ = fs::remove_file(&self.marker);
+        hics_fm_vfs::mounts::lease::release_on_drop(&self.path, &self.marker, &self.lock);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn release_removes_only_empty_mount_and_matching_marker() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let marker = root.path().join(".archive-test");
+        let path = root.path().join("test");
+        fs::create_dir(&path)?;
+        let file = File::create_new(&marker)?;
+        flock(&file, FlockOperation::NonBlockingLockExclusive)?;
+        let data = path.join("data");
+        fs::write(&data, b"untouched")?;
+        assert!(hics_fm_vfs::mounts::lease::release(&path, &marker, &file).is_err());
+        assert_eq!(fs::read(&data)?, b"untouched");
+        assert!(marker.is_file());
+        fs::remove_file(data)?;
+        hics_fm_vfs::mounts::lease::release(&path, &marker, &file)?;
+        assert!(!path.try_exists()? && !marker.try_exists()?);
+        Ok(())
+    }
+
+    #[test]
+    fn release_refuses_a_replaced_or_linked_marker() -> io::Result<()> {
+        for link in [false, true] {
+            let root = tempfile::tempdir()?;
+            let marker = root.path().join(".archive-test");
+            let path = root.path().join("test");
+            fs::create_dir(&path)?;
+            let file = File::create_new(&marker)?;
+            flock(&file, FlockOperation::NonBlockingLockExclusive)?;
+            let lease = Lease { path: path.clone(), marker: marker.clone(), lock: file };
+            let original = root.path().join("old");
+            fs::rename(&marker, &original)?;
+            if link {
+                symlink(&original, &marker)?;
+            } else {
+                fs::write(&marker, b"")?;
+            }
+            drop(lease);
+            assert!(marker.try_exists()?, "replacement was unlinked");
+            assert!(path.is_dir(), "directory no longer belongs to this lease");
+            assert_eq!(marker.is_symlink(), link);
         }
+        Ok(())
     }
 }

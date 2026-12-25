@@ -801,17 +801,23 @@ fn trash_impl(
     if let Err(error) = settle_claim(moved, rollback) {
         if matches!(error, VfsError::Published { .. }) {
             // A retained copy still needs its description and size cache.
-            let _ = crate::trash_sizes::refresh(&location);
+            if let Err(error) = crate::trash_sizes::refresh(&location) {
+                tracing::warn!(code = error.code(), "trash size refresh failed");
+            }
         }
         return Err(error);
     }
     // The object has moved. A failed directory sync costs only the durability of this last
     // step, and reporting failure here would claim the object is still in place.
-    let _ = sync_directory(&files_dir);
+    if let Err(error) = sync_directory(&files_dir) {
+        tracing::warn!(code = error.code(), "published trash directory sync failed");
+    }
     // Refresh the size cache so a directory entry can be shown with its size without
     // walking the tree later (Trash Specification §7). A failure here costs only cache
     // accuracy, never the trashing itself, so it is not reported as an error.
-    let _ = crate::trash_sizes::refresh(&location);
+    if let Err(error) = crate::trash_sizes::refresh(&location) {
+        tracing::warn!(code = error.code(), "trash size refresh failed");
+    }
     Ok(TrashedObject { original, trashed: target, info: info_path, anchors })
 }
 
@@ -825,21 +831,27 @@ fn settle_claim(result: Result<(), VfsError>, rollback: impl FnOnce()) -> Result
 
 /// Use the original directory and the identity of the still-open description.
 fn rollback_claim(claim_dir: &File, info_path: &Path, claim_identity: LocalIdentity) {
-    let Some(info_name) = info_path.file_name() else { return };
-    let Ok(name) = CString::new(info_name.as_bytes()) else { return };
-    // Refuse any observed replacement of our still-open claim. As with rename,
-    // Linux has no inode-conditional unlink: a final check→unlink race remains.
-    let Ok(observed) = crate::sys::stat_at(
-        claim_dir.as_raw_fd(),
-        name.as_bytes(),
-        Follow::NoFollow,
-        StatSync::Refresh,
-    ) else {
-        return;
-    };
-    if observed.local_identity == Some(claim_identity) {
-        let _ = unlink_at(claim_dir, &name, info_path);
+    if let Err(error) = remove_claim(claim_dir, info_path, claim_identity) {
+        // Preserve the original operation error. Never log the user's file name.
+        tracing::warn!(code = error.code(), "trash claim rollback failed");
     }
+}
+
+fn remove_claim(
+    claim_dir: &File,
+    info_path: &Path,
+    claim_identity: LocalIdentity,
+) -> Result<(), VfsError> {
+    let name = info_path.file_name().ok_or_else(|| invalid("missing claim name"))?;
+    let uri = Uri::from_absolute_bytes(info_path.as_os_str().as_bytes())
+        .map_err(|e| invalid(e.to_string()))?;
+    // Linux has no inode-conditional unlink. Refuse an observed replacement.
+    if observe_source(claim_dir, name.as_bytes(), &uri)? != claim_identity {
+        return Err(VfsError::SourceChanged { uri });
+    }
+    let name = CString::new(name.as_bytes()).map_err(|_| invalid("invalid claim name"))?;
+    unlink_at(claim_dir, &name, info_path)?;
+    claim_dir.sync_all().map_err(|error| io_error(error, info_path))
 }
 
 /// Run fallback fixtures through the same settlement and identity check as trash_impl.

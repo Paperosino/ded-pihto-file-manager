@@ -227,3 +227,21 @@ fn the_cache_drops_entries_whose_object_left_the_trash() -> TestResult {
     hics_fm_test_fs::assert_absent!(trashed.trashed);
     Ok(())
 }
+
+#[test]
+fn failed_cache_publication_cleans_only_its_own_temporary() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let location = TrashLocation { root: dir.path().to_owned(), mount_scoped: false };
+    let temporary = dir.path().join(format!(".directorysizes.{}.tmp", std::process::id()));
+    let target = dir.path().join("directorysizes");
+    fs::create_dir(&target)?;
+    let sentinel = target.join("sentinel");
+    fs::write(&sentinel, b"keep")?;
+    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err());
+    assert!(!temporary.try_exists()?);
+    std::os::unix::fs::symlink(&sentinel, &temporary)?;
+    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err());
+    assert!(temporary.is_symlink());
+    assert_eq!(fs::read(sentinel)?, b"keep");
+    Ok(())
+}

@@ -565,14 +565,14 @@ def trash_sizes_problems(sizes: str, sizes_test_raw: str) -> list[str]:
     write = squash(fn_body(sizes, "write"))
     need_body(problems, "trash_sizes::write()", write, (
         "let target = location.root.join(FILE_NAME);",
-        'location.root.join(format!(".directorysizes.{}.tmp", std::process::id()))',
-        ".write(true)",
-        ".create_new(true)",
-        ".open(&temporary)",
+        'format!(".directorysizes.{}.tmp", std::process::id())',
+        "crate::namespace::beneath(",
+        "OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW",
         "file.write_all(body.as_bytes())",
         "file.sync_all()",
-        "fs::rename(&temporary, &target)",
-        "let _ = fs::remove_file(&temporary);",
+        "verify(&file)?;",
+        "rustix::fs::renameat(&dir, temporary.as_str(), &dir, FILE_NAME)",
+        "rustix::fs::unlinkat(&dir, temporary.as_str(), AtFlags::empty())",
     ))
     guard = EXISTS_GUARD_RE.search(sizes)
     if guard:
@@ -713,7 +713,7 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != auth_raw}; problems={found[:4]}",
     )
 
-    bad = sizes_raw.replace(".create_new(true)", ".create(true)", 1)
+    bad = sizes_raw.replace("OFlags::EXCL | ", "", 1)
     found = trash_sizes_problems(production_rust(bad), sizes_test_raw)
     report.check(
         "REQ-SEC-023", "negative-control-trash-sizes-o-excl",
@@ -811,7 +811,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "REQ-SEC-023", "known-hosts-exclusive-create-then-append",
         not problems,
         "remember_key takes a nonblocking exclusive flock on the directory, rechecks "
-        "known_keys, creates known_hosts with create_new + NOFOLLOW/CLOEXEC + mode 0600, and "
+        "known_keys, creates known_hosts with beneath + NOFOLLOW/CLOEXEC + mode 0600, and "
         "only on AlreadyExists opens append + NOFOLLOW/CLOEXEC, writes the key, then fsyncs "
         "the file and directory; no try_exists guard or replace primitive. The SFTP example "
         "asserts first-use confirmation writes data/hics-files/known_hosts and a changed key "
@@ -823,7 +823,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     report.check(
         "REQ-SEC-023", "trash-sizes-exclusive-temporary",
         not problems,
-        "trash_sizes::write creates the pid-suffixed .directorysizes.*.tmp with create_new "
+        "trash_sizes::write creates the pid-suffixed .directorysizes.*.tmp with beneath "
         "(O_EXCL), writes and fsyncs it, atomically renames it over directorysizes, and removes "
         "the temporary on error; no existence-check guard; the atomic-write regression test "
         "round-trips the cache and asserts no temporary remains. Final atomic replacement of "

@@ -24,7 +24,7 @@ use std::{
     fs,
     io::Write,
     os::unix::ffi::OsStringExt,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use hics_fm_vfs::VfsError;
@@ -105,23 +105,50 @@ pub fn write(
     entries: &BTreeMap<OsString, CacheEntry>,
 ) -> Result<(), VfsError> {
     let target = location.root.join(FILE_NAME);
-    let temporary: PathBuf =
-        location.root.join(format!(".directorysizes.{}.tmp", std::process::id()));
+    use rustix::fs::{AtFlags, Mode, OFlags};
+    use std::os::unix::fs::MetadataExt;
+    let temporary = format!(".directorysizes.{}.tmp", std::process::id());
+    let dir = rustix::fs::open(
+        &location.root,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map(fs::File::from)
+    .map_err(|error| io_error(error.into(), &location.root))?;
     let body = encode(entries);
-    {
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)
-            .map_err(|error| io_error(error, &temporary))?;
-        file.write_all(body.as_bytes()).map_err(|error| io_error(error, &temporary))?;
-        // The cache must survive a crash in a usable state: fsync before the rename.
-        file.sync_all().map_err(|error| io_error(error, &temporary))?;
+    let mut file = crate::namespace::beneath(
+        &dir,
+        temporary.as_str(),
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
+        Mode::RUSR | Mode::WUSR,
+    )
+    .map(fs::File::from)
+    .map_err(|error| io_error(error.into(), &target))?;
+    let verify = |file: &fs::File| -> std::io::Result<()> {
+        let held = file.metadata()?;
+        let named = rustix::fs::statat(&dir, temporary.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
+        if named.st_dev != held.dev() || named.st_ino != held.ino() || named.st_nlink != 1 {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        Ok(())
+    };
+    let mut publish = || -> std::io::Result<()> {
+        file.write_all(body.as_bytes())?;
+        file.sync_all()?;
+        verify(&file)?;
+        rustix::fs::renameat(&dir, temporary.as_str(), &dir, FILE_NAME)?;
+        Ok(())
+    };
+    if let Err(error) = publish() {
+        // Do not unlink a replacement. Preserve the primary publication error.
+        if let Err(cleanup) = verify(&file).and_then(|()| {
+            rustix::fs::unlinkat(&dir, temporary.as_str(), AtFlags::empty()).map_err(Into::into)
+        }) {
+            tracing::warn!(kind = ?cleanup.kind(), "trash cache temporary cleanup failed");
+        }
+        return Err(io_error(error, &target));
     }
-    fs::rename(&temporary, &target).map_err(|error| {
-        let _ = fs::remove_file(&temporary);
-        io_error(error, &target)
-    })
+    Ok(())
 }
 
 /// Disk space used by one trashed object, in bytes, the way `du -B1` reports it.
@@ -195,7 +222,10 @@ pub fn refresh(location: &TrashLocation) -> Result<u64, VfsError> {
     }
     // Only directories belong in the cache; a plain file is answered by `stat`.
     keep.retain(|name, _| files.join(name).symlink_metadata().is_ok_and(|meta| meta.is_dir()));
-    let _ = write(location, &keep);
+    // Cache loss must not discard the computed total.
+    if let Err(error) = write(location, &keep) {
+        tracing::warn!(code = error.code(), "trash size cache update failed");
+    }
     Ok(total)
 }
 
