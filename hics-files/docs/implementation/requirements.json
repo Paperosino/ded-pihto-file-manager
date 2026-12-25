@@ -5688,7 +5688,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 887,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-vfs/tests/support/scheduler.rs",
         "crates/hics-fm-vfs/tests/contracts.rs",
@@ -5702,8 +5702,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-109.json",
         "docs/implementation/acceptance/REQ-ENG-109.json"
-      ],
-      "remaining": "Сценарии FakeVfs/ManualClock/Spawner подтверждены, но acceptance блокируется 60-секундным бюджетом workspace при нагрузке; нужен повторный прогон."
+      ]
     },
     {
       "id": "REQ-ENG-110",

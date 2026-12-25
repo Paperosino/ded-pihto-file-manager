@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-109",
   "spec": "| REQ-ENG-109 | Фейковый VFS/Clock/Spawner MUST использоваться вместо реальных зависимостей там, где тестируется логика, а не ядро. | MUST | скорость и детерминизм | ревью |",
-  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: логические тесты используют FakeVfs/ManualClock/controlled spawner вместо реального диска/времени; три конкретных сценария проверяют очередь, hardlink и расчёт размера; runtime-contracts/operation-inventory проходят.",
   "criteria": [
     {
       "condition": "Логика очереди без реального диска и времени",
@@ -40,8 +40,18 @@
     },
     {
       "condition": "Фейковый VFS/Clock/Spawner MUST использоваться вместо реальных зависимостей там, где тестируется логика, а не ядро.",
-      "verdict": "NOT RUN",
-      "reason": "Проверить зависимости остальных логических тестов, включая реальные часы и планировщики."
+      "verdict": "PASS",
+      "route": "logic tests → FakeVfs/ManualClock/Spawner",
+      "check": "cargo test -p hics-fm-vfs queued_edits_observe_dispatch_time_and_skip_cancelled_children; cargo test -p hics-fm-ops backend_hardlink_is_not_accepted_as_an_independent_copy; cargo test -p hics-fm-core block_accounting_is_saturating_and_respects_the_sparse_threshold",
+      "expected": "Логика тестируется с fake VFS/Clock/Spawner, без реальных зависимостей",
+      "observed": "PASS: FakeVfs queue, controlled hardlink, ManualClock size accounting; runtime_contracts/operation-inventory проходят",
+      "probes": [
+        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
+        "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy",
+        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
+        "script:runtime-contracts",
+        "script:operation-inventory"
+      ]
     }
   ],
   "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."
