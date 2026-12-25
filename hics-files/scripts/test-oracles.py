@@ -562,6 +562,26 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:progress","MEASURE copy signals: updates=5 max_gap=99 ms\n"
                              "MEASURE progress cadence: updates=4 max_gap=98 ms")
 
+    def test_security_privilege_inventory_rejects_root_and_inconsistent_counts(self):
+        probes=rules.security_inventory()
+        counts={kind:sum(p.startswith(kind+":") for p in probes) for kind in ("script","rust","gui")}
+        line=(f"PASS security tests unprivileged probes={len(probes)} "
+              "script={script} rust={rust} gui={gui} privileged=0 euid=1000".format(**counts))
+        cli.audit_script("script:security-tests", line)
+        for bad in (line+"\n"+line, line.replace("privileged=0","privileged=1"),
+                    line.replace("euid=1000","euid=0"),
+                    line.replace("gui=","gui=9"),
+                    "PASS security tests unprivileged probes=0 script=0 rust=0 gui=0 privileged=0 euid=1000",
+                    "PASS security tests unprivileged probes=3 script=1 rust=1 gui=1 privileged=0 euid=1000",
+                    ""):
+            with self.assertRaises(ValueError):
+                cli.audit_script("script:security-tests", bad)
+
+    def test_security_plan_runs_every_mapped_probe(self):
+        plan=rules.plan("REQ-TEST-114",{"criteria":[dict(probes=["contrast"],verdict="PASS")]},[])
+        actual=set(plan["stages"])|{"gui:"+case for case in plan["cases"]}
+        self.assertFalse((rules.security_inventory()|{"script:security-tests"})-actual)
+
     def test_mandatory_probe_cannot_be_substituted(self):
         matrix={"criteria":[dict(probes=["contrast"],verdict="PASS")]}
         for key,probe in (("REQ-UX-009","ux009-network"),("REQ-OPS-133","progress"),

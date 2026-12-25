@@ -940,7 +940,7 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
         # No host display, sockets, plugin paths, loader paths or desktop session.
         native_environment = {key: value for key, value in environment.items()
             if key.startswith("HICS_FM_") or key in ("HOME", "LANG", "LANGUAGE", "LC_ALL", "TZ",
-                "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")}
+                "CUDA_CACHE_PATH", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")}
         native_environment.update(
             PATH="/usr/bin:/bin", TMPDIR=str(private), XDG_RUNTIME_DIR=str(runtime),
             WAYLAND_DISPLAY="hics-fm-private-live-times", QT_QPA_PLATFORM="wayland",

@@ -165,6 +165,20 @@ CANCELLATION = (
     "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
 )
 
+def security_inventory():
+    path = Path(__file__).resolve().parents[1] / "qa/security/privilege-map.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("privileged") != []:
+        raise ValueError("privileged tests require a separately reviewed CI job")
+    items = data.get("unprivileged")
+    if not isinstance(items, list) or not items or not all(
+        isinstance(p, str) and p.startswith(("gui:", "rust:", "script:"))
+        and PROBE.fullmatch(p) for p in items
+    ) or len(items) != len(set(items)):
+        raise ValueError("invalid or duplicate security probes")
+    return set(items)
+
+
 def plan(key, matrix, paths, strict=True):
     names=probes(key,matrix,strict)
     names.update({
@@ -523,6 +537,7 @@ def plan(key, matrix, paths, strict=True):
             "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
         ),
         "REQ-ARC-006": (
+            "rust:hics-fm-vfs:spawner::tests::drain_services_waits_for_tracked_jobs_and_closes_admission",
             "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof",
             "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
             "rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained",
@@ -547,6 +562,9 @@ def plan(key, matrix, paths, strict=True):
         "REQ-META-101": ("script:interprogram",),
         "REQ-UX-023": ("script:wayland",),
     }.get(key,()))
+    if key == "REQ-TEST-114":
+        names.update(security_inventory())
+        names.add("script:security-tests")
     cases={n[4:] for n in names if n.startswith("gui:")}
     if key in {"REQ-META-064","REQ-META-065","REQ-META-067","REQ-META-068",
                "REQ-META-070","REQ-META-071","REQ-META-072"}:

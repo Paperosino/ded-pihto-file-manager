@@ -569,6 +569,25 @@ def audit_script(stage,text):
                           "PASS exec launch setting runs file","PASS exec open setting opens document",
                           "PASS foreign executable requires confirmation",
                           *[f"PASS {channel} five exact copied URIs" for channel in ("mouse","keyboard","registry")]])
+    elif stage=="script:ordinary-install":
+        exact_lines(text,["PASS five unprivileged install modes, isolated UID 0 refusal and ordinary native launch"])
+    elif stage=="script:dump-policy":
+        exact_lines(text,["PASS ordinary process disabled core dumps"])
+    elif stage=="script:extract-policy":
+        exact_lines(text,["PASS beside suffix, empty directories, umasks, no-clobber and durable journal",
+                          "PASS links, special entries, depth, component length and size limits",
+                          "PASS duplicate paths, transcoding collisions, CP866 and byte-exact extraction",
+                          "PASS CRC refusal preserves verified prefix only in reported private staging",
+                          "PASS explicit ratio confirmation and hard refusal",
+                          "PASS interrupt after first verified file, explicit partial status, no published target"])
+    elif stage=="script:security-tests":
+        inventory=contract.security_inventory()
+        counts=" ".join(f"{kind}={sum(p.startswith(kind+':') for p in inventory)}"
+                        for kind in ("script","rust","gui"))
+        prefix=f"PASS security tests unprivileged probes={len(inventory)} {counts} privileged=0 euid="
+        lines=[line for line in text.splitlines() if line.startswith("PASS security tests")]
+        require(len(lines)==1 and re.fullmatch(re.escape(prefix)+r"[1-9][0-9]*",lines[0]),
+                "security privilege inventory incomplete")
     elif stage=="script:preview-clipboard":
         exact_lines(text,["PASS deferred PNG over 1 MiB exact bytes and pixels after release"])
         sizes=re.findall(r"^PASS deferred preview after close (\d+)$",text,re.M)
@@ -1173,6 +1192,10 @@ def commands(out,binary,cases,selected,base):
         "script:native-install":["bash","qa/portal/install.sh",str(binary),str(out/"native-install")],
         "script:crash-viewer":PY+["qa/privacy/viewer.py","--binary",binary,"--output",out/"reports"],
         "script:privacy":[sys.executable,"-B","qa/privacy/run.py",str(binary),str(out/"privacy")],
+        "script:ordinary-install":["bash","scripts/test-standalone.sh",os.environ.get("WESTON_PREFIX","/var/tmp/dpfm/native-clipboard-v2-deps/weston/usr")],
+        "script:dump-policy":["bash","qa/security/dump-policy.sh",binary],
+        "script:extract-policy":PY+["scripts/test-archive-extract.py",binary.with_name("hics-fm-cli")],
+        "script:security-tests":PY+["scripts/check-security-tests.py"],
         "script:arrow-repeat":["bash","qa/interaction/repeat.sh",str(binary),str(out/"arrow-repeat")],
         "script:interaction-lifecycle":["bash","qa/interaction/lifecycle.sh",str(binary),str(out/"interaction-lifecycle")],
         "script:error-context":PY+["scripts/check-error-context.py"],
@@ -1329,6 +1352,8 @@ def binaries(binary):
 
 
 def execute(out,plans,selected,base,cache=None):
+    if "REQ-TEST-114" in plans:
+        require(os.geteuid()!=0,"security acceptance requires an ordinary user")
     cases=sorted(set(c for p in plans.values() for c in p["cases"]))
     env=run_environment(out,selected)
     binary=Path(env.get("CARGO_TARGET_DIR","target")).resolve()/"debug/hics-fm-app"
