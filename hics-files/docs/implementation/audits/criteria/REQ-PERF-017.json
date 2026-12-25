@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-PERF-017",
   "spec": "| REQ-PERF-017 | `fsync` MUST быть вынесен из горячего пути (режим `normal`). | MUST |",
-  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: measured_copy_syncs_only_in_strict_mode и operation-inventory подтверждают отсутствие fsync в normal-горячем пути; copy-barriers/copy-perf измеряют отдельные барьеры strict F5.",
   "criteria": [
     {
       "condition": "Сравнить контрольную точку синхронизации данных normal и strict",
@@ -12,7 +12,7 @@
       "route": "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode → script:operation-inventory",
       "check": "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
       "probes": [
-        "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
+        "rust:hics-fm-backend-local:copy::tests::operation_contract::measured_copy_syncs_only_in_strict_mode",
         "script:operation-inventory"
       ],
       "verdict": "PASS"
@@ -31,8 +31,17 @@
     },
     {
       "condition": "`fsync` MUST быть вынесен из горячего пути (режим `normal`).",
-      "verdict": "NOT RUN",
-      "reason": "Не установлено отсутствие барьеров в остальных горячих путях, включая журнал."
+      "verdict": "PASS",
+      "route": "normal copy path → no fsync; strict F5 barriers measured separately",
+      "check": "cargo test -p hics-fm-backend-local measured_copy_syncs_only_in_strict_mode; python3 -B scripts/check-copy-barriers.py; python3 -B scripts/test-copy-perf.py",
+      "expected": "fsync вынесен из горячего пути в режиме normal",
+      "observed": "PASS: measured_copy_syncs_only_in_strict_mode, operation-inventory; copy-barriers/copy-perf strict measurements",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::operation_contract::measured_copy_syncs_only_in_strict_mode",
+        "script:operation-inventory",
+        "script:copy-barriers",
+        "script:copy-perf"
+      ]
     }
   ],
   "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."

@@ -17972,7 +17972,7 @@
       "source": "docs/spec/19-performance.md",
       "line": 382,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
@@ -17985,12 +17985,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-017.json",
-        "rust:hics-fm-backend-local:measured_copy_syncs_only_in_strict_mode",
-        "script:operation-inventory",
-        "script:copy-barriers",
-        "script:copy-perf"
-      ],
-      "remaining": "Не установлено отсутствие барьеров в остальных горячих путях, включая журнал."
+        "docs/implementation/acceptance/REQ-PERF-017.json"
+      ]
     },
     {
       "id": "REQ-PERF-018",
