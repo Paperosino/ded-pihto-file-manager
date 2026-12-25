@@ -922,6 +922,23 @@ pub fn search(
     walk_only: bool,
     cancel: impl Fn() -> bool,
 ) -> Result<String> {
+    let strategy = if walk_only { SearchStrategy::Walk } else { SearchStrategy::Indexed };
+    search_with_strategy(paths, uri, text, strategy, cancel)
+}
+
+enum SearchStrategy {
+    Indexed,
+    Walk,
+    SavedDirectory,
+}
+
+fn search_with_strategy(
+    paths: &SearchPaths,
+    uri: &str,
+    text: &str,
+    strategy: SearchStrategy,
+    cancel: impl Fn() -> bool,
+) -> Result<String> {
     lower_priority();
     let location = Uri::parse(uri)?;
     if cancel() {
@@ -951,10 +968,18 @@ pub fn search(
             result["cleanupFailed"] = Json::Bool(true);
             return Ok(result.to_string());
         }
-        if !enabled || walk_only {
+        if !enabled || matches!(strategy, SearchStrategy::Walk) {
             return run(root, text, None, respect, cancel);
         }
-        with_fallback(root, text, private_cache(paths), respect, cancel)
+        let cache = private_cache(paths);
+        if matches!(strategy, SearchStrategy::SavedDirectory)
+            && !text.trim().starts_with("content:")
+            && cache.as_ref().is_ok_and(|base| matches!(base.join("catalog-v3").symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound))
+            && backend::small_flat_directory(&scope)
+        {
+            return run(root, text, None, respect, cancel);
+        }
+        with_fallback(root, text, cache, respect, cancel)
     })())
 }
 

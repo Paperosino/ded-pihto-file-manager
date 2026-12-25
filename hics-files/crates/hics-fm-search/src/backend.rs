@@ -30,6 +30,34 @@ impl SearchBackend {
     }
 }
 
+// A cold durable catalog needs several synchronous commits before the first
+// VFS batch. Probe only a bounded prefix relative to the already pinned scope.
+// The real walk still applies exclusions, verifies identities and handles races.
+pub(super) fn small_flat_directory(scope: &crate::Scope) -> bool {
+    use rustix::fs::{Dir, FileType, Mode, OFlags, openat};
+    let Ok(mut entries) = openat(
+        &scope.file,
+        ".",
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .and_then(Dir::new) else {
+        return false;
+    };
+    let mut count = 0;
+    for entry in &mut entries {
+        let Ok(entry) = entry else { return false };
+        if matches!(entry.file_name().to_bytes(), b"." | b"..") {
+            continue;
+        }
+        count += 1;
+        if count > 64 || entry.file_type() != FileType::RegularFile {
+            return false;
+        }
+    }
+    true
+}
+
 fn saved_path(uri: &Uri) -> Result<std::path::PathBuf, VfsError> {
     if !uri.is_search() {
         return Err(VfsError::InvalidInput("search URI required".into()));
@@ -114,9 +142,13 @@ impl VfsBackend for SearchBackend {
                     .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
             };
             let token = worker.cancellation.clone();
-            let report = crate::search(&paths, root_uri.as_str(), &saved.query, false, || {
-                token.is_cancelled()
-            })
+            let report = crate::search_with_strategy(
+                &paths,
+                root_uri.as_str(),
+                &saved.query,
+                crate::SearchStrategy::SavedDirectory,
+                || token.is_cancelled(),
+            )
             .map_err(|_| VfsError::Cancelled)?;
             let parsed: serde_json::Value = serde_json::from_str(&report)
                 .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
@@ -178,6 +210,29 @@ mod tests {
     use hics_fm_core::{DirGeneration, UriScheme};
 
     #[test]
+    fn cold_probe_rejects_nested_linked_and_large_directories()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        let scope = crate::Scope::select(root)?;
+        for n in 0..64 {
+            std::fs::write(root.join(n.to_string()), b"x")?;
+        }
+        assert!(small_flat_directory(&scope), "64 ordinary files should fit");
+        let extra = root.join("extra");
+        std::fs::write(&extra, b"x")?;
+        assert!(!small_flat_directory(&scope), "65 files should use the index");
+        std::fs::remove_file(&extra)?;
+        std::fs::remove_file(root.join("0"))?;
+        std::os::unix::fs::symlink("missing", &extra)?;
+        assert!(!small_flat_directory(&scope), "a link must not qualify as a plain file");
+        std::fs::remove_file(&extra)?;
+        std::fs::create_dir(extra)?;
+        assert!(!small_flat_directory(&scope), "a subtree can exceed the probe budget");
+        Ok(())
+    }
+
+    #[test]
     fn search_uri_lists_saved_query_hits() -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
         let config = temp.path().join("config");
@@ -216,6 +271,11 @@ mod tests {
             assert_eq!(names, vec![b"needle.txt".to_vec()], "search virtual listing");
             Ok::<(), VfsError>(())
         })?;
+        assert_eq!(
+            cache.join("hics-fm/index/catalog-v3").symlink_metadata().err().map(|e| e.kind()),
+            Some(std::io::ErrorKind::NotFound),
+            "small saved search must not build a durable catalog"
+        );
         Ok(())
     }
     #[test]
