@@ -44,6 +44,9 @@ mod qobject {
         #[qinvokable]
         fn open(self: Pin<&mut FileActivation>, uri: &QString, name: &QString, ask: bool);
         #[qinvokable]
+        #[cxx_name = "openDoubleClick"]
+        fn open_double_click(self: Pin<&mut FileActivation>, uri: &QString, name: &QString);
+        #[qinvokable]
         #[cxx_name = "openExternal"]
         fn open_external(self: Pin<&mut FileActivation>, uri: &QString, name: &QString);
         #[qinvokable]
@@ -261,13 +264,16 @@ impl qobject::FileActivation {
         }
     }
     pub fn open(self: Pin<&mut Self>, uri: &QString, name: &QString, ask: bool) {
-        self.prepare(uri, name, ask, false, false);
+        self.prepare(uri, name, ask, false, false, false);
+    }
+    pub fn open_double_click(self: Pin<&mut Self>, uri: &QString, name: &QString) {
+        self.prepare(uri, name, false, false, false, true);
     }
     pub fn open_external(self: Pin<&mut Self>, uri: &QString, name: &QString) {
-        self.prepare(uri, name, true, false, true);
+        self.prepare(uri, name, true, false, true, false);
     }
     pub fn open_preferred(self: Pin<&mut Self>, uri: &QString, name: &QString) {
-        self.prepare(uri, name, false, true, false);
+        self.prepare(uri, name, false, true, false, false);
     }
     fn prepare(
         mut self: Pin<&mut Self>,
@@ -276,6 +282,7 @@ impl qobject::FileActivation {
         ask: bool,
         preferred: bool,
         external: bool,
+        _double_click: bool,
     ) {
         self.as_mut().cancel();
         self.as_mut().clear_portal_error();

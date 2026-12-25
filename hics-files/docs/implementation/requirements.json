@@ -24565,7 +24565,7 @@
         "docs/implementation/audits/criteria/REQ-SEL-986.json",
         "docs/implementation/acceptance/REQ-SEL-986.json"
       ],
-      "remaining": "acceptance: script:interaction-map 2 раза завершился timeout 124 после PASS; нужно разобрать зависание стенда; функционально owner/mode реализованы."
+      "remaining": "openDoubleClick и owner-подтверждение реализованы; подключение режима exec_double_click к исполняемым ломает interaction-map (124), режим не подключён."
     },
     {
       "id": "REQ-SEL-987",

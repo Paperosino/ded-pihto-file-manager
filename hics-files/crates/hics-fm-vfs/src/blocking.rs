@@ -13,9 +13,9 @@ static SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::ne
 /// Debug hook: a blocking operation must never be scheduled from the Qt main thread.
 #[cfg(debug_assertions)]
 pub fn debug_assert_not_main_thread(operation: &str) {
-    if std::thread::current().name().is_some_and(|name| name == "main" || name.starts_with("Qt")) {
-        panic!("HICS_FM_DEBUG_IO: blocking I/O on main thread: {operation}");
-    }
+    let ui_thread =
+        std::thread::current().name().is_some_and(|name| name == "main" || name.starts_with("Qt"));
+    assert!(!ui_thread, "HICS_FM_DEBUG_IO: blocking I/O on main thread: {operation}");
 }
 
 struct Request<T> {
@@ -147,20 +147,20 @@ async fn wait_deadline(deadline: Option<Instant>) {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn debug_hook_rejects_the_named_main_thread_and_accepts_workers() {
+    fn debug_hook_rejects_the_named_main_thread_and_accepts_workers()
+    -> Result<(), Box<dyn std::error::Error>> {
         let panicked = std::thread::Builder::new()
             .name("main".into())
-            .spawn(|| std::panic::catch_unwind(|| super::debug_assert_not_main_thread("test")))
-            .expect("main thread")
+            .spawn(|| std::panic::catch_unwind(|| super::debug_assert_not_main_thread("test")))?
             .join()
-            .expect("thread join");
+            .map_err(|_| "main thread join failed")?;
         assert!(panicked.is_err(), "main-thread hook did not panic");
         let worker = std::thread::Builder::new()
             .name("worker".into())
-            .spawn(|| std::panic::catch_unwind(|| super::debug_assert_not_main_thread("test")))
-            .expect("worker thread")
+            .spawn(|| std::panic::catch_unwind(|| super::debug_assert_not_main_thread("test")))?
             .join()
-            .expect("thread join");
+            .map_err(|_| "worker thread join failed")?;
         assert!(worker.is_ok(), "worker thread was rejected by main-thread hook");
+        Ok(())
     }
 }

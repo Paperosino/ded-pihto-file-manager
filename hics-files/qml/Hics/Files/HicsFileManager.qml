@@ -1094,7 +1094,7 @@ ApplicationWindow {
         activation.chooseExternal(directory, directory ? qsTr("Choose external folder…") : qsTr(
                                                              "Choose external file…"));
     }
-    function activateUri(model, uri, name, ask, preferred = false) {
+    function activateUri(model, uri, name, ask, preferred = false, doubleClick = false) {
         if (!model || model.busy || !uri.length)
             return;
         activationDirectoryModel = model;
@@ -1104,20 +1104,23 @@ ApplicationWindow {
                                                                ? secondaryLoader.item.fileView :
                                                                  null;
         riskDialog.returnFocusItem = activationView;
-        if (preferred)
+        if (doubleClick)
+            activation.openDoubleClick(uri, name);
+        else if (preferred)
             activation.openPreferred(uri, name);
         else
             activation.open(uri, name, ask);
     }
-    function activateRow(row, ask) {
-        activateRowFor(row, ask, activeFileView);
+    function activateRow(row, ask, doubleClick = false) {
+        activateRowFor(row, ask, activeFileView, doubleClick);
     }
-    function activateRowFor(row, ask, sourceView) {
+    function activateRowFor(row, ask, sourceView, doubleClick = false) {
         if (preparingMember)
             return;
         const folder = sourceView.activeDirectoryModel;
         if (sourceView.treeActive) {
-            window.activateUri(folder, sourceView.treeCurrentUri, sourceView.treeCurrentName, ask);
+            window.activateUri(folder, sourceView.treeCurrentUri, sourceView.treeCurrentName, ask,
+                               false, doubleClick);
             return;
         }
         const uri = folder.rowUri(row);
@@ -4046,7 +4049,7 @@ ApplicationWindow {
                                           view.activeDirectoryModel.isDirectoryRow(row));
                 }
                 onPermanentDeleteRequested: window.showPermanentDeleteFor(view)
-                onActivationRequested: row => window.activateRowFor(row, false, view)
+                onActivationRequested: row => window.activateRowFor(row, false, view, true)
                 onContextOpenRequested: (row, ask) => window.activateRowFor(row, ask, view)
                 onPropertiesRequested: row => {
                     const uri = view.activeDirectoryModel.rowUri(row);
@@ -4116,7 +4119,7 @@ ApplicationWindow {
                             properties.showFor(uri, name);
                         }
                         onActivationRequested: row => window.activateRowFor(row, false,
-                                                                            secondaryView)
+                                                                            secondaryView, true)
                         onContextOpenRequested: (row, ask) => window.activateRowFor(row, ask,
                                                                                     secondaryView)
                         onCancelPasteRequested: window.cancelPasteRead()
