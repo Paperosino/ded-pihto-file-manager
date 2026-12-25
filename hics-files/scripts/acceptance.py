@@ -508,6 +508,12 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:naming-tables":
+        require("PASS naming tables rust modules/types/functions/constants/tests and QML types/signals" in text,
+                "naming convention audit incomplete")
+    elif stage=="script:tools":
+        require(re.search(r"^PASS tools pinned rust=1\.85\.0 nightly=2026-12-23 public-api=0\.53\.0$", text, re.M),
+                "toolchain pinning audit incomplete")
     elif stage=="script:window-session":
         require(re.search(r"^PASS window session extra window restored$", text, re.M),
                 "multi-window session restore report incomplete")
@@ -1165,6 +1171,8 @@ def commands(out,binary,cases,selected,base):
         "script:ui-geometry":PY+["scripts/check-ui-test-geometry.py"],
         "script:touch-targets":PY+["scripts/check-touch-targets.py"],
         "script:window-session":PY+["scripts/test-window-session.py",binary],
+        "script:tools":["bash","scripts/check-tools.sh"],
+        "script:naming-tables":PY+["scripts/check-naming.py"],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],

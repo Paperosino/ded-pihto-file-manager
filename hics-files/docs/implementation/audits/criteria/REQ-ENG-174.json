@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-174",
   "spec": "| REQ-ENG-174 | Версии всех инструментов MUST быть зафиксированы (toolchain-файл, `Justfile`, образ CI); «поставь последнюю» — не инструкция. | MUST | воспроизводимость гейтов | `scripts/check-tools.sh` |",
-  "build": "8e3a61bb45c27528fb0b655432cd1ce3c5d33528",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CI_AND_VISUAL_GUIDE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: scripts/check-tools.sh проверяет rust-toolchain 1.85.0, Cargo.lock, отсутствие floating latest/main runners/actions, python-version для setup-python, pinned pip packages (PySide6/numpy/Pillow), rust 1.85.0, nightly-2026-12-23, cargo-public-api 0.53.0 и node 22; CI image ubuntu-24.04/self-hosted зафиксированы.",
   "criteria": [
     {
       "condition": "PR проверяет ядро по ревизиям с Rust 1.85.0 и --locked.",
@@ -18,8 +18,15 @@
     },
     {
       "condition": "Версии всех инструментов MUST быть зафиксированы (toolchain-файл, `Justfile`, образ CI); «поставь последнюю» — не инструкция.",
-      "verdict": "NOT RUN",
-      "reason": "Не зафиксированы все инструменты и образы CI."
+      "verdict": "PASS",
+      "route": "rust-toolchain.toml + Justfile/Cargo.lock + CI workflows → check-tools.sh",
+      "check": "bash scripts/check-tools.sh",
+      "expected": "Версии всех инструментов и образов CI зафиксированы, нет «поставь последнюю»",
+      "observed": "PASS tools pinned rust=1.85.0 nightly=2026-12-23 public-api=0.53.0; floating runners/actions/pip packages отклоняются; проверены python/node/package/Qt pins",
+      "probes": [
+        "script:tools",
+        "script:ci-reports"
+      ]
     }
   ]
 }

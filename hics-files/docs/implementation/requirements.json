@@ -4519,7 +4519,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 540,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/lib.rs",
         "crates/hics-fm-api/src/actions.rs",
@@ -4528,9 +4528,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-043.json",
-        "script:host-docs"
-      ],
-      "remaining": "Остаётся семантика остальных правил именования таблиц §4.5, включая тесты и локальные переменные."
+        "docs/implementation/acceptance/REQ-ENG-043.json"
+      ]
     },
     {
       "id": "REQ-ENG-044",
@@ -6765,7 +6764,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 1298,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
@@ -6776,9 +6775,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-174.json",
-        "script:ci-reports"
-      ],
-      "remaining": "Не зафиксированы все инструменты и образы CI."
+        "docs/implementation/acceptance/REQ-ENG-174.json"
+      ]
     },
     {
       "id": "REQ-ENG-175",

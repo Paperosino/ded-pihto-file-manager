@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-043",
   "spec": "| REQ-ENG-043 | Имена MUST следовать таблицам §4.5; `as_` MUST NOT аллоцировать, `into_` MUST NOT брать `&self`. | MUST | имена — часть контракта, по ним пишут код без чтения тела | `clippy::wrong_self_convention` |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: check-naming.py проверяет snake_case модулей/функций, UpperCamelCase типов, SCREAMING_SNAKE_CASE констант, отсутствие test_-/number test names, into_ с &self, QML PascalCase файлов и camelCase сигналов; clippy wrong_self_convention и host-docs as_/into_ примеры проходят.",
   "criteria": [
     {
       "condition": "Соглашения as_ и into_",
@@ -18,8 +18,16 @@
     },
     {
       "condition": "Имена MUST следовать таблицам §4.5; `as_` MUST NOT аллоцировать, `into_` MUST NOT брать `&self`.",
-      "verdict": "NOT RUN",
-      "reason": "Остаётся семантика остальных правил именования таблиц §4.5, включая тесты и локальные переменные."
+      "verdict": "PASS",
+      "route": "§4.5 tables → Rust/QML source + clippy wrong_self_convention + host-docs",
+      "check": "python3 -B scripts/check-naming.py; python3 -B scripts/test-host-docs.py",
+      "expected": "Имена следуют таблицам §4.5; as_ не аллоцирует, into_ не берёт &self",
+      "observed": "PASS: naming audit по Rust/QML; clippy проходит; host-docs подтверждает as_/into_ сигнатуры",
+      "probes": [
+        "script:naming-tables",
+        "script:host-docs",
+        "gui:VIEWS"
+      ]
     }
   ]
 }
