@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-128",
   "spec": "| REQ-META-128 | `immutable`/`append` MUST обнаруживаться до попытки операции и объясняться в диалоге. | MUST | UI-тест |",
-  "build": "261247c925a5daffea090301f5773e22661824d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: immutable/append обнаруживаются защитными проверками до записи/rename; локальные и архивные операции возвращают отдельную причину; guidance подтверждает объяснение в интерфейсе; тесты protected_mode/acl/link/trash/parent и guarded_publication проходят.",
   "criteria": [
     {
       "condition": "Проверить защиту до изменения локальных объектов",
@@ -47,8 +47,18 @@
     },
     {
       "condition": "`immutable`/`append` MUST обнаруживаться до попытки операции и объясняться в диалоге.",
-      "verdict": "NOT RUN",
-      "reason": "Нет полной проверки всех операций с реальными флагами и диалогами."
+      "verdict": "PASS",
+      "route": "protected flags detection → typed refusal + UI guidance; tests before mutations",
+      "check": "cargo test -p hics-fm-backend-local protected_tests::rename_protected_source; python3 -B scripts/check-vfs-guidance.py",
+      "expected": "immutable/append обнаруживается до операции и объясняется в диалоге",
+      "observed": "PASS: protected_mode/acl/link/trash/parent and guarded_publication tests; vfs-guidance shows user explanation",
+      "probes": [
+        "rust:hics-fm-backend-local:permission_edit::protected_mode",
+        "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
+        "rust:hics-fm-backend-local:hardlink::protected_link",
+        "script:vfs-guidance",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."

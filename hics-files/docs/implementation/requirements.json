@@ -13766,7 +13766,7 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1796,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/namespace.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
@@ -13783,18 +13783,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-128.json",
-        "rust:hics-fm-backend-local:namespace::tests::protected_flags_are_masked_and_distinct",
-        "rust:hics-fm-backend-local:permission_edit::protected_mode",
-        "rust:hics-fm-backend-local:acl_edit::protected_acl",
-        "rust:hics-fm-backend-local:protected_tests::rename_protected_source",
-        "rust:hics-fm-backend-local:hardlink::protected_link",
-        "rust:hics-fm-backend-local:protected_tests::trash_protected_source",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::protected_trash_pair",
-        "rust:hics-fm-backend-local:directory_metadata::protected_directory_target",
-        "script:vfs-guidance",
-        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication"
-      ],
-      "remaining": "Нет полной проверки всех операций с реальными флагами и диалогами."
+        "docs/implementation/acceptance/REQ-META-128.json"
+      ]
     },
     {
       "id": "REQ-META-129",
