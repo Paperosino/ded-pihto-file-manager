@@ -781,8 +781,12 @@ impl Drop for ChildGuard {
     fn drop(&mut self) {
         if !self.reaped {
             hics_fm_backend_local::linux::stop_child_group(&self.child);
-            let _ = self.child.kill();
-            let _ = self.child.wait();
+            if let Err(error) = self.child.kill() {
+                tracing::warn!(target: "hics_files", reason = ?error.kind(), "Preview child kill failed");
+            }
+            if let Err(error) = self.child.wait() {
+                tracing::warn!(target: "hics_files", reason = ?error.kind(), "Preview child wait failed");
+            }
         }
     }
 }

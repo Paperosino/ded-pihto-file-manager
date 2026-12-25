@@ -369,14 +369,14 @@ def sigkill_timeout_problems(preview: str, preview_raw: str,
                 (
                     'hics_fm_backend_local::linux::stop_child_group(&self.child);',
                     'self.child.kill()',
-                    'let _ = self.child.wait();',
+                    'if let Err(error) = self.child.wait()',
                 ),
             ))
             group_at = cleanup.find(
                 'hics_fm_backend_local::linux::stop_child_group(&self.child);'
             )
             kill_at = cleanup.find('self.child.kill()')
-            wait_at = cleanup.find('let _ = self.child.wait();')
+            wait_at = cleanup.find('if let Err(error) = self.child.wait()')
             if not (0 <= group_at < kill_at < wait_at):
                 problems.append(
                     "ChildGuard cleanup order must be group SIGKILL, then child.kill, "
@@ -483,7 +483,7 @@ def self_tests(root: Path, report: Report) -> None:
     )
 
     bad = preview_raw.replace(
-        'let _ = self.child.wait();',
+        'if let Err(error) = self.child.wait()',
         '',
         1,
     )

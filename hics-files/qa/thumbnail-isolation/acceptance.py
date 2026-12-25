@@ -330,7 +330,7 @@ def helper_isolation_problems(preview: str, decode: str, preview_raw: str,
         'SYS_landlock_create_ruleset',
         'PR_SET_NO_NEW_PRIVS',
         'SYS_landlock_restrict_self',
-        'if (!filtered) return error("sandbox_failed");',
+        'if (!filtered || !landlocked) return error("sandbox_failed");',
         '--self-test-isolation',
         'fileDenied',
         'networkDenied',
@@ -381,7 +381,7 @@ def timeout_problems(preview: str, linux: str, runtime: str,
     problems: list[str] = []
     problems.extend("preview deadline missing " + item for item in missing(preview, (
         'Duration::from_secs(2)',
-        'sleep_until(deadline.into())',
+        'wait_readable((!eof).then_some(&diagnostics), timeout)',
         'deadline.saturating_duration_since(Instant::now())',
         'if remaining.is_zero()',
         'return Err("timeout")',
@@ -390,7 +390,7 @@ def timeout_problems(preview: str, linux: str, runtime: str,
         'reaped: false',
         'stop_child_group(&self.child)',
         'self.child.kill()',
-        'let _ = self.child.wait();',
+        'if let Err(error) = self.child.wait()',
     )))
     problems.extend("process-group killer missing " + item for item in missing(linux, (
         'pub fn stop_child_group',
@@ -414,7 +414,7 @@ def timeout_problems(preview: str, linux: str, runtime: str,
     return problems
 
 
-def limit_problems(preview: str, decode: str) -> list[str]:
+def limit_problems(preview: str, transport: str, runtime: str, decode: str) -> list[str]:
     problems: list[str] = []
     problems.extend("helper limits missing " + item for item in missing(decode, (
         'constexpr qint64 maxImageInput = 256 * 1024 * 1024;',
@@ -442,14 +442,19 @@ def limit_problems(preview: str, decode: str) -> list[str]:
     problems.extend("parent output limits missing " + item for item in missing(preview, (
         'const MAX_OUTPUT: usize = 32 * 1024 * 1024;',
         'const MAX_THUMB_OUTPUT: usize = 512 * 1024;',
-        'output.len() + count',
-        'return Err("output_too_large")',
+        'transport::collect(',
         'fn valid_png_header(png: &[u8])',
         'width <= 1600',
         'height <= 1200',
-        'png[16..20]',
-        'png[20..24]',
-        '> 256',
+        'png[16], png[17], png[18], png[19]',
+        'png[20], png[21], png[22], png[23]',
+    )))
+    problems.extend("sealed output missing " + item for item in missing(transport, (
+        'SealFlags::WRITE | SealFlags::GROW | SealFlags::SHRINK',
+        'if len > limit', 'return Err("output_too_large")',
+    )))
+    problems.extend("thumbnail dimensions missing " + item for item in missing(runtime, (
+        'png.get(16..20)', 'png.get(20..24)', 'width <= 256', 'height <= 256',
     )))
     return problems
 
@@ -479,7 +484,7 @@ def failure_problems(preview: str, runtime: str, preview_raw: str,
             runner,
             (
                 'return Err("helper_failed")',
-                'return Err("output_too_large")',
+                'transport::collect(',
                 'return Err("timeout")',
                 'if status.success() || declared_error',
             ),
@@ -574,6 +579,8 @@ def self_tests(root: Path, report: Report) -> None:
     linux_raw = read_text(root / LINUX)
     trace = read_text(root / TRACE)
     preview = production_rust(preview_raw)
+    preview_raw += "\n" + read_text(root / "crates/hics-fm-qt/src/preview/tests.rs")
+    transport = production_rust(read_text(root / "crates/hics-fm-qt/src/preview_transport.rs"))
     runtime = production_rust(runtime_raw)
     decode = production_cpp(decode_raw)
     linux = production_rust(linux_raw)
@@ -615,13 +622,26 @@ def self_tests(root: Path, report: Report) -> None:
         "limit(RLIMIT_AS, 1024 * 1024 * 1024)",
         "limit(RLIMIT_AS, 4ULL << 30)", 1
     )
-    found = limit_problems(preview, production_cpp(bad_decode_limit))
+    found = limit_problems(preview, transport, runtime, production_cpp(bad_decode_limit))
     report.check(
         "REQ-THM-152", "negative-control-memory-limit",
         bad_decode_limit != decode_raw and bool(found),
         "raising RLIMIT_AS above the 1 GiB bound is rejected by the limits oracle",
         f"mutation={bad_decode_limit != decode_raw}; problems={found[:4]}",
     )
+
+    for name, old, new, marker in (
+        ("sealed-limit", "if len > limit", "if false", "sealed output missing"),
+        ("thumbnail-height", "height <= 256", "height <= 512", "thumbnail dimensions missing"),
+    ):
+        altered = limit_problems(preview, transport.replace(old, new),
+                                 runtime.replace(old, new), decode)
+        report.check(
+            "REQ-THM-152", "negative-control-" + name,
+            any(problem.startswith(marker) for problem in altered),
+            f"removing {old} is detected independently",
+            f"problems={altered[:4]}",
+        )
 
     bad_runtime = runtime_raw.replace(
         "session.record_runtime_failure(&meta, &identity, unix_seconds())",
@@ -661,6 +681,8 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     linux_raw = read_text(root / LINUX)
     trace = read_text(root / TRACE)
     preview = production_rust(preview_raw)
+    preview_raw += "\n" + read_text(root / "crates/hics-fm-qt/src/preview/tests.rs")
+    transport = production_rust(read_text(root / "crates/hics-fm-qt/src/preview_transport.rs"))
     runtime = production_rust(runtime_raw)
     decode = production_cpp(decode_raw)
     linux = production_rust(linux_raw)
@@ -702,7 +724,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "; ".join(problems[:10]),
     )
 
-    problems = limit_problems(preview, decode)
+    problems = limit_problems(preview, transport, runtime, decode)
     report.check(
         "REQ-THM-152", "memory-input-output-limits",
         not problems,

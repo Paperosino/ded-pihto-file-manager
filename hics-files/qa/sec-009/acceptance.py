@@ -291,7 +291,7 @@ def helper_process_problems(preview: str, preview_raw: str,
                 'if !self.reaped',
                 'hics_fm_backend_local::linux::stop_child_group(&self.child);',
                 'self.child.kill()',
-                'let _ = self.child.wait();',
+                'if let Err(error) = self.child.wait()',
             ),
         ))
     if "pub fn stop_child_group" not in squash(linux):

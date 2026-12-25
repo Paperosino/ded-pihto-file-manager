@@ -8,10 +8,8 @@ use hics_fm_backend_local::sealed as sys;
 use hics_fm_backend_local::{
     SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail, runtime_metadata,
 };
-use std::io::Write;
 use std::os::unix::fs::MetadataExt;
-use std::os::unix::process::CommandExt;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use sys::sealed_input;
 
@@ -19,10 +17,18 @@ fn cache_result<T>(
     directory: &'static str,
     result: Result<T, hics_fm_backend_local::CacheError>,
 ) -> Option<T> {
-    if result.as_ref().is_err_and(hics_fm_backend_local::CacheError::is_no_space) {
-        report_full(directory);
+    match result {
+        Ok(value) => Some(value),
+        Err(error) => {
+            if error.is_no_space() {
+                report_full(directory);
+            } else {
+                // Cache errors may contain private paths. Keep only the operation class.
+                tracing::debug!(target: "hics_files", component = "thumbnail_runtime", directory, "Thumbnail cache operation failed");
+            }
+            None
+        },
     }
-    result.ok()
 }
 
 fn report_full(directory: &'static str) {
@@ -65,54 +71,11 @@ fn run_l2_encoder(
         "1",
     ]);
     command.args(args);
-    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-    command.process_group(0);
-    let mut child = command.spawn().ok()?;
-    let mut stdin = child.stdin.take()?;
-    let stdout = child.stdout.take()?;
-    let (sender, receiver) = std::sync::mpsc::channel::<Option<Vec<u8>>>();
-    let reader = std::thread::spawn(move || {
-        let mut stdout = stdout;
-        let mut out = Vec::new();
-        let read = (&mut stdout).take((MAX_THUMB_OUTPUT + 1) as u64).read_to_end(&mut out);
-        let _ = sender.send(read.ok().map(|_| out));
-    });
-    let input = png.to_vec();
-    let writer = std::thread::spawn(move || {
-        let _ = stdin.write_all(&input);
-    });
-    let mut output = None;
-    let mut timed_out = false;
-    loop {
-        match receiver.recv_timeout(std::time::Duration::from_millis(10)) {
-            Ok(value) => {
-                output = value;
-                break;
-            },
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                if cancel.is_cancelled() || Instant::now() >= deadline {
-                    timed_out = true;
-                    break;
-                }
-            },
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
-        }
-    }
-    if timed_out {
-        let _ = child.kill();
-    }
-    let status = child.wait();
-    let _ = writer.join();
-    let _ = reader.join();
-    if timed_out || cancel.is_cancelled() || Instant::now() >= deadline {
-        return None;
-    }
-    if !status.ok()?.success() {
-        return None;
-    }
-    let bytes = output?;
-    (bytes.len() <= MAX_THUMB_OUTPUT).then_some(bytes)
+    encoder::exchange(command, png, cancel, deadline)
 }
+
+#[path = "thumbnail_encoder.rs"]
+mod encoder;
 
 fn encode_l2(
     codec: &str,
@@ -579,7 +542,7 @@ fn prepare_at(
                     let lossless = ThumbnailCache::l2_is_lossless(&meta.mime_type, uri.as_str());
                     if let Some(encoded) = encode_l2(l2_codec, lossless, bytes, cancel, deadline) {
                         if let Some((_guard, session)) = admit() {
-                            let _ = cache_result(
+                            cache_result(
                                 "private/large",
                                 session.replace_l2(
                                     l2_codec,
@@ -715,7 +678,7 @@ fn prepare_at(
         return Err("invalid_reply");
     }
     if let Some(cache) = &shared {
-        let _ = cache.clear_failure(uri.as_str());
+        cache_result("shared/fail", cache.clear_failure(uri.as_str()));
     }
     if matches!(meta.mime_type.as_str(), "image/jpeg" | "image/png" | "image/bmp") {
         super::inspector::remember(fingerprint(before), source);
@@ -751,7 +714,7 @@ fn prepare_at(
         };
         check_current(file, uri, before, cancel, deadline)?;
         if let Some((_guard, session)) = admit() {
-            let _ = session.clear_failure(uri.as_str());
+            cache_result("private/fail", session.clear_failure(uri.as_str()));
             let usage = roots
                 .and_then(|(_, root)| hics_fm_meta::thumbnail_recency(root).ok())
                 .unwrap_or_default();
