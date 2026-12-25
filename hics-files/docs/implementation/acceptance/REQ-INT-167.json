@@ -1,0 +1,133 @@
+{
+  "id": "REQ-INT-167",
+  "schema": 2,
+  "sources": "3d02e2e3dbdeebe1466e3f42d1cabc53b1034ee08a9da30e76afa4ad2c43d8a7",
+  "requirement": "57f9a434a56338f83d5cb0c4ff6febb31222b82b756db38faaa7bb8291b6f8b8",
+  "matrix": "12b37b9b2aca7bb691df8cb9e6b48ae7aa4b85243b2529c13014cf73f138dade",
+  "spec": "848cd6c6197364ab189745a58290f72c53db2687748ca2165c66a150593d9507",
+  "status": "PASS",
+  "mode": "development",
+  "base": "3c98d1d2db0c2c77a4e1b85ecb77308f98ef4490",
+  "binary": "b91f79daa12a5a43d4394cd808b32e479882f12ec34628fd8e0e93c7da98bad9",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "33cea1a8f4d131141e6dbcd39b259d0357e49c79a518d48f7cd649897af4fe66"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "257e3fc379e4d36dbe70025e579231beebb04ab025e253d0257e2dcf5bc5d655",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "64d05e7c16295ce6dc8f7dfea6ef8edb9f772d64aa767ae05e1a1edb4e89cbbb",
+      "cacheKey": "c6c6764cf5ff813466b76decf4d968b5406c82e5b26ef161c9eb44e78a9e9465",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ad20eab0ef536f3bf7535875d09545cd1580b9e6fe5cd8142d0161be47ee8006",
+      "cacheKey": "c7e99d3b5ce3788764684519cf26acf47c2a406e900edf982aeb4129f9e136e6",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b4868e602016e2d7ecb4a2433b2d2f524ef9c0b59517c84f91702ff2cec28797",
+      "cacheKey": "871eb5aacb729c0f72001222f09320032c4dd3223e4eba01a986b2c5989d2de0",
+      "reused": false
+    },
+    "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f653e62b901537ae85bf50664c3c3c6db8047488c3c38c12523287339e538cc6",
+      "cacheKey": "3ace7d6ae0967be7b9d47427465ffd49a1d42a7e61a1a014f31cbb8fd5e8adfc",
+      "reused": false
+    },
+    "script:action-permissions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1cbd7f0fbfc6ff28e771024c154eb935f4999f9a458263941e2489144d324cbc"
+    },
+    "script:actions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8292663362d3928ce97f2ebf00f9c33fcbec933c2b71335b656528bf55f2ad98"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "82eb06a1745b3d4ca7118460174b3cdaf07172c00f9cbae665ba238450904c21",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "9950d343fbb5bee3caa75575c4500b289f9dbe28c2b585c354f842779991c2fd",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7fb96f5f668abd66bafceb79f8ec071b87abab2244e28ebca234de8aef1edcb2",
+      "cacheKey": "d3dc45e2df9dc3ef6526d454f67ce5a3db02f26b65d18a6771a81eff74263c90",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "64c1e40751f16689f4e85217b0c01fd434f30998c5cd4fbacb30f69672741680",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "58fb6c1cca188eed0f766d31930e13a508aef30c9724fbf8941ebbb935b30241",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4392e9bc556f6aac7e5549501914f791b3d658a32738401e01039ff7b80b826d"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c77ce0d5f7e98310128a714ef1a87475cca6b4e35cc26b53549d59cb5680fe74"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3582872aaca6212841787e9b805fa5dc3d9021118d356f6ad4562215de5b3d50"
+    }
+  },
+  "frames": {
+    "EXTENSIONS": {
+      "path": "EXTENSIONS/frames/3651577-12.png",
+      "png": "80652764f8a64f74146f5e8d0f58bbe0d467c398ca35a383dd824eb097f83f7b",
+      "observation": "Диалог расширений: два плагина с именами/версиями/правами, кнопки разрешения и сообщение о несовместимой версии API видны, без перекрытий."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3635538-6.png",
+      "png": "a928c1155ae7cda63abdf48c16144481eda9bce01880d3bf95a5a1f5dfddceeb",
+      "observation": "Сетка значков в светлой теме: три элемента, подписи и панель без перекрытий."
+    }
+  }
+}

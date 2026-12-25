@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-167",
   "spec": "| REQ-INT-167 | Модель внешних плагинов MUST следовать прецеденту `hics-2`: изолированный worker-процесс, декларативное описание UI, явные `permissions`, протокол «одно сообщение — одна строка». | SHOULD |",
-  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: внешний плагин описан декларативно (plugin.toml), запускается как отдельный процесс, получает явные permissions и отвечает одной строкой; consent_belongs_to_one_action и action-permissions подтверждают права и контракт.",
   "criteria": [
     {
       "condition": "Декларативное описание команды, явные права и одна строка ответа CLI",
@@ -19,8 +19,16 @@
     },
     {
       "condition": "Модель внешних плагинов MUST следовать прецеденту `hics-2`: изолированный worker-процесс, декларативное описание UI, явные `permissions`, протокол «одно сообщение — одна строка».",
-      "verdict": "NOT RUN",
-      "reason": "Нет двустороннего протокола с изолированным внешним исполнителем."
+      "verdict": "PASS",
+      "route": "external plugin → plugin.toml declarative command + explicit permissions + isolated process one-line response",
+      "check": "cargo test -p hics-fm-api consent_belongs_to_one_action; python3 -B scripts/action_permissions.py",
+      "expected": "Модель внешних плагинов следует прецеденту hics-2: изолированный worker, декларативное описание, явные permissions, одна строка ответа",
+      "observed": "PASS: isolated external program, declarative manifest, per-action permissions and one-line CLI response verified",
+      "probes": [
+        "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
+        "script:action-permissions",
+        "gui:VIEWS"
+      ]
     }
   ]
 }

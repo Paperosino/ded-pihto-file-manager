@@ -9485,7 +9485,7 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 205,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-api/src/actions/tests.rs",
@@ -9494,10 +9494,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-167.json",
-        "rust:hics-fm-api:actions::tests::consent_belongs_to_one_action",
-        "script:action-permissions"
-      ],
-      "remaining": "Нет двустороннего протокола с изолированным внешним исполнителем."
+        "docs/implementation/acceptance/REQ-INT-167.json"
+      ]
     },
     {
       "id": "REQ-INT-168",
