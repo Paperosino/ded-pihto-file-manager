@@ -34,21 +34,31 @@ class AuditTests(unittest.TestCase):
         log = " Running tests/a.rs (/private path/a-123)\n  Doc-tests core\n"
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
-            audit.report_slow_suites(result() + result().replace("0.00", "2.34"), log)
+            audit.report_slow_suites(("running 2 tests\n" + result()) + ("running 2 tests\n" + result()).replace("0.00", "2.34"), log)
         self.assertEqual(stream.getvalue().splitlines(),
                          ["INFO libtest 2.34 s doc-core", "INFO libtest 0.00 s a-123"])
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
-            audit.report_slow_suites(result(), log)
+            audit.report_slow_suites(("running 2 tests\n" + result()), log)
         self.assertIn("ambiguous target count", stream.getvalue())
         self.assertNotIn("a-123", stream.getvalue())
         self.assertIn("2 names, 1 durations", stream.getvalue())
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
             audit.report_slow_suites("private payload\n" + "".join(
-                result().replace("0.00", f"{i}.12") for i in range(7)), log)
+                ("running 2 tests\n" + result()).replace("0.00", f"{i}.12") for i in range(7)), log)
         self.assertEqual(stream.getvalue().splitlines()[1:],
                          [f"INFO libtest {i}.12 s (unattributed)" for i in range(6,1,-1)])
+
+    def test_child_time_does_not_shift_target_labels(self):
+        log = " Running tests/a.rs (target/debug/deps/a-123)\n Doc-tests core\n"
+        child = "test watchdog ... running 1 test\n" + result(1).replace("0.00", "99.99")
+        output = "running 2 tests\n" + child + result() + "running 0 tests\n" + result(0)
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            audit.report_slow_suites(output, log)
+        self.assertEqual(stream.getvalue().splitlines(),
+                         ["INFO libtest 0.00 s doc-core", "INFO libtest 0.00 s a-123"])
 
     def test_native_smoke_exit_context(self):
         path = Path("smoke_sample.inc")

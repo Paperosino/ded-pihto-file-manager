@@ -20,13 +20,13 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, text=True, **kwargs)
 
 
-def parse_test_results(output: str) -> tuple[int, int, int]:
+def outer_test_summaries(output: str):
     """Count outer libtest summaries, not watchdog subprocesses inside a test.
 
     Successful test output is visible with --show-output. Child harness blocks can
     therefore appear inside the parent block; only its final summary counts.
     """
-    depth = passed = failed = ignored = 0
+    depth = 0
     summaries = 0
     for line in output.splitlines():
         if re.search(r"\brunning \d+ tests?\s*$", line):
@@ -40,11 +40,17 @@ def parse_test_results(output: str) -> tuple[int, int, int]:
             depth -= 1
             if depth == 0:
                 summaries += 1
-                passed += int(match[1])
-                failed += int(match[2])
-                ignored += int(match[3])
+                yield line, tuple(map(int, match.groups()))
     if depth or not summaries:
         raise ValueError("missing or unfinished test harness results")
+
+
+def parse_test_results(output: str) -> tuple[int, int, int]:
+    passed = failed = ignored = 0
+    for _, (ok, failures, skips) in outer_test_summaries(output):
+        passed += ok
+        failed += failures
+        ignored += skips
     return passed, failed, ignored
 
 

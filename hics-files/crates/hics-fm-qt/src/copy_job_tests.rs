@@ -119,7 +119,7 @@ async fn destination_replacement_stops_remaining_batch() -> Result<(), Box<dyn E
     }
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<(), Box<dyn Error>> {
     for cancel in [false, true] {
         let temp = tempfile::tempdir()?;
@@ -134,7 +134,7 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
         let cancellation = context.cancellation.clone();
         let mut requested = false;
         let mut acknowledged = false;
-        let report = tokio::time::timeout(
+        let report = disk_guard(
             Duration::from_secs(3),
             run_batch(
                 &engine,
@@ -286,7 +286,7 @@ impl VfsBackend for PreflightGate {
         LocalBackend.filesystem_space(uri, context)
     }
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_request()
 -> Result<(), Box<dyn Error>> {
     for cancel in [false, true] {
@@ -312,7 +312,7 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
         let engine = engine(temp.path()).await?;
         let mut requested = false;
         let mut acknowledged = false;
-        let report = tokio::time::timeout(
+        let report = disk_guard(
             Duration::from_secs(3),
             run_batch(
                 &engine,
@@ -384,7 +384,7 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
     }
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
 -> Result<(), Box<dyn Error>> {
     let temp = tempfile::tempdir()?;
@@ -407,7 +407,7 @@ async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
     let cancellation = context.cancellation.clone();
     let engine = engine(temp.path()).await?;
     let mut acknowledged = false;
-    let report = tokio::time::timeout(
+    let report = disk_guard(
         Duration::from_secs(3),
         run_batch(
             &engine,
@@ -500,7 +500,7 @@ impl VfsBackend for TransferGate {
         })
     }
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn active_transfer_reports_data_and_finalization_before_commit() -> Result<(), Box<dyn Error>>
 {
     let temp = tempfile::tempdir()?;
@@ -519,7 +519,7 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
     )
     .await?;
     let mut gated_stages = Vec::new();
-    let report = tokio::time::timeout(
+    let report = disk_guard(
         Duration::from_secs(3),
         run_batch(
             &engine,

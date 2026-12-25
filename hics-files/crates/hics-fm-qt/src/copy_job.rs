@@ -1197,3 +1197,38 @@ use batch::{error_message, run_batch};
 #[cfg(test)]
 #[path = "copy_job_tests.rs"]
 mod tests;
+
+// Tokio can advance a paused clock past an external worker's entire budget
+// before its first syscall. Keep the disk watchdog independent of UI time.
+#[cfg(test)]
+async fn disk_guard<F: std::future::Future>(
+    limit: std::time::Duration,
+    work: F,
+) -> Result<F::Output, std::io::Error> {
+    use std::{sync::mpsc, thread};
+    struct Guard(mpsc::Sender<()>, Option<thread::JoinHandle<()>>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            let _ = self.0.send(());
+            if let Some(thread) = self.1.take() {
+                drop(thread.join());
+            }
+        }
+    }
+    let (stop, wait) = mpsc::channel();
+    let (alarm, expired) = tokio::sync::oneshot::channel();
+    let thread = thread::Builder::new().name("copy-test-guard".into()).spawn(move || {
+        if wait.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout) {
+            let _ = alarm.send(());
+        }
+    })?;
+    let _guard = Guard(stop, Some(thread));
+    tokio::select! {
+        biased;
+        result = expired => {
+            result.map_err(std::io::Error::other)?;
+            Err(std::io::ErrorKind::TimedOut.into())
+        }
+        value = work => Ok(value),
+    }
+}

@@ -25,7 +25,7 @@ import os
 import quality_health
 import qml_contracts
 
-from test_level import parse_test_results, summarize
+from test_level import outer_test_summaries, parse_test_results, summarize
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CRATES = ROOT / "crates"
@@ -818,7 +818,12 @@ def report_slow_suites(stdout: str, stderr: str) -> None:
             targets.append(match[1])
         elif match := re.fullmatch(r"\s*Doc-tests ([\w-]+)", line):
             targets.append("doc-" + match[1])
-    times = re.findall(r"^test result: ok\. .*; finished in (\d+\.\d+)s$", stdout, re.M)
+    # Watchdog children print their own durations inside the parent summary.
+    times = []
+    for line, _ in outer_test_summaries(stdout):
+        match = re.search(r"; finished in (\d+\.\d+)s$", line)
+        if match:
+            times.append(match[1])
     if not targets or len(times) != len(targets):
         print(f"INFO libtest ambiguous target count: {len(targets)} names, {len(times)} durations")
         # A custom harness may omit the summary. Never shift later times

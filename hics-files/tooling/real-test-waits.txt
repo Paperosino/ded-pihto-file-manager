@@ -1,6 +1,5 @@
 crates/hics-fm-app/src/shutdown.rs::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget 3
 crates/hics-fm-backend-local/src/blocking.rs::double_cancel_drops_late_value_after_worker_finishes_once 3
-crates/hics-fm-backend-local/src/watch.rs::deletion_releases_the_only_native_slot_before_polling_is_dropped 1
 crates/hics-fm-backend-local/tests/trash_safety.rs::fifo_trashinfo_is_opened_without_blocking 2
 crates/hics-fm-backend-local/tests/trash_safety.rs::read_info_never_reads_a_non_regular_body 1
 crates/hics-fm-qt/src/copy_job_tests.rs::active_transfer_reports_data_and_finalization_before_commit 1
