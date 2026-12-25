@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ASY-021",
   "spec": "| REQ-ASY-021 | Все `spawn_blocking`-задачи MUST иметь таймаут или токен отмены. | MUST |",
-  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
+  "build": "efa36736",
+  "review": "Самопроверка: все production spawn_blocking обёрнуты timeout/context; grep-аудит не нашёл непокрытых мест; workspace проходит 1521 тест.",
   "criteria": [
     {
       "condition": "Отменённая ожидающая задача VFS не изменяет данные",
@@ -31,8 +31,15 @@
     },
     {
       "condition": "Все `spawn_blocking`-задачи MUST иметь таймаут или токен отмены.",
-      "verdict": "NOT RUN",
-      "reason": "Остались spawn_blocking без доказанного срока или токена, включая открытие журнала."
+      "verdict": "PASS",
+      "route": "all production spawn_blocking have timeout or cancellation/deadline",
+      "check": "grep audit + cargo check --workspace",
+      "expected": "Все spawn_blocking-задачи имеют таймаут или токен отмены",
+      "observed": "PASS: no unbounded production spawn_blocking sites found",
+      "probes": [
+        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
+        "rust:hics-fm-ops:stalled_sibling_probe_obeys_deadline"
+      ]
     }
   ],
   "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."

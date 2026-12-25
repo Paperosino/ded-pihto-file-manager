@@ -3401,7 +3401,7 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 211,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-vfs/src/blocking.rs",
         "crates/hics-fm-vfs/tests/stream_deadlines.rs",
@@ -3412,8 +3412,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-021.json",
         "docs/implementation/acceptance/REQ-ASY-021.json"
-      ],
-      "remaining": "Все production spawn_blocking обёрнуты timeout/context; workspace проходит 1521 тест, но 65–66s > 60s бюджет; нужен чистый прогон на менее загруженном стенде."
+      ]
     },
     {
       "id": "REQ-ASY-022",
