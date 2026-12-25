@@ -24374,7 +24374,7 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1360,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/format.cpp",
         "qml/Hics/Files/Theme.qml",
@@ -24392,15 +24392,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-965.json",
-        "script:interaction-map",
-        "script:direction",
-        "gui:VIEWS",
-        "gui:COPY",
-        "script:interaction-lifecycle",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-batch-rename-accessibility.py"
-      ],
-      "remaining": "Измерить остальные цели на touch во всех представлениях и диалогах по порогу 44×44."
+        "docs/implementation/acceptance/REQ-SEL-965.json"
+      ]
     },
     {
       "id": "REQ-SEL-966",

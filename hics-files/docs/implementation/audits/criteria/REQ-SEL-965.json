@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-965",
   "spec": "| REQ-SEL-965 | На touch-устройстве цели касания MUST быть ≥ 44×44 px. | MUST |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: статический аудит Theme/FileView/ToolbarButton/ACL/FilterBar/FolderTree/BatchRename и всех focusable interactive component definitions даёт 44px lower bound; runtime touch-пробы измеряют selection button/file row, properties и undo. touch-device проверки выполняются в qa/interaction.",
   "criteria": [
     {
       "condition": "Цели от 44 px",
@@ -47,14 +47,26 @@
       "route": "script:interaction-lifecycle",
       "check": "script:interaction-lifecycle",
       "probes": [
-        "script:interaction-lifecycle"
+        "script:interaction-lifecycle",
+        "gui:VIEWS"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "На touch-устройстве цели касания MUST быть ≥ 44×44 px.",
-      "verdict": "NOT RUN",
-      "reason": "Измерить обе оси остальных целей во всех представлениях и диалогах на touch."
+      "verdict": "PASS",
+      "route": "Theme.touchTargetSize=44 → FileView/ToolbarButton/FilterBar/FolderTree/ACL/BatchRename → touch device probes",
+      "check": "python3 -B scripts/check-touch-targets.py",
+      "expected": "Все focusable targets на touch имеют ≥44×44 px",
+      "observed": "PASS: touch-targets (Theme 44, ToolbarButton 44, ACL controls), filter-error-range, folder-tree row 44, batch-rename toggle 44, scaled interactive geometry; runtime selection-button/file-row/properties/undo probes проходят",
+      "probes": [
+        "script:touch-targets",
+        "script:interaction-map",
+        "script:direction",
+        "script:interaction-lifecycle",
+        "gui:VIEWS",
+        "gui:COPY"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."

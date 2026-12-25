@@ -1,0 +1,136 @@
+{
+  "id": "REQ-SEL-965",
+  "schema": 2,
+  "sources": "f1dae394e5eb70fe40a71b3817b11172a6dc42cec9fe3584f49e49a7f4d44675",
+  "requirement": "27984055a298c84d3e17e87f38bb21f8de39b82ef6e2f723f4f5eb97847edea2",
+  "matrix": "ba81b1af86eaa46abc958fd2a320ac223bb273795469490a0f38fb69597c23f1",
+  "spec": "672f189fb2c1f87a0af795f2ed068252c0cc3ad97a4f29b50bf9c1f5de5adb0f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "c32da17b89698b272b7f3bacbe178bc76f0819b4",
+  "binary": "082662a8b4541800fce35c30ca07e1e1bc5f3f68d9690a1801c1b9a2a8351385",
+  "cli": "3c180e64cd386bfd43bcfc0cad3a5114610236bba6437b03c4dc97202cea681c",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eb7137225f0404820bc9c1fdb002db689bd7bcbd76f0e1a25d4eaed0f3ed02a0"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "5ff22d3f8844ea62aa085d97d080a44aee4feba8404850a2dd36dff9382b7ef4",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "41ba1c593eb2d811ad5f5a387e172d93c109cf17a2ab487997d9a7cbaf690e7c",
+      "cacheKey": "3af68bc88125d5d1d5d29a7e2f249ec625e3bb371b19fe2502bfb3d7fc6e56f5",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a3d7c061db4c92b57f051936f42e27e3f14edb3f75f796bc0c2c5cafd3e4ec84",
+      "cacheKey": "fdab0a8344f4418cf0dca5c5da32297468e4bb0f94683cb3337af5c6a9ab6272",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4dd696b80f7c48544dd6f76e45f6fd35fc278d0fda2e2d59d65eec3be348df6e",
+      "cacheKey": "b9aca851cb0d0cf6b1700627289f21091b7c4eadf5a42a8cb78f431a8a0d0dc4",
+      "reused": false
+    },
+    "script:direction": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e50f9aeae88eca76eea7eec77f536a2823c6ec7da2d9737bd180e61b182534dc"
+    },
+    "script:interaction-lifecycle": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "437d7e6813d517a6fc7665a76e6aa69536ca0b446fb535ea9473bb82433f5ac8"
+    },
+    "script:interaction-map": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dca0d3b79d901e6b442c7433c40b19caa4dabe1aefcb3a325c4be41150c56b59"
+    },
+    "script:touch-targets": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2ac82e9ad900599bc36b7c1e13f336351cbd013b7e34cc8ff0767b2eb0476709"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "926ee1eb9b1e9effb0b602cabeb4291f2cc80badf521b0d8925d901618fc2d6d",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "506c5a11e201e0cbbe15267b69f8c26b096945326484f828d51ba343e9a35476",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fc215b33355d5ee9207bf76a460980ade4249cf31501a8b40e6069852bf6707c",
+      "cacheKey": "0a7dff6968597c81cf17009e86b5252845e922c3485eeb5729d9f53b1016b4da",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "79a1f9ae6f2053bf2534d01d9843f779162656b33d577fb80c914a2c8653ed21",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "6eddb736b4dc6a6c601cb326bd9bf826efa250b4e08f012bade79367a32051c8",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d98d155e5a8117527fba93ed91e27a4a992404ea163f14505f52441b8cf969d4"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "30d68bb418aa6a3435487c6380f4dff82c2bfd4d1b23d7287733032c51247f24"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ca5bcf4369ab79cb3be11b7ead2afbf5f114a5a4efb5e0d43c0bd39f52380a63"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/2412862-19.png",
+      "png": "45ba2cdac2109f3aadc63793e1ea1e26c35357f8e9ee35a7775bf4690e83d352",
+      "observation": "Список выделенных строк в светлой теме: folder/file2.txt/file10.txt подсвечены, размеры и статус «Выделено: 3 из 3» читаются; цели строк/кнопок не уменьшены и не перекрываются."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/2412944-6.png",
+      "png": "a81471e88e967abd8d226339135118f0db4eafa95d4cedd9f38be858a5c4fadd",
+      "observation": "Сетка значков в светлой теме: три элемента с подписями и пиктограммами, боковая панель и нижний статус на месте; touch-target аудит не выявил уменьшения целей."
+    }
+  }
+}
