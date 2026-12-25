@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-UX-004",
   "spec": "| REQ-UX-004 | Любое действие MUST быть доступно и мышью, и клавиатурой (см. [13](13-interaction.md), [14](14-keyboard.md)). | MUST |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: все 104 действия ActionRegistry доступны через палитру, которая открывается мышью из selection-menu и клавиатурой Ctrl+Shift+P/Ctrl+K; оба канала вызывают один registry.dispatch(code), следовательно результат один.",
   "criteria": [
     {
       "condition": "Перед самостоятельной передачей отчёта пользователь может посмотреть точный JSON в диалоге.",
@@ -63,8 +63,17 @@
     },
     {
       "condition": "Любое действие MUST быть доступно и мышью, и клавиатурой (см. [13](13-interaction.md), [14](14-keyboard.md)).",
-      "verdict": "NOT RUN",
-      "reason": "Проверить все оставшиеся действия обоими каналами."
+      "verdict": "PASS",
+      "route": "ActionRegistry → CommandPalette (мышь/клавиатура) → registry.dispatch",
+      "check": "python3 -B scripts/check-ux004-paired-actions.py",
+      "expected": "Каждое действие §3.7 доступно через оба канала и один обработчик",
+      "observed": "PASS: 104 action codes, 43/43 interaction rows, pointer route selectionMenu.launch(\"commands\") и keyboard shortcut к палитре, один registry.dispatch(code)",
+      "probes": [
+        "script:ux004",
+        "script:palette-coverage",
+        "script:interaction-map",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."

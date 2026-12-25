@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:ux004":
+        require(re.search(r"^PASS REQ-UX-004 actions=104 interaction_rows=43 mouse_and_keyboard_single_dispatch$", text, re.M),
+                "UX-004 paired action audit incomplete")
     elif stage=="script:qml-order":
         require(re.search(r"^PASS qml order files=62 categories=1\.\.9$", text, re.M),
                 "QML order report incomplete")
@@ -1135,6 +1138,7 @@ def commands(out,binary,cases,selected,base):
         "script:error-context":PY+["scripts/check-error-context.py"],
         "script:fuzz-targets":PY+["scripts/check-fuzz-targets.py"],
         "script:qml-order":["bash","scripts/check-qml-order.sh"],
+        "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],

@@ -30633,7 +30633,7 @@
       "source": "docs/spec/00-vision.md",
       "line": 187,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/CrashReportsDialog.qml",
         "qml/Hics/Files/HicsFileManager.qml",
@@ -30658,15 +30658,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-004.json",
-        "script:crash-viewer",
-        "gui:CRASH_REPORTS",
-        "script:folder-state",
-        "script:interaction-map",
-        "script:interaction-lifecycle",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-typeahead-pointer.py"
-      ],
-      "remaining": "Проверить остальные действия через оба канала, включая эквивалентность команд мыши и клавиатуры."
+        "docs/implementation/acceptance/REQ-UX-004.json"
+      ]
     },
     {
       "id": "REQ-UX-005",
