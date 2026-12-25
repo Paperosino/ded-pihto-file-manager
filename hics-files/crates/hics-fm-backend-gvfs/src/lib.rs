@@ -225,6 +225,15 @@ pub struct Client {
     volumes: Volumes,
 }
 
+// A remote access::can-write bit describes the account. This direct D-Bus
+// client only implements QueryInfo and Enumerate, even on a writable share.
+impl hics_fm_vfs::capability::Provider for Client {
+    fn capabilities(&self) -> &'static [hics_fm_vfs::Capability] {
+        use hics_fm_vfs::Capability as C;
+        &[C::Stat, C::List]
+    }
+}
+
 fn wire(path: &[u8]) -> Result<Vec<u8>, VfsError> {
     if !path.starts_with(b"/")
         || path.contains(&0)

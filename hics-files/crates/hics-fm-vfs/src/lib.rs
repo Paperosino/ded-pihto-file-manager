@@ -24,6 +24,7 @@ pub use diagnostics::UiError;
 mod handle;
 pub use handle::{FileHandle, ReadRequest, ReadSource};
 pub mod blocking;
+pub mod capability;
 /// Opening an opaque reader using a backend-owned worker.
 pub type OpenRequest = Pin<Box<dyn Future<Output = Result<FileHandle, VfsError>> + Send + Sync>>;
 mod registry;

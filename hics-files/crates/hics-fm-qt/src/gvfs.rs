@@ -3,7 +3,7 @@ use super::*;
 use hics_fm_backend_gvfs::{Client, monitor, mounts};
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_storage::StorageError;
-use hics_fm_vfs::{EntryKind, OpContext, mounts::MountedKind};
+use hics_fm_vfs::{Capability, EntryKind, OpContext, capability::supports, mounts::MountedKind};
 use serde_json::{Value, json};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 
@@ -104,10 +104,12 @@ pub(super) async fn open(input: &str) -> Result<Value, StorageError> {
     if !matches!(before, Some((MountedKind::Fuse, _))) {
         return Err(StorageError::NoBridge);
     }
-    let info = Client::default()
-        .stat(&mount, b"/", &cx)
-        .await
-        .map_err(|_| StorageError::BackendUnavailable)?;
+    let mut client = Client::default();
+    if !supports(&client, Capability::Stat) {
+        return Err(StorageError::Unsupported);
+    }
+    let info =
+        client.stat(&mount, b"/", &cx).await.map_err(|_| StorageError::BackendUnavailable)?;
     if info.metadata.kind != EntryKind::Directory {
         return Err(StorageError::MissingFolder);
     }
@@ -162,7 +164,11 @@ async fn browse(
     let mut items = Vec::new();
     let mut bytes = 0usize;
     let mut limit = false;
-    Client::default().list(mount,&path,hics_fm_backend_gvfs::StatPolicy::CheapOnly,cx,|batch|{
+    let mut client = Client::default();
+    if !supports(&client, Capability::List) {
+        return Err(StorageError::Unsupported);
+    }
+    client.list(mount,&path,hics_fm_backend_gvfs::StatPolicy::CheapOnly,cx,|batch|{
         for info in batch{
             let name=EntryName::new(info.name.unwrap_or_default()).map_err(|_|VfsError::InvalidInput("entry".into()))?;
             bytes=bytes.saturating_add(name.as_bytes().len());
@@ -194,4 +200,92 @@ async fn browse(
     Ok(
         json!({"gvfsListing":{"scheme":"gvfs","directory":directory,"id":id,"title":title,"back":!parts.is_empty(),"parts":parts,"items":items}}),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Client, DirGeneration, OpContext, Uri, supports};
+    use hics_fm_backend_archive::ArchiveBackend;
+    use hics_fm_backend_local::LocalBackend;
+    use hics_fm_search::SearchBackend;
+    use hics_fm_vfs::{
+        Capability as C, CopyFileOptions, RenameFlags, VfsBackend, VfsError, capability::Provider,
+    };
+
+    #[tokio::test]
+    async fn four_backend_capabilities() -> Result<(), Box<dyn std::error::Error>> {
+        let archive = ArchiveBackend::default();
+        let search = SearchBackend::default();
+        let client = Client::default();
+        let local = &[
+            C::Stat,
+            C::List,
+            C::Read,
+            C::Watch,
+            C::Mode,
+            C::Acl,
+            C::DirectorySync,
+            C::TreeCheck,
+            C::Space,
+            C::Copy,
+            C::RenameNoReplace,
+            C::Trash,
+            C::RemoveEmpty,
+            C::Unlink,
+            C::Mkdir,
+            C::SymlinkCopy,
+            C::DirectoryMetadata,
+            C::HardLink,
+            C::Create,
+            C::CopyXattrs,
+            C::SparseCopy,
+        ];
+        let cases: [(&str, &dyn Provider, &[C]); 4] = [
+            ("local", &LocalBackend, local),
+            ("archive", &archive, &[C::Stat, C::List, C::Read, C::Stream]),
+            ("search", &search, &[C::Stat, C::List]),
+            ("gvfs", &client, &[C::Stat, C::List]),
+        ];
+        for (name, provider, expected) in cases {
+            assert_eq!(provider.capabilities().len(), expected.len(), "{name}");
+            for &operation in expected {
+                assert!(supports(provider, operation), "{name}: {operation:?}");
+            }
+            for operation in [C::RenameNoReplace, C::CopyXattrs, C::SparseCopy, C::AtomicReplace] {
+                assert_eq!(
+                    supports(provider, operation),
+                    expected.contains(&operation),
+                    "{name}: {operation:?}"
+                );
+            }
+        }
+        let dir = tempfile::tempdir()?;
+        let source = dir.path().join("query");
+        std::fs::write(&source, b"unchanged")?;
+        let target = dir.path().join("output");
+        let dest = Uri::from_absolute_bytes(target.as_os_str().as_encoded_bytes())?;
+        let query = Uri::from_parts(
+            hics_fm_core::UriScheme::Search,
+            "",
+            source.as_os_str().as_encoded_bytes(),
+        )?;
+        let cx = || OpContext::new(DirGeneration(1));
+        assert!(
+            matches!(
+                search.rename(&query, &dest, RenameFlags::NoReplace, cx()).await,
+                Err(VfsError::Unsupported { .. })
+            ),
+            "search must refuse rename before lookup"
+        );
+        assert!(
+            matches!(
+                search.copy_file(&query, &dest, CopyFileOptions::private_data(), cx()).await,
+                Err(VfsError::Unsupported { .. })
+            ),
+            "search must refuse copy before lookup"
+        );
+        hics_fm_test_fs::assert_absent!(target, "refused search mutation created a destination");
+        assert_eq!(std::fs::read(source)?, b"unchanged");
+        Ok(())
+    }
 }
