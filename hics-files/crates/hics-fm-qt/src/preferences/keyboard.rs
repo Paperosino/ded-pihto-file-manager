@@ -172,10 +172,14 @@ impl qobject::PreferencesModel {
         self.as_mut().rust_mut().busy = true;
         self.as_mut().busy_changed();
         runtime.spawn(async move {
-            let result = tokio::task::spawn_blocking(move || {
-                transact(&config_path().ok_or_else(invalid)?, &op, &payload)
-            })
+            let result = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || {
+                    transact(&config_path().ok_or_else(invalid)?, &op, &payload)
+                }),
+            )
             .await
+            .unwrap_or_else(|_| Ok(Err(invalid())))
             .unwrap_or_else(|_| Err(invalid()));
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();

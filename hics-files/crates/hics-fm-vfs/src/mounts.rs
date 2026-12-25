@@ -528,7 +528,12 @@ pub async fn monitor_namespace(
 ) -> std::io::Result<()> {
     use tokio::io::{Interest, unix::AsyncFd};
     loop {
-        let file = tokio::task::spawn_blocking(|| File::open("/proc/self/mounts")).await??;
+        let file = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            tokio::task::spawn_blocking(|| File::open("/proc/self/mounts")),
+        )
+        .await
+        .map_err(|_| std::io::Error::other("mounts timeout"))???;
         let fd = AsyncFd::with_interest(file, Interest::PRIORITY | Interest::ERROR)?;
         let _snapshot = MountPlan::load().await;
         if let Some(tx) = ready.take() {

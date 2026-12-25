@@ -290,10 +290,14 @@ impl qobject::TrashModel {
         F: FnOnce() -> Result<(), String> + Send + 'static,
     {
         self.run_async(async move {
-            tokio::task::spawn_blocking(job)
-                .await
-                .map_err(|error| error.to_string())?
-                .map(|()| None)
+            tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(job),
+            )
+            .await
+            .map_err(|_| "blocking timeout".to_string())?
+            .map_err(|error| error.to_string())?
+            .map(|()| None)
         });
     }
 
@@ -312,13 +316,24 @@ impl qobject::TrashModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let outcome = job.await;
-            let snapshot = tokio::task::spawn_blocking(read_trash)
-                .await
-                .map_err(|error| error.to_string())
-                .and_then(|result| result);
+            let snapshot = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(read_trash),
+            )
+            .await
+            .map_err(|_| "blocking timeout".to_string())
+            .and_then(|outer| outer.map_err(|error| error.to_string()))
+            .and_then(|inner| inner);
             // Uses the `directorysizes` cache, so this does not walk every tree on each
             // refresh (Trash Specification §7).
-            let total = tokio::task::spawn_blocking(trash_total_size).await.unwrap_or_default();
+            let total = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(trash_total_size),
+            )
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or_default();
             let _ = qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
                 crate::require_gui_thread();
                 let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
@@ -377,19 +392,23 @@ impl qobject::TrashModel {
     pub fn empty_all(self: Pin<&mut Self>) {
         let snapshot = self.entries().to_string();
         self.run_async(async move {
-            let keys = tokio::task::spawn_blocking(move || {
-                let rows: Vec<serde_json::Value> =
-                    serde_json::from_str(&snapshot).map_err(|e| e.to_string())?;
-                rows.into_iter()
-                    .map(|row| {
-                        row["key"]
-                            .as_str()
-                            .map(str::to_owned)
-                            .ok_or_else(|| "invalid trash key".to_owned())
-                    })
-                    .collect::<Result<Vec<_>, String>>()
-            })
+            let keys = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || {
+                    let rows: Vec<serde_json::Value> =
+                        serde_json::from_str(&snapshot).map_err(|e| e.to_string())?;
+                    rows.into_iter()
+                        .map(|row| {
+                            row["key"]
+                                .as_str()
+                                .map(str::to_owned)
+                                .ok_or_else(|| "invalid trash key".to_owned())
+                        })
+                        .collect::<Result<Vec<_>, String>>()
+                }),
+            )
             .await
+            .map_err(|_| "blocking timeout".to_string())?
             .map_err(|e| e.to_string())??;
             purge_confirmed(keys).await.map(|()| None)
         });

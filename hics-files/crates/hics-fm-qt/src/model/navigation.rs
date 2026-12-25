@@ -203,9 +203,13 @@ impl qobject::FolderModel {
         self.as_mut().set_busy(true);
         runtime.spawn(async move {
             let requested = original.clone();
-            let resolved = tokio::task::spawn_blocking(move || restored_directory(&requested))
-                .await
-                .unwrap_or_else(|_| original.clone());
+            let resolved = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || restored_directory(&requested)),
+            )
+            .await
+            .unwrap_or_else(|_| Ok(original.clone()))
+            .unwrap_or_else(|_| original.clone());
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().generation != generation {
