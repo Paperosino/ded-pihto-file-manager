@@ -17176,7 +17176,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1069,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/copy_batch.rs",
         "crates/hics-fm-qt/src/copy_window.rs",
@@ -17193,8 +17193,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-135.json",
         "docs/implementation/acceptance/REQ-OPS-135.json"
-      ],
-      "remaining": "gui CONFLICT_DECISIONS стабильно падает: compare click failed (кнопка copyCompare не нажимается) → missing individual decision and reset; нужен разбор scroll/visibility в probe."
+      ]
     },
     {
       "id": "REQ-OPS-136",

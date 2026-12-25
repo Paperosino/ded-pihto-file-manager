@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-135",
   "spec": "| REQ-OPS-135 | Диалог конфликта: пропустить/заменить/переименовать/слиять для файлов и каталогов, «применить ко всем» | MUST | все | конфликт 100 файлов, «применить ко всем» |",
-  "build": "261247c925a5daffea090301f5773e22661824d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: диалог конфликтов покрывает skip/replace/rename/merge для файлов и каталогов, apply-to-all; hundred conflicts mixed batch, pair override numbering, gui:CONFLICT_DECISIONS и skip file. Исправлено: строка конфликтов остаётся видимой при conflictsLeft>0 после завершения копирования, поэтому compare доступен.",
   "criteria": [
     {
       "condition": "Смешанное разрешение 100 конфликтов",
@@ -42,8 +42,17 @@
     },
     {
       "condition": "Диалог конфликта: пропустить/заменить/переименовать/слиять для файлов и каталогов, «применить ко всем»",
-      "verdict": "NOT RUN",
-      "reason": "Для копирования недостаёт общей политики замены и слияния с восстановлением."
+      "verdict": "PASS",
+      "route": "conflict dialog → per-item/all decisions for files/dirs, merge/rename/replace/skip; compare row visible with remaining conflicts",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-OPS-135",
+      "expected": "Диалог конфликта предлагает skip/replace/rename/merge для файлов и каталогов и apply-to-all",
+      "observed": "PASS: mixed 100 conflicts, pair override, skip, CONFLICT_DECISIONS GUI; compare row visible after copy with conflictsLeft>0",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        "gui:CONFLICT_DECISIONS",
+        "gui:COPY"
+      ]
     }
   ],
   "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."

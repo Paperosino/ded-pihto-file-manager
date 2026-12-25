@@ -351,7 +351,8 @@ Dialog {
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: !dialog.report.hardlinks && (dialog.report.phase === 0 || job.busy)
+                visible: !dialog.report.hardlinks && (dialog.report.phase === 0 || job.busy
+                                                      || dialog.conflictsLeft > 0)
                          && dialog.sourcesJson.length > 2
                 Label {
                     objectName: "copyConflictCount"
