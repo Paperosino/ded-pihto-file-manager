@@ -26789,13 +26789,18 @@
         "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
-        "docs/implementation/ACTIONS.md"
+        "docs/implementation/ACTIONS.md",
+        "qa/security/privilege-map.json",
+        "qa/security/dump-policy.sh",
+        "scripts/check-security-tests.py",
+        "scripts/acceptance_contract.py",
+        "scripts/acceptance.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
         "docs/implementation/acceptance/REQ-TEST-114.json"
       ],
-      "remaining": "acceptance product падает на visual empty catalog для gui:STORAGE; нужно разобрать стенд или исключить недоступную сцену без ослабления требования."
+      "remaining": "SWITCH. Инвентарь 80 проб подключён. Общий прогон c7d3a1ea занял 69,1 с при отдельном лимите workspace 60 с. Повторить полную приёмку после устранения причины превышения, обновить протокол и проверить кадры."
     },
     {
       "id": "REQ-TEST-120",
