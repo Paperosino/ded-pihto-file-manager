@@ -32410,7 +32410,11 @@
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
         "crates/hics-fm-backend-archive/src/backend.rs",
-        "docs/implementation/VFS_MIGRATION.md"
+        "docs/implementation/VFS_MIGRATION.md",
+        "crates/hics-fm-vfs/src/capability.rs",
+        "crates/hics-fm-backend-gvfs/src/lib.rs",
+        "crates/hics-fm-search/src/backend.rs",
+        "crates/hics-fm-qt/src/gvfs.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-202.json",
@@ -32418,9 +32422,14 @@
         "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
         "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
         "gui:TRASH",
-        "gui:RENAME"
+        "gui:RENAME",
+        "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities",
+        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits",
+        "rust:hics-fm-search:backend::tests::search_backend_matches_listing_contract",
+        "rust:hics-fm-backend-local:copy::sparse_and_all_hole_files_do_not_materialize_holes",
+        "rust:hics-fm-backend-local:copy_metadata::acl_and_xattr_preservation_are_independent_options"
       ],
-      "remaining": "Доступны две реализации VfsBackend вместо четырёх из приёмочного условия."
+      "remaining": "Общая приёмка заблокирована. В CI недоступна подчинённая UID-карта для foreign_owner_acl_change_is_permission_denied. В scripts/test-gvfs.sh отдельно требуется устранить зависимость CLI от GIO и повторить полный запуск."
     },
     {
       "id": "REQ-VFS-203",

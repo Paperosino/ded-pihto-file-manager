@@ -2,8 +2,9 @@
   "version": 1,
   "id": "REQ-VFS-202",
   "spec": "| REQ-VFS-202 | `capabilities()` перечисляет поддерживаемые операции и ограничения (rename, xattr, sparse, atomic-replace) | MUST | B2 | тест на 4 бэкендах |",
-  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "aafe1a2fdc95ea73837ca7b31c6a3d88232b5867",
+  "review": "Самопроверка §32 вне DSH. Тесты контрактов, GUI и отдельная частная шина GVfs. Ограничения интеграции см. в журнале.",
+  "criteria_change": "Вместо устаревшего описания двух реализаций проверяем исходное условие на четырёх адаптерах. Отдельно фиксируем блокировку CI без изменения порогов.",
   "criteria": [
     {
       "condition": "Отсутствующие методы архивного бэкенда",
@@ -31,9 +32,24 @@
       "check": "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup + rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace + gui:TRASH + gui:RENAME"
     },
     {
-      "condition": "Доступны две реализации VfsBackend вместо четырёх из приёмочного условия.",
-      "verdict": "NOT RUN",
-      "reason": "Доступны две реализации VfsBackend вместо четырёх из приёмочного условия."
+      "condition": "Возможности четырёх бэкендов",
+      "expected": "Точный набор каждого адаптера, без AtomicReplace и без записи через поиск, архив или прямой GVfs",
+      "observed": "Общая проверка Provider для LocalBackend, ArchiveBackend, SearchBackend и прямого GVfs Client прошла. Три URI-бэкенда и клиент D-Bus. Проверены полный состав, ограничения rename/xattr/sparse/atomic-replace и отказ поиска без изменения файлов.",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities",
+        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits",
+        "rust:hics-fm-search:backend::tests::search_backend_matches_listing_contract",
+        "rust:hics-fm-backend-local:copy::sparse_and_all_hole_files_do_not_materialize_holes",
+        "rust:hics-fm-backend-local:copy_metadata::acl_and_xattr_preservation_are_independent_options"
+      ],
+      "route": "capability::Provider → supports → Qt",
+      "check": "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities + rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits + rust:hics-fm-search:backend::tests::search_backend_matches_listing_contract + rust:hics-fm-backend-local:copy::sparse_and_all_hole_files_do_not_materialize_holes + rust:hics-fm-backend-local:copy_metadata::acl_and_xattr_preservation_are_independent_options"
+    },
+    {
+      "condition": "Единая приёмка и полный сценарий GVfs",
+      "verdict": "BLOCKED",
+      "reason": "Общая приёмка заблокирована. В CI недоступна подчинённая UID-карта для foreign_owner_acl_change_is_permission_denied. В scripts/test-gvfs.sh отдельно требуется устранить зависимость CLI от GIO и повторить полный запуск."
     }
   ]
 }
