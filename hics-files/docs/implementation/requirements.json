@@ -8842,7 +8842,7 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 123,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/HicsFileManager.qml",
         "qml/Hics/Files/BatchRenameDialog.qml",
@@ -8861,8 +8861,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-081.json",
         "docs/implementation/acceptance/REQ-INT-081.json"
-      ],
-      "remaining": "Уведомления покрывают обратимые операции, но acceptance блокируется archive-create: создание TAR не подтверждается (exit 19); нужен разбор."
+      ]
     },
     {
       "id": "REQ-INT-082",

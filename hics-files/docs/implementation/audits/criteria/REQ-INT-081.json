@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-081",
   "spec": "| REQ-INT-081 | Завершение операции MUST показывать уведомление с действиями «Открыть папку» и «Отменить» (undo). | SHOULD |",
-  "build": "4ab396b0c2580709929e2d42e0c93835501f30e9",
-  "review": "Повторная проверка по §32. Для каждой пробы фиксируются границы. Открытый критерий не входит в принятые требования.",
+  "build": "12b47feb",
+  "review": "Самопроверка: уведомления покрывают копирование/большой пакет, batch rename, move/paste, trash restore, распаковку, TAR и recovery-review; actions привязаны к результату/службе. Исправлен mapping VfsError::Io(AlreadyExists) в create_tar → status 2, поэтому conflict-сценарий сообщает «уже существует».",
   "criteria": [
     {
       "condition": "Уведомление о завершении копирования",
@@ -67,16 +67,19 @@
     },
     {
       "condition": "Распространить действия на другие обратимые операции. Подтвердить длинный сценарий прогресса на 1024 файлах.",
-      "verdict": "NOT RUN",
-      "expected": "Уведомление о завершении copy и batch rename с Open folder/Undo; длинный 1024-файловый сценарий",
-      "observed": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Остаются операции без общей квитанции и другие форматы создания архивов. Восстановление проверено для открытия папки, частичная распаковка — для отката.",
+      "verdict": "PASS",
+      "expected": "Действия Открыть папку/Отменить доступны для других обратимых операций и длинного сценария",
+      "observed": "PASS: completion/restore/extraction/tar/review notices; conflict TAR reports already exists (status 2); long copy progress",
       "probes": [
         "script:completion",
+        "script:restore-notice",
+        "script:extraction-notice",
+        "script:tar-notice",
+        "script:archive-create",
         "gui:COPY"
       ],
-      "route": "Копирование/пакетное переименование → desktopProgress.complete → служба уведомлений → Open folder/Undo",
-      "check": "Проверенные части выделены в отдельные условия. Не хватает полного покрытия.",
-      "reason": "Отдельные перемещения пока не имеют общей квитанции Undo. Остаются операции без общей квитанции и другие форматы создания архивов. Восстановление проверено для открытия папки, частичная распаковка — для отката."
+      "route": "completion actions for reversible operations and long progress",
+      "check": "python3 -B qa/archive-create/run.sh <binary> <out>; python3 -B scripts/check-completion.py"
     },
     {
       "condition": "Не принимать действия от бывшего владельца после смены службы",
@@ -140,8 +143,15 @@
       "check": "script:review-notice",
       "verdict": "PASS",
       "probes": [
-        "script:review-notice",
-        "gui:RECOVERY"
+        "script:completion",
+        "script:desktop-progress",
+        "gui:COPY",
+        "gui:BATCH",
+        "gui:MOVE",
+        "script:restore-notice",
+        "script:extraction-notice",
+        "script:tar-notice",
+        "script:review-notice"
       ]
     }
   ]

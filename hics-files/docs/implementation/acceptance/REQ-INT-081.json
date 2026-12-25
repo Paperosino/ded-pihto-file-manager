@@ -1,0 +1,176 @@
+{
+  "id": "REQ-INT-081",
+  "schema": 2,
+  "sources": "c5e5a09f3d75894eadd0c6cf6d32faff52d4d3e7018a6746ee1d2e6b33c57266",
+  "requirement": "a1b00d1a47473f415b7742b0c1714887cc159a43108d1315004b9bf5803ffb29",
+  "matrix": "b8e580241f70a1a062251da010f4baa44034f4d670c091f4739b87a3c570326b",
+  "spec": "4fb48eff09cd213ee731eaf0410b881d8b79b5b93ff04c2d7f98cab531b00c2f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d25aa01fa62f3905f281522f7ff898d9023ec445",
+  "binary": "f5a7fe8a60378ddd52c2ca8d10f55d2242aea8e0e3560c8484f77bf178d1ac68",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "526e280d210c092e51a671aebe0dc4b75573ff0a82a911320fbc9eb430f5a77e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "dfaef20a47dcac16effd35b74b6caac2791eb6fb7619472ad55294044edd4058",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "83f8ced5bf36ebaba853df5bbb7ec78a1fb6e570f785572e83c9cebca3dd9692",
+      "cacheKey": "f2af13164ed217ca9c73de16eda4e7c7d51c0d16074e0582616b98fa44e1247d",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "886136b987f9ec47e501bb4503fcef6c38c0fe7c5a154d0fb62d54b4dbd470f6",
+      "cacheKey": "c1428af405f897c4bb26336e02323c214dd31f28b8a120dfdf997863fcc02a3e",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7649f9aa24be5e8f45eba8031dbbb8651ce61b1104a8e5c60440c6c972f6096",
+      "cacheKey": "253502114f3b0ada86192a5742e58e64a56572f6e8b7fa5928db9de495424aa3",
+      "reused": false
+    },
+    "script:archive-create": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9742c78444f11a82ebdc050c9e2ace19e8dda9eedc52f80ab0fe57435a7d9a20"
+    },
+    "script:archive-edit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "324a26b5526e0e547627b4209c560f111536ec0e7847152679d23abbc250f77a"
+    },
+    "script:archive-extract": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9882aa6aa6783b441390dde3458deafe8338f81e3884a8bf130568eb19214e17"
+    },
+    "script:completion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0f6d3f344b1427568ddfb11857c816c8a8cf9560f1fc8da45fb1b573ff09ce22"
+    },
+    "script:desktop-progress": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0ad0d2d2b8e9f2afefa04311b64bc57b96d8409d6aa4abbd48c4bb124d58bc14"
+    },
+    "script:extraction-notice": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "53721dea80ff9a68b67ddd1430ffffea247f490664f1ee99f754694ef579a662"
+    },
+    "script:restore-notice": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b9f07b9cd17ce3f1d832f3b81ae815e6c496b50c1fb90f2bb2991a851023b275"
+    },
+    "script:review-notice": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ffe52feddbd5ce898d1ec85ca5ea97eef84d1a91d30d560703587dd28820b770"
+    },
+    "script:tar-notice": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "355d0fb75e8bc0a7a054cb899cf5d98ce20575f38f498ab668e260e1a674858d"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "3dd482f20e7f328a76b43781a076535767aaa88065217ecfdac8aa3cc7b82148",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "b6aee1d27a71c8f9d4edbed0c80d508cb2ad89efed534ada78a2576372e8eb88",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "66151c1e7938744665f555b0ee3a247bcdf5ac6933827e32e05b840afb866a33",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "90ed2f3ca7a8cea9ce168263a876af8269789d904beff1f5dfa646186d56383d",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "b6fdfdf14efa011700db4597562b64cc5d785f9635ba6a632b8944de3ab204c5",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "35e0d671264bac6af2ff1d6f0d3a4ea48868eaa4551797ae91fcc57502dd1ebe"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8f5b2248ac188fb4b2d478f34cbe28f54225377e1a130b77a98a139d190c3df3"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74f8daf3b2bf493f4806958172c102b4731fcdc2f5d66e87f6d7318800c19a1c"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0019b9425cd6c4d4922b462def1c78941846c16b5b5de8ea8fc8a3f1694f32d2"
+    }
+  },
+  "frames": {
+    "BATCH": {
+      "path": "BATCH/frames/3371210-17.png",
+      "png": "3ed0e8b7a6ef9991dfa1e8acad89105498b833b1c4dc3fd8ace8e5e9063ca1ab",
+      "observation": "Диалог пакетного переименования: поля шаблона/счётчика/режима видимы, подсказки и кнопки не перекрыты; статус отмены корректен."
+    },
+    "COPY": {
+      "path": "COPY/frames/3371287-19.png",
+      "png": "4558e485cd8a980e9160b8125f005204a1f22225a7dc4f47701de1d2147d387d",
+      "observation": "Список с выделенными строками: имена/размеры/даты корректны, панель и выделение без перекрытий."
+    },
+    "MOVE": {
+      "path": "MOVE/frames/3371368-7.png",
+      "png": "ca0a584a351c8a8c5aee5a3bc75044b68ae5d6b1529d8a8f75b8f2664059ab77",
+      "observation": "После перемещения показано уведомление «Объект перемещён.» с действием «Отменить перемещение» и отдельным закрытием."
+    },
+    "TRASH": {
+      "path": "TRASH/frames/3371445-24.png",
+      "png": "1cf1429a070df0b97738258921880a377ac92cbba5a1b5b68fc06b5c961a1ef8",
+      "observation": "Корзина: объект file2.txt, подтверждение очистки и кнопки Отменить/Очистить видимы и различимы."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3371551-6.png",
+      "png": "7553f65231f6e462104baff7af8bece3722f3175732f6b711e7179744c127d5d",
+      "observation": "Сетка значков в светлой теме: три элемента, корректные подписи и панель без перекрытий."
+    }
+  }
+}
