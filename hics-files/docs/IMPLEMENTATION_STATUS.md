@@ -732,7 +732,7 @@ FOCUS probe проверяет цикл/обратный цикл, disabled skip
 
 ## Полная базовая палитра HICS (27.11.2026)
 
-Источник: /home/paperos/hyprstack-shell/shell/assets/feature_data/default-palette.json; SHA-256 9aeab2d3f7e859f8a71ca0260fd0da83d105f4089b04f211547618f03818afb1. Взяты все 74 роли, включая fixed, success, key colours и terminal. C++ fallback snapshot и QML Theme содержат исходные значения без переименования ролей; доступны canonical и m-prefixed properties. primaryContainer исправлен на фактический builtin 6f334a. Это snapshot, не runtime импорт внутренних модулей оболочки.
+Источник: <shell-reference>/shell/assets/feature_data/default-palette.json; SHA-256 9aeab2d3f7e859f8a71ca0260fd0da83d105f4089b04f211547618f03818afb1. Взяты все 74 роли, включая fixed, success, key colours и terminal. C++ fallback snapshot и QML Theme содержат исходные значения без переименования ролей; доступны canonical и m-prefixed properties. primaryContainer исправлен на фактический builtin 6f334a. Это snapshot, не runtime импорт внутренних модулей оболочки.
 
 Reader принимает полную схему атомарно, некорректный HEX известной присутствующей роли заменяет соответствующим builtin с диагностикой. Missing role отклоняет всю новую карту: неполная тема не смешивается с предыдущей. Неизвестные поля игнорируются. Debounce приведён к нормативным 150ms. Проверка palette расширена до 74 ролей, unknown role/version, malformed JSON, partial schema и invalid-role fallback.
 

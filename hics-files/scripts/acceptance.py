@@ -508,6 +508,8 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:developer-paths":
+        require(re.search(r"^PASS developer paths and secret patterns absent files=[0-9]+$", text, re.M), "developer path/secret audit incomplete")
     elif stage=="script:fuzz-pr":
         require("PASS fuzz PR targets=12 limit=60s" in text, "PR fuzz workflow audit incomplete")
     elif stage=="script:doc-errors":
@@ -1183,6 +1185,7 @@ def commands(out,binary,cases,selected,base):
         "script:unsafe-rationale":PY+["scripts/check-unsafe-rationale.py"],
         "script:doc-errors":PY+["scripts/check-doc-errors.py"],
         "script:fuzz-pr":PY+["scripts/check-fuzz-pr.py"],
+        "script:developer-paths":PY+["scripts/check-developer-paths.py"],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],

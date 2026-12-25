@@ -328,19 +328,19 @@ PY
 Основной репозиторий:
 
 ```text
-/home/paperos/Prog/ded-pihto-file-manager/
+ded-pihto-file-manager/
 ```
 
 Рабочий каталог файлового менеджера:
 
 ```text
-/home/paperos/Prog/ded-pihto-file-manager/hics-files/
+hics-files/
 ```
 
 Связанный проект оболочки HICS:
 
 ```text
-/home/paperos/hyprstack-shell/
+<shell-reference>/
 ```
 
 Файловый менеджер разрабатывается как самостоятельный продукт. В дальнейшем он станет зависимостью HICS.
@@ -2143,7 +2143,7 @@ DSH передаёт ограниченное начало AGENTS.md. Ведущ
 Базовая директория:
 
 ```bash
-cd /home/paperos/Prog/ded-pihto-file-manager/hics-files
+cd hics-files
 ```
 
 Проверка форматирования:
@@ -3041,8 +3041,8 @@ REQ-OPS-041
 
 - **Цель:** самостоятельный FM (глубина Dolphin + понятность Nautilus + цельность Finder без его ограничений). Каждая функция **MUST** быть достижима мышью; клавиатурное управление обязательно. `n`/`N` — type-ahead; переход по совпадениям — `F3`/`Shift+F3`.
 - **Пути (явно задавать `workdir`):**
-  - Git root: `/home/paperos/Prog/ded-pihto-file-manager`, приложение: `hics-files`.
-  - Визуальный референс: `/home/paperos/hyprstack-shell` (**MUST NOT** менять оболочку/её установку без прямой задачи; не встраивать FM в Quickshell).
+  - Git root: `ded-pihto-file-manager`, приложение: `hics-files`.
+  - Визуальный референс: `<shell-reference>` (**MUST NOT** менять оболочку/её установку без прямой задачи; не встраивать FM в Quickshell).
   - Логи DeepSeek Harness: `.dsh` (не чаты Codex). Читать по задаче, **MUST NOT** раскрывать секреты и личные данные.
 - **Источники истины:**
   - Нормативный scope: `docs/spec/`, визуальные спецификации, `README`, `CONVENTIONS`, `ID-REGISTRY`, vision/roadmap.
@@ -3242,13 +3242,13 @@ cd "$WORK/hics-files"
 - Зависимые shell-команды выполнять fail-fast (`set -e` либо `subprocess.run(..., check=True)`); exit последнего `git commit` не доказывает успех предыдущего formatter/test. Проверять собственный exit каждого gate. Для QML этого проекта использовать Qt6 `/usr/lib/qt6/bin/qmlformat`, проверять ненулевой форматированный вывод и версию/linked Qt; `-v` выводит версию и не разбирает файл. Системный `/usr/bin/qmlformat` может быть Qt5. Parser PASS всё равно не заменяет загрузку настоящего root.
 
 ### 4.3. Сборка и автоматические gates
-Выполнять из `hics-files` (Cargo: `/home/paperos/.cargo/bin/cargo`). Порядок: локальная проверка → app build → GUI feedback → исправления → **заморозка исходников** → общие gates → финальная GUI-приёмка.
+Выполнять из `hics-files` (Cargo: `cargo`). Порядок: локальная проверка → app build → GUI feedback → исправления → **заморозка исходников** → общие gates → финальная GUI-приёмка.
 
 ```sh
-/home/paperos/.cargo/bin/cargo fmt --all -- --check
-/home/paperos/.cargo/bin/cargo build --offline --locked -p hics-fm-app
-PATH=/home/paperos/.cargo/bin:$PATH python3 scripts/check-test-suite.py
-/home/paperos/.cargo/bin/cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
+cargo fmt --all -- --check
+cargo build --offline --locked -p hics-fm-app
+PATH=$CARGO_HOME/bin:$PATH python3 scripts/check-test-suite.py
+cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
 python3 scripts/check-requirements.py
 python3 scripts/check-translations.py
 python3 scripts/check-motion.py

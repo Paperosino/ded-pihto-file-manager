@@ -24,7 +24,7 @@ native menu lifecycle, arrow-key traversal, Space, Escape и accessible actions.
 PlainText-подпись и галочку выбранного режима. Checked — tertiaryContainer /
 onTertiaryContainer; обычные команды — onSurface и state layer. Это прямо следует
 семантической таблице [DESIGN_REQUIREMENTS.md](../../../docs/DESIGN_REQUIREMENTS.md) §4.1 и локальному референсу
-`/home/paperos/hyprstack-shell/shell/components/controls/Menu.qml`.
+`<shell-reference>/shell/components/controls/Menu.qml`.
 
 Форма: idle radiusXS, selected radiusMedium, pressed radiusSmall. Геометрия hit target
 при morph не меняется. Focus — отдельный inset-контур; внутри selected используется

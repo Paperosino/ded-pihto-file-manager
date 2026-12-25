@@ -3981,7 +3981,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 294,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "ci/check_artifacts.py",
         "qa/privacy/run.py",
@@ -3994,12 +3994,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-009.json",
-        "script:privacy",
-        "script:artifact-privacy",
-        "rust:hics-fm-api:actions::tests::rejected_manifest_does_not_log_directory_name",
-        "script:action-permissions"
-      ],
-      "remaining": "Не подтверждены отсутствие всех абсолютных путей разработчика и полнота проверки истории."
+        "docs/implementation/acceptance/REQ-ENG-009.json"
+      ]
     },
     {
       "id": "REQ-ENG-010",

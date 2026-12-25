@@ -374,7 +374,7 @@ Shift+F10 в списке выдавал Insufficient arguments. itemAt треб
 
 ## Фикстуры команды должны быть на разных дисках и в разрешённых путях
 
-Симптом: `check-test-suite.py --ci` видел 6 пропусков вместо 4, а визуальные пробы SEARCH/PLACES/STORAGE/BATCH падали на проверке «binary/output/scratch must be below /var/tmp/dpfm». Причина: worktree и TMPDIR находились на одном `/var/tmp`, а evidence-каталог — под state-каталогом на `/var/tmp`. Защита: worktree/state на `/home/paperos/Prog` (`agent_team.py`), TMPDIR `/var/tmp/dpfm/tmp`, evidence под `/var/tmp/dpfm`; cross-fs тесты получают реальный второй диск, а не временные `.Trash`-маркеры. Проверено волной stream-wayland-04: `passed=1173 skipped=4 failed=0`. Предел: `/home` и `/mnt/2tbHDD` должны быть disk-backed и доступны.
+Симптом: `check-test-suite.py --ci` видел 6 пропусков вместо 4, а визуальные пробы SEARCH/PLACES/STORAGE/BATCH падали на проверке «binary/output/scratch must be below /var/tmp/dpfm». Причина: worktree и TMPDIR находились на одном `/var/tmp`, а evidence-каталог — под state-каталогом на `/var/tmp`. Защита: worktree/state на `$PROJECTS` (`agent_team.py`), TMPDIR `/var/tmp/dpfm/tmp`, evidence под `/var/tmp/dpfm`; cross-fs тесты получают реальный второй диск, а не временные `.Trash`-маркеры. Проверено волной stream-wayland-04: `passed=1173 skipped=4 failed=0`. Предел: `/home` и `/mnt/2tbHDD` должны быть disk-backed и доступны.
 
 ## Отдельные undo-записи copy.batch не входят в per-file счёт mutation-событий
 

@@ -33,9 +33,9 @@ COSMIC: изучать механизмы, API и алгоритмы и адап
 
 ## 2. Где работать и что считать истиной
 
-- Git root: `/home/paperos/Prog/ded-pihto-file-manager`.
-- Рабочий каталог приложения: `/home/paperos/Prog/ded-pihto-file-manager/hics-files`.
-- Оболочка-референс: `/home/paperos/hyprstack-shell`. Это другой репозиторий.
+- Git root: `ded-pihto-file-manager`.
+- Рабочий каталог приложения: `hics-files`.
+- Оболочка-референс: `<shell-reference>`. Это другой репозиторий.
 - В инструментах cwd может по умолчанию указывать на оболочку. Для каждой команды
   явно задавай правильный workdir; не запускай там Cargo по привычке.
 - Локальные инструкции: `hics-files/AGENTS.md`. Прочитай до первой правки.
@@ -214,13 +214,13 @@ COSMIC: изучать механизмы, API и алгоритмы и адап
 ### 6.3. Сборка и автоматические проверки
 
 Ниже команды для production workspace. Выполнять из hics-files; Cargo может быть
-вне PATH, тогда использовать `/home/paperos/.cargo/bin/cargo`.
+вне PATH, тогда использовать `cargo`.
 
 ```sh
-/home/paperos/.cargo/bin/cargo fmt --all -- --check
-/home/paperos/.cargo/bin/cargo build --offline --locked -p hics-fm-app
-PATH=/home/paperos/.cargo/bin:$PATH python3 scripts/check-test-suite.py
-/home/paperos/.cargo/bin/cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
+cargo fmt --all -- --check
+cargo build --offline --locked -p hics-fm-app
+PATH=$CARGO_HOME/bin:$PATH python3 scripts/check-test-suite.py
+cargo clippy --workspace --all-targets --all-features --offline --locked -- -D warnings
 python3 scripts/check-requirements.py
 python3 scripts/check-translations.py
 python3 scripts/check-motion.py
@@ -334,7 +334,7 @@ view_image/эквивалентом. PNG существует — не знач�
 
 ## 8. Визуальный язык и консистентность HICS
 
-Референс — фактическая оболочка в `/home/paperos/hyprstack-shell` и VIS документы,
+Референс — фактическая оболочка в `<shell-reference>` и VIS документы,
 а не случайная Material-тема или представление агента о Finder. Перед новым
 экраном сравни существующий аналог оболочки и текущие shared компоненты FM.
 

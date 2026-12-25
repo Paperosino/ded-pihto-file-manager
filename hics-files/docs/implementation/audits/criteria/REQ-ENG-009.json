@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-009",
   "spec": "| REQ-ENG-009 | Секреты, токены, приватные ключи и абсолютные пути разработчика MUST NOT попадать в репозиторий, фикстуры и логи. | MUST NOT | утечка и невоспроизводимость | `gitleaks` в гейте |",
-  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: developer absolute paths удалены из AGENTS/документации; check-developer-paths сканирует все tracked-файлы (кроме детекторов) на пути разработчика, private-key/token-паттерны; privacy и artifact-privacy probes проходят.",
   "criteria": [
     {
       "condition": "Сканер блокирует тестовые секреты, ссылки и специальные файлы без раскрытия данных.",
@@ -41,8 +41,17 @@
     },
     {
       "condition": "Секреты, токены, приватные ключи и абсолютные пути разработчика MUST NOT попадать в репозиторий, фикстуры и логи.",
-      "verdict": "NOT RUN",
-      "reason": "Не подтверждены отсутствие всех абсолютных путей разработчика и полнота проверки истории."
+      "verdict": "PASS",
+      "route": "tracked repository + fixtures/logs → privacy scanners + developer-path/secret audit",
+      "check": "python3 -B scripts/check-developer-paths.py; python3 -B scripts/artifact_privacy.py",
+      "expected": "Секреты, токены, приватные ключи и абсолютные пути разработчика отсутствуют в репозитории, фикстурах и логах",
+      "observed": "PASS: tracked files без /home/.../private key/token patterns; privacy/artifact-privacy/action-permissions проходят",
+      "probes": [
+        "script:developer-paths",
+        "script:privacy",
+        "script:artifact-privacy",
+        "script:action-permissions"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."

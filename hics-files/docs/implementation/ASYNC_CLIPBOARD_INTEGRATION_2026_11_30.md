@@ -94,7 +94,7 @@ pixman frame_signal после построения сцены. Qt может н
 [Material 3 text fields](https://m3.material.io/components/text-fields/guidelines)
 прочитан в JS-браузере: короткая непереносимая подпись привязана к полю, supporting
 text не должен сдвигать input. Референс HICS —
-`/home/paperos/hyprstack-shell/shell/components/controls/StyledTextField.qml`:
+`<shell-reference>/shell/components/controls/StyledTextField.qml`:
 outlined field, raised label и семантические роли. Используются Theme/Motion проекта.
 
 [Текущая рекомендация navigation](https://m3.material.io/components/navigation-drawer/guidelines)
