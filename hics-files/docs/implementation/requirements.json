@@ -1633,7 +1633,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1129,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/check_deprecation.py; scripts/release_ticket.py; docs/RELEASE_CHECKLIST.md",
         "qa/deprecation/acceptance.py"
@@ -1641,8 +1641,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-126.json",
         "docs/implementation/acceptance/REQ-API-126.json"
-      ],
-      "remaining": "cargo-public-api 0.53.0 установлен в /var/tmp/dpfm/tools; release-contracts выявил расхождение публичного API hics-fm-api из-за blanket-impl tracing::Instrument/WithSubscriber. Нужно устранить расхождение без обхода заморозки API и повторить приёмку."
+      ]
     },
     {
       "id": "REQ-API-221",

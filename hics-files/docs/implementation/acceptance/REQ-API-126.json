@@ -1,0 +1,60 @@
+{
+  "id": "REQ-API-126",
+  "schema": 2,
+  "sources": "02b87453f5e3b790a48b2141a79b8a242303931f4356fe71bc6a7ab6b65c1b18",
+  "requirement": "9eca57d1d053e3a01959c8f72aa9f59cef890372ccbd5aa49e460aaf6ad9c524",
+  "matrix": "2f703ee6b55a6249e0ae0d36ba2ebdd42e216269e91b944dd52f07a66772778a",
+  "spec": "7d048b71f7614a3fdeebc1226766a85443b91f7a6c2e1ee32b04b2c042c44515",
+  "status": "PASS",
+  "mode": "development",
+  "base": "2124aa51cf8dc9ae6fcbca2fc7b19377f275a91e",
+  "binary": "ba766a03ec41a461c8e07e2ed0c76152d1533f85d0bab6bcac0672c59cb1311b",
+  "cli": "26858de93816515312ca82f6ea65bf405e089d82808c32b5f50f7436d10484f8",
+  "environment": "fe965d81d99b6fcb2cdba1baee3fef676876945de258e5ded9e53738bd233dd8",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "47cde108413473404f323162616430a99d00c8eac6447490f91784f29c8553ea"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "84e234eb4a3b5229a5104f0c9103a7b4852561ada0a80b52d9e5bd2792b15339",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "63d09d60c6caf19ddfc00529bdd084578d35a099fd30680daea68110fef7cfdf",
+      "cacheKey": "d1f9cdc1f1ae9d412fe1f88821ea37634e75d80c0ae151ff8380f0b8f1ce2193",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bb56c7ce8316460dd57fd189f60a1adfcaad24401fe28fa41d47769ad5824a61",
+      "cacheKey": "c85e549bbb3c560adb5900f4e4c6439c60dfadb785606bdb2958b6dd062d46e6",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b4868e602016e2d7ecb4a2433b2d2f524ef9c0b59517c84f91702ff2cec28797",
+      "cacheKey": "c0d09ff66a143ebd83fa945e026283a0e026d3ae973a01f0dda7c42fd9b25192",
+      "reused": false
+    },
+    "script:deprecation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d3406c8e3aa36ace82588363f9b8fcea104500abfa62e0fbf3a28c273d2ce109"
+    },
+    "script:release-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3fd93e2f51726c1bf2f9302ba309712180ac40bf29e84e7ee2af1304e6fd3aed"
+    }
+  },
+  "frames": {}
+}

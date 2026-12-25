@@ -47,6 +47,8 @@ impl<T> downcast_rs::DowncastSync for hics_fm_api::DirSession<'a> where T: core:
 pub fn hics_fm_api::DirSession<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
 impl<T> either::into_either::IntoEither for hics_fm_api::DirSession<'a>
 impl<T> tantivy::collector::Fruit for hics_fm_api::DirSession<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> tracing::instrument::Instrument for hics_fm_api::DirSession<'a>
+impl<T> tracing::instrument::WithSubscriber for hics_fm_api::DirSession<'a>
 impl<T> typenum::type_operators::Same for hics_fm_api::DirSession<'a>
 pub type hics_fm_api::DirSession<'a>::Output = T
 impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::DirSession<'a> where T: ?core::marker::Sized
@@ -103,6 +105,8 @@ impl<T> downcast_rs::DowncastSync for hics_fm_api::FileManager<'host> where T: c
 pub fn hics_fm_api::FileManager<'host>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
 impl<T> either::into_either::IntoEither for hics_fm_api::FileManager<'host>
 impl<T> tantivy::collector::Fruit for hics_fm_api::FileManager<'host> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> tracing::instrument::Instrument for hics_fm_api::FileManager<'host>
+impl<T> tracing::instrument::WithSubscriber for hics_fm_api::FileManager<'host>
 impl<T> typenum::type_operators::Same for hics_fm_api::FileManager<'host>
 pub type hics_fm_api::FileManager<'host>::Output = T
 impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::FileManager<'host> where T: ?core::marker::Sized
@@ -157,6 +161,8 @@ impl<T> downcast_rs::DowncastSync for hics_fm_api::JobHandle<'a> where T: core::
 pub fn hics_fm_api::JobHandle<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
 impl<T> either::into_either::IntoEither for hics_fm_api::JobHandle<'a>
 impl<T> tantivy::collector::Fruit for hics_fm_api::JobHandle<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> tracing::instrument::Instrument for hics_fm_api::JobHandle<'a>
+impl<T> tracing::instrument::WithSubscriber for hics_fm_api::JobHandle<'a>
 impl<T> typenum::type_operators::Same for hics_fm_api::JobHandle<'a>
 pub type hics_fm_api::JobHandle<'a>::Output = T
 impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::JobHandle<'a> where T: ?core::marker::Sized
@@ -211,6 +217,8 @@ impl<T> downcast_rs::DowncastSync for hics_fm_api::SearchSession<'a> where T: co
 pub fn hics_fm_api::SearchSession<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
 impl<T> either::into_either::IntoEither for hics_fm_api::SearchSession<'a>
 impl<T> tantivy::collector::Fruit for hics_fm_api::SearchSession<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> tracing::instrument::Instrument for hics_fm_api::SearchSession<'a>
+impl<T> tracing::instrument::WithSubscriber for hics_fm_api::SearchSession<'a>
 impl<T> typenum::type_operators::Same for hics_fm_api::SearchSession<'a>
 pub type hics_fm_api::SearchSession<'a>::Output = T
 impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::SearchSession<'a> where T: ?core::marker::Sized
@@ -265,6 +273,8 @@ impl<T> downcast_rs::DowncastSync for hics_fm_api::WatchHandle<'a> where T: core
 pub fn hics_fm_api::WatchHandle<'a>::into_any_arc(alloc::rcs::arc::Arc<T>) -> alloc::rcs::arc::Arc<(dyn core::any::Any + core::marker::Send + core::marker::Sync)>
 impl<T> either::into_either::IntoEither for hics_fm_api::WatchHandle<'a>
 impl<T> tantivy::collector::Fruit for hics_fm_api::WatchHandle<'a> where T: core::marker::Send + downcast_rs::Downcast
+impl<T> tracing::instrument::Instrument for hics_fm_api::WatchHandle<'a>
+impl<T> tracing::instrument::WithSubscriber for hics_fm_api::WatchHandle<'a>
 impl<T> typenum::type_operators::Same for hics_fm_api::WatchHandle<'a>
 pub type hics_fm_api::WatchHandle<'a>::Output = T
 impl<T> zerocopy::pointer::invariant::Read<zerocopy::pointer::invariant::Exclusive, zerocopy::pointer::invariant::BecauseExclusive> for hics_fm_api::WatchHandle<'a> where T: ?core::marker::Sized

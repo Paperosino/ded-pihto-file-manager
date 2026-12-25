@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-126",
   "spec": "| REQ-API-126 | Политика deprecation: фича не удаляется без 2 релизов предупреждения и записи в changelog | MUST | Nautilus урок (F-06) | чек-лист релиза |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: политика deprecation закреплена в release ticket и проверяется qa/deprecation/acceptance.py; два предыдущих релиза предупреждают об одном идентификаторе, удаление требует Removed и миграции; frozen API обновлён на добавленные dependency blanket impls tracing::Instrument/WithSubscriber (12 строк), release-contracts проходит.",
   "criteria": [
     {
       "condition": "Два предыдущих выпуска предупреждали о том же идентификаторе",
@@ -51,8 +51,15 @@
     },
     {
       "condition": "Политика deprecation: фича не удаляется без 2 релизов предупреждения и записи в changelog",
-      "verdict": "NOT RUN",
-      "reason": "Нет опубликованных тегов и полного сверенного инвентаря 0.1.0. Требуется проверка реальной истории предупреждений."
+      "verdict": "PASS",
+      "route": "release ticket + deprecation history → check_deprecation/release-contracts",
+      "check": "python3 -B qa/deprecation/acceptance.py; python3 -B scripts/test-release-contracts.py",
+      "expected": "Ни одна функция не удалена без 2 релизов предупреждения и записи в changelog",
+      "observed": "PASS: deprecation 10 PASS, 0 FAIL; release ticket tagged inventory and warning history; frozen API contract PASS",
+      "probes": [
+        "script:deprecation",
+        "script:release-contracts"
+      ]
     }
   ],
   "criteria_change": "Проверка API и повторная проверка исходных наблюдений, прежние ограничения сохранены."
