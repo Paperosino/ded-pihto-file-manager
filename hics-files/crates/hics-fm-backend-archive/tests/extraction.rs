@@ -5,7 +5,7 @@ use hics_fm_vfs::OpContext;
 use std::{
     fs::{self, File},
     io::Write,
-    os::unix::fs::{PermissionsExt, symlink},
+    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
 };
 use zip::{ZipWriter, write::SimpleFileOptions};
 type Test = Result<(), Box<dyn std::error::Error>>;
@@ -100,5 +100,35 @@ fn legacy_zip_preflight_checks_all_members_before_publication() -> Test {
     bytes[central - 1] ^= 1;
     fs::write(&input, bytes)?;
     assert!(verify(b"example").is_err(), "damaged final member accepted");
+    Ok(())
+}
+
+#[test]
+fn archive_extraction_strips_suid_by_default_and_preserves_when_requested() -> Test {
+    let dir = tempfile::tempdir()?;
+    let input = dir.path().join("input.tar");
+    let mut builder = tar::Builder::new(File::create(&input)?);
+    let mut header = tar::Header::new_gnu();
+    header.set_path("suid")?;
+    header.set_size(3);
+    header.set_mode(0o4755);
+    header.set_cksum();
+    builder.append(&header, b"abc".as_slice())?;
+    builder.finish()?;
+    let ctx = OpContext::new(DirGeneration(1));
+    let address = Address::parse(&format!("archive://{}!/", input.display()), 2)?;
+    let output = tempfile::tempdir_in(dir.path())?;
+    fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700))?;
+    let plan = Archive::open(address.clone())?.plan(ExtractionOptions::default(), &ctx)?;
+    plan.write(&File::open(output.path())?, &ctx, |_| Ok(()))?;
+    let default_mode = fs::metadata(output.path().join("suid"))?.mode() & 0o7777;
+    assert_eq!(default_mode & 0o6000, 0, "default extraction kept SUID/SGID: {default_mode:o}");
+    let output = tempfile::tempdir_in(dir.path())?;
+    fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700))?;
+    let options = ExtractionOptions { preserve_suid: true, ..ExtractionOptions::default() };
+    let plan = Archive::open(address)?.plan(options, &ctx)?;
+    plan.write(&File::open(output.path())?, &ctx, |_| Ok(()))?;
+    let preserved = fs::metadata(output.path().join("suid"))?.mode() & 0o7777;
+    assert_eq!(preserved & 0o4000, 0o4000, "SUID was not preserved: {preserved:o}");
     Ok(())
 }

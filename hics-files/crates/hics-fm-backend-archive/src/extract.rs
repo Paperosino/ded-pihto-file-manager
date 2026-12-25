@@ -21,6 +21,8 @@ pub struct ExtractionOptions {
     pub encoding: Legacy,
     /// Caller has confirmed the compression warning.
     pub confirm_ratio: bool,
+    /// Preserve Unix SUID/SGID bits from the archive (off by default).
+    pub preserve_suid: bool,
 }
 impl Default for ExtractionOptions {
     fn default() -> Self {
@@ -29,6 +31,7 @@ impl Default for ExtractionOptions {
             raw_names: false,
             encoding: Legacy::Auto,
             confirm_ratio: false,
+            preserve_suid: false,
         }
     }
 }
@@ -60,6 +63,7 @@ pub struct Extraction {
     steps: Vec<Step>,
     total: u64,
     warning: bool,
+    preserve_suid: bool,
 }
 
 #[derive(Default)]
@@ -229,7 +233,13 @@ impl Archive {
             self.verify_legacy(password, ctx)?;
             self.check()?;
         }
-        Ok(Extraction { archive: self, steps: plan.steps, total, warning })
+        Ok(Extraction {
+            archive: self,
+            steps: plan.steps,
+            total,
+            warning,
+            preserve_suid: options.preserve_suid,
+        })
     }
 }
 
@@ -412,6 +422,11 @@ impl Extraction {
                 } else {
                     UNIX_EPOCH + delta
                 })?;
+            }
+            if self.preserve_suid {
+                if let Some(mode) = self.archive.records[index].mode {
+                    fs::fchmod(&file, Mode::from_raw_mode(mode & 0o7777))?;
+                }
             }
             file.sync_all()?;
             ctx.check()?;

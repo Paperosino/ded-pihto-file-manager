@@ -580,6 +580,7 @@ mod stream_tests {
             crc: Some(crc32fast::hash(&data)),
             special: false,
             modified: None,
+            mode: None,
         };
         let mut observed = Vec::new();
         let mut count = 0;
@@ -616,6 +617,7 @@ mod stream_tests {
             crc: Some(0),
             special: false,
             modified: None,
+            mode: None,
         };
         check_stream_limits(&base)?;
         let oversized = Record { size: MAX_STREAM_MEMBER_BYTES + 1, compressed: 1, ..base.clone() };

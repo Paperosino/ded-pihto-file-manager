@@ -140,6 +140,7 @@ pub(super) struct Record {
     pub crc: Option<u32>,
     pub special: bool,
     pub modified: Option<i64>,
+    pub mode: Option<u32>,
 }
 // ZIP DOS dates are local wall time. A DST fold or gap is not a unique instant.
 fn dos_time(date: u16, time: u16) -> Option<i64> {
@@ -233,6 +234,7 @@ pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
             offset,
             special,
             modified,
+            mode: (word(bytes, 4)? >> 8 == 3).then_some((dword(bytes, 38)? >> 16) & 0o7777),
         },
         next,
     ))

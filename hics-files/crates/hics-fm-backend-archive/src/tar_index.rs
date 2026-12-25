@@ -74,6 +74,7 @@ pub(super) fn load(
                 (body, length)
             };
             let modified = entry.header().mtime().ok().and_then(|n| i64::try_from(n).ok());
+            let mode = entry.header().mode().ok().map(|mode| mode & 0o7777);
             records.push(Record {
                 path,
                 raw,
@@ -87,6 +88,7 @@ pub(super) fn load(
                 crc: None,
                 special: false,
                 modified,
+                mode,
             });
         }
     }

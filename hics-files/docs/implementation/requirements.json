@@ -12651,16 +12651,15 @@
       "source": "docs/spec/08-metadata.md",
       "line": 645,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/extract.rs",
         "scripts/archive_boundary.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-058.json",
-        "script:archive-boundary"
-      ],
-      "remaining": "Нет отдельного режима сохранения привилегированных битов."
+        "docs/implementation/acceptance/REQ-META-058.json"
+      ]
     },
     {
       "id": "REQ-META-059",

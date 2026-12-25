@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-058",
   "spec": "| REQ-META-058 | Распаковка архивов MUST снимать `S_ISUID`/`S_ISGID` по умолчанию; включение — отдельная настройка `ops.archive.preserve_suid=false`. | MUST | тест с tar, содержащим SUID |",
-  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: Record хранит Unix mode из ZIP external_attr/TAR header; ExtractionOptions.preserve_suid default false; extraction снимает S_ISUID/S_ISGID по умолчанию и переносит их только при включённой опции; тест с TAR SUID проходит.",
   "criteria": [
     {
       "condition": "По умолчанию результат не содержит SUID/SGID.",
@@ -18,8 +18,15 @@
     },
     {
       "condition": "Распаковка архивов MUST снимать `S_ISUID`/`S_ISGID` по умолчанию; включение — отдельная настройка `ops.archive.preserve_suid=false`.",
-      "verdict": "NOT RUN",
-      "reason": "Нет отдельного режима сохранения привилегированных битов."
+      "verdict": "PASS",
+      "route": "TAR/ZIP mode → extraction fchmod only when preserve_suid=true; default strips",
+      "check": "cargo test -p hics-fm-backend-archive --test extraction archive_extraction_strips_suid_by_default_and_preserves_when_requested",
+      "expected": "Распаковка снимает SUID/SGID по умолчанию; включение — отдельная настройка preserve_suid=false по умолчанию",
+      "observed": "PASS: SUID TAR extracted without special bits by default; preserve_suid=true preserves SUID",
+      "probes": [
+        "rust:hics-fm-backend-archive:archive_extraction_strips_suid_by_default_and_preserves_when_requested",
+        "script:archive-extract"
+      ]
     }
   ]
 }

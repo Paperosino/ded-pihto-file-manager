@@ -1,0 +1,67 @@
+{
+  "id": "REQ-META-058",
+  "schema": 2,
+  "sources": "fb96b60f30dc65ae4f1f8349960730958891ab12380dbd1953affdf1616f5e63",
+  "requirement": "7ff44fe5d174737c428ab2675d16b6bf54db3ca79aa78e2f8428a8a2a970a541",
+  "matrix": "4b3c74e6f8c8ed9a398fd4e853d539eac669d4291fd008ae1cf7af1d9c00e3c1",
+  "spec": "9dce97355a683176ae770134fe4e6973f87cd6a07be4212f4ccf6c0052889dcc",
+  "status": "PASS",
+  "mode": "development",
+  "base": "fb568bc093e0a612c12d54932dbd591739d222b6",
+  "binary": "129454940fb369208a3f255ec31ec6cc11252ce15d755090ac33f082a8bc23d5",
+  "cli": "36dbcddf0c7b35879a243d0d08545c1852b062796a5ad937e0376f1826cd2590",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bc2a97435acfc7689ebd1fee8b4a1a9e358f619b538a066c1cae4fc4982c5d0f"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ed0d7a7f56087895d5d20286469286b489b07842ad9c801e9c8ca08389a4830b",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8eafb221845ae192b72e1f994057d5601b0beffc457c61afacea60a24e90a19a",
+      "cacheKey": "1a95fc87083dedd120c80c40905858078bb6eba577cb30275ace301d91fee728",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a6bb805daa329647626f18f155a3c286ed0425f30a477caf619be43883e136f",
+      "cacheKey": "4b8bd4a69ec4148b22958a336742fed3390116d6247c7b7fec4fd217d6b94672",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b1f1763bdb738eb21d2726b2a5e59f7c2b848fa8fbc929e7e2dbe0a68700e1dc",
+      "cacheKey": "2df71fa50cc2f1eb804a4686f47aa6f406e9fe4ef813cb058a20fdb9eb7a106e",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:archive_extraction_strips_suid_by_default_and_preserves_when_requested": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a3169c4f1d99a4949accc20729b74514d8ebdb15c9799e6fe281f8c5f5d3f393",
+      "cacheKey": "28fe0a3e73279c18d6ed7dd9a0de80b3a5b9453b6f2a7524d63261ca2935cfbf",
+      "reused": false
+    },
+    "script:archive-boundary": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "52918f1fe3b5abc46dd160b26eac0dbf26f62710f7b95db0da4c1a3da89be607"
+    },
+    "script:archive-extract": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b5e0739291a3a6e58ecf6204b93be8b5f4b4c2d52c4b8671e8b943c949e9867d"
+    }
+  },
+  "frames": {}
+}
