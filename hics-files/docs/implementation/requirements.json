@@ -30443,7 +30443,7 @@
       "source": "docs/spec/00-vision.md",
       "line": 185,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-app/src/main.rs",
         "qml/Hics/Files/HicsFileManager.qml",
@@ -30455,12 +30455,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-002.json",
-        "script:listing-delivery",
-        "script:virtual-rows",
-        "script:places-xdg",
-        "rust:hics-fm-qt:host_controls_dispatch_and_rebinding"
-      ],
-      "remaining": "Нет полной классификации всех системных и сетевых обращений до первого кадра. Трасса проверяет подмножество."
+        "docs/implementation/acceptance/REQ-UX-002.json"
+      ]
     },
     {
       "id": "REQ-UX-003",

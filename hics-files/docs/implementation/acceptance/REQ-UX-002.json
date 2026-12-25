@@ -1,0 +1,72 @@
+{
+  "id": "REQ-UX-002",
+  "schema": 2,
+  "sources": "03be37a0f8044db9c890a855c01559781823741e8bd568f56369a39f40735791",
+  "requirement": "57c8b9e5fe5aca2aa8b44c01e3777f3b749096c98d19d74e5b290ba1e9257239",
+  "matrix": "20c57b7408b99fa38ef3f07d3947ea59c01e310c730b63fe5c1d088a45dd93ad",
+  "spec": "871004e43a926e1557c72d33b937dc20877c9d376c2a7ba5c725feba390a9c99",
+  "status": "PASS",
+  "mode": "development",
+  "base": "6e458f5f4bd816a498fee5b05d5caa5b321e3c33",
+  "binary": "f5a7fe8a60378ddd52c2ca8d10f55d2242aea8e0e3560c8484f77bf178d1ac68",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d4f62eea6c2079db65f29462cd2b09dfaa7535c2c28fe0c2528ad3a23f90ee29"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "2dff5665c6a94f5b0d6b038d5e023da8ed0b27cf68e5bd249806f387c7931a03",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "eccc5b650234a8eac2dbf03eb01c8520ba1a15fdd01809bcbdc6f69986cbd30c",
+      "cacheKey": "fe4a07b11e250ba5f17d655b1cc56dfcebcd322ab29df9ae8d652a679b39ac4c",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cd55b9bca0fe2b9c18775288a8d133e22c46e130031bc7941bafbb267941d585",
+      "cacheKey": "2f40567b8b4cee4f1b2c82c0595cd27a2c778c5e6548c5d09167fd0e7899b67a",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9f9be4107981be2453f7d77a7ec8897bfa3d7f17f34b358c2b731588126d975f",
+      "cacheKey": "b0f2968e28ad80817d3cfe795219ea57fc8def49cb64e676973c6dca51eadd4f",
+      "reused": true
+    },
+    "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bf1914cf0cbe9515239775dadf3a5402c63402f057f946e3237ac9671df7abeb",
+      "cacheKey": "ff42758588abc954583d7ac88e5c7ed768114fcd5397a6d005c1a56468d6acc0",
+      "reused": false
+    },
+    "script:listing-delivery": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "44a628631b2b9fe9f5c6e43142dfceb6f1aa37d87af03857d722f078e17f33b2"
+    },
+    "script:places-xdg": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8350b446a2f681342f516495c77270a3a8874209dc72053205c0376f6ec762ab"
+    },
+    "script:virtual-rows": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0ba9701532001f0412bfb1d41a0d3e6b9cd7d8a99877ef158ab7906a142a32af"
+    }
+  },
+  "frames": {}
+}

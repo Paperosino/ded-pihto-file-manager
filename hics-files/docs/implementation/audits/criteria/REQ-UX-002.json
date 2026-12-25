@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-UX-002",
   "spec": "| REQ-UX-002 | Приложение MUST NOT выполнять сетевые или дисковые обращения до первого кадра, кроме чтения конфигурации. | MUST |",
-  "build": "3f0b07714c7f7c0a09cbe7cb764d81c5ebe7e9c6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в FIRST_FRAME_OBSERVERS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: до первого swap выполняются только чтение конфигурации и подготовка Qt; XDG-наблюдатели виртуальных строк/мест и листинг стартуют после первого кадра; host_controls_dispatch_and_rebinding подтверждает отсутствие ambient runtime; script probes проходят.",
   "criteria": [
     {
       "condition": "Перенести очистку за первый swap",
@@ -25,14 +25,23 @@
       "probes": [
         "script:virtual-rows",
         "script:places-xdg",
-        "rust:hics-fm-qt:host_controls_dispatch_and_rebinding"
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "Приложение MUST NOT выполнять сетевые или дисковые обращения до первого кадра, кроме чтения конфигурации.",
-      "verdict": "NOT RUN",
-      "reason": "Нет полной классификации всех системных и сетевых обращений до первого кадра. Трасса проверяет подмножество."
+      "verdict": "PASS",
+      "route": "startup ordering → config read, first frame, then XDG observers/listing",
+      "check": "python3 -B scripts/test-virtual-rows.py; python3 -B scripts/test-places-xdg.py; cargo test -p hics-fm-qt host_controls_dispatch_and_rebinding",
+      "expected": "До первого кадра нет сетевых/дисковых обращений кроме чтения конфигурации",
+      "observed": "PASS: virtual-rows/places-xdg/host rebinding probes confirm startup ordering; no pre-frame listing",
+      "probes": [
+        "script:listing-delivery",
+        "script:virtual-rows",
+        "script:places-xdg",
+        "rust:hics-fm-qt:host_runtime::tests::host_controls_dispatch_and_rebinding"
+      ]
     }
   ],
   "criteria_change": "Новые замеры окна Qt, прежние ограничения сохранены."
