@@ -17161,7 +17161,8 @@
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
         "crates/hics-fm-ops/tests/window_capacity.rs",
-        "crates/hics-fm-qt/src/copy_cadence.rs"
+        "crates/hics-fm-qt/src/copy_cadence.rs",
+        "docs/implementation/MODEL_DELIVERY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
@@ -17170,10 +17171,10 @@
         "gui:COPY",
         "script:copy-perf",
         "script:grouped-copy",
-        "rust:hics-fm-qt:copy_job::cadence::tests:bounded_recovery_never_bursts_or_exceeds_ten_signals",
-        "rust:hics-fm-qt:copy_job::cadence::tests:small_delivery_delays_do_not_accumulate_before_window_is_full"
+        "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals",
+        "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full"
       ],
-      "remaining": "Максимум 107 мс без навигации, 114 и 140 мс с навигацией, пик 10 в каждой серии. Вторая фоновая серия нарушает предел 117 мс."
+      "remaining": "Сигналы Qt (количество / максимум мс) на 19ec152e: 101/106, 205/110, 269/138. Пик 10 в каждой серии. Стабильная доставка за 117 мс не доказана."
     },
     {
       "id": "REQ-OPS-134",

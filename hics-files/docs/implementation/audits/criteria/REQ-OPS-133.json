@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-133",
   "spec": "| REQ-OPS-133 | Прогресс: пофайловый и агрегированный, с ETA. Целевой период 100 мс, при непрерывной передаче интервал доставки в Qt ≤117 мс с учётом одного кадра. Одновременно действует REQ-OPS-120 | MUST | §4/34 | визуальная проверка + лог частоты обновлений |",
-  "build": "c50f55be86e37e737fc21823581b0a37d4639186",
-  "review": "Самопроверка §32 вне DSH. Прямые сигналы Qt и отдельно уведомления D-Bus. Исторический замер 5000 файлов не повторялся.",
+  "build": "19ec152e18acc38d108aa08f771f36c3710fbbf5",
+  "review": "Самопроверка §32 вне DSH. Прямые сигналы Qt и проверка D-Bus. Исторический прогон 5000 файлов не повторялся.",
   "criteria": [
     {
       "condition": "Пофайловый/агрегированный прогресс, скорость, ETA",
@@ -46,12 +46,12 @@
     {
       "condition": "Расписание учитывает последние десять подтверждений Qt",
       "expected": "Не более десяти сигналов в любом полуоткрытом окне длительностью 1 с, без серии догоняющих сигналов.",
-      "observed": "500 синтетических доставок с задержками до 450 мс. В реальных сериях по 125, 298 и 346 промежуточных сигналов пик равен 10.",
+      "observed": "500 синтетических доставок. Сигналы Qt (количество / максимум мс) на 19ec152e: 101/106, 205/110, 269/138. Пик 10 в каждой серии.",
       "route": "CopyJob → Cadence::after_delivery",
-      "check": "rust:hics-fm-qt:copy_job::cadence::tests:bounded_recovery_never_bursts_or_exceeds_ten_signals",
+      "check": "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals",
       "probes": [
-        "rust:hics-fm-qt:copy_job::cadence::tests:bounded_recovery_never_bursts_or_exceeds_ten_signals",
-        "rust:hics-fm-qt:copy_job::cadence::tests:small_delivery_delays_do_not_accumulate_before_window_is_full",
+        "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals",
+        "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full",
         "script:progress",
         "script:desktop-progress"
       ],
@@ -60,14 +60,16 @@
     {
       "condition": "Прогресс: пофайловый и агрегированный, с ETA. Целевой период 100 мс, при непрерывной передаче интервал доставки в Qt ≤117 мс с учётом одного кадра. Одновременно действует REQ-OPS-120",
       "verdict": "FAIL",
-      "reason": "Максимум 107 мс без навигации, 114 и 140 мс с навигацией, пик 10 в каждой серии. Вторая фоновая серия нарушает предел 117 мс.",
-      "observed": "Максимум 107 мс без навигации, 114 и 140 мс с навигацией, пик 10 в каждой серии. Вторая фоновая серия нарушает предел 117 мс.",
+      "reason": "Сигналы Qt (количество / максимум мс) на 19ec152e: 101/106, 205/110, 269/138. Пик 10 в каждой серии. Стабильная доставка за 117 мс не доказана.",
+      "observed": "Сигналы Qt (количество / максимум мс) на 19ec152e: 101/106, 205/110, 269/138. Пик 10 в каждой серии.",
       "route": "script:desktop-progress",
       "check": "audit_background_delivery",
       "probes": [
-        "script:desktop-progress"
+        "script:progress",
+        "script:desktop-progress",
+        "gui:COPY"
       ]
     }
   ],
-  "criteria_change": "Проверена компенсация дрейфа. Требования скользящего окна и максимального интервала сохранены."
+  "criteria_change": "Исправлены два имени тестов --exact. Пороги прежние. Эксперимент 04df626f снят после неудачной повторной проверки."
 }
