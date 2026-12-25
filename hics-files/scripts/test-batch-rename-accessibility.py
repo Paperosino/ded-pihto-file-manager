@@ -22,22 +22,63 @@ mount = sp.check_output(["findmnt", "-n", "-o", "FSTYPE", "-T", scratch], text=T
 if not mount or any(kind in ("tmpfs", "ramfs") for kind in mount):
     parser.error("disk-backed TMPDIR required")
 
+def block_end(text, open_index):
+    depth = 0
+    i = open_index
+    while i < len(text):
+        c = text[i]
+        if c == "/" and text.startswith("//", i):
+            i = text.find("\n", i)
+            if i < 0:
+                return -1
+            continue
+        if c == "/" and text.startswith("/*", i):
+            i = text.find("*/", i + 2)
+            if i < 0:
+                return -1
+            i += 2
+            continue
+        if c == '"':
+            i += 1
+            while i < len(text) and text[i] != '"':
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return -1
+
+
+def named_blocks(pattern, needle):
+    for match in re.finditer(pattern, source, re.M):
+        end = block_end(source, source.index("{", match.start()))
+        block = source[match.start():end]
+        if needle in block:
+            yield block, match.start(), end
+
+
 components = []
 for name in ("FieldSurface", "Choice", "StepIndicator", "Counter"):
-    match = re.search(rf"^    component {name}: [^\n]+\{{\n.*?^    \}}", source, re.M | re.S)
+    match = re.search(rf"^    component {name}: [^\n]+\{{", source, re.M)
     assert match, name
-    components.append(match.group())
+    end = block_end(source, source.index("{", match.start()))
+    components.append(source[match.start():end])
 # Exercise the TextField background without its unrelated clipboard controller.
-field_background = re.search(r"^        background: FieldSurface \{[^\n]*\bfield\b[^\n]*\}$", source, re.M).group()
+field_background = next(named_blocks(r"(?m)^        background: FieldSurface \{", "field"))[0]
 fields = []
 for name in ("mode", "scope", "start", "step", "numberPadding", "letterCase", "conflicts"):
-    match = re.search(rf"^\s*(?:Choice|Counter) \{{ id: {name};[^\n]+", source, re.M)
-    assert match, name
-    label = source.rfind("Label {", 0, match.start())
-    if not (label >= 0):
+    match = next(named_blocks(r"(?m)^\s*(?:Choice|Counter) \{", f"id: {name}"))
+    block, choice_start, choice_end = match
+    label_start = source.rfind("Label {", 0, choice_start)
+    if not (label_start >= 0):
         raise ValueError(f"Missing visible label for {name}")
-    # Reuse actual visible label and input declaration, preserving binding IDs.
-    fields.append(source[label:match.end()])
+    label_end = block_end(source, source.index("{", label_start))
+    fields.append(source[label_start:label_end] + "\n" + block)
 # Preserve original translation context for embedded qsTr calls.
 adapt = lambda text: text.replace('qsTr(', 'qsTranslate("BatchRenameDialog", ')
 fixture = r'''pragma ComponentBehavior: Bound

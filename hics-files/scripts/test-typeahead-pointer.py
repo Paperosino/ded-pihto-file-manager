@@ -34,10 +34,16 @@ def block(source, indent, start):
 
 
 methods = "\n".join(block(view, 4, name) for name in ("function clearTypeAhead(", "function searchPrefix("))
-expiry = re.search(r'^    Timer \{ id: prefixTimer;.*$', view, re.M).group()
+def named_block(source, indent, start, needle):
+    pad = " " * indent
+    pattern = re.compile(rf"^{pad}{re.escape(start)}[^\n]*\{{\n.*?^{pad}\}}", re.M | re.S)
+    return next(match.group() for match in pattern.finditer(source) if needle in match.group())
+
+
+expiry = named_block(view, 4, "Timer", "id: prefixTimer")
 focus = block(view, 4, "onActiveFocusChanged:")
 key = block(view, 8, 'if (event.key === root.windowKey("typeAheadNextKey"))')
-input_change = block(view[view.index("id: typeInput"):], 8, "onTextEdited:")
+input_change = block(view[view.index("id: typeInput"):], 12, "onTextEdited:")
 status = re.search(r"^        RowLayout \{\n            id: statusBar\n.*?^        \}", manager, re.M | re.S)
 if not (status):
     raise ValueError('Missing QML contract: status')
