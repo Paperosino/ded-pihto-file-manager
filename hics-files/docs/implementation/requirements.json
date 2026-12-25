@@ -24763,7 +24763,7 @@
         "docs/implementation/audits/criteria/REQ-SEL-988.json",
         "docs/implementation/acceptance/REQ-SEL-988.json"
       ],
-      "remaining": "Реализация и тест rename_of_pinned_source_continues_operation добавлены; acceptance не завершён из-за превышения 60-секундного бюджета workspace при нагрузке. Требуется повторный прогон."
+      "remaining": "Реализация source_unchanged и тест rename_of_pinned_source_continues_operation готовы; acceptance дважды не прошёл из-за превышения 60-секундного бюджета workspace при нагрузке. Требуется повторный прогон после снижения нагрузки."
     },
     {
       "id": "REQ-SEL-989",
