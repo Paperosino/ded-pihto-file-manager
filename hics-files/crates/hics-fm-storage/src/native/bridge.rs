@@ -358,21 +358,22 @@ mod lease_tests {
         let lock = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&marker)?;
         flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
         reap(root.path())?;
-        assert!(path.is_dir() && marker.is_file());
+        assert!(path.is_dir() && marker.is_file(), "locked lease lost");
         drop(lock);
         let data = path.join("data");
         fs::write(&data, b"preserve")?;
         reap(root.path())?;
         assert_eq!(fs::read(&data)?, b"preserve");
-        assert!(marker.is_file());
+        assert!(marker.is_file(), "nonempty mount lost marker");
         fs::remove_file(data)?;
         fs::write(&marker, b"not a marker")?;
         reap(root.path())?;
-        assert!(path.is_dir());
+        assert!(path.is_dir(), "foreign marker allowed cleanup");
         assert_eq!(fs::read(&marker)?, b"not a marker");
         fs::write(&marker, b"")?;
         reap(root.path())?;
-        assert!(!path.try_exists()? && !marker.try_exists()?);
+        hics_fm_test_fs::assert_absent!(path);
+        hics_fm_test_fs::assert_absent!(marker);
         Ok(())
     }
 }

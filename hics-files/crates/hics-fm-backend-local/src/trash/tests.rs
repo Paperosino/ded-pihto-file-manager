@@ -83,10 +83,13 @@ fn claim_removal_requires_the_original_open_identity() -> Result<(), Box<dyn std
     let saved = dir.path().join("saved");
     fs::rename(&path, &saved)?;
     fs::write(&path, b"foreign")?;
-    assert!(matches!(remove_claim(&parent, &path, identity), Err(VfsError::SourceChanged { .. })));
+    assert!(
+        matches!(remove_claim(&parent, &path, identity), Err(VfsError::SourceChanged { .. })),
+        "claim substitution must report SourceChanged"
+    );
     assert_eq!(fs::read(&path)?, b"foreign");
     fs::rename(&saved, &path)?;
     remove_claim(&parent, &path, identity)?;
-    assert!(!path.try_exists()?);
+    hics_fm_test_fs::assert_absent!(path);
     Ok(())
 }

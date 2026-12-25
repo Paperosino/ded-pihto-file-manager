@@ -126,12 +126,21 @@ mod tests {
         flock(&file, FlockOperation::NonBlockingLockExclusive)?;
         let data = path.join("data");
         fs::write(&data, b"untouched")?;
-        assert!(hics_fm_vfs::mounts::lease::release(&path, &marker, &file).is_err());
+        assert!(
+            hics_fm_vfs::mounts::lease::release(&path, &marker, &file).is_err(),
+            "nonempty mount must refuse release"
+        );
         assert_eq!(fs::read(&data)?, b"untouched");
-        assert!(marker.is_file());
+        assert!(marker.is_file(), "failed release lost marker");
         fs::remove_file(data)?;
         hics_fm_vfs::mounts::lease::release(&path, &marker, &file)?;
-        assert!(!path.try_exists()? && !marker.try_exists()?);
+        for entry in [&path, &marker] {
+            assert_eq!(
+                fs::symlink_metadata(entry).err().map(|e| e.kind()),
+                Some(std::io::ErrorKind::NotFound),
+                "expected removal of {entry:?}"
+            );
+        }
         Ok(())
     }
 

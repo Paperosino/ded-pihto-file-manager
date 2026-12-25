@@ -237,11 +237,11 @@ fn failed_cache_publication_cleans_only_its_own_temporary() -> TestResult {
     fs::create_dir(&target)?;
     let sentinel = target.join("sentinel");
     fs::write(&sentinel, b"keep")?;
-    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err());
-    assert!(!temporary.try_exists()?);
+    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err(), "cache replaced a directory");
+    hics_fm_test_fs::assert_absent!(temporary);
     std::os::unix::fs::symlink(&sentinel, &temporary)?;
-    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err());
-    assert!(temporary.is_symlink());
+    assert!(trash_sizes::write(&location, &BTreeMap::new()).is_err(), "cache accepted a symlink");
+    assert!(temporary.is_symlink(), "cache removed foreign link");
     assert_eq!(fs::read(sentinel)?, b"keep");
     Ok(())
 }
