@@ -279,7 +279,7 @@ impl qobject::FileActivation {
                 (Some(file), Some(path)) => self.launch_file(file, path),
                 (Some(_), None) => self.set_preparation_error(crate::model::message(
                     "action_open",
-                    &[&"Missing executable path"],
+                    &["Missing executable path"],
                 )),
                 _ => {},
             }
@@ -453,7 +453,7 @@ impl qobject::FileActivation {
                                     let Some(path) = launch_path else {
                                         model.set_preparation_error(crate::model::message(
                                             "action_open",
-                                            &[&"Missing executable path"],
+                                            &["Missing executable path"],
                                         ));
                                         return;
                                     };
