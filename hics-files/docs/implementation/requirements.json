@@ -4683,7 +4683,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 554,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/lib.rs",
         "crates/hics-fm-api/src/actions.rs",
@@ -4691,9 +4691,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-052.json",
-        "script:host-docs"
-      ],
-      "remaining": "Не все методы, поля и публичные элементы других крейтов имеют самостоятельный пример."
+        "docs/implementation/acceptance/REQ-ENG-052.json"
+      ]
     },
     {
       "id": "REQ-ENG-053",

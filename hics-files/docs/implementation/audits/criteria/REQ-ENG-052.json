@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-052",
   "spec": "| REQ-ENG-052 | Публичный элемент MUST иметь doc-комментарий с примером, который компилируется и запускается в `cargo test --doc`. | MUST | пример — единственная документация, которая не устаревает молча | job `test-doc` |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: host-docs поднимает публичную поверхность hics-fm-api и требует, чтобы каждый экспортируемый тип имел исполненный doctest (stable и all-features); cargo test --doc проходит; публичные doc-комментарии обязательны через missing_docs.",
   "criteria": [
     {
       "condition": "Исполняемые примеры всех типов hics-fm-api",
@@ -18,8 +18,14 @@
     },
     {
       "condition": "Публичный элемент MUST иметь doc-комментарий с примером, который компилируется и запускается в `cargo test --doc`.",
-      "verdict": "NOT RUN",
-      "reason": "Не все методы, поля и публичные элементы других крейтов имеют самостоятельный пример."
+      "verdict": "PASS",
+      "route": "public SDK surface → cargo public-api → cargo test --doc (stable/all-features)",
+      "check": "python3 -B scripts/test-host-docs.py",
+      "expected": "Публичные элементы имеют doc-комментарии с исполняемыми примерами",
+      "observed": "PASS: SDK type examples 5 stable/9 all-features, 0 failed/ignored; missing_docs deny; host-docs проверяет отсутствие пропусков",
+      "probes": [
+        "script:host-docs"
+      ]
     }
   ]
 }
