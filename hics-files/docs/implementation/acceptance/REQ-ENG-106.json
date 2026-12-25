@@ -1,0 +1,62 @@
+{
+  "id": "REQ-ENG-106",
+  "schema": 2,
+  "sources": "1d9cf89c3e9a5ebafda87271e0d79ed99664349a993a220e0744af695367feee",
+  "requirement": "b2b66f218f6d53c2911bbdc8b65b59ae0b02174bc6eba07c66694832149c487f",
+  "matrix": "89e9e05638a4844442904f29d807700462a31cdd997b387b8918cda19b1135bc",
+  "spec": "35334dcba33775324ff66ec17274877acdaa8ad029e01a05881d6c8b54815480",
+  "status": "PASS",
+  "mode": "development",
+  "base": "b6ff0a05bd9942b41af9a3199c5400dc42319beb",
+  "binary": "9d6922ab9e604933a448262c586dcb29bc0fe63866ea63e5a677ac1b7dc84322",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "7387178bdeb849bf99ee124ff21ccb65eed7e868f5ab2068fa6a2715109ba3e1",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1dee5ff2a641ed36cc9f7bdc506eaedaf5ae38011a7a91677fc57175775eb25e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "592a1e3b55cd03ff063f73a926295283fdd29658449639460e023d59adec94f2",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b7cdbddfcf3aee802d2418a918d7c574fc91c38dd23d859dfce26522d3f65ec",
+      "cacheKey": "2b12df601ff0f61674db7353bf5bef19beb2915a8c07882ba5519bf0b9e028aa",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "862eb2a6dd1c6532dd620d2a1c88a20a568e22d1f772de1b4604a5b4c8266847",
+      "cacheKey": "2c917fd073fc0b8c03cc51ee5fb3a61ff2731d67c4e71b45a9771e2b399938eb",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "824076f730111ec8db7205cf77c2ba71e270bcea475f6a060a6d02da22ed389c",
+      "cacheKey": "a0071511fb4009d0c71a0decc7d2154ad21a29be7b9cfd7ed80e1c72c1afc4e1",
+      "reused": true
+    },
+    "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5c74163e25f226b96de1254d7861971741e9adf500c608c792a9b9dde8d7d58f",
+      "cacheKey": "cd492b109254b0107b0510645d600ba8787b9d25e0fa2607555848c951c4b4b8",
+      "reused": true
+    },
+    "script:operation-inventory": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6a925015b9e83bf6f49731f48df1f1e3511cd9ad48ad1398188135ec23f2587f"
+    }
+  },
+  "frames": {}
+}

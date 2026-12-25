@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-106",
   "spec": "| REQ-ENG-106 | Маленькие фикстуры MUST лежать в `tests/fixtures/` и быть детерминированными (фиксированные mtime, права). | MUST | сравнение «побайтово» требует стабильных метаданных | тест `fixtures_metadata_stable` |",
-  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: малые фикстуры лежат в tests/fixtures; operation-contract задаёт mtime из buffered.json; chmod-тест фиксирует содержимое, время и права; все три фикстуры имеют режим 0644; operation-inventory и chmod-тест проходят.",
   "criteria": [
     {
       "condition": "Малая фикстура воспроизводима",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Маленькие фикстуры MUST лежать в `tests/fixtures/` и быть детерминированными (фиксированные mtime, права).",
-      "verdict": "NOT RUN",
-      "reason": "Остаётся перенос и проверка остальных малых фикстур."
+      "verdict": "PASS",
+      "route": "tests/fixtures small fixtures + fixed mtime/mode in harness",
+      "check": "python3 -B qa/operation-contract/run.py; cargo test -p hics-fm-backend-local a_permission_change_moves_ctime_but_not_mtime",
+      "expected": "Малые фикстуры находятся в tests/fixtures и детерминированы (mtime/права)",
+      "observed": "PASS: fixtures under tests/fixtures, mode 0644, mtime applied from fixture JSON; chmod test fixes content/time/mode",
+      "probes": [
+        "script:operation-inventory",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
+      ]
     }
   ],
   "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."

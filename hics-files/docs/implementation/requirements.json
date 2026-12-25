@@ -5627,7 +5627,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 884,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "tests/fixtures/operations/buffered.json",
@@ -5638,10 +5638,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-106.json",
-        "script:operation-inventory",
-        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
-      ],
-      "remaining": "Остаётся перенос и проверка остальных малых фикстур."
+        "docs/implementation/acceptance/REQ-ENG-106.json"
+      ]
     },
     {
       "id": "REQ-ENG-107",
