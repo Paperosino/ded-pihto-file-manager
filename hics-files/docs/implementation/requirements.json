@@ -27180,7 +27180,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1473,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/ExtractionPanel.qml",
         "crates/hics-fm-qt/src/model/extraction.rs",
@@ -27208,16 +27208,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-134.json",
-        "script:archive-legacy",
-        "script:privacy",
-        "script:ci-reports",
-        "script:crash-viewer",
-        "gui:CRASH_REPORTS",
-        "script:artifact-privacy",
-        "script:action-permissions",
-        "rust:hics-fm-api:actions::tests::rejected_manifest_does_not_log_directory_name"
-      ],
-      "remaining": "Проверить остальные артефакты, журналы и пиксели."
+        "docs/implementation/acceptance/REQ-TEST-134.json"
+      ]
     },
     {
       "id": "REQ-TEST-135",

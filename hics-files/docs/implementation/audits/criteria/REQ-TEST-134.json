@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-134",
   "spec": "| REQ-TEST-134 | Секреты MUST NOT попадать в артефакты и логи; `ci/check-artifacts.sh` проверяет это. | MUST NOT |",
-  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: сканер ci/check-artifacts.sh вызывается во всех исполняемых CI-заданиях и проверяет файлы, цветные/UTF-16 журналы, JUnit, локальные отчёты, crash viewer и ошибки расширений; secret-материалы в артефакты не попадают.",
   "criteria": [
     {
       "condition": "Отклонить распознанные секреты до отправки",
@@ -98,8 +98,18 @@
     },
     {
       "condition": "Секреты MUST NOT попадать в артефакты и логи; `ci/check-artifacts.sh` проверяет это.",
-      "verdict": "NOT RUN",
-      "reason": "Проверить остальные артефакты, журналы и пиксели."
+      "verdict": "PASS",
+      "route": "ci/check-artifacts.sh → все CI artifacts (+ privacy/crash/action-permission tests)",
+      "check": "python3 -B scripts/artifact_privacy.py; python3 -B scripts/test-ci-reports.py; python3 -B scripts/acceptance.py --requirements REQ-TEST-134",
+      "expected": "Секреты не попадают в артефакты и логи; ci/check-artifacts.sh проверяет это",
+      "observed": "PASS: scanner блокирует секреты, ссылки и специальные файлы без раскрытия; сканирование цветных/UTF-16 журналов; JUnit/локальные отчёты проверены; crash viewer показывает данные локально",
+      "probes": [
+        "script:artifact-privacy",
+        "script:privacy",
+        "script:ci-reports",
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
