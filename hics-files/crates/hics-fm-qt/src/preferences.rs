@@ -609,18 +609,37 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
 
 /// Read once per job on a blocking worker. An unreadable policy must
 /// never silently opt the user back into sharing extents.
+static EXEC_REMEMBERED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub(crate) fn remember_exec_double_click(value: &str) {
+    let encoded = match value {
+        "open" => 1,
+        "launch" => 2,
+        _ => 0,
+    };
+    EXEC_REMEMBERED.store(encoded, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// `view.exec_double_click` controls how an executable double-click is handled.
 pub(crate) fn exec_double_click() -> &'static str {
-    let Some(path) = config_path() else { return "ask" };
-    let Some(bytes) = read(&path).ok().flatten() else { return "ask" };
-    let Ok(doc) = decode(&bytes) else { return "ask" };
-    match doc
-        .get("view")
-        .and_then(|view| view.get("exec_double_click"))
-        .and_then(toml_edit::Item::as_str)
-    {
-        Some("open") => "open",
-        Some("launch") => "launch",
+    let configured = config_path()
+        .and_then(|path| read(&path).ok().flatten())
+        .and_then(|bytes| decode(&bytes).ok())
+        .and_then(|doc| {
+            doc.get("view")
+                .and_then(|view| view.get("exec_double_click"))
+                .and_then(toml_edit::Item::as_str)
+                .map(str::to_owned)
+        });
+    match configured.as_deref() {
+        Some("open") => return "open",
+        Some("launch") => return "launch",
+        Some("ask") => {},
+        _ => {},
+    }
+    match EXEC_REMEMBERED.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => "open",
+        2 => "launch",
         _ => "ask",
     }
 }

@@ -220,6 +220,9 @@ impl qobject::FileActivation {
             self.start_portal(file.file.as_raw_fd(), true, file.writable, false);
             return;
         }
+        if remember {
+            crate::preferences::remember_exec_double_click("open");
+        }
         let Some(runtime) = crate::runtime_handle() else {
             self.set_preparation_error(crate::model::message("job_runtime", &[]));
             return;
@@ -250,6 +253,7 @@ impl qobject::FileActivation {
         });
     }
     pub fn confirm_choice(mut self: Pin<&mut Self>) {
+        crate::preferences::remember_exec_double_click("launch");
         let pending = self.as_mut().rust_mut().pending.take();
         self.as_mut().set_needs_choice(false);
         if let Some(file) = pending {
@@ -273,7 +277,9 @@ impl qobject::FileActivation {
         preferred: bool,
         external: bool,
     ) {
-        let ask = ask || crate::preferences::exec_double_click() == "ask";
+        let mode = crate::preferences::exec_double_click();
+        let ask = ask || mode == "ask";
+        let preferred = preferred || mode == "open";
         self.as_mut().cancel();
         self.as_mut().clear_portal_error();
         self.as_mut().set_preparation_error(QString::default());

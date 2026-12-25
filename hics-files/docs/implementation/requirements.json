@@ -24563,9 +24563,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-986.json",
-        "script:interaction-map"
+        "docs/implementation/acceptance/REQ-SEL-986.json"
       ],
-      "remaining": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах."
+      "remaining": "acceptance: script:interaction-map 2 раза завершился timeout 124 после PASS; нужно разобрать зависание стенда; функционально owner/mode реализованы."
     },
     {
       "id": "REQ-SEL-987",
