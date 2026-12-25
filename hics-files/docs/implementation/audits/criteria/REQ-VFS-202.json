@@ -2,7 +2,7 @@
   "version": 1,
   "id": "REQ-VFS-202",
   "spec": "| REQ-VFS-202 | `capabilities()` перечисляет поддерживаемые операции и ограничения (rename, xattr, sparse, atomic-replace) | MUST | B2 | тест на 4 бэкендах |",
-  "build": "aafe1a2fdc95ea73837ca7b31c6a3d88232b5867",
+  "build": "97ba060ba076f33db5754a786cec955c7b7efea3",
   "review": "Самопроверка §32 вне DSH. Тесты контрактов, GUI и отдельная частная шина GVfs. Ограничения интеграции см. в журнале.",
   "criteria_change": "Вместо устаревшего описания двух реализаций проверяем исходное условие на четырёх адаптерах. Отдельно фиксируем блокировку CI без изменения порогов.",
   "criteria": [
@@ -49,7 +49,9 @@
     {
       "condition": "Единая приёмка и полный сценарий GVfs",
       "verdict": "BLOCKED",
-      "reason": "Общая приёмка заблокирована. В CI недоступна подчинённая UID-карта для foreign_owner_acl_change_is_permission_denied. В scripts/test-gvfs.sh отдельно требуется устранить зависимость CLI от GIO и повторить полный запуск."
+      "reason": "Единая приёмка заблокирована. Нужен стенд с subordinate UID map для foreign_owner_acl_change_is_permission_denied и повторный замер workspace в пределах 60 с.",
+      "observed": "Полный scripts/test-gvfs.sh PASS. Изолированная команда и общий CLI на отдельных шинах отказали в rename/copy/replace без мутации, восстановили монитор и дважды перечислили 452 объекта с единственным явным QueryInfo на шину.",
+      "check": "bash scripts/test-gvfs.sh + scripts/check-test-suite.py --ci"
     }
   ]
 }
