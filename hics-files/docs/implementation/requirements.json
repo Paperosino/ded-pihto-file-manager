@@ -17192,13 +17192,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-135.json",
-        "gui:COPY",
-        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
-        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
-        "gui:CONFLICT_DECISIONS",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+        "docs/implementation/acceptance/REQ-OPS-135.json"
       ],
-      "remaining": "Для копирования недостаёт общей политики замены и слияния с восстановлением."
+      "remaining": "acceptance падает: gui CONFLICT_DECISIONS «missing individual decision and reset»; нужно разобрать сценарий/регрессию."
     },
     {
       "id": "REQ-OPS-136",
