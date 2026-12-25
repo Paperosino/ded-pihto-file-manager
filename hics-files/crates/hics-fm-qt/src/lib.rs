@@ -131,10 +131,19 @@ pub fn load_ui(engine: std::pin::Pin<&mut cxx_qt_lib::QQmlApplicationEngine>) {
     model::load(engine);
 }
 
-/// Drain owned namespace jobs after the Qt event loop has stopped.
+/// Drain owned namespace and background jobs after the Qt event loop has stopped.
 /// The caller supplies a finite shutdown budget; incomplete jobs remain journaled.
 pub async fn drain_operations(timeout: std::time::Duration) -> bool {
-    let start = std::time::Instant::now();
-    let drained = operations::drain(timeout).await;
-    drained && index_search::drained(timeout.saturating_sub(start.elapsed())).await
+    // No new preview/thumbnail ticket may be admitted during Draining. Active
+    // owners were destroyed with the QML engine and cancel through their tokens.
+    crate::preview::set_thumbnail_paused(true);
+    let (operations, index, previews, services) = tokio::join!(
+        operations::drain(timeout),
+        index_search::drained(timeout),
+        preview::drained(timeout),
+        async {
+            tokio::time::timeout(timeout, hics_fm_vfs::spawner::drain_services()).await.is_ok()
+        }
+    );
+    operations && index && previews && services
 }

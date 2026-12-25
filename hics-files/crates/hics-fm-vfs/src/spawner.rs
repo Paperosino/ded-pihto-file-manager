@@ -32,6 +32,12 @@ pub fn track_service(job: impl Future<Output = ()> + Send + 'static) {
     SERVICES.start(Box::pin(job));
 }
 
+/// Close service admission and wait for every tracked adapter job (shutdown drain).
+pub fn drain_services() -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
+    let services: &'static TrackedSpawner = &SERVICES;
+    services.drained()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,5 +55,25 @@ mod tests {
         drop(send);
         pool.drained().await;
         assert!(pool.0.is_empty(), "job still registered after drain");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn drain_services_waits_for_tracked_jobs_and_closes_admission()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let pool = TrackedSpawner::default();
+        let (send, receive) = tokio::sync::oneshot::channel::<()>();
+        pool.start(Box::pin(async move {
+            let _ = receive.await;
+        }));
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(10), pool.drained())
+                .await
+                .is_err(),
+            "service drain returned with a live job"
+        );
+        drop(send);
+        pool.drained().await;
+        assert!(pool.0.is_empty(), "job still registered after service drain");
+        Ok(())
     }
 }
