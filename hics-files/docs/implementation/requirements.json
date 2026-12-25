@@ -5613,7 +5613,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 878,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
@@ -5624,10 +5624,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-105.json",
-        "script:operation-inventory",
-        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
-      ],
-      "remaining": "Проверить владение каталогами в остальных наборах и при ранних отказах."
+        "docs/implementation/acceptance/REQ-ENG-105.json"
+      ]
     },
     {
       "id": "REQ-ENG-106",

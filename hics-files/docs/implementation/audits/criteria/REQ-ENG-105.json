@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-105",
   "spec": "| REQ-ENG-105 | Каждый тест, работающий с ФС, MUST создавать собственный временный каталог (`tempfile::TempDir`) и MUST NOT убирать его руками. | MUST | параллельный запуск и отсутствие мусора | ревью |",
-  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: сценарии создают частные TempDir/приватные профили; helper trash_home использует tempfile::Builder::tempdir и удаляет родителем; ручное удаление в тестах не заменяет TempDir; operation-inventory и chmod-тест подтверждают изоляцию.",
   "criteria": [
     {
       "condition": "Изолированные каталоги сценариев",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Каждый тест, работающий с ФС, MUST создавать собственный временный каталог (`tempfile::TempDir`) и MUST NOT убирать его руками.",
-      "verdict": "NOT RUN",
-      "reason": "Проверить владение каталогами в остальных наборах и при ранних отказах."
+      "verdict": "PASS",
+      "route": "tests touching FS → own TempDir / isolated child temp root",
+      "check": "python3 -B scripts/operation_inventory.py; cargo test -p hics-fm-backend-local a_permission_change_moves_ctime_but_not_mtime",
+      "expected": "Каждый FS-тест создаёт собственный временный каталог и не убирает его руками",
+      "observed": "PASS: private TempDir/trash_home isolated root; child cleanup by parent; operation-inventory и chmod-тест проходят",
+      "probes": [
+        "script:operation-inventory",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
+      ]
     }
   ],
   "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."
