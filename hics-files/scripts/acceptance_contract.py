@@ -15,7 +15,7 @@ STATIC = ("fields", "hierarchy", "contrast", "motion", "translations")
 SCENES = ("capture", "audit", "product", "frames")
 ACL = ("pointer", "revisions")
 ANIMATION = ("normal", "reduced")
-PROBE = re.compile(r"gui:[A-Z][A-Z_]*|rust:hics-fm-[a-z0-9-]+:[a-zA-Z0-9_:]+|copy-order|mime-lazy|contrast|motion|script:[a-z0-9-]+")
+PROBE = re.compile(r"gui:[A-Z][A-Z_]*|rust:hics-fm-[a-z0-9-]+:[a-zA-Z0-9_]+(?:::[a-zA-Z0-9_]+)*|copy-order|mime-lazy|contrast|motion|script:[a-z0-9-]+")
 
 
 def digest(value):

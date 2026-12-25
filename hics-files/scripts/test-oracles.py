@@ -12,6 +12,17 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_exact_rust_probe_requires_complete_path_segments(self):
+        def probes(path):
+            return rules.probes("REQ-OPS-133", {"criteria": [
+                {"verdict": "PASS", "probes": ["rust:hics-fm-qt:" + path]}
+            ]})
+        for path in ("check_delivery", "copy_job::cadence::tests::check_delivery"):
+            self.assertEqual(probes(path), {"rust:hics-fm-qt:" + path})
+        for path in ("tests:check_delivery", "a:::b", "::leading", "tests::", "a::::b"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "invalid probes"):
+                probes(path)
+
     def test_inventory_rejects_missing_case_and_unreported_overrun(self):
         names = """copy_5k_small copy_large_sparse copy_hardlinks copy_xattr_acl copy_symlink
             copy_into_self copy_enospc move_cross_fs move_rename_atomic kill_mid_copy
