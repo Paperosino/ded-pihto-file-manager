@@ -40,6 +40,8 @@ mod qobject {
         #[qproperty(QString, display_name, cxx_name = "displayName")]
         #[qproperty(QString, owner_id, cxx_name = "ownerId")]
         #[qproperty(bool, foreign_owner, cxx_name = "foreignOwner")]
+        #[qproperty(bool, exec_choice, cxx_name = "execChoice")]
+        #[qproperty(bool, launch_only, cxx_name = "launchOnly")]
         type FileActivation = super::FileActivationRust;
         #[qinvokable]
         fn open(self: Pin<&mut FileActivation>, uri: &QString, name: &QString, ask: bool);
@@ -69,6 +71,9 @@ mod qobject {
         #[qinvokable]
         #[cxx_name = "confirmChoice"]
         fn confirm_choice(self: Pin<&mut FileActivation>);
+        #[qinvokable]
+        #[cxx_name = "openDocument"]
+        fn open_document(self: Pin<&mut FileActivation>);
     }
     // SAFETY: all inherited Qt operations and signals are used only on the object's Qt thread.
     unsafe extern "RustQt" {
@@ -105,7 +110,7 @@ use hics_fm_backend_local::{LocalBackend, PreparedFile, PreparedOpen};
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::OpContext;
 use std::{
-    os::fd::AsRawFd,
+    os::{fd::AsRawFd, unix::ffi::OsStrExt},
     pin::Pin,
     time::{Duration, Instant},
 };
@@ -123,9 +128,12 @@ pub struct FileActivationRust {
     display_name: QString,
     owner_id: QString,
     foreign_owner: bool,
+    exec_choice: bool,
+    launch_only: bool,
     generation: u64,
     cancellation: CancellationToken,
     pending: Option<PreparedFile>,
+    pending_path: Option<std::path::PathBuf>,
     recent: Option<(Uri, Option<std::fs::File>)>,
 }
 impl Drop for FileActivationRust {
@@ -193,6 +201,9 @@ impl qobject::FileActivation {
         self.as_mut().set_association_failed(false);
         self.as_mut().set_preparing(false);
         self.as_mut().set_needs_choice(false);
+        self.as_mut().set_exec_choice(false);
+        self.as_mut().set_launch_only(false);
+        self.as_mut().rust_mut().pending_path = None;
     }
     pub fn fallback_application(mut self: Pin<&mut Self>) {
         let Some(choices) = self.rust().choices.as_ref() else { return };
@@ -222,9 +233,6 @@ impl qobject::FileActivation {
         if index == -1 {
             self.start_portal(file.file.as_raw_fd(), true, file.writable, false);
             return;
-        }
-        if remember {
-            crate::preferences::remember_exec_double_click("open");
         }
         let Some(runtime) = crate::runtime_handle() else {
             self.set_preparation_error(crate::model::message("job_runtime", &[]));
@@ -256,12 +264,68 @@ impl qobject::FileActivation {
         });
     }
     pub fn confirm_choice(mut self: Pin<&mut Self>) {
-        crate::preferences::remember_exec_double_click("launch");
+        let exec = self.rust().exec_choice;
+        let launch_only = self.rust().launch_only;
         let pending = self.as_mut().rust_mut().pending.take();
+        let path = self.as_mut().rust_mut().pending_path.take();
         self.as_mut().set_needs_choice(false);
+        self.as_mut().set_exec_choice(false);
+        self.as_mut().set_launch_only(false);
+        if exec || launch_only {
+            if exec {
+                crate::preferences::remember_exec_double_click("launch");
+            }
+            match (pending, path) {
+                (Some(file), Some(path)) => self.launch_file(file, path),
+                (Some(_), None) => self.set_preparation_error(crate::model::message(
+                    "action_open",
+                    &[&"Missing executable path"],
+                )),
+                _ => {},
+            }
+            return;
+        }
         if let Some(file) = pending {
             self.start_portal(file.file.as_raw_fd(), true, file.writable, false);
         }
+    }
+    pub fn open_document(mut self: Pin<&mut Self>) {
+        if !self.rust().exec_choice {
+            return;
+        }
+        crate::preferences::remember_exec_double_click("open");
+        let pending = self.as_mut().rust_mut().pending.take();
+        self.as_mut().rust_mut().pending_path = None;
+        self.as_mut().set_needs_choice(false);
+        self.as_mut().set_exec_choice(false);
+        if let Some(file) = pending {
+            self.start_portal(file.file.as_raw_fd(), false, file.writable, false);
+        }
+    }
+    fn launch_file(mut self: Pin<&mut Self>, file: PreparedFile, path: std::path::PathBuf) {
+        let Some(runtime) = crate::runtime_handle() else {
+            self.set_preparation_error(crate::model::message("job_runtime", &[]));
+            return;
+        };
+        self.as_mut().set_preparing(true);
+        let token = self.rust().cancellation.clone();
+        let qt = self.qt_thread();
+        runtime.spawn_blocking(move || {
+            let result = desktop::launch_executable(&file, &path);
+            let _queued = qt.queue(move |mut model| {
+                crate::require_gui_thread();
+                if token.is_cancelled() {
+                    return;
+                }
+                model.as_mut().set_preparing(false);
+                if let Err(error) = result {
+                    model.set_preparation_error(crate::model::message(
+                        "action_open",
+                        &[&error.to_string()],
+                    ));
+                }
+            });
+        });
     }
     pub fn open(self: Pin<&mut Self>, uri: &QString, name: &QString, ask: bool) {
         self.prepare(uri, name, ask, false, false, false);
@@ -282,7 +346,7 @@ impl qobject::FileActivation {
         ask: bool,
         preferred: bool,
         external: bool,
-        _double_click: bool,
+        double_click: bool,
     ) {
         self.as_mut().cancel();
         self.as_mut().clear_portal_error();
@@ -332,7 +396,6 @@ impl qobject::FileActivation {
             let choices = if !external
                 && matches!(&result,Ok(PreparedOpen::File(f)) if !f.chooser_recommended)
             {
-                use std::os::unix::ffi::OsStrExt;
                 let path = uri
                     .try_local_bytes()
                     .map(|b| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b)));
@@ -346,6 +409,16 @@ impl qobject::FileActivation {
             if cancellation.is_cancelled() {
                 return;
             }
+            let exec_mode = if double_click {
+                tokio::task::spawn_blocking(crate::preferences::exec_double_click)
+                    .await
+                    .unwrap_or("ask")
+            } else {
+                ""
+            };
+            let launch_path = uri
+                .try_local_bytes()
+                .map(|b| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b)));
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
@@ -363,6 +436,50 @@ impl qobject::FileActivation {
                     Ok(PreparedOpen::File(file)) => {
                         model.as_mut().set_owner_id(QString::from(&file.owner.to_string()));
                         model.as_mut().set_foreign_owner(file.foreign_owner);
+                        if double_click && file.executable {
+                            match exec_mode {
+                                "open" => {
+                                    model.as_mut().set_exec_choice(false);
+                                    model.as_mut().set_launch_only(false);
+                                    model.start_portal(
+                                        file.file.as_raw_fd(),
+                                        false,
+                                        file.writable,
+                                        false,
+                                    );
+                                    return;
+                                },
+                                "launch" if !file.foreign_owner => {
+                                    let Some(path) = launch_path else {
+                                        model.set_preparation_error(crate::model::message(
+                                            "action_open",
+                                            &[&"Missing executable path"],
+                                        ));
+                                        return;
+                                    };
+                                    model.as_mut().set_exec_choice(false);
+                                    model.as_mut().set_launch_only(false);
+                                    model.launch_file(file, path);
+                                    return;
+                                },
+                                "launch" => {
+                                    model.as_mut().rust_mut().pending = Some(file);
+                                    model.as_mut().rust_mut().pending_path = launch_path;
+                                    model.as_mut().set_exec_choice(false);
+                                    model.as_mut().set_launch_only(true);
+                                    model.set_needs_choice(true);
+                                    return;
+                                },
+                                _ => {
+                                    model.as_mut().rust_mut().pending = Some(file);
+                                    model.as_mut().rust_mut().pending_path = launch_path;
+                                    model.as_mut().set_exec_choice(true);
+                                    model.as_mut().set_launch_only(false);
+                                    model.set_needs_choice(true);
+                                    return;
+                                },
+                            }
+                        }
                         // A chooser URI may be a temporary grant. Never persist it
                         // or write our local open-count xattr through that grant.
                         if !external {

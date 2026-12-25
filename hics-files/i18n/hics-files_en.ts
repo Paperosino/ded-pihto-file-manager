@@ -3621,11 +3621,26 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>RiskDialog</name>
         <message>
             <source>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</source>
+            <extracomment>%1 is a displayed file or folder name, %2 is the owner UID.</extracomment>
             <translation>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</translation>
         </message>
         <message>
             <source>Choose an application</source>
             <translation>Choose an application</translation>
+        </message>
+        <message>
+            <source>Executable file</source>
+            <translation>Executable file</translation>
+        </message>
+        <message>
+            <source>The file "%1" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.</source>
+            <extracomment>%1 is a displayed file or folder name, %2 is the owner UID.</extracomment>
+            <translation>The file "%1" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.</translation>
+        </message>
+        <message>
+            <source>The file "%1" is executable. Launch it or open it as a document? The choice is remembered for this session.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>The file "%1" is executable. Launch it or open it as a document? The choice is remembered for this session.</translation>
         </message>
         <message>
             <source>The file "%1" may contain commands. Open it in an application you trust.</source>
@@ -3637,8 +3652,16 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Cancel</translation>
         </message>
         <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
             <source>Choose</source>
             <translation>Choose</translation>
+        </message>
+        <message>
+            <source>Launch</source>
+            <translation>Launch</translation>
         </message>
     </context>
     <context>

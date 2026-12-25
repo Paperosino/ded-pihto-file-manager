@@ -632,8 +632,21 @@ pub(crate) fn remember_exec_double_click(value: &str) {
     EXEC_REMEMBERED.store(encoded, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// A configured value wins; without one the session remembers the first answer.
+pub(crate) fn resolve_exec_double_click(configured: Option<&str>, remembered: u8) -> &'static str {
+    match configured {
+        Some("open") => "open",
+        Some("launch") => "launch",
+        Some("ask") => "ask",
+        _ => match remembered {
+            1 => "open",
+            2 => "launch",
+            _ => "ask",
+        },
+    }
+}
+
 /// `view.exec_double_click` controls how an executable double-click is handled.
-#[allow(dead_code)]
 pub(crate) fn exec_double_click() -> &'static str {
     let configured = config_path()
         .and_then(|path| read(&path).ok().flatten())
@@ -644,17 +657,11 @@ pub(crate) fn exec_double_click() -> &'static str {
                 .and_then(toml_edit::Item::as_str)
                 .map(str::to_owned)
         });
-    match configured.as_deref() {
-        Some("open") => return "open",
-        Some("launch") => return "launch",
-        Some("ask") => {},
-        _ => {},
-    }
-    match EXEC_REMEMBERED.load(std::sync::atomic::Ordering::Relaxed) {
-        1 => "open",
-        2 => "launch",
-        _ => "ask",
-    }
+    resolve_exec_double_click(configured.as_deref(), remembered_exec_mode())
+}
+
+fn remembered_exec_mode() -> u8 {
+    EXEC_REMEMBERED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 pub(crate) fn allow_reflink() -> bool {

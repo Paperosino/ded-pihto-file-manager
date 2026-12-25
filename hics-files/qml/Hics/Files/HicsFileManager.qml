@@ -1158,7 +1158,7 @@ ApplicationWindow {
             folder.openPickerArchive(uri, true);
             return;
         }
-        window.activateUri(folder, uri, folder.rowName(row), ask);
+        window.activateUri(folder, uri, folder.rowName(row), ask, false, doubleClick);
     }
     function toggleFullScreen() {
         if (visibility === Window.FullScreen) {
@@ -3515,6 +3515,9 @@ ApplicationWindow {
         id: riskDialog
         onChoose: activation.confirmChoice()
         onDismiss: activation.cancel()
+        onOpenDocument: activation.openDocument()
+        execChoice: activation.execChoice
+        launchOnly: activation.launchOnly
         fileName: activation.displayName
         foreignOwner: activation.foreignOwner
         ownerId: activation.ownerId

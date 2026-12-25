@@ -28,6 +28,7 @@ async fn pinned_document_survives_path_replacement() -> Result<(), Box<dyn std::
         return Err("not a document".into());
     };
     assert!(!prepared.chooser_recommended, "ordinary document incorrectly requested the chooser");
+    assert!(!prepared.executable, "ordinary document was treated as an executable launch target");
     fs::write(dir.path().join("new"), b"replacement")?;
     fs::rename(dir.path().join("new"), &path)?;
     let mut bytes = [0; 8];
@@ -53,6 +54,7 @@ async fn links_risk_indicators_and_special_files() -> Result<(), Box<dyn std::er
             return Err("not a file".into());
         };
         assert!(prepared.chooser_recommended, "{name}");
+        assert_eq!(prepared.executable, name == "executable", "executable launch flag for {name}");
     }
     let uri = |name: &str| Uri::from_absolute_bytes(dir.path().join(name).as_os_str().as_bytes());
     let PreparedOpen::Directory(directory) =
@@ -140,5 +142,38 @@ async fn external_grant_is_read_only_and_pinned() -> Result<(), Box<dyn std::err
             "external selection accepted a directory or link"
         );
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn root_owned_executable_requires_foreign_owner_confirmation()
+-> Result<(), Box<dyn std::error::Error>> {
+    if rustix::process::geteuid().as_raw() == 0 {
+        hics_fm_core::test_support::skipped(
+            "root_owned_executable_requires_foreign_owner_confirmation",
+            "running as root cannot produce a foreign UID",
+        );
+        return Ok(());
+    }
+    let source = std::path::Path::new("/usr/bin/true");
+    if !source.is_file() {
+        hics_fm_core::test_support::skipped(
+            "root_owned_executable_requires_foreign_owner_confirmation",
+            "no readable root-owned executable on this host",
+        );
+        return Ok(());
+    }
+    let dir = tempfile::tempdir()?;
+    symlink(source, dir.path().join("foreign.txt"))?;
+    let uri = Uri::from_absolute_bytes(dir.path().join("foreign.txt").as_os_str().as_bytes())?;
+    let PreparedOpen::File(prepared) = LocalBackend.prepare_open(&uri, context()).await? else {
+        return Err("not a file".into());
+    };
+    assert!(
+        prepared.foreign_owner,
+        "root-owned symlink target was reported as owned by the current user"
+    );
+    assert!(prepared.executable, "root-owned executable lacked launch eligibility");
+    assert!(prepared.chooser_recommended, "foreign executable did not require an explicit choice");
     Ok(())
 }

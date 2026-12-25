@@ -9,11 +9,16 @@ Dialog {
     property string fileName
     property bool foreignOwner: false
     property string ownerId
+    property bool execChoice: false
+    property bool launchOnly: false
     property Item returnFocusItem
     property bool acceptedChoice: false
     // REQ-A11Y-016: a conflict asks for a decision, so it is named as an alert.
-    readonly property string accessibleName: qsTr("Choose an application")
+    readonly property string accessibleName: dialog.executionChoice ? qsTr("Executable file") :
+                                                                     qsTr("Choose an application")
+    readonly property bool executionChoice: dialog.execChoice || dialog.launchOnly
     signal choose
+    signal openDocument
     signal dismiss
     onOpened: {
         acceptedChoice = false;
@@ -39,21 +44,35 @@ Dialog {
         border.width: 1
         border.color: Theme.outline
     }
+    function message() {
+        if (executionChoice && foreignOwner) {
+            //: %1 is a displayed file or folder name, %2 is the owner UID.
+            return qsTr("The file \"%1\" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.").arg(
+                        Format.displayName(fileName)).arg(ownerId);
+        }
+        if (executionChoice) {
+            //: %1 is a displayed file or folder name.
+            return qsTr("The file \"%1\" is executable. Launch it or open it as a document? The choice is remembered for this session.").arg(
+                        Format.displayName(fileName));
+        }
+        if (foreignOwner) {
+            //: %1 is a displayed file or folder name, %2 is the owner UID.
+            return qsTr("The file \"%1\" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.").arg(
+                        Format.displayName(fileName)).arg(ownerId);
+        }
+        //: %1 is a displayed file or folder name.
+        return qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(
+                    Format.displayName(fileName));
+    }
     header: Label {
-        text: qsTr("Choose an application")
+        text: dialog.executionChoice ? qsTr("Executable file") : qsTr("Choose an application")
         font.pixelSize: Theme.fontDialogTitle
         color: Theme.mOnSurface
         padding: Theme.dialogInset
         bottomPadding: Theme.padM
     }
     contentItem: Label {
-        //: %1 is a displayed file or folder name.
-        text: dialog.foreignOwner ? qsTr(
-                                        "The file \"%1\" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.").arg(
-                                        Format.displayName(dialog.fileName)).arg(dialog.ownerId) :
-                                    //: %1 is a displayed file or folder name.
-                                    qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(
-                                        Format.displayName(dialog.fileName))
+        text: dialog.message()
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Theme.mOnSurface
@@ -76,13 +95,23 @@ Dialog {
                 text: qsTr("Cancel")
             }
             ToolbarButton {
+                visible: dialog.execChoice
+                onClicked: {
+                    dialog.acceptedChoice = true;
+                    dialog.openDocument();
+                    dialog.close();
+                }
+                objectName: "riskOpenButton"
+                text: qsTr("Open")
+            }
+            ToolbarButton {
                 onClicked: {
                     dialog.acceptedChoice = true;
                     dialog.choose();
                     dialog.close();
                 }
                 objectName: "riskChooseButton"
-                text: qsTr("Choose")
+                text: dialog.executionChoice ? qsTr("Launch") : qsTr("Choose")
             }
         }
     }

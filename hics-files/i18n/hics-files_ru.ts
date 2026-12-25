@@ -3650,11 +3650,26 @@ Default ACLs apply only to newly created items. Existing items keep their permis
         <name>RiskDialog</name>
         <message>
             <source>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</source>
+            <extracomment>%1 is a displayed file or folder name, %2 is the owner UID.</extracomment>
             <translation>Файл «%1» принадлежит другому пользователю (UID %2). Откройте его в доверенном приложении только после подтверждения владельца.</translation>
         </message>
         <message>
             <source>Choose an application</source>
             <translation>Выберите приложение</translation>
+        </message>
+        <message>
+            <source>Executable file</source>
+            <translation>Исполняемый файл</translation>
+        </message>
+        <message>
+            <source>The file "%1" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.</source>
+            <extracomment>%1 is a displayed file or folder name, %2 is the owner UID.</extracomment>
+            <translation>Файл «%1» принадлежит другому пользователю (UID %2). Запуск выполнит код от вашего имени. Подтвердите запуск у владельца.</translation>
+        </message>
+        <message>
+            <source>The file "%1" is executable. Launch it or open it as a document? The choice is remembered for this session.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>Файл «%1» исполняемый. Запустить его или открыть как документ? Выбор запомнится до конца сеанса.</translation>
         </message>
         <message>
             <source>The file "%1" may contain commands. Open it in an application you trust.</source>
@@ -3666,8 +3681,16 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Отменить</translation>
         </message>
         <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
             <source>Choose</source>
             <translation>Выбрать</translation>
+        </message>
+        <message>
+            <source>Launch</source>
+            <translation>Запустить</translation>
         </message>
     </context>
     <context>

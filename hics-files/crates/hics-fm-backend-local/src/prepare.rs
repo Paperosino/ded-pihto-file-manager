@@ -23,6 +23,9 @@ pub struct PreparedFile {
     /// Known executable/launcher indicators: require an explicit application choice.
     /// This is not a complete MIME database or a trust verdict.
     pub chooser_recommended: bool,
+    /// Regular executable file without desktop-entry semantics. Double-click may
+    /// deliberately launch it according to `view.exec_double_click`.
+    pub executable: bool,
     /// Owner UID observed on the pinned descriptor.
     pub owner: u32,
     /// True when the file belongs to a different user than the caller.
@@ -84,19 +87,22 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
     let size = file.read_at(&mut prefix, 0).map_err(fail)?;
     let bytes = &prefix[..size];
     let desktop = |name: &[u8]| name.to_ascii_lowercase().ends_with(b".desktop");
-    let chooser_recommended = metadata.mode() & 0o111 != 0
-        || desktop(uri.local_bytes())
+    let desktop_entry = desktop(uri.local_bytes())
         || desktop(resolved.as_os_str().as_bytes())
+        || bytes.windows(b"[Desktop Entry]".len()).any(|part| part == b"[Desktop Entry]");
+    let executable = metadata.mode() & 0o111 != 0 && !desktop_entry;
+    let chooser_recommended = metadata.mode() & 0o111 != 0
+        || desktop_entry
         || bytes.starts_with(b"#!")
         || bytes.starts_with(b"\x7fELF")
-        || bytes.starts_with(b"MZ")
-        || bytes.windows(b"[Desktop Entry]".len()).any(|part| part == b"[Desktop Entry]");
+        || bytes.starts_with(b"MZ");
     let owner = metadata.uid();
     let foreign_owner = owner != rustix::process::geteuid().as_raw();
     Ok(PreparedOpen::File(PreparedFile {
         file,
         writable,
         chooser_recommended: chooser_recommended || foreign_owner,
+        executable,
         owner,
         foreign_owner,
     }))

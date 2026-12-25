@@ -566,6 +566,8 @@ def audit_script(stage,text):
                           *[f"PASS {channel} selection 1 5 3 7 0 31 0" for channel in ("mouse","keyboard","registry")]])
         require(text.splitlines().count("PASS live registry 43 rows")==3,"missing live interaction registry")
         exact_lines(text,["PASS mouse executable chooser before launch","PASS keyboard executable chooser before launch",
+                          "PASS exec launch setting runs file","PASS exec open setting opens document",
+                          "PASS foreign executable requires confirmation",
                           *[f"PASS {channel} five exact copied URIs" for channel in ("mouse","keyboard","registry")]])
     elif stage=="script:preview-clipboard":
         exact_lines(text,["PASS deferred PNG over 1 MiB exact bytes and pixels after release"])

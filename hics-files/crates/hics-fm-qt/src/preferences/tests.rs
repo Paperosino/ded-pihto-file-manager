@@ -334,3 +334,52 @@ fn quick_view_pixel_limit_cannot_raise_decoder_ceiling() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn exec_double_click_config_wins_over_the_session_answer() -> TestResult {
+    for (configured, remembered, expected) in [
+        (Some("launch"), 0, "launch"),
+        (Some("open"), 2, "open"),
+        (Some("ask"), 1, "ask"),
+        (None, 0, "ask"),
+        (None, 1, "open"),
+        (None, 2, "launch"),
+        (Some("invalid"), 1, "open"),
+        (Some("invalid"), 0, "ask"),
+    ] {
+        assert_eq!(
+            exec_double_click_for_test(configured, remembered),
+            expected,
+            "mode for config {configured:?} remembered {remembered}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn remembering_a_double_click_answer_changes_the_default_answer_only() -> TestResult {
+    remember_exec_double_click("open");
+    assert_eq!(exec_double_click_for_remembered_test(), "open", "open was not remembered");
+    remember_exec_double_click("launch");
+    assert_eq!(
+        exec_double_click_for_remembered_test(),
+        "launch",
+        "launch did not replace the session answer"
+    );
+    remember_exec_double_click("invalid");
+    assert_eq!(
+        exec_double_click_for_remembered_test(),
+        "ask",
+        "invalid session answer must fall back to asking"
+    );
+    Ok(())
+}
+
+fn exec_double_click_for_test(configured: Option<&str>, remembered: u8) -> &'static str {
+    super::resolve_exec_double_click(configured, remembered)
+}
+
+fn exec_double_click_for_remembered_test() -> &'static str {
+    // Isolate from any real user configuration while keeping the session atom.
+    super::resolve_exec_double_click(None, super::remembered_exec_mode())
+}

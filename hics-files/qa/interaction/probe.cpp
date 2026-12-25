@@ -71,6 +71,51 @@ static void probe() {
         return;
       }
       if (step == 9) {
+        const auto execCheck = qEnvironmentVariable("EXEC_CHECK");
+        if (execCheck == "launch") {
+          QFile marker(QDir::cleanPath(QDir(qEnvironmentVariable("HOME")).filePath("../launched")));
+          if (marker.exists()) {
+            puts("PASS exec launch setting runs file");
+            timer->stop();
+            QCoreApplication::quit();
+            return;
+          }
+          auto activation = w->findChild<QObject *>("fileActivation");
+          if (activation && !activation->property("preparing").toBool() &&
+              !activation->property("preparationError").toString().isEmpty())
+            qFatal("launch failed: %s",
+                   qPrintable(activation->property("preparationError").toString()));
+          return;
+        }
+        if (execCheck == "foreign") {
+          auto alert = w->findChild<QObject *>("riskDialog");
+          if (!alert || !alert->property("visible").toBool())
+            return;
+          if (!alert->property("launchOnly").toBool())
+            qFatal("foreign executable confirmation lacks launch-only mode");
+          puts("PASS foreign executable requires confirmation");
+          timer->stop();
+          QCoreApplication::quit();
+          return;
+        }
+        if (execCheck == "open") {
+          auto activation = w->findChild<QObject *>("fileActivation");
+          auto alert = w->findChild<QObject *>("riskDialog");
+          if (!activation) {
+            qFatal("activation missing");
+          }
+          if (alert && alert->property("visible").toBool())
+            qFatal("open mode showed the launch dialog");
+          if (activation->property("preparing").toBool())
+            return;
+          if (activation->property("preparationError").toString().isEmpty() &&
+              activation->property("portalError").toString().isEmpty())
+            return;
+          puts("PASS exec open setting opens document");
+          timer->stop();
+          QCoreApplication::quit();
+          return;
+        }
         auto alert = w->findChild<QObject *>("riskDialog");
         if (!alert || !alert->property("visible").toBool())
           return;

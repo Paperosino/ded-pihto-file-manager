@@ -190,6 +190,26 @@ impl Application {
     }
 }
 
+/// Launch the pinned executable itself, never an application entry or shell.
+/// The path is re-checked against the prepared descriptor before spawn.
+pub(super) fn launch_executable(file: &PreparedFile, path: &Path) -> io::Result<()> {
+    let program = executable(path.as_os_str()).ok_or_else(|| invalid("Application unavailable"))?;
+    let original = file.file.metadata()?;
+    let now = std::fs::metadata(&program)?;
+    if (original.dev(), original.ino()) != (now.dev(), now.ino()) {
+        return Err(invalid("File changed"));
+    }
+    let mut args = vec![program.into_os_string()];
+    if let Some(launcher) = executable(OsStr::new("hics-launch")) {
+        args.splice(..0, [launcher.into_os_string(), "--".into()]);
+    }
+    let pid = hics_fm_backend_local::spawn_desktop(&args, &environment(), path.parent())?;
+    if let Some(id) = rustix::process::Pid::from_raw(pid) {
+        tokio::runtime::Handle::current().spawn(reap(id));
+    }
+    Ok(())
+}
+
 pub(super) struct Choices {
     path: PathBuf,
     mime: String,

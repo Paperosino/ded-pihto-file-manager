@@ -3649,8 +3649,27 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>RiskDialog</name>
         <message>
+            <source>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</source>
+            <extracomment>%1 is a displayed file or folder name, %2 is the owner UID.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé "%1" ƀéĺóńĝš ţó áńóţĥéŕ úšéŕ (ÚÍĐ %2). Óṕéń íţ íń áń áṕṕĺíĉáţíóń ýóú ţŕúšţ óńĺý áƒţéŕ ĉóńƒíŕmíńĝ ŵíţĥ ţĥé óŵńéŕ.··········································</translation>
+        </message>
+        <message>
             <source>Choose an application</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé áń áṕṕĺíĉáţíóń·······</translation>
+        </message>
+        <message>
+            <source>Executable file</source>
+            <translation>Ĥíĉš Fíĺéš: Éẋéĉúţáƀĺé ƒíĺé·····</translation>
+        </message>
+        <message>
+            <source>The file "%1" belongs to another user (UID %2). Launching it runs code on your behalf. Confirm with the owner before launching.</source>
+            <extracomment>%1 is a displayed file or folder name, %2 is the owner UID.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé "%1" ƀéĺóńĝš ţó áńóţĥéŕ úšéŕ (ÚÍĐ %2). Ĺáúńĉĥíńĝ íţ ŕúńš ĉóđé óń ýóúŕ ƀéĥáĺƒ. Ĉóńƒíŕm ŵíţĥ ţĥé óŵńéŕ ƀéƒóŕé ĺáúńĉĥíńĝ.············································</translation>
+        </message>
+        <message>
+            <source>The file "%1" is executable. Launch it or open it as a document? The choice is remembered for this session.</source>
+            <extracomment>%1 is a displayed file or folder name.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ƒíĺé "%1" íš éẋéĉúţáƀĺé. Ĺáúńĉĥ íţ óŕ óṕéń íţ áš á đóĉúméńţ? Ţĥé ĉĥóíĉé íš ŕémémƀéŕéđ ƒóŕ ţĥíš šéššíóń.·····································</translation>
         </message>
         <message>
             <source>The file "%1" may contain commands. Open it in an application you trust.</source>
@@ -3662,8 +3681,16 @@ Default ACLs apply only to newly created items. Existing items keep their permis
             <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
         </message>
         <message>
+            <source>Open</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
+        </message>
+        <message>
             <source>Choose</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé··</translation>
+        </message>
+        <message>
+            <source>Launch</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺáúńĉĥ··</translation>
         </message>
     </context>
     <context>
@@ -5322,6 +5349,14 @@ Details: %2</source>
         <message>
             <source>Undo move</source>
             <translation>Ĥíĉš Fíĺéš: Úńđó móṽé···</translation>
+        </message>
+        <message>
+            <source>File created.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ĉŕéáţéđ.····</translation>
+        </message>
+        <message>
+            <source>Undo create</source>
+            <translation>Ĥíĉš Fíĺéš: Úńđó ĉŕéáţé···</translation>
         </message>
         <message>
             <source>Item moved.</source>
