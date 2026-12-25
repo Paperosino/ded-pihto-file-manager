@@ -4337,13 +4337,33 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-core/src/thumbnail_io.rs",
-        "crates/hics-fm-api/src/lib.rs"
+        "crates/hics-fm-api/src/lib.rs",
+        "crates/hics-fm-vfs/src/mounts/lease.rs",
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-storage/src/native/bridge.rs",
+        "crates/hics-fm-backend-archive/src/mount_runtime.rs",
+        "crates/hics-fm-qt/src/lib.rs",
+        "crates/hics-fm-qt/src/thumbnail_encoder.rs",
+        "crates/hics-fm-qt/src/preview.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-032.json",
-        "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim"
+        "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::release_refuses_a_replaced_or_linked_marker",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::release_removes_only_empty_mount_and_matching_marker",
+        "rust:hics-fm-storage:native::bridge::lease_tests::sweep_keeps_locked_nonempty_and_substituted_leases",
+        "rust:hics-fm-backend-local:trash::tests::claim_removal_requires_the_original_open_identity",
+        "rust:hics-fm-backend-local:failed_cache_publication_cleans_only_its_own_temporary",
+        "script:sec-023",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::encoder::tests::early_eof_does_not_disable_deadline",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::encoder::tests::successful_exit_cannot_hide_broken_input_pipe",
+        "script:thumbnail-isolation",
+        "script:sec-008",
+        "script:sec-009",
+        "scripts/test-check-test-suite.py"
       ],
-      "remaining": "Разобрать остальные let_underscore_must_use с учётом смысла ошибок. Проверка inode и unlinkat не атомарны."
+      "remaining": "Разобрать ещё необработанные результаты CLI, каналов операций и завершения служб. Отдельно проверить реальные отказы очереди Qt. Между проверкой inode и unlinkat остаётся окно подмены."
     },
     {
       "id": "REQ-ENG-033",

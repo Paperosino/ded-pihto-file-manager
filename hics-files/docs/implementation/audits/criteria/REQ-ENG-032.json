@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-032",
   "spec": "| REQ-ENG-032 | `let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием). | MUST NOT | «проглатывание» ошибок — источник тихих отказов | `clippy::let_underscore_must_use` |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "fe4fe5f8e7f03883b471376821123a69353bfa8f",
+  "review": "Самопроверка §32 вне DSH. Проверены пути отказа, замена объектов, ранний EOF и отказ записи. Синтетические проверки отделены от пользовательских маршрутов.",
   "criteria": [
     {
       "condition": "Очистка не удаляет уже подменённую ссылку",
@@ -17,9 +17,51 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Очистка аренды архива и SFTP",
+      "expected": "Подменённый маркер, занятое или непустое место сохраняются. Свободная пара удаляется.",
+      "observed": "На исходной версии удалялся подменённый маркер. Проверены замена, ссылка, блокировка и обычная очистка.",
+      "route": "mount_runtime и native::bridge → mounts::lease",
+      "check": "rust:hics-fm-backend-archive:mount_runtime::tests::release_refuses_a_replaced_or_linked_marker",
+      "probes": [
+        "rust:hics-fm-backend-archive:mount_runtime::tests::release_refuses_a_replaced_or_linked_marker",
+        "rust:hics-fm-backend-archive:mount_runtime::tests::release_removes_only_empty_mount_and_matching_marker",
+        "rust:hics-fm-storage:native::bridge::lease_tests::sweep_keeps_locked_nonempty_and_substituted_leases"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Откат резервирования имени и публикация кэша корзины",
+      "expected": "При отказе не удалить чужую запись.",
+      "observed": "Подмена возвращает SourceChanged, собственный временный файл убран, симлинк и цель сохранились.",
+      "route": "trash::remove_claim и trash_sizes::write",
+      "check": "rust:hics-fm-backend-local:trash::tests::claim_removal_requires_the_original_open_identity",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::tests::claim_removal_requires_the_original_open_identity",
+        "rust:hics-fm-backend-local:failed_cache_publication_cleans_only_its_own_temporary",
+        "script:sec-023"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Кодировщик миниатюр",
+      "expected": "Дедлайн действует после EOF. При отказе записи даже успешный exit не даёт результат.",
+      "observed": "Оба синтетических процесса вернули отказ. Штатное преобразование WebP прошло.",
+      "route": "thumbnail_runtime::run_l2_encoder → encoder::exchange",
+      "check": "rust:hics-fm-qt:preview::thumbnail_runtime::encoder::tests::early_eof_does_not_disable_deadline",
+      "probes": [
+        "rust:hics-fm-qt:preview::thumbnail_runtime::encoder::tests::early_eof_does_not_disable_deadline",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::encoder::tests::successful_exit_cannot_hide_broken_input_pipe",
+        "script:thumbnail-isolation",
+        "script:sec-008",
+        "script:sec-009"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "`let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием).",
       "verdict": "NOT RUN",
-      "reason": "Разобрать остальные let_underscore_must_use с учётом смысла ошибок. Проверка inode и unlinkat не атомарны."
+      "reason": "Разобрать ещё необработанные результаты CLI, каналов операций и завершения служб. Отдельно проверить реальные отказы очереди Qt. Между проверкой inode и unlinkat остаётся окно подмены."
     }
-  ]
+  ],
+  "criteria_change": "Разделены очистка аренды, корзина, доставка Qt и работа кодировщика. Исходный общий критерий сохранён."
 }
