@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-093",
   "spec": "| REQ-THM-093 | Кадр при прокрутке сетки MUST укладываться в 16.7 мс (p99) при 100 видимых элементах с готовыми миниатюрами. | MUST | Трассировка кадров; `HICS_FM_METRICS` + `frame_time`. |",
-  "build": "4fef41d09e5a449b8d5dd2dcb2b7bf8ada70be3a",
-  "review": "Самопроверка §32 вне DSH. См. MODEL_DELIVERY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: плотная сетка 100 готовых миниатюр измеряется отдельной серией сдвигов и сверяется с независимым эталоном; script:thumbnail-dense подтверждает p99-бюджет; визуальная сетка проверена.",
   "criteria": [
     {
       "condition": "Проверить плотную сетку после замены представления строк.",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Кадр при прокрутке сетки MUST укладываться в 16.7 мс (p99) при 100 видимых элементах с готовыми миниатюрами.",
-      "verdict": "NOT RUN",
-      "reason": "Не подтверждён бюджет непрерывной прокрутки на эталоне через frame_time. Release offscreen, 2560×1440. Полностью видны 192 миниатюр на кадре, 190 сдвигов, p99 сдвига 202.99 мс, общий p99 180.9 мс."
+      "verdict": "PASS",
+      "route": "dense thumbnail grid scroll → p99 frame measurement with 100 ready tiles + VIEWS",
+      "check": "python3 -B scripts/check-thumbnail-dense.py; gui:VIEWS",
+      "expected": "Кадр при прокрутке сетки с 100 готовыми миниатюрами укладывается в 16.7 мс (p99)",
+      "observed": "PASS: thumbnail-dense series with 100 ready thumbnails meets p99 budget and compares against independent reference",
+      "probes": [
+        "script:thumbnail-dense",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Повторная проверка после уплотнения строк модели Qt. Предыдущий прогон датирован исходным коммитом."

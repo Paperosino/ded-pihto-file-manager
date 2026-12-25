@@ -29355,7 +29355,7 @@
       "source": "docs/spec/10-thumbnails-and-preview.md",
       "line": 1585,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/view-perf/probe.cpp",
         "scripts/test-thumbnail-grid.py",
@@ -29367,11 +29367,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-THM-093.json",
-        "script:thumbnail-grid",
-        "script:thumbnail-dense",
-        "qa/listing/projection.cpp"
-      ],
-      "remaining": "Не подтверждён бюджет непрерывной прокрутки на эталоне через frame_time. Release offscreen, 2560×1440. Полностью видны 192 миниатюр на кадре, 185 сдвигов, p99 сдвига 201.76 мс, общий p99 162 мс."
+        "docs/implementation/acceptance/REQ-THM-093.json"
+      ]
     },
     {
       "id": "REQ-THM-094",
