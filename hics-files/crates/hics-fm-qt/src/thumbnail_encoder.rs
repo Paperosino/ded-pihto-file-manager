@@ -81,8 +81,13 @@ mod tests {
 
     #[test]
     fn early_eof_does_not_disable_deadline() {
-        let mut command = Command::new("/bin/sh");
-        command.args(["-c", "exec 1>&-; exec /bin/sleep 5"]);
+        let mut command = Command::new("/usr/bin/python3");
+        command.args([
+            "-I",
+            "-S",
+            "-c",
+            "import os, signal; os.close(1); signal.alarm(5); signal.pause()",
+        ]);
         let start = Instant::now();
         let reply =
             exchange(command, &[], &CancellationToken::new(), start + Duration::from_millis(150));
@@ -92,8 +97,8 @@ mod tests {
 
     #[test]
     fn successful_exit_cannot_hide_broken_input_pipe() {
-        let mut command = Command::new("/bin/sh");
-        command.args(["-c", "exec 0<&-; printf fake"]);
+        let mut command = Command::new("/usr/bin/printf");
+        command.arg("fake");
         let reply = exchange(
             command,
             &vec![0; 4 * 1024 * 1024],
