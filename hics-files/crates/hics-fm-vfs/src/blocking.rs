@@ -143,3 +143,24 @@ async fn wait_deadline(deadline: Option<Instant>) {
         None => std::future::pending::<()>().await,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn debug_hook_rejects_the_named_main_thread_and_accepts_workers() {
+        let panicked = std::thread::Builder::new()
+            .name("main".into())
+            .spawn(|| std::panic::catch_unwind(|| super::debug_assert_not_main_thread("test")))
+            .expect("main thread")
+            .join()
+            .expect("thread join");
+        assert!(panicked.is_err(), "main-thread hook did not panic");
+        let worker = std::thread::Builder::new()
+            .name("worker".into())
+            .spawn(|| std::panic::catch_unwind(|| super::debug_assert_not_main_thread("test")))
+            .expect("worker thread")
+            .join()
+            .expect("thread join");
+        assert!(worker.is_ok(), "worker thread was rejected by main-thread hook");
+    }
+}
