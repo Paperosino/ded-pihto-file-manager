@@ -50,6 +50,7 @@ cxx-qt-build.workspace = true
 workspace = true
 
 [features]
+fuzz = []
 archive-rar = ["hics-fm-backend-archive/archive-rar"]
 gvfs = ["dep:hics-fm-backend-gvfs"]
 default = ["archive-rar", "native-sftp", "gvfs"]

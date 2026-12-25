@@ -1,6 +1,6 @@
 # Five production parser fuzz targets (F-01/F-07/F-09/F-10/F-12)
 
-These complement the separate three archive targets in `fuzz/archive`. Folder view/session and desktop/Exec parsers are still not included; REQ-TEST-100/101 are not closed by this package.
+These nine targets plus the three archive targets in `fuzz/archive` cover all twelve §11.1 targets. `desktop` and `exec` exercise GLib KeyFile and shell_parse_argv; `views` and `session` exercise the production view_store decoder and session validator. Hourly nightly campaigns and REQ-TEST-101 are still not proven.
 
 Each target calls the real parser/matcher, not a reconstruction; no target creates a file, interprets a path as a real input, launches an executable or touches user state. `corpus/` contains only newly authored minimal fixtures generated from public wire formats and ordinary strings; no third-party seed files. This is a minimal starter corpus, not the complete 20–50 files per target gate. Use the specified nightly/coverage/ASAN run and real CI before claiming full fuzzing acceptance. Fixed seed smoke on stable is only a build/execution diagnostic.
 

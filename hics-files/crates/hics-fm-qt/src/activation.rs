@@ -1,4 +1,21 @@
 //! Local descriptor preparation and portal activation or an explicit application selection.
+/// Exercise the GLib desktop-entry parser on untrusted text.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_desktop_entry(data: &[u8]) {
+    if let Ok(text) = std::str::from_utf8(data) {
+        let file = gio::glib::KeyFile::new();
+        let _ = file.load_from_data(text, gio::glib::KeyFileFlags::NONE);
+    }
+}
+
+/// Exercise the real GLib Exec quoting parser on untrusted text.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_exec_string(data: &[u8]) {
+    if let Ok(text) = std::str::from_utf8(data) {
+        let _ = gio::glib::shell_parse_argv(text);
+    }
+}
+
 mod desktop;
 #[cxx_qt::bridge(namespace = "hics")]
 mod qobject {

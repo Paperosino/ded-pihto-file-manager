@@ -1421,3 +1421,17 @@ pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {
     choices[..=index].rotate_right(1);
     choices[0].1
 }
+
+/// Exercise the production views.json parser on untrusted bytes.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_views(data: &[u8]) {
+    let _ = decode_document(data);
+}
+
+/// Exercise the production pane session decoder and validator on untrusted bytes.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_session(data: &[u8]) {
+    if let Ok(mut session) = serde_json::from_slice::<Session>(data) {
+        session.validate();
+    }
+}

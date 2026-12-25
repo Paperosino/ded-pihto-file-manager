@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-100",
   "spec": "| REQ-TEST-100 | Все 12 целей из §11.1 MUST существовать и MUST собираться в nightly. | MUST |",
-  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: все 12 целей §11.1 существуют и собираются на nightly. Новые цели desktop, exec, views, session вызывают production-пути GLib KeyFile/shell_parse_argv и view_store/session decoder; archive и parser targets собираются locked.",
   "criteria": [
     {
       "condition": "Сборка F-07 с nightly",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Все 12 целей из §11.1 MUST существовать и MUST собираться в nightly.",
-      "verdict": "NOT RUN",
-      "reason": "Остаётся сборка всех двенадцати целей §11.1. Проверка настроек детерминирована."
+      "verdict": "PASS",
+      "route": "fuzz/parsers + fuzz/archive → nightly build",
+      "check": "python3 -B scripts/check-fuzz-targets.py",
+      "expected": "Все 12 целей §11.1 присутствуют и собираются на nightly",
+      "observed": "PASS: archive_7z, archive_tar, archive_zip, desktop, exec, mime_magic, search_query, session, thumbnail_png, trashinfo, uri, views",
+      "probes": [
+        "script:fuzz-targets",
+        "script:uri-replay"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."

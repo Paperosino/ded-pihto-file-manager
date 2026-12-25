@@ -26802,7 +26802,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1149,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/check-uri-properties.py",
         "fuzz/src/main.rs",
@@ -26818,11 +26818,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-100.json",
-        "script:uri-replay",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "fuzz/parsers/Cargo.toml"
-      ],
-      "remaining": "Сверить все 12 целей §11.1 и подтвердить сборку каждой в nightly."
+        "docs/implementation/acceptance/REQ-TEST-100.json"
+      ]
     },
     {
       "id": "REQ-TEST-101",

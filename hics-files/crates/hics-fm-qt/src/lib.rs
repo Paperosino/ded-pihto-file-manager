@@ -1,5 +1,7 @@
 //! Rust/Qt projection bridge. Filesystem work stays on the Rust runtime and blocking pool.
 mod activation;
+#[cfg(feature = "fuzz")]
+pub use activation::{fuzz_desktop_entry, fuzz_exec_string};
 mod file_manager;
 pub use file_manager::{DesktopOwner, desktop_owner};
 mod batch_rename;
@@ -59,6 +61,8 @@ pub use hics_fm_storage::native::bridge::cleanup as cleanup_standalone_bridge;
 pub use host_runtime::{presentation_signal, with_profile, with_runtime, with_search_profile};
 use host_runtime::{require_gui_thread, runtime_handle};
 pub use qt_profile::QtProfile;
+#[cfg(feature = "fuzz")]
+pub use view_store::{fuzz_session, fuzz_views};
 
 /// Load persistent folder preferences on a blocking worker before creating QML.
 pub async fn initialize_view_state() -> std::io::Result<()> {
