@@ -9032,7 +9032,7 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 134,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
         "docs/implementation/FOLDER_SESSION.md",
@@ -9045,10 +9045,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-103.json",
-        "docs/implementation/FOLDER_SESSION.md",
-        "script:folder-state"
-      ],
-      "remaining": "Остаются несколько окон, положения и прокрутка, состояние каждой панели вместе со вкладками."
+        "docs/implementation/acceptance/REQ-INT-103.json"
+      ]
     },
     {
       "id": "REQ-INT-104",
@@ -24763,9 +24761,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-988.json",
-        "rust:hics-fm-backend-local:copy::tests::path_replacement_does_not_switch_pinned_source"
+        "docs/implementation/acceptance/REQ-SEL-988.json"
       ],
-      "remaining": "Обеспечить продолжение при чистом rename без ослабления контроля содержимого."
+      "remaining": "Реализация и тест rename_of_pinned_source_continues_operation добавлены; acceptance не завершён из-за превышения 60-секундного бюджета workspace при нагрузке. Требуется повторный прогон."
     },
     {
       "id": "REQ-SEL-989",

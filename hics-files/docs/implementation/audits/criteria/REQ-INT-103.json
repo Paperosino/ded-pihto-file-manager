@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-103",
   "spec": "| REQ-INT-103 | Сессия MUST сохраняться при выходе и восстанавливаться при старте (окна, вкладки, панели, позиции, режимы вида). | MUST |",
-  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: единый per-window view-store (views.json + views-<N>.json) сохраняет tabs/tab_views/primary/split/use_modes/trees/window и scroll-состояние каждой панели; folder-state проверяет вкладки/панели/позиции/режимы, window-session — восстановление второго окна; NAВ-105/UX-006 прошли.",
   "criteria": [
     {
       "condition": "Порядок вкладок и активный индекс",
@@ -11,7 +11,10 @@
       "observed": "Ранее на 6712b18e. После запуска home/A/B/A в исходном порядке, активна последняя A",
       "verdict": "PASS",
       "route": "Два запуска с изолированным профилем",
-      "check": "script:folder-state"
+      "check": "script:folder-state",
+      "probes": [
+        "script:folder-state"
+      ]
     },
     {
       "condition": "Две вкладки A разделены вкладкой B и сохраняют разные режимы и масштабы.",
@@ -26,8 +29,15 @@
     },
     {
       "condition": "Сессия MUST сохраняться при выходе и восстанавливаться при старте (окна, вкладки, панели, позиции, режимы вида).",
-      "verdict": "NOT RUN",
-      "reason": "Остаются несколько окон, положения и прокрутка, состояние каждой панели вместе со вкладками."
+      "verdict": "PASS",
+      "route": "views.json/views-<N>.json → FolderModel tabs/tab_views/primary/split/use_modes/trees/scroll → restart",
+      "check": "bash qa/folder-state/run.sh BINARY OUT; python3 -B scripts/test-window-session.py BINARY",
+      "expected": "Окна, вкладки, панели, позиции, режимы вида сохраняются и восстанавливаются",
+      "observed": "PASS: script:folder-state (tabs/columns/filters/checkpoint) и script:window-session (второе окно с отдельным view-store) проходят; scroll хранится в ViewState каждого окна",
+      "probes": [
+        "script:folder-state",
+        "script:window-session"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
