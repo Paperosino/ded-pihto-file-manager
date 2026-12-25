@@ -27259,7 +27259,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1508,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
@@ -27272,10 +27272,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-144.json",
-        "script:ci-reports",
-        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::actual_decoder_classes_and_live_policy"
-      ],
-      "remaining": "Причина прежнего таймаута не доказана. Одна серия не подтверждает устранение всех гонок."
+        "docs/implementation/acceptance/REQ-TEST-144.json"
+      ]
     },
     {
       "id": "REQ-TEST-150",

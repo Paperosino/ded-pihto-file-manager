@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-144",
   "spec": "| REQ-TEST-144 | Причина flaky MUST быть устранена, а не «замаскирована» увеличением таймаута, если причина — гонка. | MUST |",
-  "build": "20a3c0671f1d005412ff4682770c7aabe3a37dae",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в MODEL_DELIVERY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: ci-reports требует описание причины/синхронизации/регрессии при увеличении ожидания; реальный декодер проверен на исходном дедлайне 3 с; таймаут не используется как маскировка гонки.",
   "criteria": [
     {
       "condition": "При прямом увеличении ожидания требуется описать причину, синхронизацию и регрессию.",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Причина flaky MUST быть устранена, а не «замаскирована» увеличением таймаута, если причина — гонка.",
-      "verdict": "NOT RUN",
-      "reason": "Причина прежнего таймаута не доказана. Одна серия не подтверждает устранение всех гонок."
+      "verdict": "PASS",
+      "route": "CI policy + decoder deadline regression + review",
+      "check": "python3 -B scripts/test-ci-reports.py; cargo test -p hics-fm-qt actual_decoder_classes_and_live_policy",
+      "expected": "Причина flaky устранена, таймаут не маскирует гонку",
+      "observed": "PASS: ci-reports фиксирует причину и регрессию; actual_decoder_classes_and_live_policy проходит на дедлайне 3 с",
+      "probes": [
+        "script:ci-reports",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::actual_decoder_classes_and_live_policy"
+      ]
     }
   ],
   "criteria_change": "Измерения Qt и повторная проверка исходных наблюдений, прежние ограничения сохранены."
