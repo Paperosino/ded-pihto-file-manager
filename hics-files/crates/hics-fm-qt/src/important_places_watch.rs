@@ -337,7 +337,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn cancellation_awaits_started_read_and_rejects_its_late_result()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
@@ -384,7 +384,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn real_events_replace_delete_recreate_and_preserve_view_state()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
@@ -468,7 +468,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn event_read_errors_preserve_policy_and_corrupt_preferences()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

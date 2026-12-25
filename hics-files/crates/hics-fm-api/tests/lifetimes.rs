@@ -24,7 +24,8 @@ fn independent_sessions_release_resources_and_preserve_commits() -> Test {
     let backend = Arc::new(LocalBackend);
     let mut registry = BackendRegistry::default();
     registry.register("file", "local", 1, backend.clone())?;
-    let host = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let host =
+        tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build()?;
     let engine = host.block_on(OperationEngine::open(log.clone(), backend, Limits::default()))?;
     let folder = uri(&root)?;
     let cancelled = root.join("cancelled");

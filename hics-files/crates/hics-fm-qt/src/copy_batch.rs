@@ -13,7 +13,7 @@ async fn preflight_step<T, F: std::future::Future<Output = Result<T, VfsError>>>
     context: &OpContext,
     request: impl FnOnce() -> F,
     report: &mut Report,
-    last: &mut Instant,
+    last: &mut tokio::time::Instant,
     progress: &mut impl FnMut(&Report),
 ) -> Result<T, VfsError> {
     let work = async {
@@ -30,7 +30,7 @@ async fn preflight_step<T, F: std::future::Future<Output = Result<T, VfsError>>>
             result = &mut work => { report.pause = PauseStatus::Running; return result; },
             _ = ticks.tick() => {
                 report.pause = context.copy_pause.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
-                if last.elapsed() >= period { progress(report); *last = Instant::now(); }
+                if last.elapsed() >= period { progress(report); *last = tokio::time::Instant::now(); }
             }
         }
     }
@@ -52,7 +52,8 @@ pub(super) async fn run_batch(
         ..Report::default()
     };
     progress(&report);
-    let mut last = Instant::now();
+    // Rate checks and interval ticks must share one clock, including paused runtimes.
+    let mut last = tokio::time::Instant::now();
     if context.check().is_err() {
         report.phase = 4;
         return report;
@@ -263,7 +264,7 @@ pub(super) async fn run_batch(
             report.transfer = CopyProgressSnapshot::default();
             report.estimate = Estimate::default();
             progress(&report);
-            last = Instant::now();
+            last = tokio::time::Instant::now();
         }
     }
     if context.check().is_err() {
@@ -401,7 +402,7 @@ pub(super) async fn run_batch(
     report.phase = 2;
     report.current = sources.first().map(|source| source.uri.to_string()).unwrap_or_default();
     progress(&report);
-    last = Instant::now();
+    last = tokio::time::Instant::now();
     // REQ-OPS-952: the up-front figure is a forecast. Another program can fill the disk while
     // this batch runs, and every remaining element would then fail. The space is therefore
     // re-measured as the batch proceeds, and an element that no longer fits stops it with an
@@ -495,7 +496,7 @@ pub(super) async fn run_batch(
         report.pause = PauseStatus::Running;
         if last.elapsed() >= UPDATE_PERIOD {
             progress(&report);
-            last = Instant::now();
+            last = tokio::time::Instant::now();
         }
         let metadata = match metadata {
             Ok(value)
@@ -726,7 +727,7 @@ pub(super) async fn run_batch(
                         }
                         if last.elapsed() >= period {
                             progress(&report);
-                            last = Instant::now();
+                            last = tokio::time::Instant::now();
                         }
                     }
                 }
@@ -1149,4 +1150,38 @@ pub(super) fn error_message(error: &OperationError) -> String {
 
 fn copy_text(code: &str, args: &[&str]) -> String {
     crate::model::message(code, args).to_string()
+}
+
+#[cfg(test)]
+mod timing_tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn pending_preflight_publishes_once_per_virtual_period() -> Result<(), VfsError> {
+        let context = OpContext::new(DirGeneration(1));
+        let mut report = Report::default();
+        let start = tokio::time::Instant::now();
+        let mut last = start;
+        let mut observed = Vec::new();
+        // Keep one request pending for 3.5 periods without disk, threads or wall-clock sleeps.
+        let result = preflight_step(
+            &context,
+            || async {
+                let timeout = tokio::time::timeout(
+                    UPDATE_PERIOD * 3 + UPDATE_PERIOD / 2,
+                    std::future::pending::<()>(),
+                )
+                .await;
+                assert!(timeout.is_err(), "a pending request must not finish early");
+                Ok(42)
+            },
+            &mut report,
+            &mut last,
+            &mut |_| observed.push(start.elapsed()),
+        )
+        .await?;
+        assert_eq!(result, 42);
+        assert_eq!(observed, [UPDATE_PERIOD, UPDATE_PERIOD * 2, UPDATE_PERIOD * 3]);
+        Ok(())
+    }
 }

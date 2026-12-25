@@ -1122,7 +1122,7 @@ async fn corrupt_or_truncated_members_leave_no_target_temp_canary_or_commit() ->
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn container_stamp_change_and_path_replacement_leave_no_target_or_commit() -> Test {
     let _serial = SERIAL.lock().await;
     for (label, replace) in [("container stamp change", false), ("archive path replacement", true)]
@@ -1208,7 +1208,7 @@ async fn container_stamp_change_and_path_replacement_leave_no_target_or_commit()
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn cancellation_at_first_last_compressible_and_finish_never_publishes() -> Test {
     let _serial = SERIAL.lock().await;
     for zip in [false, true] {

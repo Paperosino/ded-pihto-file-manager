@@ -691,7 +691,7 @@ async fn backend_cannot_hide_metadata_loss_under_a_strict_intent() -> TestResult
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> TestResult {
     let folder = tempfile::tempdir()?;
     let left = folder.path().join("left");
@@ -766,7 +766,7 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn explicit_cancel_after_publication_keeps_one_durable_commit() -> TestResult {
     let root = tempfile::tempdir()?;
     let path = root.path().join("undo.jsonl");

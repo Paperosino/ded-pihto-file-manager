@@ -499,7 +499,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn deletion_releases_the_only_native_slot_before_polling_is_dropped()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

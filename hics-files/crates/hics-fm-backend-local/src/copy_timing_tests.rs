@@ -103,7 +103,7 @@ fn cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint() -> 
     }
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn blocking_pause_cancellation_acknowledges_within_one_second() -> TestResult {
     use hics_fm_vfs::{CopyPause, PauseStatus};
     use std::{

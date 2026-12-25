@@ -51,12 +51,14 @@ async fn wave() -> Result {
     Ok(())
 }
 
-#[tokio::test(flavor = "current_thread")]
+#[tokio::test(start_paused = true)]
 async fn repeated_ten_thousand_task_cancellation_has_stable_resident_memory() -> Result {
     // Fixed scheduler and two warmup waves to separate allocator growth from leaks.
     let mut samples = Vec::new();
     for round in 0..7 {
+        let started = std::time::Instant::now();
         tokio::time::timeout(Duration::from_secs(15), wave()).await??;
+        assert!(started.elapsed() < Duration::from_secs(15), "wave exceeded wall budget");
         if round >= 2 {
             samples.push(rss_kib()?);
         }

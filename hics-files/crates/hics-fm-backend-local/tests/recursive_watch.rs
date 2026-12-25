@@ -95,7 +95,8 @@ async fn zero_budget_suspension_resume_and_cancellation() -> Result {
         tokio::time::timeout(Duration::from_millis(1100), w.next_event()).await.is_err(),
         "suspended watcher emitted an event within 1100 ms"
     );
-    assert!((1100..=1101).contains(&suspended.elapsed().as_millis()));
+    let elapsed = suspended.elapsed().as_millis();
+    assert!((1100..=1101).contains(&elapsed), "suspension deadline fired at {elapsed} ms");
     w.touch();
     assert_eq!(next(&mut *w).await?, CHANGED);
     assert_eq!(w.tree_coverage(), Some((0, 2)));

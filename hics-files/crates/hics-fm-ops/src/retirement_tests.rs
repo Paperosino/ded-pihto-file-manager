@@ -155,7 +155,7 @@ async fn explicit_restore_requires_review_and_never_replaces_original_name_occup
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn dropped_gui_awaiter_keeps_owned_admission_until_worker_result_is_recorded() -> TestResult {
     let root = tempfile::tempdir()?;
     let source = root.path().join("source");
@@ -604,7 +604,7 @@ async fn correlated_unknown_restore_survives_reopen_and_blocks_duplicate_attempt
     );
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn dropped_restore_awaiter_cancels_but_supervisor_persists_unknown() -> TestResult {
     let root = tempfile::tempdir()?;
     let source = uri(&root.path().join("source"))?;

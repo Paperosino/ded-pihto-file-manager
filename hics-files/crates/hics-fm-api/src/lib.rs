@@ -320,7 +320,10 @@ mod tests {
     {
         let tmp = tempfile::tempdir()?;
         let root = Uri::from_absolute_bytes(tmp.path().as_os_str().as_encoded_bytes())?;
-        let host = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let host = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .start_paused(true)
+            .build()?;
         let backend = Arc::new(LocalBackend);
         let mut registry = BackendRegistry::default();
         registry.register("file", "local", 1, backend.clone())?;

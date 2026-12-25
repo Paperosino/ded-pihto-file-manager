@@ -16,7 +16,20 @@ def runtime(source, layer, label):
 
 
 def paused(body):
-    return bool(re.match(r"#\[tokio::test\([^\]]*\bstart_paused\s*=\s*true\b", body.lstrip()))
+    code = re.sub(r"//[^\n]*", "", body).strip()
+    if re.match(r"#\[tokio::test\([^\]]*\bstart_paused\s*=\s*true\b", code):
+        return True
+    # Synchronous API hosts create their own runtime. Only recognize a single
+    # explicit current-thread builder and deadlines in that host's async block.
+    builder = re.search(r"let\s+(\w+)\s*=\s*tokio::runtime::Builder::new_current_thread\(\)"
+                        r"\s*\.enable_all\(\)\s*\.start_paused\(true\)\s*\.build\(\)", code)
+    if not builder or code.count("Builder::new_current_thread") != 1:
+        return False
+    block = re.compile(r"\b" + builder[1] + r"\.block_on\(async\s*\{(.*?)\}\)", re.S)
+    blocks = list(block.finditer(code, builder.end()))
+    calls = list(re.finditer(r"\b(?:timeout|timeout_at)\s*\(", code))
+    return bool(blocks) and all(any(b.start(1) <= c.start() < b.end(1) for b in blocks)
+                                for c in calls)
 
 
 def real_waits(body):
@@ -75,6 +88,13 @@ def main():
             "virtual deadline counted as real")
     require(real_waits("    #[tokio::test(start_paused = true)] rx.recv_timeout(x)") == 1,
             "blocking wait incorrectly treated as virtual")
+    host = "let rt = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build()?;"
+    require(real_waits(host + "rt.block_on(async {timeout(x).await})") == 0,
+            "paused API builder missed")
+    require(real_waits(host + "other.block_on(async {timeout(x).await})") == 1,
+            "a different runtime inherited the paused builder")
+    require(real_waits(host + "rt.block_on(async { ok() }); timeout_at (x)") == 1,
+            "deadline outside the paused host was missed")
     require(tests > 500 and timers >= 10, "test discovery unexpectedly small")
     listing(Path("crates/hics-fm-qt/src/model/collection.rs").read_text())
     rejects(listing,"unknown.chunks(1024) stat_batch( for entry in batch.entries { f().await;")

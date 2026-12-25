@@ -339,7 +339,7 @@ async fn cycles_duplicate_names_missing_id_stale_generation_and_missing_eof_fail
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn local_listing_producer_acknowledges_pause_before_emitting_and_wakes_on_cancel()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;

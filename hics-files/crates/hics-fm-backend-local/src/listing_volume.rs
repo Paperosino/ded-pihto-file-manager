@@ -110,22 +110,38 @@ mod tests {
             matches!(Permit::acquire(&cancelled), Err(VfsError::Cancelled)),
             "ninth request bypassed admission"
         );
-        drop(held);
+        // Start the contenders with all eight permits already held. No sleep
+        // or scheduler luck is needed to exercise a full pool.
+        let ready = std::sync::Barrier::new(24);
+        let completed = AtomicUsize::new(0);
         std::thread::scope(|scope| {
+            let mut initial = held.into_iter();
             for _ in 0..24 {
-                scope.spawn(|| {
-                    if let Ok(_slot) = Permit::acquire(&context) {
-                        peak.fetch_max(active.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-                        std::thread::park_timeout(Duration::from_millis(10));
-                        active.fetch_sub(1, Ordering::SeqCst);
+                let slot = initial.next();
+                let (active, peak, context, ready, completed) =
+                    (&active, &peak, &context, &ready, &completed);
+                scope.spawn(move || {
+                    if slot.is_some() {
+                        active.fetch_add(1, Ordering::SeqCst);
                     }
+                    ready.wait();
+                    let _permit = match slot {
+                        Some(slot) => slot,
+                        None => {
+                            let Ok(slot) = Permit::acquire(context) else { return };
+                            active.fetch_add(1, Ordering::SeqCst);
+                            slot
+                        },
+                    };
+                    peak.fetch_max(active.load(Ordering::SeqCst), Ordering::SeqCst);
+                    active.fetch_sub(1, Ordering::SeqCst);
+                    completed.fetch_add(1, Ordering::SeqCst);
                 });
             }
         });
-        assert!(
-            (1..=8).contains(&peak.load(Ordering::SeqCst)),
-            "network concurrency exceeded eight"
-        );
+        assert_eq!(peak.load(Ordering::SeqCst), 8);
+        assert_eq!(completed.load(Ordering::SeqCst), 24);
+        assert_eq!(active.load(Ordering::SeqCst), 0);
         Ok(())
     }
 }
