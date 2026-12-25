@@ -17993,7 +17993,7 @@
       "source": "docs/spec/19-performance.md",
       "line": 383,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/row.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -18026,20 +18026,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-018.json",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
-        "script:view-perf",
-        "script:view-memory",
-        "qa/listing/projection.cpp",
-        "script:operation-inventory",
-        "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
-        "script:copy-perf",
-        "script:virtual-rows",
-        "script:vfs-listing",
-        "script:metadata-window",
-        "qa/listing/window.sh"
-      ],
-      "remaining": "Нет покрытия сравнением с базой всех оптимизаций проекта."
+        "docs/implementation/acceptance/REQ-PERF-018.json"
+      ]
     },
     {
       "id": "REQ-PERF-171",

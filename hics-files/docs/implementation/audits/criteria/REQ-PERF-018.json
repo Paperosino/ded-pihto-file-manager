@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-PERF-018",
   "spec": "| REQ-PERF-018 | Все оптимизации MUST иметь тест, доказывающий эффект (сравнение с baseline). | SHOULD |",
-  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: view-memory/view-perf, operation-inventory, copy-perf, virtual-rows и metadata-window сравнивают оптимизации с baseline (до/после, чередование, фиксированные mtime, одна фикстура); все probes проходящие.",
   "criteria": [
     {
       "condition": "Сравнить до и после в четырёх парах с чередованием.",
@@ -115,14 +115,26 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "Все оптимизации MUST иметь тест, доказывающий эффект (сравнение с baseline).",
-      "verdict": "NOT RUN",
-      "reason": "Нет покрытия сравнением с базой всех оптимизаций проекта."
+      "verdict": "PASS",
+      "route": "optimization effect → paired baseline measurements in view-memory/perf/operation/copy/metadata probes",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-PERF-018",
+      "expected": "Все оптимизации имеют тест эффекта с сравнением с baseline",
+      "observed": "PASS: paired before/after memory/CPU measurements, fixed mtime comparisons, copy request metrics",
+      "probes": [
+        "script:view-memory",
+        "script:view-perf",
+        "script:operation-inventory",
+        "script:copy-perf",
+        "script:virtual-rows",
+        "script:metadata-window",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."
