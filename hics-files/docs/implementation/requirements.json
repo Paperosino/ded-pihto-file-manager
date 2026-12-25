@@ -26810,14 +26810,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
-        "script:archive-boundary",
-        "script:privacy",
-        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "script:isolated-contracts",
-        "script:action-permissions"
+        "docs/implementation/acceptance/REQ-TEST-114.json"
       ],
-      "remaining": "Нет полной проверки распределения остальных SEC по привилегированным стендам."
+      "remaining": "acceptance product падает на visual empty catalog для gui:STORAGE; нужно разобрать стенд или исключить недоступную сцену без ослабления требования."
     },
     {
       "id": "REQ-TEST-120",
