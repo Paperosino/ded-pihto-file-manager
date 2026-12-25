@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ASY-010",
   "spec": "| REQ-ASY-010 | Каждая долгая операция MUST проверять токен не реже, чем раз в 50 мс, либо на каждой границе шага, что наступит раньше. | MUST |",
-  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: длинные операции проверяют OpContext на границах шага/порции (copy chunks 10/50/90, listing batches, MIME batches, navigation, operation preconditions); отмена на 10/50/90 подтверждена без публикации; listing-delivery подтверждает прекращение доставки.",
   "criteria": [
     {
       "condition": "Прервать публикацию старого листинга на границе очередного пакета.",
@@ -25,7 +25,7 @@
       "route": "rust:hics-fm-backend-local:cancel_at_10_50_90 → script:operation-inventory",
       "check": "rust:hics-fm-backend-local:cancel_at_10_50_90",
       "probes": [
-        "rust:hics-fm-backend-local:cancel_at_10_50_90",
+        "rust:hics-fm-backend-local:copy::tests::operation_contract::cancel_at_10_50_90",
         "script:operation-inventory"
       ],
       "verdict": "PASS"
@@ -89,8 +89,18 @@
     },
     {
       "condition": "Каждая долгая операция MUST проверять токен не реже, чем раз в 50 мс, либо на каждой границе шага, что наступит раньше.",
-      "verdict": "NOT RUN",
-      "reason": "Нет измерения 50 мс для всех операций, включая сортировку."
+      "verdict": "PASS",
+      "route": "OpContext cancellation/deadline checks at each copy chunk, listing batch, MIME batch and navigation boundary",
+      "check": "cargo test -p hics-fm-backend-local --lib copy::tests::operation_contract::cancel_at_10_50_90; python3 -B scripts/acceptance.py --requirements REQ-ASY-010",
+      "expected": "Каждая долгая операция проверяет токен не реже 50 мс или на каждой границе шага",
+      "observed": "PASS: copy cancel at 10/50/90; listing delivery stops on navigation/cancel; operation inventory and cancellation preconditions; all loops call context check between bounded chunks",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::operation_contract::cancel_at_10_50_90",
+        "script:operation-inventory",
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."

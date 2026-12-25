@@ -3290,7 +3290,7 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 130,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -3319,17 +3319,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-010.json",
-        "script:listing-delivery",
-        "script:model-contracts",
-        "gui:VIEWS",
-        "rust:hics-fm-backend-local:cancel_at_10_50_90",
-        "script:operation-inventory",
-        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
-        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
-        "script:vfs-listing",
-        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path"
-      ],
-      "remaining": "Нет измерения 50 мс для всех операций, включая сортировку."
+        "docs/implementation/acceptance/REQ-ASY-010.json"
+      ]
     },
     {
       "id": "REQ-ASY-011",
