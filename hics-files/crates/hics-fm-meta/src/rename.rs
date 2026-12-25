@@ -81,6 +81,7 @@ fn replacement(raw: &str, old: &str, new: &str) -> Result<Option<String>> {
     Ok((text != raw).then_some(text))
 }
 impl Plan {
+    /// # Errors: returns an error when the operation fails.
     /// Enumerate descendants without following links or crossing mounts.
     /// Returning false from the progress callback stops before any mutation.
     pub fn prepare(
@@ -192,6 +193,7 @@ impl Plan {
         }
         Ok(pinned)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Validate every candidate before processing the first one.
     pub fn validate(&self, mut keep_going: impl FnMut() -> bool) -> Result<()> {
         for change in &self.changes {
@@ -202,6 +204,7 @@ impl Plan {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     /// Apply one step after durable intent. Written means publication occurred
     /// but indexing or post-write validation failed and requires review.
     pub fn apply(

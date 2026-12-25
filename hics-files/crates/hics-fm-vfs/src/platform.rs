@@ -1,5 +1,6 @@
 //! Startup policy, independent of individual filesystem feature probes.
 
+/// # Errors: returns an error when the operation fails.
 /// Enforce the minimum Linux release before any job or GUI startup.
 /// On failure return the observed release as a parameter for the entry point.
 pub fn check_linux_release() -> Result<(), crate::VfsError> {

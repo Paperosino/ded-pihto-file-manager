@@ -3,6 +3,7 @@
 use super::*;
 use std::time::SystemTime;
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn budget(base: &Path) -> Result<u64> {
     let stat = rustix::fs::statvfs(base)?;
     Ok((2_u64 << 30).min(stat.f_bavail.saturating_mul(stat.f_frsize) / 20))
@@ -14,6 +15,7 @@ struct Usage {
     last_seen: Option<SystemTime>,
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn enforce(
     base: &Path,
     active: bool,

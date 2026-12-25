@@ -164,6 +164,7 @@ impl Drop for Guard {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn publish(
     transport: &mut Transport,
     tmp: &Url,

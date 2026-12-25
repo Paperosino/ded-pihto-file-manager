@@ -24,6 +24,7 @@ fn picker_child(base: &Url, target: &Url, rows: &[Entry]) -> Result<usize> {
 }
 
 impl Browser {
+    /// # Errors: returns an error when the operation fails.
     /// Advance exactly one committed listing towards an explicit picker start.
     /// The caller publishes this listing before attempting another step.
     pub async fn picker_step(&mut self, start: &str) -> Result<Value> {
@@ -33,6 +34,7 @@ impl Browser {
         self.select(i32::try_from(index).map_err(|_| crate::StorageError::Limit)?).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Check the requested start against this live, credential-free session.
     pub fn picker_at(&self, start: &str) -> Result<bool> {
         let current = self.picker_uri(None).ok_or(crate::StorageError::Invalid)?;

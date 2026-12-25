@@ -1,6 +1,7 @@
 //! suffix module for transfer.
 use super::Result;
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn validate_suffix(range: Option<&str>, start: u64, total: u64) -> Result<()> {
     if start >= total || range != Some(format!("bytes {start}-{}/{total}", total - 1).as_str()) {
         return Err(crate::StorageError::Changed);
@@ -23,6 +24,7 @@ fn resume_requires_the_exact_missing_suffix() {
     assert_eq!(validate_suffix(None, 0, 0), Err(crate::StorageError::Changed));
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Accept only an exact prefix of the requested extent, or the entire shorter file.
 pub(crate) fn prefix(range: Option<&str>, limit: u64) -> Result<u64> {
     let (end, total) = range

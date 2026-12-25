@@ -1,4 +1,5 @@
 //! journal module for src.
+use crate::journal_clock::format_timestamp;
 use hics_fm_core::Uri;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -60,6 +61,7 @@ impl From<hics_fm_vfs::LocalIdentity> for ObjectIdentity {
     }
 }
 impl OpId {
+    /// # Errors: returns an error when the operation fails.
     /// Create an ID using UTC milliseconds and OS randomness. Not a monotonic clock.
     pub fn new() -> Result<Self, JournalError> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
@@ -113,7 +115,6 @@ pub enum MutationKind {
     CopyFile,
     /// A copy written straight to its final name because there was no room for a staging
     /// file (REQ-OPS-950).
-    ///
     /// It is a separate kind rather than a flag on the copy above, because recovery has to
     /// treat it differently: an interruption may have left a truncated file under a name
     /// that looks complete, so it can never be assumed whole.
@@ -138,7 +139,6 @@ pub(crate) fn storage_action(action: &str) -> bool {
 }
 impl MutationKind {
     /// Whether a completed operation of this kind may be assumed whole (REQ-OPS-950).
-    ///
     /// Recovery reads this instead of trusting the target name: the unsafe kind means the
     /// object must be re-verified before anything depends on its contents.
     #[must_use]
@@ -256,7 +256,6 @@ pub enum EventKind {
         /// Temporary object, if any; this is not permission to delete it.
         tmp: Option<String>,
         /// Set when this step ran without its staging file (REQ-OPS-950).
-        ///
         /// Absent for every other step and for records written before this field existed,
         /// so an old journal reads exactly as it did. Its presence means the object under
         /// `created` must be re-verified before anything depends on its contents: an
@@ -352,6 +351,7 @@ pub struct Event {
     pub kind: EventKind,
 }
 impl Event {
+    /// # Errors: returns an error when the operation fails.
     /// Construct an ordinary version-one record, using wall time for diagnostics only.
     pub fn new(op: OpId, kind: EventKind) -> Result<Self, JournalError> {
         Ok(Self {
@@ -454,7 +454,6 @@ pub enum JournalError {
 mod retention;
 const IMAGE_LIMIT: usize = 2 * 1024 * 1024;
 /// Exclusive bounded JSONL writer. Opening/replay never removes or alters user files.
-///
 /// A torn final line remains byte-for-byte intact. Append is blocked until a future
 /// recovery/segment-rotation layer reconciles it. Drop releases the flock.
 pub struct Journal {
@@ -489,14 +488,17 @@ impl Drop for Journal {
 impl Journal {
     /// Open an existing parent directory and an owner-only, no-follow journal file.
     /// Takes an exclusive nonblocking advisory lock for this descriptor's lifetime.
+    /// # Errors: returns an error when the operation fails.
     #[must_use = "handle the opened resource or propagate the failure"]
     pub fn open(path: &Path, limits: Limits) -> Result<Self, JournalError> {
         Self::open_mode(path, limits, true, true)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Inspect an existing journal under exclusive ownership checks without creating or appending.
     pub fn open_existing(path: &Path, limits: Limits) -> Result<Self, JournalError> {
         Self::open_mode(path, limits, false, true)
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn open_snapshot(path: &Path, limits: Limits) -> Result<Self, JournalError> {
         Self::open_mode(path, limits, false, false)
     }
@@ -613,16 +615,19 @@ impl Journal {
         journal.image = (write_access && bytes.len() <= IMAGE_LIMIT).then_some(bytes);
         Ok(journal)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Discover the last reversible batch without taking the process writer lock.
     /// Never offer an inverse as another forward action, or cross a later mutation.
     pub fn latest_batch(path: &Path) -> Result<Option<OpId>, JournalError> {
         Self::open_snapshot(path, Limits::default())?.last_batch()
     }
+    /// # Errors: returns an error when the operation fails.
     /// Discover the latest committed undo group that can be redone.
     pub fn latest_redo(path: &Path) -> Result<Option<OpId>, JournalError> {
         Self::open_snapshot(path, Limits::default())?.last_redo()
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn last_batch(&self) -> Result<Option<OpId>, JournalError> {
         let journal = self;
         if journal.tail_offset.is_some() || journal.unresolved().next().is_some() {
@@ -674,6 +679,7 @@ impl Journal {
         false
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn last_redo(&self) -> Result<Option<OpId>, JournalError> {
         let journal = self;
         if journal.tail_offset.is_some() || journal.unresolved().next().is_some() {
@@ -701,6 +707,7 @@ impl Journal {
         Ok(Some(op))
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Discover the latest single copy-batch undo record without the writer lock.
     pub fn latest_copy_batch(
         path: &Path,
@@ -708,12 +715,14 @@ impl Journal {
         Self::open_snapshot(path, Limits::default())?.last_copy_batch()
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn last_copy_batch(
         &self,
     ) -> Result<Option<(OpId, Vec<CopyBatchEntry>)>, JournalError> {
         crate::journal_copy_batch::last(self, &history_cutoff()?)
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn batch_available(&self, id: OpId) -> Result<bool, JournalError> {
         let cutoff = history_cutoff()?;
         Ok(self.state(id) == Some(State::Committed)
@@ -749,6 +758,7 @@ impl Journal {
             .then_some(*id)
         })
     }
+    /// # Errors: returns an error when the operation fails.
     /// Check per-record capacity for a complete streamed intent before writing its header.
     pub(crate) fn check_records(&self, records: &[Event]) -> Result<(), JournalError> {
         for record in records {
@@ -760,11 +770,13 @@ impl Journal {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     /// Reserve terminal-event capacity before mutation. The writer protects this budget
     /// from all other appends until commit/abort. This is not a retention policy.
     pub fn reserve(&mut self, op: OpId, events: usize, bytes: usize) -> Result<(), JournalError> {
         self.reserve_protecting(op, events, bytes, None)
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn reserve_protecting(
         &mut self,
         op: OpId,
@@ -790,6 +802,7 @@ impl Journal {
             self.reservations.remove(&op);
         }
     }
+    /// # Errors: returns an error when the operation fails.
     /// Flush a pending recovery boundary without claiming commit or rollback.
     pub fn sync_for_recovery(&mut self) -> Result<(), JournalError> {
         self.writable()?;
@@ -839,6 +852,7 @@ impl Journal {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn append_copy(
         &mut self,
         op: OpId,
@@ -855,12 +869,14 @@ impl Journal {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     /// Append a checked event. Begin/commit/abort sync all prior writes before returning.
     /// StepDone and streamed BatchPlan writes are synced by the next boundary.
     /// BatchReady therefore flushes the whole checked plan before any mutation.
     pub fn append(&mut self, event: Event) -> Result<(), JournalError> {
         self.append_record(event, false)
     }
+    /// # Errors: returns an error when the operation fails.
     /// The window owns this unpublished receipt until another durable Begin
     /// or an explicit final barrier. Ordinary append never defers a Commit.
     pub(crate) fn append_window_commit(&mut self, event: Event) -> Result<(), JournalError> {
@@ -1469,6 +1485,7 @@ fn check_named_file(file: &File, path: &Path) -> Result<(), JournalError> {
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn history_cutoff() -> Result<String, JournalError> {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?;
     format_timestamp(now.saturating_sub(std::time::Duration::from_secs(30 * 86400)))
@@ -1476,24 +1493,7 @@ pub(crate) fn history_cutoff() -> Result<String, JournalError> {
 fn timestamp() -> Result<String, JournalError> {
     format_timestamp(SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| JournalError::Clock)?)
 }
-fn format_timestamp(now: std::time::Duration) -> Result<String, JournalError> {
-    let seconds = libc::time_t::try_from(now.as_secs()).map_err(|_| JournalError::Clock)?;
-    let result =
-        time::OffsetDateTime::from_unix_timestamp(seconds).map_err(|_| JournalError::Clock)?;
-    let year = result.year();
-    if !(1970..=9999).contains(&year) {
-        return Err(JournalError::Clock);
-    }
-    Ok(format!(
-        "{year:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        u8::from(result.month()),
-        result.day(),
-        result.hour(),
-        result.minute(),
-        result.second(),
-        now.subsec_millis()
-    ))
-}
+
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

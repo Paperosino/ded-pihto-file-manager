@@ -13,6 +13,7 @@
 //! ```
 //! Blocking APIs in this crate must run outside the UI/render thread.
 mod journal;
+mod journal_clock;
 mod journal_copy_batch;
 mod journal_retirement;
 pub use journal::{

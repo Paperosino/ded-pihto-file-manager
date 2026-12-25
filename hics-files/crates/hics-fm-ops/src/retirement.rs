@@ -207,6 +207,7 @@ impl RetirementReview {
         drop(cancellation);
         result?
     }
+    /// # Errors: returns an error when the operation fails.
     /// Retain historical compatibility without fabricating missing anchors.
     pub async fn run_retirement<T, F, Fut>(
         self,
@@ -226,6 +227,7 @@ impl RetirementReview {
         })
         .await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Persist backend descriptor anchors alongside its actual observation.
     pub async fn run_retirement_anchored<T, F, Fut>(
         self,
@@ -250,6 +252,7 @@ impl RetirementReview {
     pub fn op(&self) -> OpId {
         self.op
     }
+    /// # Errors: returns an error when the operation fails.
     /// Persist the actual retained observation, leaving the marker review-required.
     /// Missing identity remains unknown, never fabricated from the earlier expectation.
     pub async fn retained(
@@ -327,6 +330,7 @@ pub struct RetainedSourcePage {
     /// Whether records remain after the returned slice; request the next offset to read them.
     pub truncated: bool,
 }
+/// # Errors: returns an error when the operation fails.
 /// Inspect retained-source history from an existing journal using a read-only snapshot.
 /// Does not create files or directories, repair a torn tail, or initialize an engine.
 /// This blocking read belongs on a worker or CLI thread, never the UI thread.
@@ -442,6 +446,7 @@ fn retained_source_page(
     RetainedSourcePage { items, total, truncated }
 }
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Bounded journal-derived retained-source history, including already reviewed
     /// records. No path lookup or filesystem mutation; expose this in Recovery UI.
     pub async fn retained_source_reviews(
@@ -451,6 +456,7 @@ impl OperationEngine {
     ) -> Result<RetainedSourcePage, OperationError> {
         self.journal(move |journal| Ok(retained_source_page(journal, offset, limit))).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Fail-closed until an identity-checked descriptor-anchored restore exists.
     /// Generic path-based rename cannot safely implement this operation.
     pub async fn restore_retained_source(
@@ -465,6 +471,7 @@ impl OperationEngine {
             "automatic restore unavailable: parent identities and an anchored no-clobber restore primitive are required; inspect retained data manually".into(),
         ).into())
     }
+    /// # Errors: returns an error when the operation fails.
     /// Explicit correlated restore with an owned backend worker. Recovery remains
     /// available while ordinary admission is paused. Never uses generic VFS rename.
     pub async fn restore_retained_source_with<F, Fut>(
@@ -619,6 +626,7 @@ impl OperationEngine {
         drop(cancellation);
         result?
     }
+    /// # Errors: returns an error when the operation fails.
     /// Explicit terminal purge of a reviewed retained payload with an owned worker.
     /// The original retained record must have been explicitly reviewed. Any existing
     /// purge or restore attempt is a conflict; only a committed Purged result clears
@@ -852,6 +860,7 @@ impl OperationEngine {
         drop(cancellation);
         result?
     }
+    /// # Errors: returns an error when the operation fails.
     /// Admit a durable source→quarantine review marker before any source claim.
     /// Caller must use a descriptor-anchored backend, then call retained(). A successful
     /// return is only permission to ATTEMPT the claim, not permission to unlink data.

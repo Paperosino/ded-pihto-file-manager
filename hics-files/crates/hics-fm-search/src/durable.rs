@@ -129,6 +129,7 @@ impl Drop for IndexLock {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn exclusive(base: &Path) -> Result<IndexLock> {
     let guard = fs::File::open(base)?;
     flock(&guard, FlockOperation::NonBlockingLockExclusive)?;
@@ -229,6 +230,7 @@ fn reopen(
     Ok((index, record, changed))
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn purge(base: &Path) -> Result<()> {
     // A crash before publication can leave a private staging directory.
     // Never infer ownership from a prefix alone.
@@ -317,6 +319,7 @@ fn protect(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn obtain(
     root: &Path,
     base: &Path,
@@ -737,6 +740,7 @@ fn lost_events_invalidate_only_the_affected_generation() -> Result<()> {
 }
 
 impl Changes {
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
         use notify::{RecursiveMode, Watcher};
         let _lock = exclusive(base)?;
@@ -861,6 +865,7 @@ impl Changes {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Only resume explicit content indexing for an already enrolled local root.
 pub(super) fn previous_root(base: &Path, full: bool) -> Result<PathBuf> {
     if let Some(path) = recovery::retry(base, full)? {
@@ -887,6 +892,7 @@ fn root_record(base: &Path, full: bool) -> Result<Record> {
     Ok(record)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn stored_root(base: &Path, full: bool) -> Result<PathBuf> {
     let root = PathBuf::from(std::ffi::OsString::from_vec(root_record(base, full)?.root));
     if !root.is_absolute() {

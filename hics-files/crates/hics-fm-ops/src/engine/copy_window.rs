@@ -3,6 +3,7 @@
 use super::*;
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Submit up to 64 captured files sharing one pinned destination.
     /// Results are an ordered prefix, including the first attempted error.
     /// A short prefix means that the untouched suffix requires fresh per-item

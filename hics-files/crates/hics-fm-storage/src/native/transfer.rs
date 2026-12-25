@@ -26,6 +26,7 @@ pub(super) use upload::Attempts;
 
 const CHUNK: usize = 32768;
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn local_path(uri: &str) -> Result<PathBuf> {
     use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
     let value = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
@@ -58,6 +59,7 @@ fn stage(base: &Url) -> Result<Url> {
     let suffix = if base.scheme() == "https" { "upload" } else { "part" };
     target(base, &format!(".hics-{nonce:032x}.{suffix}"))
 }
+/// # Errors: returns an error when the operation fails.
 /// Copy a bounded stream using the conservative SFTP packet size.
 pub async fn pump(
     mut reader: impl AsyncRead + Unpin,
@@ -101,11 +103,13 @@ fn publish(parent: &File, expected: &Path, file: &File, name: &str) -> Result<()
 }
 
 impl Browser {
+    /// # Errors: returns an error when the operation fails.
     /// Copy a listed file into a local directory without replacing an existing name.
     pub async fn download(&mut self, index: i32, folder: &str) -> Result<()> {
         self.download_reporting(index, folder, || {}).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Notify the caller before each attempt to restore an interrupted download.
     pub async fn download_reporting(
         &mut self,
@@ -116,6 +120,7 @@ impl Browser {
         self.download_observing(index, folder, retry, |_, _| {}).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Report bytes accepted by the local stage while importing a camera object.
     pub async fn download_observing(
         &mut self,
@@ -180,6 +185,7 @@ impl Browser {
             .ok_or(crate::StorageError::Changed)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Capture the selected SMB file version before showing a confirmation.
     pub async fn prepare_smb_change(&mut self, action: &str, index: i32, name: &str) -> Result<()> {
         self.smb_pending = None;
@@ -298,6 +304,7 @@ impl Browser {
         }
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Create a file from a local URI, duplicate a listed file or create a directory.
     /// On success return the refreshed listing, never optimistically append a row.
     pub async fn create(
@@ -311,6 +318,7 @@ impl Browser {
         self.create_reporting(action, index, source, name, expected, |_| {}).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// The callback reports one-based reconnection attempts, never a successful write.
     pub async fn create_reporting(
         &mut self,
@@ -606,6 +614,7 @@ impl Browser {
     }
 }
 pub(super) type Stamp = (u64, u64, u64, i64, i64);
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn open_source(
     source: &str,
     expected: Option<hics_fm_vfs::LocalIdentity>,

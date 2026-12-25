@@ -119,6 +119,7 @@ fn invalid(message: &str) -> OperationError {
     VfsError::InvalidInput(message.into()).into()
 }
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Execute all pairs as one no-clobber two-phase operation.
     pub async fn rename_batch(
         &self,
@@ -133,6 +134,7 @@ impl OperationEngine {
         )
         .await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Undo a committed group, refusing replaced objects and repeated Undo.
     pub async fn undo_batch(
         &self,
@@ -141,6 +143,7 @@ impl OperationEngine {
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.admit_batch(None, Some((op, false)), context, None).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Redo a committed inverse group, refusing a replaced identity or repeated redo.
     pub async fn redo_batch(
         &self,
@@ -149,6 +152,7 @@ impl OperationEngine {
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.admit_batch(None, Some((op, true)), context, None).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Same as redo_batch with progress observation.
     pub async fn redo_batch_observed(
         &self,
@@ -158,6 +162,7 @@ impl OperationEngine {
     ) -> Result<BatchRenameReceipt, OperationError> {
         self.admit_batch(None, Some((op, true)), context, Some(progress)).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Report finished namespace steps and total steps. A rollback starts
     /// a separate count. Only the returned receipt means a durable commit.
     pub async fn undo_batch_observed(

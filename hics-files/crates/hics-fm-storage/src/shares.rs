@@ -36,6 +36,7 @@ fn entry(line: &[u8]) -> Option<Value> {
     )
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
     let file = mounts::mountinfo_bytes().map_err(|_| crate::StorageError::Unavailable)?;
     let mut rows = Vec::new();
@@ -58,6 +59,7 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
     Ok(rows)
 }
 
+/// # Errors: returns an error when the operation fails.
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
     let _connection = crate::connection::ConnectionId::start(if row["nfs"] == true {

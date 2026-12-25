@@ -274,6 +274,7 @@ impl Drop for CancelOnDrop {
     }
 }
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Execute a prepared tree sequentially with per-step durable receipts.
     /// A failure retains successful steps; no automatic cleanup, overwrite or resume.
     pub async fn copy_tree(
@@ -298,6 +299,7 @@ impl OperationEngine {
 
     /// Create private state parents and open/replay the journal off-thread.
     /// Pending/torn history prevents namespace changes; no recovery cleanup is performed.
+    /// # Errors: returns an error when the operation fails.
     #[must_use = "handle the opened resource or propagate the failure"]
     pub async fn open(
         path: impl AsRef<std::path::Path>,
@@ -313,6 +315,7 @@ impl OperationEngine {
         .await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Open with an isolated job owner supplied by the embedding host.
     pub async fn open_with_spawner(
         path: impl AsRef<std::path::Path>,
@@ -348,6 +351,7 @@ impl OperationEngine {
             closing: AtomicBool::new(false),
         })))
     }
+    /// # Errors: returns an error when the operation fails.
     /// Admit at most 64 requests and 4 running jobs. Dropping the caller cancels
     /// pre-commit work; an admitted task still records the actual mutation outcome.
     pub async fn execute(
@@ -404,6 +408,7 @@ impl OperationEngine {
         drop(guard);
         result
     }
+    /// # Errors: returns an error when the operation fails.
     /// Serialize a durability barrier with journal appends without closing admission.
     pub async fn checkpoint(&self) -> Result<(), OperationError> {
         self.journal(|journal| {

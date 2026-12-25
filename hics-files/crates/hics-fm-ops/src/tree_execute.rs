@@ -118,6 +118,7 @@ fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
     }
     Ok(targets)
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) async fn execute(
     engine: &OperationEngine,
     backend: &dyn VfsBackend,

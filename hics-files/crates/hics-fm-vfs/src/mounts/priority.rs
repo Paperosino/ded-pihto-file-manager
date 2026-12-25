@@ -62,10 +62,12 @@ impl Maintenance {
     pub fn subscribe(&self) -> tokio::sync::watch::Receiver<crate::PauseObservation> {
         self.0.maintenance.subscribe()
     }
+    /// # Errors: returns an error when the operation fails.
     /// Wait without consuming a blocking-pool slot before starting a scan.
     pub async fn wait(&self, context: &OpContext) -> Result<(), VfsError> {
         self.0.maintenance.wait(context).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Recheck between syscalls on the blocking filesystem worker.
     pub fn checkpoint(&self, context: &OpContext) -> Result<(), VfsError> {
         self.0.maintenance.blocking_step(context)

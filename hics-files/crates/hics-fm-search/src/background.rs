@@ -42,6 +42,7 @@ fn wait_for(cancel: &impl Fn() -> bool, interval: Duration) {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Maintain the last local catalog of each kind while idle. Both catalogs require a root
 /// explicitly selected by a foreground search, including after a purge.
 pub fn maintain(

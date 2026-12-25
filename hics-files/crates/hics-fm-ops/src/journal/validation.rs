@@ -1,6 +1,7 @@
 //! Cross-event journal validation kept out of `journal.rs` to stay within its line budget.
 use super::{Event, EventKind, JournalError, MutationKind};
 
+/// # Errors: returns an error when the operation fails.
 /// Validate transfer-method and archive declaration/verification fields against prior events.
 ///
 /// Legacy records (Begin `archive_source` + Commit `copy_method: ArchiveStream`, no

@@ -9,6 +9,7 @@ pub struct SearchPaths {
 }
 
 impl SearchPaths {
+    /// # Errors: returns an error when the operation fails.
     /// Select trusted host directories. Never resolve a relative path against cwd.
     pub fn new(
         config: impl AsRef<std::path::Path>,
@@ -26,6 +27,7 @@ impl SearchPaths {
         Ok(Self { config, cache })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Standalone host opt-in. Snapshot XDG defaults before scheduling any work.
     pub fn from_environment() -> Result<Self> {
         let root = |key, fallback: &str| {

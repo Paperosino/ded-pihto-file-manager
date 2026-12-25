@@ -3,6 +3,7 @@ use super::*;
 impl Journal {
     // Compact only independent, settled operations. Never discard recovery evidence,
     // retained payloads, linked inverses or a reservation that has not yet begun.
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn retain_history(&mut self, original: Option<OpId>) -> Result<(), JournalError> {
         use std::collections::BTreeSet;
         let reserved = self.reservations.keys().filter(|id| !self.states.contains_key(id)).count();
@@ -83,6 +84,7 @@ impl Journal {
             })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Reclaim slots for a local window in one rotation. This is only allowed
     /// inside the same in-flight copy job: the caller holds every receipt for
     /// the final grouped Undo. Never evict history from another operation here.

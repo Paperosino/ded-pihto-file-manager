@@ -83,6 +83,7 @@ impl EntryName {
         }
         Cow::Owned(out)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Exact byte decoder for the explicitly labelled rename editor.
     /// Supports backslash, n/r/t, two-digit xHH and u{Unicode scalar} escapes.
     pub fn from_escaped_text(text: &str) -> Result<Self, NameTextError> {

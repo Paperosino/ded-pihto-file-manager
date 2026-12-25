@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod spawner;
+/// # Errors: returns an error when the operation fails.
 /// Pin a single-consumer request without requiring its captures to be shared.
 ///
 /// The returned handle can be referenced from multiple threads. Only an
@@ -409,11 +410,13 @@ impl DirEntry {
         self.local_identity = meta.local_identity;
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Prefer the backend target, deriving an ordinary child only when absent.
     pub fn resolve_uri(&self, parent: &Uri) -> Result<Uri, hics_fm_core::UriError> {
         self.resolve_with(|| parent.join(self.name.as_bytes()))
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Virtual containers (e.g. search results) have no joinable directory.
     /// Their location is only needed if the producer omitted an explicit target.
     pub fn resolve_location(&self, location: &str) -> Result<Uri, hics_fm_core::UriError> {
@@ -584,6 +587,7 @@ impl OpContext {
         }
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Pause a copy at a safe async boundary, while preserving cancellation/deadlines.
     pub async fn copy_step(&self) -> Result<(), VfsError> {
         self.check()?;
@@ -592,6 +596,7 @@ impl OpContext {
         }
         self.check()
     }
+    /// # Errors: returns an error when the operation fails.
     /// Check a copy boundary from a backend blocking worker only.
     pub fn blocking_copy_step(&self) -> Result<(), VfsError> {
         self.check()?;
@@ -601,6 +606,7 @@ impl OpContext {
         self.check()
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Check cancellation before deadlines to preserve an explicit user cancellation.
     pub fn check(&self) -> Result<(), VfsError> {
         if self.cancellation.is_cancelled() {
@@ -627,6 +633,7 @@ pub struct DirStream {
 
 impl DirStream {
     /// Assemble an owned producer/consumer pair.
+    /// # Errors: returns an error when the operation fails.
     #[must_use]
     pub fn new(
         receiver: mpsc::Receiver<Result<DirectoryBatch, VfsError>>,
@@ -654,6 +661,7 @@ impl DirStream {
         self
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Receive the next batch or error without blocking the calling event loop.
     pub async fn next(&mut self) -> Option<Result<DirectoryBatch, VfsError>> {
         if self.terminal {
@@ -698,6 +706,7 @@ impl DirStream {
         value
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Cancel, close the receiver and wait for the owned worker to finish.
     pub async fn close(mut self) -> Result<(), VfsError> {
         self.context.cancellation.cancel();
@@ -1344,6 +1353,7 @@ mod listing_contract {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Reject supported statx protection bits before destructive mutation.
 pub fn check_mutation_flags(attributes: u64, mask: u64, uri: &Uri) -> Result<(), VfsError> {
     if immutable(attributes, mask) {

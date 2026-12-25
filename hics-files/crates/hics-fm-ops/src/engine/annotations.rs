@@ -4,6 +4,7 @@ use crate::{MetadataRefusal, metadata_edit::Intent};
 use std::fs::Metadata;
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Run one local annotation worker. It must request admission exactly once,
     /// after validating its pinned file and before publication. A worker error
     /// without a known refusal leaves the intent unresolved and pauses admission.

@@ -20,6 +20,7 @@ async fn checked(session: &SftpSession, entry: &Entry) -> Result<String> {
     Ok(path)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn rename(
     browser: &Browser,
     index: i32,

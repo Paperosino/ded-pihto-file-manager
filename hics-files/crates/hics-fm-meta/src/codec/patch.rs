@@ -89,6 +89,7 @@ fn patch_tags(action: &str, value: &str, old: &str) -> Result<String> {
     Ok(text)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn apply(action: &str, value: &str, old: Option<&str>) -> Result<String> {
     if value.len() > 65536 {
         return Err(Invalid("attribute exceeds 64 KiB"));
@@ -117,6 +118,7 @@ pub(crate) fn apply(action: &str, value: &str, old: Option<&str>) -> Result<Stri
 }
 
 // serde_json's default map deserializer silently keeps the last duplicate.
+/// # Errors: returns an error when the operation fails.
 pub(super) fn unique_map(text: &str) -> Result<BTreeMap<String, String>> {
     use serde::de::{Deserializer, MapAccess, Visitor};
     struct Unique;

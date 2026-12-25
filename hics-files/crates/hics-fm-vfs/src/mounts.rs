@@ -251,11 +251,13 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
     Err(std::io::Error::other("unstable mount table"))
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Read the cached generation from a blocking worker.
 pub fn cached_plan() -> std::io::Result<MountPlan> {
     snapshot(|s| s.plan.clone())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Blocking storage-worker access to the same event-validated generation.
 /// Contains private mount options. Never log this buffer or send it to the UI.
 pub fn mountinfo_bytes() -> Result<Arc<[u8]>, crate::VfsError> {
@@ -298,6 +300,7 @@ impl MountPlan {
         child
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Bound a read-only preflight request on NFS. Dropping a blocked
     /// syscall's waiter does not unmount a volume or undo a published write.
     pub async fn preflight<T, F: Future<Output = Result<T, crate::VfsError>>>(
@@ -517,6 +520,7 @@ fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Dedicated kernel wakeup. Reopen after notification to consume the old poll generation.
 /// Caller owns the listener future, dropping it closes the fd.
 pub async fn monitor_namespace(

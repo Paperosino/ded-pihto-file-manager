@@ -30,6 +30,7 @@ impl Pair {
         std::iter::once((&self.source, self.expected_parent))
             .chain(self.other.map(|id| (&self.target, id)))
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn guard(&self, child: &Uri) -> Result<(Uri, LocalIdentity), VfsError> {
         let id = if child == &self.target {
             self.other.unwrap_or(self.expected_parent)
@@ -59,6 +60,7 @@ impl Journal {
     pub(crate) fn is_move_group(&self, id: OpId) -> bool {
         self.events().iter().any(|event| event.op==id && matches!(&event.kind, EventKind::BatchPlan{entry,..} if entry.target_parent.is_some()))
     }
+    /// # Errors: returns an error when the operation fails.
     /// Read undo, redo and operation kind from the same snapshot before
     /// the application opens its exclusive journal writer.
     pub fn undo_offers(path: &std::path::Path) -> Result<UndoOffers, JournalError> {
@@ -68,17 +70,20 @@ impl Journal {
         Ok((offer.undo.map(|id| (id, moved)), offer.redo, grouped))
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Identify a persisted cross-directory group before opening a writer.
     pub fn is_grouped_move(path: &std::path::Path, id: OpId) -> Result<bool, JournalError> {
         Ok(Self::open_snapshot(path, Limits::default())?.is_move_group(id))
     }
 }
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Determine whether a committed batch is a move instead of a name edit.
     pub async fn is_grouped_move(&self, id: OpId) -> Result<bool, OperationError> {
         self.journal(move |j| Ok(j.is_move_group(id))).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Move a compatible selection under one durable receipt. None means no
     /// intent or mutation occurred and the caller can use its normal per-item path.
     pub async fn try_move_group(
@@ -125,6 +130,7 @@ impl OperationEngine {
         self.admit_batch(Some(entries), None, context, None).await.map(Some)
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn preflight_move(
         &self,
         pair: &Pair,

@@ -163,6 +163,7 @@ pub fn recovery_entries(journal: &Journal) -> Vec<RecoveryEntry> {
         })
         .collect()
 }
+/// # Errors: returns an error when the operation fails.
 /// Persist explicit user review as a separate append-only terminal event.
 /// Does not inspect, move, delete, or claim ownership of any recorded user path.
 /// A repeated review is idempotent but still requires a healthy journal.
@@ -183,6 +184,7 @@ pub struct RecoveryReport {
     /// Successful copies with explicit metadata losses, newest completion first.
     pub warnings: Vec<CopyWarningEntry>,
 }
+/// # Errors: returns an error when the operation fails.
 /// Inspect an existing private journal with O_RDONLY and a shared nonblocking lock.
 /// This blocking function belongs on a worker or diagnostic CLI thread, never the UI.
 pub fn inspect_recovery_file(
@@ -279,6 +281,7 @@ pub struct HistoryRow {
     pub events: usize,
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Inspect under a shared nonblocking lock and release it before writing output.
 pub fn inspect_history(path: &std::path::Path) -> Result<JournalHistory, JournalError> {
     let journal = Journal::open_snapshot(path, crate::Limits::default())?;

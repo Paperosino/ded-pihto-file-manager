@@ -70,6 +70,7 @@ fn plan(address: &str, source: &str) -> Value {
     json!({"nfs":{"address":address,"plain":format!("mount --mkdir -t nfs {args}"),"recommended":format!("mount --mkdir -t nfs -o {OPTIONS} {args}")}})
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn resolve(address: &str, cancel: &Cancellable) -> Result<Value> {
     let source = source(address)?;
     if crate::routes::load(false)["nfs"] == true {

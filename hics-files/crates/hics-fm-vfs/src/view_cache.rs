@@ -177,6 +177,7 @@ pub fn preview(uri: &Uri, order: &str, remote: bool, background: bool) -> Option
     }
     Some(rows)
 }
+/// # Errors: returns an error when the operation fails.
 /// Last space observation for the status bar only. Never used for write admission.
 pub async fn display_space(
     uri: &Uri,

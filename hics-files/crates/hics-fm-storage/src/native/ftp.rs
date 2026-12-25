@@ -144,6 +144,7 @@ impl Login {
         .map_err(|_| crate::StorageError::Connection)?
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) async fn list(&self, url: &Url) -> Result<(Vec<(String, bool)>, usize)> {
         let (rows, skipped, pasv) = self
             .run(url, |ftp, _| {
@@ -185,6 +186,7 @@ impl Login {
         Ok((rows, skipped))
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) async fn read<W: std::io::Write + Send + 'static>(
         &self,
         row: &Entry,
@@ -214,6 +216,7 @@ impl Login {
         .await
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) async fn store(
         &self,
         base: &Url,

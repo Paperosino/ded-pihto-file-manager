@@ -19,6 +19,7 @@ pub struct StoragePaths {
 }
 
 impl StoragePaths {
+    /// # Errors: returns an error when the operation fails.
     /// Runtime may be absent. Temporary exports then remain disabled.
     pub fn new(
         config: impl AsRef<std::path::Path>,
@@ -39,6 +40,7 @@ impl StoragePaths {
         Ok(Self { config, cache, data, state, runtime })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Standalone opt-in. Resolving the environment creates no files.
     pub fn from_environment() -> Result<Self> {
         let root = |key, fallback: &str| {
@@ -68,6 +70,7 @@ impl StoragePaths {
         &self.data
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Select once per process. Never redirect a pending transfer or trust database.
     pub fn install(self) -> Result<()> {
         if let Err(other) = PROFILE.set(self) {
@@ -79,6 +82,7 @@ impl StoragePaths {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn paths() -> Result<&'static StoragePaths> {
     PROFILE.get().ok_or(StorageError::Profile)
 }

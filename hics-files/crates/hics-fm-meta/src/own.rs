@@ -22,6 +22,7 @@ fn confirm(path: &Path, file: &File) -> Result<Metadata> {
     }
     Ok(held)
 }
+/// # Errors: returns an error when the operation fails.
 /// Enumerate extended attribute names without disclosing their values.
 pub fn names(path: &Path) -> Result<Value> {
     let file = file::pin(path)?;
@@ -41,11 +42,13 @@ pub fn names(path: &Path) -> Result<Value> {
         .collect::<Vec<_>>();
     Ok(json!({"names":list,"remaining":remaining}))
 }
+/// # Errors: returns an error when the operation fails.
 /// Read and index known fields. Does not follow a leaf symlink.
 pub fn metadata(dir: &Path, path: &Path) -> Result<Value> {
     access(dir, path, None, None, None, |_| Ok(()))
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Run admission against the pinned file after validation, before publication.
 /// The identity and timestamp are checked again after admission.
 pub fn edit(
@@ -56,6 +59,7 @@ pub fn edit(
 ) -> Result<Value> {
     access(dir, path, Some(change), None, None, admit)
 }
+/// # Errors: returns an error when the operation fails.
 /// Read for an existing selection. Reject a replacement before indexing its metadata.
 pub fn inspect(dir: &Path, path: &Path, identity: (u32, u32, u64)) -> Result<Value> {
     match access(dir, path, None, Some(identity), None, |_| Ok(())) {
@@ -63,6 +67,7 @@ pub fn inspect(dir: &Path, path: &Path, identity: (u32, u32, u64)) -> Result<Val
         result => result,
     }
 }
+/// # Errors: returns an error when the operation fails.
 /// Apply an edit only to the same selection and attribute snapshot returned by inspect.
 pub fn edit_inspected(
     dir: &Path,
@@ -223,6 +228,7 @@ fn access(
     result.map_err(|e| if written { Error::Written(Box::new(e)) } else { e })
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Resolve tag colors from an explicit TOML file without modifying file attributes.
 pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
     use std::{io::Read, os::unix::fs::OpenOptionsExt};
@@ -258,6 +264,7 @@ pub fn tag_colors(path: &Path, tags: &[Value]) -> Result<Vec<Value>> {
         .collect())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Read only the portable tags. Keep the descriptor so callers can bind a hit
 /// to the same object without reopening its pathname or populating the cache.
 pub fn portable_tags(path: &Path) -> Result<(File, Vec<String>)> {

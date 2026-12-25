@@ -141,6 +141,7 @@ impl ServerCertVerifier for Pinned {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn webdav(url: &super::super::Url) -> Result<ClientConfig> {
     let profile = select(url)?;
     let crypto = provider();

@@ -73,6 +73,7 @@ pub(crate) fn valid_key(k: &str) -> bool {
         && k.len() <= 64
         && k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn fields(text: &str) -> Result<BTreeMap<String, String>> {
     if text.len() > 8192 {
         return Err(Invalid("fields exceed 8 KiB"));
@@ -83,6 +84,7 @@ pub(crate) fn fields(text: &str) -> Result<BTreeMap<String, String>> {
     }
     Ok(map)
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn edit(action: &str, value: &str, old: &str) -> Result<String> {
     if value.len() > 65536 {
         return Err(Invalid("attribute exceeds 64 KiB"));

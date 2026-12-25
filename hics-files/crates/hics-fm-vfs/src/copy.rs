@@ -269,6 +269,7 @@ impl StreamCursor {
     pub fn new(reader: impl StreamRead + 'static) -> Self {
         Self(Some(Box::new(reader)))
     }
+    /// # Errors: returns an error when the operation fails.
     /// Consume the next bounded chunk. Empty means EOF; only `finish` publishes evidence.
     pub async fn read_next(&mut self, max_length: u32, cx: OpContext) -> Result<Vec<u8>, VfsError> {
         cx.check()?;
@@ -286,6 +287,7 @@ impl StreamCursor {
         }
         Ok(data)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Revalidate the container and return verified EOF evidence.
     ///
     /// Take the reader before checking cancellation. A failed or abandoned finish

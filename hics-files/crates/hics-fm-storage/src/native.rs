@@ -117,6 +117,7 @@ pub struct Browser {
     host_lease: Arc<crate::admission::HostLease>,
     _connection: crate::connection::ConnectionId,
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn admission_host(text: &str) -> Result<String> {
     let canonical = super::canonical_server(text)?;
     let (_, rest) = canonical.split_once("://").ok_or(crate::StorageError::Invalid)?;
@@ -136,6 +137,7 @@ pub(crate) fn admission_host(text: &str) -> Result<String> {
     }
     Ok(host)
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn endpoint(text: &str) -> Result<Url> {
     super::address(text)?;
     let text = super::canonical_server(text)?;
@@ -207,6 +209,7 @@ impl Browser {
 
     /// Exercise STAT and no-clobber RENAME on the private benchmark upload.
     /// No path from the GUI or arbitrary remote endpoint is accepted.
+    /// # Errors: returns an error when the operation fails.
     #[cfg(all(feature = "network-acceptance", feature = "native-sftp"))]
     pub async fn benchmark_upload(&self) -> Result<(u128, u128)> {
         let Transport::Sftp { session, .. } = &self.transport else {
@@ -278,10 +281,12 @@ impl Browser {
         })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Current remote directory for admission accounting.
     pub fn location(&self) -> Result<&str> {
         self.stack.last().map(Url::as_str).ok_or(crate::StorageError::Changed)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Establish a verified connection and return its initial directory.
     pub async fn connect(
         text: &str,
@@ -290,6 +295,7 @@ impl Browser {
     ) -> Result<(Self, Value)> {
         Self::login(text, user, password, false, false).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// SSH agent use and Secret Service storage are independent explicit choices.
     pub async fn login(
         text: &str,
@@ -308,6 +314,7 @@ impl Browser {
         )
         .await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Start a session with an explicit FTPS session or SSH host key decision.
     pub async fn login_with_certificate(
         text: &str,
@@ -452,6 +459,7 @@ impl Browser {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     /// Navigate from an immutable row selection, without accepting user-supplied destination URLs.
     pub async fn select(&mut self, index: i32) -> Result<Value> {
         self.ensure_live().await?;

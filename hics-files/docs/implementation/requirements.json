@@ -5487,7 +5487,7 @@
         "docs/implementation/audits/criteria/REQ-ENG-098.json",
         "docs/implementation/acceptance/REQ-ENG-098.json"
       ],
-      "remaining": "Массовое добавление # Errors упирается в лимит 1500 строк (journal.rs/filter.rs); нужен перенос кода/тестов или точечное документирование без раздувания."
+      "remaining": "# Errors добавлены; format_timestamp вынесен в journal_clock.rs для лимита 1500; acceptance workspace-стадия блокируется 60-секундным бюджетом при нагрузке."
     },
     {
       "id": "REQ-ENG-099",

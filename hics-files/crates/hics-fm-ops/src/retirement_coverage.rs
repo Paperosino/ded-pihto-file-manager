@@ -33,6 +33,7 @@ fn compatible(a: LocalIdentity, b: LocalIdentity) -> bool {
         && a.inode == b.inode
         && a.birth == b.birth
 }
+/// # Errors: returns an error when the operation fails.
 /// Check ordered coverage, unique operations, target names, publication identities and
 /// hardlink topology. Every node must have exactly its required create/copy/finalize steps.
 pub fn retirement_coverage(

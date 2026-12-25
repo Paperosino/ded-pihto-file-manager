@@ -101,6 +101,7 @@ impl Flow {
             changed.await;
         }
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn run<T>(&self, request: impl Future<Output = Result<T>>) -> Result<T> {
         let active = self.enter().await;
         let _host = if let Some(host) = &self.host { Some(host.range().await?) } else { None };
@@ -154,6 +155,7 @@ fn adaptive_windows_are_bounded_and_cancellation_releases_slots() -> std::io::Re
 mod netem;
 
 impl Flow {
+    /// # Errors: returns an error when the operation fails.
     /// At most four HTTP range requests per host. Ordered delivery
     /// bounds memory even if the first range is delayed.
     pub(super) async fn ranges<F, R, W>(

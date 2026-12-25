@@ -53,6 +53,7 @@ fn lookup(journal: &Journal, op: OpId) -> Option<Stage> {
 }
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Pick an unpublished destination. stage_extraction creates the 0700 directory,
     /// pins its parent and publishes without overwriting an existing name.
     pub fn temporary_extraction_target() -> StageResult<Uri> {
@@ -73,6 +74,7 @@ impl OperationEngine {
         )?)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Move an interrupted extraction, including the verified partial results,
     /// to the ordinary trash. Never descend or permanently delete members.
     pub async fn undo_extraction(
@@ -128,6 +130,7 @@ fn pin(uri: &Uri, id: LocalIdentity) -> StageResult<File> {
 }
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Create and journal a private sibling, run the decoder on a blocking worker
     /// and publish only on success. A failed stage stays available for explicit undo.
     pub async fn stage_extraction(

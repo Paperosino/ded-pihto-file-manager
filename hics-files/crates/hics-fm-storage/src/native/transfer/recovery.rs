@@ -108,6 +108,7 @@ impl Partial {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn download(
     connection: &mut client::Handle<KnownHost>,
     session: &mut Arc<SftpSession>,

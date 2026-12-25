@@ -508,6 +508,8 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:doc-errors":
+        require(re.search(r"^PASS doc errors public_result_functions=[0-9]+$", text, re.M), "public Result documentation audit incomplete")
     elif stage=="script:unsafe-rationale":
         require(re.search(r"^PASS unsafe rationale sites=102 allowed_boundaries=2$", text, re.M),
                 "unsafe rationale audit incomplete")
@@ -1177,6 +1179,7 @@ def commands(out,binary,cases,selected,base):
         "script:tools":["bash","scripts/check-tools.sh"],
         "script:naming-tables":PY+["scripts/check-naming.py"],
         "script:unsafe-rationale":PY+["scripts/check-unsafe-rationale.py"],
+        "script:doc-errors":PY+["scripts/check-doc-errors.py"],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],

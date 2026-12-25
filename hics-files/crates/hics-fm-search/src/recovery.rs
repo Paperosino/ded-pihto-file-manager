@@ -7,6 +7,7 @@ use std::io;
 const PENDING: &str = "pending";
 const REPLAY: &str = ".replaying";
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn enqueue(slot: &fs::File, name: &str) -> io::Result<()> {
     match openat(
         slot,
@@ -23,10 +24,12 @@ pub(super) fn enqueue(slot: &fs::File, name: &str) -> io::Result<()> {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn pending(slot: &fs::File) -> io::Result<()> {
     enqueue(slot, PENDING)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn claim(dir: &Path) -> io::Result<bool> {
     let replay = dir.join(REPLAY);
     match fs::rename(dir.join(PENDING), &replay) {
@@ -39,6 +42,7 @@ pub(super) fn claim(dir: &Path) -> io::Result<bool> {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn acknowledge(dir: &Path) -> io::Result<()> {
     fs::remove_file(dir.join(REPLAY))?;
     fs::File::open(dir)?.sync_all()
@@ -52,6 +56,7 @@ pub(super) fn is_io_fault(error: &SearchError) -> bool {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn check(error: &io::Error) -> Result<()> {
     if error.raw_os_error() == Some(libc::EIO) {
         return Err(io::Error::from_raw_os_error(libc::EIO).into());
@@ -71,6 +76,7 @@ struct State {
 fn state_file(base: &Path, full: bool) -> PathBuf {
     base.join(if full { ".text-v3.recovery" } else { ".catalog-v3.recovery" })
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn save(base: &Path, full: bool, scope: &Scope, status: &str) -> Result<()> {
     let file = tempfile::NamedTempFile::new_in(base)?;
     serde_json::to_writer(
@@ -88,6 +94,7 @@ pub(super) fn save(base: &Path, full: bool, scope: &Scope, status: &str) -> Resu
     fs::File::open(base)?.sync_all()?;
     Ok(())
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn clear(base: &Path, full: bool) -> Result<()> {
     match fs::remove_file(state_file(base, full)) {
         Ok(()) => fs::File::open(base)?.sync_all()?,
@@ -96,6 +103,7 @@ pub(super) fn clear(base: &Path, full: bool) -> Result<()> {
     }
     Ok(())
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn retry(base: &Path, full: bool) -> Result<Option<PathBuf>> {
     use io::Read;
     use std::os::unix::fs::OpenOptionsExt;

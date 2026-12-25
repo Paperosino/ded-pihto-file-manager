@@ -35,6 +35,7 @@ pub(super) fn devices() -> Vec<Value> {
         .collect()
 }
 
+/// # Errors: returns an error when the operation fails.
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
     let _guard = SESSION.try_acquire().map_err(|_| crate::StorageError::Busy)?;

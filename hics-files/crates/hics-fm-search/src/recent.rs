@@ -126,6 +126,7 @@ fn parse(data: &[u8], cancel: &impl Fn() -> bool) -> Result<String> {
     Ok(json!({"rows":rows,"corrupt":partial,"limited":limited,"omitted":omitted}).to_string())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Read only the XBEL document, on the calling worker. Do not follow replacement symlinks.
 pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
     if cancel() {
@@ -150,6 +151,7 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
     parse(&buf[..n], &cancel)
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Capture a fresh identity for reveal only, never for a mutation.
 pub fn recent_target(address: &str) -> Result<String> {
     let uri = Uri::parse(address)?;

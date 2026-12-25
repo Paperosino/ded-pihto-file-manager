@@ -34,6 +34,7 @@ impl Read for Body {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Quota)> {
     // Bound a single event too: an unterminated comment must not grow the buffer indefinitely.
     const EVENT_LIMIT: u64 = 256 * 1024;

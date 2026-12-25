@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 type Last = Arc<Mutex<Option<(crate::StorageError, VfsError)>>>;
 tokio::task_local! {static LAST: Last;}
 
+/// # Errors: returns an error when the operation fails.
 /// Returns a typed cause only when the final operation failed with the same
 /// presentation code. A successful retry or fallback discards earlier failures.
 pub async fn diagnosed<T>(

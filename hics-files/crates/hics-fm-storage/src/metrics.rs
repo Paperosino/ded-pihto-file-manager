@@ -186,6 +186,7 @@ impl Scope {
         };
         Self(Some((scheme(location), op, browser.map(crate::native::Browser::metric_id))))
     }
+    /// # Errors: returns an error when the operation fails.
     /// Track completion, failure or cancellation.
     pub async fn observe(self, work: impl Future<Output = Result<Value>>) -> Result<Value> {
         let Some((index, op, connection)) = self.0 else {

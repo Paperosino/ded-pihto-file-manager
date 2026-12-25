@@ -63,6 +63,7 @@ pub(crate) struct Intent {
 pub struct MetadataBatch(Journal);
 
 impl MetadataEdit {
+    /// # Errors: returns an error when the operation fails.
     /// Reserve the whole transaction before the worker touches an attribute.
     pub fn begin(path: &Path, uri: &Uri, meta: &Metadata) -> Result<Self, JournalError> {
         if !path.is_absolute() || !(meta.is_file() || meta.is_dir()) {
@@ -77,6 +78,7 @@ impl MetadataEdit {
         Self::resume(MetadataBatch(journal), uri, meta)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Take ownership of the clean writer, avoiding a full replay per inode.
     pub fn resume(batch: MetadataBatch, uri: &Uri, meta: &Metadata) -> Result<Self, JournalError> {
         let mut journal = batch.0;
@@ -89,17 +91,20 @@ impl MetadataEdit {
         self.intent.op
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// The caller verified the pinned file and committed the local index.
     pub fn commit(self) -> Result<(), JournalError> {
         self.commit_next().map(drop)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Only a durable commit may hand the writer to the next step.
     pub fn commit_next(mut self) -> Result<MetadataBatch, JournalError> {
         self.intent.commit(&mut self.journal)?;
         Ok(MetadataBatch(self.journal))
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Only for a known refusal before publication. Unknown outcomes require review.
     pub fn refused(mut self, cause: MetadataRefusal) -> Result<(), JournalError> {
         self.intent.refuse(&mut self.journal, cause)
@@ -107,6 +112,7 @@ impl MetadataEdit {
 }
 
 impl Intent {
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn begin(
         journal: &mut Journal,
         uri: &Uri,
@@ -150,6 +156,7 @@ impl Intent {
         Ok(Self { op, observed })
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn commit(self, journal: &mut Journal) -> Result<(), JournalError> {
         journal.append(Event::new(
             self.op,
@@ -168,6 +175,7 @@ impl Intent {
         Ok(())
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn refuse(
         self,
         journal: &mut Journal,

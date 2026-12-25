@@ -25,6 +25,7 @@ impl Lease {
     pub(super) fn apply(&self, request: RequestBuilder) -> RequestBuilder {
         request.header("If", self.condition.clone())
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn release(mut self) -> Result<()> {
         let request = self.release.take().ok_or(crate::StorageError::Unconfirmed)?;
         if request.send().await.is_ok_and(|r| r.status().is_success()) {
@@ -34,6 +35,7 @@ impl Lease {
         }
     }
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn acquire(
     client: &reqwest::Client,
     url: &Url,

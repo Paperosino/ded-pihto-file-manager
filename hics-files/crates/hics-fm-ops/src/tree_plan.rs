@@ -60,6 +60,7 @@ pub struct TreePlan {
     pub logical_bytes: Option<u128>,
 }
 impl TreePlan {
+    /// # Errors: returns an error when the operation fails.
     /// Observe destination ancestry against every captured source directory.
     /// Must be repeated before execution; this is not protection against later namespace moves.
     pub async fn check_destination(
@@ -98,6 +99,7 @@ fn key(id: LocalIdentity) -> (u32, u32, u64) {
 fn append_source(parent: &Uri, name: &EntryName) -> Result<Uri, VfsError> {
     parent.join(name.as_bytes()).map_err(|error| invalid(&error.to_string()))
 }
+/// # Errors: returns an error when the operation fails.
 /// Enumerate a captured local directory without mutations, recursion or following leaf symlinks.
 /// Cancellation/pause is shared with the caller. A failed enumeration never yields a partial plan.
 /// Source changes after preparation must still be checked by every execution-time operation.
@@ -110,6 +112,7 @@ pub async fn plan_tree(
 ) -> Result<TreePlan, VfsError> {
     plan_tree_ref(backend.as_ref(), root, expected, limits, context).await
 }
+/// # Errors: returns an error when the operation fails.
 /// Borrowed-backend variant for batch controllers sharing an existing backend instance.
 pub async fn plan_tree_ref(
     backend: &dyn VfsBackend,

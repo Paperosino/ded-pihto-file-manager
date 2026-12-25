@@ -52,6 +52,7 @@ impl Journal {
         Self::open_snapshot(path, Limits::default())?.read_undo_state()
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn read_undo_state(&self) -> Result<UndoState, JournalError> {
         if let Some(plan) = self.last_move()? {
             let kind = if plan.trash_info.is_some() { UndoKind::Trash } else { UndoKind::Move };
@@ -65,12 +66,14 @@ impl Journal {
         Ok(UndoState { undo, redo, kind })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Offer only the last committed, fully observed move. Older journal
     /// versions have no parent observations and are deliberately ineligible.
     pub fn latest_move(path: &std::path::Path) -> Result<Option<OpId>, JournalError> {
         Ok(Self::open_snapshot(path, Limits::default())?.last_move()?.map(|p| p.op))
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn last_move(&self) -> Result<Option<Plan>, JournalError> {
         if self.tail_offset().is_some() || self.unresolved().next().is_some() {
             return Ok(None);
@@ -135,6 +138,7 @@ impl OperationEngine {
         self.journal(|j| Ok(j.read_undo_state()?)).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Query the active writer without reopening its exclusively locked file.
     /// The boolean distinguishes a single move from a rename group.
     pub async fn latest_undo(&self) -> Result<Option<(OpId, bool)>, OperationError> {
@@ -147,11 +151,13 @@ impl OperationEngine {
         .await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Latest committed undo group that can be redone, if any.
     pub async fn latest_redo(&self) -> Result<Option<OpId>, OperationError> {
         self.journal(|journal| Ok(journal.last_redo()?)).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Persist both parent observations for an explicit move, preserving
     /// single-syscall publication and the normal EXDEV fallback contract.
     pub async fn move_checked(
@@ -169,6 +175,7 @@ impl OperationEngine {
         .await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Invert only the exact offered operation. No path from the UI is trusted.
     pub async fn undo_move(
         &self,
@@ -213,6 +220,7 @@ impl OperationEngine {
         Ok((receipt, moved_from))
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn move_parent(
         &self,
         child: &Uri,
@@ -231,6 +239,7 @@ impl OperationEngine {
         Ok((parent, id))
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn prepare_move(
         &self,
         mode: &MoveMode,

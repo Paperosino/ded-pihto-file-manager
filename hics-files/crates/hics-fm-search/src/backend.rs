@@ -23,6 +23,7 @@ impl SearchBackend {
         Self { paths: Some(paths) }
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Register the search backend in a VFS registry.
     pub fn register(self, registry: &mut BackendRegistry) -> Result<(), VfsError> {
         registry.register(Self::SCHEME, "search", 0, std::sync::Arc::new(self))

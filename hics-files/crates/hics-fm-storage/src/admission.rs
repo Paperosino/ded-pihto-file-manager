@@ -15,6 +15,7 @@ static COUNTS: LazyLock<Mutex<Counts>> = LazyLock::new(Mutex::default);
 /// A request owns its admission through completion, including cancellation of a blocking worker.
 pub struct Admission(String);
 impl Admission {
+    /// # Errors: returns an error when the operation fails.
     /// Enforce the per-location and process ceilings together.
     pub fn acquire(location: &str) -> Result<Self> {
         let key = if let Ok(url) = reqwest::Url::parse(location) {
@@ -75,10 +76,12 @@ pub(crate) struct HostLease(
     tokio::sync::Semaphore,
 );
 impl HostLease {
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn reserve(url: &reqwest::Url) -> Result<std::sync::Arc<Self>> {
         let host = url.host_str().ok_or(crate::StorageError::Invalid)?;
         Self::reserve_host(host)
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn reserve_host(host: &str) -> Result<std::sync::Arc<Self>> {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         if host.is_empty() {
@@ -106,6 +109,7 @@ impl HostLease {
             tokio::sync::Semaphore::new(2),
         )))
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) async fn range(&self) -> Result<tokio::sync::SemaphorePermit<'_>> {
         debug_assert_eq!(self.2.num_permits(), 2);
         tokio::select! {
@@ -135,6 +139,7 @@ pub(crate) struct SshLease(std::sync::Arc<HostLease>);
 
 #[cfg(feature = "native-sftp")]
 impl HostLease {
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn ssh(self: &std::sync::Arc<Self>) -> Result<SshLease> {
         let mut hosts = HOSTS.lock().map_err(|_| crate::StorageError::Unavailable)?;
         let counts = hosts.get_mut(&self.0).ok_or(crate::StorageError::Unavailable)?;

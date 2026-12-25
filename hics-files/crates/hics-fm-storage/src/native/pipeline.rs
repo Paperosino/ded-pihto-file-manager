@@ -40,6 +40,7 @@ async fn channel(
     Ok(Some((raw, limits)))
 }
 
+/// # Errors: returns an error when the operation fails.
 /// The high-level read_dir buffers the entire directory. Use a dedicated
 /// subsystem for incremental listing when available. Dropping it on error
 /// or cancellation also releases the directory handle on the server.
@@ -112,6 +113,7 @@ pub(super) struct Writer {
     pub(super) chunk: usize,
 }
 impl Writer {
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn create(
         connection: &client::Handle<KnownHost>,
         path: &str,
@@ -130,6 +132,7 @@ impl Writer {
             .handle;
         Ok(Some(Self { flow, raw, handle, chunk }))
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn write(&self, offset: u64, data: Vec<u8>) -> Result<u64> {
         let end = offset + data.len() as u64;
         self.flow
@@ -147,6 +150,7 @@ impl Writer {
             .await?;
         Ok(end)
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn finish(self, size: u64) -> Result<()> {
         let actual = self.raw.fstat(&self.handle).await.map_err(failure)?.attrs.size;
         self.raw.close(self.handle).await.map_err(failure)?;
@@ -159,6 +163,7 @@ impl Writer {
 impl Reader {
     /// A second channel shares the authenticated SSH transport. A server
     /// which only allows one session still has the ordinary serial reader.
+    /// # Errors: returns an error when the operation fails.
     #[must_use = "handle the opened resource or propagate the failure"]
     pub(super) async fn open(
         connection: &client::Handle<KnownHost>,
@@ -194,10 +199,12 @@ impl Reader {
         Ok(data)
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn first(&self) -> Result<Vec<u8>> {
         self.range(0, self.size.min(self.chunk as u64)).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn blocks(
         &self,
         start: u64,
@@ -212,6 +219,7 @@ impl Reader {
             .buffered(self.flow.link().window(window.max(self.flow.current())))
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn finish(self) -> Result<()> {
         let after = self.raw.fstat(&self.handle).await.map_err(failure)?.attrs;
         self.raw.close(self.handle).await.map_err(failure)?;
@@ -220,6 +228,7 @@ impl Reader {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn preview(self, window: usize) -> Result<Vec<u8>> {
         let mut bytes = Vec::new();
         {

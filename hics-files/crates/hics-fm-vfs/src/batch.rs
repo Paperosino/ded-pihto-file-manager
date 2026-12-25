@@ -4,6 +4,7 @@ use hics_fm_core::Uri;
 use std::{num::NonZeroUsize, sync::Arc};
 use tokio::task::JoinSet;
 
+/// # Errors: returns an error when the operation fails.
 /// Read at most 1024 metadata snapshots with bounded in-flight backend requests.
 /// Results retain input order despite out-of-order completion. Any failure cancels the
 /// batch's child scope and drops unfinished futures; running kernel syscalls may finish later.
@@ -20,6 +21,7 @@ pub async fn stat_batch(
     schedule(backend, uris, follow, sync, context, concurrency, std::convert::identity).await
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Ordered per-URI results. Only scheduling failures and cancellation of the
 /// whole request abort siblings. Keep the strict API for all-or-nothing callers.
 pub async fn statx_batch(

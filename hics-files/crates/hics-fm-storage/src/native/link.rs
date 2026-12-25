@@ -32,6 +32,7 @@ impl Link {
         if self.slow() { 2 * normal } else { normal }
     }
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn dial(
     addr: std::net::SocketAddr,
 ) -> std::io::Result<(tokio::net::TcpStream, Link)> {

@@ -150,6 +150,7 @@ impl Browser {
     }
 
     /// Return the path of a read-only single-file view until disconnect or idle expiry.
+    /// # Errors: returns an error when the operation fails.
     #[cfg(feature = "native-sftp")]
     pub async fn export_read_only(&mut self, index: i32) -> Result<PathBuf> {
         let Transport::Sftp { session, .. } = &self.transport else {
@@ -265,6 +266,7 @@ impl Browser {
 
 #[cfg(not(feature = "native-sftp"))]
 impl Browser {
+    /// # Errors: returns an error when the operation fails.
     /// No native handle is available in a GVfs-only SFTP build.
     pub async fn export_read_only(&mut self, _index: i32) -> Result<PathBuf> {
         Err(crate::StorageError::Unsupported)
@@ -292,6 +294,7 @@ fn dispatch(label: &str, uri: &str) -> Result<Launch> {
 }
 
 impl Browser {
+    /// # Errors: returns an error when the operation fails.
     /// Open the selected SFTP file with its MIME handler. Only local-only
     /// handlers need the short-lived read-only export.
     pub async fn open_external(&mut self, index: i32) -> Result<Option<PathBuf>> {

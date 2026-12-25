@@ -64,6 +64,7 @@ fn merge(dir: &Path, uri: &Uri) -> Result<()> {
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Best-effort desktop history entry for a successfully dispatched local file, on a worker.
 pub fn record_recent(uri: &Uri) -> Result<()> {
     if !history_enabled(uri) {

@@ -71,6 +71,7 @@ fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     tmp.persist(path).map_err(|_| crate::StorageError::Profile)?;
     fs::File::open(dir).and_then(|f| f.sync_all()).map_err(|_| crate::StorageError::Profile)
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn bytes(path: &Path, max: usize) -> Result<Option<Vec<u8>>> {
     let meta = match fs::symlink_metadata(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
@@ -308,6 +309,7 @@ impl Store {
         Ok(json!({"places":book.connection}))
     }
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn action(action: &str, input: &str) -> Result<Value> {
     if action == "places" {
         let Ok(profile) = crate::profile::paths() else {
@@ -327,6 +329,7 @@ pub(super) fn action(action: &str, input: &str) -> Result<Value> {
     }
     Store::user()?.action(action, input)
 }
+/// # Errors: returns an error when the operation fails.
 /// Store the most recent directory metadata of a previously saved account.
 pub(super) fn record(address: &str, user: &str, path: &str, listing: &Value) -> Result<()> {
     let Ok(profile) = crate::profile::paths() else {

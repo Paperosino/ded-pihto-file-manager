@@ -206,6 +206,7 @@ impl DirFilter {
         matches!(mode, MatchMode::Plain | MatchMode::Fuzzy)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Recompute the visible positions.
     ///
     /// Returns the positions into `entries` that pass, in the order the caller supplied
@@ -214,6 +215,7 @@ impl DirFilter {
         self.apply_at(entries, now_seconds())
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// [`DirFilter::apply`] with an explicit "now", so a relative `last7d` bound is
     /// testable without waiting for the clock.
     pub fn apply_at(
@@ -278,6 +280,7 @@ impl DirFilter {
         Ok(&self.visible)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Narrow an already-applied result for an extended needle.
     ///
     /// Only the currently visible entries are tested, and their relative order is kept, so
@@ -443,6 +446,7 @@ pub struct NameHighlights {
     sensitive: bool,
 }
 impl DirFilter {
+    /// # Errors: returns an error when the operation fails.
     /// Compile once for the viewport. Metadata-only terms do not mark a file name.
     pub fn highlights(&self) -> Result<NameHighlights, FilterError> {
         let sensitive = self.case_sensitive || self.mode == MatchMode::Regex;
@@ -561,6 +565,7 @@ pub struct NameGlob {
     sensitive: bool,
 }
 impl NameGlob {
+    /// # Errors: returns an error when the operation fails.
     /// Compile one bounded expression without expanding the Cartesian product of alternatives.
     pub fn compile(pattern: &str, sensitive: bool) -> Result<Self, FilterError> {
         if pattern.is_empty() || pattern.len() > 4096 || pattern.contains('/') {
@@ -569,6 +574,7 @@ impl NameGlob {
         let prepared = matching_text(pattern, sensitive)?;
         Ok(Self { pattern: compile_glob(&prepared)?, sensitive })
     }
+    /// # Errors: returns an error when the operation fails.
     /// Match the same normalized name the directory filter sees.
     pub fn matches(&self, name: &str) -> Result<bool, FilterError> {
         Ok(!name.contains('/') && self.pattern.is_match(&matching_text(name, self.sensitive)?))

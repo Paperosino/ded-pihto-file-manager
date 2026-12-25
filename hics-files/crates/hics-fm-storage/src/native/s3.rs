@@ -20,6 +20,7 @@ fn parts(url: &Url) -> Result<(&str, &str)> {
     url.path().strip_prefix('/').and_then(|v| v.split_once('/')).ok_or(crate::StorageError::Invalid)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Result<AmazonS3> {
     let (bucket, _) = parts(url)?;
     if !(3..=63).contains(&bucket.len())
@@ -46,6 +47,7 @@ pub(super) fn client(url: &Url, user: String, secret: Zeroizing<String>) -> Resu
     builder.build().map_err(|_| crate::StorageError::Invalid)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn retime(
     store: &AmazonS3,
     url: Url,
@@ -92,6 +94,7 @@ fn failure(e: object_store::Error) -> crate::StorageError {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<(Vec<Entry>, Duration)> {
     let prefix = decode(parts(url)?.1)?;
     let mut rows = Vec::new();
@@ -153,6 +156,7 @@ pub(super) async fn list(store: &AmazonS3, url: &Url) -> Result<(Vec<Entry>, Dur
     Ok((rows, first.ok_or(crate::StorageError::Connection)?))
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn read(
     store: &AmazonS3,
     row: &Entry,
@@ -225,6 +229,7 @@ pub(super) async fn read(
     if left == 0 { Ok(()) } else { Err(crate::StorageError::Changed) }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Copy a bounded, versioned object without relying on CopyObject's destination
 /// preconditions. Never delete by key alone: some servers ignore DELETE If-Match.
 pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<()> {

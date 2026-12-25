@@ -29,6 +29,7 @@ pub struct SavedSearch {
     pub show_in_places: bool,
 }
 impl SavedSearch {
+    /// # Errors: returns an error when the operation fails.
     /// Validate the local scope without filesystem access.
     pub fn location(&self) -> Result<Uri> {
         let raw = self.scope.strip_prefix("subtree:").ok_or("expected subtree scope")?;
@@ -129,10 +130,12 @@ fn rows(doc: &DocumentMut) -> Result<Vec<SavedSearch>> {
     }
     Ok(result)
 }
+/// # Errors: returns an error when the operation fails.
 /// Read saved search metadata without starting the index.
 pub fn list(paths: &super::SearchPaths) -> Result<Vec<SavedSearch>> {
     rows(&load(&paths.config.join("hics-fm"))?)
 }
+/// # Errors: returns an error when the operation fails.
 /// Read one portable definition. Callers must explicitly request execution.
 pub fn portable(path: &Path) -> Result<SavedSearch> {
     let mut entries = rows(&read(path)?)?;
@@ -141,6 +144,7 @@ pub fn portable(path: &Path) -> Result<SavedSearch> {
     }
     entries.pop().ok_or_else(|| "missing search".into())
 }
+/// # Errors: returns an error when the operation fails.
 /// Add a validated definition or remove a single ID under a directory lock.
 pub fn update(paths: &super::SearchPaths, id: &str, add: Option<&SavedSearch>) -> Result<()> {
     let dir = paths.config.join("hics-fm");

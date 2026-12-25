@@ -67,6 +67,7 @@ fn parse(text: &str, target: &Url, user: &str) -> Result<Vec<Hop>> {
     }
     Ok(chosen.unwrap_or_default())
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn load(url: &Url, user: &str) -> Result<Vec<Hop>> {
     let base =
         crate::profile::paths().map_or_else(|_| gio::glib::user_config_dir(), |p| p.config.clone());
@@ -80,6 +81,7 @@ pub(super) fn load(url: &Url, user: &str) -> Result<Vec<Hop>> {
 
 pub(super) trait Stream: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Stream for T {}
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn route(
     hops: &[Hop],
     host: &str,

@@ -12,6 +12,7 @@ pub struct CopyBatchEntry {
     pub identity: BatchIdentity,
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn valid(event: &Event, limit: usize) -> Result<(), JournalError> {
     let (EventKind::CopyBatch { entries } | EventKind::CopyPart { entries, .. }) = &event.kind
     else {
@@ -38,6 +39,7 @@ pub(super) fn valid(event: &Event, limit: usize) -> Result<(), JournalError> {
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn last(
     journal: &Journal,
     cutoff: &str,
@@ -64,6 +66,7 @@ pub(super) fn last(
     };
     Ok(Some((last.op, entries)))
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn split(
     op: OpId,
     entries: Vec<CopyBatchEntry>,
@@ -104,6 +107,7 @@ pub(super) fn split(
         .collect()
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn check_part(
     journal: &Journal,
     event: &Event,

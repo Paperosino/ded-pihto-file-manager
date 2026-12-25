@@ -32,6 +32,7 @@ fn unsupported(error: &Error) -> bool {
     )
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Portable count for the UI/read-through path.
 pub(crate) fn read_portable(file: &File) -> Result<Option<u64>> {
     match crate::file::read(file, XATTR_OPENED) {
@@ -107,6 +108,7 @@ fn write_portable(file: &File, count: u64) -> Result<()> {
     Err(Error::Conflict)
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Called after desktop dispatch with the actual opened handle, on a worker.
 pub fn record(dir: &Path, file: &File) -> Result<bool> {
     record_at(dir, file, || {
@@ -159,6 +161,7 @@ fn record_at(dir: &Path, file: &File, now: impl FnOnce() -> Result<u128>) -> Res
     Ok(true)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn read(db: &rusqlite::Connection, meta: &std::fs::Metadata) -> Result<Option<String>> {
     Ok(cache::get(db, meta, COUNT)?
         .and_then(|(raw, _)| raw.parse::<u64>().ok())

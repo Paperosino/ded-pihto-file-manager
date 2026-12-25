@@ -1,6 +1,7 @@
 //! Bounded XBEL transformation preserving foreign metadata.
 use super::*;
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn update(bytes: &[u8], uri: &Uri, now: &str) -> Result<Option<Vec<u8>>> {
     let mut reader = Reader::from_reader(bytes);
     reader.config_mut().expand_empty_elements = true;

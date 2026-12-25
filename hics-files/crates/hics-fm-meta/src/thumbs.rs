@@ -108,6 +108,7 @@ impl Batch {
         Ok(())
     }
 }
+/// # Errors: returns an error when the operation fails.
 /// Buffer one access by hashed file name, never by URI.
 pub fn touch(root: &Path, name: &str) -> Result<()> {
     if name.len() != 36
@@ -124,6 +125,7 @@ pub fn touch(root: &Path, name: &str) -> Result<()> {
         i64::try_from(stamp).unwrap_or(i64::MAX),
     )
 }
+/// # Errors: returns an error when the operation fails.
 /// Combine committed and buffered last-use times for the next private eviction.
 pub fn recency(root: &Path) -> Result<BTreeMap<String, i64>> {
     let db = database(root)?;

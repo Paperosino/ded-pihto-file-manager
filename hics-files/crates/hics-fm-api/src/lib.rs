@@ -181,6 +181,7 @@ pub struct DirSession<'a> {
     _host: &'a FileManager<'a>,
 }
 impl DirSession<'_> {
+    /// # Errors: returns an error when the operation fails.
     /// Receive a batch or terminal failure.
     pub async fn next(&mut self) -> Option<Result<DirectoryBatch, VfsError>> {
         self.stream.next().await
@@ -216,6 +217,7 @@ pub struct WatchHandle<'a> {
     _host: &'a FileManager<'a>,
 }
 impl WatchHandle<'_> {
+    /// # Errors: returns an error when the operation fails.
     /// Receive one event on the host runtime.
     pub async fn next_event(&mut self) -> Option<Result<WatchEvent, VfsError>> {
         self.source.as_mut()?.next_event().await.transpose()

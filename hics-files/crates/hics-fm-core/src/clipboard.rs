@@ -65,6 +65,7 @@ pub enum FileClipboardError {
     Conflict,
 }
 impl FileClipboard {
+    /// # Errors: returns an error when the operation fails.
     /// Validate/canonicalize an owned selection without reading any path.
     pub fn from_uris(uris: Vec<Uri>, effect: ClipboardEffect) -> Result<Self, FileClipboardError> {
         if uris.len() > FILE_CLIPBOARD_ITEMS {
@@ -88,6 +89,7 @@ impl FileClipboard {
         }
         Ok(Self { uris: result, effect })
     }
+    /// # Errors: returns an error when the operation fails.
     /// Build interoperable formats; all allocations are bounded before publication.
     pub fn encode(&self) -> Result<EncodedFileClipboard, FileClipboardError> {
         if self.uris.len() > FILE_CLIPBOARD_ITEMS {
@@ -137,6 +139,7 @@ impl FileClipboard {
         })
     }
 }
+/// # Errors: returns an error when the operation fails.
 /// Parse a complete transport snapshot. A malformed preferred format is never downgraded
 /// to plain text; disagreeing intents/lists fail before any file operation.
 pub fn parse_file_clipboard(
@@ -520,6 +523,7 @@ mod tests {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Validate an entire URI-list before accepting a copy drop. Component comparisons
 /// intentionally do not resolve symlinks. The copy backend also guards real ancestry.
 pub fn parse_copy_drop(data: &[u8], target: &Uri) -> Result<FileClipboard, FileClipboardError> {

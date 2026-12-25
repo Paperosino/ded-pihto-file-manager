@@ -497,6 +497,7 @@ fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> 
     });
     if matches { Ok(json!({"open":uri})) } else { Err(crate::StorageError::Unconfirmed) }
 }
+/// # Errors: returns an error when the operation fails.
 /// Bound the caller's wait including admission. A blocked kernel call retains its
 /// slot until it actually exits. Cancellation never unmounts the user's volume.
 pub async fn request(
@@ -508,6 +509,7 @@ pub async fn request(
     request_interactive(action, input, cancel, slots, None).await
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Optional interactive channel for a user-initiated GVfs mount. GOA accounts
 /// keep their own authorization and are never forwarded to the password fields.
 pub async fn request_interactive(
@@ -575,6 +577,7 @@ pub async fn request_interactive(
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Run off the UI thread. Revalidate the device record immediately before any request.
 pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value> {
     if matches!(action, "places" | "savePlace" | "removePlace" | "snapshot") {

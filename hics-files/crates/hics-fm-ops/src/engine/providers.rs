@@ -2,6 +2,7 @@
 use super::*;
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Open an engine with typed source routing and a local stream destination.
     ///
     /// `sources` resolves non-local schemes (for example `archive`) to a read-only
@@ -43,6 +44,7 @@ impl OperationEngine {
             closing: AtomicBool::new(false),
         })))
     }
+    /// # Errors: returns an error when the operation fails.
     /// Explicit recovery admission for an existing private journal only.
     /// Never creates a missing file/parent or repairs a torn tail. Ordinary execute
     /// stays paused while unresolved history exists; clean journals admit ordinary
@@ -61,6 +63,7 @@ impl OperationEngine {
         )
         .await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Recovery admission retaining the same typed source/destination providers as the
     /// ordinary engine. Recovery never turns an archive source into a local path.
     pub async fn open_for_recovery_with_providers(
@@ -92,6 +95,7 @@ impl OperationEngine {
             closing: AtomicBool::new(false),
         })))
     }
+    /// # Errors: returns an error when the operation fails.
     /// Copy one verified archive member stream into a local destination.
     ///
     /// This is the narrow OPS-020 engine route: the engine must have been opened with
@@ -112,11 +116,13 @@ impl OperationEngine {
     ) -> Result<Receipt, OperationError> {
         self.execute(Mutation::CopyFile { source, target, options }, context).await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Inspect unresolved entries after an uncertain result. Running operations are
     /// not exposed as recovery work. All journal access stays off the calling thread.
     pub async fn recovery_entries(&self) -> Result<Vec<crate::RecoveryEntry>, OperationError> {
         self.recovery_report().await.map(|report| report.pending)
     }
+    /// # Errors: returns an error when the operation fails.
     /// Coherent bounded snapshot of pending recovery work and completed warnings.
     pub async fn recovery_report(&self) -> Result<crate::RecoveryReport, OperationError> {
         if self.0.closing.load(Ordering::Acquire) {
@@ -142,6 +148,7 @@ impl OperationEngine {
         })
         .await
     }
+    /// # Errors: returns an error when the operation fails.
     /// Explicitly acknowledge one reviewed uncertain result without touching its
     /// filesystem objects. Waits for owned jobs before persisting the decision.
     /// This does not assert success or make the operation eligible for undo.

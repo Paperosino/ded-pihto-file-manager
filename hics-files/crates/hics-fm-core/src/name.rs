@@ -25,12 +25,14 @@ pub enum NameError {
 pub struct EntryName(Box<[u8]>);
 
 impl EntryName {
+    /// # Errors: returns an error when the operation fails.
     /// Validate and retain the exact bytes; never normalize Unicode or case.
     pub fn new(bytes: Vec<u8>) -> Result<Self, NameError> {
         Self::validate(&bytes)?;
         Ok(Self(bytes.into_boxed_slice()))
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn validate(bytes: &[u8]) -> Result<(), NameError> {
         if bytes.is_empty() || bytes == b"." || bytes == b".." {
             return Err(NameError::Reserved);

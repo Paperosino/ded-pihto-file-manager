@@ -141,6 +141,7 @@ impl ListingScheme {
         })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Include synchronous admission in the measurement, then transfer ownership to the stream.
     pub fn measure(
         self,
@@ -190,6 +191,7 @@ impl Drop for RequestTimer {
 #[derive(Debug, Default)]
 pub(crate) struct Listing(Option<Span>);
 impl Listing {
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn delivered(&mut self, value: Option<&Result<DirectoryBatch, VfsError>>) {
         if self.0.is_none() {
             return;

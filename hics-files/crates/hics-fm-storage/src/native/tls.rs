@@ -4,6 +4,7 @@ use rustls::{
 };
 use std::sync::Arc;
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn roots() -> super::Result<RootCertStore> {
     let mut roots = RootCertStore::empty();
     roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
@@ -32,6 +33,7 @@ pub(super) fn provider() -> Arc<CryptoProvider> {
 }
 
 const VERSIONS: &[&rustls::SupportedProtocolVersion] = &[&version::TLS13, &version::TLS12];
+/// # Errors: returns an error when the operation fails.
 pub(super) fn builder(
     crypto: Arc<CryptoProvider>,
 ) -> Result<ConfigBuilder<ClientConfig, WantsVerifier>, rustls::Error> {

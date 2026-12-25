@@ -476,6 +476,7 @@ fn collisions(
     conflicts.sort_unstable();
     conflicts
 }
+/// # Errors: returns an error when the operation fails.
 /// Build a preview in the supplied display order. Occupied entries include their raw parent key.
 /// Selected source names are released together, allowing cycles. No filesystem mutation occurs.
 pub fn preview_batch_rename(

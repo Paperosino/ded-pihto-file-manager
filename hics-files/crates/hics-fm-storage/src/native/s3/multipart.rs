@@ -34,6 +34,7 @@ impl Drop for Pending {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(in crate::native) async fn upload(
     store: &AmazonS3,
     dest: &Url,

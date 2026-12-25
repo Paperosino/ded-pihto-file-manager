@@ -35,6 +35,7 @@ impl Drop for StorageAttempt {
 }
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Reserve and sync the intent before polling a storage mutation.
     /// Only stable action labels accepted by the journal are permitted.
     pub async fn begin_storage(&self, action: &str) -> Result<StorageAttempt, OperationError> {
@@ -80,6 +81,7 @@ impl StorageAttempt {
         self.id
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Settle the attempt. A failed transfer ends the attempt without granting
     /// any inverse authority. Protocol-specific recovery still owns remote parts.
     pub async fn finish(mut self, outcome: StorageOutcome) -> Result<(), OperationError> {

@@ -10,6 +10,7 @@ pub(super) struct Scope {
     pub mount: u64,
     pub id: Identity,
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) fn resolve<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::Result<T> {
     let mut left = 3;
     loop {
@@ -20,6 +21,7 @@ pub(super) fn resolve<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rus
     }
 }
 impl Scope {
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn select(path: &Path) -> Result<Self> {
         if !path.is_absolute() {
             return Err("absolute search root required".into());
@@ -50,6 +52,7 @@ impl Scope {
         scope.verify()?;
         Ok(scope)
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn exact(path: &Path) -> Result<Self> {
         let scope = Self::select(path)?;
         if path != scope.path {
@@ -57,6 +60,7 @@ impl Scope {
         }
         Ok(scope)
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn verify(&self) -> Result<()> {
         let path = fs::read_link(format!("/proc/self/fd/{}", self.file.as_raw_fd()))?;
         let current = fs::symlink_metadata(&self.path)?;
@@ -69,6 +73,7 @@ impl Scope {
         }
         Ok(())
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn metadata(&self, path: &Path) -> std::io::Result<fs::Metadata> {
         if path == self.path {
             return self.file.metadata();
@@ -89,6 +94,7 @@ impl Scope {
         })?;
         fs::File::from(fd).metadata()
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn finish<T>(&self, result: Result<T>) -> Result<T> {
         let value = result?;
         self.verify()?;
@@ -113,6 +119,7 @@ impl<'a> StampReader<'a> {
     pub(crate) fn new(scope: &'a Scope) -> Self {
         Self { scope, parent: None }
     }
+    /// # Errors: returns an error when the operation fails.
     pub(crate) fn read(&mut self, path: &Path) -> std::io::Result<(Stamp, bool)> {
         use std::io::ErrorKind::InvalidInput;
         if path == self.scope.path {

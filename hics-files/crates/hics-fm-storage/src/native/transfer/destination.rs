@@ -1,6 +1,7 @@
 //! destination module for transfer.
 use super::*;
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn target(base: &Url, name: &str) -> Result<Url> {
     if !component(base.scheme(), name) || name.len() > 255 {
         return Err(crate::StorageError::InvalidName);

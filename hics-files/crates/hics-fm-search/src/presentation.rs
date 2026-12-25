@@ -34,6 +34,7 @@ fn ranges(name: &str, needle: &str) -> Result<Vec<[usize; 2]>> {
     Ok(out)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn explain(row: &mut Json, needle: &str, content: Option<f32>) -> Result<()> {
     let name = row["name"].as_str().ok_or("missing name")?;
     let spans = ranges(name, needle)?;

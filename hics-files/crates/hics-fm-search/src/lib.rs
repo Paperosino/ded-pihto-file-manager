@@ -752,6 +752,7 @@ fn run(
     }
     Ok(report.to_string())
 }
+/// # Errors: returns an error when the operation fails.
 /// Publish an initial result and refresh the active catalog off the UI thread.
 /// Closing the owner or replacing its request cancels the subscription.
 pub fn follow(
@@ -798,12 +799,14 @@ pub fn follow(
         }
     }
 }
+/// # Errors: returns an error when the operation fails.
 /// Remove only the catalog slots owned by this version, under the writer lock.
 pub fn clear_index(paths: &SearchPaths) -> Result<()> {
     let cache = private_cache(paths)?;
     let _guard = durable::exclusive(&cache)?;
     durable::purge(&cache)
 }
+/// # Errors: returns an error when the operation fails.
 /// Logical bytes per root across the two published Tantivy catalogs.
 /// Called on a blocking worker, without resolving or mounting catalogued paths.
 pub fn index_usage(paths: &SearchPaths) -> Result<String> {
@@ -844,6 +847,7 @@ fn lower_priority() {
         crate::diagnostics::warn("lib", "hics-fm: failed to set idle search I/O", &error);
     }
 }
+/// # Errors: returns an error when the operation fails.
 /// Search names on a blocking worker without consulting host settings or
 /// creating, modifying or clearing a persistent index. Honor local exclusions.
 pub fn walk_names(location: &Uri, text: &str, cancel: impl Fn() -> bool) -> Result<String> {
@@ -860,6 +864,7 @@ pub fn walk_names(location: &Uri, text: &str, cancel: impl Fn() -> bool) -> Resu
     scope.finish(run(&scope.path, text, None, true, cancel))
 }
 
+/// # Errors: returns an error when the operation fails.
 /// A query-free, local branch listing. Shares search confinement, exclusions
 /// and access checks but never consults or populates the persistent index.
 pub fn branch(paths: &SearchPaths, uri: &str, cancel: impl Fn() -> bool) -> Result<String> {
@@ -908,6 +913,7 @@ pub fn branch(paths: &SearchPaths, uri: &str, cancel: impl Fn() -> bool) -> Resu
     scope.finish(Ok(report.to_string()))
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Run on a dedicated worker. Use a fresh traversal when explicitly requested.
 pub fn search(
     paths: &SearchPaths,
@@ -1361,6 +1367,7 @@ fn documents_first_and_every_cursor_preserves_the_remaining_prefix() -> Result<(
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Cap private data allocations in the dedicated Linux index process.
 /// Never raise inherited limits or apply this to the interactive process.
 pub fn limit_index_heap() -> std::io::Result<u64> {

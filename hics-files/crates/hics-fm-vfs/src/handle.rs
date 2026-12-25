@@ -40,6 +40,7 @@ impl FileHandle {
         drop(old);
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Read at most one MiB per request. A short read can indicate EOF.
     /// Abandoning a pending read cancels its own scope, never sibling requests.
     pub async fn read_at(

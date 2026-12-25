@@ -90,6 +90,7 @@ enum Target {
 }
 
 impl Uri {
+    /// # Errors: returns an error when the operation fails.
     /// Construct a local file URI from an absolute Linux path without filesystem access.
     pub fn from_absolute_bytes(path: &[u8]) -> Result<Self, UriError> {
         if !path.starts_with(b"/") {
@@ -114,6 +115,7 @@ impl Uri {
         Ok(Self(Arc::new(UriData { encoded: encoded.into(), target: Target::File(path.into()) })))
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Construct a typed URI from its canonical components.
     ///
     /// This is fallible (unlike the illustrative signature in the VFS specification) because
@@ -156,6 +158,7 @@ impl Uri {
         }
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Append exactly one raw POSIX child name, without interpreting percent escapes.
     ///
     /// Archive addresses are traversed through their own typed path representation; joining a
@@ -174,11 +177,13 @@ impl Uri {
         Self::from_absolute_bytes(&path)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Parse and normalize a local file or archive URI.
     pub fn canonicalize(input: &str) -> Result<Self, UriError> {
         Self::parse(input)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Parse a local `file://` or read-only `archive://` URI.
     ///
     /// Unsupported schemes remain `NotLocal`; credentials in an authority are refused before
@@ -370,6 +375,7 @@ impl Uri {
         }
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Convert only a local `file://` URI to a filesystem path.
     ///
     /// Archive members have no local path and are refused instead of being projected onto a

@@ -41,6 +41,7 @@ fn open_checked(
     Ok((actual.is_file() && stamp(&actual) == stamp(expected)).then_some(file))
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) fn text(
     cache: &Path,
     root: &File,
@@ -59,6 +60,7 @@ pub(super) fn text(
     read_verified(cache, file, relative, meta, cancel)
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Read from the descriptor whose identity and access were just verified.
 pub(super) fn read_verified(
     cache: &Path,

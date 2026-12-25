@@ -37,6 +37,7 @@ impl Drop for Session {
         self.stop.cancel();
     }
 }
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn present(row: Value) -> Result<()> {
     if tokio::task::spawn_blocking(move || crate::mtp::devices().contains(&row))
         .await
@@ -48,6 +49,7 @@ pub(super) async fn present(row: Value) -> Result<()> {
     }
 }
 impl Browser {
+    /// # Errors: returns an error when the operation fails.
     /// Resolve a picked camera object in this live folder. A row is usable only
     /// until the next navigation or device event. Never persist it in history.
     pub fn camera_picker_index(&self, uri: &str) -> Result<i32> {
@@ -92,6 +94,7 @@ impl Browser {
             tokio::select! {_=changed.cancelled()=>true,_=stop.cancelled()=>false}
         })
     }
+    /// # Errors: returns an error when the operation fails.
     /// Import JPEG objects serially. Already published files survive an error.
     pub async fn import_jpegs(
         &mut self,
@@ -127,6 +130,7 @@ impl Browser {
         Ok(total)
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Open a read-only hierarchical import view of the selected USB generation.
     pub async fn camera(row: Value) -> Result<(Self, Value)> {
         tokio::time::timeout(STALL, Self::attach_camera(row)).await.map_err(|_| GONE)?
@@ -319,6 +323,7 @@ impl Session {
             json!({"items":items,"scheme":"mtp","caps":{"readOnly":true,"deviceMove":self.device_move,"rename":false,"move":false},"title":folder.label,"displayPath":self.display_path(),"back":self.current!=0,"skipped":0}),
         )
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) fn select(
         &mut self,
         index: i32,
@@ -341,6 +346,7 @@ impl Session {
         self.view(url, entries)
     }
 
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn download(
         &mut self,
         index: i32,

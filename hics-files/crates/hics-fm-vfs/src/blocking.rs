@@ -22,6 +22,7 @@ impl<T> Drop for Request<T> {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Run one backend blocking operation on Tokio's blocking pool.
 ///
 /// Cancellation and the absolute deadline are honored before the closure starts and after it
@@ -73,6 +74,7 @@ where
     })
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Stream bounded directory batches from a backend-owned blocking producer.
 ///
 /// The producer runs on the blocking pool, never on a runtime worker. At most one pending

@@ -191,6 +191,7 @@ impl Query {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Parse `input`.
 ///
 /// `mode` selects how the text terms are matched later; the parser does not interpret

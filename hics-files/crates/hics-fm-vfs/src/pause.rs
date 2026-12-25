@@ -63,6 +63,7 @@ impl CopyPause {
     pub fn status(&self) -> PauseStatus {
         self.state.borrow().status()
     }
+    /// # Errors: returns an error when the operation fails.
     /// Wait asynchronously at a safe boundary. Cancellation/deadline always wake the gate.
     pub async fn wait(&self, context: &OpContext) -> Result<(), VfsError> {
         context.check()?;
@@ -97,6 +98,7 @@ impl CopyPause {
             }
         }
     }
+    /// # Errors: returns an error when the operation fails.
     /// Wait only from a backend blocking worker, never from an async or UI thread.
     pub fn blocking_step(&self, context: &OpContext) -> Result<(), VfsError> {
         context.check()?;

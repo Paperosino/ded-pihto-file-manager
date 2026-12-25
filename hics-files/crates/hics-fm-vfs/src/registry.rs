@@ -28,6 +28,7 @@ fn canonical(s: &str) -> Result<String, VfsError> {
 }
 
 impl BackendRegistry {
+    /// # Errors: returns an error when the operation fails.
     /// Add a named backend without silently replacing an existing binding.
     pub fn register(
         &mut self,
@@ -48,6 +49,7 @@ impl BackendRegistry {
         Ok(())
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Prefer the exact user setting, otherwise highest priority and then
     /// lexicographically smallest identifier regardless of registration order.
     pub fn resolve(
@@ -72,6 +74,7 @@ impl BackendRegistry {
             .ok_or(VfsError::BackendUnavailable { scheme, reason: "preferred_backend_missing" })
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Resolve the provider for a typed local or archive URI.
     ///
     /// Dispatch uses the URI's scheme instead of reinterpreting an archive member as a
@@ -85,6 +88,7 @@ impl BackendRegistry {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Convert external transfer URIs only at the local operation boundary.
 /// Virtual folders never turn into paths relative to the process.
 pub fn transfer_uri(input: &str) -> Result<hics_fm_core::Uri, VfsError> {

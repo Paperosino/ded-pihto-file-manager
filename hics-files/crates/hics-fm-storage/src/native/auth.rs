@@ -43,6 +43,7 @@ pub(super) fn ssh_preferences() -> russh::Preferred {
     }
 }
 
+/// # Errors: returns an error when the operation fails.
 #[cfg(feature = "native-sftp")]
 pub(super) async fn agent(handle: &mut client::Handle<KnownHost>, user: &str) -> Result<()> {
     use keys::agent::{AgentIdentity, client::AgentClient};
@@ -76,6 +77,7 @@ fn app_hosts() -> Result<std::path::PathBuf> {
     Ok(crate::profile::paths()?.data.join("hics-files/known_hosts"))
 }
 
+/// # Errors: returns an error when the operation fails.
 #[cfg(feature = "native-sftp")]
 pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> {
     if host.is_empty()
@@ -114,6 +116,7 @@ pub(super) fn known_keys(host: &str, port: u16) -> Result<Vec<keys::PublicKey>> 
     Ok(known)
 }
 
+/// # Errors: returns an error when the operation fails.
 #[cfg(feature = "native-sftp")]
 pub(super) fn remember_key(host: &str, port: u16, key: &keys::PublicKey) -> Result<()> {
     use std::io::Write;
@@ -177,6 +180,7 @@ pub(super) enum Operation {
     Forget,
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn vault(
     url: &Url,
     user: &str,
@@ -231,6 +235,7 @@ pub(super) async fn vault(
     .map_err(|_| crate::StorageError::Vault)?
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Remove only the explicitly selected account's password for this endpoint.
 pub async fn forget(address: &str, user: &str) -> Result<()> {
     vault(&endpoint(address)?, user, Operation::Forget).await.map(|_| ())

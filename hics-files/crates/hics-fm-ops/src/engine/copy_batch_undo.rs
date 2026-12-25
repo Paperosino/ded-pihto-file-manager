@@ -8,6 +8,7 @@ fn invalid(message: &str) -> OperationError {
 }
 
 impl OperationEngine {
+    /// # Errors: returns an error when the operation fails.
     /// Persist the single copy-batch Undo record after a successful batch.
     pub async fn remember_copy_batch(
         &self,
@@ -33,6 +34,7 @@ impl OperationEngine {
         .await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Latest completed copy group that is still the last journal record.
     pub async fn latest_copy_batch(
         &self,
@@ -40,6 +42,7 @@ impl OperationEngine {
         self.journal(|journal| Ok(journal.last_copy_batch()?)).await
     }
 
+    /// # Errors: returns an error when the operation fails.
     /// Delete the exact targets of one completed copy group, checking each identity.
     pub async fn undo_copy_batch(
         &self,

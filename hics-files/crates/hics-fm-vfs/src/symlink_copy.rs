@@ -25,6 +25,7 @@ pub struct SymlinkCopyOptions {
     pub sync_parent: bool,
 }
 impl SymlinkCopyOptions {
+    /// # Errors: returns an error when the operation fails.
     /// Capture initial link metadata. Copy mode/ACL flags do not apply to Linux symlinks.
     pub fn from_source(
         source: &StatxLike,
@@ -51,6 +52,7 @@ impl SymlinkCopyOptions {
             sync_parent: policy.strict_durability,
         })
     }
+    /// # Errors: returns an error when the operation fails.
     /// Reject malformed timestamps before any destination change.
     pub fn validate(self) -> Result<(), VfsError> {
         if [self.source_ctime, self.atime, self.mtime]

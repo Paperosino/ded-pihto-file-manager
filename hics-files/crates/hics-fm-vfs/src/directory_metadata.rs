@@ -28,6 +28,7 @@ pub struct DirectoryMetadataOptions {
     pub strict_durability: bool,
 }
 impl DirectoryMetadataOptions {
+    /// # Errors: returns an error when the operation fails.
     /// Capture initial values from a source stat using ONLY CopyFileOptions preservation flags.
     /// File-copy source/parent preconditions and data-transfer flags are not reused here.
     pub fn from_source(
@@ -68,6 +69,7 @@ impl DirectoryMetadataOptions {
             strict_durability: policy.strict_durability,
         })
     }
+    /// # Errors: returns an error when the operation fails.
     /// Validate request ranges before any metadata is changed.
     pub fn validate(self) -> Result<(), VfsError> {
         if self.mode.is_some_and(|mode| mode & !0o7777 != 0)

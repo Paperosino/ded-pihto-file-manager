@@ -28,6 +28,7 @@ impl<'a> Attempts<'a> {
     pub(super) fn new(report: &'a mut (dyn FnMut(usize) + Send)) -> Self {
         Self { number: 0, report, link: link::Link::default() }
     }
+    /// # Errors: returns an error when the operation fails.
     pub(in crate::native) async fn wait(&mut self) -> Result<()> {
         if self.number >= backoff::INTERACTIVE {
             return Err(crate::StorageError::Transfer);
@@ -47,6 +48,7 @@ impl Cleanup {
     pub(super) fn new(request: reqwest::RequestBuilder, user: &str, password: &str) -> Self {
         Self(Some(if user.is_empty() { request } else { request.basic_auth(user, Some(password)) }))
     }
+    /// # Errors: returns an error when the operation fails.
     pub(super) async fn finish<T>(mut self, result: Result<T>) -> Result<T> {
         if let Some(req) = self.0.take() {
             if result.is_err() {
@@ -145,6 +147,7 @@ pub(super) fn body(
     reqwest::Body::wrap_stream(stream)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn stage_file(
     client: &Client,
     user: &str,

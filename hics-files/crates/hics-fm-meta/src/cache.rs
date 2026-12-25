@@ -8,6 +8,7 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
+/// # Errors: returns an error when the operation fails.
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(crate) fn open(dir: &Path) -> Result<Connection> {
     if !dir.is_absolute() {
@@ -50,6 +51,7 @@ pub(crate) fn open(dir: &Path) -> Result<Connection> {
 fn birth(m: &Metadata) -> Option<String> {
     m.created().ok()?.duration_since(UNIX_EPOCH).ok().map(|t| t.as_nanos().to_string())
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn get(db: &Connection, m: &Metadata, key: &str) -> Result<Option<(String, bool)>> {
     let value=db.query_row("SELECT value,portable FROM own_attr WHERE dev=? AND ino=? AND field=?
         AND (birth=? OR (birth IS NULL AND sec=? AND ns=? AND size=?)) AND length(CAST(value AS BLOB))<=65536",
@@ -57,6 +59,7 @@ pub(crate) fn get(db: &Connection, m: &Metadata, key: &str) -> Result<Option<(St
         |r|Ok((r.get(0)?,r.get(1)?))).optional()?;
     Ok(value)
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn put(
     db: &Connection,
     m: &Metadata,

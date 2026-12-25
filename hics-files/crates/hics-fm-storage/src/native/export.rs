@@ -31,6 +31,7 @@ async fn ack(rx: &mut tokio::process::ChildStdout, expected: u32) -> Result<()> 
     Ok(())
 }
 
+/// # Errors: returns an error when the operation fails.
 /// Export only captured regular files. The helper creates a new folder on
 /// a single writable storage. It never recycles an existing directory.
 pub async fn export_camera(

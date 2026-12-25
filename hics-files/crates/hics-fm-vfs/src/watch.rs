@@ -98,6 +98,7 @@ pub struct RegisteredWatch {
 }
 
 impl RegisteredWatch {
+    /// # Errors: returns an error when the operation fails.
     /// Assign a non-recycled ID only after successful registration.
     pub fn new(inner: Box<dyn WatchSubscription>) -> Result<Self, VfsError> {
         use std::sync::atomic::{AtomicU64, Ordering};

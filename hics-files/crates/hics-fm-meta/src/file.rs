@@ -6,6 +6,7 @@ use rustix::{
 };
 use std::{fs::File, os::fd::AsRawFd, path::Path};
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn pin(path: &Path) -> Result<File> {
     if !path.is_absolute() {
         return Err(Error::Invalid("absolute path required"));
@@ -18,6 +19,7 @@ pub(crate) fn pin(path: &Path) -> Result<File> {
     reopen(held)
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn reopen(held: File) -> Result<File> {
     let meta = held.metadata()?;
     if !meta.is_file() && !meta.is_dir() {
@@ -30,6 +32,7 @@ pub(crate) fn reopen(held: File) -> Result<File> {
     )?;
     Ok(file.into())
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn read(file: &File, key: &str) -> Result<Option<String>> {
     let mut buffer = vec![0; 65536];
     match fs::fgetxattr(file, key, buffer.as_mut_slice()) {
@@ -45,6 +48,7 @@ pub(crate) fn read(file: &File, key: &str) -> Result<Option<String>> {
         },
     }
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn write(file: &File, key: &str, old: Option<&str>, new: &str) -> Result<()> {
     if read(file, key)?.as_deref() != old {
         return Err(Error::Conflict);
@@ -55,12 +59,14 @@ pub(crate) fn write(file: &File, key: &str, old: Option<&str>, new: &str) -> Res
         other => Ok(other?),
     }
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn verify(file: &File, key: &str, expected: &str) -> Result<()> {
     if read(file, key)?.as_deref() != Some(expected) {
         return Err(Error::Conflict);
     }
     Ok(())
 }
+/// # Errors: returns an error when the operation fails.
 pub(crate) fn names(file: &File) -> Result<Vec<Vec<u8>>> {
     let mut buf = vec![0; 65536];
     let n = fs::flistxattr(file, buf.as_mut_slice())?;

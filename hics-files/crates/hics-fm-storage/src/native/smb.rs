@@ -10,6 +10,7 @@ pub(super) fn valid_component(name: &str) -> bool {
 
 use tokio::io::{AsyncWrite, AsyncWriteExt};
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn run(
     url: &Url,
     user: &str,
@@ -20,6 +21,7 @@ pub(super) async fn run(
     request(url, user, password, serde_json::json!(action), None, out).await
 }
 
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn upload(
     url: &Url,
     user: &str,
@@ -39,6 +41,7 @@ pub(super) async fn upload(
 }
 
 type Source<'a> = (&'a mut tokio::fs::File, transfer::Stamp);
+/// # Errors: returns an error when the operation fails.
 pub(super) async fn request(
     url: &Url,
     user: &str,
