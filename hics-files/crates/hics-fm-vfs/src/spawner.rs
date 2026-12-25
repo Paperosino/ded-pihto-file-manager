@@ -14,9 +14,24 @@ pub trait Spawner: Send + Sync {
 #[derive(Default)]
 pub struct TrackedSpawner(TaskTracker);
 
+impl TrackedSpawner {
+    fn start_on(
+        &self,
+        runtime: &tokio::runtime::Handle,
+        job: impl Future<Output = ()> + Send + 'static,
+    ) {
+        // TaskTracker::close only enables wait(). Register before checking
+        // closure so that every admitted job is visible to a concurrent drain.
+        let tracked = self.0.track_future(job);
+        if !self.0.is_closed() {
+            drop(runtime.spawn(tracked));
+        }
+    }
+}
+
 impl Spawner for TrackedSpawner {
     fn start(&self, job: Pin<Box<dyn Future<Output = ()> + Send>>) {
-        drop(self.0.spawn(job));
+        self.start_on(&tokio::runtime::Handle::current(), job);
     }
 
     fn drained(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
@@ -38,8 +53,7 @@ pub fn track_service_on(
     runtime: &tokio::runtime::Handle,
     job: impl Future<Output = ()> + Send + 'static,
 ) {
-    let tracked = SERVICES.0.track_future(job);
-    drop(runtime.spawn(tracked));
+    SERVICES.start_on(runtime, job);
 }
 
 /// Close service admission and wait for every tracked adapter job (shutdown drain).
@@ -81,9 +95,22 @@ mod tests {
                 .is_err(),
             "service drain returned with a live job"
         );
+        // A cancelled wait must not reopen admission. Check rejection
+        // synchronously: dropping the unpolled future closes its channel.
+        let (late, mut rejected) = tokio::sync::oneshot::channel();
+        pool.start(Box::pin(async move {
+            let _ = late.send(());
+        }));
+        assert_eq!(rejected.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Closed));
         drop(send);
         pool.drained().await;
         assert!(pool.0.is_empty(), "job still registered after service drain");
+        let (late, mut rejected) = tokio::sync::oneshot::channel();
+        pool.start_on(&tokio::runtime::Handle::current(), async move {
+            let _ = late.send(());
+        });
+        assert_eq!(rejected.try_recv(), Err(tokio::sync::oneshot::error::TryRecvError::Closed));
+        assert!(pool.0.is_empty(), "late task registered after service drain");
         Ok(())
     }
 }
