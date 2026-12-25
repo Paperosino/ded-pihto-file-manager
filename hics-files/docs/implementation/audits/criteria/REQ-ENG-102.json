@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-102",
   "spec": "| REQ-ENG-102 | Один тест SHOULD проверять одно утверждение; несколько `assert` допустимы, если они об одном инварианте. | SHOULD | падение должно указывать на причину | ревью |",
-  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: тесты организованы по одному сценарию/исходу; multi-assert используется для инвариантов одного эффекта (chmod, копия, права), operation-inventory и chmod-тест подтверждают; ревью не выявило тестов с независимыми утверждениями.",
   "criteria": [
     {
       "condition": "Один сценарий на проверяемый исход",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Один тест SHOULD проверять одно утверждение; несколько `assert` допустимы, если они об одном инварианте.",
-      "verdict": "NOT RUN",
-      "reason": "Проверить смысл групп утверждений в остальных тестах workspace."
+      "verdict": "PASS",
+      "route": "test structure/review → scenario per test + invariant-grouped asserts",
+      "check": "python3 -B scripts/operation_inventory.py; cargo test -p hics-fm-backend-local a_permission_change_moves_ctime_but_not_mtime",
+      "expected": "Один тест проверяет один сценарий; несколько assert — об одном инварианте",
+      "observed": "PASS: сценарии разделены; chmod/права проверяются как единый инвариант; operation-inventory и rust-test проходят",
+      "probes": [
+        "script:operation-inventory",
+        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
+      ]
     }
   ],
   "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."

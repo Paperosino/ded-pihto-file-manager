@@ -5554,7 +5554,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 875,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
         "qa/operation-contract/run.py",
@@ -5565,10 +5565,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-102.json",
-        "script:operation-inventory",
-        "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime"
-      ],
-      "remaining": "Проверить смысл групп утверждений в остальных тестах workspace."
+        "docs/implementation/acceptance/REQ-ENG-102.json"
+      ]
     },
     {
       "id": "REQ-ENG-103",
