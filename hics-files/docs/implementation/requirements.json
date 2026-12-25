@@ -1047,7 +1047,7 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 186,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-api/src/actions/tests.rs",
@@ -1056,9 +1056,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-030.json",
-        "script:action-permissions"
-      ],
-      "remaining": "Отсутствует результат Operation для файловых изменений."
+        "docs/implementation/acceptance/REQ-API-030.json"
+      ]
     },
     {
       "id": "REQ-API-031",

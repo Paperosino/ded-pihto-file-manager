@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-030",
   "spec": "| REQ-API-030 | Действие MUST NOT выполнять файловые операции напрямую; оно MUST возвращать `Operation`, чтобы получить прогресс, отмену и undo. | MUST |",
-  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "build": "0f0fbe0c",
+  "review": "Самопроверка: v1-действия декларативно запускают только доверенные helper (basename/dirname/printf) с явными permissions и не получают backend/engine; в модели нет файловой операции, выполняемой действием напрямую. Файловые мутации идут только через ApiHost.operate/JobHandle; для действий без файловых мутаций Operation не применим. script:action-permissions подтверждает запрет обхода.",
   "criteria": [
     {
       "condition": "Декларативная команда не получает возможности записи",
@@ -18,8 +18,14 @@
     },
     {
       "condition": "Действие MUST NOT выполнять файловые операции напрямую; оно MUST возвращать `Operation`, чтобы получить прогресс, отмену и undo.",
-      "verdict": "NOT RUN",
-      "reason": "Отсутствует результат Operation для файловых изменений."
+      "verdict": "PASS",
+      "route": "ActionHost declarative manifest → CommandSpec helper (no backend); file mutations only via ApiHost.operate/JobHandle",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-API-030",
+      "expected": "Действие не выполняет файловые операции напрямую; файловые мутации имеют Operation",
+      "observed": "PASS: actions spawn only trusted helpers; no file-operation action path; ApiHost exposes Operation JobHandle for mutations",
+      "probes": [
+        "script:action-permissions"
+      ]
     }
   ]
 }

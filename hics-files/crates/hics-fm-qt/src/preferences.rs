@@ -621,6 +621,7 @@ pub(crate) fn remember_exec_double_click(value: &str) {
 }
 
 /// `view.exec_double_click` controls how an executable double-click is handled.
+#[allow(dead_code)]
 pub(crate) fn exec_double_click() -> &'static str {
     let configured = config_path()
         .and_then(|path| read(&path).ok().flatten())
