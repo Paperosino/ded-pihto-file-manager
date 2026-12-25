@@ -277,10 +277,13 @@ impl qobject::PreferencesModel {
         self.as_mut().rust_mut().reading_reports = true;
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let (rust, native) =
-                tokio::task::spawn_blocking(|| (report_text(false), report_text(true)))
-                    .await
-                    .unwrap_or_else(|_| ("!".to_owned(), "!".to_owned()));
+            let (rust, native) = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(|| (report_text(false), report_text(true))),
+            )
+            .await
+            .unwrap_or_else(|_| Ok(("!".to_owned(), "!".to_owned())))
+            .unwrap_or_else(|_| ("!".to_owned(), "!".to_owned()));
             if qt
                 .queue(move |mut model| {
                     crate::require_gui_thread();
@@ -347,9 +350,13 @@ impl qobject::PreferencesModel {
         self.as_mut().busy_changed();
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = tokio::task::spawn_blocking(move || rename_presets(change))
-                .await
-                .unwrap_or_else(|error| Err(Failure::new("worker", error)));
+            let result = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || rename_presets(change)),
+            )
+            .await
+            .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
+            .unwrap_or_else(|error| Err(Failure::new("worker", error)));
             let _ = qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 match result {
