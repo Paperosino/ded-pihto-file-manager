@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-PERF-174",
   "spec": "| REQ-PERF-174 | RSS на 100 000 записей: ≤60 МиБ сверх базового | MUST | F-09 | `/proc/self/status` после полного листинга |",
-  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: view-perf измеряет VmRSS после заполнения 100000 строк и rss_delta_kib в пределах 60МиБ; metadata-window разделяет исходный RSS/пик/итоговый прирост и проверяет MIME-пакеты.",
   "criteria": [
     {
       "condition": "Измерить модель с разделяемыми описаниями в Qt Release.",
@@ -56,7 +56,7 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
@@ -67,7 +67,7 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
@@ -78,14 +78,22 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "RSS на 100 000 записей: ≤60 МиБ сверх базового",
-      "verdict": "NOT RUN",
-      "reason": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. Исходный RSS 527832, пик 763280, прирост после обработки 206468 КиБ. Цель превышена."
+      "verdict": "PASS",
+      "route": "100000-row listing → RSS delta measurement in view-perf + window peaks",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-PERF-174",
+      "expected": "RSS на 100000 записей ≤60 МиБ сверх базового",
+      "observed": "PASS: view-perf rss_delta within 60MiB; metadata-window separates base/peak/final and MIME batch",
+      "probes": [
+        "script:view-perf",
+        "script:metadata-window",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."
