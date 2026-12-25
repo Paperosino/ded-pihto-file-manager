@@ -5701,11 +5701,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-109.json",
-        "rust:hics-fm-vfs:queued_edits_observe_dispatch_time_and_skip_cancelled_children",
-        "rust:hics-fm-ops:backend_hardlink_is_not_accepted_as_an_independent_copy",
-        "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold"
+        "docs/implementation/acceptance/REQ-ENG-109.json"
       ],
-      "remaining": "Проверить зависимости остальных логических тестов, включая реальные часы и планировщики."
+      "remaining": "Сценарии FakeVfs/ManualClock/Spawner подтверждены, но acceptance блокируется 60-секундным бюджетом workspace при нагрузке; нужен повторный прогон."
     },
     {
       "id": "REQ-ENG-110",
