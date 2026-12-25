@@ -111,7 +111,6 @@ mod qobject {
 }
 #[path = "copy_cadence.rs"]
 mod cadence;
-pub(crate) use cadence::{listing_batch_size, listing_slot};
 #[path = "portal_transfer.rs"]
 mod portal_transfer;
 use crate::copy_sources::{self, Source};
@@ -647,7 +646,6 @@ impl qobject::CopyJob {
                     previous = Some(entered);
                 }
                 deadline = cadence.after_delivery(deadline, at);
-                cadence::reserve(deadline);
             }
         });
         let mut progress = {
@@ -660,7 +658,6 @@ impl qobject::CopyJob {
             }
         };
         hics_fm_vfs::spawner::track_service_on(&runtime, async move {
-            let _presentation = cadence::ActiveCopy::enter();
             let mut requested = Vec::new();
             let request = if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await
