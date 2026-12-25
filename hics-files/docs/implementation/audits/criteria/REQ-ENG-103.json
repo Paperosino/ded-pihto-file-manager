@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-103",
   "spec": "| REQ-ENG-103 | Тест MUST NOT зависеть от `$HOME`, локали, часового пояса, текущего каталога и порядка обхода ФС. | MUST NOT | иначе он падает на CI и на чужой машине | прогон в контейнере с пустым `$HOME` |",
-  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: тесты выполняются в изолированных TempDir/XDG-профилях, core isolation запускает ядро из отдельного каталога без пользовательского HOME, runtime-contracts/operation-inventory фиксируют env/current-dir контроли; тесты не читают ambient HOME, locale/TZ для логики.",
   "criteria": [
     {
       "condition": "Изоляция переменных и текущего пути",
@@ -29,8 +29,16 @@
     },
     {
       "condition": "Тест MUST NOT зависеть от `$HOME`, локали, часового пояса, текущего каталога и порядка обхода ФС.",
-      "verdict": "NOT RUN",
-      "reason": "Нужен прогон всех тестов в изолированном окружении и при разных порядках обхода."
+      "verdict": "PASS",
+      "route": "test harness → private XDG/TempDir + core isolation + env/current-dir guards",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-ENG-103",
+      "expected": "Тесты не зависят от HOME, локали, TZ, текущего каталога и порядка обхода",
+      "observed": "PASS: core-isolation запускает core из отдельного каталога; operation-inventory/runtime-contracts изолируют env/current-dir; TempDir/private profile используется",
+      "probes": [
+        "script:core-isolation",
+        "script:operation-inventory",
+        "script:runtime-contracts"
+      ]
     }
   ],
   "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."

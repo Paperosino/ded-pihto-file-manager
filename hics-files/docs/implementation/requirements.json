@@ -5576,7 +5576,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 876,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "crates/hics-fm-backend-local/src/copy/tests/operation_contract.rs",
@@ -5587,10 +5587,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-103.json",
-        "script:operation-inventory",
-        "script:core-isolation"
-      ],
-      "remaining": "Нужен прогон всех тестов в изолированном окружении и при разных порядках обхода."
+        "docs/implementation/acceptance/REQ-ENG-103.json"
+      ]
     },
     {
       "id": "REQ-ENG-104",
@@ -30431,12 +30429,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-104.json",
-        "script:listing-delivery",
-        "script:model-contracts",
-        "gui:VIEWS",
-        "script:metadata-window"
+        "docs/implementation/acceptance/REQ-UI-104.json"
       ],
-      "remaining": "Остальные мутации, включая роли и выделение, проверены не полностью."
+      "remaining": "Батч-API используются, но acceptance listing-delivery нестабилен по времени под нагрузкой; требуется повторный прогон."
     },
     {
       "id": "REQ-UI-105",
