@@ -744,6 +744,11 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
         target,
         "cancelled copy must not leave a published destination"
     );
+    assert_eq!(
+        std::fs::read_dir(&left)?.count(),
+        1,
+        "cancelled copy must remove staging files and leave only the source"
+    );
     assert_drain(&engine).await?;
     drop(engine);
     let rows = self::events(&folder.path().join("journal"))?;

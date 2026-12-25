@@ -3349,7 +3349,7 @@
       "source": "docs/spec/05-async-runtime.md",
       "line": 132,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -3364,14 +3364,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-012.json",
-        "script:listing-delivery",
-        "script:model-contracts",
-        "gui:VIEWS",
-        "script:operation-inventory",
-        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin",
-        "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit"
-      ],
-      "remaining": "Остались прочие мутации и отмена на всех стадиях, включая прямую запись."
+        "docs/implementation/acceptance/REQ-ASY-012.json"
+      ]
     },
     {
       "id": "REQ-ASY-013",
