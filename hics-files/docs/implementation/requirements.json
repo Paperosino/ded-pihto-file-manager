@@ -17174,7 +17174,7 @@
         "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals",
         "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full"
       ],
-      "remaining": "Сигналы Qt (количество / максимум мс) на 19ec152e: 101/106, 205/110, 269/138. Пик 10 в каждой серии. Стабильная доставка за 117 мс не доказана."
+      "remaining": "44d01ae7. Прямые сигналы Qt, число и максимум интервала в мс — 100/110, 259/131, 286/115. Пик 10 в каждой серии. При навигации превышены 117 мс. Разделить стоимость смены состояния папки и обработки сигналов QML внутри Enter и Home."
     },
     {
       "id": "REQ-OPS-134",
