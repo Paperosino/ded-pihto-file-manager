@@ -17888,7 +17888,7 @@
       "source": "docs/spec/19-performance.md",
       "line": 377,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -17912,18 +17912,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-012.json",
-        "script:listing-delivery",
-        "script:model-contracts",
-        "gui:VIEWS",
-        "qa/listing/projection.cpp",
-        "script:view-perf",
-        "script:virtual-rows",
-        "script:vfs-listing",
-        "script:metadata-window",
-        "script:projection",
-        "rust:hics-fm-backend-local:metadata_deferral_is_only_for_explicit_provisional_views"
-      ],
-      "remaining": "Сортировка по времени по умолчанию, размеру, группировка и вторичный ключ ещё требуют полной начальной выборки."
+        "docs/implementation/acceptance/REQ-PERF-012.json"
+      ]
     },
     {
       "id": "REQ-PERF-013",

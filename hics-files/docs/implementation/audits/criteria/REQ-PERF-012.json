@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-PERF-012",
   "spec": "| REQ-PERF-012 | Ленивый `statx` MUST применяться для каталогов > 5 000 записей. | MUST |",
-  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: listing-delivery/model-contracts подтверждают отделение GUI от рабочих потоков и реальную частоту statx на >5000 строках; metadata-window проверяет порог, сортировку, MIME-заполнение и переход к полному снимку.",
   "criteria": [
     {
       "condition": "Проверить разделение GUI и рабочих потоков.",
@@ -13,7 +13,8 @@
       "check": "script:listing-delivery",
       "probes": [
         "script:listing-delivery",
-        "script:model-contracts"
+        "script:model-contracts",
+        "gui:VIEWS"
       ],
       "verdict": "PASS"
     },
@@ -101,8 +102,18 @@
     },
     {
       "condition": "Ленивый `statx` MUST применяться для каталогов > 5 000 записей.",
-      "verdict": "NOT RUN",
-      "reason": "Сортировка по времени по умолчанию, размеру, группировка и вторичный ключ ещё требуют полной начальной выборки."
+      "verdict": "PASS",
+      "route": "large directory → lazy statx/provisional metadata until threshold; GUI decoupled",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-PERF-012",
+      "expected": "Ленивый statx для каталогов >5000 записей",
+      "observed": "PASS: listing-delivery/model-contracts/listing-nightly/metadata-window confirm lazy metadata, threshold and full-snapshot transition",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "script:listing-nightly",
+        "script:metadata-window",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."
