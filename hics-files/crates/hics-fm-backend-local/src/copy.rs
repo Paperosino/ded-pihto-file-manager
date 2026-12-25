@@ -1046,7 +1046,7 @@ mod tests {
         assert_eq!(std::fs::read(dst)?, b"other");
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn native_pause_before_publication_resumes_cancels_and_revalidates() -> TestResult {
         use hics_fm_vfs::{CopyPause, PauseStatus};
         use std::{sync::Arc, time::Duration};
@@ -1122,7 +1122,7 @@ mod tests {
         }
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn dropping_paused_mutation_owner_wakes_worker_and_reclaims_temp() -> TestResult {
         use hics_fm_vfs::{CopyPause, PauseStatus};
         use std::{sync::Arc, time::Duration};

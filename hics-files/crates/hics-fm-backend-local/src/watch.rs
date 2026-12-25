@@ -413,7 +413,7 @@ mod tests {
         assert_eq!(decode(&[], 4)?.event, None);
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn exhausted_instance_budget_selects_real_polling_and_errno_policy_is_explicit()
     -> Result<(), Box<dyn std::error::Error>> {
         use hics_fm_vfs::{PollState, WatchMechanism};
@@ -449,7 +449,7 @@ mod tests {
         );
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn real_burst_coalesces_raw_path_and_drop_has_no_producer_task()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
@@ -465,6 +465,7 @@ mod tests {
         let event = tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??;
         assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Changed }));
         assert!(start.elapsed() >= WINDOW, "the first event must wait for the debounce window");
+        assert!(start.elapsed() <= WINDOW + Duration::from_millis(1), "missed debounce deadline");
         assert!(
             tokio::time::timeout(Duration::from_millis(30), watch.next_event()).await.is_err(),
             "idle watcher returned before the 30 ms deadline"
@@ -472,7 +473,7 @@ mod tests {
         drop(watch);
         Ok(())
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn independent_watch_ids_survive_fallback() -> Result<(), Box<dyn std::error::Error>> {
         use hics_fm_vfs::{VfsBackend, WatchMechanism};
         let dir = tempfile::tempdir()?;
@@ -498,7 +499,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn deletion_releases_the_only_native_slot_before_polling_is_dropped()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
@@ -529,7 +530,7 @@ mod tests {
         Ok(())
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn deletion_cancellation_and_deadline_are_explicit()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;
@@ -588,7 +589,7 @@ mod transition_tests {
             Box::pin(async { Ok(Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })) })
         }
     }
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn dropping_receive_during_fallback_registration_preserves_pending_transition()
     -> Result<(), Box<dyn std::error::Error>> {
         let temp = tempfile::tempdir()?;

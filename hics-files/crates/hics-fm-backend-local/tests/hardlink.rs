@@ -127,7 +127,7 @@ async fn changed_source_parent_and_cancelled_request_never_publish()
     assert_eq!(std::fs::read(source)?, b"replacement");
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn pause_requires_resume_and_cancellation_wakes_before_publication()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;

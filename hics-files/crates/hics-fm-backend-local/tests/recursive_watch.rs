@@ -22,7 +22,7 @@ async fn next(w: &mut dyn WatchSubscription) -> Result<WatchEvent> {
 }
 const CHANGED: WatchEvent = WatchEvent::Rescan { reason: RescanReason::Changed };
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn default_5000_directories_share_one_instance_and_poll_the_tail() -> Result {
     let root = tempfile::tempdir()?;
     // The only child of the root is known to be watched. Its 4998 children
@@ -43,7 +43,7 @@ async fn default_5000_directories_share_one_instance_and_poll_the_tail() -> Resu
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn new_moved_deleted_and_recreated_subtrees_respect_depth_and_links() -> Result {
     let root = tempfile::tempdir()?;
     let outside = tempfile::tempdir()?;
@@ -79,7 +79,7 @@ async fn new_moved_deleted_and_recreated_subtrees_respect_depth_and_links() -> R
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn zero_budget_suspension_resume_and_cancellation() -> Result {
     let root = tempfile::tempdir()?;
     let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
@@ -89,11 +89,13 @@ async fn zero_budget_suspension_resume_and_cancellation() -> Result {
         .await?;
     assert_eq!(w.tree_coverage(), Some((0, 1)));
     w.set_poll_state(PollState::Suspended);
+    let suspended = tokio::time::Instant::now();
     fs::create_dir(root.path().join("new"))?;
     assert!(
         tokio::time::timeout(Duration::from_millis(1100), w.next_event()).await.is_err(),
         "suspended watcher emitted an event within 1100 ms"
     );
+    assert!((1100..=1101).contains(&suspended.elapsed().as_millis()));
     w.touch();
     assert_eq!(next(&mut *w).await?, CHANGED);
     assert_eq!(w.tree_coverage(), Some((0, 2)));
@@ -105,7 +107,7 @@ async fn zero_budget_suspension_resume_and_cancellation() -> Result {
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn missing_root_returns_with_same_id_and_releases_old_subtree() -> Result {
     let parent = tempfile::tempdir()?;
     let root = parent.path().join("root");

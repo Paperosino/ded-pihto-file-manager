@@ -50,7 +50,7 @@ fn context() -> OpContext {
     OpContext::new(DirGeneration(1))
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn vfs_histograms_cover_real_streams_and_terminal_edges()
 -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     metrics::set_global_recorder(Capture)?;

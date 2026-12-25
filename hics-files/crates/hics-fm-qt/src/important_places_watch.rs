@@ -272,7 +272,7 @@ mod tests {
         );
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn interrupted_shutdown_aborts_pending_observer() -> io::Result<()> {
         let (held, released) = tokio::sync::oneshot::channel::<()>();
         let task = tokio::spawn(async move {

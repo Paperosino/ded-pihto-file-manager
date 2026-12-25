@@ -189,7 +189,7 @@ async fn source_changes_target_replacement_symlinks_and_invalid_options_leave_vi
     assert_eq!(stat(&root.path().join("original")).await?.mode.map(|m| m & 0o777), Some(0o700));
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn paused_metadata_resume_cancel_and_changed_source_are_distinct()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;

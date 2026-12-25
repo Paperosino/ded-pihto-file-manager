@@ -247,7 +247,7 @@ mod tests {
     use crate::blocking::SLOTS as STAT_SLOTS;
     use hics_fm_core::DirGeneration;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn admission_wait_is_cancellable_without_starting_a_worker()
     -> Result<(), Box<dyn std::error::Error>> {
         let held = STAT_SLOTS.clone().acquire_many_owned(8).await?;

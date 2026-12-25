@@ -74,7 +74,7 @@ async fn listing_preserves_bytes_symlinks_and_generation() -> Result<(), Box<dyn
     Ok(())
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn cancellation_releases_a_backpressured_producer() -> Result<(), Box<dyn std::error::Error>>
 {
     let dir = tempfile::tempdir()?;

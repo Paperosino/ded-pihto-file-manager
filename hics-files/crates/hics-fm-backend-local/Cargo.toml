@@ -21,6 +21,7 @@ tokio.workspace = true
 [build-dependencies]
 pkg-config = "~0.3.32"
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 metrics = "~0.24.2"
 tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
 hics-fm-backend-archive = { version = "0.1", path = "../hics-fm-backend-archive" }

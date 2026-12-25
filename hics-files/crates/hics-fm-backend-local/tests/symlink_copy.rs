@@ -164,7 +164,7 @@ async fn source_parent_replacement_existing_victim_and_malformed_policy_never_pu
     assert_eq!(std::fs::read(&target)?, b"keep");
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn paused_link_creation_resumes_or_cancels_without_following_any_target()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;

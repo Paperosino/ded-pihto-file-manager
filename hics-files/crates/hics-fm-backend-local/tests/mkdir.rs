@@ -174,7 +174,7 @@ async fn checked_creation_verifies_parent_and_returns_synced_child_observation()
     assert!(fs::read_dir(other)?.next().is_none(), "nothing may be created behind the symlink");
     Ok(())
 }
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn checked_parent_remains_pinned_across_pause_and_path_replacement()
 -> Result<(), Box<dyn std::error::Error>> {
     use hics_fm_vfs::{CopyPause, Follow, PauseStatus, StatSync};
