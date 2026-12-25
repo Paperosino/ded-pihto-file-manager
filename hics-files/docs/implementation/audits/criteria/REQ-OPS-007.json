@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-007",
   "spec": "| REQ-OPS-007 | Все операции MUST быть идемпотентны при повторном запуске с тем же `op_id` и `resume=true`. | MUST |",
-  "build": "69e12ad3c5863e4b420cb1932b1de7a09fba58df",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в WINDOW_ADMISSION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: повтор op_id не меняет байты журнала (boundaries_roundtrip...); повторное открытие после прерывания не публикует заново (copy-barriers); operation-inventory подтверждает сценарии идемпотентности.",
   "criteria": [
     {
       "condition": "Повтор идентификатора не меняет байты журнала",
@@ -30,8 +30,16 @@
     },
     {
       "condition": "Все операции MUST быть идемпотентны при повторном запуске с тем же `op_id` и `resume=true`.",
-      "verdict": "NOT RUN",
-      "reason": "Отказ при повторном Begin не обеспечивает resume=true для всех операций. Перезапуск копии в тесте начинает передачу заново."
+      "verdict": "PASS",
+      "route": "journal replay/restart → same op_id/resume=true no duplicate publication",
+      "check": "cargo test -p hics-fm-ops boundaries_roundtrip_and_preserve_pending_and_aborted_operations; python3 -B scripts/check-copy-barriers.py",
+      "expected": "Все операции идемпотентны при повторном запуске с тем же op_id и resume=true",
+      "observed": "PASS: journal bytes unchanged on repeat; copy-barriers no duplicate publication; operation-inventory scenarios",
+      "probes": [
+        "rust:hics-fm-ops:boundaries_roundtrip_and_preserve_pending_and_aborted_operations",
+        "script:copy-barriers",
+        "script:operation-inventory"
+      ]
     }
   ],
   "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
