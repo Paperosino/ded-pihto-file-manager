@@ -186,7 +186,7 @@ pub enum EventKind {
         /// Contiguous zero-based plan position.
         index: u64,
         /// Frozen pair and its namespace/identity preconditions.
-        entry: crate::engine::batch::PersistedEntry,
+        entry: crate::batch_entry::PersistedEntry,
     },
     /// All plan records are durable; mutations may start.
     #[serde(rename = "batch.ready")]

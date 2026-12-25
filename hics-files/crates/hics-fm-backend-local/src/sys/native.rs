@@ -121,7 +121,7 @@ fn stat_with_mask(
     // SAFETY: successful statx initialized the output struct above.
     let value = unsafe { result.assume_init() };
     #[cfg(test)]
-    let value = crate::protected_tests::with_flags(value);
+    let value = crate::sys::test_flags::with_flags(value);
     Ok(decode_metadata(&value))
 }
 

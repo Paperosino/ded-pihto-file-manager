@@ -63,6 +63,7 @@ mod space;
 mod space_mode;
 mod symlink_copy;
 pub mod trash;
+mod trash_common;
 pub mod trash_sizes;
 mod watch;
 pub use prepare::{PreparedFile, PreparedOpen};

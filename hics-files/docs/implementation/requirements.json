@@ -4812,9 +4812,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-060.json",
-        "script:rust-contracts"
+        "docs/implementation/acceptance/REQ-ENG-060.json"
       ],
-      "remaining": "Разрешить реэкспорты и тестовые зависимости, затем разорвать подтверждённые циклы."
+      "remaining": "Три цикла разорваны переносом helpers/types; acceptance workspace дважды нестабилен (61.4s>60 и search backend timeouts) — нужен повтор после снижения нагрузки."
     },
     {
       "id": "REQ-ENG-061",

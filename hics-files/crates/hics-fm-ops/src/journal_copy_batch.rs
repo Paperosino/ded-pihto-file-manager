@@ -1,5 +1,5 @@
 //! Copy-batch journal record validation and undo discovery, kept out of journal.rs.
-use crate::engine::batch::BatchIdentity;
+use crate::batch_entry::BatchIdentity;
 use crate::journal::{Event, EventKind, Journal, JournalError, OpId};
 use hics_fm_core::Uri;
 

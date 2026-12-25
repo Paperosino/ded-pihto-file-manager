@@ -12,6 +12,7 @@
 //! assert!(!policy.preserve_mode);
 //! ```
 //! Blocking APIs in this crate must run outside the UI/render thread.
+mod batch_entry;
 mod journal;
 mod journal_clock;
 mod journal_copy_batch;
@@ -66,5 +67,5 @@ mod retirement_coverage;
 pub use retirement_coverage::{RetirementCoverage, retirement_coverage};
 
 // Public wire rows allow recovery consumers to display every exact group name.
-pub use engine::batch::{BatchIdentity, PersistedEntry};
+pub use batch_entry::{BatchIdentity, PersistedEntry};
 pub use journal::CopyBatchEntry;

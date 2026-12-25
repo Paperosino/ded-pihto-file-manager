@@ -29,7 +29,7 @@ use std::{
 
 use hics_fm_vfs::VfsError;
 
-use crate::trash::{TrashLocation, invalid, io_error};
+use crate::trash_common::{TrashLocation, invalid, io_error};
 
 /// Name of the cache file inside a trash directory.
 const FILE_NAME: &str = "directorysizes";
@@ -65,7 +65,7 @@ pub fn parse(body: &str) -> BTreeMap<OsString, CacheEntry> {
         if name.is_empty() {
             continue;
         }
-        let Ok(decoded) = crate::trash::percent_decode(name) else { continue };
+        let Ok(decoded) = crate::trash_common::percent_decode(name) else { continue };
         if decoded.is_empty() || decoded.starts_with(b"/") || decoded.contains(&b'/') {
             continue;
         }
@@ -83,7 +83,7 @@ pub fn encode(entries: &BTreeMap<OsString, CacheEntry>) -> String {
         body.push(' ');
         body.push_str(&entry.info_mtime.to_string());
         body.push(' ');
-        body.push_str(&crate::trash::percent_encode(Path::new(OsStr::new(&name))));
+        body.push_str(&crate::trash_common::percent_encode(Path::new(OsStr::new(&name))));
         body.push('\n');
     }
     body

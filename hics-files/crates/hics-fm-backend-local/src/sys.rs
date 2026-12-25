@@ -4,6 +4,8 @@ pub(crate) mod mount_table;
 mod native;
 pub(crate) mod removal;
 pub(crate) mod stat_batch;
+#[cfg(test)]
+pub(crate) mod test_flags;
 
 pub(crate) use native::{
     LAZY_MASK, LISTING_MASK, batch_filesystem, decode_records, kind, mkdir_at, mount_flags,

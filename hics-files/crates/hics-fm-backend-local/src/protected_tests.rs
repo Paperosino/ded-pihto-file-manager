@@ -1,24 +1,12 @@
 //! Inject only the two statx bits on a single fixture inode, never change real FS flags.
 use hics_fm_core::{DirGeneration, Uri};
 use hics_fm_vfs::{Follow, LocalIdentity, OpContext, RenameFlags, StatSync, VfsError};
-use std::{cell::Cell, fs, os::unix::fs::MetadataExt, path::Path};
+use std::{fs, os::unix::fs::MetadataExt, path::Path};
 pub(super) type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
-thread_local! {
-    static FLAGS: Cell<Option<(u32,u32,u64,u64)>> = const { Cell::new(None) };
-}
-pub(super) fn with_flags(mut value: libc::statx) -> libc::statx {
-    if let Some((major, minor, ino, flag)) = FLAGS.get() {
-        if (major, minor, ino) == (value.stx_dev_major, value.stx_dev_minor, value.stx_ino) {
-            value.stx_attributes_mask |= flag;
-            value.stx_attributes |= flag;
-        }
-    }
-    value
-}
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        FLAGS.set(None);
+        crate::sys::test_flags::set(None);
     }
 }
 pub(super) fn uri(path: &Path) -> Test<Uri> {
@@ -44,7 +32,12 @@ pub(super) fn refused<T>(path: &Path, mut attempt: impl FnMut() -> Result<T, Vfs
         (libc::STATX_ATTR_APPEND, "vfs.append_only"),
     ] {
         let _reset = Reset;
-        FLAGS.set(Some((key.device_major, key.device_minor, key.inode, u64::try_from(flag)?)));
+        crate::sys::test_flags::set(Some((
+            key.device_major,
+            key.device_minor,
+            key.inode,
+            u64::try_from(flag)?,
+        )));
         let error = attempt().err().ok_or("protected mutation succeeded")?;
         assert_eq!(error.ui_error().guidance, code);
         assert!(
