@@ -636,7 +636,7 @@ impl qobject::CopyJob {
                 }
             }
         };
-        runtime.spawn(async move {
+        hics_fm_vfs::spawner::track_service_on(&runtime, async move {
             let mut requested = Vec::new();
             let request = if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await

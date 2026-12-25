@@ -32,6 +32,16 @@ pub fn track_service(job: impl Future<Output = ()> + Send + 'static) {
     SERVICES.start(Box::pin(job));
 }
 
+/// Track a service from a caller that holds an explicit runtime handle
+/// (for example a Qt callback that is not itself inside the runtime context).
+pub fn track_service_on(
+    runtime: &tokio::runtime::Handle,
+    job: impl Future<Output = ()> + Send + 'static,
+) {
+    let tracked = SERVICES.0.track_future(job);
+    drop(runtime.spawn(tracked));
+}
+
 /// Close service admission and wait for every tracked adapter job (shutdown drain).
 pub fn drain_services() -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
     let services: &'static TrackedSpawner = &SERVICES;
