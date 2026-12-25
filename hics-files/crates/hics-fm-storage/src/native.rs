@@ -603,7 +603,8 @@ impl Browser {
                 let runtime = tokio::runtime::Handle::current();
                 let stop = tokio_util::sync::CancellationToken::new();
                 let _guard = stop.clone().drop_guard();
-                let (entries, first) =
+                let (entries, first) = tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
                     tokio::task::spawn_blocking(crate::protocol::worker(move || {
                         let _lease = lease;
                         runtime.block_on(async {
@@ -613,9 +614,11 @@ impl Browser {
                                 rows=s3::list(&store,&base)=>rows,
                             }
                         })
-                    }))
-                    .await
-                    .map_err(|_| crate::StorageError::Connection)??;
+                    })),
+                )
+                .await
+                .map_err(|_| crate::StorageError::Connection)?
+                .map_err(|_| crate::StorageError::Connection)??;
                 if self.stack.is_empty() {
                     self.ranges.set_link(link::Link::cold_http(first));
                 }
@@ -755,7 +758,10 @@ impl Browser {
                     }
                 }
                 drop(tx);
-                parser.await.map_err(|_| crate::StorageError::Connection)??
+                tokio::time::timeout(std::time::Duration::from_secs(10), parser)
+                    .await
+                    .map_err(|_| crate::StorageError::Connection)?
+                    .map_err(|_| crate::StorageError::Connection)??
             },
         };
         // A big listing can take tens of milliseconds to sort, encode and
@@ -910,9 +916,13 @@ impl SftpLogin {
             url.host_str().ok_or(crate::StorageError::Invalid)?.trim_matches(['[', ']']).to_owned();
         let port = url.port().unwrap_or(22);
         let check = host.clone();
-        let known = tokio::task::spawn_blocking(move || auth::known_keys(&check, port))
-            .await
-            .map_err(|_| crate::StorageError::HostKey)??;
+        let known = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            tokio::task::spawn_blocking(move || auth::known_keys(&check, port)),
+        )
+        .await
+        .map_err(|_| crate::StorageError::HostKey)?
+        .map_err(|_| crate::StorageError::HostKey)??;
         let first = known.is_empty();
         if first && choice.is_none() {
             return Err(crate::StorageError::HostKey);
@@ -954,9 +964,13 @@ impl SftpLogin {
         })?;
         if first {
             let key = self.pinned.get().ok_or(crate::StorageError::HostKey)?.clone();
-            tokio::task::spawn_blocking(move || auth::remember_key(&host, port, &key))
-                .await
-                .map_err(|_| crate::StorageError::HostKey)??;
+            tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                tokio::task::spawn_blocking(move || auth::remember_key(&host, port, &key)),
+            )
+            .await
+            .map_err(|_| crate::StorageError::HostKey)?
+            .map_err(|_| crate::StorageError::HostKey)??;
         }
         if agent {
             auth::agent(&mut handle, user).await?;
