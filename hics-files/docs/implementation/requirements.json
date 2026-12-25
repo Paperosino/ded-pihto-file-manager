@@ -26697,7 +26697,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1211,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
@@ -26712,11 +26712,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-110.json",
-        "script:archive-boundary",
-        "script:isolated-contracts",
-        "script:action-permissions"
-      ],
-      "remaining": "Не все двадцать групп SEC включены в релизный гейт, SEC-05 покрыт частично."
+        "docs/implementation/acceptance/REQ-TEST-110.json"
+      ]
     },
     {
       "id": "REQ-TEST-111",
