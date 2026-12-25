@@ -25,6 +25,22 @@ use std::{
     process::ExitCode,
 };
 
+// stderr is the last fallback. A broken diagnostic sink cannot be reported
+// recursively and must not overwrite the original operation's exit status.
+fn diagnostic(message: std::fmt::Arguments<'_>) {
+    writeln!(io::stderr().lock(), "{message}").ok();
+}
+
+fn stdout_failed(error: &io::Error) {
+    diagnostic(format_args!("hics-fm-cli: stdout write failed ({:?})", error.kind()));
+}
+
+fn report_failure(value: serde_json::Value) {
+    if let Err(error) = extract::emit(value) {
+        stdout_failed(&error);
+    }
+}
+
 #[derive(Debug)]
 struct Usage(&'static str);
 impl std::fmt::Display for Usage {
@@ -42,10 +58,9 @@ pub fn run_cli() -> ExitCode {
         return ExitCode::from(if ok { 0 } else { 3 });
     }
     if let Err(release) = hics_fm_vfs::check_linux_release() {
-        let _ = writeln!(
-            io::stderr().lock(),
+        crate::diagnostic(format_args!(
             "HICS Files requires Linux 6.18 or newer (uname -r: {release})"
-        );
+        ));
         return ExitCode::from(3);
     }
     let mut op = env::args_os().skip(1);
@@ -66,7 +81,7 @@ pub fn run_cli() -> ExitCode {
         }
         if command == "--diagnose" {
             if op.next().is_some() {
-                let _ = writeln!(io::stderr().lock(), "usage: hics-fm-cli --diagnose");
+                crate::diagnostic(format_args!("usage: hics-fm-cli --diagnose"));
                 return ExitCode::from(2);
             }
             let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease")
@@ -109,7 +124,7 @@ pub fn run_cli() -> ExitCode {
                 })
                 .unwrap_or_default();
             gpus.sort();
-            let _ = writeln!(
+            if let Err(error) = writeln!(
                 io::stdout().lock(),
                 "HICS Files diagnostic\nversion: {}\nkernel: {}\nhome: ~\nfilesystems: {}\nmounts: {}\nqt: not linked in CLI\ngpu: {}\nbackends: {}\nperformance counters: rss pages {}\nsecrets: excluded\npaths: home-relative only\nfile contents: excluded",
                 env!("CARGO_PKG_VERSION"),
@@ -123,7 +138,10 @@ pub fn run_cli() -> ExitCode {
                 if gpus.is_empty() { "none".to_owned() } else { gpus.join(", ") },
                 backends,
                 rss_pages
-            );
+            ) {
+                stdout_failed(&error);
+                return ExitCode::from(3);
+            }
             return ExitCode::SUCCESS;
         }
         if command == "--meta" {
@@ -141,11 +159,10 @@ pub fn run_cli() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(
-                io::stderr().lock(),
+            crate::diagnostic(format_args!(
                 "hics-fm-cli: {}",
                 hics_fm_core::log_name(error.to_string().as_bytes())
-            );
+            ));
             ExitCode::from(
                 if error.is::<Usage>()
                     || error.is::<std::num::ParseIntError>()

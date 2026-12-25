@@ -18,7 +18,7 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
     match drive(args) {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
-            let _ = emit(json!({"event":"failed","reason":e.to_string()}));
+            crate::report_failure(json!({"event":"failed","reason":e.to_string()}));
             ExitCode::from(1)
         },
     }

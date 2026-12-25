@@ -394,7 +394,7 @@ pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
         match saved(args) {
             Ok(job) => job,
             Err(e) => {
-                let _ = emit(json!({"event":"failed","reason":e.to_string()}));
+                crate::report_failure(json!({"event":"failed","reason":e.to_string()}));
                 return ExitCode::from(if e.is::<crate::Usage>() { 2 } else { 3 });
             },
         }
@@ -402,7 +402,7 @@ pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
         match parse(command, args) {
             Ok(job) => job,
             Err(e) => {
-                let _ = emit(json!({"event":"usage","reason":e.to_string()}));
+                crate::report_failure(json!({"event":"usage","reason":e.to_string()}));
                 return ExitCode::from(2);
             },
         }
@@ -427,7 +427,7 @@ pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
     match result {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
-            let _ = emit(json!({"event":"failed","reason":e.to_string()}));
+            crate::report_failure(json!({"event":"failed","reason":e.to_string()}));
             ExitCode::from(if changed { 1 } else { 3 })
         },
     }

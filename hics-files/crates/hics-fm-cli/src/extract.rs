@@ -193,7 +193,7 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
     let request = match parse(args) {
         Ok(v) => v,
         Err(e) => {
-            let _ = emit(json!({"event":"usage","reason":e.to_string()}));
+            crate::report_failure(json!({"event":"usage","reason":e.to_string()}));
             return ExitCode::from(2);
         },
     };
@@ -215,7 +215,9 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             let code = if remaining.is_some() { 1 } else { 3 };
-            let _ = emit(json!({"event":"failed","reason":e.to_string(),"staging":remaining}));
+            crate::report_failure(
+                json!({"event":"failed","reason":e.to_string(),"staging":remaining}),
+            );
             ExitCode::from(code)
         },
     }
@@ -243,7 +245,9 @@ pub(super) fn undo(args: &[OsString]) -> ExitCode {
         })
     })();
     if let Err(e) = result {
-        let _ = emit(json!({"event":"failed","reason":e.to_string(),"extraction":op.to_string()}));
+        crate::report_failure(
+            json!({"event":"failed","reason":e.to_string(),"extraction":op.to_string()}),
+        );
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS

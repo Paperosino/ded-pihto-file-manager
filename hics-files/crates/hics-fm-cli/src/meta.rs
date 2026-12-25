@@ -1,7 +1,7 @@
 //! Metadata adapts byte paths and CLI status codes only.
 use hics_fm_meta::{Error, own};
 use serde_json::json;
-use std::{env, ffi::OsString, io::Write, path::PathBuf, process::ExitCode};
+use std::{env, ffi::OsString, path::PathBuf, process::ExitCode};
 mod batch;
 fn cache_dir() -> Result<PathBuf, Error> {
     let base = env::var_os("XDG_CACHE_HOME")
@@ -86,19 +86,18 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
     match result {
         Ok(report) => {
             if report["portable"] == false {
-                let _ = writeln!(
-                    std::io::stderr(),
+                crate::diagnostic(format_args!(
                     "Metadata stored only in local index will not travel with the file."
-                );
+                ));
             }
             if report["warnings"].as_array().is_some_and(|a| !a.is_empty()) {
-                let _ = writeln!(
-                    std::io::stderr(),
+                crate::diagnostic(format_args!(
                     "Invalid external metadata, ratings clamped: {}",
                     report["warnings"]
-                );
+                ));
             }
-            if super::extract::emit(report).is_err() {
+            if let Err(error) = super::extract::emit(report) {
+                crate::stdout_failed(&error);
                 return ExitCode::from(1);
             }
             ExitCode::SUCCESS
@@ -107,7 +106,7 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
             if matches!(e, Error::Written(_)) {
                 status = 1;
             }
-            let _ = super::extract::emit(
+            crate::report_failure(
                 json!({"event":"failed","reason":e.to_string(),"op_id":operation}),
             );
             ExitCode::from(status)
