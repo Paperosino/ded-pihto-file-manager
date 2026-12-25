@@ -30351,7 +30351,7 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 389,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "crates/hics-fm-qt/src/row.rs",
@@ -30373,12 +30373,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-105.json",
-        "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "qa/listing/window.sh"
-      ],
-      "remaining": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. p99 10,57 и 10,66 мс до и после в software."
+        "docs/implementation/acceptance/REQ-UI-105.json"
+      ]
     },
     {
       "id": "REQ-UX-001",
