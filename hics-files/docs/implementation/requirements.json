@@ -25149,7 +25149,7 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 145,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-meta/src/rename.rs",
         "crates/hics-fm-cli/src/meta/batch.rs",
@@ -25158,11 +25158,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SRC-067.json",
-        "script:tag-rename",
-        "script:cli-history",
-        "crates/hics-fm-meta/tests/tag_rename.rs"
-      ],
-      "remaining": "Обработаны переносимые теги в выбранном дереве. Нет глобального перечня путей, переименования меток только в кэше и маршрута из панели мест."
+        "docs/implementation/acceptance/REQ-SRC-067.json"
+      ]
     },
     {
       "id": "REQ-SRC-068",

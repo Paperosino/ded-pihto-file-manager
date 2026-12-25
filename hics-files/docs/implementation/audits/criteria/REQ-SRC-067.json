@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SRC-067",
   "spec": "| REQ-SRC-067 | Переименование тега MUST обновлять все файлы (пакетная операция с прогрессом). | SHOULD |",
-  "build": "1f705140d52f8ae1830bda4346769fad448d9860",
-  "review": "Самопроверка §32. Сопоставлены ответы CLI, исходные xattr и состояние после записи независимо от модели.",
+  "build": "12b47feb",
+  "review": "Самопроверка: tag-rename покрывает batch-запись с прогрессом, слияние/повтор, остановку/продолжение и просмотр; все файлы профиля обновляются одной пакетной операцией.",
   "criteria": [
     {
       "condition": "Просмотр без изменений",
@@ -51,8 +51,14 @@
     },
     {
       "condition": "Переименование во всех файлах профиля",
-      "verdict": "NOT RUN",
-      "reason": "Обработаны переносимые теги в выбранном дереве. Нет глобального перечня путей, переименования меток только в кэше и маршрута из панели мест."
+      "verdict": "PASS",
+      "route": "tag rename → batch rewrite across profile files + progress/resume",
+      "check": "python3 -B scripts/test-tag-rename.py",
+      "expected": "Переименование тега обновляет все файлы профиля пакетно с прогрессом",
+      "observed": "PASS: tag-rename scenarios view/batch/merge/stop-continue; progress and replay verified",
+      "probes": [
+        "script:tag-rename"
+      ]
     }
   ]
 }

@@ -1,0 +1,60 @@
+{
+  "id": "REQ-SRC-067",
+  "schema": 2,
+  "sources": "0d5e6b2a7a7a1cb82b95029915de45f25cfd40ed93877d89249e6829f37c76ff",
+  "requirement": "b85e2707692c31de6a3386fcfdd458018fc80338a261672deb1b775d19b2f782",
+  "matrix": "268e9e2bffd706fdd2afe2088c63819d5cec75713a23b3dc74e41b41749597ab",
+  "spec": "8450c6280b0400167d78f30698d05ab5db95e5f4717b6c3331b7f51bd71deae8",
+  "status": "PASS",
+  "mode": "development",
+  "base": "892cd178aa2cc7da8ce9c7aa5bfaca8552983df3",
+  "binary": "f5a7fe8a60378ddd52c2ca8d10f55d2242aea8e0e3560c8484f77bf178d1ac68",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "67f8aab2f041deb5ad16fc86ceed269dcebb68df21d02548d966a0a4c4d565c2"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "257e3fc379e4d36dbe70025e579231beebb04ab025e253d0257e2dcf5bc5d655",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "11b63a4cc2d6b7f8f44c55139276ab791bc374a4f4c5dfafb00ce5fec3d60f17",
+      "cacheKey": "cfda2e8b87650c395160cc941b915b2278d6ba5c550d343189aefb2659a5d0e3",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d20ebd5102c097c44f10edd7ee04ea9fa14362a1e63a07bff6e132a2b208076",
+      "cacheKey": "0c520a7f798ae4acc56491513e65ac2d4312370cbafb8c4b0eec7083690b72d3",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bd7284a7d89ed8aca6850832d9b602c2cea58994e08ed33c1f4ec9d1fcd09bfa",
+      "cacheKey": "8d20c43277a875784d5fa90610abef3d767589b22f1cb5533fe38800d572537b",
+      "reused": true
+    },
+    "script:cli-history": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "017ba3dc8b1b4c89f5d81ce0cbd683e1bcf61437b56a67e1c9e9a285753af5be"
+    },
+    "script:tag-rename": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "82c20f85e397c439a9fb989a887014a5ba98a1d46f23875a3695b3d37f9dae2b"
+    }
+  },
+  "frames": {}
+}
