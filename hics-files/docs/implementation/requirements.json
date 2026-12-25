@@ -3413,7 +3413,7 @@
         "docs/implementation/audits/criteria/REQ-ASY-021.json",
         "docs/implementation/acceptance/REQ-ASY-021.json"
       ],
-      "remaining": "Все production spawn_blocking теперь обёрнуты timeout/context; workspace проходит 1521 tests, но 66.4s > 60s budget — нужен чистый прогон/снижение времени."
+      "remaining": "Все production spawn_blocking обёрнуты timeout/context; workspace проходит 1521 тест, но 65–66s > 60s бюджет; нужен чистый прогон на менее загруженном стенде."
     },
     {
       "id": "REQ-ASY-022",
