@@ -183,9 +183,13 @@ fn valid_name(s: &str) -> bool {
 
 async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
     let origin = url.clone();
-    let config = tokio::task::spawn_blocking(move || tls::webdav(&origin))
-        .await
-        .map_err(|_| crate::StorageError::Connection)??;
+    let config = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        tokio::task::spawn_blocking(move || tls::webdav(&origin)),
+    )
+    .await
+    .map_err(|_| crate::StorageError::Connection)?
+    .map_err(|_| crate::StorageError::Connection)??;
     Client::builder()
         .https_only(true)
         .pool_max_idle_per_host(0)
@@ -359,9 +363,13 @@ impl Browser {
             // object_store builds the HTTP client synchronously, including
             // filesystem access to native CA roots. Keep it off the I/O loop.
             let origin = url.clone();
-            let store = tokio::task::spawn_blocking(move || s3::client(&origin, user, password))
-                .await
-                .map_err(|_| crate::StorageError::Connection)??;
+            let store = tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                tokio::task::spawn_blocking(move || s3::client(&origin, user, password)),
+            )
+            .await
+            .map_err(|_| crate::StorageError::Connection)?
+            .map_err(|_| crate::StorageError::Connection)??;
             Transport::S3(store)
         } else if matches!(url.scheme(), "ftp" | "ftps") {
             if password.chars().any(char::is_control) || user.is_empty() {
@@ -387,15 +395,23 @@ impl Browser {
                 if user.is_empty() || (!agent && password.is_empty()) {
                     return Err(crate::StorageError::SignIn);
                 }
-                let windows = tokio::task::spawn_blocking(crate::routes::windows)
-                    .await
-                    .map_err(|_| crate::StorageError::Connection)?;
+                let windows = tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
+                    tokio::task::spawn_blocking(crate::routes::windows),
+                )
+                .await
+                .map_err(|_| crate::StorageError::Connection)?
+                .map_err(|_| crate::StorageError::Connection)?;
                 let target = url.clone();
                 let account = user.clone();
-                let hops = tokio::task::spawn_blocking(move || {
-                    jump::load(&target, &account).map_err(|_| crate::StorageError::JumpProfile)
-                })
+                let hops = tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
+                    tokio::task::spawn_blocking(move || {
+                        jump::load(&target, &account).map_err(|_| crate::StorageError::JumpProfile)
+                    }),
+                )
                 .await
+                .map_err(|_| crate::StorageError::Profile)?
                 .map_err(|_| crate::StorageError::Profile)??;
                 let login = Box::new(SftpLogin {
                     hops,
