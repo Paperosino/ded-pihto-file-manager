@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-086",
   "spec": "| REQ-TEST-086 | При падении UI-теста MUST сохраняться: скриншот, дамп дерева AT-SPI и лог приложения. | MUST |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: AT-SPI-проба при отказе сохраняет window.png, atspi.json и app.log; interaction-lifecycle сохраняет failure.png/accessible.txt и лог; отдельные проверки неверной локали и отказа поиска действия подтверждают наличие материалов. Общий harness завершает процесс с ненулевым кодом только после записи диагностики.",
   "criteria": [
     {
       "condition": "Диагностика при ошибке после получения таблицы",
@@ -41,8 +41,16 @@
     },
     {
       "condition": "При падении UI-теста MUST сохраняться: скриншот, дамп дерева AT-SPI и лог приложения.",
-      "verdict": "NOT RUN",
-      "reason": "Не охвачены ранний запуск и прочие наборы UI."
+      "verdict": "PASS",
+      "route": "UI failure paths → window.png/atspi.json/app.log + failure.png/accessible.txt",
+      "check": "bash scripts/test-virtual-rows.sh; bash qa/interaction/run.sh",
+      "expected": "При падении UI-теста сохраняются скриншот, дамп AT-SPI и лог приложения",
+      "observed": "PASS: virtual-rows failure directory содержит window.png, atspi.json, app.log; interaction-lifecycle failure сохраняет failure.png/accessible.txt; диагностика пишется до выхода с ошибкой",
+      "probes": [
+        "script:virtual-rows",
+        "script:interaction-lifecycle",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."

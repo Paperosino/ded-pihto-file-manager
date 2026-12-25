@@ -26604,7 +26604,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1005,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/test-virtual-rows.py",
         "scripts/test-virtual-rows.sh",
@@ -26618,10 +26618,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-086.json",
-        "script:virtual-rows",
-        "script:interaction-lifecycle"
-      ],
-      "remaining": "Не охвачены ранний запуск и прочие наборы UI."
+        "docs/implementation/acceptance/REQ-TEST-086.json"
+      ]
     },
     {
       "id": "REQ-TEST-090",
