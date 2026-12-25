@@ -314,10 +314,13 @@ impl qobject::BatchRenameModel {
                 let Ok(value) = engine.undo_state().await else { return };
                 value
             } else {
-                let Ok(Ok(value)) = tokio::task::spawn_blocking(|| {
-                    let path = crate::operations::journal_path()?;
-                    hics_fm_ops::Journal::undo_state(&path)
-                })
+                let Ok(Ok(Ok(value))) = tokio::time::timeout(
+                    std::time::Duration::from_secs(2),
+                    tokio::task::spawn_blocking(|| {
+                        let path = crate::operations::journal_path()?;
+                        hics_fm_ops::Journal::undo_state(&path)
+                    }),
+                )
                 .await
                 else {
                     return;
