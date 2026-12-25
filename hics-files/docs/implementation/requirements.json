@@ -5651,17 +5651,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 885,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-107.json",
-        "script:operation-inventory",
-        "rust:hics-fm-testkit:tests::seed_replays_and_detects_same_size_corruption"
-      ],
-      "remaining": "Остальные большие деревья вне testkit требуют инвентаризации и миграции."
+        "docs/implementation/acceptance/REQ-ENG-107.json"
+      ]
     },
     {
       "id": "REQ-ENG-108",

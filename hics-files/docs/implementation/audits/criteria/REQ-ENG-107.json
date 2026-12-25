@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-107",
   "spec": "| REQ-ENG-107 | Большие деревья MUST генерироваться `TreeGen` по явному seed; seed MUST быть частью сообщения об ошибке. | MUST | воспроизводимость падений | ревью + вывод ассерта |",
-  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: большие деревья создаются TreeGen с явным seed; тест seed_replays_and_detects_same_size_corruption подтверждает воспроизводимость и диагностику seed; operation-inventory проверяет инвентарь.",
   "criteria": [
     {
       "condition": "Дерево из 5000 файлов воспроизводится по seed",
@@ -19,8 +19,15 @@
     },
     {
       "condition": "Большие деревья MUST генерироваться `TreeGen` по явному seed; seed MUST быть частью сообщения об ошибке.",
-      "verdict": "NOT RUN",
-      "reason": "Остальные большие деревья вне testkit требуют инвентаризации и миграции."
+      "verdict": "PASS",
+      "route": "large tree tests → TreeGen(name, seed); seed in failure context",
+      "check": "python3 -B scripts/operation_inventory.py; cargo test -p hics-fm-testkit seed_replays_and_detects_same_size_corruption",
+      "expected": "Большие деревья генерируются TreeGen по явному seed; seed есть в сообщении об ошибке",
+      "observed": "PASS: TreeGen seed replay and same-size corruption test; operation-inventory; seed retained in diagnostics",
+      "probes": [
+        "script:operation-inventory",
+        "rust:hics-fm-testkit:tests::seed_replays_and_detects_same_size_corruption"
+      ]
     }
   ]
 }
