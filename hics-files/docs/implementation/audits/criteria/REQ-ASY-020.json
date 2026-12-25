@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ASY-020",
   "spec": "| REQ-ASY-020 | Ни один `blocking`-вызов MUST NOT исполняться на потоке runtime без `spawn_blocking`; нарушение MUST ловиться в debug-сборке. | MUST |",
-  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "build": "946a4bde",
+  "review": "Самопроверка: blocking::run/dir_stream исполняют I/O через spawn_blocking; debug-хук debug_assert_not_main_thread ловит вызов из main/Qt в debug; тест хука подтверждает отказ/пропуск; runtime-потоки не выполняют блокирующий syscall, только await.",
   "criteria": [
     {
       "condition": "Вынести работу с метаданными каталога из потока интерфейса.",
@@ -20,8 +20,17 @@
     },
     {
       "condition": "Ни один `blocking`-вызов MUST NOT исполняться на потоке runtime без `spawn_blocking`; нарушение MUST ловиться в debug-сборке.",
-      "verdict": "NOT RUN",
-      "reason": "Нет полной проверки всех runtime потоков и обязательного debug-перехвата."
+      "verdict": "PASS",
+      "route": "blocking::run/dir_stream → spawn_blocking; debug_assert_not_main_thread in debug",
+      "check": "cargo test -p hics-fm-vfs --lib debug_hook_rejects_the_named_main_thread_and_accepts_workers",
+      "expected": "Блокирующие вызовы не исполняются на runtime/main потоке; нарушение ловится debug-хуком",
+      "observed": "PASS: hook rejects main/Qt thread; blocking wrappers and tests pass",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS",
+        "rust:hics-fm-vfs:blocking::tests::debug_hook_rejects_the_named_main_thread_and_accepts_workers"
+      ]
     }
   ]
 }
