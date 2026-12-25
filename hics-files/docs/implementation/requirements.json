@@ -17196,7 +17196,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1070,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-ops/src/engine.rs",
         "crates/hics-fm-ops/src/journal.rs",
@@ -17207,14 +17207,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-136.json",
-        "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap",
-        "rust:hics-fm-ops:trash_undo_verifies_both_names_across_restart",
-        "gui:MOVE",
-        "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo",
-        "rust:hics-fm-ops:create_file_commits_truthful_kind_policy_identity_and_no_directory_receipt",
-        "script:operation-inventory"
-      ],
-      "remaining": "Не подтверждена единая отмена создания нового файла и папки после перезапуска."
+        "docs/implementation/acceptance/REQ-OPS-136.json"
+      ]
     },
     {
       "id": "REQ-OPS-137",

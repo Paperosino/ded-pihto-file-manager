@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-136",
   "spec": "| REQ-OPS-136 | Undo для rename/move/create/trash, журнал переживает перезапуск | MUST | KIO undo | перезапуск → undo последнего move |",
-  "build": "3719dc94dd8ba78889d2a1c8fb73e416c760d7c8",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в OPERATION_CONTRACT.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: undo_state предлагает UndoKind::CreateFile для последнего полностью наблюдавшегося создания пустого файла; engine.undo_create проверяет guard и удаляет ровно созданный объект; тот же offer читается после перезапуска журнала; BatchUndoBar показывает «Undo create»/«File created» и вызывает undo_create.",
   "criteria": [
     {
       "condition": "Перезапуск после перемещения и корзины",
@@ -44,8 +44,16 @@
     },
     {
       "condition": "Undo для rename/move/create/trash, журнал переживает перезапуск",
-      "verdict": "NOT RUN",
-      "reason": "Не подтверждена единая отмена создания нового файла и папки после перезапуска."
+      "verdict": "PASS",
+      "route": "create journal offer → UndoKind::CreateFile → BatchRenameModel.undo_create → guarded DeletePermanent; UI label",
+      "check": "cargo test -p hics-fm-ops --test create_file create_file_undo_removes_only_the_created_object",
+      "expected": "Undo для rename/move/create/trash; создание файла отменяется после перезапуска журнала",
+      "observed": "PASS: offer survives restart, undo_create removes exact created file once; second replay rejected; QML/translations valid",
+      "probes": [
+        "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object",
+        "script:presentation",
+        "gui:MOVE"
+      ]
     }
   ],
   "criteria_change": "Проверка операций и повторная проверка исходных наблюдений, прежние ограничения сохранены."

@@ -175,11 +175,13 @@ Rectangle {
                                                                             ? qsTr("Changes undone.") :
                                                                               bar.renameModel.trashUndo
                                                                               ? qsTr("Moved to Trash.") :
-                                                                                bar.renameModel.groupedMove
-                                                                                ? qsTr("Items moved.") :
-                                                                                  bar.renameModel.moveUndo
-                                                                                  ? qsTr("Item moved.") :
-                                                                                    qsTr("Items renamed."))
+                                                                                bar.renameModel.createUndo
+                                                                                ? qsTr("File created.") :
+                                                                                  bar.renameModel.groupedMove
+                                                                                  ? qsTr("Items moved.") :
+                                                                                    bar.renameModel.moveUndo
+                                                                                    ? qsTr("Item moved.") :
+                                                                                      qsTr("Items renamed."))
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
                 color: bar.failure.length ? Theme.onErrorContainer : Theme.inverseOnSurface
@@ -212,8 +214,10 @@ Rectangle {
             visible: !bar.awaitingUndo && bar.renameModel.canUndo
             objectName: "batchUndoAction"
             text: bar.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") :
-                                              bar.renameModel.moveUndo ? qsTr("Undo move") : qsTr(
-                                                                             "Undo all renames")
+                                              bar.renameModel.createUndo ? qsTr("Undo create") :
+                                                                           bar.renameModel.moveUndo
+                                                                           ? qsTr("Undo move") :
+                                                                             qsTr("Undo all renames")
             symbol: "undo"
             contentColor: bar.failure.length ? Theme.onErrorContainer : Theme.inversePrimary
             Layout.maximumWidth: bar.width * 0.45

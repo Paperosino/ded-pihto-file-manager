@@ -1,0 +1,161 @@
+{
+  "id": "REQ-OPS-136",
+  "schema": 2,
+  "sources": "5a9963046185301a8e9b113609c4155644fe8a73da2d45e2d508ff5c023be831",
+  "requirement": "445d6b0bfa6b31ff55cbabcdfc675f8088c788b463458364af6f1f636ee6b51f",
+  "matrix": "56a8a9d97decef3d30df0964895d80708ccb24d163240c412aba5623cfc5e686",
+  "spec": "0d4ae4310a3139263dd602d0ce1c8f5d62496b7a04b9c8560eef88e6368a4cc4",
+  "status": "PASS",
+  "mode": "development",
+  "base": "26bcbc73c790a9c9025e26819f5b3aa5ee26bb3b",
+  "binary": "029ce07f52e8eb43bc7da5fedee687b2201b28d4130936cfb3838492a5dbdd16",
+  "cli": "a00b5a97bd1889ff2ada73f4dd1c35ba27f807816c78d1acfaa629a5be19a332",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "21e347a3020db043001ee4e6ea4c0937c51e8a562e5ed22be951b9086c9befaf"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "d739a48c020800afe45a00d5b3e9831ba423bea06836cf631b5a0ae99d25d545",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b6c1b118bc3d1caf5d9876d55ecb4144b80ed2ccf980d6bff66ec038912076f2",
+      "cacheKey": "f5d8dafb53ca09e6db1a58d86aede9fec95c8c3dc1b379ea74ee0efcfd5422be",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4731ef09e7ccc6dcd36159aae9e0e80da3c55f7dcce262a1d6e4d01daf85e264",
+      "cacheKey": "d478973d151be7db1a3aae0f691982aebc57e7762872c32ceeff82b870a9c21b",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b4868e602016e2d7ecb4a2433b2d2f524ef9c0b59517c84f91702ff2cec28797",
+      "cacheKey": "d44a6c2b208322a41f25267859b173bc32ca135c1e561b12f1dc90c04759bc55",
+      "reused": false
+    },
+    "rust:hics-fm-ops:create_file_commits_truthful_kind_policy_identity_and_no_directory_receipt": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8f010a706296244689a783090b180354987eff02f06b3c2da05f4a56c3a40484",
+      "cacheKey": "330711b38a7338de0bb4348b9a84ca19979cad28d7c26200af259bf538c3f446",
+      "reused": true
+    },
+    "rust:hics-fm-ops:create_file_undo_removes_only_the_created_object": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "307ae4cab1fafaed9eec4ff3adb48024c5368d9533f5bc62f120193c41081152",
+      "cacheKey": "03f17c0c1369352cd26e2010bcc921efe183ee17657294af9c4f9400c0bb5607",
+      "reused": true
+    },
+    "rust:hics-fm-ops:move_inverse_is_guarded_across_restart_conflict_and_parent_swap": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6a0b1615f8d8dcf44413e1cc4931d145959474c5a13db9be22e88fc4b801ed05",
+      "cacheKey": "5dec6be8c48340d9883bd26bb12a01185e34ec46ecbb3f37d2854452f0e8473e",
+      "reused": true
+    },
+    "rust:hics-fm-ops:real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b1d23aaf6505f3ac7d294ca27008b256c8f4baf4d9ea7b95121ed0bcc3b8b0b3",
+      "cacheKey": "b177d38ce02968ec76b833bd0101c31489362ddcd43a985505ea944067036881",
+      "reused": true
+    },
+    "rust:hics-fm-ops:trash_undo_verifies_both_names_across_restart": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1a7170ba010c538c7f931860d0f569182c02ff35502af0d05f199b5b0a5dc0b6",
+      "cacheKey": "28a60622ec3024acc821e35cacf5bbe1b84f60e91173ed5a064e86eefe1a908e",
+      "reused": true
+    },
+    "script:operation-inventory": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8bc293b388744b6a425ffa29a760801a86cd8110f0661702c3d1f259af8258e9"
+    },
+    "script:presentation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aa813408a40651ff9b05dad72bd2ef7458c0d24beda4a2874806559e547e31a8"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "11d5af66f313b4f9cd63077e30381794b6029ccd8b719f4ff7b7c49b8c750455",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "7fd1d0a551c27d1cb73d4ab746ed7c1c670ecac381bf5ab4050f5a6444aac28d",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "9d682761d8850ca061c99080a54bbeb3177247cc65a4b7697bcb3fbac8298edf",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "eb8e87c890dd8fbebc555d10edc0d4e592e9165c3f09aed0a6eab67d8f0d5723",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "42c12638d0418649f3113f15b73ce9ef73a1df81bb22b92cbef3705c0b0a12a2",
+      "cacheKey": "817dbdf70865e2fb42815e77ff55decaadd9806f24927a8ae71495bc5cecca97",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "080986cb14f4a94a2a1433e4f83be89bacf243af5207d563cddc3a4b35aebaad"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "006799e4edec9258ad33eb3592953bcce9a108cc2b975bf26f5ac10533ce9843"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7293c1a3df06b4f9078d3ed0848b7110b0d81414d4097e8aeb1a969914948ad8"
+    }
+  },
+  "frames": {
+    "MOVE": {
+      "path": "MOVE/frames/3930374-7.png",
+      "png": "b95d6f8cae4b3d9be3943bdbc80997af0a25cdacc36708ba47b50985e337df33",
+      "observation": "Кадр 1100x760: панель показывает folder и file10.txt, строка folder выбрана, нижняя плашка «Объект перемещён.» с действием «Отменить перемещение»; элементы не перекрыты, текст читаем."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3930459-6.png",
+      "png": "42c3cdf75ae466409d46f36b240714222ac18c3e9f84439cd1d193d096888532",
+      "observation": "Кадр 1100x760: вид значков показывает folder, file2.txt, file10.txt с подписями и размером 32 px; нижняя строка выделения и статус читаемы, перекрытий нет."
+    }
+  }
+}

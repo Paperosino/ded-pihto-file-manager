@@ -29,6 +29,8 @@ pub enum UndoKind {
     MoveGroup,
     /// Batch name edits in one directory.
     RenameGroup,
+    /// Undo an empty file creation by removing that exact created object.
+    CreateFile,
 }
 
 /// Consistent offer IDs and presentation from a single journal read.
@@ -57,6 +59,13 @@ impl Journal {
         if let Some(plan) = self.last_move()? {
             let kind = if plan.trash_info.is_some() { UndoKind::Trash } else { UndoKind::Move };
             return Ok(UndoState { undo: Some(plan.op), redo: None, kind: Some(kind) });
+        }
+        if let Some(plan) = self.last_create()? {
+            return Ok(UndoState {
+                undo: Some(plan.op),
+                redo: None,
+                kind: Some(UndoKind::CreateFile),
+            });
         }
         let undo = self.last_batch()?;
         let redo = self.last_redo()?;
@@ -123,10 +132,48 @@ impl Journal {
             parents: [parents[1], parents[0]],
         }))
     }
+
+    /// Offer only the last fully observed empty-file creation.
+    pub(super) fn last_create(&self) -> Result<Option<CreatePlan>, JournalError> {
+        if self.tail_offset().is_some() || self.unresolved().next().is_some() {
+            return Ok(None);
+        }
+        let Some(last) = self.events().last() else { return Ok(None) };
+        if !matches!(last.kind, EventKind::Commit { items: 1, warnings: None, .. })
+            || last.ts < crate::journal::history_cutoff()?
+        {
+            return Ok(None);
+        }
+        let mut events = self.events().iter().rev().filter(|e| e.op == last.op).skip(1);
+        let Some(Event {
+            kind: EventKind::StepDone { observed: Some(after), created: Some(created), step: 0, .. },
+            ..
+        }) = events.next()
+        else {
+            return Ok(None);
+        };
+        let Some(Event {
+            kind: EventKind::Begin { kind: MutationKind::CreateFile, source: None, target, .. },
+            ..
+        }) = events.next()
+        else {
+            return Ok(None);
+        };
+        if target != created || after.birth.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(CreatePlan { op: last.op, target: created.clone(), expected: *after }))
+    }
 }
 
 fn parse(raw: &str) -> Result<Uri, VfsError> {
     Uri::parse(raw).map_err(|e| VfsError::InvalidInput(e.to_string()))
+}
+
+pub(super) struct CreatePlan {
+    pub(super) op: OpId,
+    target: String,
+    expected: ObjectIdentity,
 }
 
 impl OperationEngine {
@@ -218,6 +265,33 @@ impl OperationEngine {
             .execute_mode(mutation, context, MoveMode::Inverse { op, parents: plan.parents })
             .await?;
         Ok((receipt, moved_from))
+    }
+
+    /// # Errors: returns an error when the operation fails.
+    /// Remove only the exact empty object created by the offered create operation.
+    pub async fn undo_create(
+        &self,
+        op: OpId,
+        context: OpContext,
+    ) -> Result<(Receipt, Uri), OperationError> {
+        context.check()?;
+        let plan = self
+            .journal(move |j| Ok(j.last_create()?.filter(|p| p.op == op)))
+            .await?
+            .ok_or_else(|| VfsError::InvalidInput("create undo unavailable".into()))?;
+        let target = parse(&plan.target)?;
+        let id = plan.expected;
+        let expected = LocalIdentity {
+            device_major: id.device_major,
+            device_minor: id.device_minor,
+            inode: id.inode,
+            birth: id.birth,
+            mount_id: None,
+        };
+        let receipt = self
+            .execute(Mutation::DeletePermanent { source: target.clone(), expected }, context)
+            .await?;
+        Ok((receipt, target))
     }
 
     /// # Errors: returns an error when the operation fails.

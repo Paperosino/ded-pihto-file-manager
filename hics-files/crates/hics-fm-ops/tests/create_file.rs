@@ -378,3 +378,35 @@ async fn create_file_journal_requires_exact_valid_policy_and_no_source()
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn create_file_undo_removes_only_the_created_object() -> Result<(), Box<dyn std::error::Error>>
+{
+    let root = tempfile::tempdir()?;
+    let journal = root.path().join("state/undo.jsonl");
+    let parent = identity(root.path()).await?;
+    let target = root.path().join("created");
+    let engine = OperationEngine::open(journal, Arc::new(LocalBackend), Limits::default()).await?;
+    engine
+        .execute(
+            Mutation::CreateFileChecked {
+                target: uri(&target)?,
+                mode: 0o666,
+                expected_parent: parent,
+            },
+            context(),
+        )
+        .await?;
+    let offer = engine.undo_state().await?;
+    assert_eq!(offer.kind, Some(hics_fm_ops::UndoKind::CreateFile), "create undo not offered");
+    let op = offer.undo.ok_or("create undo op")?;
+    let (_, undone) = engine.undo_create(op, context()).await?;
+    assert_eq!(undone, uri(&target)?, "undo removed another path");
+    assert_eq!(
+        std::fs::symlink_metadata(&target).err().map(|e| e.kind()),
+        Some(std::io::ErrorKind::NotFound),
+        "created file still exists at {target:?}"
+    );
+    assert!(engine.undo_create(op, context()).await.is_err(), "create undo replayed");
+    Ok(())
+}

@@ -5324,6 +5324,14 @@ Details: %2</source>
             <translation>Отменить перемещение</translation>
         </message>
         <message>
+            <source>File created.</source>
+            <translation>Файл создан.</translation>
+        </message>
+        <message>
+            <source>Undo create</source>
+            <translation>Отменить создание</translation>
+        </message>
+        <message>
             <source>Item moved.</source>
             <translation>Объект перемещён.</translation>
         </message>

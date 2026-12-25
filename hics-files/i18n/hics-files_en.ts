@@ -5290,6 +5290,14 @@ Details: %2</translation>
             <translation>Undo move</translation>
         </message>
         <message>
+            <source>File created.</source>
+            <translation>File created.</translation>
+        </message>
+        <message>
+            <source>Undo create</source>
+            <translation>Undo create</translation>
+        </message>
+        <message>
             <source>Item moved.</source>
             <translation>Item moved.</translation>
         </message>
