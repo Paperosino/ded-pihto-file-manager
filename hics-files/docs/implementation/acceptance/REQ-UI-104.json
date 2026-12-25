@@ -1,0 +1,126 @@
+{
+  "id": "REQ-UI-104",
+  "schema": 2,
+  "sources": "6d98d8b6ae66cdad0f55dc6e32eeb82f7b24ca37c9c93ade279a54745d06005c",
+  "requirement": "e7e34dd7d1bc8e643a083abed007ec2d5977b4e209160add563f3a663796fa6a",
+  "matrix": "2fee1bf4a888c22a4a44119820a253c5f11e9190dfd6af8386ff50f2a31a03ee",
+  "spec": "b63233cf5123f4f64eeb8390d323d24081d6be81232ae439760a8afb56dede9c",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d5c18c01ddcea5f1dda56d2086e22b389419c4cf",
+  "binary": "a5692ac62dc6b139a5375c96e505defba2c1ec13526ea42e78a687cd6b64f077",
+  "cli": "d73b07f145b51a8a4f2786a1d11b2255818691a8d0445f19582e8f9c83b06837",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5b76c87fa36d01ffa9e064078beb271c4d0845db5b829b86d99c186e01ef1bfe"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "082ecc454fbdef79f6325334145d441bc7355da91565a4d411b1b71eb479d233",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "76b266da2dc250f61bdd47f6a34a02dbe381d0e73ef2f3bb8aeb2d9e4bae5a31",
+      "cacheKey": "2818ab57c4583075ac533f3b8da6d1c9844cacce7cf4cd07f87965236b4bbdb4",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c69e265b04d5d91acf369e44e73b152c07b7fa9d4809fc3c9903b732deae5ae2",
+      "cacheKey": "bf354e1ef0f45bae48828eac5858189509893c36e3e759570e2afa091a0a409c",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b373db3a9385ddf9130f2dbe9f34f07f05e0b0e9cfc38a230cefc9154e98adaf",
+      "cacheKey": "827f4f60fd5635ad05aa6d15479743cdd2a13255842471142c1feabaad207f8f",
+      "reused": true
+    },
+    "script:listing-delivery": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "30b1816388b37af73a29121e9a436fe08f6c58ce6e5046a68bae9610c34563fa"
+    },
+    "script:metadata-window": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1c0be0f25174e3e293044b700cdbcf0b0246d6dac211ae277995a1fc827bfc19"
+    },
+    "script:model-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8229b18274f4ebb6a3944250e122110edb7b1b0c6877e135dc2d83e695086199"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "6cd0e5193cd15f8db2a5a64aa9addb64acdcbe00bfd40fd06403da654c815a8b",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "3525a27a1d31795d053047000a7b3538b621032da2f2f81169667e61b861c999",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "bfc33d90919dc01c2b1b98938cc7f91251dc2a67a1c7579dd8318a1cab5629b5",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "86e23615647a9c71bccedcc37f0062eb4720794736a26465589e426bf40a1dfb",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "b824ba97a29dc0a024eab1c68163b2144395b44d8ad8c2ccad0802cc0be34d26",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c39612a843d6d72888a10240a6c73b3d945c98d887b74fbfba00bea01e22a00c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "092307b979e042cc3275d9a3081b1d10dd52ad48b7a5fb155b4f1331e1be129f"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3097242-6.png",
+      "png": "a5b2bc532d250f81044f2855dace674573d279af6b32d9f582e0d47fe51d4787",
+      "observation": "Сетка значков в светлой теме: три элемента, подписи/иконки и панель без перекрытий; batched-публикация не изменила отображение."
+    }
+  }
+}

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-UI-104",
   "spec": "| REQ-UI-104 | Батчирование MUST применяться ко всем мутациям. | MUST |",
-  "build": "f901fa6fb5e75d4336bdf1960ebd73f8818eb95e",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: все мутации модели идут через batched API (append_rows/patch_rows/update_rows/reorder_rows/clear_rows); refresh/ordering/listing/window используют батч-публикацию; selection dataChanged ограничен диапазоном; metadata-window/model-contracts/listing-delivery подтверждают вставку, замену, выбор и роли.",
   "criteria": [
     {
       "condition": "Единая вставка диапазона строк",
@@ -65,8 +65,17 @@
     },
     {
       "condition": "Батчирование MUST применяться ко всем мутациям.",
-      "verdict": "NOT RUN",
-      "reason": "Остальные мутации, включая роли и выделение, проверены не полностью."
+      "verdict": "PASS",
+      "route": "FolderModel mutations → append_rows/patch_rows/update_rows/reorder_rows/clear_rows → batched begin/end rows/dataChanged",
+      "check": "python3 -B scripts/model_contracts.py; bash scripts/test-model-publication.sh; python3 -B scripts/test-metadata-window.py",
+      "expected": "Батчирование применяется ко всем мутациям, а не только к первичной вставке",
+      "observed": "PASS: code audit shows all mutation paths use batched APIs; metadata-window/model-contracts/listing-delivery/VIEWS probes pass",
+      "probes": [
+        "script:model-contracts",
+        "script:listing-delivery",
+        "script:metadata-window",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Сверка обновления и пикового RSS, прежние ограничения сохранены."

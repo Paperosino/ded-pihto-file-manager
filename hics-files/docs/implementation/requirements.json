@@ -30413,7 +30413,7 @@
       "source": "docs/spec/11-ui-architecture.md",
       "line": 388,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -30430,8 +30430,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UI-104.json",
         "docs/implementation/acceptance/REQ-UI-104.json"
-      ],
-      "remaining": "Батч-API используются, но acceptance listing-delivery нестабилен по времени под нагрузкой; требуется повторный прогон."
+      ]
     },
     {
       "id": "REQ-UI-105",
