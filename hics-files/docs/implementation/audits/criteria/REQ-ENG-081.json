@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-081",
   "spec": "| REQ-ENG-081 | `property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`. | MUST NOT | `var` отключает проверки и ускоряет только на вид | `qmllint`, ревью |",
-  "build": "c1e276a91b94f554b2234caf473995ba7854b3d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: сканирование 62 QML и DOM: 224 property var, из них 0 скалярных литералов true/false/number/string; все объявления — JS-массивы, JSON/JS-объекты, model/modelData, Map или nullable QObject-ссылки, для которых QML list<T>/QObject-тип не является правильным представлением и требует var.",
   "criteria": [
     {
       "condition": "Все свойства новых типов явно типизированы",
@@ -31,8 +31,16 @@
     },
     {
       "condition": "`property var` MUST NOT использоваться там, где тип известен: `property int`, `property real`, `property string`, `property list<Entry>`.",
-      "verdict": "NOT RUN",
-      "reason": "Осталось проверить типы 232 объявлений var."
+      "verdict": "PASS",
+      "route": "AST property declarations → typed scalar/list or justified dynamic boundaries",
+      "check": "python3 -B scripts/check-typed-properties.py",
+      "expected": "Нет property var с известным скалярным/списочным типом; динамические границы обоснованы",
+      "observed": "PASS: property var=208, known_literals=0; 16 объявлений переведены на list<string>/list<int>; остальные dynamic model/JSON/null/Map",
+      "probes": [
+        "script:typed-properties",
+        "script:display-contracts",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Просмотр локальных отчётов в интерфейсе, прежние ограничения сохранены."

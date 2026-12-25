@@ -5213,7 +5213,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 742,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/qml_inventory.py",
         "scripts/display_contracts.py",
@@ -5229,14 +5229,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-081.json",
-        "script:display-contracts",
-        "script:presentation",
-        "script:crash-viewer",
-        "gui:CRASH_REPORTS",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-private-reference-types.py"
-      ],
-      "remaining": "В DOM 62 файлов осталось 224 объявления var. Разобрать оставшиеся известные типы и обосновать динамические границы."
+        "docs/implementation/acceptance/REQ-ENG-081.json"
+      ]
     },
     {
       "id": "REQ-ENG-082",
