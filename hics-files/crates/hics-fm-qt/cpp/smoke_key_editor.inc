@@ -2,6 +2,9 @@
         auto *editor=root->findChild<QObject*>("keyEditor");
         auto *rows=root->findChild<QQuickItem*>("shortcutList");
         if (!editor || !rows) {fail("missing key editor");return;}
+        if (!editor->property("visible").toBool() && rows->property("count").toInt() != 0) {
+            fail("hidden shortcut list retained results"); return;
+        }
         const auto item=[&](const char* id){return root->findChild<QQuickItem*>(id);};
         const auto activate = [&](const char *id) {
             auto *focused = window->activeFocusItem();

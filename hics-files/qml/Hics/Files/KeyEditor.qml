@@ -200,7 +200,7 @@ Dialog {
         clip: true
         spacing: Theme.spaceXS
         activeFocusOnTab: true
-        model: editor.actions
+        model: editor.visible ? editor.actions : []
         ScrollBar.vertical: ScrollBar {}
         delegate: ToolbarButton {
         required property var modelData

@@ -19,6 +19,9 @@ Dialog {
     readonly property int backtabKeyCode: 0x01000002
     readonly property string term: keyModel.commandKey(query.text.trim().replace(/^>\s*/, ""))
     readonly property var matches: {
+        // Navigation invalidates the action registry. Do not rank hidden results.
+        if (!popup.visible)
+            return [];
         const rows = [];
         const route = !helpMode ? registryModel.routed(query.text) : null;
         if (route)
@@ -32,7 +35,7 @@ Dialog {
         const actions = registryModel.actions;
         for (let index = 0; index < actions.length; ++index) {
             const item = actions[index];
-            let rankValue = rank(keyModel.commandKey(item.title), term);
+            let rankValue = term ? rank(keyModel.commandKey(item.title), term) : 0;
             if (term && (keyModel.commandKey(item.code).includes(term) || item.keys.some(k
                                                                                          => keyModel.commandKey(
                                                                                                 k).includes(
@@ -62,6 +65,8 @@ Dialog {
         return rows;
     }
     readonly property var displayed: {
+        if (!popup.visible)
+            return [];
         if (matches.length || helpMode)
             return matches;
         return recent.map(code => registryModel.actions.find(a => a.code === code)).filter(a

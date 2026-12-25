@@ -37,6 +37,10 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PALETTE") || qEnvironmentVariableIs
     const bool ru=qEnvironmentVariable("HICS_FM_UI_LANGUAGE")=="ru";
     const auto selected=palette->property("selectedCode").toString();
     const auto query=[&](const QString& text){ key(Qt::Key_A, Qt::ControlModifier);key(Qt::Key_unknown,Qt::NoModifier,text); };
+    // A hidden popup must not track every registry invalidation during navigation.
+    if (!palette->property("visible").toBool() && list->property("count").toInt() != 0) {
+        fail("hidden palette retained results"); return;
+    }
     #include "smoke_key_editor.inc"
     static int initialZoom = -1;
     static int focusTabs = 0, arrowPhase = 0;
