@@ -217,4 +217,86 @@ mod tests {
         })?;
         Ok(())
     }
+    #[test]
+    fn search_backend_matches_listing_contract() -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let config = temp.path().join("config");
+        let cache = temp.path().join("cache");
+        let root = temp.path().join("root");
+        std::fs::create_dir_all(&config)?;
+        std::fs::create_dir_all(&cache)?;
+        std::fs::create_dir_all(&root)?;
+        std::fs::write(root.join("needle.txt"), b"needle")?;
+        let query = temp.path().join("find.hicsquery");
+        std::fs::write(
+            &query,
+            format!(
+                "[[search]]\nid = \"find\"\nname = \"Find\"\nquery = \"needle\"\nscope = \"subtree:{}\"\nicon = \"folder\"\nshow_in_places = true\n",
+                root.display()
+            ),
+        )?;
+        let uri = Uri::from_parts(UriScheme::Search, "", query.as_os_str().as_encoded_bytes())?;
+        let paths = crate::SearchPaths::new(&config, &cache)
+            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        for size in [255, 4097] {
+            let mut options = ListOptions::default();
+            options.batch_max = size;
+            assert!(
+                matches!(
+                    SearchBackend::with_paths(paths.clone()).list(
+                        &uri,
+                        options,
+                        OpContext::new(DirGeneration(1))
+                    ),
+                    Err(VfsError::InvalidInput(_))
+                ),
+                "search accepted batch {size}"
+            );
+        }
+        let mut expired = OpContext::new(DirGeneration(2));
+        expired.deadline = Some(std::time::Instant::now());
+        assert!(
+            matches!(
+                SearchBackend::with_paths(paths.clone()).list(
+                    &uri,
+                    ListOptions::default(),
+                    expired
+                ),
+                Err(VfsError::Timeout)
+            ),
+            "search deadline ignored"
+        );
+        let cancelled = OpContext::new(DirGeneration(3));
+        cancelled.cancellation.cancel();
+        assert!(
+            matches!(
+                SearchBackend::with_paths(paths.clone()).list(
+                    &uri,
+                    ListOptions::default(),
+                    cancelled
+                ),
+                Err(VfsError::Cancelled)
+            ),
+            "search cancellation lost priority"
+        );
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        runtime.block_on(async {
+            let mut stream = SearchBackend::with_paths(paths).list(
+                &uri,
+                ListOptions::default(),
+                OpContext::new(DirGeneration(4)),
+            )?;
+            let batch = stream
+                .next()
+                .await
+                .ok_or_else(|| VfsError::InvalidInput("missing search terminal batch".into()))??;
+            assert!(batch.complete, "search returned incomplete result");
+            assert_eq!(batch.entries.len(), 1, "search result count");
+            assert_eq!(batch.entries[0].name.as_bytes(), b"needle.txt");
+            assert!(stream.next().await.is_none(), "search emitted after terminal batch");
+            stream.close().await?;
+            Ok::<(), VfsError>(())
+        })?;
+        Ok(())
+    }
 }

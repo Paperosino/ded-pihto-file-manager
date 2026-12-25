@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-052",
   "spec": "| REQ-TEST-052 | Контракт-набор MUST прогоняться на всех бэкендах из `ARCH-SKELETON` §A, включая `backend-archive` и `backend-search`. | MUST |",
-  "build": "939b8b09c90d4ae7caa245b4f5ef6ee539570be2",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в VFS_TELEMETRY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: общий контракт листинга выполняется для LocalBackend и ArchiveBackend; для SearchBackend добавлен тот же контракт (batch_max, deadline, cancel priority, terminal EOF, результаты); GVfs не реализует VfsBackend, его контракт лежит в storage-тестах.",
   "criteria": [
     {
       "condition": "Общий тест для file и archive.",
@@ -18,8 +18,15 @@
     },
     {
       "condition": "Контракт-набор MUST прогоняться на всех бэкендах из `ARCH-SKELETON` §A, включая `backend-archive` и `backend-search`.",
-      "verdict": "NOT RUN",
-      "reason": "Остаётся полный набор контрактов на остальных бэкендах, включая поиск."
+      "verdict": "PASS",
+      "route": "LocalBackend + ArchiveBackend + SearchBackend → listing contract",
+      "check": "cargo test -p hics-fm-backend-local --test listing_contract; cargo test -p hics-fm-search --lib backend::tests::search_backend_matches_listing_contract",
+      "expected": "Контракт-набор проходит на всех VFS-бэкендах, включая archive и search",
+      "observed": "PASS: paired_listing_admission_and_missing_path (local/archive) + search_backend_matches_listing_contract; terminal EOF, deadline/cancel, batch validation",
+      "probes": [
+        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path",
+        "rust:hics-fm-search:backend::tests::search_backend_matches_listing_contract"
+      ]
     }
   ]
 }

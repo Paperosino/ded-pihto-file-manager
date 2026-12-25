@@ -26109,7 +26109,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 606,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/tests/listing_contract.rs",
         "crates/hics-fm-vfs/src/lib.rs",
@@ -26117,9 +26117,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-052.json",
-        "rust:hics-fm-backend-local:paired_listing_admission_and_missing_path"
-      ],
-      "remaining": "Остаётся полный набор контрактов на остальных бэкендах, включая поиск."
+        "docs/implementation/acceptance/REQ-TEST-052.json"
+      ]
     },
     {
       "id": "REQ-TEST-053",
