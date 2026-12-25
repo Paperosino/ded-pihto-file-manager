@@ -1111,8 +1111,8 @@ ApplicationWindow {
         else
             activation.open(uri, name, ask);
     }
-    function activateRow(row, ask, doubleClick = false) {
-        activateRowFor(row, ask, activeFileView, doubleClick);
+    function activateRow(row, ask) {
+        activateRowFor(row, ask, activeFileView, false);
     }
     function activateRowFor(row, ask, sourceView, doubleClick = false) {
         if (preparingMember)

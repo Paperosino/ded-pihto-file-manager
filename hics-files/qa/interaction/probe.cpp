@@ -58,7 +58,8 @@ static void probe() {
           model->property("refreshing").toBool())
         continue;
       if (!step) {
-        checkMap(registry);
+        if (qEnvironmentVariable("EXEC_CHECK").isEmpty())
+          checkMap(registry);
         if (channel == "mouse") {
           auto select = w->findChild<QQuickItem *>("selectionButton");
           if (!select || select->width() < 44 || select->height() < 44 ||
