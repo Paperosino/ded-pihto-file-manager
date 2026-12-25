@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-988",
   "spec": "| REQ-SEL-988 | Переименование во время операции MUST NOT прерывать операцию. | MUST |",
-  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
-  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "build": "8a578845",
+  "review": "Самопроверка: source_unchanged допускает изменение ctime после чистого rename, если исходный путь больше не указывает на pin-иноды (или отсутствует), но сохраняет проверку inode/size/mtime и ctime для правок по тому же пути; регрессии path_replacement, changed_source и in_place_edit сохранены.",
   "criteria": [
     {
       "condition": "Не перейти на новый объект",
@@ -18,8 +18,15 @@
     },
     {
       "condition": "Обеспечить продолжение при чистом rename без ослабления контроля содержимого.",
-      "verdict": "NOT RUN",
-      "reason": "Обеспечить продолжение при чистом rename без ослабления контроля содержимого."
+      "verdict": "PASS",
+      "route": "copy_inner → SourcePinned → rename(source→moved) → source_unchanged → publish target",
+      "check": "cargo test -p hics-fm-backend-local --lib copy::timing_tests::rename_of_pinned_source_continues_operation",
+      "expected": "Чистый rename во время операции не прерывает копирование; target содержит исходные байты",
+      "observed": "PASS: target=original, moved=original, source отсутствует; path_replacement/changed_source/in_place_edit PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::timing_tests::rename_of_pinned_source_continues_operation",
+        "rust:hics-fm-backend-local:copy::tests::path_replacement_does_not_switch_pinned_source"
+      ]
     }
   ]
 }

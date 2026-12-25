@@ -24755,15 +24755,14 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1547,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/copy.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-988.json",
         "docs/implementation/acceptance/REQ-SEL-988.json"
-      ],
-      "remaining": "Реализация source_unchanged и тест rename_of_pinned_source_continues_operation готовы; acceptance дважды не прошёл из-за превышения 60-секундного бюджета workspace при нагрузке. Требуется повторный прогон после снижения нагрузки."
+      ]
     },
     {
       "id": "REQ-SEL-989",
