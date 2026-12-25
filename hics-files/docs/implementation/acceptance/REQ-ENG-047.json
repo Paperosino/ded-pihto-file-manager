@@ -1,0 +1,130 @@
+{
+  "id": "REQ-ENG-047",
+  "schema": 2,
+  "sources": "1d9cf89c3e9a5ebafda87271e0d79ed99664349a993a220e0744af695367feee",
+  "requirement": "d469e7004d9b866f3cb9c74a5061f5aadaf3a812f08c102e7c6a6397ed8d0a18",
+  "matrix": "ce5e616d8f3769d8f2d87eb98cdd607c78c327a629c2372ef59dae1a3d75e4ec",
+  "spec": "40aabea48bf847d1d490d775c77267d558ad40345134cb5f56b82333a489862f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "773e363d91ff366ba1ed3d887511dd78d3595424",
+  "binary": "9d6922ab9e604933a448262c586dcb29bc0fe63866ea63e5a677ac1b7dc84322",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "7387178bdeb849bf99ee124ff21ccb65eed7e868f5ab2068fa6a2715109ba3e1",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e66e0b9d6d16849790fc88e9320259f316f86bf1a0cb5db7ba89f9b05f95b97c"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "592a1e3b55cd03ff063f73a926295283fdd29658449639460e023d59adec94f2",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b7cdbddfcf3aee802d2418a918d7c574fc91c38dd23d859dfce26522d3f65ec",
+      "cacheKey": "2b12df601ff0f61674db7353bf5bef19beb2915a8c07882ba5519bf0b9e028aa",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "862eb2a6dd1c6532dd620d2a1c88a20a568e22d1f772de1b4604a5b4c8266847",
+      "cacheKey": "2c917fd073fc0b8c03cc51ee5fb3a61ff2731d67c4e71b45a9771e2b399938eb",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "824076f730111ec8db7205cf77c2ba71e270bcea475f6a060a6d02da22ed389c",
+      "cacheKey": "a0071511fb4009d0c71a0decc7d2154ad21a29be7b9cfd7ed80e1c72c1afc4e1",
+      "reused": true
+    },
+    "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "13bca86380530220261b2c492e7e898996b06b715e2d47d5a72edf56051ac192",
+      "cacheKey": "d861cc13b4f8f65da0c80bcc24db4511d0f8bd7b3485e30853cdf9629d03f77c",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c41268b1ae7ed9a054d657ddd7d4d58d1f7e31efa44cb372b1d9ea683df85a0b",
+      "cacheKey": "075c6712d61e309313c810f7d2a4cd47cfe583e9c82c928dde9b668fe2874af3",
+      "reused": false
+    },
+    "script:rust-contracts": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c135a4335c501c2049fdc74e5121ec04b75a6aedf2a3a01abcd9fcc5dd710523"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "7bf11d58aa81b04a1b7246254fbf28a0c96c99f27f4ecbef1fcf50d24bbe62c4",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "796bc7718dac639b746f5472e014f86333924f1fc429c028716408c48d8821c5",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ac75ca6035f1e30409e23678c613317e6d2e7b5c97fe807d38a8a572b4e2f3ca",
+      "cacheKey": "1444b65b10be2fabec153a19a0dc62d4d525710f5c35d1cf8904354b2c10ba6b",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "5fca1d8946119ec6dc33797f26dbf0eb8e7ee1beb60327fedc20cfcefe532b9e",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "cf5f995b4c0699a0434bdb33b684a82853c8069f13a421edbffa4cb83b575ab7",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1191db5d196b8b6d990bcb26e78c3cb91b2f5d91423e533823574d8d4c410c29"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c39612a843d6d72888a10240a6c73b3d945c98d887b74fbfba00bea01e22a00c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "87af3d9a71f5c71a905733d021355d74b2a9311298afd218e9c2628ab88d992c"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3258060-6.png",
+      "png": "3e0b08a71a3178d85bfa571c1a7a06ba657f49fe58913be36d19b956130072f6",
+      "observation": "Сетка значков в светлой теме: три элемента, подписи/иконки и панель без перекрытий; граница dyn VfsBackend не изменила UI."
+    }
+  }
+}

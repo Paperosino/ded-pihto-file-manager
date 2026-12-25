@@ -4583,7 +4583,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 544,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
@@ -4592,11 +4592,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-047.json",
-        "script:rust-contracts",
-        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination"
-      ],
-      "remaining": "Для 242 упоминаний динамических типов не подтверждена необходимость диспетчеризации внутри слоёв."
+        "docs/implementation/acceptance/REQ-ENG-047.json"
+      ]
     },
     {
       "id": "REQ-ENG-048",
