@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-060",
   "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
-  "build": "ae6568f7fc6d7df8fe23d262f16f01d3a672b520",
-  "review": "Самопроверка §32 вне DSH. Точечные Rust-прогоны, проверка runtime-contracts и три GUI-пробы. Общий результат CI см. в журнале.",
+  "build": "e2b9e58ac80cb7eba38651fc26e7bec82c7fda15",
+  "review": "Самопроверка §32 вне DSH. Реальные файловые операции, 25 серий, runtime-contracts и аудит workspace.",
   "criteria": [
     {
       "condition": "Управляемые часы в проверках debounce и сроков потока",
@@ -24,13 +24,18 @@
     {
       "condition": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`.",
       "verdict": "FAIL",
-      "reason": "15 кандидатов в tooling/real-test-waits.txt. Остались интеграция copy_job, inotify, реальные процессы и D-Bus, синхронные каналы, FIFO, остановка runtime и восстановление индекса. Проверить также вызовы через помощников и сохранить внешние ограничения зависших операций.",
-      "observed": "ae6568f7. Прямые ожидания — 28 → 15 тестов, 39 → 20 вызовов. 14 сценариев переведены на паузу часов. Добавлена отдельная проверка трёх тиков preflight без диска.",
+      "reason": "14 кандидатов в tooling/real-test-waits.txt. Четыре disk_guard остаются реальными ограничителями по 3 с. Остались процессы, D-Bus, синхронные каналы, FIFO, остановка runtime и восстановление индекса. Проверить косвенные вызовы таймеров.",
+      "observed": "Пять сценариев с start_paused прошли 25 серий. В каждой 32 удаления каталога с возвратом inotify-слота, пауза пакета, пауза в stat и до цели, передача и финализация до публикации. Независимый ограничитель дискового ожидания учитывается отдельно.",
       "route": "script:runtime-contracts → tooling/real-test-waits.txt",
       "check": "script:runtime-contracts",
       "probes": [
         "script:runtime-contracts",
-        "rust:hics-fm-qt:copy_job::batch::timing_tests::pending_preflight_publishes_once_per_virtual_period"
+        "rust:hics-fm-qt:copy_job::batch::timing_tests::pending_preflight_publishes_once_per_virtual_period",
+        "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
+        "rust:hics-fm-qt:copy_job::tests::active_transfer_reports_data_and_finalization_before_commit",
+        "rust:hics-fm-qt:copy_job::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel",
+        "rust:hics-fm-qt:copy_job::tests::preflight_pause_finishes_inflight_stat_but_does_not_construct_next_request",
+        "rust:hics-fm-backend-local:watch::tests::deletion_releases_the_only_native_slot_before_polling_is_dropped"
       ],
       "expected": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`."
     }

@@ -26050,7 +26050,9 @@
         "scripts/runtime_contracts.py",
         "tooling/real-test-waits.txt",
         "crates/hics-fm-qt/src/copy_batch.rs",
-        "crates/hics-fm-qt/src/copy_job_tests.rs"
+        "crates/hics-fm-qt/src/copy_job_tests.rs",
+        "crates/hics-fm-backend-local/src/watch.rs",
+        "crates/hics-fm-qt/src/copy_job.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-060.json",
@@ -26059,9 +26061,14 @@
         "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
         "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
         "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
-        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout"
+        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
+        "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
+        "rust:hics-fm-qt:copy_job::tests::active_transfer_reports_data_and_finalization_before_commit",
+        "rust:hics-fm-qt:copy_job::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel",
+        "rust:hics-fm-qt:copy_job::tests::preflight_pause_finishes_inflight_stat_but_does_not_construct_next_request",
+        "rust:hics-fm-backend-local:watch::tests::deletion_releases_the_only_native_slot_before_polling_is_dropped"
       ],
-      "remaining": "15 кандидатов в tooling/real-test-waits.txt. Остались интеграция copy_job, inotify, реальные процессы и D-Bus, синхронные каналы, FIFO, остановка runtime и восстановление индекса. Проверить также вызовы через помощников и сохранить внешние ограничения зависших операций."
+      "remaining": "14 кандидатов в tooling/real-test-waits.txt. Четыре disk_guard остаются реальными ограничителями по 3 с. Остались процессы, D-Bus, синхронные каналы, FIFO, остановка runtime и восстановление индекса. Проверить косвенные вызовы таймеров."
     },
     {
       "id": "REQ-TEST-061",
