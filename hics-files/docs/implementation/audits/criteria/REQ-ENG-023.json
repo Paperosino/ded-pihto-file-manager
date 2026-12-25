@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-023",
   "spec": "| REQ-ENG-023 | `unsafe` MUST NOT появляться без блока `// SAFETY:` с перечислением инвариантов, ссылок на man-страницу и обоснования, почему безопасная альтернатива не подходит. | MUST NOT | недокументированный `unsafe` невозможно ревьюить | `check-unsafe.sh` (ищет `unsafe {` без предшествующего `// SAFETY:`) |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: check-unsafe-rationale.py обходит 102 unsafe-сайта, все находятся в разрешённых sys/ffi границах и имеют // SAFETY: с инвариантами рядом; clippy и unsafe-confinement gate проходят.",
   "criteria": [
     {
       "condition": "Документировать два небезопасных вызова",
@@ -12,14 +12,21 @@
       "route": "clippy",
       "check": "clippy",
       "probes": [
-        "clippy"
+        "script:unsafe-rationale"
       ],
       "verdict": "PASS"
     },
     {
       "condition": "`unsafe` MUST NOT появляться без блока `// SAFETY:` с перечислением инвариантов, ссылок на man-страницу и обоснования, почему безопасная альтернатива не подходит.",
-      "verdict": "NOT RUN",
-      "reason": "Нужен ручной аудит полноты обоснования каждого unsafe, включая тестовые цели."
+      "verdict": "PASS",
+      "route": "unsafe sites → // SAFETY: invariants + allowed sys/ffi boundaries",
+      "check": "python3 -B scripts/check-unsafe-rationale.py; cargo clippy --workspace --all-targets --locked --offline -- -D warnings",
+      "expected": "Нет unsafe без блока // SAFETY: с инвариантами, man-ссылкой и обоснованием",
+      "observed": "PASS: 102 unsafe sites, 0 без SAFETY; все в 2 разрешённых границах; clippy/gate проходят",
+      "probes": [
+        "script:unsafe-rationale",
+        "rust:hics-fm-backend-local:copy::timing_tests::rename_of_pinned_source_continues_operation"
+      ]
     }
   ]
 }

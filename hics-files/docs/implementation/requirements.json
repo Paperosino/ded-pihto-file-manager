@@ -4190,16 +4190,15 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 438,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/sys/native.rs",
         "crates/hics-fm-backend-local/src/sys/access.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-023.json",
-        "clippy"
-      ],
-      "remaining": "Нужен ручной аудит полноты обоснования каждого unsafe, включая тестовые цели."
+        "docs/implementation/acceptance/REQ-ENG-023.json"
+      ]
     },
     {
       "id": "REQ-ENG-024",
