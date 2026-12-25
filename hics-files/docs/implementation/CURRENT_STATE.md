@@ -1,6 +1,6 @@
 # Передача разработки HICS Files
 
-25 декабря · ac9304d7. Закрыты REQ-VFS-086, REQ-TEST-103, REQ-ENG-074 и REQ-KBD-093: таблица errno и syscall-контроль архивных fuzz-целей, форматирование всех 62 QML с сохранением переводов, полный охват палитры команд. Реестр 1725 met / 105 partial / 48 unassessed. Закрыты также REQ-ENG-037, REQ-ENG-039, REQ-TEST-100, REQ-ENG-075, REQ-UX-004, REQ-ENG-081, REQ-VFS-013, REQ-A11Y-033, REQ-META-102, REQ-A11Y-141, REQ-TEST-083, REQ-SEL-990, REQ-SEL-965, REQ-NAV-105, REQ-UX-006 и REQ-SEARCH-113. Первый этап 20 приоритетов завершён; второй этап: REQ-INT-103, REQ-SEL-988, REQ-TEST-134 и REQ-TEST-052 met; остаётся 101 partial. API-126: cargo-public-api установлен, но release-contracts нашёл tracing blanket-impls в frozen public API. Команда не запускалась из-за 10 ГиБ свободного места при минимуме 20 ГиБ; продолжение — REQ-ENG-037/039, REQ-TEST-100 и остальные 17 приоритетов.
+25 декабря · второй этап. Реестр 1729 met / 101 partial / 48 unassessed. Первый этап 20/20 закрыт. Во втором этапе закрыты REQ-INT-103 (per-window view-store, вкладки/панели/режимы/scroll), REQ-SEL-988 (rename во время копирования), REQ-TEST-134 (artifact privacy/secret scanner), REQ-TEST-052 (listing contract Local/Archive/Search). API-126: cargo-public-api 0.53.0 установлен в /var/tmp/dpfm/tools; release-contracts выявил tracing blanket-impls в frozen public API. Продолжение — оставшиеся 101 partial.
 
 24 декабря · 7ff8e523. Панель отмены различает восстановление из корзины и перемещение после перезапуска. Проверено 10 partial, повышений нет.
 
