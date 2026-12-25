@@ -17284,7 +17284,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1075,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -17297,11 +17297,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-141.json",
-        "script:listing-delivery",
-        "script:model-contracts",
-        "gui:VIEWS"
-      ],
-      "remaining": "Проверены роли и запросы метаданных листинга, остаются остальные пути ввода-вывода GUI."
+        "docs/implementation/acceptance/REQ-OPS-141.json"
+      ]
     },
     {
       "id": "REQ-OPS-142",

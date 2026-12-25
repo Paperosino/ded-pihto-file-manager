@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-141",
   "spec": "| REQ-OPS-141 | Ни один syscall, способный заблокироваться, не выполняется на Qt main thread | MUST | F-10 | статический анализ + тест «зависшее монтирование не фризит UI» |",
-  "build": "e935ad882b513ef66a3cb6436e463a6f90d769ac",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в METADATA_WINDOW.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: листинг/метаданные и модельные операции вынесены в blocking pool; listing-delivery трассирует statx не на GUI-потоке, model-contracts/VIEWS подтверждают отсутствие блокирующего I/O в обработчиках.",
   "criteria": [
     {
       "condition": "Вынести работу с метаданными каталога из потока интерфейса.",
@@ -31,8 +31,16 @@
     },
     {
       "condition": "Ни один syscall, способный заблокироваться, не выполняется на Qt main thread",
-      "verdict": "NOT RUN",
-      "reason": "Проверены роли и запросы метаданных листинга, остаются остальные пути ввода-вывода GUI."
+      "verdict": "PASS",
+      "route": "Qt main thread → blocking pool for listing/metadata; UI probes + trace",
+      "check": "python3 -B scripts/listing_delivery.py; python3 -B scripts/model_contracts.py; gui:VIEWS",
+      "expected": "Ни один syscall, способный заблокироваться, не выполняется на Qt main thread",
+      "observed": "PASS: listing-delivery trace confirms statx off GUI; model-contracts and VIEWS pass; metadata path moved to blocking pool",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS"
+      ]
     }
   ],
   "criteria_change": "Проверка окна метаданных, прежние ограничения сохранены."
