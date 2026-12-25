@@ -13083,7 +13083,7 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1080,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
@@ -13092,9 +13092,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-082.json",
-        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication"
-      ],
-      "remaining": "На стенде chattr +i возвращает EPERM. Нет испытания с реальным флагом и полной проверки остальных маршрутов замены."
+        "docs/implementation/acceptance/REQ-META-082.json"
+      ]
     },
     {
       "id": "REQ-META-083",

@@ -1,0 +1,123 @@
+{
+  "id": "REQ-META-082",
+  "schema": 2,
+  "sources": "0d5e6b2a7a7a1cb82b95029915de45f25cfd40ed93877d89249e6829f37c76ff",
+  "requirement": "875853097a26dfbb7555a637de5e5c182dfa0828bb2f33734f8ddc8a111a4762",
+  "matrix": "4d3f49f6bc86b582d8d56f94820bb9b0a26204c3dcd71eb8f194e9c1240abaf5",
+  "spec": "96339b043fe7e9b84d9e4558992b2ec93f3ad7111a0cd5d36c1b51896f1b268f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "129b5b5ddf8d8ba771f06670ce928c798d8e9083",
+  "binary": "f5a7fe8a60378ddd52c2ca8d10f55d2242aea8e0e3560c8484f77bf178d1ac68",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4ccd5893b64d67c246f9a571ce9d35bb3b415db770f0c1c4b991f175a056d12d"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "257e3fc379e4d36dbe70025e579231beebb04ab025e253d0257e2dcf5bc5d655",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "11b63a4cc2d6b7f8f44c55139276ab791bc374a4f4c5dfafb00ce5fec3d60f17",
+      "cacheKey": "cfda2e8b87650c395160cc941b915b2278d6ba5c550d343189aefb2659a5d0e3",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5d20ebd5102c097c44f10edd7ee04ea9fa14362a1e63a07bff6e132a2b208076",
+      "cacheKey": "0c520a7f798ae4acc56491513e65ac2d4312370cbafb8c4b0eec7083690b72d3",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bd7284a7d89ed8aca6850832d9b602c2cea58994e08ed33c1f4ec9d1fcd09bfa",
+      "cacheKey": "8d20c43277a875784d5fa90610abef3d767589b22f1cb5533fe38800d572537b",
+      "reused": true
+    },
+    "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0e0d0863c38ba8327292e1ea03ccd8453e168ebb670e62d646cdc37fa3955a07",
+      "cacheKey": "b6d3b0e83e7b2f56e5618c71f8da5adf24e1b59b00043efd7f0898eebeff98a5",
+      "reused": true
+    },
+    "script:vfs-guidance": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e62df1c7fe422ba4f64b2883da9df53645a76ffcb9582d91364c3f5e2f631cde"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "8c7a47e5940fcb0a3c07739f1fb2691e8801462b89ecde344b398a93a419c828",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "476ca2c293f1102534ec3cb563a51c91c023cef826a0556c6d3cf01d3a496836",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "4cd69b57bbc3596b328252bba95974ba1e346495a1d9fc16bade3ef506eddd47",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "a69443f2004db0c0d1492003954f1c41592f680c085461565d879cd13b35b5d0",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "0926b25883bfee46312e3f0c8cd3b8d2a6536de400248e1659bd2bce80db710d",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f2b664cf8214cbc342e703c1d3258368a8114e80b38f95a47b01713dae15fb8a"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c39612a843d6d72888a10240a6c73b3d945c98d887b74fbfba00bea01e22a00c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "670e406b1c1a9f06047061e55702ef2c0728c1d8b5b311a2e9a78badd75c830f"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "53f2276cf39685ef283e108c0edd0623e3012590345e66089d16d96b2e5792c2"
+    }
+  },
+  "frames": {
+    "VIEWS": {
+      "path": "VIEWS/frames/3486748-6.png",
+      "png": "ed1187efe1ec5d422a4bdd06da3ae966f91b92b949546ffd929c9c5da9b4c592",
+      "observation": "Сетка значков в светлой теме: три элемента, подписи/иконки и панель без перекрытий; проверка защитных флагов при перезаписи не изменила UI."
+    }
+  }
+}

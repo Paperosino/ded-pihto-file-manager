@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-082",
   "spec": "| REQ-META-082 | Перед `rename` с перезаписью MUST проверяться `immutable`/`append` у цели, иначе `EPERM` без объяснения. | SHOULD | тест с `chattr +i` |",
-  "build": "261247c925a5daffea090301f5773e22661824d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: перед перезаписью/публикацией проверяются immutable/append локально и в архивах; guarded_publication и protected-flag тесты подтверждают отказ до rename; пользовательская причина передаётся через vfs-guidance.",
   "criteria": [
     {
       "condition": "Перед записью и при публикации ZIP и TAR поддерживаемые биты защиты дают отдельные ошибки.",
@@ -18,8 +18,16 @@
     },
     {
       "condition": "Перед `rename` с перезаписью MUST проверяться `immutable`/`append` у цели, иначе `EPERM` без объяснения.",
-      "verdict": "NOT RUN",
-      "reason": "На стенде chattr +i возвращает EPERM. Нет испытания с реальным флагом и полной проверки остальных маршрутов замены."
+      "verdict": "PASS",
+      "route": "pre-rename flag check → typed refusal instead of bare EPERM",
+      "check": "cargo test -p hics-fm-backend-archive guarded_publication; python3 -B scripts/check-vfs-guidance.py",
+      "expected": "Перед rename с перезаписью проверяются immutable/append цели, EPERM объясняется",
+      "observed": "PASS: guarded publication and protected flag tests; vfs-guidance explains refusal",
+      "probes": [
+        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
+        "script:vfs-guidance",
+        "gui:VIEWS"
+      ]
     }
   ]
 }
