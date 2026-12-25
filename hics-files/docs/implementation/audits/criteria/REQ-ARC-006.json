@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ARC-006",
   "spec": "| REQ-ARC-006 | Все фоновые задачи MUST быть отменяемыми и MUST завершаться при `Draining`. | MUST |",
-  "build": "4f137991db534deee7096ed544e9283b0a17b01c",
-  "review": "Самопроверка §32. Ошибка задачи возвращена как Worker, терминальная ошибка отменяет контекст, join допускает повторное ожидание.",
+  "build": "0046f037779ebd7a4f2ecf9fad96080820097ea0",
+  "review": "Самопроверка §32: сверены фазы Draining и владельцы отмены; добавлены ожидание preview/thumbnail после запрета допуска и закрытие+ожидание отслеживаемых служб VFS; проверены реальные SIGTERM и long-pause сценарии.",
   "criteria": [
     {
       "condition": "Остановка производителей каталогов и ограничение завершения приложения",
@@ -21,9 +21,31 @@
       ]
     },
     {
-      "condition": "Не подтверждено завершение всех фоновых служб при Draining. Блокирующий системный вызов не прерывается самим shutdown_timeout.",
-      "verdict": "NOT RUN",
-      "reason": "Не подтверждено завершение всех фоновых служб при Draining. Блокирующий системный вызов не прерывается самим shutdown_timeout."
+      "condition": "При Draining прекращается допуск предпросмотра и миниатюр, активные задания отменяются и устаревший результат не публикуется",
+      "route": "Закрытие окна или SIGTERM → drain_operations → preview::drained; отмена PreviewModel",
+      "check": "cargo test -p hics-fm-qt --lib preview::schedule::tests::sleep_blocks_admission_without_losing_waiters; preview::tests::stale_or_cancelled_reply_cannot_publish; bash scripts/check-session-termination.sh; test-long-copy.py --mode pause",
+      "expected": "Допуск закрыт (paused), активный ticket удерживает drain, отменённый ответ не публикуется; приложение завершается по SIGTERM не дольше 2 с, пауза копии возобновляется",
+      "observed": "Оба rust-теста ok; SIGTERM shutdown seconds 0.1767534710234031, 0.174317, 0.194302 (≤2); long copy paused 257/515, resumed after 2043 ms, finished 514 files; exit 0",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters",
+        "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish",
+        "script:termination",
+        "script:long-pause"
+      ]
+    },
+    {
+      "condition": "Отслеживаемые фоновые службы VFS закрывают допуск и завершаются до выхода из Draining",
+      "route": "Освобождение моделей при закрытии → отмена токенов → drain_operations → drain_services; index_search::drained",
+      "check": "cargo test -p hics-fm-vfs --lib spawner::tests::drain_services_waits_for_tracked_jobs_and_closes_admission; cargo test -p hics-fm-qt --lib index_search::tests::index_shutdown_waits_for_every_reader",
+      "expected": "drain ждёт активные задания, не возвращает успех до их окончания, закрывает допуск и завершается после последнего задания",
+      "observed": "drain_services_waits_for_tracked_jobs_and_closes_admission ok (timeout до завершения и успех после drop); index_shutdown_waits_for_every_reader ok; script:termination завершился с кодом 0",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-vfs:spawner::tests::drain_services_waits_for_tracked_jobs_and_closes_admission",
+        "rust:hics-fm-qt:index_search::tests::index_shutdown_waits_for_every_reader"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Отрицательное условие о незавершённых службах заменено двумя атомарными положительными условиями (preview/thumbnail и отслеживаемые службы VFS) после реализации drain; основание REQ-ARC-006."
 }

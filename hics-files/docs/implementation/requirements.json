@@ -1766,16 +1766,18 @@
       "source": "docs/spec/04-architecture.md",
       "line": 360,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
+        "crates/hics-fm-qt/src/lib.rs",
+        "crates/hics-fm-vfs/src/spawner.rs",
+        "crates/hics-fm-qt/src/preview.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-vfs/tests/stream_deadlines.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARC-006.json",
         "docs/implementation/acceptance/REQ-ARC-006.json"
-      ],
-      "remaining": "preview/thumbnail не дренируются; попытка preview drain проходит одиночный termination, но после script:long-pause в acceptance journal copy.batch пуст (targets 0); нужен разбор порядка/состояния harness."
+      ]
     },
     {
       "id": "REQ-ARC-020",

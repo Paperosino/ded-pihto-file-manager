@@ -1,0 +1,123 @@
+{
+  "id": "REQ-ARC-006",
+  "schema": 2,
+  "sources": "dfa3f306efc8c36e59a4b6abe34b4a7e8aafaac65453952f941d43c6ba9b3279",
+  "requirement": "1dd43e600f01e21c8abb1d31e2705ebcb111fb47222c12391854882c650afc8b",
+  "matrix": "228cb693e089ae5548137dc9b256e3e356e4c1f213804a3d8ce50da37ec6b151",
+  "spec": "47591b5c10a2e2fb886c0c2b8b4e5d980fb1cad88fc52509e215cb2feddfaa68",
+  "status": "PASS",
+  "mode": "development",
+  "base": "0046f037779ebd7a4f2ecf9fad96080820097ea0",
+  "binary": "b53a621d96d982d566e76b02be51d3fc169c5c05b3802ebcf7f96dd04da2fb57",
+  "cli": "0e965e1d9eae5e9a27252e446b0e05b59e9fccb4de3eac71c94fd127746e5f98",
+  "environment": "16276a329cb88c52bd6636c220a177c488d9a548c1c348eeadda10e3c0ae4e0c",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7bbcc0e723fcf530fa5e06220a7e6c1672023ad21263efb5f1aa6d7e8f75239a"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "891f507d1106e4341c5a297f92f935733d5a5522158ddb9005fdbf5c2068ed28",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c4149dee0e96b65ced71a05a67315bce3c0c3a0b96fde132a85817756cf5f33c",
+      "cacheKey": "b8f206ed3b1ad99f3aae3ca4019104da8161a8231f0d24eabbf7881579a343ef",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cb9611653aa1aa00b75ef1cde70948161f9c58c19f4973007af7644244023add",
+      "cacheKey": "f5af2c1dc685ddbd0ec92d2ddae4a14fc984f9ae2d9ce7bf55b1ff75c11e26a4",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8f10865258f3682f4b65d2601495bc1c7675865b9dc474e57e4ae19933b80051",
+      "cacheKey": "70c2e50621418d44727c6585ee010fc4dfc34b095a0f13324798e23040facc58",
+      "reused": false
+    },
+    "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "01f11a0ecb1c81a8e4ac9c713a48ef4ed5b57a9c569962b6de806a803266af1b",
+      "cacheKey": "d618840c22edf8bab2ce2ae73a1429c6f1702e9f2c41f8088bc6832cf634c5d1",
+      "reused": false
+    },
+    "rust:hics-fm-qt:index_search::tests::index_shutdown_waits_for_every_reader": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e45cf03645177c55dd4e1db3708af727c57a77c1a4c673925804f7794b7322a",
+      "cacheKey": "32eaeba4f214b3a7899a875a383ff8dc108e3a66e38abb8cbe35850859e4cb4f",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4909fd1088c2467de5fc1edf72e2e5151dff67e8b7fb629ca136c150030286a",
+      "cacheKey": "1f9ee201d1f08376d8171cbb1fef026cd9fcdedf002a17c572baccc67c01637d",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::tests::stale_or_cancelled_reply_cannot_publish": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "623f8a00ef48f13fd21b92610e910e12bd2073e78616daf6068699bf13bd8335",
+      "cacheKey": "250233b2d342654c317054ac0a3104e49d0e8879626d4bd835e38649dd126575",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:dropping_a_receive_during_worker_join_preserves_ownership": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04d41492934ccc1052c3251b5ed130b50ebfaf3cc6ddaa8224321c30cdd8b2b8",
+      "cacheKey": "97815e4fcf5e0f9c19bfe7b7bb27f5bc1f0b57594e805b9f0e9e4601aa8d7fcd",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0b7c3e94b6b0972c1dfcae5c54fdf29fe76c1dd6ac7b5aece9d8083ed5260dcb",
+      "cacheKey": "2298415072f057f61a1c00d3aff31a5c4e719297e3914b2442d2aa30cc04d0a9",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:failed_producer_after_partial_batch_never_looks_like_clean_eof": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b3d08d1c445b15f35d49a5ac83bd80e75901bde6ae7067dbd4e3e57237c083be",
+      "cacheKey": "d030725169c677a585f3bd652e059d43ef702ae9b8caf396545ee3f37a84d5c8",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:spawner::tests::drain_services_waits_for_tracked_jobs_and_closes_admission": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fc8f2052440c3741bca20063e790fdf9ddb2f0414d0a291f92c07cb25e91218d",
+      "cacheKey": "3f766eb635b60f6e844452a97fe36e87e403146e9e21f424d8adb273b54e3cba",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:terminal_backend_error_stops_producer_even_when_stream_is_retained": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4044eed7bf8c120ae92bcaf9b4ba50409aefb6614c12159642465c107c57983c",
+      "cacheKey": "22ed3d0a89b064f1e5f5011a211f0e4af07d0757298a4b5ca90bee6591b4aaa3",
+      "reused": false
+    },
+    "script:long-pause": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e6b77b3b18851a2e9929d0334aa574c3fc6d6bbd9270053c6ab067525ce4e5f1"
+    },
+    "script:termination": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3fb39edc8c53283376ddaecd2d15c1e88319106b90bb3e3f0658152c31914397"
+    }
+  },
+  "frames": {}
+}
