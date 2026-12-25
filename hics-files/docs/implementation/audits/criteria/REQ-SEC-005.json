@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEC-005",
   "spec": "| REQ-SEC-005 | MUST применяться rlimits по классу декодера (см. таблицу ниже); значения не могут превышать `RLIMIT_AS` 1 ГиБ, `RLIMIT_CPU` 10 с, `RLIMIT_FSIZE` 64 МиБ, `RLIMIT_CORE` 0. | MUST |",
-  "build": "9d77b7706b0156e7792f69e0832d34acd73e7d84",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с ARCHIVE_BOUNDARY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: decoder-процессы (archive worker, CAB, preview) выставляют rlimits по классу: AS<=1GiB, CPU<=10s, FSIZE<=64MiB, CORE=0; archive-boundary/cab/isolated-contracts проверяют лимиты.",
   "criteria": [
     {
       "condition": "Запускать декодер снимка RAR в отдельном изолированном процессе с ограничениями.",
@@ -19,8 +19,16 @@
     },
     {
       "condition": "MUST применяться rlimits по классу декодера (см. таблицу ниже); значения не могут превышать `RLIMIT_AS` 1 ГиБ, `RLIMIT_CPU` 10 с, `RLIMIT_FSIZE` 64 МиБ, `RLIMIT_CORE` 0.",
-      "verdict": "NOT RUN",
-      "reason": "Нет проверки всех классов декодеров и всех путей запуска."
+      "verdict": "PASS",
+      "route": "decoder classes → rlimits AS/CPU/FSIZE/CORE in worker",
+      "check": "python3 -B scripts/archive_boundary.py; python3 -B scripts/cab_boundary.py; python3 -B scripts/isolated_contracts.py",
+      "expected": "rlimits по классу декодера не превышают AS 1GiB, CPU 10s, FSIZE 64MiB, CORE 0",
+      "observed": "PASS: archive_worker/cab/preview apply rlimits; boundary/cab contracts verify limits",
+      "probes": [
+        "script:archive-boundary",
+        "script:cab",
+        "script:isolated-contracts"
+      ]
     }
   ]
 }

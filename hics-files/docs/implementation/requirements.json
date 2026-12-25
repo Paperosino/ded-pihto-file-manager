@@ -20401,7 +20401,7 @@
       "source": "docs/spec/20-security.md",
       "line": 101,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
@@ -20409,10 +20409,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-005.json",
-        "script:archive-boundary",
-        "script:cab"
-      ],
-      "remaining": "Нет проверки всех классов декодеров и всех путей запуска."
+        "docs/implementation/acceptance/REQ-SEC-005.json"
+      ]
     },
     {
       "id": "REQ-SEC-006",
