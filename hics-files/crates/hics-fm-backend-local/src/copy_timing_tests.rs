@@ -18,6 +18,28 @@ fn options() -> CopyFileOptions {
     options
 }
 #[test]
+fn rename_of_pinned_source_continues_operation() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let source = root.path().join("source");
+    let moved = root.path().join("moved");
+    let target = root.path().join("target");
+    std::fs::write(&source, b"original")?;
+    let mut changed = Ok(());
+    let result =
+        copy_inner(&uri(&source)?, &uri(&target)?, options(), roomy(), &context(), |point| {
+            if matches!(point, Checkpoint::SourcePinned) {
+                changed = std::fs::rename(&source, &moved);
+            }
+        });
+    changed?;
+    result?;
+    assert_eq!(std::fs::read(&target)?, b"original");
+    assert_eq!(std::fs::read(&moved)?, b"original");
+    hics_fm_test_fs::assert_absent!(source, "renamed source must not remain under its old name");
+    Ok(())
+}
+
+#[test]
 fn cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint() -> TestResult {
     let stages = [
         Checkpoint::SourcePinned,

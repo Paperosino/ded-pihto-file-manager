@@ -11,8 +11,12 @@ use std::{
     io,
     os::{
         fd::AsRawFd,
-        unix::fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+        unix::{
+            ffi::OsStrExt,
+            fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+        },
     },
+    path::Path,
 };
 const MAX_EXTENTS: usize = 1_000_000;
 const CHUNK: usize = 1024 * 1024;
@@ -73,14 +77,28 @@ pub(crate) use admission::copy;
 fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
 }
-fn unchanged(before: &Metadata, after: &Metadata) -> bool {
+fn same_file_times(before: &Metadata, after: &Metadata) -> bool {
     before.dev() == after.dev()
         && before.ino() == after.ino()
         && before.size() == after.size()
         && before.mtime() == after.mtime()
         && before.mtime_nsec() == after.mtime_nsec()
+}
+fn unchanged(before: &Metadata, after: &Metadata) -> bool {
+    same_file_times(before, after)
         && before.ctime() == after.ctime()
         && before.ctime_nsec() == after.ctime_nsec()
+}
+fn source_path_moved(from: &Uri, expected: &Metadata) -> bool {
+    let path = Path::new(std::ffi::OsStr::from_bytes(from.local_bytes()));
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => meta.dev() != expected.dev() || meta.ino() != expected.ino(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => true,
+        Err(_) => false,
+    }
+}
+fn source_unchanged(from: &Uri, before: &Metadata, after: &Metadata) -> bool {
+    unchanged(before, after) || (same_file_times(before, after) && source_path_moved(from, before))
 }
 /// Whether the pinned inode still matches `before`, observed with a forced statx.
 ///
@@ -170,7 +188,7 @@ fn copy_inner(
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
     let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
-    if !unchanged(&initial, &before) {
+    if !source_unchanged(from, &initial, &before) {
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     // REQ-META-042: before the copy publishes anything, re-read the inode with
@@ -405,7 +423,11 @@ fn copy_inner(
                 Err(error) => return Err(VfsError::from_io(error, from)),
             }
         }
-        if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
+        if !source_unchanged(
+            from,
+            &before,
+            &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
+        ) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
         // Ownership is applied before xattrs/ACL and before the final mode. `chown`
@@ -448,7 +470,11 @@ fn copy_inner(
         context.check()?;
         warnings.owner_denied |= owner_denied;
         warnings.special_bits_cleared |= special_bits_cleared;
-        if !unchanged(&before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?) {
+        if !source_unchanged(
+            from,
+            &before,
+            &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
+        ) {
             return Err(VfsError::SourceChanged { uri: from.clone() });
         }
         // REQ-META-074/075/057: ordinary permissions first, privilege bits in a
