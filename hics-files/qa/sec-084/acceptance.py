@@ -39,7 +39,7 @@ from pathlib import Path
 IDS = ("REQ-SEC-084",)
 
 APP_MAIN = "crates/hics-fm-app/src/main.rs"
-CLI_MAIN = "crates/hics-fm-cli/src/main.rs"
+CLI_MAIN = "crates/hics-fm-cli/src/lib.rs"
 APP_BUILD = "crates/hics-fm-app/build.rs"
 APP_CARGO = "crates/hics-fm-app/Cargo.toml"
 CLI_CARGO = "crates/hics-fm-cli/Cargo.toml"
@@ -57,6 +57,7 @@ EXPECTED_FIELD_ORDER = (
     "qt",
     "gpu",
     "backends",
+    "preview isolation",
     "performance counters",
     "secrets",
     "paths",
@@ -79,12 +80,13 @@ APP_FORMAT = (
     r"qt: {}\n"
     r"gpu: {}\n"
     r"backends: {}\n"
+    r"preview isolation: {}\n"
     r"performance counters: rss pages {}\n"
     r"secrets: excluded\n"
     r"paths: home-relative only\n"
     r"file contents: excluded"
 )
-CLI_FORMAT = APP_FORMAT.replace("qt: {}", "qt: not linked in CLI")
+CLI_FORMAT = APP_FORMAT.replace(r"preview isolation: {}\n", "").replace("qt: {}", "qt: not linked in CLI")
 
 ALLOWED_ABS_PATHS = frozenset(
     {
@@ -536,7 +538,7 @@ def backends_problems(app_block: str, cli_block: str, app_cargo: str,
 
     app_required = (
         'gvfs = ["hics-fm-qt/gvfs"]',
-        'default = ["native-sftp", "gvfs"]',
+        'default = ["archive-rar", "native-sftp", "gvfs"]',
     )
     cli_required = (
         'gvfs = ["dep:hics-fm-backend-gvfs"]',
@@ -583,7 +585,7 @@ def sysfs_device_problems(mode: str, block: str) -> list[str]:
 # Runtime report oracle
 # ---------------------------------------------------------------------------
 
-def parse_report(text: str) -> tuple[dict[str, str], list[str]]:
+def parse_report(text: str, mode: str = "app") -> tuple[dict[str, str], list[str]]:
     problems: list[str] = []
     if not text:
         return {}, ["diagnostic report is empty"]
@@ -606,16 +608,22 @@ def parse_report(text: str) -> tuple[dict[str, str], list[str]]:
             problems.append(f"diagnostic report repeats field {key!r}")
         fields[key] = value
         keys.append(key)
-    if keys and tuple(keys) != EXPECTED_FIELD_ORDER:
+    order = tuple(k for k in EXPECTED_FIELD_ORDER if mode == "app" or k != "preview isolation")
+    if mode == "app" and fields.get("preview isolation") not in {
+        "none", "seccomp", "landlock", "bwrap", "bwrap+seccomp", "bwrap+landlock",
+        "seccomp+landlock", "bwrap+seccomp+landlock",
+    }:
+        problems.append("unexpected preview isolation level")
+    if keys and tuple(keys) != order:
         problems.append("diagnostic report fields are outside the fixed order/allowlist")
-    for key in EXPECTED_FIELD_ORDER:
+    for key in order:
         if key not in fields:
             problems.append(f"diagnostic report is missing field {key!r}")
     return fields, problems
 
 
-def exposure_problems(text: str, forbidden: tuple[str, ...]) -> list[str]:
-    fields, problems = parse_report(text)
+def exposure_problems(text: str, forbidden: tuple[str, ...], mode: str = "app") -> list[str]:
+    fields, problems = parse_report(text, mode)
     problems = list(problems)
     if "/" in text:
         problems.append("diagnostic report contains a path separator")
@@ -867,8 +875,8 @@ def runtime_diagnostic_problems(binary: Path, mode: str, root: Path,
         if any(token in text for token in forbidden):
             problems.append("failed diagnostic output contains a forbidden runtime sentinel")
         return _dedupe(problems)
-    problems.extend(exposure_problems(text, forbidden))
-    fields, _ = parse_report(text)
+    problems.extend(exposure_problems(text, forbidden, mode))
+    fields, _ = parse_report(text, mode)
     problems.extend(report_value_problems(mode, fields, expected, before, after))
     return _dedupe(problems)
 
@@ -928,6 +936,7 @@ def synthetic_report(overrides: dict[str, str] | None = None,
         "qt": "6.12.0",
         "gpu": "none",
         "backends": "local, archive, storage, gvfs",
+        "preview isolation": "seccomp+landlock",
         "performance counters": "rss pages 1",
         "secrets": "excluded",
         "paths": "home-relative only",

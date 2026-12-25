@@ -6,7 +6,7 @@ repository.workspace = true
 rust-version.workspace = true
 license.workspace = true
 [dependencies]
-metrics = "=0.24.2"
+metrics = "~0.24.2"
 tracing.workspace = true
 libc.workspace = true
 sync_wrapper = "~1.0.3"

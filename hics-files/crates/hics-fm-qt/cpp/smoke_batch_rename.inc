@@ -941,14 +941,28 @@ Item {
         if (!qEnvironmentVariable("DBUS_SYSTEM_BUS_ADDRESS").startsWith("unix:path=" + QFileInfo(home).absolutePath() + "/mock-bus")) {
             fail("private device bus required"); return;
         }
+        // A private UDisks bus does not hide the host mount namespace.
+        // Keep every block device in scope, excluding mountinfo and the later MTP fixture.
+        QJsonArray volumes;
+        for (const auto &device : devices) {
+            if (!device.toObject().contains("fuse") && !device.toObject()["mtp"].toBool()) volumes.append(device);
+        }
+        // The probe clicks indexed controls. Never target a host mount.
+        const bool clicksVolume = p.stage==85 || p.stage==20 || p.stage==21
+            || p.stage==5 || p.stage==6 || p.stage==7;
+        if (clicksVolume && volumes.size()!=1) { fail("missing test volume"); return; }
+        if (!volumes.isEmpty() && (devices.first() != volumes.first()
+            || volumes.first().toObject()["id"].toString() != "/org/freedesktop/UDisks2/block_devices/test")) {
+            fail("unexpected device at volume control"); return;
+        }
         switch (p.stage) {
         case 0: click(sidebar->findChild<QQuickItem*>("storageButton")); return;
         case 1: {
             if (!popup->property("opened").toBool()) return;
-            if (devices.size()!=1 || !devices.at(0).toObject()["removable"].toBool()
-                || devices.at(0).toObject()["totalBytes"].toString()!="4000000000"
-                || devices.at(0).toObject()["label"].toString()!="Test volume") {
-                qWarning() << error << devices; fail("volume list"); return;
+            if (volumes.size()!=1 || !volumes.at(0).toObject()["removable"].toBool()
+                || volumes.at(0).toObject()["totalBytes"].toString()!="4000000000"
+                || volumes.at(0).toObject()["label"].toString()!="Test volume") {
+                qWarning() << error << volumes.size(); fail("volume list"); return;
             }
             if (!address->isVisible() || !address->isEnabled()) return;
             address->forceActiveFocus();
@@ -1030,9 +1044,9 @@ Item {
             click(sidebar->findChild<QQuickItem*>("storageButton")); return;
         case 5:
             if (!popup->property("opened").toBool()) return;
-            if (devices.size()!=1 || devices.first().toObject()["freeBytes"].toString().isEmpty()
-                || devices.first().toObject()["freeBytes"].toString().toULongLong()
-                    > devices.first().toObject()["totalBytes"].toString().toULongLong()
+            if (volumes.size()!=1 || volumes.first().toObject()["freeBytes"].toString().isEmpty()
+                || volumes.first().toObject()["freeBytes"].toString().toULongLong()
+                    > volumes.first().toObject()["totalBytes"].toString().toULongLong()
                 || !button("volumeDetails-0") || !button("volumeDetails-0")->isVisible()
                 || button("volumeDetails-0")->property("truncated").toBool()) {
                 fail("volume details missing"); return;
@@ -1045,7 +1059,7 @@ Item {
             if (error!="busy" || !window->grabWindow().save(m_output+".busy.png")) { fail("busy drive"); return; }
             click(button("unmountVolume-0")); return;
         case 7:
-            if (!error.isEmpty() || devices.size()!=1 || !devices.first().toObject()["uri"].toString().isEmpty()) { fail("unmount"); return; }
+            if (!error.isEmpty() || volumes.size()!=1 || !volumes.first().toObject()["uri"].toString().isEmpty()) { fail("unmount"); return; }
             if (!pointer(button("openVolume-0"), Qt::RightButton)) { fail("volume context"); return; }
             ++p.stage; return;
         case 8: {
@@ -1067,7 +1081,7 @@ Item {
             key(Qt::Key_Return); ++p.stage; return;
         }
         case 11:
-            if (!error.isEmpty() || !devices.isEmpty()) { fail("drive eject"); return; }
+            if (!error.isEmpty() || !volumes.isEmpty()) { fail("drive eject"); return; }
             popup->setProperty("captured",QStringLiteral("[{},{},{}]"));
             // Layout probe only. USB transport and cancellation run in the isolated guest.
             service->setProperty("devices",QStringLiteral(R"([{"label":"MTP · Camera","network":true,"mtp":true,"uri":"mtp://[usb:001,002]/","id":"0"}])"));

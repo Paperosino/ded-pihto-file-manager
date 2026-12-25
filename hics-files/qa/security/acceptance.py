@@ -23,15 +23,15 @@ BACKEND_SRC = "crates/hics-fm-backend-local/src"
 MUTATION_GUARDS = (
     ("crates/hics-fm-backend-local/src/namespace.rs", (
         "libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC",
-        "crate::sys::open_at(parent.as_raw_fd(), name, flags, mode)",
+        "openat2(", "flags | OFlags::CLOEXEC", "ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS",
     )),
     ("crates/hics-fm-backend-local/src/sys.rs", ("open_at",)),
     ("crates/hics-fm-backend-local/src/sys/native.rs", (
-        "libc::openat(parent, name.as_ptr(), flags | libc::O_CLOEXEC, mode)",
+        "return crate::namespace::opened(dir, name, flags, mode).map(Into::into);",
     )),
     ("crates/hics-fm-backend-local/src/sys/removal.rs", (
         "libc::O_PATH | libc::O_NOFOLLOW",
-        "libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), 0)",
+        "libc::unlinkat(dir.as_raw_fd(), name.as_ptr(), flags)",
     )),
     ("crates/hics-fm-backend-local/src/sys/linux.rs", (
         "libc::fchmod(file.as_raw_fd(), bits)",
@@ -53,8 +53,11 @@ MUTATION_GUARDS = (
         "libc::O_PATH | libc::O_NOFOLLOW",
         "libc::RENAME_NOREPLACE",
     )),
+    ("crates/hics-fm-backend-local/src/prepare.rs", (
+        "crate::namespace::opened(&directory, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)",
+    )),
     ("crates/hics-fm-backend-local/src/copy.rs", (
-        "libc::O_PATH | libc::O_NOFOLLOW",
+        "crate::prepare::pin_copy_source(from, context)?",
         "libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC",
     )),
     ("crates/hics-fm-backend-local/src/hardlink.rs", (
@@ -71,7 +74,7 @@ MUTATION_GUARDS = (
     )),
     ("crates/hics-fm-backend-local/src/trash.rs", (
         "libc::O_PATH | libc::O_NOFOLLOW",
-        "libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK",
+        "rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK",
         "libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC",
     )),
     ("crates/hics-fm-backend-local/src/trash/location.rs", (
@@ -90,7 +93,7 @@ MUTATION_GUARDS = (
         "libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW",
     )),
     ("crates/hics-fm-backend-local/src/ancestry.rs", (
-        "libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW",
+        "rustix::fs::OFlags::PATH | rustix::fs::OFlags::DIRECTORY | rustix::fs::OFlags::NOFOLLOW",
     )),
     ("crates/hics-fm-backend-local/src/copy/nfs_stage.rs", (
         "libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW",
@@ -156,7 +159,7 @@ REGRESSION_TESTS = (
      "literal_copy_keeps_pinned_source_when_last_path_check_is_raced_and_read_budget_never_truncates"),
     ("crates/hics-fm-backend-local/src/trash/checked_source_tests.rs",
      "symlink_observation_pins_the_link_and_not_its_referent"),
-    ("crates/hics-fm-qt/src/view_store.rs",
+    ("crates/hics-fm-qt/src/view_store/tests.rs",
      "atomic_save_does_not_follow_the_old_predictable_temporary_symlink"),
     ("crates/hics-fm-qt/src/report_store.rs",
      "unsafe_files_and_size_are_refused_without_following_or_waiting"),
@@ -439,7 +442,7 @@ def mutation_source_findings(root: Path) -> tuple[list[str], int]:
             continue
         text = read_text(path)
         for token in tokens:
-            if token not in text:
+            if token not in " ".join(text.split()):
                 findings.append(f"{rel}: missing {token!r}")
     base = root / BACKEND_SRC
     if not base.is_dir():
@@ -453,6 +456,10 @@ def mutation_source_findings(root: Path) -> tuple[list[str], int]:
         if re.search(r"\blibc::chmod\s*\(", clean):
             findings.append(f"{path.relative_to(root)}: path-based chmod call")
         allow = bool(re.search(r"use\s+crate::namespace::opened\s*;", clean)) or path.name == "nfs_stage.rs"
+        # open_at forwards caller flags verbatim. Check its delegation above,
+        # and continue scanning every other leaf call in the same file.
+        if path == base / "sys/native.rs":
+            clean = clean.replace("return crate::namespace::opened(dir, name, flags, mode).map(Into::into);", "", 1)
         for finding in opened_call_findings(clean, allow_unqualified=allow):
             findings.append(f"{path.relative_to(root)}: {finding}")
         checked += len(re.findall(r"(?:crate::)?namespace::opened\s*\(", clean))

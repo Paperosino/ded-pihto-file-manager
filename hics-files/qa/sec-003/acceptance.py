@@ -95,6 +95,12 @@ class Report:
         return 1 if self.failures else 0
 
 
+def preview_source(root: Path) -> str:
+    source = read_text(root / PREVIEW)
+    tests = read_text((root / PREVIEW).with_suffix("") / "tests.rs")
+    return source.replace("#[cfg(test)]\nmod tests;", "#[cfg(test)]\nmod tests {\n" + tests + "\n}", 1)
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -537,7 +543,7 @@ def installation_problems(decode: str, build_raw: str) -> list[str]:
             r"const\s+bool\s+filtered\s*=\s*seccomp\s*\(\s*\)\s*;", main
         )
         fail_closed = re.search(
-            r'if\s*\(\s*!\s*filtered\s*\)\s*return\s+error\s*\(\s*'
+            r'if\s*\(\s*!\s*filtered\s*\|\|\s*!\s*landlocked\s*\)\s*return\s+error\s*\(\s*'
             r'"sandbox_failed"\s*\)\s*;',
             main,
         )
@@ -547,7 +553,7 @@ def installation_problems(decode: str, build_raw: str) -> list[str]:
             problems.append("main does not install seccomp() into `filtered`")
         if not fail_closed:
             problems.append(
-                'main lacks the fail-closed `if (!filtered) return '
+                'main lacks the fail-closed `if (!filtered || !landlocked) return '
                 'error("sandbox_failed");` check'
             )
         if not input_opened:
@@ -637,7 +643,7 @@ def regression_test_problems(preview_raw: str) -> list[str]:
 
 def self_tests(root: Path, report: Report) -> None:
     build_raw = read_text(root / BUILD)
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     decode_raw = read_text(root / DECODE)
 
     bad = decode_raw.replace(
@@ -687,8 +693,8 @@ def self_tests(root: Path, report: Report) -> None:
     )
 
     bad = decode_raw.replace(
-        'if (!filtered) return error("sandbox_failed");',
-        'if (false) return error("sandbox_failed");',
+        'if (!filtered || !landlocked) return error("sandbox_failed");',
+        'if (!landlocked) return error("sandbox_failed");',
         1,
     )
     found = installation_problems(production_cpp(bad), build_raw)
@@ -768,7 +774,7 @@ def self_tests(root: Path, report: Report) -> None:
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
     build_raw = read_text(root / BUILD)
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     decode_raw = read_text(root / DECODE)
     decode = production_cpp(decode_raw)
 

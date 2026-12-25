@@ -82,6 +82,12 @@ class Report:
         return 1 if self.failures else 0
 
 
+def preview_source(root: Path) -> str:
+    source = read_text(root / PREVIEW)
+    tests = read_text((root / PREVIEW).with_suffix("") / "tests.rs")
+    return source.replace("#[cfg(test)]\nmod tests;", "#[cfg(test)]\nmod tests {\n" + tests + "\n}", 1)
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -372,7 +378,8 @@ def parent_fd_problems(preview: str, runtime: str) -> list[str]:
             ".open(std::ffi::OsStr::from_bytes(uri.local_bytes()))",
             'let before = file.metadata().map_err(|_| "read_failed")?;',
             'if !before.is_file() { return Err("not_regular"); }',
-            'let arguments: &[&str] = &[];',
+            'let limit = crate::preferences::preview_max_pixels(crate::preferences::config_path().as_deref()) .to_string();',
+            'let arguments: &[&str] = &["--preview-max-pixels", &limit];',
             "run_helper_observed(&file, &helper, cancellation, deadline, "
             "sandbox, arguments, |_| {})?",
         )))
@@ -513,6 +520,7 @@ def helper_fd_problems(decode: str) -> list[str]:
             f"(uses={len(argv_one)}, flags={len(argv_flags)})"
         )
     allowed_flags = {
+        "--preview-max-pixels",
         "--self-test-isolation",
         "--thumbnail-source-all",
         "--thumbnail-source-auto",
@@ -522,7 +530,11 @@ def helper_fd_problems(decode: str) -> list[str]:
     for flag in argv_flags:
         if flag not in allowed_flags:
             problems.append(f"helper accepts unexpected argv flag {flag!r}")
-    if re.search(r"\bargv\s*\[\s*[2-9]\s*\]", decode):
+    bounded = ('if (argc == 3 && QByteArray(argv[1]) == "--preview-max-pixels") { '
+               'bool valid = false; previewLimit = QByteArray(argv[2]).toLongLong(&valid); '
+               'if (!valid || previewLimit < 1 || previewLimit > maxPixels) return 121; }')
+    code = squash(decode)
+    if code.count(bounded) != 1 or re.search(r"\bargv\s*\[\s*(?![01]\s*\])", code.replace(bounded, "", 1)):
         problems.append("helper reads a positional argument beyond the fixed mode flag")
 
     open_at = main.find("QFile input;")
@@ -692,7 +704,7 @@ def runtime_evidence_problems(preview_raw: str, trace_raw: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def self_tests(root: Path, report: Report) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     decode_raw = read_text(root / DECODE)
     trace_raw = read_text(root / TRACE)
@@ -724,7 +736,7 @@ def self_tests(root: Path, report: Report) -> None:
     )
 
     bad = preview_raw.replace(
-        "let arguments: &[&str] = &[];",
+        'let arguments: &[&str] = &["--preview-max-pixels", &limit];',
         'let arguments: &[&str] = &["/tmp/source"];',
         1,
     )
@@ -827,7 +839,9 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != decode_raw}; problems={found[:4]}",
     )
 
-    bad = preview_raw.replace('&["--thumbnail"]', "&[]", 1)
+    marker = "fn real_thumbnail_scales_raster_and_does_not_read_text_payload"
+    prefix, sep, body = preview_raw.partition(marker)
+    bad = prefix + sep + body.replace('&["--thumbnail"]', "&[]", 1)
     found = runtime_evidence_problems(bad, trace_raw)
     report.check(
         "REQ-SEC-006", "negative-control-weakened-helper-test-arguments",
@@ -856,7 +870,7 @@ def self_tests(root: Path, report: Report) -> None:
 # ---------------------------------------------------------------------------
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     decode_raw = read_text(root / DECODE)
     trace_raw = read_text(root / TRACE)

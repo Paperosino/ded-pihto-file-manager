@@ -64,6 +64,12 @@ class Report:
         return 1 if self.failures else 0
 
 
+def preview_source(root: Path) -> str:
+    source = read_text(root / PREVIEW)
+    tests = read_text((root / PREVIEW).with_suffix("") / "tests.rs")
+    return source.replace("#[cfg(test)]\nmod tests;", "#[cfg(test)]\nmod tests {\n" + tests + "\n}", 1)
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -428,7 +434,7 @@ def blocked_test_problems(preview_raw: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def self_tests(root: Path, report: Report) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     linux_raw = read_text(root / LINUX)
 
     bad = linux_raw.replace(
@@ -447,9 +453,8 @@ def self_tests(root: Path, report: Report) -> None:
     )
 
     bad = preview_raw.replace(
-        '.stderr(Stdio::null())\n        .process_group(0)\n        .spawn()',
-        '.stderr(Stdio::null())\n        .spawn()',
-        1,
+        '.stderr(Stdio::piped())\n        .process_group(0)\n        .spawn()',
+        '.stderr(Stdio::piped())\n        .spawn()',
     )
     found = sigkill_timeout_problems(
         production_rust(bad), bad, production_rust(linux_raw)
@@ -551,7 +556,7 @@ def self_tests(root: Path, report: Report) -> None:
 
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     linux_raw = read_text(root / LINUX)
     preview = production_rust(preview_raw)
     linux = production_rust(linux_raw)

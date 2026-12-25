@@ -104,6 +104,12 @@ class Report:
         return 1 if self.failures else 0
 
 
+def preview_source(root: Path) -> str:
+    source = read_text(root / PREVIEW)
+    tests = read_text((root / PREVIEW).with_suffix("") / "tests.rs")
+    return source.replace("#[cfg(test)]\nmod tests;", "#[cfg(test)]\nmod tests {\n" + tests + "\n}", 1)
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -632,7 +638,7 @@ def regression_test_problems(preview_raw: str) -> list[str]:
 
 def self_tests(root: Path, report: Report) -> None:
     decode_raw = read_text(root / DECODE)
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
 
     def reject_decode(label: str, bad: str, oracle, pass_detail: str) -> None:
         found = oracle(production_cpp(bad)) if bad != decode_raw else []
@@ -799,7 +805,7 @@ def self_tests(root: Path, report: Report) -> None:
 # ---------------------------------------------------------------------------
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     decode_raw = read_text(root / DECODE)
     decode = production_cpp(decode_raw)
 

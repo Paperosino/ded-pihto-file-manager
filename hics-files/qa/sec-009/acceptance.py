@@ -62,6 +62,12 @@ class Report:
         return 1 if self.failures else 0
 
 
+def preview_source(root: Path) -> str:
+    source = read_text(root / PREVIEW)
+    tests = read_text((root / PREVIEW).with_suffix("") / "tests.rs")
+    return source.replace("#[cfg(test)]\nmod tests;", "#[cfg(test)]\nmod tests {\n" + tests + "\n}", 1)
+
+
 def read_text(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -426,7 +432,7 @@ def app_survival_problems(preview: str, runtime: str,
     problems.extend("preview.rs error handling missing " + item for item in missing(
         p,
         (
-            'thumbnail_jobs::request(parsed, &cancellation, deadline)',
+            'thumbnail_jobs::request(parsed, &cancellation, deadline, mode)',
             'full_preview(parsed, &cancellation, deadline)',
             'let _ = qt.queue(move |mut model| {',
             'model.as_mut().set_busy(false);',
@@ -473,7 +479,7 @@ def app_survival_problems(preview: str, runtime: str,
         (
             'tokio::task::spawn_blocking(move || {',
             '.unwrap_or(Err("worker_failed"))',
-            'let _ = tx.send(Some(outcome));',
+            'let _=tx.send(Some(outcome));',
             'rx.borrow().clone().unwrap_or(Err("worker_failed"))',
         ),
     ))
@@ -486,7 +492,7 @@ def app_survival_problems(preview: str, runtime: str,
 # ---------------------------------------------------------------------------
 
 def self_tests(root: Path, report: Report) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     jobs_raw = read_text(root / THUMBNAIL_JOBS)
     thumbnails_raw = read_text(root / THUMBNAILS)
@@ -592,7 +598,7 @@ def self_tests(root: Path, report: Report) -> None:
 
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = preview_source(root)
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     jobs_raw = read_text(root / THUMBNAIL_JOBS)
     thumbnails_raw = read_text(root / THUMBNAILS)

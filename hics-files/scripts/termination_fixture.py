@@ -51,16 +51,39 @@ def run(command, environment, private, home, count, paused):
             fixture_check((target / name).read_bytes() == expected, invariant=f"target {name}")
     records = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
     pending = set()
-    batch = []
+
     for event in records:
         if event["k"] == "op.begin":
             pending.add(event["op"])
         elif event["k"] in ("op.commit", "op.abort", "op.reviewed"):
             pending.remove(event["op"])
-        elif event["k"] == "copy.batch":
-            batch.extend(entry["target"] for entry in event["entries"])
     fixture_check(not pending, invariant="unsettled transfer after SIGTERM")
-    actual = {entry.as_uri() for entry in target.iterdir() if entry.is_file()}
-    fixture_check(len(batch) == len(set(batch)) and set(batch) == actual,
-                  invariant=f"undo targets={len(batch)} files={len(actual)}")
+    verify_undo(records, target)
     print(f"PASS SIGTERM paused={paused} seconds={elapsed:.6f} before={before} after={len(published)}")
+
+
+def verify_undo(records, target):
+    """The last journal group must authorize exactly the files still on disk."""
+    groups = [event for event in records if event["k"] in ("copy.batch", "copy.part")]
+    fixture_check(bool(groups) and records[-len(groups):] == groups,
+                  invariant="missing or interrupted final Undo group")
+    actual = {entry.as_uri(): entry.lstat() for entry in target.iterdir() if entry.is_file()}
+    seen = set()
+    for index, event in enumerate(groups):
+        if len(groups) == 1:
+            fixture_check(event["k"] == "copy.batch", invariant="incomplete multipart Undo")
+        else:
+            fixture_check(event["k"] == "copy.part" and event["op"] == groups[0]["op"]
+                          and event["index"] == index and event["count"] == len(groups),
+                          invariant="invalid multipart Undo sequence")
+        fixture_check(bool(event["entries"]), invariant="empty Undo group")
+        for entry in event["entries"]:
+            uri = entry["target"]
+            fixture_check(uri in actual and uri not in seen, invariant="unexpected Undo target")
+            seen.add(uri)
+            obj = entry["identity"]["object"]
+            st = actual[uri]
+            fixture_check((obj["device_major"], obj["device_minor"], obj["inode"]) ==
+                          (os.major(st.st_dev), os.minor(st.st_dev), st.st_ino),
+                          invariant="Undo target identity changed")
+    fixture_check(seen == set(actual), invariant=f"undo targets={len(seen)} files={len(actual)}")

@@ -562,6 +562,31 @@ class Oracles(unittest.TestCase):
             cli.audit_script("script:progress","MEASURE copy signals: updates=5 max_gap=99 ms\n"
                              "MEASURE progress cadence: updates=4 max_gap=98 ms")
 
+    def test_sigterm_undo_requires_complete_ordered_parts_and_exact_identities(self):
+        from termination_fixture import verify_undo
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            parts=[]
+            for index in range(2):
+                path=root/str(index)
+                path.touch()
+                st=path.stat()
+                identity=dict(device_major=os.major(st.st_dev), device_minor=os.minor(st.st_dev),
+                              inode=st.st_ino)
+                entry=dict(target=path.as_uri(),identity=dict(object=identity))
+                parts.append(dict(k="copy.part",op="batch",index=index,count=2,entries=[entry]))
+            verify_undo(parts,root)
+            entries=[p["entries"][0] for p in parts]
+            verify_undo([dict(k="copy.batch",op="batch",entries=entries)],root)
+            for bad in ([],parts[:1],parts[::-1],[parts[0],dict(parts[1],op="other")],
+                        [parts[0],dict(k="op.begin"),parts[1]],
+                        [parts[0],dict(parts[1],entries=[entries[0]])]):
+                with self.assertRaises(AssertionError):
+                    verify_undo(bad,root)
+            entries[0]["identity"]["object"]["inode"]+=1
+            with self.assertRaises(AssertionError):
+                verify_undo(parts,root)
+
     def test_security_privilege_inventory_rejects_root_and_inconsistent_counts(self):
         probes=rules.security_inventory()
         counts={kind:sum(p.startswith(kind+":") for p in probes) for kind in ("script","rust","gui")}

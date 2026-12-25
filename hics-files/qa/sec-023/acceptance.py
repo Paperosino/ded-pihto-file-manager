@@ -279,6 +279,9 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
         "sync_parent.sync_all()?",
     ))
     need_body(problems, "rename()", squash(fn_body(rename, "rename")), (
+        "rename_inner(from, to, flags, context, |_| {})",
+    ))
+    need_body(problems, "rename_inner()", squash(fn_body(rename, "rename_inner")), (
         "RenameFlags::NoReplace | RenameFlags::NoReplaceChecked { .. } => libc::RENAME_NOREPLACE",
         "crate::linux::rename(",
         "libc::O_PATH | libc::O_NOFOLLOW",
@@ -292,7 +295,7 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
             "copy.rs direct target creation no longer uses O_CREAT|O_EXCL|O_NOFOLLOW"
         )
     need_body(problems, "trash claim_name()", squash(fn_body(trash, "claim_name")), (
-        "use rustix::fs::{Mode, OFlags, openat};",
+        "crate::namespace::beneath(",
         "OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC",
         "Err(error) if error.kind() == io::ErrorKind::AlreadyExists =>",
     ))
@@ -305,7 +308,7 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
     ))
     need_body(problems, "trash trash_impl()", squash(fn_body(trash, "trash_impl")), (
         "rename_noreplace(parent, OsStr::from_bytes(source_name.as_bytes()), &target_dir, &name)",
-        "rename_noreplace(&source_dir, source_name, &target_dir, &name)",
+        "rename_noreplace(&parent, source_name, &target_dir, &name)",
     ))
     if "fs::rename(" in trash:
         problems.append("trash.rs uses a plain replacing fs::rename")
@@ -362,6 +365,10 @@ def catalog_problems(durable: str, durable_raw: str) -> list[str]:
     obtain = squash(fn_body(durable, "obtain"))
     need_body(problems, "search durable::obtain()", obtain, (
         "let guard = exclusive(base)?;",
+        "let result = build(&scope, base, respect, full, background, cancel, &guard);",
+    ))
+    obtain = squash(fn_body(durable, "build"))
+    need_body(problems, "search durable::build()", obtain, (
         'let temp = tempfile::Builder::new().prefix(".catalog-").tempdir_in(base)?;',
         "fs::File::create_new(temp.path().join(MARK))?;",
         "rustix::fs::renameat_with(",
@@ -413,7 +420,7 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
     ))
     need_body(problems, "trash open_child_dir()",
               squash(fn_body(location, "open_child_dir")), (
-        "rustix::fs::openat(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty())",
+        "crate::namespace::beneath(parent, cname.as_c_str(), flags, rustix::fs::Mode::empty())",
         "rustix::fs::mkdirat(",
         "rustix::fs::OFlags::NOFOLLOW",
         "Err(rustix::io::Errno::NOENT) =>",
@@ -438,7 +445,7 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
         "private_dir_meta(&parent_dir, parent)?;",
         "rustix::fs::mkdirat(",
         "Err(rustix::io::Errno::EXIST) =>",
-        "rustix::fs::openat(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())",
+        "crate::namespace::beneath(&parent_dir, cname.as_c_str(), flags, rustix::fs::Mode::empty())",
         "private_dir_meta(&dir, path)?;",
         "make_private_fd(&dir, path)?;",
         "ensure_layout_fd(&dir, path)",
@@ -450,9 +457,9 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
     need_body(problems, "trash trash_impl() descriptors",
               squash(fn_body(trash, "trash_impl")), (
         ".custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)",
-        "let target_dir = open_directory(&files_dir)?;",
-        "let current_info = open_directory(&info_dir)?;",
-        "let source_dir = open_directory(source_parent)?;",
+        "let target_dir = trash_directory(&files_dir)?;",
+        "let current_info = trash_directory(&info_dir)?;",
+        "let parent = crate::namespace::open(parent_bytes, &uri).map_err(source_error)?;",
     ))
     for label, text in (("trash/location.rs", location), ("trash.rs", trash)):
         for pattern in ("create_dir_all", "fs::set_permissions", "fs::rename("):
@@ -545,7 +552,7 @@ def known_hosts_problems(auth: str, sftp_raw: str) -> list[str]:
                 )
     test_body(sftp_raw, "exercise", (
         'assert_eq!( login("local-fixture").await.err().map(hics_fm_storage::StorageError::code), Some("hostKey") );',
-        "let (_, quota) = confirm(CertificateChoice::new(digest, false)).await?;",
+        "let (_, quota) = confirm(CertificateChoice::new(&digest, false)).await?;",
         'let local = home.join("data/hics-files/known_hosts");',
         "assert!(local.is_file());",
         "write_key(&other)?;",

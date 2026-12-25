@@ -54,7 +54,7 @@ FTP = "crates/hics-fm-storage/src/native/ftp.rs"
 S3 = "crates/hics-fm-storage/src/native/s3.rs"
 STORAGE_CARGO = "crates/hics-fm-storage/Cargo.toml"
 METRICS = "crates/hics-fm-storage/src/metrics.rs"
-CLI_MAIN = "crates/hics-fm-cli/src/main.rs"
+CLI_MAIN = "crates/hics-fm-cli/src/lib.rs"
 CLI_TEST = "crates/hics-fm-cli/tests/journal.rs"
 PROTOCOL_FIXTURE = "scripts/protocol_fixture.py"
 SFTP_ACCEPTANCE = "crates/hics-fm-storage/examples/sftp_acceptance.rs"
@@ -446,8 +446,8 @@ def product_rust_files(root: Path) -> list[tuple[Path, str]]:
 def libsecret_channel_problems(auth: str, native: str,
                                cargo_raw: str) -> list[str]:
     problems: list[str] = []
-    if 'libsecret = "=0.7.0"' not in cargo_raw:
-        problems.append("hics-fm-storage does not pin libsecret")
+    if 'libsecret = "~0.7.0"' not in cargo_raw:
+        problems.append("hics-fm-storage does not constrain libsecret to 0.7.x")
     if "use libsecret::{Schema, SchemaAttributeType, SchemaFlags};" not in squash(auth):
         problems.append("auth.rs does not import libsecret Schema types")
 
@@ -680,6 +680,11 @@ def environment_problems(root: Path) -> list[str]:
         text = production_rust(raw)
         for match in env_re.finditer(text):
             name = match.group(1)
+            # Desktop focus handoff, not a credential for a storage backend.
+            if name == "XDG_ACTIVATION_TOKEN" and relative.as_posix() in (
+                "crates/hics-fm-cli/src/desktop.rs", "crates/hics-fm-qt/src/file_manager.rs"
+            ):
+                continue
             if SECRET_ENV_RE.search(name):
                 problems.append(
                     f"{relative}: reads secret-like environment variable {name!r}"

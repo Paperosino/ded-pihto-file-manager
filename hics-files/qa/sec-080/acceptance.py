@@ -497,8 +497,8 @@ def bookmark_evidence_problems(uri_raw: str, smoke_raw: str) -> list[str]:
 
 def libsecret_problems(auth: str, cargo_raw: str) -> list[str]:
     problems: list[str] = []
-    if 'libsecret = "=0.7.0"' not in cargo_raw:
-        problems.append("hics-fm-storage does not pin the libsecret dependency")
+    if 'libsecret = "~0.7.0"' not in cargo_raw:
+        problems.append("hics-fm-storage does not constrain libsecret to 0.7.x")
     if "use libsecret::{Schema, SchemaAttributeType, SchemaFlags};" not in squash(auth):
         problems.append("auth.rs does not import libsecret Schema types")
 
@@ -673,7 +673,7 @@ def native_login_problems(native: str, storage_qt: str) -> list[str]:
     storage = squash(storage_qt)
     for token in (
         'Task::Login(url,user,pass,agent,remember,fingerprint,implicit)=>{',
-        'Browser::login_with_certificate(&url,user,pass,agent,remember,choice.clone()).await',
+        'Browser::login_with_certificate(&url,&user,pass,agent,remember,choice.clone()).await',
         'Task::Forget(url,user)=>{ hics_fm_storage::native::forget(&url,&user).await?;',
         'zeroize::Zeroizing::new(secret.to_string())',
         'zeroize::Zeroizing::new(password.to_string())',

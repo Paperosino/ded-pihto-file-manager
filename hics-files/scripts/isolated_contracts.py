@@ -14,7 +14,8 @@ def models():
     result = subprocess.run([
         "cargo", "test", "--offline", "--locked", "--manifest-path", "qa/loom/Cargo.toml",
         "--release", "--lib", "--", "--test-threads=1"], text=True, stdout=subprocess.PIPE, timeout=300,
-        env={**os.environ, "LOOM_MAX_PREEMPTIONS": "2"})
+        env={**os.environ, "LOOM_MAX_PREEMPTIONS": "2",
+             "CARGO_TARGET_DIR": str(Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve() / "loom")})
     log = result.stdout
     if result.returncode:
         raise ValueError(log[-1500:])

@@ -20,9 +20,9 @@ tokio.workspace = true
 [build-dependencies]
 pkg-config = "~0.3.32"
 [dev-dependencies]
-metrics = "=0.24.2"
+metrics = "~0.24.2"
 tracing-subscriber = { version = "~0.3.23", default-features = false, features = ["fmt"] }
-hics-fm-backend-archive = { path = "../hics-fm-backend-archive" }
+hics-fm-backend-archive = { version = "0.1", path = "../hics-fm-backend-archive" }
 hics-fm-test-fs.workspace = true
 tempfile.workspace = true
 criterion = { version = "~0.5.1", default-features = false, features = ["cargo_bench_support"] }
