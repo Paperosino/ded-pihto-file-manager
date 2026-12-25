@@ -49,6 +49,42 @@ pub enum RequestOperation {
     CopyFile,
     /// Rename an observed file.
     Rename,
+    /// Change permissions with a checked expectation.
+    SetModeChecked,
+    /// Change an ACL with a checked expectation.
+    SetAclChecked,
+    /// Change an ordinary mode.
+    SetMode,
+    /// Synchronize a directory.
+    SyncDirectory,
+    /// Check a tree destination before a recursive operation.
+    CheckTreeDestination,
+    /// Move an object to the trash.
+    TrashChecked,
+    /// Resolve a trash entry.
+    ResolveTrashed,
+    /// Restore a trash entry.
+    RestoreTrashChecked,
+    /// Purge a trash entry.
+    PurgeTrashChecked,
+    /// Remove an empty directory with a checked expectation.
+    RmdirChecked,
+    /// Unlink a file with a checked expectation.
+    UnlinkChecked,
+    /// Create a directory.
+    Mkdir,
+    /// Mirror a symbolic link.
+    CopySymlink,
+    /// Apply directory metadata.
+    SetDirectoryMetadata,
+    /// Create a hard link.
+    HardLink,
+    /// Create a directory with a checked parent.
+    MkdirChecked,
+    /// Create a file with a checked parent.
+    CreateFileChecked,
+    /// Observe sibling metadata together.
+    StatSiblings,
 }
 impl RequestOperation {
     fn label(self) -> &'static str {
@@ -59,6 +95,24 @@ impl RequestOperation {
             Self::FilesystemSpace => "filesystem_space",
             Self::CopyFile => "copy_file",
             Self::Rename => "rename",
+            Self::SetModeChecked => "set_mode_checked",
+            Self::SetAclChecked => "set_acl_checked",
+            Self::SetMode => "set_mode",
+            Self::SyncDirectory => "sync_directory",
+            Self::CheckTreeDestination => "check_tree_destination",
+            Self::TrashChecked => "trash_checked",
+            Self::ResolveTrashed => "resolve_trashed",
+            Self::RestoreTrashChecked => "restore_trash_checked",
+            Self::PurgeTrashChecked => "purge_trash_checked",
+            Self::RmdirChecked => "rmdir_checked",
+            Self::UnlinkChecked => "unlink_checked",
+            Self::Mkdir => "mkdir",
+            Self::CopySymlink => "copy_symlink",
+            Self::SetDirectoryMetadata => "set_directory_metadata",
+            Self::HardLink => "hard_link",
+            Self::MkdirChecked => "mkdir_checked",
+            Self::CreateFileChecked => "create_file_checked",
+            Self::StatSiblings => "stat_siblings",
         }
     }
 }

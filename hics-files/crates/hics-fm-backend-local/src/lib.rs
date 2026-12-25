@@ -135,14 +135,20 @@ impl VfsBackend for LocalBackend {
         keep_special: bool,
         context: OpContext,
     ) -> hics_fm_vfs::PermissionRequest {
-        Box::pin(permission_edit::set_guarded_mode(
-            uri.clone(),
-            expected,
-            Some(previous),
-            mode,
-            keep_special,
-            context,
-        ))
+        {
+            let future = {
+                Box::pin(permission_edit::set_guarded_mode(
+                    uri.clone(),
+                    expected,
+                    Some(previous),
+                    mode,
+                    keep_special,
+                    context,
+                ))
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::SetModeChecked, future)
+        }
     }
     fn set_acl_checked(
         &self,
@@ -153,7 +159,20 @@ impl VfsBackend for LocalBackend {
         entries: Vec<hics_fm_vfs::AclEntry>,
         context: OpContext,
     ) -> hics_fm_vfs::AclRequest {
-        Box::pin(acl_edit::set_acl_checked(uri.clone(), expected, kind, previous, entries, context))
+        {
+            let future = {
+                Box::pin(acl_edit::set_acl_checked(
+                    uri.clone(),
+                    expected,
+                    kind,
+                    previous,
+                    entries,
+                    context,
+                ))
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::SetAclChecked, future)
+        }
     }
     fn open_read(&self, uri: &Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
         hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
@@ -172,7 +191,11 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        sync_directory::sync(directory.clone(), expected, context)
+        {
+            let future = { sync_directory::sync(directory.clone(), expected, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::SyncDirectory, future)
+        }
     }
 
     fn check_tree_destination(
@@ -183,7 +206,14 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        ancestry::check(directory.clone(), expected, source_directories, context)
+        {
+            let future =
+                { ancestry::check(directory.clone(), expected, source_directories, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+                hics_fm_vfs::telemetry::RequestOperation::CheckTreeDestination,
+                future,
+            )
+        }
     }
 
     fn filesystem_space(
@@ -248,18 +278,28 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        let source = source.clone();
-        blocking::run_mutation(context, move |cx| {
-            use std::os::unix::ffi::OsStrExt;
-            let path = std::path::Path::new(std::ffi::OsStr::from_bytes(source.local_bytes()));
-            let outcome = trash::trash_with_context(path, expected, cx)?;
-            Uri::from_absolute_bytes(outcome.trashed.as_os_str().as_bytes())
-                .map(|payload| hics_fm_vfs::TrashReceipt { payload, anchors: outcome.anchors })
-                .map_err(|error| VfsError::Published {
-                    uri: source,
-                    source: std::io::Error::other(error),
+        {
+            let future = {
+                let source = source.clone();
+                blocking::run_mutation(context, move |cx| {
+                    use std::os::unix::ffi::OsStrExt;
+                    let path =
+                        std::path::Path::new(std::ffi::OsStr::from_bytes(source.local_bytes()));
+                    let outcome = trash::trash_with_context(path, expected, cx)?;
+                    Uri::from_absolute_bytes(outcome.trashed.as_os_str().as_bytes())
+                        .map(|payload| hics_fm_vfs::TrashReceipt {
+                            payload,
+                            anchors: outcome.anchors,
+                        })
+                        .map_err(|error| VfsError::Published {
+                            uri: source,
+                            source: std::io::Error::other(error),
+                        })
                 })
-        })
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::TrashChecked, future)
+        }
     }
 
     fn resolve_trashed(
@@ -275,38 +315,45 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        let payload = payload.clone();
-        let original = original.clone();
-        blocking::run(context.child(), move || {
-            use std::os::unix::ffi::OsStrExt;
-            context.check()?;
-            let path = std::path::Path::new(std::ffi::OsStr::from_bytes(payload.local_bytes()));
-            for location in trash::discover_all() {
-                if path.parent() != Some(location.root.join("files").as_path()) {
-                    continue;
-                }
-                let (entries, _) = trash::list(&location)?;
-                for entry in entries {
+        {
+            let future = {
+                let payload = payload.clone();
+                let original = original.clone();
+                blocking::run(context.child(), move || {
+                    use std::os::unix::ffi::OsStrExt;
                     context.check()?;
-                    if entry.object_path != path
-                        || entry.original.as_os_str().as_bytes() != original.local_bytes()
-                    {
-                        continue;
+                    let path =
+                        std::path::Path::new(std::ffi::OsStr::from_bytes(payload.local_bytes()));
+                    for location in trash::discover_all() {
+                        if path.parent() != Some(location.root.join("files").as_path()) {
+                            continue;
+                        }
+                        let (entries, _) = trash::list(&location)?;
+                        for entry in entries {
+                            context.check()?;
+                            if entry.object_path != path
+                                || entry.original.as_os_str().as_bytes() != original.local_bytes()
+                            {
+                                continue;
+                            }
+                            let meta = sys::stat_at(
+                                libc::AT_FDCWD,
+                                entry.info_path.as_os_str().as_bytes(),
+                                hics_fm_vfs::Follow::NoFollow,
+                                hics_fm_vfs::StatSync::Refresh,
+                            )
+                            .map_err(|e| VfsError::from_io(e, &payload))?;
+                            if meta.local_identity.is_some_and(|id| info.matches_observation(id)) {
+                                return Ok(entry);
+                            }
+                        }
                     }
-                    let meta = sys::stat_at(
-                        libc::AT_FDCWD,
-                        entry.info_path.as_os_str().as_bytes(),
-                        hics_fm_vfs::Follow::NoFollow,
-                        hics_fm_vfs::StatSync::Refresh,
-                    )
-                    .map_err(|e| VfsError::from_io(e, &payload))?;
-                    if meta.local_identity.is_some_and(|id| info.matches_observation(id)) {
-                        return Ok(entry);
-                    }
-                }
-            }
-            Err(VfsError::SourceChanged { uri: payload })
-        })
+                    Err(VfsError::SourceChanged { uri: payload })
+                })
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::ResolveTrashed, future)
+        }
     }
 
     fn restore_trash_checked(
@@ -317,13 +364,21 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        let target = target.clone();
-        blocking::run_mutation(context, move |cx| {
-            use std::os::unix::ffi::OsStrExt;
-            let destination =
-                std::path::Path::new(std::ffi::OsStr::from_bytes(target.local_bytes()));
-            trash::restore_observed(&entry, destination, Some((expected, cx)))
-        })
+        {
+            let future = {
+                let target = target.clone();
+                blocking::run_mutation(context, move |cx| {
+                    use std::os::unix::ffi::OsStrExt;
+                    let destination =
+                        std::path::Path::new(std::ffi::OsStr::from_bytes(target.local_bytes()));
+                    trash::restore_observed(&entry, destination, Some((expected, cx)))
+                })
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+                hics_fm_vfs::telemetry::RequestOperation::RestoreTrashChecked,
+                future,
+            )
+        }
     }
 
     fn purge_trash_checked(
@@ -333,10 +388,18 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        blocking::run_mutation(context, move |cx| {
-            cx.check()?;
-            trash::purge_checked(&entry, Some(expected))
-        })
+        {
+            let future = {
+                blocking::run_mutation(context, move |cx| {
+                    cx.check()?;
+                    trash::purge_checked(&entry, Some(expected))
+                })
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+                hics_fm_vfs::telemetry::RequestOperation::PurgeTrashChecked,
+                future,
+            )
+        }
     }
 
     fn rmdir_checked(
@@ -346,10 +409,16 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        let uri = uri.clone();
-        blocking::run_mutation(context, move |context| {
-            sys::removal::remove_empty(&uri, expected, context)
-        })
+        {
+            let future = {
+                let uri = uri.clone();
+                blocking::run_mutation(context, move |context| {
+                    sys::removal::remove_empty(&uri, expected, context)
+                })
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::RmdirChecked, future)
+        }
     }
 
     fn unlink_checked(
@@ -359,8 +428,16 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        let uri = uri.clone();
-        blocking::run_mutation(context, move |context| remove_checked(&uri, expected, context))
+        {
+            let future = {
+                let uri = uri.clone();
+                blocking::run_mutation(context, move |context| {
+                    remove_checked(&uri, expected, context)
+                })
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::UnlinkChecked, future)
+        }
     }
 
     fn mkdir(
@@ -370,7 +447,11 @@ impl VfsBackend for LocalBackend {
         context: OpContext,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), VfsError>> + Send + Sync>>
     {
-        mkdir::create(uri.clone(), mode, context)
+        {
+            let future = { mkdir::create(uri.clone(), mode, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::Mkdir, future)
+        }
     }
 
     fn copy_symlink(
@@ -386,7 +467,11 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        symlink_copy::copy(from.clone(), to.clone(), options, context)
+        {
+            let future = { symlink_copy::copy(from.clone(), to.clone(), options, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::CopySymlink, future)
+        }
     }
 
     fn set_directory_metadata(
@@ -403,7 +488,13 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        directory_metadata::apply(from.clone(), to.clone(), options, context)
+        {
+            let future = { directory_metadata::apply(from.clone(), to.clone(), options, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+                hics_fm_vfs::telemetry::RequestOperation::SetDirectoryMetadata,
+                future,
+            )
+        }
     }
 
     fn hard_link(
@@ -420,7 +511,19 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        hardlink::create(from.clone(), to.clone(), expected_source, expected_parent, context)
+        {
+            let future = {
+                hardlink::create(
+                    from.clone(),
+                    to.clone(),
+                    expected_source,
+                    expected_parent,
+                    context,
+                )
+            };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::HardLink, future)
+        }
     }
 
     fn mkdir_checked(
@@ -436,7 +539,11 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        mkdir::create_checked(uri.clone(), mode, expected_parent, context)
+        {
+            let future = { mkdir::create_checked(uri.clone(), mode, expected_parent, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::MkdirChecked, future)
+        }
     }
 
     fn create_file_checked(
@@ -452,7 +559,13 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        create_file::create(uri.clone(), mode, expected_parent, context)
+        {
+            let future = { create_file::create(uri.clone(), mode, expected_parent, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File.measure_request(
+                hics_fm_vfs::telemetry::RequestOperation::CreateFileChecked,
+                future,
+            )
+        }
     }
 
     fn stat_siblings(
@@ -462,7 +575,10 @@ impl VfsBackend for LocalBackend {
         concurrency: usize,
         context: OpContext,
     ) -> Option<hics_fm_vfs::StatGroup> {
-        metadata::siblings(uris, sync, concurrency, context)
+        metadata::siblings(uris, sync, concurrency, context).map(|future| {
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::StatSiblings, future)
+        })
     }
     fn stat(
         &self,
@@ -496,7 +612,12 @@ impl VfsBackend for LocalBackend {
                 + Sync,
         >,
     > {
-        permission_edit::set_mode(uri.clone(), mode, keep_special_bits, context)
+        {
+            let future =
+                { permission_edit::set_mode(uri.clone(), mode, keep_special_bits, context) };
+            hics_fm_vfs::telemetry::ListingScheme::File
+                .measure_request(hics_fm_vfs::telemetry::RequestOperation::SetMode, future)
+        }
     }
 
     fn list(

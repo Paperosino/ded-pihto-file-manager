@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:vfs-tracing":
+        require(re.search(r"^PASS VFS request tracing operations=[0-9]+ opaque_labels=1$", text, re.M),
+                "VFS tracing audit incomplete")
     elif stage=="script:typed-properties":
         require(re.search(r"^PASS typed properties var=[0-9]+ known_literals=0 dynamic_boundaries=[0-9]+$", text, re.M),
                 "typed property audit incomplete")
@@ -1141,6 +1144,7 @@ def commands(out,binary,cases,selected,base):
         "script:error-context":PY+["scripts/check-error-context.py"],
         "script:fuzz-targets":PY+["scripts/check-fuzz-targets.py"],
         "script:qml-order":["bash","scripts/check-qml-order.sh"],
+        "script:vfs-tracing":PY+["scripts/check-vfs-tracing.py"],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],

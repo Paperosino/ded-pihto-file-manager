@@ -1,0 +1,69 @@
+{
+  "id": "REQ-VFS-013",
+  "schema": 2,
+  "sources": "c46856885a9d08c9b1d79c4d54ccc67c796ef74c26fdc111b190d0329fb17971",
+  "requirement": "7056c713bb15508c59e1b2824cf073fa1811a1f19a3bf745c92e9fd57080ad76",
+  "matrix": "15f322e18b1a08a2de53efb7bd82645bc448b51c8287cf17c5b049854bffd6d5",
+  "spec": "38f5a9d4901cc88a7743523b2331000d12050b23117a4d4bbd392874b1ebf409",
+  "status": "PASS",
+  "mode": "development",
+  "base": "04f1a17e9c74539be3a28b3f3af5c27af65ad134",
+  "binary": "3139437034c2da2b34764f636094fa7630a336558aef25c3c1b77025a7feae29",
+  "cli": "583eeaa9987077fefd6dfeb782922f94d46e8ec530bd7e8c5c10a2de253d9e20",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3dbf0a4fef4b9807c5ebad615c6b25e281f45e3ac0d6b0f00d83e2cd3823175b"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "91c3599d438ced3c7d2daf682bd459dee4bdd5e47710394c1ae09e5b3d34abdd",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "21df982ed21eb3060162465e793cdfc53893794480c22ed52f70bb8e16355e31",
+      "cacheKey": "a29847048d2426ccf4737076806b20fbff11b9dc81f3f2c0fdb438137ac2956d",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff561b175ef7cdadfa86b198c32504ac1c5a71103a4181a81b8deff07a0552db",
+      "cacheKey": "dca0f19efe78987f6091e5176bb0efbb9fc3b1b06f779747de5fd9240e8fa34d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ceac5eeca43dd2e049ab352cf55875848e73d4082042b8d63e1b1c7e354abe2",
+      "cacheKey": "969f01d7f5c2d04a012a6335145ca20cacbcc31eb6a87afff14bda4f9eb2bb60",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:real_requests_report_one_terminal_outcome_without_paths": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9b6d3c8862508b4bf84e87296dc2eeaa92004dc7f877c788493c11bed1777792",
+      "cacheKey": "b11d75b9cbf1367f6d592fb885b59bc9544b5c8d4a12f14a89560a3426a22a6f",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "108a46456b25d460cd4612298939dc0ce6be43ba68b1f93fbd4aedf0a54afc8c",
+      "cacheKey": "d509889996a61d32ccbdc50976403d81b5e38d3c74dc8d4bebb72a7ed5cfea96",
+      "reused": false
+    },
+    "script:vfs-tracing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "72dd2806df2938531517e7b19a01c8afc81edea073c10107ce80baa69e82eed3"
+    }
+  },
+  "frames": {}
+}

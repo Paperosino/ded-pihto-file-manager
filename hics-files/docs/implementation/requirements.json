@@ -31044,7 +31044,7 @@
       "source": "docs/spec/06-vfs.md",
       "line": 683,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-vfs/src/telemetry.rs",
         "crates/hics-fm-vfs/src/lib.rs",
@@ -31058,11 +31058,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-013.json",
-        "rust:hics-fm-backend-local:vfs_histograms_cover_real_streams_and_terminal_edges",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "crates/hics-fm-backend-local/tests/request_metrics.rs"
-      ],
-      "remaining": "Проверить op_id, схему, длительность и результат в debug tracing для остальных методов, дескрипторов и бэкендов."
+        "docs/implementation/acceptance/REQ-VFS-013.json"
+      ]
     },
     {
       "id": "REQ-VFS-014",
