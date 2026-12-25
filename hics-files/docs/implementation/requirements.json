@@ -5486,9 +5486,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-098.json",
-        "script:host-docs"
+        "docs/implementation/acceptance/REQ-ENG-098.json"
       ],
-      "remaining": "Остаются диагностированные пропуски Errors в других крейтах и аудит условий паники."
+      "remaining": "Массовое добавление # Errors упирается в лимит 1500 строк (journal.rs/filter.rs); нужен перенос кода/тестов или точечное документирование без раздувания."
     },
     {
       "id": "REQ-ENG-099",
