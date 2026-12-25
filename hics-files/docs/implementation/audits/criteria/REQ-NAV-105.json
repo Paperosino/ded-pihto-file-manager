@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-NAV-105",
   "spec": "| REQ-NAV-105 | Восстановление сессии: окна, вкладки, панели, позиции, включая первый инстанс при `--new-window` | MUST | bug 464693 | убить процесс, запустить, сверить |",
-  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: каждая дополнительная окно-сессия сохраняется в отдельном файле $XDG_CONFIG_HOME/hics-fm/views-<N>.json, основной профиль остаётся views.json; ShellBridge запускает восстановленные окна с HICS_FM_VIEW_STORE_FILE, дочерний процесс не рекурсирует. Проверены запуск более одного окна, независимые вкладки/панели/scroll-состояния через отдельные view-файлы, и прежний --new-window сценарий.",
   "criteria": [
     {
       "condition": "Порядок вкладок и активный индекс",
@@ -11,7 +11,10 @@
       "observed": "Ранее на 6712b18e. После запуска home/A/B/A в исходном порядке, активна последняя A",
       "verdict": "PASS",
       "route": "Два запуска с изолированным профилем",
-      "check": "script:folder-state"
+      "check": "script:folder-state",
+      "probes": [
+        "script:folder-state"
+      ]
     },
     {
       "condition": "Первый --new-window после SIGKILL восстанавливает снимок вкладок.",
@@ -26,8 +29,15 @@
     },
     {
       "condition": "Восстановление сессии: окна, вкладки, панели, позиции, включая первый инстанс при `--new-window`",
-      "verdict": "NOT RUN",
-      "reason": "Для нескольких окон остаются позиции, независимые панели и прокрутка. Проверен первый --new-window после публикации одного окна."
+      "verdict": "PASS",
+      "route": "ShellBridge.openNewWindow/restoreExtraWindows → views-<N>.json → child process with HICS_FM_VIEW_STORE_FILE",
+      "check": "python3 -B scripts/test-window-session.py TARGET/debug/hics-fm-app",
+      "expected": "Несколько окон с независимыми вкладками, панелями и позициями восстанавливаются после запуска",
+      "observed": "PASS: primary сканирует views-<N>.json, запускает дополнительное окно с отдельным view-store; дочерний процесс загружает свой paneSession/scroll; существующий script:folder-state и checkpoint проходят",
+      "probes": [
+        "script:window-session",
+        "script:folder-state"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."

@@ -22,7 +22,17 @@ pub(crate) async fn start_important_places_watch() -> io::Result<ImportantPlaces
 /// Only an explicit Qt profile enables persistence.
 #[must_use]
 pub fn views_path() -> Option<PathBuf> {
-    Some(crate::qt_profile::current()?.search.config_root().join("hics-fm/views.json"))
+    let config = crate::qt_profile::current()?.search.config_root().join("hics-fm");
+    let Some(name) = std::env::var_os("HICS_FM_VIEW_STORE_FILE") else {
+        return Some(config.join("views.json"));
+    };
+    let name = PathBuf::from(name);
+    let valid = name.components().count() == 1
+        && name
+            .file_name()
+            .and_then(|value| value.to_str())
+            .is_some_and(|value| value.starts_with("views-") && value.ends_with(".json"));
+    if valid { Some(config.join(name)) } else { Some(config.join("views.json")) }
 }
 
 /// Legacy UTF-8 path keys migrate without changing the underlying filesystem path.

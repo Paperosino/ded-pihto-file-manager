@@ -153,19 +153,56 @@ bool ShellBridge::showInTerminal(const QString& directory) {
     }
     return false;
 }
+static QString window_config_dir() {
+    QString base = qEnvironmentVariable("XDG_CONFIG_HOME");
+    if (base.isEmpty()) base = QDir::homePath() + QStringLiteral("/.config");
+    return base + QStringLiteral("/hics-fm");
+}
+
+static QString next_window_file() {
+    QDir dir(window_config_dir());
+    const QRegularExpression pattern(QStringLiteral("^views-([0-9]+)\\.json$"));
+    int next = 1;
+    for (const QString& name : dir.entryList({QStringLiteral("views-*.json")}, QDir::Files, QDir::Name)) {
+        const auto match = pattern.match(name);
+        if (match.hasMatch()) next = qMax(next, match.captured(1).toInt() + 1);
+    }
+    return QStringLiteral("views-%1.json").arg(next);
+}
+
+static bool spawn_window(const QStringList& args, const QString& session_file) {
+    QProcess child;
+    child.setProgram(QCoreApplication::applicationFilePath());
+    child.setArguments(args);
+    if (!session_file.isEmpty()) {
+        auto environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("HICS_FM_VIEW_STORE_FILE"), session_file);
+        child.setProcessEnvironment(environment);
+    }
+    return child.startDetached();
+}
+
 bool ShellBridge::openNewWindow(const QString& uri) {
-    const QString executable = QCoreApplication::applicationFilePath();
     QStringList args{QStringLiteral("--new-window")};
     if (!uri.isEmpty()) args << uri;
-    return QProcess::startDetached(executable, args);
+    return spawn_window(args, next_window_file());
 }
 
 bool ShellBridge::openSpatialFolder(const QString& uri) {
     if (uri.isEmpty()) return false;
-    QProcess child;
-    child.setProgram(QCoreApplication::applicationFilePath());
-    child.setArguments({QStringLiteral("--new-window"), QStringLiteral("--spatial"), uri});
-    return child.startDetached();
+    return spawn_window({QStringLiteral("--new-window"), QStringLiteral("--spatial"), uri}, next_window_file());
+}
+
+int ShellBridge::restoreExtraWindows() {
+    if (!qEnvironmentVariable("HICS_FM_VIEW_STORE_FILE").isEmpty()) return 0;
+    QDir dir(window_config_dir());
+    const QRegularExpression pattern(QStringLiteral("^views-([0-9]+)\\.json$"));
+    int spawned = 0;
+    for (const QString& name : dir.entryList({QStringLiteral("views-*.json")}, QDir::Files, QDir::Name)) {
+        if (!pattern.match(name).hasMatch()) continue;
+        if (spawn_window({QStringLiteral("--new-window")}, name)) ++spawned;
+    }
+    return spawned;
 }
 
 bool ShellBridge::spatialStartup() const {

@@ -14167,7 +14167,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1053,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
         "docs/implementation/FOLDER_SESSION.md",
@@ -14180,12 +14180,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-NAV-105.json",
-        "docs/implementation/FOLDER_SESSION.md",
-        "script:folder-state",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-split-session.py"
-      ],
-      "remaining": "Проверить перезапуск нескольких окон с независимыми вкладками, панелями, позициями и первым --new-window."
+        "docs/implementation/acceptance/REQ-NAV-105.json"
+      ]
     },
     {
       "id": "REQ-NAV-106",
@@ -30635,7 +30631,7 @@
       "source": "docs/spec/00-vision.md",
       "line": 189,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/view_store.rs",
         "docs/implementation/FOLDER_SESSION.md",
@@ -30648,12 +30644,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-006.json",
-        "docs/implementation/FOLDER_SESSION.md",
-        "script:folder-state",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-split-session.py"
-      ],
-      "remaining": "Доказать совместное восстановление окон, вкладок, панелей и позиций после завершения процесса."
+        "docs/implementation/acceptance/REQ-UX-006.json"
+      ]
     },
     {
       "id": "REQ-UX-007",

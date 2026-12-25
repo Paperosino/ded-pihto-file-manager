@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:window-session":
+        require(re.search(r"^PASS window session extra window restored$", text, re.M),
+                "multi-window session restore report incomplete")
     elif stage=="script:touch-targets":
         require(re.search(r"^PASS touch targets static=5 scaled_geometry=1$", text, re.M),
                 "touch target audit incomplete")
@@ -1161,6 +1164,7 @@ def commands(out,binary,cases,selected,base):
         "script:mime-corpus":PY+["scripts/check-mime-corpus.py"],
         "script:ui-geometry":PY+["scripts/check-ui-test-geometry.py"],
         "script:touch-targets":PY+["scripts/check-touch-targets.py"],
+        "script:window-session":PY+["scripts/test-window-session.py",binary],
         "script:typed-properties":PY+["scripts/check-typed-properties.py"],
         "script:ux004":PY+["scripts/check-ux004-paired-actions.py"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],

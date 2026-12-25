@@ -51,6 +51,7 @@ public:
     Q_INVOKABLE bool showInTerminal(const QString& directory);
     Q_INVOKABLE bool openNewWindow(const QString& uri);
     Q_INVOKABLE bool openSpatialFolder(const QString& uri);
+    Q_INVOKABLE int restoreExtraWindows();
     Q_INVOKABLE bool spatialStartup() const;
 };
 

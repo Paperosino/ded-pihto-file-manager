@@ -1238,6 +1238,7 @@ ApplicationWindow {
         else
             show();
         geometryReady = true;
+        shellBridge.restoreExtraWindows();
     }
     onSelectionStatusModelChanged: Qt.callLater(() => {
         if (window.selectionStatusModel)
