@@ -654,59 +654,63 @@ impl Browser {
                 } else {
                     None
                 };
-                let (entries, preview) = tokio::task::spawn_blocking(move || {
-                    let buffered = fallback.into_iter().flatten().filter_map(|file| {
-                        let label = file.file_name();
-                        let kind = file.file_type();
-                        (valid_name(&label) && (kind.is_dir() || kind.is_file())).then_some((
-                            label,
-                            kind.is_dir(),
-                            file.metadata(),
-                        ))
-                    });
-                    let early = observing && pages.is_none();
-                    let mut entries = Vec::new();
-                    for (label, directory, attrs) in pages.into_iter().flatten().chain(buffered) {
-                        if entries.len() >= MAX_ROWS {
-                            return Err(crate::StorageError::Limit);
-                        }
-                        let mut child = base.clone();
-                        child
-                            .path_segments_mut()
-                            .map_err(|_| crate::StorageError::Invalid)?
-                            .pop_if_empty()
-                            .push(&label);
-                        if directory {
+                let (entries, preview) = tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
+                    tokio::task::spawn_blocking(move || {
+                        let buffered =
+                            fallback.into_iter().flatten().filter_map(|file| {
+                                let label = file.file_name();
+                                let kind = file.file_type();
+                                (valid_name(&label) && (kind.is_dir() || kind.is_file()))
+                                    .then_some((label, kind.is_dir(), file.metadata()))
+                            });
+                        let early = observing && pages.is_none();
+                        let mut entries = Vec::new();
+                        for (label, directory, attrs) in pages.into_iter().flatten().chain(buffered)
+                        {
+                            if entries.len() >= MAX_ROWS {
+                                return Err(crate::StorageError::Limit);
+                            }
+                            let mut child = base.clone();
                             child
                                 .path_segments_mut()
                                 .map_err(|_| crate::StorageError::Invalid)?
-                                .push("");
+                                .pop_if_empty()
+                                .push(&label);
+                            if directory {
+                                child
+                                    .path_segments_mut()
+                                    .map_err(|_| crate::StorageError::Invalid)?
+                                    .push("");
+                            }
+                            entries.push(Entry {
+                                label,
+                                url: child,
+                                directory,
+                                etag: None,
+                                listed_size: attrs.size,
+                                sftp_mtime: attrs.mtime,
+                                confirmed_file: false,
+                            });
                         }
-                        entries.push(Entry {
-                            label,
-                            url: child,
-                            directory,
-                            etag: None,
-                            listed_size: attrs.size,
-                            sftp_mtime: attrs.mtime,
-                            confirmed_file: false,
-                        });
-                    }
 
-                    entries.sort_by(|a: &Entry, b| {
-                        b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label))
-                    });
-                    let preview = (early && !entries.is_empty()).then(|| {
-                        let items: Vec<_> = entries
-                            .iter()
-                            .take(128)
-                            .map(|e| json!({"label":e.label,"folder":e.directory}))
-                            .collect();
-                        json!({"items":items,"scheme":"sftp","pending":true,"caps":{}}).to_string()
-                    });
-                    Ok((entries, preview))
-                })
+                        entries.sort_by(|a: &Entry, b| {
+                            b.directory.cmp(&a.directory).then_with(|| a.label.cmp(&b.label))
+                        });
+                        let preview = (early && !entries.is_empty()).then(|| {
+                            let items: Vec<_> = entries
+                                .iter()
+                                .take(128)
+                                .map(|e| json!({"label":e.label,"folder":e.directory}))
+                                .collect();
+                            json!({"items":items,"scheme":"sftp","pending":true,"caps":{}})
+                                .to_string()
+                        });
+                        Ok((entries, preview))
+                    }),
+                )
                 .await
+                .map_err(|_| crate::StorageError::Connection)?
                 .map_err(|_| crate::StorageError::Connection)??;
                 if let Some(rows) = preview {
                     EARLY_ROWS.with(|send| send(rows));
@@ -773,7 +777,7 @@ impl Browser {
             .map(|p| decode(p.trim_end_matches('/')))
             .transpose()?;
         let back = !self.stack.is_empty();
-        let (rows,url,view)=tokio::task::spawn_blocking(move ||{
+        let (rows,url,view)=tokio::time::timeout(std::time::Duration::from_secs(10), tokio::task::spawn_blocking(move ||{
             if url.scheme() != "sftp" {
                 rows.sort_by(|a,b|b.directory.cmp(&a.directory).then_with(||a.label.cmp(&b.label)));
             }
@@ -795,7 +799,10 @@ impl Browser {
                 }
             }
             (rows,url,view)
-        }).await.map_err(|_|crate::StorageError::Connection)?;
+        }))
+        .await
+        .map_err(|_|crate::StorageError::Connection)?
+        .map_err(|_|crate::StorageError::Connection)?;
         self.smb_pending = None;
         self.entries = rows;
         self.stack.push(url);

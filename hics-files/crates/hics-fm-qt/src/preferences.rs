@@ -482,15 +482,20 @@ impl qobject::PreferencesModel {
         self.as_mut().busy_changed();
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = tokio::task::spawn_blocking(move || {
-                let path = config_path()
-                    .ok_or_else(|| Failure::new("read", "no absolute configuration directory"))?;
-                match requested {
-                    Some(change) => save_setting(&path, change).map(|values| (values, None)),
-                    None => load_config(&path),
-                }
-            })
+            let result = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                tokio::task::spawn_blocking(move || {
+                    let path = config_path().ok_or_else(|| {
+                        Failure::new("read", "no absolute configuration directory")
+                    })?;
+                    match requested {
+                        Some(change) => save_setting(&path, change).map(|values| (values, None)),
+                        None => load_config(&path),
+                    }
+                }),
+            )
             .await
+            .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
             .unwrap_or_else(|error| Err(Failure::new("worker", error)));
             // The Qt queue's weak owner prevents callbacks into a destroyed engine.
             let _ = qt.queue(move |mut model| {

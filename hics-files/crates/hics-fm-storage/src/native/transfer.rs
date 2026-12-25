@@ -135,18 +135,22 @@ impl Browser {
             .filter(|r| !r.directory)
             .ok_or(crate::StorageError::Changed)?;
         let path = local_path(folder)?;
-        let (parent, stage) = tokio::task::spawn_blocking(move || {
-            let parent = pin(&path, true)?;
-            let stage = openat(
-                &parent,
-                ".",
-                OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
-                Mode::RUSR | Mode::WUSR,
-            )
-            .map_err(|_| crate::StorageError::Local)?;
-            Ok::<_, crate::StorageError>((parent, File::from(stage)))
-        })
+        let (parent, stage) = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            tokio::task::spawn_blocking(move || {
+                let parent = pin(&path, true)?;
+                let stage = openat(
+                    &parent,
+                    ".",
+                    OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
+                    Mode::RUSR | Mode::WUSR,
+                )
+                .map_err(|_| crate::StorageError::Local)?;
+                Ok::<_, crate::StorageError>((parent, File::from(stage)))
+            }),
+        )
         .await
+        .map_err(|_| crate::StorageError::Local)?
         .map_err(|_| crate::StorageError::Local)??;
         let mut out = tokio::fs::File::from_std(stage);
         match &mut self.transport {
@@ -173,9 +177,13 @@ impl Browser {
         let file = out.into_std().await;
         let name = row.label.clone();
         let path = local_path(folder)?;
-        tokio::task::spawn_blocking(move || publish(&parent, &path, &file, &name))
-            .await
-            .map_err(|_| crate::StorageError::Unconfirmed)?
+        tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            tokio::task::spawn_blocking(move || publish(&parent, &path, &file, &name)),
+        )
+        .await
+        .map_err(|_| crate::StorageError::Unconfirmed)?
+        .map_err(|_| crate::StorageError::Unconfirmed)?
     }
 
     fn file_entry(&self, index: i32) -> Result<&Entry> {
@@ -254,15 +262,19 @@ impl Browser {
             "replace" => {
                 let (mut src, stamp) = open_source(source, expected).await?;
                 // Finish reading and validating the entire source before touching the remote file.
-                let snapshot = tokio::task::spawn_blocking(|| {
-                    let root = &crate::profile::paths().map_err(std::io::Error::other)?.cache;
-                    if !root.is_absolute() {
-                        return Err(std::io::Error::other("cache"));
-                    }
-                    std::fs::create_dir_all(root)?;
-                    tempfile::tempfile_in(root)
-                })
+                let snapshot = tokio::time::timeout(
+                    std::time::Duration::from_secs(10),
+                    tokio::task::spawn_blocking(|| {
+                        let root = &crate::profile::paths().map_err(std::io::Error::other)?.cache;
+                        if !root.is_absolute() {
+                            return Err(std::io::Error::other("cache"));
+                        }
+                        std::fs::create_dir_all(root)?;
+                        tempfile::tempfile_in(root)
+                    }),
+                )
                 .await
+                .map_err(|_| crate::StorageError::Local)?
                 .map_err(|_| crate::StorageError::Local)?
                 .map_err(|_| crate::StorageError::Local)?;
                 let mut snapshot = tokio::fs::File::from_std(snapshot);
@@ -620,34 +632,40 @@ pub(super) async fn open_source(
     expected: Option<hics_fm_vfs::LocalIdentity>,
 ) -> Result<(tokio::fs::File, Stamp)> {
     let path = local_path(source)?;
-    let (file, before) = tokio::task::spawn_blocking(move || {
-        let file = pin(&path, false)?;
-        if let Some(id) = expected {
-            use rustix::fs::{StatxFlags, statx};
-            let stat = statx(
-                &file,
-                "",
-                AtFlags::EMPTY_PATH,
-                StatxFlags::INO
-                    | StatxFlags::from_bits_retain(hics_fm_vfs::UNIQUE_MOUNT_MASK)
-                    | StatxFlags::BTIME,
-            )
-            .map_err(|_| crate::StorageError::Changed)?;
-            if stat.stx_dev_major != id.device_major
-                || stat.stx_dev_minor != id.device_minor
-                || stat.stx_ino != id.inode
-                || id.mount_id.is_some_and(|n| {
-                    stat.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK == 0 || n != stat.stx_mnt_id
-                })
-                || id.birth.is_some_and(|b| b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec))
-            {
-                return Err(crate::StorageError::Changed);
+    let (file, before) = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        tokio::task::spawn_blocking(move || {
+            let file = pin(&path, false)?;
+            if let Some(id) = expected {
+                use rustix::fs::{StatxFlags, statx};
+                let stat = statx(
+                    &file,
+                    "",
+                    AtFlags::EMPTY_PATH,
+                    StatxFlags::INO
+                        | StatxFlags::from_bits_retain(hics_fm_vfs::UNIQUE_MOUNT_MASK)
+                        | StatxFlags::BTIME,
+                )
+                .map_err(|_| crate::StorageError::Changed)?;
+                if stat.stx_dev_major != id.device_major
+                    || stat.stx_dev_minor != id.device_minor
+                    || stat.stx_ino != id.inode
+                    || id.mount_id.is_some_and(|n| {
+                        stat.stx_mask & hics_fm_vfs::UNIQUE_MOUNT_MASK == 0 || n != stat.stx_mnt_id
+                    })
+                    || id
+                        .birth
+                        .is_some_and(|b| b != (stat.stx_btime.tv_sec, stat.stx_btime.tv_nsec))
+                {
+                    return Err(crate::StorageError::Changed);
+                }
             }
-        }
-        let stamp = identity(&file.metadata().map_err(|_| crate::StorageError::Local)?);
-        Ok::<_, crate::StorageError>((file, stamp))
-    })
+            let stamp = identity(&file.metadata().map_err(|_| crate::StorageError::Local)?);
+            Ok::<_, crate::StorageError>((file, stamp))
+        }),
+    )
     .await
+    .map_err(|_| crate::StorageError::Local)?
     .map_err(|_| crate::StorageError::Local)??;
     let src = tokio::fs::File::from_std(file);
 

@@ -69,14 +69,18 @@ pub(in crate::native) async fn upload(
     let link = retries.link;
     let endpoint = dest.clone();
     let credentials = store.credentials().clone();
-    let store = tokio::task::spawn_blocking(move || {
-        builder(&endpoint, link)?
-            .with_credentials(credentials)
-            .with_retry(object_store::RetryConfig { max_retries: 0, ..Default::default() })
-            .build()
-            .map_err(|_| crate::StorageError::Connection)
-    })
+    let store = tokio::time::timeout(
+        std::time::Duration::from_secs(10),
+        tokio::task::spawn_blocking(move || {
+            builder(&endpoint, link)?
+                .with_credentials(credentials)
+                .with_retry(object_store::RetryConfig { max_retries: 0, ..Default::default() })
+                .build()
+                .map_err(|_| crate::StorageError::Connection)
+        }),
+    )
     .await
+    .map_err(|_| crate::StorageError::Connection)?
     .map_err(|_| crate::StorageError::Connection)??;
     let id = store.create_multipart(&key).await.map_err(failure)?;
     let mut upload = Pending {

@@ -132,9 +132,13 @@ pub(super) async fn route(
         };
         let Some(hop) = next else { return Ok((stream, link, parent)) };
         let check = dest.to_owned();
-        let known = tokio::task::spawn_blocking(move || auth::known_keys(&check, port))
-            .await
-            .map_err(|_| crate::StorageError::HostKey)??;
+        let known = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            tokio::task::spawn_blocking(move || auth::known_keys(&check, port)),
+        )
+        .await
+        .map_err(|_| crate::StorageError::HostKey)?
+        .map_err(|_| crate::StorageError::HostKey)??;
         if known.is_empty() {
             return Err(crate::StorageError::HostKey);
         }

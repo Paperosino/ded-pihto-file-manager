@@ -3411,12 +3411,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ASY-021.json",
-        "rust:hics-fm-vfs:queued_blocking_request_cannot_mutate_after_parent_cancellation",
-        "rust:hics-fm-ops:stalled_sibling_probe_obeys_deadline",
-        "rust:hics-fm-ops:cancelled_sibling_probe_never_requests_capacity",
-        "rust:hics-fm-ops:cancellation_during_capacity_query_prevents_begin"
+        "docs/implementation/acceptance/REQ-ASY-021.json"
       ],
-      "remaining": "Остались spawn_blocking без доказанного срока или токена, включая открытие журнала."
+      "remaining": "Все production spawn_blocking теперь обёрнуты timeout/context; workspace проходит 1521 tests, но 66.4s > 60s budget — нужен чистый прогон/снижение времени."
     },
     {
       "id": "REQ-ASY-022",
