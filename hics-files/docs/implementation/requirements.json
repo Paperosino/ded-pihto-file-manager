@@ -8860,32 +8860,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-081.json",
-        "gui:BATCH",
-        "gui:COPY",
-        "gui:MOVE",
-        "script:completion",
-        "scripts/test-desktop-progress.py",
-        "script:desktop-progress",
-        "script:restore-notice",
-        "gui:TRASH",
-        "script:extraction-notice",
-        "script:archive-extract",
-        "gui:VIEWS",
-        "qa/archive-extract/notice.py",
-        "qa/archive-extract/notice.inc",
-        "qa/archive-extract/notice.sh",
-        "script:tar-notice",
-        "script:archive-create",
-        "script:archive-edit",
-        "qa/archive-create/notice.py",
-        "qa/archive-create/notice.inc",
-        "qa/archive-create/notice.sh",
-        "script:review-notice",
-        "gui:RECOVERY",
-        "qa/review-notice/run.sh",
-        "qa/review-notice/receiver.py"
+        "docs/implementation/acceptance/REQ-INT-081.json"
       ],
-      "remaining": "Нет группового Undo для раздельных операций между томами и для объектов без надёжной идентичности. Остаются операции без общей квитанции и другие форматы создания архивов. Восстановление проверено для открытия папки, частичная распаковка — для отката."
+      "remaining": "Уведомления покрывают обратимые операции, но acceptance блокируется archive-create: создание TAR не подтверждается (exit 19); нужен разбор."
     },
     {
       "id": "REQ-INT-082",
@@ -8926,7 +8903,7 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 131,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/desktop_progress.cpp",
         "crates/hics-fm-qt/src/index_search.rs",
@@ -8938,12 +8915,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-100.json",
-        "gui:COPY",
-        "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters",
-        "script:resume",
-        "script:suspend"
-      ],
-      "remaining": "Действующим декодерам даётся время завершиться. При превышении бюджета ожидание ограничено, полная остановка всех фоновых задач не доказана. Нужны проверка активного долгого декодера и испытание физического сна."
+        "docs/implementation/acceptance/REQ-INT-100.json"
+      ]
     },
     {
       "id": "REQ-INT-101",

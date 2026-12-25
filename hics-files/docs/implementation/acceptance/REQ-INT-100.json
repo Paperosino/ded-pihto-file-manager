@@ -1,0 +1,128 @@
+{
+  "id": "REQ-INT-100",
+  "schema": 2,
+  "sources": "b09f62cfb12749fd2c54e78a21029b568a8232fb77cfdca9632e02c71cf08ab4",
+  "requirement": "c4ff854d55296abda09c668ed986edb9cb85adb2e65e9dcd7ccfa11ba287a370",
+  "matrix": "9807c2735491fb855bd3edb04d701d0e7303f7cea570269bafd75f94baf6240d",
+  "spec": "8404b724f36099ed9e6bf5f5bccc06710ba154e4de3fae15f6060d08cd1769bd",
+  "status": "PASS",
+  "mode": "development",
+  "base": "05c29754804470df5b007feebcf3951021d1014d",
+  "binary": "9d6922ab9e604933a448262c586dcb29bc0fe63866ea63e5a677ac1b7dc84322",
+  "cli": "e7c4ca69c6d3ed1da24c36e93bbe76629be4a77b4799922bd1cb82a5af869370",
+  "environment": "0d5a31b567aa682ab80efbb97218788d048ef2e2f1ecdd50b1df5188fc8607d0",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c49b05b8de0981174648d7fbbfc02225032c1c392b2ba9cd467f10869ca376d8"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "1a8ecdc1000f963e110808bd7b0c322a85ad391708a249455d54e1be5356f596",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aa3eba29ef4b2f0ac3290030b340936dbcac35b7a95037d9aeddba6e14523e49",
+      "cacheKey": "b7bbfacbb16ba40427c3f5c263f0d219f89a6f2c25b025e167698fd10fe4b66b",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "44a7efc082dd713e281bc8156c97bcf6b72774f6128148f6bf005f48f2a6db31",
+      "cacheKey": "1ee9cf0364253ab8aae51103bca5dabb1166224829730a0fc5227968de24add2",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b373db3a9385ddf9130f2dbe9f34f07f05e0b0e9cfc38a230cefc9154e98adaf",
+      "cacheKey": "fd3d00e571cd6577fc6812b78800ae16c27d72dcc3ea9bb180866cfdc3cb1aa7",
+      "reused": true
+    },
+    "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8a1f6dc9e6114174c106f3840e9de006208b8c5b5fd0a2eb85cb7f11a38dda45",
+      "cacheKey": "7a8d32c9dca7a60584b2ee68ee40b645c170c8a547d01deae9eb3ec3e44ff311",
+      "reused": false
+    },
+    "script:resume": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "991af15d9397a10686042bce55e5b6ea181c3b7f5f226b93bac31718ac3e869d"
+    },
+    "script:suspend": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7bbd65632a4df02c639276e2690a7663e5647dc574df9d73318a898b3622deb3"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "74435ceadf4b2a30eb2f57309d7fa9ac427c8fb4a2732303c42cd27145c53fe5",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "15ab2bdb97e95eaa1e2a2e09b2dbf1708fb342e3719b3a29aa6057bef320c04c",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "688fd99b310b607f4deae95ddf5d57761424049af2a0d0257cf552f9f6e73ff3",
+      "cacheKey": "f3474526e96eb26415b2e035972d900ff6917057d7344b1fef233ec3a31b4643",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "acef5834fa76968c5082895050aa1c30cab7db728b0b559c24064f9af0f0e1b6",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "eb710a8c3b43ce40eb5fddf8ef823959094ef22fdf4619fe20e45d0013c2d31e",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0c38c6faa09918accec493d0cbad7f0bde183fe6284feaa51599c9da6a79874c"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a9ceabca98ff1b35dbf46e990ddb393c31e49a32c8abae9aa301a8618fa18fe0"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2ce44345719f4114edaaee4d7839b843ab73869c131f7bd1f55201b8b89ad175"
+    }
+  },
+  "frames": {
+    "COPY": {
+      "path": "COPY/frames/3335943-20.png",
+      "png": "ffc53a6b65674dbc8f2873c1928626f1519879c333518fad687cbd39cbfa4c6d",
+      "observation": "Список файлов в светлой теме: три строки с корректными именами/размерами/датами, выделение и панель без перекрытий; пауза/чекпоинт не изменили отображение."
+    }
+  }
+}

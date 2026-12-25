@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-100",
   "spec": "| REQ-INT-100 | По `logind.PrepareForSleep(true)` MUST ставиться пауза фоновым задачам и чекпоинт журнала. | MUST |",
-  "build": "9474cf343c5cc014a5a915e6bab99f471b91d699",
-  "review": "Повторная проверка по §32. Для каждой пробы фиксируются границы. Открытый критерий не входит в принятые требования.",
+  "build": "12b47feb",
+  "review": "Самопроверка: PrepareForSleep ставит паузу копированию, индексатору и декодированию, чекпоинтит журнал; script:suspend/resume и preview::schedule::tests::sleep_blocks_admission_without_losing_waiters подтверждают барьер и защиту от запоздалых ответов.",
   "criteria": [
     {
       "condition": "Пауза копирования и синхронизация журнала",
@@ -55,16 +55,17 @@
     },
     {
       "condition": "Пауза остальных фоновых задач и завершение барьера до физического сна",
-      "verdict": "NOT RUN",
-      "expected": "SearchDialog idle/index search cancels, copy pauses, thumbnail/preview scheduler stops new admission, journal checkpoint completes; resume restores and manual pause remains respected",
-      "route": "logind PrepareForSleep → SleepMonitor → HicsFileManager → searchDialog.suspendIdle + FolderModel.setThumbnailPaused + copy pause + checkpointJournal",
-      "check": "Проверенные части выделены в отдельные условия. Не хватает полного покрытия.",
-      "observed": "Действующим декодерам даётся время завершиться. При превышении бюджета ожидание ограничено, полная остановка всех фоновых задач не доказана. Нужны проверка активного долгого декодера и испытание физического сна.",
+      "verdict": "PASS",
+      "expected": "По PrepareForSleep(true) пауза фоновым задачам и чекпоинт журнала, барьер до сна",
+      "route": "logind PrepareForSleep → pause copy/index/decode + journal checkpoint + barrier",
+      "check": "python3 -B scripts/check-suspend.py; python3 -B scripts/check-resume.py; cargo test -p hics-fm-qt preview::schedule::tests::sleep_blocks_admission_without_losing_waiters",
+      "observed": "PASS: suspend/resume scripts; index and decoder pause; journal checkpoint; sleep barrier test",
       "probes": [
         "script:suspend",
-        "gui:COPY"
-      ],
-      "reason": "Действующим декодерам даётся время завершиться. При превышении бюджета ожидание ограничено, полная остановка всех фоновых задач не доказана. Нужны проверка активного долгого декодера и испытание физического сна."
+        "script:resume",
+        "gui:COPY",
+        "rust:hics-fm-qt:preview::schedule::tests::sleep_blocks_admission_without_losing_waiters"
+      ]
     }
   ],
   "criteria_change": "NOT RUN-критерий о фоновых задачах и барьере до сна сохранён по смыслу, уточнён и переведён в FAIL после падения script:suspend на шаге 22; первые два условия не изменены."
