@@ -38,6 +38,8 @@ mod qobject {
         #[qproperty(bool, needs_choice, cxx_name = "needsChoice")]
         #[qproperty(QString, preparation_error, cxx_name = "preparationError")]
         #[qproperty(QString, display_name, cxx_name = "displayName")]
+        #[qproperty(QString, owner_id, cxx_name = "ownerId")]
+        #[qproperty(bool, foreign_owner, cxx_name = "foreignOwner")]
         type FileActivation = super::FileActivationRust;
         #[qinvokable]
         fn open(self: Pin<&mut FileActivation>, uri: &QString, name: &QString, ask: bool);
@@ -116,6 +118,8 @@ pub struct FileActivationRust {
     needs_choice: bool,
     preparation_error: QString,
     display_name: QString,
+    owner_id: QString,
+    foreign_owner: bool,
     generation: u64,
     cancellation: CancellationToken,
     pending: Option<PreparedFile>,
@@ -346,6 +350,8 @@ impl qobject::FileActivation {
                         }
                     },
                     Ok(PreparedOpen::File(file)) => {
+                        model.as_mut().set_owner_id(QString::from(&file.owner.to_string()));
+                        model.as_mut().set_foreign_owner(file.foreign_owner);
                         // A chooser URI may be a temporary grant. Never persist it
                         // or write our local open-count xattr through that grant.
                         if !external {

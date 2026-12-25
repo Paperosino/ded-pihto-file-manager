@@ -3513,6 +3513,8 @@ ApplicationWindow {
         onChoose: activation.confirmChoice()
         onDismiss: activation.cancel()
         fileName: activation.displayName
+        foreignOwner: activation.foreignOwner
+        ownerId: activation.ownerId
         returnFocusItem: window.activeFileView
     }
     // Scene-graph smoke surface for the SDF membrane (HICS_FM_SMOKE_BLOB).

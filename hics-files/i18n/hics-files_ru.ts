@@ -3649,6 +3649,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>RiskDialog</name>
         <message>
+            <source>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</source>
+            <translation>Файл «%1» принадлежит другому пользователю (UID %2). Откройте его в доверенном приложении только после подтверждения владельца.</translation>
+        </message>
+        <message>
             <source>Choose an application</source>
             <translation>Выберите приложение</translation>
         </message>

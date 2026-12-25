@@ -3620,6 +3620,10 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>RiskDialog</name>
         <message>
+            <source>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</source>
+            <translation>The file "%1" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.</translation>
+        </message>
+        <message>
             <source>Choose an application</source>
             <translation>Choose an application</translation>
         </message>

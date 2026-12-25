@@ -7,6 +7,8 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
     property string fileName
+    property bool foreignOwner: false
+    property string ownerId
     property Item returnFocusItem
     property bool acceptedChoice: false
     // REQ-A11Y-016: a conflict asks for a decision, so it is named as an alert.
@@ -46,8 +48,12 @@ Dialog {
     }
     contentItem: Label {
         //: %1 is a displayed file or folder name.
-        text: qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(
-                  Format.displayName(dialog.fileName))
+        text: dialog.foreignOwner ? qsTr(
+                                        "The file \"%1\" belongs to another user (UID %2). Open it in an application you trust only after confirming with the owner.").arg(
+                                        Format.displayName(dialog.fileName)).arg(dialog.ownerId) :
+                                    //: %1 is a displayed file or folder name.
+                                    qsTr("The file \"%1\" may contain commands. Open it in an application you trust.").arg(
+                                        Format.displayName(dialog.fileName))
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         color: Theme.mOnSurface
