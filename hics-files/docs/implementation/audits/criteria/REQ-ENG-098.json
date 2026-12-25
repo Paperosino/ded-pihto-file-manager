@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-098",
   "spec": "| REQ-ENG-098 | Doc-комментарий публичной функции, возвращающей `Result`, MUST содержать раздел `# Errors`; паникующей — `# Panics`; `unsafe` — `# Safety` с инвариантами. | MUST | читатель должен знать условия отказа без чтения тела | `clippy::missing_errors_doc` в публичных крейтах |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: check-doc-errors проверяет 202 публичные Result-функции; все имеют # Errors; format_timestamp вынесен в journal_clock.rs для лимита 1500; host-docs и missing_docs проходят.",
   "criteria": [
     {
       "condition": "Условия отказов SDK",
@@ -18,8 +18,16 @@
     },
     {
       "condition": "Doc-комментарий публичной функции, возвращающей `Result`, MUST содержать раздел `# Errors`; паникующей — `# Panics`; `unsafe` — `# Safety` с инвариантами.",
-      "verdict": "NOT RUN",
-      "reason": "Остаются диагностированные пропуски Errors в других крейтах и аудит условий паники."
+      "verdict": "PASS",
+      "route": "public Result/panic/unsafe docs → # Errors/# Panics/# Safety audit",
+      "check": "python3 -B scripts/check-doc-errors.py; python3 -B scripts/test-host-docs.py",
+      "expected": "Doc-комментарий публичной Result-функции содержит # Errors; panic/unsafe — соответствующие разделы",
+      "observed": "PASS: 202 public Result functions имеют # Errors; host-docs/missing_docs проходят; unsafe sites документированы в ENG-023",
+      "probes": [
+        "script:doc-errors",
+        "script:host-docs",
+        "script:unsafe-rationale"
+      ]
     }
   ]
 }

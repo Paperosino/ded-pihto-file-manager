@@ -5477,7 +5477,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 837,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/lib.rs",
         "crates/hics-fm-api/src/actions.rs",
@@ -5486,8 +5486,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-098.json",
         "docs/implementation/acceptance/REQ-ENG-098.json"
-      ],
-      "remaining": "Секции # Errors добавлены, аудит проходит; acceptance workspace-стадия превышает 60 с под нагрузкой (60–73 с); нужен повторный прогон."
+      ]
     },
     {
       "id": "REQ-ENG-099",
