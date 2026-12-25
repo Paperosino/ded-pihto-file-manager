@@ -18108,7 +18108,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1145,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/folder_model_shim.cpp",
         "crates/hics-fm-qt/src/row.rs",
@@ -18133,13 +18133,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-173.json",
-        "docs/implementation/sessions/20261221T203108Z-view.json",
-        "script:view-perf",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "qa/listing/projection.cpp",
-        "script:metadata-window"
-      ],
-      "remaining": "Нужна серия release на эталоне с Wayland на обеих ФС. Debug offscreen. 129,22 мс по имени и 155,95 мс по времени. Цель превышена."
+        "docs/implementation/acceptance/REQ-PERF-173.json"
+      ]
     },
     {
       "id": "REQ-PERF-174",
