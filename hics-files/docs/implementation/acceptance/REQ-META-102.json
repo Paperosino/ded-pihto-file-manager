@@ -1,0 +1,144 @@
+{
+  "id": "REQ-META-102",
+  "schema": 2,
+  "sources": "76007255e4c5c5f13317e9b1c367e098cd510f31dc6e9babdf4b767730f759b5",
+  "requirement": "5cf30f40bff8663c6dd13aec04e86b1f6dc0ab198c4c8e3d3f5336421f69b306",
+  "matrix": "805d70e4e87b9eec5593b49273a167e7c045731c5711b1ccbb2807191cad9f8a",
+  "spec": "c00e5bd14ef1a5f8a7b3b6bf01033bd173efc953457329fab7801c5e71c3cbab",
+  "status": "PASS",
+  "mode": "development",
+  "base": "066613e7b29b746740a4cfd09bb0dda51b8b1f80",
+  "binary": "082662a8b4541800fce35c30ca07e1e1bc5f3f68d9690a1801c1b9a2a8351385",
+  "cli": "3c180e64cd386bfd43bcfc0cad3a5114610236bba6437b03c4dc97202cea681c",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b484ef140aed5164adde8f0e1c58ed3fd2c9d8ca80f74d36afd76f0d96e9008e"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "5f6255a496cb1ce77e673af60556aa902b297739a53c9c5c24095bb35a39260b",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d3d56cf48880f50952a4a1bad331b7a2d9403d5faf4a6e8799b072441023c0ce",
+      "cacheKey": "69b00b9fb10bd8dcc15698185a4e506db6541561e66bb850b9775d7504d08c4d",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "98802ed53ae1b78defd6dcd7bf93a2a5b115a371cafac7b106fdf8cf2043b0e1",
+      "cacheKey": "271c3863a65730b0b1ffcbea3b9321414578533fc841026a062ea15da3d48b72",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "731d16d0dbd91b3104b7e5070a9cc209425d6eeb8b9ab9d54427f8cecae42441",
+      "cacheKey": "2912bf9e0da80270b535142a0b8637b5cb4c549b849761d11934063f43b84c0b",
+      "reused": false
+    },
+    "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cb63f0cb5c82c555cc5c502e0f5d8f0b5f14b0e24230dbaf956539500460dea6",
+      "cacheKey": "0b8c5e26c9286564443ebe3da1ad0120be830f7271bb2068216a22259dd56833",
+      "reused": false
+    },
+    "rust:hics-fm-core:mime::resolve_tests::literal_names_override_suffixes_and_respect_case_flags": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b546586b94534c9fb81d71a1aa5151400e65b89e2c77abcaa64fe9e2cc4d0e82",
+      "cacheKey": "ce384fc211394d2946f56109d37acc32c5d5ed6c7300461e113bea6f641947c0",
+      "reused": false
+    },
+    "rust:hics-fm-core:mime::resolve_tests::magic_searches_each_offset_and_requires_one_alternative_at_each_level": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c86c0bd838591d8ad85940f8ac5a1a968dfcdc735c8ec3052b82a380869960c6",
+      "cacheKey": "1a8caade7fd152627ab51f9c716c6a031d22a1c89d629b836eb787d5ca401748",
+      "reused": false
+    },
+    "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "27588b8246432605262af586409181e34edbd71efa3687d3ee3aabe2af108aa0",
+      "cacheKey": "15bab817e3ff070e4bdcdffe1b800e7980f7f7c7a7c82e5f515df67b1ff87638",
+      "reused": false
+    },
+    "script:mime-corpus": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "06f9f39718312e70219da7d778b0a141c206ca831bd360c6ab719207228885ba"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "2bbabcb28bea5bfa8c39dfb61d199c5346cd9ae62adf3ad3e2af592331164c8f",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "691b70c37e45baa226bfd67d10815b566bb06ce8102b868619e4e2c7df7124a4",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "260e0fd1827fe7bb245360aad46a2db2b0b1db2428798842925778d2443a8655",
+      "cacheKey": "2b434a6674b85c6aef252f99951548bd349baf1820c77faa72ef82f2381d0404",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "ce106a9c3ba39880104038360697eec8a6a6d6dfd74fef66055206eac711fc80",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "17e8f90118fb837ed87a57fe3017b1c37c2b52a1efbafae8ba589244a0b82638",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "60365c6057e17529ca0fc205b64ca5e4a59b6ce7731bf2ccf2fd2a8b11b746ff"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2627b22551efc638e1a39c014267188a79fffb1fd7254fef7979d7511eef2a72"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af7c2ee6fe696a9559d078bb6a18cac7db417c56fd138206dd51399df651e18e"
+    }
+  },
+  "frames": {
+    "MIME": {
+      "path": "MIME/frames/2337566-5.png",
+      "png": "c992dc6ae31d5cb31072ad4732c4ba02822117e38dad66e43aae61b02b89932d",
+      "observation": "Список с MIME-фикстурами в светлой теме: строки folder/file2/file10/hdr/named.png/notes/rare.wwf с иконками, размерами и датами; hdr выделен, текст и элементы не перекрываются, нижний статус читаем."
+    }
+  }
+}

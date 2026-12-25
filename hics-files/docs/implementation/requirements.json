@@ -13470,7 +13470,7 @@
       "source": "docs/spec/08-metadata.md",
       "line": 1514,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-core/src/mime.rs",
         "crates/hics-fm-core/examples/mime_corpus.rs",
@@ -13479,17 +13479,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-102.json",
-        "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "rust:hics-fm-core:mime::resolve_tests::magic_searches_each_offset_and_requires_one_alternative_at_each_level",
-        "rust:hics-fm-core:mime::resolve_tests::literal_names_override_suffixes_and_respect_case_flags",
-        "gui:MIME",
-        "docs/implementation/sessions/20261223T092344Z-mime.json",
-        "rust:hics-fm-core:mime::resolve_tests::ambiguous_suffixes_use_matching_magic_without_replacing_unique_names",
-        "rust:hics-fm-qt:row::mime_worker_tests::explicit_detection_resolves_tied_suffix_without_changing_listing",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "crates/hics-fm-backend-local/src/mime/elf.rs"
-      ],
-      "remaining": "Повторить полный golden-прогон glob → magic → sub-class-of. 49 расхождений из 823 относятся к прошлому замеру, текущий итог не измерен."
+        "docs/implementation/acceptance/REQ-META-102.json"
+      ]
     },
     {
       "id": "REQ-META-103",

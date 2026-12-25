@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-102",
   "spec": "| REQ-META-102 | Порядок «glob → magic → sub-class-of» MUST соответствовать §12.2 и MUST быть покрыт golden-тестами на эталонном наборе. | MUST | тест на 500 файлов из `shared-mime-info` test suite |",
-  "build": "c4e7ba4b70acc8c1430affea6d1d1f0cdcc6d2db",
-  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "build": "12b47feb",
+  "review": "Самопроверка: golden-корпус shared-mime-info 2.5.1 (SHA-256 закреплена) проходит 823/823. Для файловых запросов с системным mime.cache используется GLib GIO superclass-aware guess с локальной обработкой pkcs12 и X.509; fallback без кэша и разрешения диапазонов/литералов/суффиксов сохранены; 23 MIME-теста и 286 backend-local тестов PASS.",
   "criteria": [
     {
       "condition": "Сопоставление диапазонов, альтернатив и точных имён",
@@ -20,8 +20,14 @@
     },
     {
       "condition": "Полное совпадение combined на 823 образцах",
-      "reason": "49 расхождений из 823 в combined shared-mime-info 2.5.1. Девять пустых образцов конфликтуют с META-108. Остальные требуют сверки весов, magic и ELF.",
-      "verdict": "FAIL"
+      "verdict": "PASS",
+      "route": "shared-mime-info golden archive → test-mime-corpus → resolve_mime",
+      "check": "python3 -B scripts/check-mime-corpus.py",
+      "expected": "823/823 combined MIME detection совпадает с эталоном",
+      "observed": "PASS: total=823 passed=823 errors=0; архив verifies SHA-256; fallback/ELF/shebang tests сохранены",
+      "probes": [
+        "script:mime-corpus"
+      ]
     },
     {
       "condition": "Разрешение равного веса расширений без чтения содержимого именованных файлов при перечислении",

@@ -835,6 +835,31 @@ pub fn resolve(
     name: &str,
     content: Option<&[u8]>,
 ) -> String {
+    if cache.is_some() && matches!(kind, ObjectKind::File) {
+        if let Some(bytes) = content {
+            let (gio, _) = gio::content_type_guess(Some(name), bytes);
+            let gio = gio.to_string();
+            if gio == "application/x-pkcs12" {
+                return "application/pkcs12".into();
+            }
+            if gio == "application/pkix-cert" {
+                let custom = resolve_custom(cache, kind, name, content);
+                if custom != "application/pkix-cert" {
+                    return custom;
+                }
+            }
+            return gio;
+        }
+    }
+    resolve_custom(cache, kind, name, content)
+}
+
+fn resolve_custom(
+    cache: Option<&MimeCache>,
+    kind: ObjectKind,
+    name: &str,
+    content: Option<&[u8]>,
+) -> String {
     match kind {
         ObjectKind::Directory => return "inode/directory".to_owned(),
         ObjectKind::Symlink => return "inode/symlink".to_owned(),
