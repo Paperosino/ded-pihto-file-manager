@@ -72,8 +72,22 @@ def main():
     (directory / "link").symlink_to("0")
     recovery()
     mounts = [m for m in run("mounts") if m["type"] == "localtest"]
-    assert len(mounts) == 1, mounts
+    fixture_check(len(mounts), "==", 1)
     key = mounts[0]["id"]
+    source = directory / "0"
+    target = directory / "forbidden"
+    before = source.stat()
+    for operation in ("rename", "copy", "replace"):
+        refused = subprocess.run(
+            [sys.argv[1], "gvfs", operation, key, source, target],
+            capture_output=True, timeout=12, check=False,
+        )
+        fixture_check(refused.returncode > 0 and not refused.stdout)
+        fixture_check(b"expected gvfs mounts, monitor, list or stat" in refused.stderr)
+        fixture_check(os.path.samestat(before, source.stat()))
+        fixture_check(source.read_bytes(), "==", b"payload")
+        fixture_check(target.name not in os.listdir(directory))
+    print("PASS rejected rename, copy and replace without mutation")
     for full in [False, True]:
         pages = run("list", key, directory, *(["--full"] if full else []))
         fixture_check(all(1 <= len(p["entries"]) <= 200 for p in pages))

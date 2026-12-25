@@ -41,14 +41,8 @@ fn report_failure(value: serde_json::Value) {
     }
 }
 
-#[derive(Debug)]
-struct Usage(&'static str);
-impl std::fmt::Display for Usage {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.0)
-    }
-}
-impl Error for Usage {}
+mod usage;
+use usage::Usage;
 /// Shared command entry for the public binary and its compatibility name.
 pub fn run_cli() -> ExitCode {
     hics_fm_backend_local::install_mount_reader();

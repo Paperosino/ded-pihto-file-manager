@@ -44,3 +44,7 @@ gvfs = ["dep:hics-fm-backend-gvfs"]
 version = "0.1"
 path = "../hics-fm-backend-gvfs"
 optional = true
+
+[[example]]
+name = "gvfs-direct"
+required-features = ["gvfs"]

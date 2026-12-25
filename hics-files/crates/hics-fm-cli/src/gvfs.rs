@@ -1,7 +1,13 @@
 //! JSON lines for already mounted GVfs locations. Never log mount specs or secret fields.
-use super::*;
 use hics_fm_backend_gvfs::{Client, Info, StatPolicy, mounts};
+use hics_fm_core::DirGeneration;
+use hics_fm_vfs::OpContext;
 use hics_fm_vfs::VfsError;
+use std::{
+    error::Error,
+    io::{self, Write},
+    os::unix::ffi::OsStrExt,
+};
 
 fn entry(info: Info) -> serde_json::Value {
     let m = info.metadata;
