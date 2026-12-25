@@ -1,3 +1,4 @@
+//! tests module for view_store.
 use super::*;
 
 #[tokio::test]

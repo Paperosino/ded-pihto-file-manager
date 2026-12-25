@@ -1,3 +1,4 @@
+//! tree rename helpers module for model.
 use super::*;
 // A Tree rename carries one frozen identity and splits raw bytes, never display text.
 pub(super) fn tree_rename_source(

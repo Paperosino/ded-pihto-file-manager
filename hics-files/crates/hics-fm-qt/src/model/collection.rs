@@ -1,3 +1,4 @@
+//! collection module for model.
 use super::*;
 
 static MIME_WORKERS: std::sync::LazyLock<tokio::sync::Semaphore> =

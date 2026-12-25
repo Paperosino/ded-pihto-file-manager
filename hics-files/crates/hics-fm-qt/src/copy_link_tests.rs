@@ -1,3 +1,4 @@
+//! copy link tests module (tests).
 use super::*;
 
 #[tokio::test]

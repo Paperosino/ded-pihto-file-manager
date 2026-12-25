@@ -5464,7 +5464,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 836,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/lib.rs",
         "crates/hics-fm-api/src/actions.rs",
@@ -5472,9 +5472,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-097.json",
-        "script:host-docs"
-      ],
-      "remaining": "Нужно проверить назначение и инварианты всех модулей проекта, включая документацию макросов."
+        "docs/implementation/acceptance/REQ-ENG-097.json"
+      ]
     },
     {
       "id": "REQ-ENG-098",

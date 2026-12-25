@@ -1,3 +1,4 @@
+//! info bounds tests module (tests).
 use super::*;
 use std::io::Seek;
 

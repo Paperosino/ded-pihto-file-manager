@@ -1,3 +1,4 @@
+//! tree delete selection tests module (tests).
 use super::*;
 
 fn selection(

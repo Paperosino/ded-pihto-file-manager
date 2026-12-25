@@ -1,3 +1,4 @@
+//! tree rename tests module (tests).
 use super::*;
 fn identity() -> hics_fm_vfs::LocalIdentity {
     hics_fm_vfs::LocalIdentity {

@@ -1,3 +1,4 @@
+//! codes module for model.
 pub(crate) const BATCH_RENAME_PREVIEW_FAILED: &str = "batch_rename_preview_failed";
 pub(crate) const BATCH_RENAME_FAILED: &str = "batch_rename_failed";
 pub(crate) const BATCH_UNDO_CHANGED: &str = "batch_undo_changed";

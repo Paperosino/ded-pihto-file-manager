@@ -1,3 +1,4 @@
+//! destructive sources tests module (tests).
 use super::*;
 
 #[test]

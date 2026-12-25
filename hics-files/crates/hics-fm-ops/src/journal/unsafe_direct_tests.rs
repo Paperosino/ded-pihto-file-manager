@@ -1,3 +1,4 @@
+//! unsafe direct tests module (tests).
 use super::*;
 
 fn step(op: OpId, unsafe_direct: bool) -> Result<Event, JournalError> {

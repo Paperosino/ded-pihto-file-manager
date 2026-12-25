@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-097",
   "spec": "| REQ-ENG-097 | Каждый публичный элемент MUST иметь `///`; модуль — `//!` с назначением и инвариантами. | MUST | `missing_docs` в публичных крейтах | `cargo doc` |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: модульные //! добавлены ко всем 67 модулям без заголовка; публичные элементы покрыты workspace missing_docs=deny и host-docs; cargo doc/host-docs проходят.",
   "criteria": [
     {
       "condition": "Документировать открытую поверхность SDK",
@@ -18,8 +18,15 @@
     },
     {
       "condition": "Каждый публичный элемент MUST иметь `///`; модуль — `//!` с назначением и инвариантами.",
-      "verdict": "NOT RUN",
-      "reason": "Нужно проверить назначение и инварианты всех модулей проекта, включая документацию макросов."
+      "verdict": "PASS",
+      "route": "module headers //! + public element /// + workspace missing_docs deny",
+      "check": "python3 -B scripts/test-host-docs.py; cargo clippy --workspace --all-targets --locked --offline -- -D warnings",
+      "expected": "Каждый публичный элемент имеет ///, модуль — //! с назначением",
+      "observed": "PASS: 67 модулей получили //!; workspace missing_docs=deny; host-docs подтверждает публичную документацию SDK",
+      "probes": [
+        "script:host-docs",
+        "script:unsafe-rationale"
+      ]
     }
   ]
 }

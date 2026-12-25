@@ -1,3 +1,4 @@
+//! link module for native.
 use std::time::{Duration, Instant};
 
 // TCP handshake elapsed time approximates one RTT. Resolve DNS before

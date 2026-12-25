@@ -1,3 +1,4 @@
+//! tests module for scope.
 use super::*;
 use std::os::unix::fs::symlink;
 

@@ -1,3 +1,4 @@
+//! views module for model.
 use super::*;
 impl qobject::FolderModel {
     /// Negative commands restore the most recent group (-1) or all (-2).

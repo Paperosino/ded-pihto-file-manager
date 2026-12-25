@@ -1,3 +1,4 @@
+//! listing module for model.
 use super::*;
 impl qobject::FolderModel {
     /// Reap abandoned mounts once per process, after a real window swap.

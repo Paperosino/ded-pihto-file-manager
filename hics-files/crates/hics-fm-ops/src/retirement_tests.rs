@@ -1,3 +1,4 @@
+//! retirement tests module (tests).
 use super::*;
 use crate::{Limits, Mutation};
 use hics_fm_backend_local::LocalBackend;

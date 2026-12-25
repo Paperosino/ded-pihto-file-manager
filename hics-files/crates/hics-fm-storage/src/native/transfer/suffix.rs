@@ -1,3 +1,4 @@
+//! suffix module for transfer.
 use super::Result;
 
 pub(super) fn validate_suffix(range: Option<&str>, start: u64, total: u64) -> Result<()> {

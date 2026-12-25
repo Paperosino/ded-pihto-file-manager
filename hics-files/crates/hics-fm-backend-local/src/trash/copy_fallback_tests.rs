@@ -1,3 +1,4 @@
+//! copy fallback tests module (tests).
 use super::*;
 
 /// Fallback copying retains the source and reports an explicit partial outcome.

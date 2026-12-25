@@ -1,3 +1,4 @@
+//! tests module for thumbnails.
 use super::*;
 
 fn meta(uri: &str, mtime: i64, size: u64) -> ThumbnailMeta {

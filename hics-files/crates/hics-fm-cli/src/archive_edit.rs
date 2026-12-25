@@ -1,3 +1,4 @@
+//! archive edit module for src.
 use crate::{DirGeneration, OpContext, Usage};
 use hics_fm_backend_archive::edit::{self, Edit};
 use std::{error::Error, ffi::OsString, os::unix::ffi::OsStrExt, path::PathBuf};

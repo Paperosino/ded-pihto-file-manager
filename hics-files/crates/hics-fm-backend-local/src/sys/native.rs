@@ -1,3 +1,4 @@
+//! native module for sys.
 use std::{ffi::CString, io, mem::MaybeUninit, os::fd::RawFd};
 
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, StatSync, StatxLike, Timestamp, VfsError};

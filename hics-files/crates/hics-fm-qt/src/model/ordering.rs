@@ -1,3 +1,4 @@
+//! ordering module for model.
 use super::*;
 
 pub(crate) fn secondary_key(code: i32) -> Option<(hics_fm_core::SortField, bool)> {

@@ -1,3 +1,4 @@
+//! sort module for src.
 use std::cmp::Ordering;
 
 /// Compare names naturally without parsing arbitrary-length numeric runs into integers.

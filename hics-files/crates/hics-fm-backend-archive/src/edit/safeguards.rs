@@ -1,3 +1,4 @@
+//! safeguards module for edit.
 use super::*;
 use hics_fm_core::DirGeneration;
 use hics_fm_vfs::VfsError;

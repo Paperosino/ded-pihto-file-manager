@@ -1,3 +1,4 @@
+//! journal module for src.
 use hics_fm_core::Uri;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -15,7 +16,6 @@ use std::{
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
-
 mod validation;
 /// Globally unique operation identity, using canonical ULID serialization.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]

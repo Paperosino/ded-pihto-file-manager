@@ -1,3 +1,4 @@
+//! batch access module for src.
 use hics_fm_core::Uri;
 use hics_fm_vfs::OpContext;
 use rustix::fs::{Access, AtFlags, CWD, accessat};

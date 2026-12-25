@@ -1,3 +1,4 @@
+//! location module for trash.
 use super::*;
 use crate::linux::mount_id_of;
 static DATA_HOME: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();

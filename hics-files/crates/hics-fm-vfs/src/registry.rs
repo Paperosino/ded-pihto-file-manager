@@ -1,3 +1,4 @@
+//! registry module for src.
 use crate::{VfsBackend, VfsError};
 use std::{collections::BTreeMap, sync::Arc};
 

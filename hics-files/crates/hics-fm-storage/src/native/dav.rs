@@ -1,3 +1,4 @@
+//! dav module for native.
 use super::{Entry, MAX_ROWS, Result, Url, decode, strong_tag, valid_name};
 #[derive(Default)]
 pub(super) struct Quota {

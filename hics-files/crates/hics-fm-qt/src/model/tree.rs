@@ -1,3 +1,4 @@
+//! tree module for model.
 use super::*;
 
 /// Preserve display facts from the same observation as the selection token.

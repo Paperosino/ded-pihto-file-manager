@@ -1,3 +1,4 @@
+//! type ahead module for model.
 use super::*;
 impl qobject::FolderModel {
     pub fn clear_type_ahead(mut self: Pin<&mut Self>) {

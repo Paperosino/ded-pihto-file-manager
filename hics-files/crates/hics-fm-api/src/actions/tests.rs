@@ -1,3 +1,4 @@
+//! tests module for actions.
 use super::*;
 use std::os::unix::{fs::symlink, process::ExitStatusExt};
 

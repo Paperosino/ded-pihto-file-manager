@@ -1,3 +1,4 @@
+//! batch tests module (tests).
 use super::*;
 use hics_fm_backend_local::LocalBackend;
 use hics_fm_core::{DirGeneration, Uri};

@@ -1,3 +1,4 @@
+//! retirement coverage tests module (tests).
 use super::*;
 use crate::{Limits, OperationEngine, TreeLimits, plan_tree_ref};
 use hics_fm_backend_local::LocalBackend;

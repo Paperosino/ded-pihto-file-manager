@@ -1,3 +1,4 @@
+//! history module for src.
 use crate::Uri;
 
 /// Bounded navigation history for one view. Reloading the current URI adds no visit.

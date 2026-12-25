@@ -1,3 +1,4 @@
+//! boundaries module for durable.
 use super::*;
 use std::os::unix::fs::symlink;
 

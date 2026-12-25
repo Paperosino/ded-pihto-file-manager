@@ -1,3 +1,4 @@
+//! tests module for preferences.
 use super::*;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 

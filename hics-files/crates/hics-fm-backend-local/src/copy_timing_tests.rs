@@ -1,3 +1,4 @@
+//! copy timing tests module (tests).
 use super::*;
 use std::path::Path;
 use std::time::{Duration, Instant};

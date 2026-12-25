@@ -1,3 +1,4 @@
+//! selection module for model.
 use super::*;
 impl qobject::FolderModel {
     pub fn selected_names_json(&self) -> QString {

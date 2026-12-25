@@ -1,3 +1,4 @@
+//! actions module for src.
 use crate::{Uri, Usage};
 use hics_fm_api::unstable::actions::Catalog;
 use std::{

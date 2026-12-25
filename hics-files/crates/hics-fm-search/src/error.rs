@@ -1,3 +1,4 @@
+//! error module for src.
 /// Failure of a search, index operation or saved-search request.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]

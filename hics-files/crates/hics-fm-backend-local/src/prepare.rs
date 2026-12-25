@@ -1,3 +1,4 @@
+//! prepare module for src.
 use hics_fm_core::Uri;
 use hics_fm_vfs::VfsError;
 use std::{

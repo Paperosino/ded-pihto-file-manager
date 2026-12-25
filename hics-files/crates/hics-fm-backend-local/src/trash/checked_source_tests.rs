@@ -1,3 +1,4 @@
+//! checked source tests module (tests).
 use super::*;
 
 fn capture(path: &Path) -> Result<LocalIdentity, Box<dyn std::error::Error>> {

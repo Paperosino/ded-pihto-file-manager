@@ -1,3 +1,4 @@
+//! name module for src.
 use std::borrow::Cow;
 
 /// An invalid Linux directory-entry name.

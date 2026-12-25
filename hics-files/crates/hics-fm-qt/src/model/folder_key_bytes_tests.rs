@@ -1,3 +1,4 @@
+//! folder key bytes tests module (tests).
 use super::*;
 #[test]
 fn raw_names_and_display_replacement_have_distinct_preference_keys()

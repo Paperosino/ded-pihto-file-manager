@@ -1,3 +1,4 @@
+//! publication receipt tests module (tests).
 use super::*;
 fn identity(inode: u64) -> hics_fm_vfs::LocalIdentity {
     hics_fm_vfs::LocalIdentity {

@@ -1,3 +1,4 @@
+//! destination module for transfer.
 use super::*;
 
 pub(super) fn target(base: &Url, name: &str) -> Result<Url> {

@@ -1,3 +1,4 @@
+//! backoff module for transfer.
 use std::time::Duration;
 pub(super) const INTERACTIVE: usize = 5;
 

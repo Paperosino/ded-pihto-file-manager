@@ -1,3 +1,4 @@
+//! visible selection tests module (tests).
 use super::*;
 
 #[test]

@@ -1,3 +1,4 @@
+//! tests module for preview.
 use super::*;
 
 const SVG_NS: &str = concat!("http:", "//www.w3.org/2000/svg");

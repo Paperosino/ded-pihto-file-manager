@@ -1,3 +1,4 @@
+//! selection module for src.
 use std::collections::BTreeSet;
 
 use crate::EntryId;

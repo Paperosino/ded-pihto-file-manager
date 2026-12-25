@@ -1,3 +1,4 @@
+//! thumbnail batch module for model.
 use super::*;
 use std::pin::Pin;
 

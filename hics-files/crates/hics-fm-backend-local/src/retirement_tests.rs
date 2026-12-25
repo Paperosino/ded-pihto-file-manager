@@ -1,3 +1,4 @@
+//! retirement tests module (tests).
 use super::*;
 use hics_fm_core::DirGeneration;
 use std::{

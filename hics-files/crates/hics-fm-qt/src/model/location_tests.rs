@@ -1,3 +1,4 @@
+//! location tests module (tests).
 use super::*;
 #[test]
 fn reusable_locations_preserve_raw_bytes_and_escape_controls()

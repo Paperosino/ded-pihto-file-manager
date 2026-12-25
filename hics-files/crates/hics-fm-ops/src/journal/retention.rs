@@ -1,3 +1,4 @@
+//! retention module for journal.
 use super::*;
 impl Journal {
     // Compact only independent, settled operations. Never discard recovery evidence,

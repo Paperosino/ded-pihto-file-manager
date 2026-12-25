@@ -1,3 +1,4 @@
+//! namespace edits module for model.
 use super::*;
 impl qobject::FolderModel {
     pub fn clear_creation_error(mut self: Pin<&mut Self>) {

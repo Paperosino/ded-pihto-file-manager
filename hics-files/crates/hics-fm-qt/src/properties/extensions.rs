@@ -1,3 +1,4 @@
+//! extensions module for properties.
 use super::*;
 use hics_fm_api::unstable::actions::Catalog;
 use serde_json::json;

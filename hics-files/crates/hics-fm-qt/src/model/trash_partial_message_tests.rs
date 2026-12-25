@@ -1,3 +1,4 @@
+//! trash partial message tests module (tests).
 use super::*;
 
 #[test]

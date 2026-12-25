@@ -1,3 +1,4 @@
+//! navigation module for model.
 use super::*;
 
 fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {

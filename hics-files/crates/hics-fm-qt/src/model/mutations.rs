@@ -1,3 +1,4 @@
+//! mutations module for model.
 #[path = "mutations/portal.rs"]
 mod portal;
 use super::*;

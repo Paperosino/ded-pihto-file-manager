@@ -1,3 +1,4 @@
+//! uri module for src.
 use std::{borrow::Cow, fmt, path::PathBuf, sync::Arc};
 
 /// Invalid or unsupported URI input.

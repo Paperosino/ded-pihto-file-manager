@@ -1,3 +1,4 @@
+//! fallback copy tests module (tests).
 use super::*;
 
 #[test]

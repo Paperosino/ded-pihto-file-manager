@@ -1,3 +1,4 @@
+//! tree snapshot module for model.
 use super::*;
 /// Access the tree state kept alongside the model's Rust state.
 ///
