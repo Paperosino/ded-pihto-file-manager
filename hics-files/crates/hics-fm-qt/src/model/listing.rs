@@ -186,7 +186,9 @@ impl qobject::FolderModel {
                         if cancellation.is_cancelled() {
                             return;
                         }
-                        let batch: Vec<_> = iter.by_ref().take(1024).collect();
+                        // Yield between smaller projections while copy progress shares the GUI queue.
+                        // VFS reads and the total listing are unchanged.
+                        let batch: Vec<_> = iter.by_ref().take(crate::copy_job::listing_batch_size()).collect();
                         if batch.is_empty() {
                             break;
                         }
@@ -257,6 +259,14 @@ impl qobject::FolderModel {
                                 biased;
                                 _ = cancellation.cancelled() => return,
                                 _ = tokio::time::sleep_until(deadline) => {}
+                            }
+                        }
+                        // Do not fill the shared GUI queue immediately before a copy tick.
+                        if let Some(resume) = crate::copy_job::listing_slot() {
+                            tokio::select! {
+                                biased;
+                                _ = cancellation.cancelled() => return,
+                                _ = tokio::time::sleep_until(resume) => {}
                             }
                         }
                         let (ack, received) = tokio::sync::oneshot::channel();

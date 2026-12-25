@@ -111,6 +111,7 @@ mod qobject {
 }
 #[path = "copy_cadence.rs"]
 mod cadence;
+pub(crate) use cadence::{listing_batch_size, listing_slot};
 #[path = "portal_transfer.rs"]
 mod portal_transfer;
 use crate::copy_sources::{self, Source};
@@ -591,9 +592,12 @@ impl qobject::CopyJob {
             // Keep at most one callback in flight. Rate limiting uses the
             // confirmed delivery window even if the GUI thread stalls.
             let mut cadence = cadence::Cadence::default();
+            let trace = std::env::var_os("HICS_FM_TRACE_COPY_CADENCE").is_some();
+            let mut previous = None;
             let mut deadline = tokio::time::Instant::now();
             loop {
                 tokio::time::sleep_until(deadline).await;
+                let woke = tokio::time::Instant::now();
                 if timer_finished.load(Ordering::Acquire) {
                     break;
                 }
@@ -611,21 +615,39 @@ impl qobject::CopyJob {
                 snapshot["presentedAt"] = json!(presentation_tick);
                 let snapshot = snapshot.to_string();
                 let (ack, delivered) = tokio::sync::oneshot::channel();
+                let queued = tokio::time::Instant::now();
                 if timer_qt
                     .queue(move |mut job| {
                         crate::require_gui_thread();
                         if job.rust().serial == serial && *job.busy() {
+                            let entered = tokio::time::Instant::now();
                             job.as_mut().set_snapshot(QString::from(&snapshot));
                             // Receiver may already be gone during runtime shutdown.
-                            if ack.send(tokio::time::Instant::now()).is_err() { tracing::debug!(target:"hics_files", component="copy_job", "Request closed before reply"); }
+                            if ack.send((entered,tokio::time::Instant::now())).is_err() { tracing::debug!(target:"hics_files", component="copy_job", "Request closed before reply"); }
                         }
                     })
                     .is_err()
                 {
                     break;
                 }
-                let Ok(at) = delivered.await else { break };
+                let Ok((entered,at)) = delivered.await else { break };
+                if trace {
+                    if let Some(last) = previous {
+                        let gap = entered.duration_since(last).as_micros();
+                        if gap > 110_000 || at.duration_since(entered).as_millis() >= 5 {
+                            tracing::warn!(target:"hics_files", component="copy_cadence", tick=presentation_tick,
+                                gap_us=gap, planned_us=deadline.duration_since(last).as_micros(),
+                                wake_us=woke.duration_since(deadline).as_micros(),
+                                prepare_us=queued.duration_since(woke).as_micros(),
+                                queue_us=entered.duration_since(queued).as_micros(),
+                                apply_us=at.duration_since(entered).as_micros(),
+                                "Slow copy presentation");
+                        }
+                    }
+                    previous = Some(entered);
+                }
                 deadline = cadence.after_delivery(deadline, at);
+                cadence::reserve(deadline);
             }
         });
         let mut progress = {
@@ -638,6 +660,7 @@ impl qobject::CopyJob {
             }
         };
         hics_fm_vfs::spawner::track_service_on(&runtime, async move {
+            let _presentation = cadence::ActiveCopy::enter();
             let mut requested = Vec::new();
             let request = if links == LinkMode::Portal {
                 portal_transfer::retrieve(&sources, &mut context).await
