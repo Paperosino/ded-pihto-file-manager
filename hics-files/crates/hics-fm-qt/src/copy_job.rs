@@ -109,6 +109,8 @@ mod qobject {
     }
     impl cxx_qt::Threading for CopyJob {}
 }
+#[path = "copy_cadence.rs"]
+mod cadence;
 #[path = "portal_transfer.rs"]
 mod portal_transfer;
 use crate::copy_sources::{self, Source};
@@ -586,10 +588,9 @@ impl qobject::CopyJob {
         let _timer = runtime.spawn(async move {
             let mut timer_estimate = TransferEstimate::default();
             let mut presentation_tick = 0u64;
-            // Start the next interval only after Qt delivered this one. A fixed
-            // ticker otherwise catches up after stalls and exceeds ten signals
-            // in a rolling second. Never retain a backlog of snapshots.
-            let period = std::time::Duration::from_millis(100);
+            // Keep at most one callback in flight. Rate limiting uses the
+            // confirmed delivery window even if the GUI thread stalls.
+            let mut cadence = cadence::Cadence::default();
             let mut deadline = tokio::time::Instant::now();
             loop {
                 tokio::time::sleep_until(deadline).await;
@@ -599,7 +600,7 @@ impl qobject::CopyJob {
                 let Some(report) =
                     timer_latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
                 else {
-                    deadline = tokio::time::Instant::now() + period;
+                    deadline = tokio::time::Instant::now() + UPDATE_PERIOD;
                     continue;
                 };
                 let mut snapshot = report.progress_snapshot(&mut timer_estimate, Instant::now());
@@ -624,7 +625,7 @@ impl qobject::CopyJob {
                     break;
                 }
                 let Ok(at) = delivered.await else { break };
-                deadline = at + period;
+                deadline = cadence.after_delivery(deadline, at);
             }
         });
         let mut progress = {
