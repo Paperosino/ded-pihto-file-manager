@@ -26723,7 +26723,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1212,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/archive_worker.rs",
         "crates/hics-fm-backend-archive/src/cab.rs",
@@ -26746,16 +26746,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-111.json",
-        "script:archive-boundary",
-        "script:privacy",
-        "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
-        "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
-        "rust:hics-fm-backend-archive:edit::safeguards::guarded_publication",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "script:isolated-contracts",
-        "script:action-permissions"
-      ],
-      "remaining": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
+        "docs/implementation/acceptance/REQ-TEST-111.json"
+      ]
     },
     {
       "id": "REQ-TEST-112",

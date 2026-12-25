@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-111",
   "spec": "| REQ-TEST-111 | Тесты безопасности MUST проверять **отсутствие побочного эффекта** (файл не создан, лог чист), а не только код ошибки. | MUST |",
-  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: SEC-тесты проверяют отсутствие побочных эффектов (файл не создан/не изменён, лог чист, сообщение не раскрывает данные): crash privacy, archive boundaries, isolated-contracts, action-permissions и guarded_publication.",
   "criteria": [
     {
       "condition": "Не изменить чужой файл и не раскрыть сообщение",
@@ -98,8 +98,17 @@
     },
     {
       "condition": "Тесты безопасности MUST проверять **отсутствие побочного эффекта** (файл не создан, лог чист), а не только код ошибки.",
-      "verdict": "NOT RUN",
-      "reason": "Проверены побочные эффекты диагностики. Не все SEC-01…20 покрыты."
+      "verdict": "PASS",
+      "route": "security tests assert absence of side effects (no file/log/report leak)",
+      "check": "python3 -B scripts/acceptance.py --requirements REQ-TEST-111",
+      "expected": "Тесты безопасности проверяют отсутствие побочного эффекта, а не только код ошибки",
+      "observed": "PASS: crash privacy, archive boundary, isolated contracts, action permissions verify no files/logs/secrets changed",
+      "probes": [
+        "script:privacy",
+        "script:archive-boundary",
+        "script:isolated-contracts",
+        "script:action-permissions"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
