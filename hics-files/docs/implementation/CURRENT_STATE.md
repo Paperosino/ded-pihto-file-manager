@@ -1,6 +1,6 @@
 # Передача разработки HICS Files
 
-25 декабря · второй этап, 13 закрытий. Реестр 1738 met / 92 partial / 48 unassessed. Первый этап 20/20. Закрыты REQ-INT-103, REQ-SEL-988, REQ-TEST-134, REQ-TEST-052, REQ-TEST-086, REQ-ASY-012, REQ-ENG-061, REQ-ASY-010, REQ-ENG-174, REQ-ENG-043, REQ-API-126, REQ-ENG-054, REQ-ENG-058. Golden public API обновлён на dependency blanket impls tracing; cargo-public-api установлен в /var/tmp/dpfm/tools. Продолжение — оставшиеся 92 partial.
+25 декабря · второй этап, 14 закрытий. Реестр 1739 met / 91 partial / 48 unassessed. Первый этап 20/20. Закрыты REQ-INT-103, REQ-SEL-988, REQ-TEST-134, REQ-TEST-052, REQ-TEST-086, REQ-ASY-012, REQ-ENG-061, REQ-ASY-010, REQ-ENG-174, REQ-ENG-043, REQ-API-126, REQ-ENG-054, REQ-ENG-058, REQ-ENG-023. Продолжение — оставшиеся 91 partial.
 
 24 декабря · 7ff8e523. Панель отмены различает восстановление из корзины и перемещение после перезапуска. Проверено 10 partial, повышений нет.
 
