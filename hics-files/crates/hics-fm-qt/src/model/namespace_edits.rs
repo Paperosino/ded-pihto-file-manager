@@ -223,7 +223,7 @@ impl qobject::FolderModel {
             } else {
                 crate::operations::execute(source, target, context).await
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().creation_serial != serial {
                     return;
@@ -326,7 +326,7 @@ impl qobject::FolderModel {
                         let qt = model.qt_thread();
                         model.refresh();
                         if let Some((source, target)) = committed_rename {
-                            let _ = qt.queue(move |mut model| {
+                            crate::delivery(qt.queue(move |mut model| {
                                 crate::require_gui_thread();
                                 if model.rust().creation_serial != serial
                                     || model.rust().uri.as_ref() != Some(&scope)
@@ -336,7 +336,7 @@ impl qobject::FolderModel {
                                 let source = QString::from(source.as_str());
                                 let target = QString::from(target.as_str());
                                 model.as_mut().rename_committed(&source, &target);
-                            });
+                            }));
                         }
                     };
                     let identity = namespace_receipt_identity(
@@ -415,7 +415,7 @@ impl qobject::FolderModel {
                         });
                     refresh_then_notify(model);
                 }
-            });
+            }));
         });
     }
 
@@ -532,13 +532,13 @@ impl qobject::FolderModel {
                 )
                 .await
                 .unwrap_or(1);
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;
                 // Navigation may have changed this model before publication.
                 let published = if status == 0 { folder.as_str() } else { "" };
                 model.as_mut().tar_finished(status, &QString::from(published));
-            });
+            }));
         });
         true
     }

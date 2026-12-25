@@ -104,7 +104,7 @@ impl qobject::SearchModel {
                 .await
                 .ok()
                 .flatten();
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -118,7 +118,7 @@ impl qobject::SearchModel {
                         QString::from(&query),
                     );
                 }
-            });
+            }));
         });
     }
     fn recent(mut self: Pin<&mut Self>) {
@@ -147,7 +147,7 @@ impl qobject::SearchModel {
                 .ok()
                 .and_then(Result::ok)
                 .unwrap_or_else(|| r#"{"failed":true,"rows":[]}"#.to_owned());
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -156,7 +156,7 @@ impl qobject::SearchModel {
                 if !token.is_cancelled() {
                     model.set_busy(false);
                 }
-            });
+            }));
         });
     }
 
@@ -186,11 +186,11 @@ impl qobject::SearchModel {
                 _=token.cancelled()=>return,
                 value=tokio::time::timeout(std::time::Duration::from_millis(200),request)=>value.ok().flatten(),
             };
-            let _=qt.queue(move|mut model|{ crate::require_gui_thread();
+            crate::delivery(qt.queue(move|mut model|{ crate::require_gui_thread();
                 if token.is_cancelled(){return}
                 model.as_mut().set_busy(false);
                 if !token.is_cancelled(){model.recent_resolved(QString::from(&result.unwrap_or_default()));}
-            });
+            }));
         });
     }
 
@@ -270,10 +270,10 @@ impl qobject::SearchModel {
         self.as_mut().set_usage(QString::from("pending"));
         runtime.spawn_blocking(move || {
             let json = hics_fm_search::index_usage(&paths).unwrap_or_else(|_| "error".into());
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().set_usage(QString::from(&json));
-            });
+            }));
         });
     }
     fn clear_catalog(mut self: Pin<&mut Self>) {
@@ -344,7 +344,7 @@ impl qobject::SearchModel {
             } else {
                 r#"{"failed":true,"rows":[]}"#.to_owned()
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -353,7 +353,7 @@ impl qobject::SearchModel {
                 if !token.is_cancelled() {
                     model.set_busy(false);
                 }
-            });
+            }));
         });
     }
 }

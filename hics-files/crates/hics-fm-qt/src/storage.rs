@@ -404,11 +404,11 @@ impl qobject::StorageModel {
                         let cancel=token.clone();
                         let folder=hics_fm_storage::native::export_camera(row,sources,move |done,total|{
                             let current=cancel.clone();
-                            let _=updates.queue(move |mut model|{ crate::require_gui_thread();
+                            crate::delivery(updates.queue(move |mut model|{ crate::require_gui_thread();
                                 if !current.is_cancelled() && model.rust().busy {
                                     model.as_mut().set_notice(QString::from(&format!("sending:{done}:{total}")));
                                 }
-                            });
+                            }));
                         }).await?;
                         Ok(serde_json::json!({"notice":format!("sent:{count}:{folder}")}))
                     }
@@ -464,11 +464,11 @@ impl qobject::StorageModel {
                                 if done<total && last.is_some_and(|t|now.duration_since(t)<Duration::from_millis(100)){return;}
                                 last=Some(now);
                                 let current=cancel.clone();
-                                let _=updates.queue(move |mut model|{ crate::require_gui_thread();
+                                crate::delivery(updates.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from(&format!("photos:{done}:{total}")));
                                     }
-                                });
+                                }));
                             }).await?;
                             return Ok(serde_json::json!({"notice":format!("photos:{count}:{count}")}));
                         }
@@ -481,21 +481,21 @@ impl qobject::StorageModel {
                             remote.download_observing(index,&source,move || {
                                 hics_fm_storage::metrics::reconnect();
                                 let current=cancel.clone();
-                                let _=updates.queue(move |mut model|{ crate::require_gui_thread();
+                                crate::delivery(updates.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from("recovering"));
                                     }
-                                });
+                                }));
                             },move |done,total|{
                                 let now=std::time::Instant::now();
                                 if done<total && last.is_some_and(|at| now.duration_since(at)<Duration::from_millis(100)){return;}
                                 last=Some(now);
                                 let current=live.clone();
-                                let _=progress.queue(move |mut model|{ crate::require_gui_thread();
+                                crate::delivery(progress.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && model.rust().busy {
                                         model.as_mut().set_notice(QString::from(&format!("import:{done}:{total}")));
                                     }
-                                });
+                                }));
                             }).await?;
                             return Ok(serde_json::json!({"notice":"download"}));
                         }
@@ -509,11 +509,11 @@ impl qobject::StorageModel {
                         let mut value=remote.create_reporting(&action,index,&uri,&name,expected,move |attempt|{
                             hics_fm_storage::metrics::reconnect();
                             let current=cancel.clone();
-                            let _=updates.queue(move |mut model|{ crate::require_gui_thread();
+                            crate::delivery(updates.queue(move |mut model|{ crate::require_gui_thread();
                                 if !current.is_cancelled() && model.rust().busy {
                                     model.as_mut().set_notice(QString::from(&format!("uploadRetry{attempt}")));
                                 }
-                            });
+                            }));
                         }).await?;
                         value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted","rename"|"renameReplace"=>"renamed",_=>"created"});
                         if let Some(backup)=value["backup"].as_str(){
@@ -529,11 +529,11 @@ impl qobject::StorageModel {
                     let cancel=token.clone();
                     return hics_fm_storage::native::observe_listing(future,move |rows|{
                         let current=cancel.clone();
-                        let _=updates.queue(move |model|{ crate::require_gui_thread();
+                        crate::delivery(updates.queue(move |model|{ crate::require_gui_thread();
                             if !current.is_cancelled() && model.rust().busy {
                                 model.set_preliminary(QString::from(&rows));
                             }
-                        });
+                        }));
                     }).await;
                 }
                 if !measured{return future.await;}
@@ -541,14 +541,14 @@ impl qobject::StorageModel {
                 let cancel=token.clone();
                 hics_fm_storage::progress::observe(future,move |sample|{
                     let current=cancel.clone();
-                    let _=updates.queue(move |mut model|{ crate::require_gui_thread();
+                    crate::delivery(updates.queue(move |mut model|{ crate::require_gui_thread();
                         if current.is_cancelled() || !model.rust().busy{return;}
                         let rate=if sample.slow{"slow".to_owned()}else{
                             let eta=sample.remaining.map(|t|format!("{:02}:{:02}:{:02}",t/3600,t/60%60,t%60)).unwrap_or_default();
                             format!("{}|{eta}",sample.rate)
                         };
                         model.as_mut().set_transfer_rate(QString::from(&rate));
-                    });
+                    }));
                 }).await
             };
 
@@ -579,7 +579,7 @@ impl qobject::StorageModel {
                     }
                 },
             };
-            let _=qt.queue(move |mut model|{ crate::require_gui_thread();
+            crate::delivery(qt.queue(move |mut model|{ crate::require_gui_thread();
                 if token.is_cancelled(){return;}
                 model.as_mut().set_preliminary(QString::default());
                 model.as_mut().set_transfer_rate(QString::default());
@@ -595,11 +595,11 @@ impl qobject::StorageModel {
                             let thread=model.qt_thread();
                             runtime.spawn(async move{
                                 end.await;
-                                let _=thread.queue(move |mut model|{ crate::require_gui_thread();
+                                crate::delivery(thread.queue(move |mut model|{ crate::require_gui_thread();
                                     if model.rust().bridge_path.to_string()==path {
                                         model.as_mut().set_bridge_path(QString::default());
                                     }
-                                });
+                                }));
                             });
                         }
                     }
@@ -611,12 +611,12 @@ impl qobject::StorageModel {
                         tokio::select! {
                             _=current.cancelled()=>{},
                             changed=expiry=>if changed{
-                                let _=thread.queue(move |mut model|{ crate::require_gui_thread();
+                                crate::delivery(thread.queue(move |mut model|{ crate::require_gui_thread();
                                     if !current.is_cancelled() && !model.rust().busy {
                                         model.as_mut().leave();
                                         model.set_failure(QString::from("cameraChanged"));
                                     }
-                                });
+                                }));
                             }
                         }
                     });
@@ -645,7 +645,7 @@ impl qobject::StorageModel {
                     },
                 }
                 model.set_busy(false);
-            });
+            }));
         });
     }
     fn request(mut self: Pin<&mut Self>, action: QString, input: QString) {
@@ -719,7 +719,7 @@ impl qobject::StorageModel {
                     }
                 }
             };
-            let _ = qt.queue(move |mut model| { crate::require_gui_thread();
+            crate::delivery(qt.queue(move |mut model| { crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }
@@ -794,7 +794,7 @@ impl qobject::StorageModel {
                         model.set_busy(false);
                     },
                 }
-            });
+            }));
         });
     }
 }

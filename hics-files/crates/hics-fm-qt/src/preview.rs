@@ -308,7 +308,7 @@ impl qobject::PreviewModel {
                     }
                 }
             }
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !accept_reply(generation, model.rust().generation, &cancellation) {
                     return;
@@ -354,7 +354,7 @@ impl qobject::PreviewModel {
                         model.as_mut().set_error_code(QString::from(code));
                     },
                 }
-            });
+            }));
         });
     }
 }

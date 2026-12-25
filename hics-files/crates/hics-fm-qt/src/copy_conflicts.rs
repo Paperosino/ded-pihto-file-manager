@@ -30,19 +30,19 @@ impl qobject::CopyJob {
             ctx.deadline = Some(Instant::now() + std::time::Duration::from_secs(10));
             let rows = conflicts(&sources, &target, &ctx).await;
             let rows_token = token.clone();
-            let _ = qt_rows.queue(move |mut model| {
+            crate::delivery(qt_rows.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !rows_token.is_cancelled() {
                     model.as_mut().set_conflict_rows(QString::from(
                         &rows.map_or_else(|| "null".into(), |v| json!(v).to_string()),
                     ));
                 }
-            });
+            }));
             if !check_links {
                 return;
             }
             let eligible = hardlink_destination(&sources, &target, &ctx).await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() && !*model.busy() {
                     let scanned = QString::from(&target);
@@ -52,7 +52,7 @@ impl qobject::CopyJob {
                     }
                     model.as_mut().set_hardlink_scanned(scanned);
                 }
-            });
+            }));
         });
     }
 }
@@ -110,12 +110,12 @@ impl qobject::CopyJob {
             context.cancellation = token.clone();
             context.deadline = Some(Instant::now() + std::time::Duration::from_secs(5));
             let result = comparison(&sources, &target, index, &context).await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
                     model.as_mut().set_conflict_detail(QString::from(&json!(result).to_string()));
                 }
-            });
+            }));
         });
     }
 }

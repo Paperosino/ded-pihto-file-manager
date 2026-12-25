@@ -196,7 +196,7 @@ impl qobject::CopyJob {
                 engine.undo_copy_batch(op, OpContext::new(DirGeneration(0))).await
             }
             .await;
-            let _ = qt.queue(move |mut job| {
+            crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 job.as_mut().set_busy(false);
                 job.as_mut().rust_mut().undo_op = None;
@@ -215,7 +215,7 @@ impl qobject::CopyJob {
                     job.as_mut().set_report_error(true);
                     job.as_mut().set_report_status(crate::model::message("copy_undo_stopped", &[]));
                 }
-            });
+            }));
         });
     }
     pub fn reset(mut self: Pin<&mut Self>) {
@@ -265,7 +265,7 @@ impl qobject::CopyJob {
             .await
             .map_err(|e| e.to_string())
             .and_then(|result| result);
-            let _ = qt.queue(move |mut job| {
+            crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 job.as_mut().set_restoring_report(false);
                 if job.rust().serial != serial || *job.has_report() {
@@ -292,7 +292,7 @@ impl qobject::CopyJob {
                         ));
                     },
                 }
-            });
+            }));
         });
     }
     pub fn save_report(mut self: Pin<&mut Self>) {
@@ -327,7 +327,7 @@ impl qobject::CopyJob {
             .await
             .map_err(|error| error.to_string())
             .and_then(|result| result);
-            let _ = qt.queue(move |mut job| {
+            crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 job.as_mut().set_saving_report(false);
                 if job.rust().report_serial != serial {
@@ -354,7 +354,7 @@ impl qobject::CopyJob {
                         ));
                     },
                 }
-            });
+            }));
         });
     }
     pub fn load_report_page(self: Pin<&mut Self>, page: i32, problems: bool) {
@@ -409,7 +409,7 @@ impl qobject::CopyJob {
             .unwrap_or_else(|error| {
                 Err(crate::model::message("report_read", &[&error.to_string()]).to_string())
             });
-            let _ = qt.queue(move |mut job| {
+            crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 job.as_mut().set_report_loading(false);
                 if !cancellation.is_cancelled()
@@ -422,7 +422,7 @@ impl qobject::CopyJob {
                     }
                 }
                 job.start_report_page();
-            });
+            }));
         });
     }
     pub fn cancel_report_page(mut self: Pin<&mut Self>) {
@@ -779,7 +779,7 @@ impl qobject::CopyJob {
             let pages = archive
                 .as_ref()
                 .map(|archive| Arc::new(crate::report_pages::ReportPages::new(archive.clone())));
-            let _ = qt.queue(move |mut job| {
+            crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 if job.rust().serial != serial {
                     return;
@@ -811,7 +811,7 @@ impl qobject::CopyJob {
                         job.entries_published(&QString::from(&target), &QString::from(&entries));
                     }
                 }
-            });
+            }));
         });
     }
 }

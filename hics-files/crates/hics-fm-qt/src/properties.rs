@@ -244,7 +244,7 @@ impl qobject::PropertiesModel {
                 |_| ("error".to_owned(), 0),
                 |t| (t.allocated().to_string(), t.skipped),
             );
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -252,7 +252,7 @@ impl qobject::PropertiesModel {
                 model.as_mut().set_skipped(skipped);
                 model.as_mut().set_usage(QString::from(&value));
                 model.set_measuring(false);
-            });
+            }));
         });
     }
 
@@ -297,7 +297,7 @@ impl qobject::PropertiesModel {
                 Ok(Err(error)) => Err(error),
                 Err(error) => Err(VfsError::worker_failure("qt.properties.join", error)),
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -313,7 +313,7 @@ impl qobject::PropertiesModel {
                         model.as_mut().set_type_detection_error(describe_read_error(&error))
                     },
                 }
-            });
+            }));
         });
     }
 
@@ -341,7 +341,7 @@ impl qobject::PropertiesModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = hics_fm_backend_local::checksum_crc32c(uri, id, cx).await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -351,7 +351,7 @@ impl qobject::PropertiesModel {
                     Err(_) => message("properties_unavailable", &[]),
                 });
                 model.set_checking(false);
-            });
+            }));
         });
     }
 
@@ -518,7 +518,7 @@ impl qobject::PropertiesModel {
                 () = cancellation.cancelled() => return,
                 values = resolve_acl(acl_access_entries, acl_default_entries) => values,
             };
-            let _ = qt.queue(move |mut model| { crate::require_gui_thread();
+            crate::delivery(qt.queue(move |mut model| { crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
@@ -650,7 +650,7 @@ impl qobject::PropertiesModel {
                     Err(error) => model.as_mut().set_error(describe_read_error(&error)),
                 }
                 model.set_busy(false);
-            });
+            }));
         });
     }
 }
@@ -781,7 +781,7 @@ impl qobject::PropertiesModel {
                     .map(|_| ())
             }
             .await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -816,7 +816,7 @@ impl qobject::PropertiesModel {
                     ) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
                     Err(_) => model.as_mut().set_acl_error(message(codes::ACL_REFUSED, &[])),
                 }
-            });
+            }));
         });
     }
 
@@ -881,7 +881,7 @@ impl qobject::PropertiesModel {
                 },
                 Err(error) => Err(error),
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -926,7 +926,7 @@ impl qobject::PropertiesModel {
                     },
                     Err(_) => model.as_mut().refuse_change(),
                 }
-            });
+            }));
         });
     }
 

@@ -207,7 +207,7 @@ impl qobject::FolderModel {
                                         &[&error.to_string()],
                                     )
                                     .to_string();
-                                    let _ = qt_thread.queue(move |mut model| {
+                                    crate::delivery(qt_thread.queue(move |mut model| {
                                         crate::require_gui_thread();
                                         if model.rust().generation == generation {
                                             model
@@ -216,7 +216,7 @@ impl qobject::FolderModel {
                                             model.as_mut().set_error(QString::from(&message));
                                             model.as_mut().set_busy(false);
                                         }
-                                    });
+                                    }));
                                     return;
                                 },
                             }
@@ -358,7 +358,7 @@ impl qobject::FolderModel {
                             tokio::time::Instant::now() + std::time::Duration::from_millis(16),
                         );
                     }
-                    let _ = qt_thread.queue(move |mut model| {
+                    crate::delivery(qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {
                             if provisional {
@@ -405,7 +405,7 @@ impl qobject::FolderModel {
                                 model.flush_refresh();
                             }
                         }
-                    });
+                    }));
                 },
                 Err(error) => {
                     let failure = listing_failure_kind(&error);
@@ -423,14 +423,14 @@ impl qobject::FolderModel {
                         crate::model::message("action_location", &[&error.to_string()])
                     }
                     .to_string();
-                    let _ = qt_thread.queue(move |mut model| {
+                    crate::delivery(qt_thread.queue(move |mut model| {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {
                             model.as_mut().set_listing_failure(QString::from(failure));
                             model.as_mut().set_error(QString::from(&message));
                             model.as_mut().set_busy(false);
                         }
-                    });
+                    }));
                 },
             }
         });
@@ -484,7 +484,7 @@ impl qobject::FolderModel {
                 Some((entries, updates))
             })
             .await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().generation != generation {
                     return;
@@ -499,7 +499,7 @@ impl qobject::FolderModel {
                     model.as_mut().set_error(internal_state("archive_encoding"));
                 }
                 model.as_mut().set_busy(false);
-            });
+            }));
         });
     }
 }

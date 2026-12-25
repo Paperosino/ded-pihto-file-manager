@@ -82,7 +82,7 @@ impl qobject::DetailColumns {
             .await
             .ok()
             .flatten();
-            let _ = qt.queue(move |mut cell| {
+            crate::delivery(qt.queue(move |mut cell| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -92,7 +92,7 @@ impl qobject::DetailColumns {
                 cell.as_mut().set_property_value(QString::from(&value));
                 cell.as_mut().set_owner(QString::from(&name));
                 cell.as_mut().set_link_target(QString::from(&target));
-            });
+            }));
         });
     }
 }

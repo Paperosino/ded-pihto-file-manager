@@ -334,7 +334,7 @@ impl qobject::TrashModel {
             .ok()
             .and_then(Result::ok)
             .unwrap_or_default();
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
+            crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::TrashModel>| {
                 crate::require_gui_thread();
                 let restored = outcome.as_ref().ok().and_then(Option::as_ref).map(QString::from);
                 match (outcome, snapshot) {
@@ -366,7 +366,7 @@ impl qobject::TrashModel {
                 if let Some(folder) = restored {
                     model.as_mut().restored(&folder);
                 }
-            });
+            }));
         });
     }
 

@@ -298,17 +298,17 @@ impl qobject::PlacesModel {
         let qt = self.qt_thread();
         runtime.spawn(async move {
             let result = watch(token, || {
-                let _ = qt.queue(|mut model| {
+                crate::delivery(qt.queue(|mut model| {
                     crate::require_gui_thread();
                     model.as_mut().refresh()
-                });
+                }));
             })
             .await;
             if result.is_err() {
-                let _ = qt.queue(|mut model| {
+                crate::delivery(qt.queue(|mut model| {
                     crate::require_gui_thread();
                     model.as_mut().set_watch_error(QString::from("watch"))
-                });
+                }));
             }
         });
         self.as_mut().refresh();
@@ -352,14 +352,14 @@ impl qobject::PlacesModel {
             if token.is_cancelled() {
                 return;
             }
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
                 }
                 model.as_mut().rust_mut().tag_snapshot = QString::from(&report);
                 model.as_mut().tag_snapshot_changed();
-            });
+            }));
         });
     }
     fn toggle_section(self: Pin<&mut Self>, bit: i32) {
@@ -406,7 +406,7 @@ impl qobject::PlacesModel {
             .await
             .map_err(io::Error::other)
             .and_then(|result| result);
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 match result {
                     Ok((entries, notice, mask)) => {
@@ -457,7 +457,7 @@ impl qobject::PlacesModel {
                     model.as_mut().rust_mut().dirty = false;
                     model.as_mut().refresh();
                 }
-            });
+            }));
         });
     }
 }

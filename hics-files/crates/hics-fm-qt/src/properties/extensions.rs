@@ -102,7 +102,7 @@ impl qobject::PropertiesModel {
             let (session, result) =
                 tokio::select! { _=token.cancelled()=>return, answer=work=>answer };
             let rows = session.as_ref().map(Session::rows).unwrap_or_default();
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -111,7 +111,7 @@ impl qobject::PropertiesModel {
                 model.as_mut().set_extensions(QString::from(&rows));
                 model.as_mut().set_extension_result(QString::from(&result));
                 model.set_extension_busy(false);
-            });
+            }));
         });
     }
 }

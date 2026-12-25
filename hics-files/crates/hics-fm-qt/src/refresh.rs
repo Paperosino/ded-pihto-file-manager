@@ -316,7 +316,7 @@ impl qobject::FolderModel {
                 .map_err(|error| VfsError::worker_failure("qt.refresh.join", error))?
             }
             .await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled()
                     || model.rust().generation != generation
@@ -450,7 +450,7 @@ impl qobject::FolderModel {
                 model.as_mut().set_refreshing(false);
                 // Destination pickers need the same coalesced drain without a FileView host.
                 model.flush_refresh();
-            });
+            }));
         });
     }
 }

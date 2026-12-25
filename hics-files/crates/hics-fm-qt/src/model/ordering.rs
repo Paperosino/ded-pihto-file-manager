@@ -315,7 +315,7 @@ impl qobject::FolderModel {
             let entries = match enriched {
                 Ok(entries) => entries,
                 Err(error) => {
-                    let _ = qt.queue(move |mut model| {
+                    crate::delivery(qt.queue(move |mut model| {
                         crate::require_gui_thread();
                         if !cancellation.is_cancelled() && model.rust().generation == generation {
                             model.as_mut().set_error(crate::model::message(
@@ -324,7 +324,7 @@ impl qobject::FolderModel {
                             ));
                             model.as_mut().set_sorting(false);
                         }
-                    });
+                    }));
                     return;
                 },
             };
@@ -361,7 +361,7 @@ impl qobject::FolderModel {
             if cancellation.is_cancelled() {
                 return;
             }
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -418,7 +418,7 @@ impl qobject::FolderModel {
                 if let Some((uri, projection)) = pending {
                     model.resume_listing(uri, projection);
                 }
-            });
+            }));
         });
     }
     pub(super) fn entry_at_row(&self, row: i32) -> Option<&DirEntry> {
@@ -561,7 +561,7 @@ impl qobject::FolderModel {
             if cancel.is_cancelled() {
                 return;
             }
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancel.is_cancelled() {
                     return;
@@ -585,7 +585,7 @@ impl qobject::FolderModel {
                     Ok(None) => {},
                     Err(_) => model.set_error(internal_state("filter_worker")),
                 }
-            });
+            }));
         });
     }
     fn finish_projection(mut self: Pin<&mut Self>, result: ProjectionResult) {

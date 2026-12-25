@@ -22,6 +22,14 @@ def result(passed=2, failed=0, ignored=0):
 
 
 class AuditTests(unittest.TestCase):
+    def test_discarded_gui_dispatch(self):
+        for source in ("let _ = qt.queue(move |job| {});", "let _queued = thread.queue(f);",
+                       " let _=updates.queue(f);", " let _ = qt\n .queue(f);"):
+            self.assertEqual(audit.discarded_deliveries(source), [1])
+        for source in ("crate::delivery(qt.queue(f));", "if qt.queue(f).is_err() { return; }",
+                       "// let _ = qt.queue(f);", "let _guard = work.acquire().await?;"):
+            self.assertEqual(audit.discarded_deliveries(source), [])
+
     def test_slow_target_diagnostics_require_matching_counts(self):
         log = " Running tests/a.rs (/private path/a-123)\n  Doc-tests core\n"
         stream = io.StringIO()

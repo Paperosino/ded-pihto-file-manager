@@ -210,7 +210,7 @@ impl qobject::FolderModel {
             .await
             .unwrap_or_else(|_| Ok(original.clone()))
             .unwrap_or_else(|_| original.clone());
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().generation != generation {
                     return;
@@ -220,7 +220,7 @@ impl qobject::FolderModel {
                     model.as_mut().rust_mut().restored_from = QString::from(original.as_str());
                     model.as_mut().restored_from_changed();
                 }
-            });
+            }));
         });
     }
 
@@ -448,12 +448,12 @@ impl qobject::FolderModel {
             })
             .await;
             let mime = result.ok().and_then(Result::ok).unwrap_or_default();
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().drop_mime_serial == serial {
                     model.as_mut().set_drop_mime(QString::from(&mime));
                 }
-            });
+            }));
         });
     }
     pub fn command_key(&self, value: &QString) -> QString {
@@ -671,10 +671,10 @@ impl qobject::FolderModel {
                 crate::index_search::drained(timeout),
                 crate::preview::drained(timeout)
             );
-            let _ = qt.queue(move |model| {
+            crate::delivery(qt.queue(move |model| {
                 crate::require_gui_thread();
                 model.journal_checkpointed(success, cycle, index && previews);
-            });
+            }));
         });
     }
 
@@ -707,7 +707,7 @@ impl qobject::FolderModel {
                 Ok(space) => (space.available_bytes.to_string(), space.read_only),
                 Err(_) => (String::new(), false),
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().generation == generation {
                     model.as_mut().set_volume_read_only(read_only);
@@ -716,7 +716,7 @@ impl qobject::FolderModel {
                         model.as_mut().set_volume_free_bytes(value);
                     }
                 }
-            });
+            }));
         });
     }
 }

@@ -113,7 +113,7 @@ impl qobject::PropertiesModel {
                 ) => Status::Review,
                 _ => Status::Unavailable,
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancel.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -123,7 +123,7 @@ impl qobject::PropertiesModel {
                 if saved && model.rust().generation == generation {
                     model.as_mut().inspect(&address, &display);
                 }
-            });
+            }));
         });
     }
 }

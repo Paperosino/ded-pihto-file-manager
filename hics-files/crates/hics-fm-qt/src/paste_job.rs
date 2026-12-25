@@ -255,7 +255,7 @@ impl qobject::PasteJob {
                 inspect_destination(&text, &context).await.unwrap_or_default();
             let (sources, same) =
                 inspect_members(&raw, &pinned, &capture, &context).await.unwrap_or_default();
-            let _ = qt.queue(move |job| {
+            crate::delivery(qt.queue(move |job| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
                     job.drop_checked(
@@ -266,7 +266,7 @@ impl qobject::PasteJob {
                         same,
                     );
                 }
-            });
+            }));
         });
     }
     pub fn cancel_drops(mut self: Pin<&mut Self>) {
@@ -293,12 +293,12 @@ impl qobject::PasteJob {
                 copy_sources::encode(&entries)
             }
             .await;
-            let _ = qt.queue(move |job| {
+            crate::delivery(qt.queue(move |job| {
                 crate::require_gui_thread();
                 if !token.is_cancelled() {
                     job.drop_frozen(request, &QString::from(&frozen.unwrap_or_default()));
                 }
-            });
+            }));
         });
     }
     // accept() re-observes the pinned directory before any mutation.
@@ -368,7 +368,7 @@ impl qobject::PasteJob {
             }
             .await;
             let cancelled = context.check().is_err();
-            let _ = qt.queue(move |mut job| {
+            crate::delivery(qt.queue(move |mut job| {
                 crate::require_gui_thread();
                 if job.rust().serial != serial {
                     return;
@@ -385,7 +385,7 @@ impl qobject::PasteJob {
                     },
                     Err(error) => job.as_mut().set_snapshot(QString::from(&failure(error))),
                 }
-            });
+            }));
         });
     }
     pub fn take_portal_target(mut self: Pin<&mut Self>) -> QString {
@@ -460,12 +460,12 @@ impl qobject::PasteJob {
                     // Hold the original source observations and destination guard
                     // across the prompt. No second clipboard read or path recapture.
                     let (reply, decision) = tokio::sync::oneshot::channel();
-                    let _ = prompt_qt.queue(move |mut job| {
+                    crate::delivery(prompt_qt.queue(move |mut job| {
                         crate::require_gui_thread();
                         if job.rust().serial != serial || job.rust().cancellation.is_cancelled() { return; }
                         job.as_mut().rust_mut().decision = Some(reply);
                         job.move_conflicts(&QString::from(&encoded), &QString::from(&dest));
-                    });
+                    }));
                     let proceed = tokio::select! {
                         answer = decision => answer.unwrap_or(false),
                         () = context.cancellation.cancelled() => false,
@@ -482,11 +482,11 @@ impl qobject::PasteJob {
                 let mut last_update = std::time::Instant::now();
                 let progress = |processed: usize, copied: usize, failed: usize, warnings: usize| {
                     let snapshot = json!({"phase":2,"total":total,"processed":processed,"copied":copied,"failed":failed,"warnings":warnings,"error":"","rows":[]}).to_string();
-                    let _ = progress_qt.queue(move |mut job| { crate::require_gui_thread();
+                    crate::delivery(progress_qt.queue(move |mut job| { crate::require_gui_thread();
                         if job.rust().serial == serial && *job.busy() {
                             job.as_mut().set_snapshot(QString::from(&snapshot));
                         }
-                    });
+                    }));
                 };
                 progress(0, 0, 0, 0);
                 if total>1 && collisions.as_ref().is_some_and(Vec::is_empty) {
@@ -590,7 +590,7 @@ impl qobject::PasteJob {
                 Ok((None, json!({"phase":phase,"skipped":skipped,"total":total,"processed":rows.len(),"copied":copied,"failed":failed,"warnings":warnings,"error":"","truncated":rows.len()>200,"rows":rows.into_iter().take(200).collect::<Vec<_>>()}).to_string(), changed, completed))
             }.await;
             let published=if published.is_empty(){None}else{copy_sources::encode(&published).ok()};
-            let _ = qt.queue(move |mut job| { crate::require_gui_thread();
+            crate::delivery(qt.queue(move |mut job| { crate::require_gui_thread();
                 if job.rust().serial != serial { return; }
                 job.as_mut().set_busy(false);
                 job.as_mut().rust_mut().target = None;
@@ -623,7 +623,7 @@ impl qobject::PasteJob {
                     },
                     Err(error) => job.as_mut().set_snapshot(QString::from(&admission_failure(error,requested))),
                 }
-            });
+            }));
         });
     }
 }

@@ -173,7 +173,7 @@ impl qobject::FolderModel {
                     },
                 }
                 let report = (done, failures.join("\n"));
-                let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+                crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                     crate::require_gui_thread();
                     if model.rust().trash_serial != serial {
                         return;
@@ -182,7 +182,7 @@ impl qobject::FolderModel {
                     if !report.1.is_empty() {
                         model.as_mut().set_trash_error(QString::from(&report.1));
                     }
-                });
+                }));
             }
             let backend = LocalBackend;
             let mut successor = None;
@@ -212,7 +212,7 @@ impl qobject::FolderModel {
                 }
             }
             let summary = failures.join("\n");
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+            crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                 crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
@@ -239,7 +239,7 @@ impl qobject::FolderModel {
                     // A rejected or cancelled delete can still have pending watch hints.
                     model.as_mut().flush_refresh();
                 }
-            });
+            }));
         });
     }
 
@@ -411,7 +411,7 @@ impl qobject::FolderModel {
                 }
             }
             let summary = failures.join("\n");
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
+            crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| {
                 crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
@@ -437,7 +437,7 @@ impl qobject::FolderModel {
                     // A rejected or cancelled delete can still have pending watch hints.
                     model.as_mut().flush_refresh();
                 }
-            });
+            }));
         });
     }
 
@@ -611,7 +611,7 @@ impl qobject::FolderModel {
                 }
             }
             let summary = failures.join("\n");
-            let _ = qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
+            crate::delivery(qt.queue(move |mut model: Pin<&mut qobject::FolderModel>| { crate::require_gui_thread();
                 if model.rust().trash_serial != serial {
                     return;
                 }
@@ -636,7 +636,7 @@ impl qobject::FolderModel {
                         model.as_mut().refresh();
                     }
                 }
-            });
+            }));
         });
     }
 

@@ -202,7 +202,7 @@ impl qobject::BatchRenameModel {
         self.as_mut().publish();
         runtime.spawn(async move {
             let result = prepare(sources, cancellation).await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision {
                     return;
@@ -225,7 +225,7 @@ impl qobject::BatchRenameModel {
                         model.preview(QString::from(&spec));
                     }
                 }
-            });
+            }));
         });
     }
     fn preview(mut self: Pin<&mut Self>, spec: QString) {
@@ -273,7 +273,7 @@ impl qobject::BatchRenameModel {
                 .await
                 .map_err(|error| error.to_string())
                 .and_then(|value| value);
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision {
                     return;
@@ -293,7 +293,7 @@ impl qobject::BatchRenameModel {
                     }
                 }
                 model.publish();
-            });
+            }));
         });
     }
     fn apply(mut self: Pin<&mut Self>) {
@@ -327,7 +327,7 @@ impl qobject::BatchRenameModel {
                 };
                 value
             };
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().revision != revision
                     || model.rust().busy
@@ -355,7 +355,7 @@ impl qobject::BatchRenameModel {
                 model.as_mut().move_undo_changed();
                 model.as_mut().can_undo_changed();
                 model.as_mut().can_redo_changed();
-            });
+            }));
         });
     }
     fn undo_receipt(&self) -> QString {
@@ -432,13 +432,13 @@ impl qobject::BatchRenameModel {
                                 };
                                 if last==percent {continue;}
                                 last=percent;
-                                let _=qt.queue(move |mut model|{
+                                crate::delivery(qt.queue(move |mut model|{
                                     crate::require_gui_thread();
                                     if model.rust().applying && model.rust().undo_id==Some(id) {
                                         model.as_mut().rust_mut().undo_percent=percent;
                                         model.undo_percent_changed();
                                     }
-                                });
+                                }));
                             }
                         }
                     }
@@ -448,7 +448,7 @@ impl qobject::BatchRenameModel {
                 Ok((receipt.op,receipt.entries.into_iter().flat_map(|e|[e.source,e.target]).collect::<Vec<_>>()))
             }
             .await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 {
                     let mut rust = model.as_mut().rust_mut();
@@ -507,7 +507,7 @@ impl qobject::BatchRenameModel {
                     },
                 }
                 model.publish();
-            });
+            }));
         });
     }
 }

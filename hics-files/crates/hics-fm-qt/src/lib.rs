@@ -147,3 +147,17 @@ pub async fn drain_operations(timeout: std::time::Duration) -> bool {
     );
     operations && index && previews && services
 }
+
+/// Fire-and-forget delivery only. Acknowledged streams handle failure locally.
+/// A destroyed receiver is a normal cancellation. Never retry a consumed callback.
+#[track_caller]
+fn delivery(result: Result<(), cxx_qt::ThreadingQueueError>) {
+    if let Err(error) = result {
+        if matches!(error, cxx_qt::ThreadingQueueError::ObjectDestroyed) {
+            return;
+        }
+        let caller = std::panic::Location::caller();
+        tracing::warn!(target: "hics_files", component = "qt_dispatch", reason = ?error,
+            line = caller.line(), "Qt callback delivery failed");
+    }
+}

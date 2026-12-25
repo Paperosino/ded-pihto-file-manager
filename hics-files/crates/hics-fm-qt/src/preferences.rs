@@ -357,7 +357,7 @@ impl qobject::PreferencesModel {
             .await
             .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
             .unwrap_or_else(|error| Err(Failure::new("worker", error)));
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 match result {
                     Ok(presets) => {
@@ -375,7 +375,7 @@ impl qobject::PreferencesModel {
                 model.as_mut().error_changed();
                 model.as_mut().details_changed();
                 model.as_mut().busy_changed();
-            });
+            }));
         });
     }
     fn initialize(mut self: Pin<&mut Self>) {
@@ -498,10 +498,10 @@ impl qobject::PreferencesModel {
             .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
             .unwrap_or_else(|error| Err(Failure::new("worker", error)));
             // The Qt queue's weak owner prevents callbacks into a destroyed engine.
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().finish(result, requested.is_none())
-            });
+            }));
         });
     }
 

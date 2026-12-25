@@ -181,7 +181,7 @@ impl qobject::PreferencesModel {
             .await
             .unwrap_or_else(|_| Ok(Err(invalid())))
             .unwrap_or_else(|_| Err(invalid()));
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 let ok = result.is_ok();
                 let text = QString::from(&result.unwrap_or_else(|e| e.details));
@@ -192,7 +192,7 @@ impl qobject::PreferencesModel {
                 model.as_mut().rust_mut().busy = false;
                 model.as_mut().busy_changed();
                 model.keyboard_finished(operation, ok, text);
-            });
+            }));
         });
     }
 }

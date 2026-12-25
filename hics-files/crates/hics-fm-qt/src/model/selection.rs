@@ -64,7 +64,7 @@ impl qobject::FolderModel {
             context.cancellation = cancellation;
             let listed = crate::model::list_tree_children(&uri, context, true).await;
             // The Qt thread delivers the result; the model is not touched from here.
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if model.rust().generation != generation
                     || model.rust().tree_epoch.load(std::sync::atomic::Ordering::Relaxed)
@@ -124,7 +124,7 @@ impl qobject::FolderModel {
                         model.as_mut().tree_set_children(&requested, &QString::from("[]"), true)
                     },
                 }
-            });
+            }));
         });
     }
 
@@ -389,7 +389,7 @@ impl qobject::FolderModel {
             if cancel.is_cancelled() {
                 return;
             }
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 #[cfg(debug_assertions)]
                 model.as_mut().pattern_checkpoint(generation);
@@ -436,7 +436,7 @@ impl qobject::FolderModel {
                 if !cancel.is_cancelled() {
                     model.pattern_finished(0);
                 }
-            });
+            }));
         });
     }
 

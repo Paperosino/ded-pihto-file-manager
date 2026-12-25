@@ -877,12 +877,20 @@ def measure_suite() -> tuple[int, float] | None:
     return passed, elapsed
 
 
+def discarded_deliveries(source: str) -> list[int]:
+    """Catch the historical silent Qt result discard, including inside select!."""
+    pattern = r"(?m)^[ \t]*let\s+_\w*\s*=\s*[a-zA-Z_]\w*\s*\.\s*queue\s*\("
+    return [source.count("\n", 0, m.start()) + 1 for m in re.finditer(pattern, source)]
+
+
 def check_ui_dispatch() -> list[str]:
     """Every queued Rust callback must check affinity before touching QML."""
     failures = []
     checked = 0
     for path in (CRATES / "hics-fm-qt/src").rglob("*.rs"):
         source = path.read_text()
+        for line in discarded_deliveries(source):
+            failures.append(f"{path}:{line}: REQ-ENG-032 discarded Qt delivery result")
         for call in re.finditer(r"\.queue\s*\(", source):
             if not re.match(r"\s*(?:move\s*)?\|[^|]*\|\s*\{\s*crate::require_gui_thread\(\);",
                             source[call.end():call.end() + 256]):

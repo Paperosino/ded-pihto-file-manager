@@ -32,13 +32,13 @@ impl qobject::FolderModel {
                 _ = token.cancelled() => return,
                 _ = tokio::time::sleep_until(at.into()) => {}
             }
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if current(token.is_cancelled(), model.rust().watch_serial, serial) {
                     model.as_mut().rust_mut().watch_gate.scheduled = false;
                     model.flush_refresh();
                 }
-            });
+            }));
         });
         false
     }
@@ -107,12 +107,12 @@ impl qobject::FolderModel {
                 Err(error) => {
                     let message = crate::model::message("watch_unavailable", &[&error.to_string()])
                         .to_string();
-                    let _ = qt.queue(move |mut model| {
+                    crate::delivery(qt.queue(move |mut model| {
                         crate::require_gui_thread();
                         if current(token.is_cancelled(), model.rust().watch_serial, serial) {
                             model.as_mut().set_watch_error(QString::from(&message));
                         }
-                    });
+                    }));
                     return;
                 },
             };

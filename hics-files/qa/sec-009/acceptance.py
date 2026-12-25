@@ -434,7 +434,7 @@ def app_survival_problems(preview: str, runtime: str,
         (
             'thumbnail_jobs::request(parsed, &cancellation, deadline, mode)',
             'full_preview(parsed, &cancellation, deadline)',
-            'let _ = qt.queue(move |mut model| {',
+            'crate::delivery(qt.queue(move |mut model| {',
             'model.as_mut().set_busy(false);',
             'match result {',
         ),

@@ -28,10 +28,10 @@ impl qobject::FolderModel {
                 .open("/dev/fuse")
                 .and_then(|f| f.metadata())
                 .is_ok_and(|m| m.file_type().is_char_device());
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().set_fuse_unavailable(!available);
-            });
+            }));
         });
     }
     pub fn start_extraction(
@@ -141,10 +141,10 @@ impl qobject::FolderModel {
                         if last.is_none_or(|t:Instant|t.elapsed()>=Duration::from_millis(100)){
                             last=Some(Instant::now());
                             let update=json!({"phase":"running","total":total,"processed":r.processed,"failed":r.failed,"damaged":damaged}).to_string();
-                            let _=updates.queue(move |mut model| {
+                            crate::delivery(updates.queue(move |mut model| {
                                 crate::require_gui_thread();
                                 model.as_mut().extraction_update(&QString::from(&update));
-                            });
+                            }));
                         }
                         Ok(())
                     })?;
@@ -188,11 +188,11 @@ impl qobject::FolderModel {
             };
             let published = destination_uri.filter(|_| phase == "complete");
             let update=json!({"phase":phase,"folder":published,"temporary":published.as_ref().filter(|_|temporary),"total":r.total,"processed":r.processed,"failed":r.failed,"damaged":r.damaged,"details":r.details,"op":if matches!(phase,"complete"|"uncertain"){None}else{r.stage.as_ref()}}).to_string();
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job = None;
                 model.as_mut().extraction_update(&QString::from(&update));
-            });
+            }));
         };
         runtime.spawn(job);
         true
@@ -212,12 +212,12 @@ impl qobject::FolderModel {
                 Ok(engine) => engine.undo_extraction(id, ctx).await.is_ok(),
                 Err(_) => false,
             };
-            let _=qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 model.as_mut().rust_mut().archive_job=None;
                 let result=json!({"phase":if ok{"undone"}else{"undoFailed"},"op":if ok{None}else{Some(id.to_string())}});
                 model.as_mut().extraction_update(&QString::from(&result.to_string()));
-            });
+            }));
         };
         runtime.spawn(job);
         true

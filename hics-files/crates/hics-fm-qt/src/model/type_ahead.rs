@@ -77,7 +77,7 @@ impl qobject::FolderModel {
                 )
             })
             .await;
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if !cancellation.is_cancelled()
                     && model.rust().generation == generation
@@ -115,7 +115,7 @@ impl qobject::FolderModel {
                 } else {
                     model.as_mut().set_type_ahead_searching(false);
                 }
-            });
+            }));
         });
     }
 }

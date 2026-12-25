@@ -244,7 +244,7 @@ impl qobject::FileActivation {
         let qt = self.qt_thread();
         runtime.spawn_blocking(move || {
             let result = choices.launch(file, index, remember, action, &token);
-            let _queued = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -260,7 +260,7 @@ impl qobject::FileActivation {
                         &[&e.to_string()],
                     )),
                 }
-            });
+            }));
         });
     }
     pub fn confirm_choice(mut self: Pin<&mut Self>) {
@@ -312,7 +312,7 @@ impl qobject::FileActivation {
         let qt = self.qt_thread();
         runtime.spawn_blocking(move || {
             let result = desktop::launch_executable(&file, &path);
-            let _queued = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if token.is_cancelled() {
                     return;
@@ -324,7 +324,7 @@ impl qobject::FileActivation {
                         &[&error.to_string()],
                     ));
                 }
-            });
+            }));
         });
     }
     pub fn open(self: Pin<&mut Self>, uri: &QString, name: &QString, ask: bool) {
@@ -419,7 +419,7 @@ impl qobject::FileActivation {
             let launch_path = uri
                 .try_local_bytes()
                 .map(|b| std::path::PathBuf::from(std::ffi::OsStr::from_bytes(b)));
-            let _ = qt.queue(move |mut model| {
+            crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
                 if cancellation.is_cancelled() || model.rust().generation != generation {
                     return;
@@ -526,7 +526,7 @@ impl qobject::FileActivation {
                         &[&error.to_string()],
                     )),
                 }
-            });
+            }));
         });
     }
 }
