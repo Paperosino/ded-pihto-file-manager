@@ -1776,7 +1776,7 @@
         "docs/implementation/audits/criteria/REQ-ARC-006.json",
         "docs/implementation/acceptance/REQ-ARC-006.json"
       ],
-      "remaining": "drain_operations не дренирует preview/thumbnail; попытка добавить preview drain сломала termination (copy.batch targets 0) — нужен разбор причины и тест."
+      "remaining": "preview/thumbnail не дренируются; попытка preview drain проходит одиночный termination, но после script:long-pause в acceptance journal copy.batch пуст (targets 0); нужен разбор порядка/состояния harness."
     },
     {
       "id": "REQ-ARC-020",
