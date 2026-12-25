@@ -17,7 +17,6 @@ DropArea {
     property int allowedActions: 0
     property bool portalDrag: false
     readonly property string transferMime: "application/vnd.portal.filetransfer"
-    keys: ["text/uri-list", transferMime, "application/vnd.portal.files"]
     readonly property var folder: ownerView?.activeDirectoryModel || null
     property string destination: ""
     property string identity: ""
@@ -42,13 +41,13 @@ DropArea {
                                                                                                 mode === "move"
                                                                                                 ? qsTr("Move here") :
                                                                                                   qsTr("Copy here")
+    readonly property var tree: viewport && ownerView ? ownerView.readyTreeItem : null
     function invalidateTarget() {
         if (!containsDrag || !destination)
             return;
         invalidated = true;
         rejectTarget(qsTr("The destination is unavailable."));
     }
-    readonly property var tree: viewport && ownerView ? ownerView.readyTreeItem : null
     function stopHold() {
         hold.stop();
         if (tree)
@@ -58,40 +57,6 @@ DropArea {
         stopHold();
         if (tree)
             tree.finishSpring();
-    }
-    Timer {
-        id: hold
-        interval: 16
-        repeat: true
-        property double started: 0
-        onTriggered: {
-            const list = target.tree;
-            const row = list?.rows[target.rowIndex];
-            if (!list || !target.containsDrag || !row || row.uri !== target.destination || row.expanded
-                    || row.sourceSnapshot !== target.identity || list.indexAt(target.pointer.x
-                                                                              + list.contentX,
-                                                                              target.pointer.y
-                                                                              + list.contentY)
-                    !== target.rowIndex) {
-                target.stopHold();
-                return;
-            }
-            const elapsed = Format.dragClockMs() - started;
-            list.waitProgress = Math.min(1, elapsed / hicsPreferences.dragOpenFolderMs);
-            if (list.waitProgress >= 1) {
-                target.stopHold();
-                list.springOpen(target.rowIndex);
-            }
-        }
-    }
-    Shortcut {
-        sequence: "Escape"
-        enabled: target.containsDrag && !!target.tree
-        onActivated: {
-            target.invalidated = true;
-            target.leaveTree();
-            target.clearTarget();
-        }
     }
     function clearTarget() {
         stopHold();
@@ -301,6 +266,41 @@ DropArea {
             ownerView.transferProblem(reason);
         clearTarget();
     }
+    keys: ["text/uri-list", transferMime, "application/vnd.portal.files"]
+    Timer {
+        id: hold
+        property double started: 0
+        onTriggered: {
+            const list = target.tree;
+            const row = list?.rows[target.rowIndex];
+            if (!list || !target.containsDrag || !row || row.uri !== target.destination || row.expanded
+                    || row.sourceSnapshot !== target.identity || list.indexAt(target.pointer.x
+                                                                              + list.contentX,
+                                                                              target.pointer.y
+                                                                              + list.contentY)
+                    !== target.rowIndex) {
+                target.stopHold();
+                return;
+            }
+            const elapsed = Format.dragClockMs() - started;
+            list.waitProgress = Math.min(1, elapsed / hicsPreferences.dragOpenFolderMs);
+            if (list.waitProgress >= 1) {
+                target.stopHold();
+                list.springOpen(target.rowIndex);
+            }
+        }
+        interval: 16
+        repeat: true
+    }
+    Shortcut {
+        onActivated: {
+            target.invalidated = true;
+            target.leaveTree();
+            target.clearTarget();
+        }
+        sequence: "Escape"
+        enabled: target.containsDrag && !!target.tree
+    }
     Rectangle {
         visible: target.containsDrag && !target.reason && !!target.destination
         x: target.bounds.x
@@ -316,6 +316,9 @@ DropArea {
     // the emblem beside its lower right edge, outside the native drag surface.
     Rectangle {
         id: emblem
+        readonly property point pos: visible && parent ? target.mapToItem(parent, target.pointer.x,
+                                                                          target.pointer.y) :
+                                                         Qt.point(0, 0)
         objectName: "dropEffectEmblem"
         parent: target.Overlay.overlay
         visible: badge.visible
@@ -323,9 +326,6 @@ DropArea {
         width: 16
         height: 16
         radius: width / 2
-        readonly property point pos: visible && parent ? target.mapToItem(parent, target.pointer.x,
-                                                                          target.pointer.y) :
-                                                         Qt.point(0, 0)
         x: pos.x + 96 + width <= (parent?.width || 0) ? pos.x + 96 : Math.max(0, pos.x - width)
         y: Math.min(Math.max(0, pos.y + 48 - height), (parent?.height || 0) - height)
         color: target.reason ? Theme.errorContainer : Theme.primaryContainer
@@ -341,10 +341,6 @@ DropArea {
     // A separate overlay in window coordinates never inherits drag pixmap scale.
     Rectangle {
         id: badge
-        objectName: "dropEffectBadge"
-        parent: target.Overlay.overlay
-        visible: target.containsDrag && target.enabled && (!!target.reason || !!target.destination)
-        z: 100
         readonly property point pos: visible && parent ? target.mapToItem(parent, target.width / 2,
                                                                           target.viewport
                                                                           ? target.height - height
@@ -352,6 +348,10 @@ DropArea {
                                                                             target.height
                                                                             + Theme.spaceXS) :
                                                          Qt.point(0, 0)
+        objectName: "dropEffectBadge"
+        parent: target.Overlay.overlay
+        visible: target.containsDrag && target.enabled && (!!target.reason || !!target.destination)
+        z: 100
         x: Math.max(0, Math.min(pos.x - width / 2, (parent?.width || 0) - width))
         y: Math.max(0, Math.min(pos.y, (parent?.height || 0) - height))
         radius: Theme.radiusLarge

@@ -6,9 +6,9 @@ import Hics.Files 1.0
 // Do not take part in layout or input, including while a delegate is reused.
 Rectangle {
     id: mark
-    objectName: "selectionMark"
     required property bool selected
     property bool horizontal: false
+    objectName: "selectionMark"
     visible: selected
     Accessible.ignored: true
     color: Theme.onPrimaryContainer

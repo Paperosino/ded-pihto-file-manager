@@ -10,16 +10,6 @@ Dialog {
     property Item returnFocusItem
     readonly property var catalog: launcher.applications.length ? JSON.parse(launcher.applications) :
                                                                   ({})
-    objectName: "applicationChooser"
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(Theme.scaled(500), parent ? parent.width - Theme.space3XL : 500)
-    height: Math.min(Theme.scaled(300) + Math.min(apps.contentHeight, Theme.scaled(240)), parent
-                     ? parent.height - Theme.space3XL : 540)
-    padding: Theme.spaceL
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    title: qsTr("Open with…")
     onOpened: {
         remember.checked = false;
         apps.currentIndex = 0;
@@ -34,6 +24,16 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
+    objectName: "applicationChooser"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.scaled(500), parent ? parent.width - Theme.space3XL : 500)
+    height: Math.min(Theme.scaled(300) + Math.min(apps.contentHeight, Theme.scaled(240)), parent
+                     ? parent.height - Theme.space3XL : 540)
+    padding: Theme.spaceL
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    title: qsTr("Open with…")
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -62,14 +62,6 @@ Dialog {
         }
         ListView {
             id: apps
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            spacing: Theme.spaceXS
-            activeFocusOnTab: true
-            keyNavigationEnabled: true
-            model: dialog.catalog.rows || []
-            ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: if (currentItem)
                                       currentItem.click()
             Keys.onEnterPressed: if (currentItem)
@@ -83,33 +75,25 @@ Dialog {
                     event.accepted = currentItem.showActions();
                 }
             }
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            spacing: Theme.spaceXS
+            activeFocusOnTab: true
+            keyNavigationEnabled: true
+            model: dialog.catalog.rows || []
+            ScrollBar.vertical: ScrollBar {}
             delegate: ToolbarButton {
                 id: handler
+                required property int index
+                required property var modelData
                 function showActions() {
                     if (!modelData.actions.length)
                         return false;
                     actions.popup(handler, 0, handler.height);
                     return true;
                 }
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    onTapped: handler.showActions()
-                }
-                HicsMenu {
-                    id: actions
-                    Repeater {
-                        model: handler.modelData.actions
-                        delegate: MenuOption {
-                            required property int index
-                            required property string modelData
-                            objectName: "desktopAction-" + index
-                            text: modelData
-                            onTriggered: dialog.launcher.chooseAction(handler.index, index)
-                        }
-                    }
-                }
-                required property int index
-                required property var modelData
+                onClicked: dialog.launcher.chooseApplication(index, remember.checked)
                 objectName: "handler-" + modelData.id
                 width: apps.width - Theme.spaceL
                 textAlignment: Text.AlignLeft
@@ -120,7 +104,23 @@ Dialog {
                 text: modelData.defaultApp ? qsTr("%1 (default)").arg(modelData.name) :
                                              modelData.name
                 toolTipText: modelData.id
-                onClicked: dialog.launcher.chooseApplication(index, remember.checked)
+                TapHandler {
+                    onTapped: handler.showActions()
+                    acceptedButtons: Qt.RightButton
+                }
+                HicsMenu {
+                    id: actions
+                    Repeater {
+                        model: handler.modelData.actions
+                        delegate: MenuOption {
+                            required property int index
+                            required property string modelData
+                            onTriggered: dialog.launcher.chooseAction(handler.index, index)
+                            objectName: "desktopAction-" + index
+                            text: modelData
+                        }
+                    }
+                }
             }
         }
         ToolbarButton {
@@ -135,17 +135,17 @@ Dialog {
         }
         ToolbarButton {
             id: other
+            onClicked: dialog.launcher.chooseApplication(-1, false)
             objectName: "otherHandler"
             Layout.fillWidth: true
             symbol: "open_in_new"
             wrapText: true
             text: qsTr("Other application…")
-            onClicked: dialog.launcher.chooseApplication(-1, false)
         }
         ToolbarButton {
+            onClicked: dialog.close()
             Layout.alignment: Qt.AlignRight
             text: qsTr("Cancel")
-            onClicked: dialog.close()
         }
     }
 }

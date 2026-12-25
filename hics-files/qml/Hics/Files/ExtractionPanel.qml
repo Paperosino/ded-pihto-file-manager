@@ -7,7 +7,6 @@ import Hics.Native
 
 ColumnLayout {
     id: panel
-    objectName: "extractionPanel"
     required property var owner
     property var report: ({})
     property bool expanded: false
@@ -17,10 +16,12 @@ ColumnLayout {
     property string pendingSource
     property bool pendingTemp
     property int failures: 0
-    Timer {
-        id: cooldown
-        interval: 2000
-    }
+    readonly property string temporaryTitle: owner.fuseUnavailable ? qsTr(
+                                                                         "Extract to temporary folder (no FUSE)") :
+                                                                     qsTr("Extract to temporary folder")
+    signal finished(string folder, string operation, string description)
+    signal retireNotice
+    signal navigate(string uri)
     function submitPassword() {
         if (!challenge || !password.length || cooldown.running)
             return;
@@ -30,8 +31,6 @@ ColumnLayout {
             phase: started ? "running" : "failed"
         };
     }
-    signal finished(string folder, string operation, string description)
-    signal retireNotice
     function undo(operation) {
         if (running || !operation || operation !== report.op || !owner.undoExtraction(operation))
             return;
@@ -46,14 +45,6 @@ ColumnLayout {
         pendingSource = "";
         report = ({});
     }
-    visible: !!report.phase
-    Layout.fillWidth: true
-    spacing: Theme.small
-    signal navigate(string uri)
-    readonly property string temporaryTitle: owner.fuseUnavailable ? qsTr(
-                                                                         "Extract to temporary folder (no FUSE)") :
-                                                                     qsTr("Extract to temporary folder")
-    Component.onCompleted: owner.checkFuse()
     function start(snapshot, temporary) {
         if (!available)
             return;
@@ -65,8 +56,16 @@ ColumnLayout {
             phase: owner.startExtraction(snapshot, pendingTemp, "") ? "running" : "failed"
         };
     }
+    Component.onCompleted: owner.checkFuse()
+    objectName: "extractionPanel"
+    visible: !!report.phase
+    Layout.fillWidth: true
+    spacing: Theme.small
+    Timer {
+        id: cooldown
+        interval: 2000
+    }
     Connections {
-        target: panel.owner
         function onExtractionUpdate(value) {
             panel.report = JSON.parse(value);
             if (panel.challenge) {
@@ -83,6 +82,7 @@ ColumnLayout {
                     panel.finished("", r.op, statusLabel.text);
             }
         }
+        target: panel.owner
     }
     RowLayout {
         Layout.fillWidth: true
@@ -130,39 +130,39 @@ ColumnLayout {
             }
         }
         ToolbarButton {
+            onClicked: panel.navigate(panel.report.temporary)
             objectName: "openTemporaryExtraction"
             visible: !!panel.report.temporary
             text: qsTr("Open temporary folder")
             symbol: "folder_open"
-            onClicked: panel.navigate(panel.report.temporary)
         }
         ToolbarButton {
+            onClicked: panel.owner.stopArchive()
             objectName: "extractStop"
             visible: panel.report.phase === "running"
             text: qsTr("Cancel")
-            onClicked: panel.owner.stopArchive()
         }
         ToolbarButton {
+            onClicked: panel.expanded = !panel.expanded
             objectName: "extractDetails"
             visible: !panel.running && !!panel.report.details?.length
             text: qsTr("Details")
             symbol: panel.expanded ? "expand_less" : "expand_more"
-            onClicked: panel.expanded = !panel.expanded
         }
         ToolbarButton {
+            onClicked: panel.undo(panel.report.op)
             objectName: "extractUndo"
             visible: !panel.running && !!panel.report.op
             text: qsTr("Undo")
             symbol: "undo"
-            onClicked: panel.undo(panel.report.op)
         }
         ToolbarButton {
+            onClicked: panel.dismiss()
             objectName: "extractDismiss"
             visible: !panel.running
             compact: true
             text: qsTr("Close")
             symbol: "close"
-            onClicked: panel.dismiss()
         }
     }
     FilenamePastePolicy {
@@ -175,6 +175,13 @@ ColumnLayout {
         Layout.fillWidth: true
         TextField {
             id: password
+            onVisibleChanged: if (!visible) {
+                                  if (passwordPaste)
+                                      passwordPaste.invalidateScope();
+                                  password.text = "";
+                              }
+            onAccepted: panel.submitPassword()
+            Keys.onEscapePressed: panel.dismiss()
             objectName: "archivePassword"
             echoMode: TextInput.Password
             passwordMaskDelay: 0
@@ -183,13 +190,6 @@ ColumnLayout {
                 editor: password
                 policy: passwordPaste
             }
-            onVisibleChanged: if (!visible) {
-                                  if (passwordPaste)
-                                      passwordPaste.invalidateScope();
-                                  password.text = "";
-                              }
-            onAccepted: panel.submitPassword()
-            Keys.onEscapePressed: panel.dismiss()
             Layout.fillWidth: true
             Layout.minimumWidth: Theme.spaceXL
             implicitHeight: Theme.rowHeights[4]
@@ -208,10 +208,10 @@ ColumnLayout {
             }
         }
         ToolbarButton {
+            onClicked: panel.submitPassword()
             objectName: "archiveUnlock"
             text: qsTr("Extract")
             enabled: password.length > 0 && !cooldown.running
-            onClicked: panel.submitPassword()
         }
     }
     TextPasteStatus {

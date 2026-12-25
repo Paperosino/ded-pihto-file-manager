@@ -8,17 +8,7 @@ import Hics.Native
 Dialog {
     id: dialog
     readonly property DurationText etaText: DurationText {}
-    objectName: "copyDialog"
     readonly property string accessibleName: title
-    title: report.hardlinks ? qsTr("Hard links") : movePending ? qsTr("Move") : linkMode ? qsTr(
-                                                                                               "Link") : qsTr(
-                                                                                               "Copy to folder")
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(720, parent ? parent.width - 32 : 720)
-    padding: Theme.dialogInset
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     property Item returnFocusItem
     property string sourcesJson: "[]"
     property bool cancelling: false
@@ -35,23 +25,8 @@ Dialog {
         return Math.min(1, (Number(report.processed || 0) + part) / total);
     }
     readonly property CopyJob reportJob: job
-    signal reportRequested
-    signal directoryChanged(string directory)
-    signal entriesPublished(string directory, string sources)
     property bool pathEdited: false
     property bool creatingTarget: false
-    // REQ-UX-023: destination path and new-folder name use the product-owned
-    // bounded async clipboard policy.
-    FilenamePastePolicy {
-        id: copyPathPaste
-        target: path
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: copyTargetNamePaste
-        target: targetName
-        plainText: true
-    }
     readonly property bool pasteBusy: (copyPathPaste ? copyPathPaste.busy : false) || (
                                           copyTargetNamePaste ? copyTargetNamePaste.busy : false)
     readonly property bool pasteFailed: (copyPathPaste ? copyPathPaste.readError.length > 0
@@ -102,6 +77,44 @@ Dialog {
                                                                                         truncated:
                                                                                         false
                                                                                     })
+    property string frozenUri: ""
+    property string frozenTarget: ""
+    property bool movePending: false
+    property bool portalImport: false
+    property bool linkMode: false
+    readonly property bool creatingLinks: linkMode || !!report.hardlinks || !!report.symbolicLinks
+    property bool waitingForScan: false
+    property var exceptions: []
+    readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length
+                                         ? conflicts[pairIndex] : -1
+    readonly property bool pairKeepBoth: keepBoth.checked !== exceptions.includes(currentSource)
+    readonly property bool defaultSkip: conflictsLeft > 0 && report.phase === 0 && conflicts.every(
+                                            index => keepBoth.checked === exceptions.includes(
+                                                         index))
+    readonly property var conflicts: !report.hardlinks && job.conflictRows.length ? JSON.parse(
+                                                                                        job.conflictRows) :
+                                                                                    null
+    readonly property int conflictsLeft: conflicts === null ? -1 : conflicts.filter(i => !job.busy
+                                                                                         || i >= report.processed).length
+    readonly property string comparisonState: {
+        if (!comparing || !pair)
+            return "inactive";
+        if (comparisonCards.count !== 2)
+            return "loading";
+        return [comparisonCards.itemAt(0)?.previewState, comparisonCards.itemAt(1)
+                ?.previewState].join("/");
+    }
+    property int resumeSourceIndex: -1
+    property int pairIndex: -1
+    readonly property bool comparing: pairIndex >= 0 && canCompare && conflictsLeft > 0
+    readonly property var pair: comparing && job.conflictDetail.length ? JSON.parse(
+                                                                             job.conflictDetail) :
+                                                                         null
+    property bool minimized: false
+    signal reportRequested
+    signal directoryChanged(string directory)
+    signal entriesPublished(string directory, string sources)
+    signal moveDecision(bool proceed)
     function sizeText(decimal) {
         return Format.dataSizeText(typeof decimal === "string" ? decimal : "") || qsTr("unknown");
     }
@@ -116,27 +129,12 @@ Dialog {
         if (destination)
             destination.setWatchActivity(state);
     }
-    property string frozenUri: ""
-    property string frozenTarget: ""
-    property bool movePending: false
-    signal moveDecision(bool proceed)
     function confirmMove(sources, target) {
         showFor(sources, target, true);
         frozenTarget = target;
         movePending = true;
         refreshConflicts();
     }
-    property bool portalImport: false
-    property bool linkMode: false
-    readonly property bool creatingLinks: linkMode || !!report.hardlinks || !!report.symbolicLinks
-    property bool waitingForScan: false
-    property var exceptions: []
-    readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length
-                                         ? conflicts[pairIndex] : -1
-    readonly property bool pairKeepBoth: keepBoth.checked !== exceptions.includes(currentSource)
-    readonly property bool defaultSkip: conflictsLeft > 0 && report.phase === 0 && conflicts.every(
-                                            index => keepBoth.checked === exceptions.includes(
-                                                         index))
     function togglePair() {
         const index = currentSource;
         if (index < 0 || !choosingTarget)
@@ -201,20 +199,6 @@ Dialog {
         refreshConflicts();
         return true;
     }
-    readonly property var conflicts: !report.hardlinks && job.conflictRows.length ? JSON.parse(
-                                                                                        job.conflictRows) :
-                                                                                    null
-    readonly property int conflictsLeft: conflicts === null ? -1 : conflicts.filter(i => !job.busy
-                                                                                         || i >= report.processed).length
-    readonly property string comparisonState: {
-        if (!comparing || !pair)
-            return "inactive";
-        if (comparisonCards.count !== 2)
-            return "loading";
-        return [comparisonCards.itemAt(0)?.previewState, comparisonCards.itemAt(1)
-                ?.previewState].join("/");
-    }
-    property int resumeSourceIndex: -1
     function refreshObservedFolder() {
         if (comparing && conflicts && pairIndex < conflicts.length)
             resumeSourceIndex = conflicts[pairIndex];
@@ -227,6 +211,19 @@ Dialog {
     function submitScannedDrop() {
         if (visible && waitingForScan && !job.busy && conflicts !== null && !conflicts.length)
             submit();
+    }
+    function showComparison(index) {
+        pairIndex = index;
+        job.compareConflict(index < 0 ? "" : sourcesJson, path.text, index < 0 ? -1 :
+                                                                                 conflicts[index]);
+    }
+    function refreshConflicts() {
+        resumeSourceIndex = -1;
+        if (pairIndex >= 0)
+            showComparison(-1);
+        if (!job.busy)
+            job.inspectConflicts(visible ? sourcesJson : "", path.text, canBrowse && report.phase
+                                 === 0);
     }
     onConflictsChanged: {
         if (movePending && visible && conflicts)
@@ -245,30 +242,11 @@ Dialog {
         resumeSourceIndex = -1;
         showComparison(next);
     }
-    property int pairIndex: -1
-    readonly property bool comparing: pairIndex >= 0 && canCompare && conflictsLeft > 0
-    readonly property var pair: comparing && job.conflictDetail.length ? JSON.parse(
-                                                                             job.conflictDetail) :
-                                                                         null
-    function showComparison(index) {
-        pairIndex = index;
-        job.compareConflict(index < 0 ? "" : sourcesJson, path.text, index < 0 ? -1 :
-                                                                                 conflicts[index]);
-    }
-    function refreshConflicts() {
-        resumeSourceIndex = -1;
-        if (pairIndex >= 0)
-            showComparison(-1);
-        if (!job.busy)
-            job.inspectConflicts(visible ? sourcesJson : "", path.text, canBrowse && report.phase
-                                 === 0);
-    }
     onVisibleChanged: Qt.callLater(refreshConflicts)
     onSourcesJsonChanged: {
         exceptions = [];
         Qt.callLater(refreshConflicts);
     }
-    property bool minimized: false
     onAboutToHide: {
         if (movePending) {
             movePending = false;
@@ -296,39 +274,16 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
-    CopyJob {
-        id: job
-        objectName: "copyJob"
-        conflictExceptions: JSON.stringify(dialog.exceptions)
-        onDirectoryChanged: directory => dialog.directoryChanged(directory)
-        onEntriesPublished: (directory, sources) => dialog.entriesPublished(directory, sources)
-        onBusyChanged: if (!busy && dialog.visible)
-                           Qt.callLater(dialog.refreshConflicts)
-    }
-    FolderModel {
-        id: destination
-        objectName: "copyDestinationModel"
-        onRefreshApplied: dialog.refreshObservedFolder()
-        onLocationChanged: if (!dialog.pathEdited && !dialog.frozenTarget)
-                               path.text = location
-        onCreatingDirectoryChanged: {
-            if (!creatingDirectory && dialog.visible && dialog.creatingTarget
-                    && creationError.length)
-                Qt.callLater(() => {
-                    if (!destination.creatingDirectory && dialog.visible && dialog.creatingTarget
-                            && destination.creationError.length)
-                        targetName.forceActiveFocus();
-                });
-        }
-        onDirectoryCreated: row => {
-            if (dialog.visible && dialog.creatingTarget) {
-                dialog.creatingTarget = false;
-                dialog.pathEdited = false;
-                destination.openRow(row);
-                path.forceActiveFocus();
-            }
-        }
-    }
+    objectName: "copyDialog"
+    title: report.hardlinks ? qsTr("Hard links") : movePending ? qsTr("Move") : linkMode ? qsTr(
+                                                                                               "Link") : qsTr(
+                                                                                               "Copy to folder")
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(720, parent ? parent.width - 32 : 720)
+    padding: Theme.dialogInset
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -419,28 +374,28 @@ Dialog {
                 }
                 ToolbarButton {
                     id: compareAction
+                    onClicked: dialog.showComparison(dialog.comparing ? -1 : 0)
                     compact: dialog.width < 560
                     visible: dialog.canCompare && dialog.conflictsLeft > 0
                     objectName: "copyCompare"
                     text: dialog.comparing ? qsTr("Hide comparison") : qsTr("Compare")
                     symbol: "compare_arrows"
-                    onClicked: dialog.showComparison(dialog.comparing ? -1 : 0)
                 }
                 ToolbarButton {
+                    onClicked: dialog.showComparison(dialog.pairIndex - 1)
                     compact: dialog.width < 560
                     visible: dialog.comparing && dialog.conflictsLeft > 1
                     text: qsTr("Previous")
                     symbol: "chevron_left"
                     enabled: dialog.pairIndex > 0
-                    onClicked: dialog.showComparison(dialog.pairIndex - 1)
                 }
                 ToolbarButton {
+                    onClicked: dialog.showComparison(dialog.pairIndex + 1)
                     compact: dialog.width < 560
                     visible: dialog.comparing && dialog.conflictsLeft > 1
                     text: qsTr("Next")
                     symbol: "chevron_right"
                     enabled: dialog.pairIndex + 1 < dialog.conflictsLeft
-                    onClicked: dialog.showComparison(dialog.pairIndex + 1)
                 }
             }
             Flow {
@@ -448,21 +403,21 @@ Dialog {
                 spacing: Theme.small
                 visible: dialog.canCompare && (dialog.comparing || dialog.exceptions.length > 0)
                 ToolbarButton {
+                    onClicked: dialog.togglePair()
                     objectName: "copyPairDecision"
                     visible: dialog.comparing && dialog.currentSource >= 0 && !!dialog.pair
                     symbol: dialog.pairKeepBoth ? "check" : "content_copy"
                     text: dialog.pairKeepBoth ? qsTr("Skip this conflict") : qsTr(
                                                     "Keep both for this conflict")
-                    onClicked: dialog.togglePair()
                 }
                 ToolbarButton {
+                    onClicked: dialog.exceptions = []
                     objectName: "copyClearDecisions"
                     visible: dialog.exceptions.length > 0 && dialog.canCompare
                     symbol: "undo"
                     //: %1 is the count of selected exceptions to the batch conflict policy.
                     text: qsTr("Reset individual decisions (%1)").arg(Format.number(
                                                                           dialog.exceptions.length))
-                    onClicked: dialog.exceptions = []
                 }
             }
             ColumnLayout {
@@ -543,9 +498,6 @@ Dialog {
                                     wrapMode: Text.WrapAnywhere
                                 }
                                 Label {
-                                    objectName: side.index === 0 ? "copySourceFacts" :
-                                                                   "copyExistingFacts"
-                                    Layout.fillWidth: true
                                     readonly property string kind: side.modelData.kind === "file"
                                                                    ? qsTr("File") :
                                                                      side.modelData.kind
@@ -554,6 +506,9 @@ Dialog {
                                                                                     === "link"
                                                                                     ? qsTr("Symbolic link") :
                                                                                       qsTr("Other")
+                                    objectName: side.index === 0 ? "copySourceFacts" :
+                                                                   "copyExistingFacts"
+                                    Layout.fillWidth: true
                                     text: kind + " · " + dialog.sizeText(side.modelData.size) + "\n"
                                           + (side.modelData.seconds ? Format.exactTimeText(
                                                                           side.modelData.seconds,
@@ -597,6 +552,15 @@ Dialog {
                 Layout.fillWidth: true
                 TextField {
                     id: path
+                    onTextChanged: {
+                        dialog.exceptions = [];
+                        Qt.callLater(dialog.refreshConflicts);
+                    }
+                    onTextEdited: dialog.pathEdited = true
+                    onAccepted: if (!inputMethodComposing) {
+                                    dialog.pathEdited = false;
+                                    destination.openDirectory(text);
+                                }
                     objectName: "copyDestinationPath"
                     ContextMenu.menu: TextPasteMenu {
                         editor: path
@@ -611,69 +575,60 @@ Dialog {
                     selectionColor: Theme.primaryContainer
                     selectedTextColor: Theme.mOnPrimaryContainer
                     Accessible.name: qsTr("Destination folder")
-                    onTextChanged: {
-                        dialog.exceptions = [];
-                        Qt.callLater(dialog.refreshConflicts);
-                    }
-                    onTextEdited: dialog.pathEdited = true
                     background: Rectangle {
                         color: Theme.surfaceContainer
                         radius: Theme.radiusSmall
                         border.width: path.activeFocus ? Theme.focusStrokeWidth : 1
                         border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline
                     }
-                    onAccepted: if (!inputMethodComposing) {
-                                    dialog.pathEdited = false;
-                                    destination.openDirectory(text);
-                                }
                 }
                 ToolbarButton {
-                    text: qsTr("Go")
-                    symbol: "arrow_forward"
-                    compact: true
-                    enabled: dialog.canBrowse && path.text.length > 0
                     onClicked: {
                         dialog.pathEdited = false;
                         destination.openDirectory(path.text);
                     }
+                    text: qsTr("Go")
+                    symbol: "arrow_forward"
+                    compact: true
+                    enabled: dialog.canBrowse && path.text.length > 0
                 }
                 ToolbarButton {
-                    text: qsTr("Up one level")
-                    symbol: "arrow_upward"
-                    compact: true
-                    enabled: dialog.canBrowse && !destination.busy
                     onClicked: {
                         dialog.pathEdited = false;
                         destination.goUp();
                     }
+                    text: qsTr("Up one level")
+                    symbol: "arrow_upward"
+                    compact: true
+                    enabled: dialog.canBrowse && !destination.busy
                 }
                 ToolbarButton {
-                    text: qsTr("Home folder")
-                    symbol: "home"
-                    compact: true
-                    enabled: dialog.canBrowse
                     onClicked: {
                         dialog.pathEdited = false;
                         destination.goHome();
                     }
+                    text: qsTr("Home folder")
+                    symbol: "home"
+                    compact: true
+                    enabled: dialog.canBrowse
                 }
             }
             Flow {
                 Layout.fillWidth: true
                 spacing: Theme.small
                 ToolbarButton {
-                    objectName: "copyNewFolder"
-                    text: qsTr("Create folder here")
-                    symbol: "create_new_folder"
-                    visible: dialog.report.phase < 2
-                    enabled: dialog.canBrowse && !destination.busy && !dialog.pathEdited &&
-                             !destination.error.length
                     onClicked: {
                         destination.clearCreationError();
                         targetName.clear();
                         dialog.creatingTarget = true;
                         targetName.forceActiveFocus();
                     }
+                    objectName: "copyNewFolder"
+                    text: qsTr("Create folder here")
+                    symbol: "create_new_folder"
+                    visible: dialog.report.phase < 2
+                    enabled: dialog.canBrowse && !destination.busy && !dialog.pathEdited &&
+                             !destination.error.length
                 }
                 ToolbarButton {
                     id: keepBoth
@@ -693,13 +648,13 @@ Dialog {
                 Layout.fillWidth: true
                 visible: dialog.canBrowse && dialog.report.phase === 0
                 ToolbarButton {
+                    onClicked: job.startHardlinks(dialog.sourcesJson, path.text, keepBoth.checked)
                     objectName: "copyHardlinks"
                     text: qsTr("Create hard links")
                     symbol: "link"
                     enabled: job.hardlinkScanned === path.text && job.hardlinkReady &&
                              !destination.busy && !dialog.pasteBusy
                     Accessible.description: hardlinkHint.text
-                    onClicked: job.startHardlinks(dialog.sourcesJson, path.text, keepBoth.checked)
                 }
                 Label {
                     id: hardlinkHint
@@ -711,10 +666,10 @@ Dialog {
                 }
             }
             ColumnLayout {
-                Layout.fillWidth: true
-                visible: dialog.creatingTarget
                 onVisibleChanged: if (!visible && copyTargetNamePaste)
                                       copyTargetNamePaste.invalidateScope()
+                Layout.fillWidth: true
+                visible: dialog.creatingTarget
                 Label {
                     Layout.fillWidth: true
                     //: %1 is a folder or file location. Preserve its spelling.
@@ -725,6 +680,17 @@ Dialog {
                 }
                 TextField {
                     id: targetName
+                    onAccepted: if (!inputMethodComposing && !destination.busy &&
+                                        !destination.creatingDirectory)
+                                    destination.createDirectory(text)
+                    Keys.onEscapePressed: event => {
+                        if (!inputMethodComposing && !destination.creatingDirectory) {
+                            dialog.creatingTarget = false;
+                            destination.clearCreationError();
+                            path.forceActiveFocus();
+                        }
+                        event.accepted = true;
+                    }
                     objectName: "copyNewFolderName"
                     ContextMenu.menu: TextPasteMenu {
                         editor: targetName
@@ -746,34 +712,23 @@ Dialog {
                         border.width: targetName.activeFocus ? Theme.focusStrokeWidth : 1
                         border.color: targetName.activeFocus ? Theme.focusRingColor : Theme.outline
                     }
-                    onAccepted: if (!inputMethodComposing && !destination.busy &&
-                                        !destination.creatingDirectory)
-                                    destination.createDirectory(text)
-                    Keys.onEscapePressed: event => {
-                        if (!inputMethodComposing && !destination.creatingDirectory) {
-                            dialog.creatingTarget = false;
-                            destination.clearCreationError();
-                            path.forceActiveFocus();
-                        }
-                        event.accepted = true;
-                    }
                 }
                 RowLayout {
                     ToolbarButton {
+                        onClicked: destination.createDirectory(targetName.text)
                         objectName: "copyCreateFolder"
                         text: destination.creatingDirectory ? qsTr("Creating…") : qsTr("Create")
                         enabled: !destination.creatingDirectory && !destination.busy &&
                                  !targetName.inputMethodComposing
-                        onClicked: destination.createDirectory(targetName.text)
                     }
                     ToolbarButton {
-                        text: qsTr("Discard input")
-                        enabled: !destination.creatingDirectory
                         onClicked: {
                             dialog.creatingTarget = false;
                             destination.clearCreationError();
                             path.forceActiveFocus();
                         }
+                        text: qsTr("Discard input")
+                        enabled: !destination.creatingDirectory
                     }
                 }
                 Label {
@@ -817,15 +772,6 @@ Dialog {
             }
             ListView {
                 id: folders
-                objectName: "copyFolderList"
-                Layout.fillWidth: true
-                Layout.preferredHeight: Theme.scaled(140)
-                visible: !dialog.frozenTarget && !job.busy && dialog.report.phase < 2
-                clip: true
-                activeFocusOnTab: true
-                enabled: visible
-                keyNavigationEnabled: true
-                model: destination
                 Keys.onReturnPressed: if (currentIndex >= 0) {
                                           dialog.pathEdited = false;
                                           destination.openDirectory(destination.rowUri(
@@ -836,18 +782,24 @@ Dialog {
                                          destination.openDirectory(destination.rowUri(
                                                                        currentIndex));
                                      }
+                objectName: "copyFolderList"
+                Layout.fillWidth: true
+                Layout.preferredHeight: Theme.scaled(140)
+                visible: !dialog.frozenTarget && !job.busy && dialog.report.phase < 2
+                clip: true
+                activeFocusOnTab: true
+                enabled: visible
+                keyNavigationEnabled: true
+                model: destination
                 ScrollBar.vertical: ScrollBar {
                     policy: ScrollBar.AsNeeded
                 }
                 delegate: ItemDelegate {
                     id: entry
                     required property int index
-                    objectName: "copyDestinationRow-" + index
                     required property string name
                     required property string entryUri
                     required property bool isDirectory
-                    activeFocusOnTab: true
-                    focusPolicy: Qt.StrongFocus
                     Keys.onReturnPressed: if (enabled) {
                                               dialog.pathEdited = false;
                                               destination.openDirectory(entryUri);
@@ -860,14 +812,17 @@ Dialog {
                                              dialog.pathEdited = false;
                                              destination.openDirectory(entryUri);
                                          }
-                    width: folders.width
-                    height: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                    enabled: isDirectory && !destination.busy && dialog.canBrowse
-                    Accessible.name: name
                     onClicked: {
                         dialog.pathEdited = false;
                         destination.openDirectory(entryUri);
                     }
+                    objectName: "copyDestinationRow-" + index
+                    activeFocusOnTab: true
+                    focusPolicy: Qt.StrongFocus
+                    width: folders.width
+                    height: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                    enabled: isDirectory && !destination.busy && dialog.canBrowse
+                    Accessible.name: name
                     background: Rectangle {
                         color: entry.down ? Theme.primaryContainer : entry.hovered
                                             ? Theme.surfaceContainerHighest : "transparent"
@@ -979,9 +934,9 @@ Dialog {
                           "", Number(dialog.report.directCopies))
             }
             Label {
+                readonly property var record: dialog.report.uncertainDirect
                 objectName: "copyUncertainDirect"
                 Layout.fillWidth: true
-                readonly property var record: dialog.report.uncertainDirect
                 visible: !!record
                 color: Theme.error
                 textFormat: Text.PlainText
@@ -1129,10 +1084,10 @@ Dialog {
                 color: Theme.mOnSurfaceVariant
                 wrapMode: Text.Wrap
                 textFormat: Text.PlainText
+                Accessible.description: estimateTip.text
                 HoverHandler {
                     id: estimateHover
                 }
-                Accessible.description: estimateTip.text
                 ToolTip {
                     id: estimateTip
                     visible: estimateHover.hovered && estimateLabel.visible
@@ -1197,11 +1152,11 @@ Dialog {
             // REQ-OPS-948: the mode, the reason and the consequence, before anything is
             // copied. The text is built here so it is translated like every other string.
             Label {
-                objectName: "copyModeWarning"
                 readonly property var space: dialog.report.spaceWarningKind === "short"
                                              ? Format.spacePair(dialog.report.requiredBytes || "",
                                                                 dialog.report.availableBytes || "") :
                                                []
+                objectName: "copyModeWarning"
                 Layout.fillWidth: true
                 visible: dialog.report.copySafety === "direct"
                          && dialog.report.spaceWarningKind.length > 0
@@ -1294,28 +1249,28 @@ Dialog {
             anchors.rightMargin: Theme.dialogInset
             anchors.verticalCenter: parent.verticalCenter
             ToolbarButton {
+                onClicked: dialog.reportRequested()
                 objectName: "copyCompletedReport"
                 Layout.fillWidth: true
                 visible: !job.busy && job.hasReport
                 text: qsTr("Report")
-                onClicked: dialog.reportRequested()
             }
             ToolbarButton {
+                onClicked: job.requestPause(!job.pauseRequested)
                 objectName: "copyPause"
                 Layout.fillWidth: true
                 visible: job.busy && (dialog.report.phase === 1 || dialog.report.phase === 2)
                 text: job.pauseRequested ? qsTr("Resume") : qsTr("Pause")
                 enabled: !dialog.cancelling
-                onClicked: job.requestPause(!job.pauseRequested)
             }
             ToolbarButton {
                 id: minimizeAction
+                onClicked: dialog.close()
                 objectName: "copyMinimize"
                 visible: job.busy
                 Layout.fillWidth: true
                 text: qsTr("Minimize")
                 symbol: "expand_more"
-                onClicked: dialog.close()
             }
             ToolbarButton {
                 id: startButton
@@ -1323,6 +1278,7 @@ Dialog {
                                           dialog.submit()
                 Keys.onEnterPressed: if (dialog.defaultSkip && enabled)
                                          dialog.submit()
+                onClicked: dialog.submit()
                 objectName: "copyStart"
                 visible: !dialog.portalImport && !job.busy && !dialog.report.hardlinks
                 Layout.fillWidth: true
@@ -1334,13 +1290,8 @@ Dialog {
                 symbol: dialog.linkMode ? "link" : "content_copy"
                 enabled: dialog.choosingTarget && !destination.busy && path.text.length > 0
                          && dialog.sourcesJson.length > 2
-                onClicked: dialog.submit()
             }
             ToolbarButton {
-                objectName: "copyCancel"
-                Layout.fillWidth: true
-                text: job.busy ? qsTr("Cancel") : qsTr("Close")
-                enabled: !job.busy || !dialog.cancelling
                 onClicked: {
                     if (job.busy) {
                         dialog.cancelling = true;
@@ -1348,6 +1299,10 @@ Dialog {
                     } else
                         dialog.close();
                 }
+                objectName: "copyCancel"
+                Layout.fillWidth: true
+                text: job.busy ? qsTr("Cancel") : qsTr("Close")
+                enabled: !job.busy || !dialog.cancelling
             }
         }
     }
@@ -1370,5 +1325,50 @@ Dialog {
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Motion.popupEffectsCurve
         }
+    }
+    // REQ-UX-023: destination path and new-folder name use the product-owned
+    // bounded async clipboard policy.
+    FilenamePastePolicy {
+        id: copyPathPaste
+        target: path
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: copyTargetNamePaste
+        target: targetName
+        plainText: true
+    }
+    CopyJob {
+        id: job
+        onDirectoryChanged: directory => dialog.directoryChanged(directory)
+        onEntriesPublished: (directory, sources) => dialog.entriesPublished(directory, sources)
+        onBusyChanged: if (!busy && dialog.visible)
+                           Qt.callLater(dialog.refreshConflicts)
+        objectName: "copyJob"
+        conflictExceptions: JSON.stringify(dialog.exceptions)
+    }
+    FolderModel {
+        id: destination
+        onRefreshApplied: dialog.refreshObservedFolder()
+        onLocationChanged: if (!dialog.pathEdited && !dialog.frozenTarget)
+                               path.text = location
+        onCreatingDirectoryChanged: {
+            if (!creatingDirectory && dialog.visible && dialog.creatingTarget
+                    && creationError.length)
+                Qt.callLater(() => {
+                    if (!destination.creatingDirectory && dialog.visible && dialog.creatingTarget
+                            && destination.creationError.length)
+                        targetName.forceActiveFocus();
+                });
+        }
+        onDirectoryCreated: row => {
+            if (dialog.visible && dialog.creatingTarget) {
+                dialog.creatingTarget = false;
+                dialog.pathEdited = false;
+                destination.openRow(row);
+                path.forceActiveFocus();
+            }
+        }
+        objectName: "copyDestinationModel"
     }
 }

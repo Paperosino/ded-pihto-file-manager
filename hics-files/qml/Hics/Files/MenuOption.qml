@@ -25,12 +25,6 @@ MenuItem {
     Accessible.checked: checked
     Accessible.description: enabled ? "" : qsTranslate("HicsMenuItem",
                                                        "Action unavailable in the current state")
-
-    TextMetrics {
-        id: metrics
-        text: option.text
-        font: option.font
-    }
     contentItem: RowLayout {
         id: line
         readonly property color ink: !option.enabled ? Qt.alpha(Theme.onSurface, 0.72) :
@@ -65,5 +59,11 @@ MenuItem {
     }
     background: MenuPlate {
         control: option
+    }
+
+    TextMetrics {
+        id: metrics
+        text: option.text
+        font: option.font
     }
 }

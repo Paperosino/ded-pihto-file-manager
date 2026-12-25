@@ -16,13 +16,10 @@ Item {
     required property bool propertyNumeric
     required property int ownerWidth
     required property int targetWidth
-    objectName: "listHeader"
     required property var directoryModel
     property real paneFrameRadius: 0
     property real contentWidth: width
     property real contentX: 0
-    clip: true
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
     // Keep the keyboard resize handle reachable without changing visual height.
     /// Column widths, remembered per folder (REQ-VIEW-031). 0 means "the default".
     property var widths: [0, 0, 0, 0]
@@ -47,6 +44,28 @@ Item {
     readonly property int typeWidth: widths[3] > 0 ? widths[3] : (columnDefaults[2] || 150)
     /// The controller's arrow keys and the view's rows both read this for alignment.
     readonly property bool showColumns: true
+    signal columnWidthsChanged(var widths)
+    signal autoFitRequested(int index)
+    /// The direction a click on `field` should produce: flip the current one, or start
+    /// ascending for a column that is not active.
+    /// Store a width for one column, clamped to a readable minimum.
+    function setColumnWidth(index, value) {
+        const next = widths.slice();
+        next[index] = Math.max(Theme.scaled(48), Math.round(value));
+        // FileView owns widths; assigning here would remove its input binding and
+        // leave this header on the old folder's values after navigation.
+        columnWidthsChanged(next);
+    }
+    /// Auto-fit a column: the widest visible cell plus padding.
+    function autoFit(index) {
+        autoFitRequested(index);
+    }
+    function nextDirection(field) {
+        return directoryModel.sortField === field ? !directoryModel.sortDescending : false;
+    }
+    objectName: "listHeader"
+    clip: true
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
     Rectangle {
         objectName: "detailsHeaderPlate"
         anchors.fill: parent
@@ -77,12 +96,12 @@ Item {
         height: parent.height
         Item {
             id: row
-            anchors.fill: parent
-            anchors.leftMargin: Theme.rowInset
-            anchors.rightMargin: Theme.rowInset
             readonly property real gap: header.columnGap
             // Same mirroring rule as the rows: the header never flips.
             readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft
+            anchors.fill: parent
+            anchors.leftMargin: Theme.rowInset
+            anchors.rightMargin: Theme.rowInset
             LayoutMirroring.enabled: false
             LayoutMirroring.childrenInherit: true
             // Match the row's five slots and four gaps, including its icon.
@@ -100,6 +119,12 @@ Item {
                 width: header.nameWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
+                    onActivated: additive => {
+                        if (additive)
+                            header.directoryModel.addSortKey(field);
+                        else
+                            header.directoryModel.sortBy(field, header.nextDirection(field));
+                    }
                     anchors.fill: parent
                     objectName: "headerName"
                     text: qsTr("Name")
@@ -108,12 +133,6 @@ Item {
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
                     descending: secondary ? header.directoryModel.secondarySort < 0 :
                                             header.directoryModel.sortDescending
-                    onActivated: additive => {
-                        if (additive)
-                            header.directoryModel.addSortKey(field);
-                        else
-                            header.directoryModel.sortBy(field, header.nextDirection(field));
-                    }
                 }
             }
             Label {
@@ -136,13 +155,19 @@ Item {
             }
             Item {
                 id: sizeSlot
-                objectName: "headerSizeSlot"
                 readonly property Item preceding: propertySlot.visible ? propertySlot : nameSlot
+                objectName: "headerSizeSlot"
                 x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width
                                 + parent.gap
                 width: header.sizeWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
+                    onActivated: additive => {
+                        if (additive)
+                            header.directoryModel.addSortKey(field);
+                        else
+                            header.directoryModel.sortBy(field, header.nextDirection(field));
+                    }
                     anchors.fill: parent
                     objectName: "headerSize"
                     text: field === 3 ? qsTr("On disk") : qsTr("Size")
@@ -151,12 +176,6 @@ Item {
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
                     descending: secondary ? header.directoryModel.secondarySort < 0 :
                                             header.directoryModel.sortDescending
-                    onActivated: additive => {
-                        if (additive)
-                            header.directoryModel.addSortKey(field);
-                        else
-                            header.directoryModel.sortBy(field, header.nextDirection(field));
-                    }
                 }
             }
             Item {
@@ -167,6 +186,12 @@ Item {
                 width: header.modifiedWidth
                 implicitHeight: header.implicitHeight
                 HeaderCell {
+                    onActivated: additive => {
+                        if (additive)
+                            header.directoryModel.addSortKey(field);
+                        else
+                            header.directoryModel.sortBy(field, header.nextDirection(field));
+                    }
                     anchors.fill: parent
                     objectName: "headerModified"
                     text: qsTr("Modified")
@@ -175,12 +200,6 @@ Item {
                     secondary: Math.abs(header.directoryModel.secondarySort) === field + 1
                     descending: secondary ? header.directoryModel.secondarySort < 0 :
                                             header.directoryModel.sortDescending
-                    onActivated: additive => {
-                        if (additive)
-                            header.directoryModel.addSortKey(field);
-                        else
-                            header.directoryModel.sortBy(field, header.nextDirection(field));
-                    }
                 }
             }
             Item {
@@ -223,8 +242,8 @@ Item {
             }
             Label {
                 id: targetSlot
-                objectName: "headingtarget"
                 readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
+                objectName: "headingtarget"
                 width: header.targetWidth
                 visible: width > 0
                 x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width
@@ -268,11 +287,8 @@ Item {
             }
             MouseArea {
                 id: handle
-                anchors.fill: parent
-                hoverEnabled: true
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: qsTr("Size")
+                property real startX: 0
+                property int startWidth: 0
                 Keys.onLeftPressed: event => {
                     event.accepted = true;
                     header.setColumnWidth(1, header.sizeWidth + (row.rtl ? 8 : -8));
@@ -284,12 +300,6 @@ Item {
                 Keys.onReturnPressed: header.autoFit(1)
                 Keys.onEnterPressed: header.autoFit(1)
                 Keys.onSpacePressed: header.autoFit(1)
-                // A press in this narrow handle owns the resize until release; the
-                // view's background rubber-band DragHandler must not take that gesture.
-                preventStealing: true
-                cursorShape: Qt.SplitHCursor
-                property real startX: 0
-                property int startWidth: 0
                 // The handle itself may move during resize: measure both events in the
                 // fixed header row, so a second move does not subtract that movement again.
                 onPressed: mouse => {
@@ -304,26 +314,16 @@ Item {
                                                                      - startX));
                 }
                 onDoubleClicked: header.autoFit(1)
+                anchors.fill: parent
+                hoverEnabled: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Size")
+                // A press in this narrow handle owns the resize until release; the
+                // view's background rubber-band DragHandler must not take that gesture.
+                preventStealing: true
+                cursorShape: Qt.SplitHCursor
             }
         }
-    }
-    /// The direction a click on `field` should produce: flip the current one, or start
-    /// ascending for a column that is not active.
-    /// Store a width for one column, clamped to a readable minimum.
-    function setColumnWidth(index, value) {
-        const next = widths.slice();
-        next[index] = Math.max(Theme.scaled(48), Math.round(value));
-        // FileView owns widths; assigning here would remove its input binding and
-        // leave this header on the old folder's values after navigation.
-        columnWidthsChanged(next);
-    }
-    /// Auto-fit a column: the widest visible cell plus padding.
-    function autoFit(index) {
-        autoFitRequested(index);
-    }
-    signal columnWidthsChanged(var widths)
-    signal autoFitRequested(int index)
-    function nextDirection(field) {
-        return directoryModel.sortField === field ? !directoryModel.sortDescending : false;
     }
 }

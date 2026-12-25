@@ -8,7 +8,6 @@ import Hics.Files 1.0
 /// Same-window preview. The helper receives a pinned file descriptor, never this URI.
 Dialog {
     id: quickView
-    objectName: "quickView"
     property string entryName: ""
     property string entryUri: ""
     property bool directory: false
@@ -21,84 +20,6 @@ Dialog {
                                                                        > 1 : returnFocusItem.activeDirectoryModel.count
                                                                        > 1)
     property bool playing: false
-    function advance(delta, wrap) {
-        const view = returnFocusItem;
-        if (!view || !opened || !canBrowse)
-            return false;
-        const model = view.activeDirectoryModel;
-        const tree = view.readyTreeItem;
-        const count = tree ? tree.rows.length : model.count;
-        const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex;
-        if (row < 0)
-            return false;
-        const next = wrap ? (row + delta + count) % count : row + delta;
-        if (next < 0 || next >= count)
-            return false;
-        if (tree) {
-            const item = tree.rows[next];
-            if (!item || !item.uri)
-                return false;
-            tree.currentIndex = next;
-            tree.currentUri = item.uri;
-            tree.directoryModel.treeSelectUri(item.uri, 0);
-            tree.positionViewAtIndex(next, ListView.Contain);
-            showFor(item.name, item.uri, item.directory);
-            return true;
-        }
-        if (row >= count || model.rowUri(row) !== entryUri)
-            return false;
-        const uri = model.rowUri(next);
-        if (!uri.length)
-            return false;
-        model.selectRow(next, 0);
-        view.currentIndex = next;
-        showFor(model.rowName(next), uri, model.isDirectoryRow(next));
-        return true;
-    }
-    Connections {
-        target: quickView.host
-        function onActiveChanged() {
-            if (!quickView.host.active)
-                quickView.playing = false;
-        }
-    }
-    Timer {
-        interval: 4000
-        repeat: true
-        running: quickView.opened && quickView.playing
-        onTriggered: {
-            if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true)))
-                quickView.playing = false;
-        }
-    }
-    Shortcut {
-        sequence: "Space"
-        autoRepeat: false
-        enabled: quickView.visible
-        onActivated: quickView.close()
-    }
-    Shortcut {
-        sequences: ["Left", "Up"]
-        enabled: quickView.opened
-        onActivated: quickView.advance(-1, false)
-    }
-    Shortcut {
-        sequences: ["Right", "Down"]
-        enabled: quickView.opened
-        onActivated: quickView.advance(1, false)
-    }
-    signal openRequested(string uri, string name)
-    function openExternal() {
-        const uri = entryUri;
-        const name = entryName;
-        close();
-        openRequested(uri, name);
-    }
-    Shortcut {
-        sequences: ["Return", "Enter"]
-        enabled: quickView.opened && !quickView.directory
-        onActivated: quickView.openExternal()
-    }
     /// The name a screen reader hears: the dialog kind and the file being previewed.
     //: %1 is a displayed file or folder name.
     readonly property string accessibleName: entryName.length ? qsTr("Quick view: %1").arg(
@@ -142,6 +63,51 @@ Dialog {
                                                                                                  ? entryName :
                                                                                                    errorText(
                                                                                                        preview.errorCode)
+    signal openRequested(string uri, string name)
+    /// Reported once the dialog is open: whether the keyboard focus really moved inside
+    /// it. The probe and the accessibility bridge use this instead of reading focus
+    /// themselves (REQ-A11Y-016).
+    signal a11yOpened(bool focusInside)
+    function advance(delta, wrap) {
+        const view = returnFocusItem;
+        if (!view || !opened || !canBrowse)
+            return false;
+        const model = view.activeDirectoryModel;
+        const tree = view.readyTreeItem;
+        const count = tree ? tree.rows.length : model.count;
+        const row = tree ? tree.indexOfUri(entryUri) : view.currentIndex;
+        if (row < 0)
+            return false;
+        const next = wrap ? (row + delta + count) % count : row + delta;
+        if (next < 0 || next >= count)
+            return false;
+        if (tree) {
+            const item = tree.rows[next];
+            if (!item || !item.uri)
+                return false;
+            tree.currentIndex = next;
+            tree.currentUri = item.uri;
+            tree.directoryModel.treeSelectUri(item.uri, 0);
+            tree.positionViewAtIndex(next, ListView.Contain);
+            showFor(item.name, item.uri, item.directory);
+            return true;
+        }
+        if (row >= count || model.rowUri(row) !== entryUri)
+            return false;
+        const uri = model.rowUri(next);
+        if (!uri.length)
+            return false;
+        model.selectRow(next, 0);
+        view.currentIndex = next;
+        showFor(model.rowName(next), uri, model.isDirectoryRow(next));
+        return true;
+    }
+    function openExternal() {
+        const uri = entryUri;
+        const name = entryName;
+        close();
+        openRequested(uri, name);
+    }
     function errorText(code) {
         switch (code) {
         case "":
@@ -212,10 +178,6 @@ Dialog {
         if (!visible)
             open();
     }
-    /// Reported once the dialog is open: whether the keyboard focus really moved inside
-    /// it. The probe and the accessibility bridge use this instead of reading focus
-    /// themselves (REQ-A11Y-016).
-    signal a11yOpened(bool focusInside)
     /// What a screen reader hears for this modal (REQ-A11Y-008/016). Qt publishes a Popup
     /// as a nameless `Dialog` for its popup item, and that item cannot be reached from QML
     /// to carry an attached name. The dialog therefore publishes its *content* as the
@@ -227,72 +189,6 @@ Dialog {
         Qt.callLater(() => quickView.a11yOpened(quickView.activeFocus || (quickView.contentItem
                                                                           && quickView.contentItem.activeFocus)));
     }
-    PreviewModel {
-        id: preview
-        objectName: "previewModel"
-    }
-    PreviewModel {
-        id: cachedPreview
-        objectName: "quickViewCachedPreview"
-    }
-    Timer {
-        id: fullPreviewDelay
-        interval: 250
-        repeat: false
-        onTriggered: {
-            if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
-                preview.inspectPlayback(quickView.entryUri);
-        }
-    }
-    Connections {
-        target: cachedPreview
-        function onImageSourceChanged() {
-            if (cachedPreview.imageSource.length > 0)
-                fullPreviewDelay.restart();
-        }
-        function onErrorCodeChanged() {
-            if (cachedPreview.errorCode.length > 0) {
-                fullPreviewDelay.stop();
-                if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
-                    preview.inspectPlayback(quickView.entryUri);
-            }
-        }
-    }
-    AudioOutput {
-        id: audioOutput
-        objectName: "quickViewAudioOutput"
-    }
-    MediaPlayer {
-        id: mediaPlayer
-        objectName: "quickViewMedia"
-        audioOutput: audioOutput
-        videoOutput: videoSurface.item
-        autoPlay: true
-        onMediaStatusChanged: status => {
-            if (status === MediaPlayer.InvalidMedia)
-                quickView.reportMediaFailure();
-        }
-        onErrorOccurred: (error, errorString) => {
-            if (error !== MediaPlayer.NoError)
-                quickView.reportMediaFailure();
-        }
-    }
-    Connections {
-        target: preview
-        function onMediaSourceChanged() {
-            mediaPlayer.stop();
-            mediaPlayer.source = preview.mediaSource;
-            if (preview.mediaSource.length > 0)
-                quickView.mediaFailed = false;
-        }
-    }
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(800, parent ? parent.width - 32 : 800)
-    height: Math.min(600, parent ? parent.height - 32 : 600)
-    padding: Theme.space2XL
-    modal: true
-    closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
     onAboutToHide: {
         playing = false;
         stopMedia();
@@ -305,6 +201,14 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
+    objectName: "quickView"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(800, parent ? parent.width - 32 : 800)
+    height: Math.min(600, parent ? parent.height - 32 : 600)
+    padding: Theme.space2XL
+    modal: true
+    closePolicy: Popup.CloseOnPressOutside | Popup.CloseOnEscape
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
@@ -336,6 +240,12 @@ Dialog {
             Layout.fillHeight: true
             Image {
                 id: image
+                onStatusChanged: {
+                    if (status === Image.Error) {
+                        quickView.imageFailed = true;
+                        source = "";
+                    }
+                }
                 objectName: "quickViewImage"
                 anchors.fill: parent
                 visible: !quickView.directory && !quickView.imageFailed && ((preview.kind
@@ -346,12 +256,6 @@ Dialog {
                                                                                        cachedPreview.imageSource
                 asynchronous: true
                 cache: false
-                onStatusChanged: {
-                    if (status === Image.Error) {
-                        quickView.imageFailed = true;
-                        source = "";
-                    }
-                }
                 fillMode: Image.PreserveAspectFit
                 sourceSize.width: 1600
                 sourceSize.height: 1200
@@ -369,10 +273,6 @@ Dialog {
                     readOnly: true
                     selectByMouse: true
                     persistentSelection: true
-                    FontMetrics {
-                        id: quickMetrics
-                        font: quickText.font
-                    }
                     implicitHeight: Math.min(Math.max(Theme.touchTargetSize, contentHeight
                                                       + topPadding + bottomPadding), Math.max(
                                                  Theme.touchTargetSize, 40 * quickMetrics.height
@@ -391,6 +291,10 @@ Dialog {
                         radius: Theme.radiusSmall
                         border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
                         border.color: Theme.focusRingColor
+                    }
+                    FontMetrics {
+                        id: quickMetrics
+                        font: quickText.font
                     }
                 }
             }
@@ -480,10 +384,11 @@ Dialog {
             }
             ToolbarButton {
                 id: copyPreview
-                objectName: "copyPreviewImage"
                 property bool failed: false
                 readonly property string frame: preview.imageSource
                 onFrameChanged: failed = false
+                onClicked: failed = !cutLifecycle.copyPreview(frame)
+                objectName: "copyPreviewImage"
                 visible: preview.kind === "image" && !preview.busy && !quickView.directory
                          && image.status === Image.Ready && image.source.toString() === frame
                          && preview.requestedUri === quickView.entryUri && frame.startsWith(
@@ -491,13 +396,8 @@ Dialog {
                 text: qsTr("Copy preview image")
                 symbol: "content_copy"
                 compact: true
-                onClicked: failed = !cutLifecycle.copyPreview(frame)
             }
         }
-    }
-    FontMetrics {
-        id: externalMetrics
-        font: externalAction.font
     }
     footer: Item {
         objectName: "quickViewFooter"
@@ -507,33 +407,34 @@ Dialog {
             anchors.margins: Theme.space2XL
             anchors.topMargin: Theme.spaceM
             ToolbarButton {
+                onClicked: quickView.advance(-1, true)
                 compact: true
                 symbol: "chevron_left"
                 text: qsTranslate("GalleryView", "Previous")
                 enabled: quickView.canBrowse
-                onClicked: quickView.advance(-1, true)
             }
             ToolbarButton {
+                onClicked: quickView.playing = !quickView.playing
                 objectName: "quickSlide"
                 symbol: quickView.playing ? "pause" : "play_arrow"
                 text: quickView.playing ? qsTr("Stop slideshow") : qsTr("Slideshow")
                 compact: externalAction.visible || quickView.width < Theme.scaled(640)
                 checked: quickView.playing
                 enabled: quickView.canBrowse
-                onClicked: quickView.playing = !quickView.playing
             }
             ToolbarButton {
+                onClicked: quickView.advance(1, true)
                 compact: true
                 symbol: "chevron_right"
                 text: qsTranslate("GalleryView", "Next")
                 enabled: quickView.canBrowse
-                onClicked: quickView.advance(1, true)
             }
             Item {
                 Layout.fillWidth: true
             }
             ToolbarButton {
                 id: externalAction
+                onClicked: quickView.openExternal()
                 objectName: "quickViewExternal"
                 compact: externalMetrics.advanceWidth(text) + Theme.scaled(360) > quickView.width
                 symbol: compact ? "open_in_new" : ""
@@ -541,27 +442,26 @@ Dialog {
                 visible: !quickView.directory && !preview.busy && (preview.errorCode === "timeout"
                                                                    || preview.errorCode
                                                                    === "invalid_media")
-                onClicked: quickView.openExternal()
             }
             ToolbarButton {
+                onClicked: {
+                    quickView.imageFailed = false;
+                    quickView.stopMedia();
+                    preview.inspectPlayback(quickView.entryUri);
+                }
                 objectName: "quickViewRetry"
                 compact: externalAction.visible
                 symbol: compact ? "refresh" : ""
                 text: qsTr("Retry")
                 visible: !quickView.directory && !preview.busy && (preview.kind === "error"
                                                                    || quickView.imageFailed)
-                onClicked: {
-                    quickView.imageFailed = false;
-                    quickView.stopMedia();
-                    preview.inspectPlayback(quickView.entryUri);
-                }
             }
             ToolbarButton {
+                onClicked: quickView.close()
                 objectName: "quickViewClose"
                 compact: externalAction.visible
                 symbol: compact ? "close" : ""
                 text: qsTr("Close")
-                onClicked: quickView.close()
             }
         }
     }
@@ -584,5 +484,105 @@ Dialog {
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Motion.popupEffectsCurve
         }
+    }
+    Connections {
+        function onActiveChanged() {
+            if (!quickView.host.active)
+                quickView.playing = false;
+        }
+        target: quickView.host
+    }
+    Timer {
+        onTriggered: {
+            if (!quickView.host.active || (!preview.busy && !quickView.advance(1, true)))
+                quickView.playing = false;
+        }
+        interval: 4000
+        repeat: true
+        running: quickView.opened && quickView.playing
+    }
+    Shortcut {
+        onActivated: quickView.close()
+        sequence: "Space"
+        autoRepeat: false
+        enabled: quickView.visible
+    }
+    Shortcut {
+        onActivated: quickView.advance(-1, false)
+        sequences: ["Left", "Up"]
+        enabled: quickView.opened
+    }
+    Shortcut {
+        onActivated: quickView.advance(1, false)
+        sequences: ["Right", "Down"]
+        enabled: quickView.opened
+    }
+    Shortcut {
+        onActivated: quickView.openExternal()
+        sequences: ["Return", "Enter"]
+        enabled: quickView.opened && !quickView.directory
+    }
+    PreviewModel {
+        id: preview
+        objectName: "previewModel"
+    }
+    PreviewModel {
+        id: cachedPreview
+        objectName: "quickViewCachedPreview"
+    }
+    Timer {
+        id: fullPreviewDelay
+        onTriggered: {
+            if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
+                preview.inspectPlayback(quickView.entryUri);
+        }
+        interval: 250
+        repeat: false
+    }
+    Connections {
+        function onImageSourceChanged() {
+            if (cachedPreview.imageSource.length > 0)
+                fullPreviewDelay.restart();
+        }
+        function onErrorCodeChanged() {
+            if (cachedPreview.errorCode.length > 0) {
+                fullPreviewDelay.stop();
+                if (quickView.visible && !quickView.directory && quickView.entryUri.length > 0)
+                    preview.inspectPlayback(quickView.entryUri);
+            }
+        }
+        target: cachedPreview
+    }
+    AudioOutput {
+        id: audioOutput
+        objectName: "quickViewAudioOutput"
+    }
+    MediaPlayer {
+        id: mediaPlayer
+        onMediaStatusChanged: status => {
+            if (status === MediaPlayer.InvalidMedia)
+                quickView.reportMediaFailure();
+        }
+        onErrorOccurred: (error, errorString) => {
+            if (error !== MediaPlayer.NoError)
+                quickView.reportMediaFailure();
+        }
+        objectName: "quickViewMedia"
+        audioOutput: audioOutput
+        videoOutput: videoSurface.item
+        autoPlay: true
+    }
+    Connections {
+        function onMediaSourceChanged() {
+            mediaPlayer.stop();
+            mediaPlayer.source = preview.mediaSource;
+            if (preview.mediaSource.length > 0)
+                quickView.mediaFailed = false;
+        }
+        target: preview
+    }
+    FontMetrics {
+        id: externalMetrics
+        font: externalAction.font
     }
 }

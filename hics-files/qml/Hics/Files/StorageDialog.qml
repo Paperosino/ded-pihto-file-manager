@@ -7,14 +7,6 @@ import Hics.Native
 
 Dialog {
     id: dialog
-    objectName: "storageDialog"
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    width: Math.min(660, parent.width - Theme.space3XL)
-    height: Math.min(550, parent.height - Theme.space3XL)
-    padding: Theme.padXL
     property Item owner
     readonly property var nfsPlan: service.nfsPlan.length ? JSON.parse(service.nfsPlan) : null
     readonly property bool showNfs: !!nfsPlan && nfsPlan.address === address.text.trim() && !listing
@@ -37,53 +29,54 @@ Dialog {
     property bool missingRequested: false
     property int revealEpoch: 0
     property string revealAddress: ""
-    onListingChanged: {
-        missingRequested = false;
-        highlightedRows = [];
-        const epoch = ++revealEpoch;
-        if (!visible || !listing || listing.offline || !service.remote.length
-                || service.preliminary.length)
-            return;
-        Qt.callLater(function () {
-            if (epoch !== revealEpoch || !visible || !listing || listing.offline
-                    || service.preliminary.length)
-                return;
-            if (requestedNames.length && address.text.trim() === revealAddress && !remoteSignaled) {
-                const wanted = new Set(requestedNames);
-                const rows = [];
-                for (let i = 0; i < listing.items.length; ++i) {
-                    const item = listing.items[i];
-                    let leaf = item.label;
-                    if (item.leaf !== undefined) {
-                        try {
-                            leaf = decodeURIComponent(item.leaf);
-                        } catch (_) {
-                            continue;
-                        }
-                    }
-                    if (wanted.delete(leaf))
-                        rows.push(i);
-                }
-                highlightedRows = rows;
-                missingRequested = wanted.size > 0;
-                if (rows.length) {
-                    remoteList.currentIndex = rows[0];
-                    remoteList.positionViewAtIndex(rows[0], ListView.Contain);
-                    remoteList.forceActiveFocus();
-                } else
-                    remoteList.currentIndex = -1;
-            }
-            markRemoteOpened();
-        });
-    }
-    onMountChallengeChanged: {
-        password.clear();
-        if (mountChallenge)
-            Qt.callLater(function () {
-                if (dialog.mountChallenge && dialog.visible)
-                    (dialog.mountUser ? loginName : password).forceActiveFocus();
-            });
-    }
+    readonly property var routes: service.routes ? JSON.parse(service.routes) : ({})
+    readonly property string scheme: address.text.trim().split(":")[0]
+    readonly property bool s3Address: address.text.trim().startsWith("s3://")
+    readonly property bool cameraListing: listing?.scheme === "mtp"
+    readonly property bool sftpListing: listing?.scheme === "sftp"
+    readonly property bool s3Listing: listing?.scheme === "s3"
+    readonly property bool nativeScheme: /^(s3|sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
+    readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
+    readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
+    readonly property bool ftpFamily: plainFtp || address.text.trim().startsWith("ftps://")
+    readonly property bool smbShare: listing?.scheme === "smb"
+    readonly property bool basicTransfer: cameraListing || s3Listing || smbShare || ftpFamily
+    readonly property bool useNative: nativeScheme && !systemMode.checked
+    readonly property var listing: service.preliminary.length ? JSON.parse(service.preliminary) :
+                                                                service.remote.length ? JSON.parse(
+                                                                                            service.remote) :
+                                                                                        null
+    readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
+    property string localFolder: ""
+    property string localPath: ""
+    property string captured: ""
+    property string draftSources: ""
+    property string draftLabel: ""
+    readonly property int exportCount: captured ? JSON.parse(captured).length : 0
+    property string uploadName: ""
+    property string editing: ""
+    property int editIndex: -1
+    readonly property bool confirming: editing === "renameReplace" || editing === "delete"
+                                       || editing === "replace"
+    property string confirmedName: ""
+    property bool remoteSignaled: false
+    property bool remoteFailureSignaled: false
+    property bool autoConnectPending: false
+    property bool remoteAttempted: false
+    property string attemptedAddress: ""
+    readonly property string offeredHash: service.failure.startsWith("certificate:")
+                                          && attemptedAddress === address.text.trim()
+                                          ? service.failure.slice(12) : ""
+    readonly property bool sshOffer: offeredHash.startsWith("SHA256:")
+                                     && attemptedAddress.startsWith("sftp://")
+    // The closed dialog always enumerates afresh on open. Never replace
+    // an active remote listing or interrupt a mount challenge on resume.
+    property bool mountRefreshPending: false
+    readonly property bool canReloadDrives: opened && !service.busy && !service.waiting && !listing &&
+                                            !document && !editing && !confirming && !mountChallenge
+    signal navigate(string uri)
+    signal remoteOpened(string uri)
+    signal remoteFailed(string uri)
     function answerMount() {
         if (!mountChallenge || loginName.inputMethodComposing || password.inputMethodComposing)
             return;
@@ -105,30 +98,6 @@ Dialog {
         remember.checked = false;
         address.forceActiveFocus();
     }
-    Connections {
-        target: service
-        function onFailureChanged() {
-            if (dialog.openingVolume && ["staleMount", "disconnectedMount"].includes(
-                        service.failure))
-                dialog.mountIssues = Object.assign({}, dialog.mountIssues, {
-                                                       [dialog.openingVolume]: service.failure
-                                                   });
-            if (["connection", "offline", "timeout", "refused"].includes(service.failure))
-                dialog.unavailablePlaces = Object.assign({}, dialog.unavailablePlaces, {
-                                                             [dialog.activePlace]: true
-                                                         });
-        }
-        function onRemoteChanged() {
-            filterButton.checked = false;
-            if (service.remote && !JSON.parse(service.remote).offline) {
-                const updated = Object.assign({}, dialog.unavailablePlaces);
-                delete updated[dialog.activePlace];
-                dialog.unavailablePlaces = updated;
-            }
-        }
-    }
-    readonly property var routes: service.routes ? JSON.parse(service.routes) : ({})
-    readonly property string scheme: address.text.trim().split(":")[0]
     function applyRoute() {
         systemMode.checked = ["sftp", "smb", "davs"].includes(scheme) && routes[scheme] === true;
         if (systemMode.checked) {
@@ -136,75 +105,6 @@ Dialog {
             agentMode.checked = false;
             remember.checked = false;
         }
-    }
-    onRoutesChanged: if (opened && !listing)
-                         applyRoute()
-    onSchemeChanged: applyRoute()
-    readonly property bool s3Address: address.text.trim().startsWith("s3://")
-    readonly property bool cameraListing: listing?.scheme === "mtp"
-    readonly property bool sftpListing: listing?.scheme === "sftp"
-    readonly property bool s3Listing: listing?.scheme === "s3"
-    readonly property bool nativeScheme: /^(s3|sftp|davs|smb|ftps?):\/\//.test(address.text.trim())
-    readonly property bool port990: /^ftps:\/\/[^/]+:990(\/|$)/.test(address.text.trim())
-    readonly property bool plainFtp: address.text.trim().startsWith("ftp://")
-    readonly property bool ftpFamily: plainFtp || address.text.trim().startsWith("ftps://")
-    readonly property bool smbShare: listing?.scheme === "smb"
-    readonly property bool basicTransfer: cameraListing || s3Listing || smbShare || ftpFamily
-    readonly property bool useNative: nativeScheme && !systemMode.checked
-    readonly property var listing: service.preliminary.length ? JSON.parse(service.preliminary) :
-                                                                service.remote.length ? JSON.parse(
-                                                                                            service.remote) :
-                                                                                        null
-    readonly property var document: service.preview.length ? JSON.parse(service.preview) : null
-    component LoginField: TextField {
-        Layout.fillWidth: true
-        Layout.minimumWidth: Theme.spaceXL
-        implicitHeight: Theme.rowHeights[4]
-        leftPadding: Theme.padM
-        rightPadding: Theme.padM
-        color: Theme.onSurface
-        placeholderTextColor: Theme.onSurfaceVariant
-        Accessible.name: placeholderText
-        font.family: Theme.fontFamily
-        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
-        background: Rectangle {
-            radius: height / 2
-            color: Theme.surfaceContainerLow
-            border.width: parent.activeFocus ? Theme.focusStrokeWidth : 1
-            border.color: parent.activeFocus ? Theme.focusRingColor : Theme.outline
-        }
-    }
-    // REQ-UX-023: every editable text field in the dialog uses the product-owned
-    // bounded async clipboard policy. Read-only previews keep no insertion policy.
-    FilenamePastePolicy {
-        id: addressPaste
-        target: address
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: loginNamePaste
-        target: loginName
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: passwordPaste
-        target: password
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: bridgeLocationPaste
-        target: bridgeLocation
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: targetNamePaste
-        target: targetName
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: filterTextPaste
-        target: filterText
-        plainText: true
     }
     function invalidatePasteScopes() {
         addressPaste.invalidateScope();
@@ -214,35 +114,6 @@ Dialog {
         targetNamePaste.invalidateScope();
         filterTextPaste.invalidateScope();
     }
-    FilePicker {
-        id: uploadPicker
-        objectName: "uploadPicker"
-        category: "upload"
-        controlPrefix: "uploadPicker"
-        localOnly: true
-        returnFocusItem: dialog.editing === "upload" ? targetName : chooseLocal
-        onPicked: (uris, sources) => {
-            if (!dialog.opened || service.busy || !dialog.listing || dialog.editing)
-                return;
-            const names = JSON.parse(destination.sourceNamesJson(sources) || "[]");
-            if (names.length !== 1)
-                return;
-            dialog.edit("upload", -1, names[0], sources);
-        }
-    }
-    signal navigate(string uri)
-    property string localFolder: ""
-    property string localPath: ""
-    property string captured: ""
-    property string draftSources: ""
-    property string draftLabel: ""
-    readonly property int exportCount: captured ? JSON.parse(captured).length : 0
-    property string uploadName: ""
-    property string editing: ""
-    property int editIndex: -1
-    readonly property bool confirming: editing === "renameReplace" || editing === "delete"
-                                       || editing === "replace"
-    property string confirmedName: ""
     function confirmChange(action, index, name) {
         if (service.busy || editing || !listing?.items[index]?.guarded)
             return;
@@ -289,12 +160,6 @@ Dialog {
         service.transfer(editing, editIndex, editing === "upload" ? draftSources : "",
                          targetName.text);
     }
-    signal remoteOpened(string uri)
-    signal remoteFailed(string uri)
-    property bool remoteSignaled: false
-    property bool remoteFailureSignaled: false
-    property bool autoConnectPending: false
-    property bool remoteAttempted: false
     function markRemoteOpened() {
         if (remoteSignaled || !address.text.trim().length)
             return;
@@ -357,12 +222,6 @@ Dialog {
         close();
         navigate(uri);
     }
-    property string attemptedAddress: ""
-    readonly property string offeredHash: service.failure.startsWith("certificate:")
-                                          && attemptedAddress === address.text.trim()
-                                          ? service.failure.slice(12) : ""
-    readonly property bool sshOffer: offeredHash.startsWith("SHA256:")
-                                     && attemptedAddress.startsWith("sftp://")
     function connectServer(fingerprint = "", automatic = false) {
         if (service.busy || address.inputMethodComposing || !address.text.trim())
             return;
@@ -387,11 +246,6 @@ Dialog {
         } else
             service.request("connect", address.text.trim());
     }
-    // The closed dialog always enumerates afresh on open. Never replace
-    // an active remote listing or interrupt a mount challenge on resume.
-    property bool mountRefreshPending: false
-    readonly property bool canReloadDrives: opened && !service.busy && !service.waiting && !listing &&
-                                            !document && !editing && !confirming && !mountChallenge
     function revalidateMounts() {
         mountRefreshPending = visible;
         flushMountRefresh();
@@ -402,6 +256,56 @@ Dialog {
         mountRefreshPending = false;
         service.request("list", "");
     }
+    onListingChanged: {
+        missingRequested = false;
+        highlightedRows = [];
+        const epoch = ++revealEpoch;
+        if (!visible || !listing || listing.offline || !service.remote.length
+                || service.preliminary.length)
+            return;
+        Qt.callLater(function () {
+            if (epoch !== revealEpoch || !visible || !listing || listing.offline
+                    || service.preliminary.length)
+                return;
+            if (requestedNames.length && address.text.trim() === revealAddress && !remoteSignaled) {
+                const wanted = new Set(requestedNames);
+                const rows = [];
+                for (let i = 0; i < listing.items.length; ++i) {
+                    const item = listing.items[i];
+                    let leaf = item.label;
+                    if (item.leaf !== undefined) {
+                        try {
+                            leaf = decodeURIComponent(item.leaf);
+                        } catch (_) {
+                            continue;
+                        }
+                    }
+                    if (wanted.delete(leaf))
+                        rows.push(i);
+                }
+                highlightedRows = rows;
+                missingRequested = wanted.size > 0;
+                if (rows.length) {
+                    remoteList.currentIndex = rows[0];
+                    remoteList.positionViewAtIndex(rows[0], ListView.Contain);
+                    remoteList.forceActiveFocus();
+                } else
+                    remoteList.currentIndex = -1;
+            }
+            markRemoteOpened();
+        });
+    }
+    onMountChallengeChanged: {
+        password.clear();
+        if (mountChallenge)
+            Qt.callLater(function () {
+                if (dialog.mountChallenge && dialog.visible)
+                    (dialog.mountUser ? loginName : password).forceActiveFocus();
+            });
+    }
+    onRoutesChanged: if (opened && !listing)
+                         applyRoute()
+    onSchemeChanged: applyRoute()
     onCanReloadDrivesChanged: if (canReloadDrives)
                                   Qt.callLater(flushMountRefresh)
     onOpened: {
@@ -441,46 +345,14 @@ Dialog {
         if (owner && owner.visible)
             owner.forceActiveFocus();
     }
-    StorageModel {
-        id: service
-        implicitTls: implicitMode.visible && implicitMode.checked
-        objectName: "storageModel"
-        onMounted: uri => dialog.openUri(uri)
-        onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted",
-                                                              "renamed"].includes(notice))
-                             dialog.editing = ""
-        onBusyChanged: {
-            if (!busy)
-                dialog.tryAutoConnect();
-            if (!busy && !failure && (notice === "prepare-delete" || notice
-                                      === "prepare-replace")) {
-
-                dialog.editing = notice.slice(8);
-                safeCancel.forceActiveFocus();
-            }
-        }
-        onWaitingChanged: {
-            if (waiting) {
-                dialog.editing = "";
-                Qt.callLater(function () {
-                    if (service.waiting)
-                        retryTransfer.forceActiveFocus();
-                });
-            } else
-                dialog.tryAutoConnect();
-        }
-        onFailureChanged: {
-            if (failure && (dialog.confirming || (dialog.editing === "rename" && failure
-                                                  === "s3Version")))
-                dialog.editing = "";
-            if (failure && dialog.remoteAttempted && !failure.startsWith("certificate:") && failure
-                    !== "vault" && failure !== "profile" && dialog.visible && address.text.trim(
-                        ).length && !dialog.remoteFailureSignaled) {
-                dialog.remoteFailureSignaled = true;
-                dialog.remoteFailed(address.text.trim());
-            }
-        }
-    }
+    objectName: "storageDialog"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    width: Math.min(660, parent.width - Theme.space3XL)
+    height: Math.min(550, parent.height - Theme.space3XL)
+    padding: Theme.padXL
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusLarge
@@ -500,10 +372,10 @@ Dialog {
             }
             ToolbarButton {
                 id: closeButton
+                onClicked: dialog.close()
                 text: qsTr("Close")
                 symbol: "close"
                 compact: true
-                onClicked: dialog.close()
             }
         }
         Label {
@@ -514,17 +386,12 @@ Dialog {
             wrapMode: Text.Wrap
         }
         RowLayout {
-            Layout.fillWidth: true
-            visible: !dialog.listing
             onVisibleChanged: if (!visible && addressPaste)
                                   addressPaste.invalidateScope()
+            Layout.fillWidth: true
+            visible: !dialog.listing
             TextField {
                 id: address
-                ContextMenu.menu: TextPasteMenu {
-                    editor: address
-                    policy: addressPaste
-                }
-                enabled: !service.busy
                 onTextChanged: {
                     if (!service.busy && !dialog.listing && service.failure)
                         service.cancel();
@@ -539,6 +406,12 @@ Dialog {
                             && service.agentAvailable();
                     remember.checked = false;
                 }
+                onAccepted: dialog.connectServer()
+                ContextMenu.menu: TextPasteMenu {
+                    editor: address
+                    policy: addressPaste
+                }
+                enabled: !service.busy
                 objectName: "serverAddress"
                 inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
                 Layout.fillWidth: true
@@ -561,9 +434,12 @@ Dialog {
                     border.color: address.activeFocus ? Theme.focusRingColor : Theme.outline
                     border.width: address.activeFocus ? Theme.focusStrokeWidth : 1
                 }
-                onAccepted: dialog.connectServer()
             }
             ToolbarButton {
+                onClicked: if (service.busy)
+                               service.cancel()
+                           else
+                               dialog.connectServer()
                 objectName: "serverConnect"
                 text: service.busy ? qsTr("Cancel") : qsTr("Connect")
                 compact: dialog.width < 460
@@ -585,10 +461,6 @@ Dialog {
                         }
                     }
                 }
-                onClicked: if (service.busy)
-                               service.cancel()
-                           else
-                               dialog.connectServer()
             }
         }
         Label {
@@ -604,23 +476,27 @@ Dialog {
             policy: addressPaste
         }
         RowLayout {
-            visible: (dialog.nativeScheme || dialog.mountChallenge) && !dialog.listing
             onVisibleChanged: if (!visible) {
                                   if (loginNamePaste)
                                       loginNamePaste.invalidateScope();
                                   if (passwordPaste)
                                       passwordPaste.invalidateScope();
                               }
+            visible: (dialog.nativeScheme || dialog.mountChallenge) && !dialog.listing
             Layout.fillWidth: true
             LoginField {
                 id: loginName
+                onVisibleChanged: if (!visible && loginNamePaste)
+                                      loginNamePaste.invalidateScope()
+                onTextChanged: dialog.needsLogin = false
+                onAccepted: if (dialog.mountChallenge && !dialog.mountSecret)
+                                dialog.answerMount()
+                            else
+                                password.forceActiveFocus()
                 ContextMenu.menu: TextPasteMenu {
                     editor: loginName
                     policy: loginNamePaste
                 }
-                onVisibleChanged: if (!visible && loginNamePaste)
-                                      loginNamePaste.invalidateScope()
-                onTextChanged: dialog.needsLogin = false
                 objectName: "remoteUser"
                 visible: dialog.mountChallenge ? dialog.mountUser : dialog.useNative
                 enabled: dialog.mountChallenge || (!service.busy && !dialog.anonymous)
@@ -628,51 +504,47 @@ Dialog {
                                                              dialog.s3Address ? qsTr(
                                                                                     "Access key ID") :
                                                                                 qsTr("Username")
-                onAccepted: if (dialog.mountChallenge && !dialog.mountSecret)
-                                dialog.answerMount()
-                            else
-                                password.forceActiveFocus()
             }
             LoginField {
                 id: password
+                onVisibleChanged: if (!visible && passwordPaste)
+                                      passwordPaste.invalidateScope()
+                onAccepted: if (dialog.mountChallenge)
+                                dialog.answerMount()
+                            else
+                                dialog.connectServer()
                 objectName: "remoteSecret"
                 ContextMenu.menu: TextPasteMenu {
                     editor: password
                     policy: passwordPaste
                 }
-                onVisibleChanged: if (!visible && passwordPaste)
-                                      passwordPaste.invalidateScope()
                 visible: dialog.mountChallenge ? dialog.mountSecret : dialog.useNative &&
                                                  !agentMode.checked && !dialog.anonymous
                 enabled: dialog.mountChallenge || !service.busy
                 placeholderText: dialog.s3Address ? qsTr("Secret access key") : qsTr("Password")
                 echoMode: TextInput.Password
-                onAccepted: if (dialog.mountChallenge)
-                                dialog.answerMount()
-                            else
-                                dialog.connectServer()
             }
             ToolbarButton {
+                onClicked: dialog.answerMount()
                 objectName: "mountSubmit"
                 visible: dialog.mountChallenge
                 text: qsTr("Connect")
                 symbol: "arrow_forward"
                 compact: dialog.width < 460
                 enabled: !dialog.mountUser || loginName.text.length > 0
-                onClicked: dialog.answerMount()
             }
             ToolbarButton {
                 id: systemMode
-                objectName: "systemMode"
-                visible: !dialog.mountChallenge && !dialog.ftpFamily && !dialog.s3Address
-                text: qsTr("Use GVfs")
-                checkable: true
-                enabled: !service.busy && !(dialog.scheme === "sftp" && dialog.routes.sftpRequired)
                 onToggled: {
                     password.clear();
                     agentMode.checked = false;
                     remember.checked = false;
                 }
+                objectName: "systemMode"
+                visible: !dialog.mountChallenge && !dialog.ftpFamily && !dialog.s3Address
+                text: qsTr("Use GVfs")
+                checkable: true
+                enabled: !service.busy && !(dialog.scheme === "sftp" && dialog.routes.sftpRequired)
             }
         }
         TextPasteStatus {
@@ -691,49 +563,45 @@ Dialog {
             spacing: Theme.spaceXS
             ToolbarButton {
                 id: implicitMode
+                onToggled: {
+                    password.clear();
+                    dialog.attemptedAddress = "";
+                }
                 objectName: "implicitMode"
                 visible: address.text.trim().startsWith("ftps://")
                 enabled: !service.busy && !dialog.port990
                 checkable: true
                 text: qsTr("Implicit TLS")
                 symbol: "lock"
-                onToggled: {
-                    password.clear();
-                    dialog.attemptedAddress = "";
-                }
             }
             ToolbarButton {
                 id: agentMode
+                onToggled: {
+                    password.clear();
+                    remember.checked = false;
+                }
                 objectName: "sshAgent"
                 text: qsTr("SSH agent")
                 visible: address.text.trim().startsWith("sftp://")
                 enabled: !service.busy
                 checkable: true
-                onToggled: {
-                    password.clear();
-                    remember.checked = false;
-                }
             }
             ToolbarButton {
                 id: publicMode
-                objectName: "anonymousAccess"
-                visible: dialog.anonymousAllowed
-                enabled: !service.busy
-                checkable: true
-                text: qsTr("Anonymous access")
-                symbol: checked ? "check" : "lock_open"
                 onToggled: {
                     loginName.clear();
                     password.clear();
                     remember.checked = false;
                     dialog.needsLogin = false;
                 }
+                objectName: "anonymousAccess"
+                visible: dialog.anonymousAllowed
+                enabled: !service.busy
+                checkable: true
+                text: qsTr("Anonymous access")
+                symbol: checked ? "check" : "lock_open"
             }
             ToolbarButton {
-                objectName: "savePlace"
-                text: qsTr("Save place")
-                symbol: "add"
-                enabled: !service.busy && (!!loginName.text || dialog.anonymous)
                 onClicked: service.request("savePlace", JSON.stringify({
                                                                            address: address.text.trim(
                                                                                         ),
@@ -745,6 +613,10 @@ Dialog {
                                                                                      "password",
                                                                            implicit: implicitMode.checked
                                                                        }))
+                objectName: "savePlace"
+                text: qsTr("Save place")
+                symbol: "add"
+                enabled: !service.busy && (!!loginName.text || dialog.anonymous)
             }
             ToolbarButton {
                 id: remember
@@ -756,14 +628,14 @@ Dialog {
                 symbol: checked ? "check" : "lock"
             }
             ToolbarButton {
-                objectName: "forgetPassword"
-                visible: remember.checked
-                enabled: !service.busy && loginName.text.length > 0
-                text: qsTr("Forget password")
                 onClicked: {
                     password.clear();
                     service.forget(address.text.trim(), loginName.text);
                 }
+                objectName: "forgetPassword"
+                visible: remember.checked
+                enabled: !service.busy && loginName.text.length > 0
+                text: qsTr("Forget password")
             }
         }
         Label {
@@ -782,10 +654,10 @@ Dialog {
                       "Leave the password blank to use the saved one. A new password is saved after sign-in.")
         }
         ColumnLayout {
-            Layout.fillWidth: true
-            visible: service.bridgePath.length > 0
             onVisibleChanged: if (!visible && bridgeLocationPaste)
                                   bridgeLocationPaste.invalidateScope()
+            Layout.fillWidth: true
+            visible: service.bridgePath.length > 0
             spacing: Theme.spaceS
             Label {
                 Layout.fillWidth: true
@@ -808,21 +680,21 @@ Dialog {
                     selectByMouse: true
                 }
                 ToolbarButton {
-                    symbol: "content_copy"
-                    text: qsTr("Copy path")
-                    compact: true
                     onClicked: {
                         bridgeLocation.selectAll();
                         bridgeLocationPaste.copy();
                         bridgeLocation.deselect();
                     }
+                    symbol: "content_copy"
+                    text: qsTr("Copy path")
+                    compact: true
                 }
                 ToolbarButton {
+                    onClicked: service.transfer("releaseBridge", -1, "", "")
                     symbol: "close"
                     text: qsTr("Unmount")
                     compact: true
                     enabled: !service.busy
-                    onClicked: service.transfer("releaseBridge", -1, "", "")
                 }
             }
         }
@@ -930,31 +802,31 @@ Dialog {
             RowLayout {
                 Layout.alignment: Qt.AlignRight
                 ToolbarButton {
-                    objectName: "discardTransfer"
-                    text: qsTr("Cancel")
-                    symbol: "close"
-                    compact: true
                     onClicked: {
                         service.cancel();
                         remoteList.forceActiveFocus();
                     }
+                    objectName: "discardTransfer"
+                    text: qsTr("Cancel")
+                    symbol: "close"
+                    compact: true
                 }
                 ToolbarButton {
                     id: retryTransfer
+                    onClicked: service.retry()
                     objectName: "retryTransfer"
                     text: qsTr("Retry")
                     symbol: "refresh"
                     enabled: !service.busy
-                    onClicked: service.retry()
                 }
             }
         }
         Label {
+            readonly property bool stalled: service.transferRate === "slow"
+            readonly property var parts: service.transferRate.split("|")
             objectName: "networkTransferRate"
             Layout.fillWidth: true
             visible: service.busy && service.transferRate.length > 0
-            readonly property bool stalled: service.transferRate === "slow"
-            readonly property var parts: service.transferRate.split("|")
             color: stalled ? Theme.onSecondaryContainer : Theme.onSurface
             background: Rectangle {
                 color: parent.stalled ? Theme.secondaryContainer : Theme.surfaceContainerLow
@@ -970,14 +842,6 @@ Dialog {
             Accessible.name: text
         }
         Label {
-            Layout.fillWidth: true
-            objectName: "storageError"
-            textFormat: Text.PlainText
-            visible: !service.waiting && (service.failure.length > 0 || dialog.needsLogin)
-            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
-            text: service.protocolReason && !dialog.needsLogin ? Format.pair(qsTr("%1 · %2"),
-                                                                             message, service.protocolReason) :
-                                                                 message
             readonly property string message: {
                 if (dialog.needsLogin)
                     return qsTr("Select anonymous access or enter a username.");
@@ -1144,6 +1008,14 @@ Dialog {
                     return qsTr("The operation failed. Refresh and try again.");
                 }
             }
+            Layout.fillWidth: true
+            objectName: "storageError"
+            textFormat: Text.PlainText
+            visible: !service.waiting && (service.failure.length > 0 || dialog.needsLogin)
+            //: %1 is the leading label or value, %2 its accompanying detail. Localize the separator.
+            text: service.protocolReason && !dialog.needsLogin ? Format.pair(qsTr("%1 · %2"),
+                                                                             message, service.protocolReason) :
+                                                                 message
             color: Theme.error
             wrapMode: Text.Wrap
             Accessible.role: Accessible.AlertMessage
@@ -1163,13 +1035,13 @@ Dialog {
                 color: Theme.onSurface
             }
             ToolbarButton {
+                onClicked: dialog.connectServer(dialog.offeredHash)
                 objectName: "ftpsAccept"
                 text: dialog.sshOffer ? qsTr("Save SSH key and connect") : qsTr(
                                             "Trust for this session")
                 symbol: "check"
                 enabled: !service.busy && (!loginName.text || password.text.length > 0
                                            || remember.checked || agentMode.checked)
-                onClicked: dialog.connectServer(dialog.offeredHash)
             }
         }
         ListView {
@@ -1195,6 +1067,7 @@ Dialog {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceXS
                     ToolbarButton {
+                        onClicked: dialog.choosePlace(place.modelData)
                         objectName: "savedPlace-" + place.index
                         Layout.fillWidth: true
                         Layout.minimumWidth: Theme.scaled(40)
@@ -1212,26 +1085,25 @@ Dialog {
                         }
                         symbol: place.down ? "error" : "folder"
                         contentColor: place.down ? Theme.error : Theme.onSurface
-                        onClicked: dialog.choosePlace(place.modelData)
                     }
                     ToolbarButton {
+                        onClicked: {
+                            dialog.choosePlace(place.modelData);
+                            service.request("snapshot", place.modelData.id);
+                        }
                         objectName: "lastListing-" + place.index
                         enabled: !service.busy
                         text: qsTr("Last listing")
                         compact: true
                         symbol: "history"
-                        onClicked: {
-                            dialog.choosePlace(place.modelData);
-                            service.request("snapshot", place.modelData.id);
-                        }
                     }
                     ToolbarButton {
+                        onClicked: service.request("removePlace", place.modelData.id)
                         objectName: "removePlace-" + place.index
                         text: qsTr("Remove place and snapshot")
                         enabled: !service.busy
                         compact: true
                         symbol: "delete"
-                        onClicked: service.request("removePlace", place.modelData.id)
                     }
                 }
             }
@@ -1259,18 +1131,19 @@ Dialog {
                 font.pixelSize: Theme.fontLarge
             }
             ToolbarButton {
+                onClicked: service.request("list", "")
                 objectName: "refreshDrives"
                 text: qsTr("Refresh")
                 symbol: "refresh"
                 compact: true
                 enabled: !service.busy
-                onClicked: service.request("list", "")
             }
         }
         RowLayout {
             Layout.fillWidth: true
             visible: !!dialog.listing
             ToolbarButton {
+                onClicked: dialog.visitRemote(-1)
                 objectName: "remoteBack"
                 symbol: "arrow_back"
                 text: qsTr("Back")
@@ -1278,7 +1151,6 @@ Dialog {
                 enabled: !service.busy && !service.waiting && !dialog.editing && (!!dialog.document
                                                                                   || !!dialog.listing
                                                                                   ?.back)
-                onClicked: dialog.visitRemote(-1)
             }
             Label {
                 Layout.fillWidth: true
@@ -1305,13 +1177,6 @@ Dialog {
             }
             ToolbarButton {
                 id: filterButton
-                objectName: "remoteFilterButton"
-                compact: true
-                checkable: true
-                visible: !dialog.document && !dialog.editing
-                enabled: !service.busy
-                symbol: "filter_alt"
-                text: qsTr("Filter by name…")
                 onClicked: if (checked)
                                filterText.forceActiveFocus()
                 onCheckedChanged: if (!checked) {
@@ -1319,18 +1184,25 @@ Dialog {
                                       filterTimer.stop();
                                       remoteList.query = "";
                                   }
+                objectName: "remoteFilterButton"
+                compact: true
+                checkable: true
+                visible: !dialog.document && !dialog.editing
+                enabled: !service.busy
+                symbol: "filter_alt"
+                text: qsTr("Filter by name…")
             }
             ToolbarButton {
-                objectName: "remoteLeave"
-                text: service.busy ? qsTr("Cancel") : dialog.gvfsListing ? qsTr("Close") : dialog.offline
-                                                                           ? qsTr("Close snapshot") :
-                                                                             qsTr("Disconnect")
                 onClicked: {
                     dialog.editing = "";
                     service.leave();
                     service.request("list", "");
                     address.forceActiveFocus();
                 }
+                objectName: "remoteLeave"
+                text: service.busy ? qsTr("Cancel") : dialog.gvfsListing ? qsTr("Close") : dialog.offline
+                                                                           ? qsTr("Close snapshot") :
+                                                                             qsTr("Disconnect")
             }
         }
         Label {
@@ -1370,11 +1242,11 @@ Dialog {
                                                                      qsTr("s3://server/bucket/ · HTTPS, us-east-1. Select anonymous access for public buckets.")
         }
         Label {
+            readonly property bool unresolved: dialog.listing?.recovery === "pending"
             objectName: "smbRecoveryStatus"
             Layout.fillWidth: true
             visible: dialog.smbShare && !!dialog.listing?.recovery && !dialog.document &&
                      !dialog.editing
-            readonly property bool unresolved: dialog.listing?.recovery === "pending"
             text: unresolved ? qsTr(
                                    "Replacement unresolved. Check the files and backups before retrying.") :
                                qsTr("Interrupted replacement checked. The folder is up to date.")
@@ -1419,6 +1291,7 @@ Dialog {
             textFormat: Text.PlainText
         }
         ToolbarButton {
+            onClicked: service.transfer("importJpeg", -1, dialog.localFolder, "")
             objectName: "importJpeg"
             visible: dialog.cameraListing && !!dialog.listing?.items?.some(item => !item.folder &&
                                                                                    /\.jpe?g$/i.test(
@@ -1426,7 +1299,6 @@ Dialog {
             enabled: !service.busy && !!dialog.localFolder
             text: qsTr("Import all JPEG files")
             symbol: "download"
-            onClicked: service.transfer("importJpeg", -1, dialog.localFolder, "")
         }
         Flow {
             visible: !service.waiting && !dialog.gvfsListing && !dialog.offline &&
@@ -1435,34 +1307,38 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.spaceXS
             ToolbarButton {
+                onClicked: dialog.edit("upload", -1, dialog.uploadName)
                 objectName: "uploadLocal"
                 text: qsTr("Upload selection")
                 symbol: "upload"
                 enabled: !service.busy && !!dialog.uploadName
-                onClicked: dialog.edit("upload", -1, dialog.uploadName)
             }
             ToolbarButton {
                 id: chooseLocal
-                objectName: "chooseUploadFile"
-                text: qsTr("Choose file…")
-                symbol: "folder_open"
-                enabled: !service.busy
                 onClicked: {
                     uploadPicker.startDirectory = uploadPicker.destination.pickerFolder("upload")
                             ? "" : dialog.localFolder;
                     uploadPicker.open();
                 }
+                objectName: "chooseUploadFile"
+                text: qsTr("Choose file…")
+                symbol: "folder_open"
+                enabled: !service.busy
             }
             ToolbarButton {
+                onClicked: dialog.edit("folder", -1, "")
                 objectName: "createRemoteFolder"
                 visible: !dialog.ftpFamily && !dialog.s3Listing
                 text: qsTr("New folder")
                 symbol: "create_new_folder"
                 enabled: !service.busy
-                onClicked: dialog.edit("folder", -1, "")
             }
         }
         ColumnLayout {
+            Keys.onEscapePressed: if (!service.busy) {
+                                      dialog.editing = "";
+                                      remoteList.forceActiveFocus();
+                                  }
             visible: dialog.confirming && !!dialog.listing
             Layout.fillWidth: true
             spacing: Theme.spaceXS
@@ -1493,38 +1369,39 @@ Dialog {
                 Layout.alignment: Qt.AlignRight
                 ToolbarButton {
                     id: safeCancel
-                    objectName: "remoteCancelChange"
-                    text: qsTr("Cancel")
-                    enabled: !service.busy
                     onClicked: {
                         dialog.editing = "";
                         remoteList.forceActiveFocus();
                     }
+                    objectName: "remoteCancelChange"
+                    text: qsTr("Cancel")
+                    enabled: !service.busy
                 }
                 ToolbarButton {
+                    onClicked: service.transfer(dialog.editing, dialog.editIndex, dialog.editing
+                                                === "replace" ? dialog.captured : "",
+                                                dialog.confirmedName)
                     objectName: "remoteApplyChange"
                     destructive: true
                     text: dialog.editing === "delete" ? qsTr("Delete") : qsTr("Replace")
                     contentColor: Theme.error
                     symbol: dialog.editing === "delete" ? "delete" : "upload"
                     enabled: !service.busy
-                    onClicked: service.transfer(dialog.editing, dialog.editIndex, dialog.editing
-                                                === "replace" ? dialog.captured : "",
-                                                dialog.confirmedName)
                 }
             }
-            Keys.onEscapePressed: if (!service.busy) {
-                                      dialog.editing = "";
-                                      remoteList.forceActiveFocus();
-                                  }
         }
         RowLayout {
-            visible: !!dialog.editing && !dialog.confirming && !!dialog.listing
             onVisibleChanged: if (!visible && targetNamePaste)
                                   targetNamePaste.invalidateScope()
+            visible: !!dialog.editing && !dialog.confirming && !!dialog.listing
             Layout.fillWidth: true
             LoginField {
                 id: targetName
+                onAccepted: dialog.submitTransfer()
+                Keys.onEscapePressed: event => {
+                    dialog.editing = "";
+                    event.accepted = true;
+                }
                 objectName: "remoteName"
                 ContextMenu.menu: TextPasteMenu {
                     editor: targetName
@@ -1532,13 +1409,9 @@ Dialog {
                 }
                 enabled: !service.busy
                 placeholderText: qsTr("New name")
-                onAccepted: dialog.submitTransfer()
-                Keys.onEscapePressed: event => {
-                    dialog.editing = "";
-                    event.accepted = true;
-                }
             }
             ToolbarButton {
+                onClicked: dialog.submitTransfer()
                 objectName: "remoteConfirm"
                 text: dialog.editing === "rename" ? (dialog.sftpListing ? qsTr("Rename object") :
                                                                           qsTr("Copy and delete")) :
@@ -1546,14 +1419,13 @@ Dialog {
                                                                                   qsTr("Create")
                 symbol: "check"
                 enabled: !!targetName.text && !service.busy
-                onClicked: dialog.submitTransfer()
             }
             ToolbarButton {
+                onClicked: dialog.editing = ""
                 text: qsTr("Cancel")
                 symbol: "close"
                 compact: true
                 enabled: !service.busy
-                onClicked: dialog.editing = ""
             }
         }
         TextPasteStatus {
@@ -1587,15 +1459,8 @@ Dialog {
         }
         LoginField {
             id: filterText
-            objectName: "remoteFilter"
-            ContextMenu.menu: TextPasteMenu {
-                editor: filterText
-                policy: filterTextPaste
-            }
             onVisibleChanged: if (!visible && filterTextPaste)
                                   filterTextPaste.invalidateScope()
-            visible: filterButton.checked && !!dialog.listing && !dialog.document && !dialog.editing
-            placeholderText: qsTr("Filter by name…")
             onTextChanged: if (visible)
                                filterTimer.restart()
             onAccepted: remoteList.forceActiveFocus()
@@ -1604,6 +1469,13 @@ Dialog {
                 filterButton.checked = false;
                 remoteList.forceActiveFocus();
             }
+            objectName: "remoteFilter"
+            ContextMenu.menu: TextPasteMenu {
+                editor: filterText
+                policy: filterTextPaste
+            }
+            visible: filterButton.checked && !!dialog.listing && !dialog.document && !dialog.editing
+            placeholderText: qsTr("Filter by name…")
         }
         TextPasteStatus {
             objectName: "storageFilterPasteStatus"
@@ -1611,16 +1483,6 @@ Dialog {
         }
         ListView {
             id: remoteList
-            objectName: "remoteList"
-            activeFocusOnTab: true
-            keyNavigationEnabled: true
-            enabled: !service.waiting && !dialog.listing?.pending && !dialog.editing &&
-                     !filterTimer.running
-            visible: !!dialog.listing && !dialog.document
-            Layout.fillHeight: true
-            Layout.fillWidth: true
-            clip: true
-            spacing: Theme.spaceXS
             property string query: ""
             readonly property var source: dialog.listing?.items || []
             readonly property var matches: {
@@ -1633,36 +1495,18 @@ Dialog {
                 }
                 return found;
             }
-            function sourceRow(i) {
-                return matches ? (matches[i] ?? -1) : i;
-            }
-            model: matches ? matches.map(i => source[i]) : source
             property int settledFirst: 0
             readonly property int filterDelay: filterTimer.interval
             readonly property int scrollDelay: rangeTimer.interval
+            function sourceRow(i) {
+                return matches ? (matches[i] ?? -1) : i;
+            }
             onContentYChanged: if (visible)
                                    rangeTimer.restart()
             onCountChanged: {
                 settledFirst = 0;
                 rangeTimer.restart();
             }
-            Timer {
-                id: filterTimer
-                interval: 120
-                onTriggered: {
-                    remoteList.query = filterText.text.trim().toLocaleLowerCase();
-                    remoteList.currentIndex = remoteList.count ? 0 : -1;
-                    remoteList.positionViewAtBeginning();
-                }
-            }
-            Timer {
-                id: rangeTimer
-                interval: 150
-                onTriggered: remoteList.settledFirst = Math.max(0, remoteList.indexAt(1,
-                                                                                      remoteList.contentY
-                                                                                      + Theme.spaceXS))
-            }
-            ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: if (currentIndex >= 0 && !service.busy) {
                                       if (dialog.cameraListing &&
                                               !remoteList.model[currentIndex].folder) {
@@ -1678,27 +1522,24 @@ Dialog {
                     dialog.visitRemote(-1);
                 }
             }
-            Label {
-                visible: !remoteList.count
-                anchors.centerIn: parent
-                color: Theme.onSurfaceVariant
-                text: remoteList.query ? qsTr("No matches") : qsTr("This folder is empty.")
-            }
+            objectName: "remoteList"
+            activeFocusOnTab: true
+            keyNavigationEnabled: true
+            enabled: !service.waiting && !dialog.listing?.pending && !dialog.editing &&
+                     !filterTimer.running
+            visible: !!dialog.listing && !dialog.document
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            clip: true
+            spacing: Theme.spaceXS
+            model: matches ? matches.map(i => source[i]) : source
+            ScrollBar.vertical: ScrollBar {}
             delegate: ItemDelegate {
                 id: remoteRow
                 required property var modelData
                 required property int index
-                width: ListView.view.width
-                height: Math.max(Theme.touchTargetSize, Theme.scaled(48))
                 readonly property int sourceIndex: remoteList.sourceRow(index)
-                objectName: "remoteItem-" + sourceIndex
                 readonly property bool revealed: dialog.highlightedRows.includes(sourceIndex)
-                Accessible.selected: revealed
-                enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (
-                             !dialog.offline || !!modelData.cached)
-                activeFocusOnTab: true
-                focusPolicy: Qt.StrongFocus
-                Accessible.name: modelData.label
                 Keys.onReturnPressed: onClicked()
                 Keys.onEnterPressed: onClicked()
                 onClicked: {
@@ -1709,6 +1550,15 @@ Dialog {
                     } else
                         dialog.visitRemote(sourceIndex);
                 }
+                width: ListView.view.width
+                height: Math.max(Theme.touchTargetSize, Theme.scaled(48))
+                objectName: "remoteItem-" + sourceIndex
+                Accessible.selected: revealed
+                enabled: !service.busy && (!dialog.gvfsListing || !!modelData.folder) && (
+                             !dialog.offline || !!modelData.cached)
+                activeFocusOnTab: true
+                focusPolicy: Qt.StrongFocus
+                Accessible.name: modelData.label
                 contentItem: RowLayout {
                     MaterialIcon {
                         symbol: remoteRow.modelData.folder ? "folder" : "draft"
@@ -1724,6 +1574,7 @@ Dialog {
                         color: Theme.onSurface
                     }
                     ToolbarButton {
+                        onClicked: service.transfer("external", remoteRow.sourceIndex, "", "")
                         objectName: "openExternal-" + remoteRow.sourceIndex
                         visible: !dialog.offline && dialog.listing?.scheme === "sftp" &&
                                  !remoteRow.modelData.folder && !service.bridgePath.length
@@ -1731,9 +1582,9 @@ Dialog {
                         symbol: "open_in_new"
                         compact: true
                         text: qsTr("Open in the default application")
-                        onClicked: service.transfer("external", remoteRow.sourceIndex, "", "")
                     }
                     ToolbarButton {
+                        onClicked: service.transfer("bridge", remoteRow.sourceIndex, "", "")
                         objectName: "mountRemote-" + remoteRow.sourceIndex
                         visible: !dialog.offline && dialog.listing?.scheme === "sftp" &&
                                  !remoteRow.modelData.folder && !service.bridgePath.length
@@ -1741,20 +1592,21 @@ Dialog {
                         symbol: "folder_open"
                         compact: true
                         text: qsTr("Mount read-only")
-                        onClicked: service.transfer("bridge", remoteRow.sourceIndex, "", "")
                     }
                     ToolbarButton {
                         id: cameraDownload
+                        onClicked: service.transfer("download", remoteRow.sourceIndex,
+                                                    dialog.localFolder, "")
                         objectName: "downloadRemote-" + remoteRow.sourceIndex
                         visible: !!dialog.localFolder && !dialog.gvfsListing && !dialog.offline &&
                                  !remoteRow.modelData.folder
                         symbol: "download"
                         compact: true
                         text: qsTr("Download")
-                        onClicked: service.transfer("download", remoteRow.sourceIndex,
-                                                    dialog.localFolder, "")
                     }
                     ToolbarButton {
+                        onClicked: dialog.edit("rename", remoteRow.sourceIndex,
+                                               remoteRow.modelData.label)
                         objectName: "renameObject-" + remoteRow.sourceIndex
                         visible: !dialog.offline && (dialog.sftpListing || (dialog.s3Listing
                                                                             && dialog.listing.caps.copyDelete))
@@ -1762,36 +1614,34 @@ Dialog {
                         symbol: "edit"
                         compact: true
                         text: qsTr("Rename object")
-                        onClicked: dialog.edit("rename", remoteRow.sourceIndex,
-                                               remoteRow.modelData.label)
                     }
                     ToolbarButton {
+                        onClicked: dialog.edit("copy", remoteRow.sourceIndex,
+                                               remoteRow.modelData.label)
                         objectName: "copyRemote-" + remoteRow.sourceIndex
                         visible: !dialog.gvfsListing && !dialog.offline && !dialog.basicTransfer &&
                                  !remoteRow.modelData.folder
                         symbol: "content_copy"
                         compact: true
                         text: qsTr("Make a copy")
-                        onClicked: dialog.edit("copy", remoteRow.sourceIndex,
-                                               remoteRow.modelData.label)
                     }
                     ToolbarButton {
+                        onClicked: dialog.confirmChange("replace", remoteRow.sourceIndex,
+                                                        remoteRow.modelData.label)
                         visible: !!remoteRow.modelData.guarded && !!dialog.uploadName
                         objectName: "replaceRemote-" + remoteRow.sourceIndex
                         symbol: "upload"
                         compact: true
                         text: qsTr("Replace with selection")
-                        onClicked: dialog.confirmChange("replace", remoteRow.sourceIndex,
-                                                        remoteRow.modelData.label)
                     }
                     ToolbarButton {
+                        onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex,
+                                                        remoteRow.modelData.label)
                         visible: !!remoteRow.modelData.guarded
                         objectName: "deleteRemote-" + remoteRow.sourceIndex
                         symbol: "delete"
                         compact: true
                         text: qsTr("Delete from server")
-                        onClicked: dialog.confirmChange("delete", remoteRow.sourceIndex,
-                                                        remoteRow.modelData.label)
                     }
                     MaterialIcon {
                         visible: ((!dialog.cameraListing && !dialog.gvfsListing)
@@ -1820,6 +1670,28 @@ Dialog {
                         }
                     }
                 }
+            }
+            Timer {
+                id: filterTimer
+                onTriggered: {
+                    remoteList.query = filterText.text.trim().toLocaleLowerCase();
+                    remoteList.currentIndex = remoteList.count ? 0 : -1;
+                    remoteList.positionViewAtBeginning();
+                }
+                interval: 120
+            }
+            Timer {
+                id: rangeTimer
+                onTriggered: remoteList.settledFirst = Math.max(0, remoteList.indexAt(1,
+                                                                                      remoteList.contentY
+                                                                                      + Theme.spaceXS))
+                interval: 150
+            }
+            Label {
+                visible: !remoteList.count
+                anchors.centerIn: parent
+                color: Theme.onSurfaceVariant
+                text: remoteList.query ? qsTr("No matches") : qsTr("This folder is empty.")
             }
         }
         ScrollView {
@@ -1894,26 +1766,26 @@ Dialog {
                 }
             }
             ToolbarButton {
-                objectName: "nfsCopy"
-                symbol: "content_copy"
-                text: qsTr("Copy command")
                 onClicked: {
                     mountCommand.selectAll();
                     mountCommand.copy();
                     mountCommand.deselect();
                 }
+                objectName: "nfsCopy"
+                symbol: "content_copy"
+                text: qsTr("Copy command")
             }
         }
         ListView {
             id: volumes
+            onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0)
+                                      currentIndex = 0
             visible: !dialog.listing && !dialog.showNfs
             objectName: "storageVolumes"
             activeFocusOnTab: true
             enabled: visible
             keyNavigationEnabled: true
             currentIndex: count > 0 ? 0 : -1
-            onActiveFocusChanged: if (activeFocus && currentIndex < 0 && count > 0)
-                                      currentIndex = 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -1921,21 +1793,10 @@ Dialog {
             model: (service.devices.length ? JSON.parse(service.devices) : []).concat(
                        service.gvfsRows.length ? JSON.parse(service.gvfsRows) : [])
             ScrollBar.vertical: ScrollBar {}
-            Label {
-                anchors.centerIn: parent
-                visible: !volumes.count && !service.busy && !service.failure &&
-                         !service.driveUnavailable
-                text: qsTr("No drives or mounted shares found.")
-                color: Theme.onSurfaceVariant
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-            }
             delegate: Rectangle {
                 id: volume
                 required property int index
                 required property var modelData
-                width: ListView.view.width
                 function perform(action) {
                     dialog.openingVolume = modelData.network ? modelData.id : "";
                     service.request(modelData.gvfs ? "gvfsOpen" : action, JSON.stringify(
@@ -1960,37 +1821,38 @@ Dialog {
                         showActions();
                     }
                 }
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
-                    onTapped: point => volume.showActions(point.position.x, point.position.y)
-                }
-                HicsMenu {
-                    id: volumeMenu
-                    width: Math.min(dialog.width, Math.max(implicitWidth, Theme.space2XL * 10))
-                    HicsMenuItem {
-                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") :
-                                                                              qsTr("Mount")
-                        symbol: "folder"
-                        onTriggered: volume.perform(volume.modelData.uri ? "open" : "mount")
-                    }
-                    HicsMenuItem {
-                        objectName: "volumeMenuRelease-" + volume.index
-                        readonly property bool menuReady: volumeMenu.opened
-                        readonly property bool selectedForAction: volumeMenu.currentIndex === 1
-                                                                  && enabled
-                        text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
-                        symbol: "eject"
-                        enabled: !volume.modelData.network && (!!volume.modelData.uri || !
-                                                               !volume.modelData.drive)
-                        onTriggered: volume.perform(volume.modelData.uri ? "unmount" : "eject")
-                    }
-                }
+                width: ListView.view.width
                 height: actions.implicitHeight + Theme.spaceM * 2
                 color: Theme.surfaceContainer
                 radius: Theme.radiusMedium
                 border.width: volumes.activeFocus && volumes.currentIndex === volume.index
                               ? Theme.focusStrokeWidth : 0
                 border.color: Theme.focusRingColor
+                TapHandler {
+                    onTapped: point => volume.showActions(point.position.x, point.position.y)
+                    acceptedButtons: Qt.RightButton
+                }
+                HicsMenu {
+                    id: volumeMenu
+                    width: Math.min(dialog.width, Math.max(implicitWidth, Theme.space2XL * 10))
+                    HicsMenuItem {
+                        onTriggered: volume.perform(volume.modelData.uri ? "open" : "mount")
+                        text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") :
+                                                                              qsTr("Mount")
+                        symbol: "folder"
+                    }
+                    HicsMenuItem {
+                        readonly property bool menuReady: volumeMenu.opened
+                        readonly property bool selectedForAction: volumeMenu.currentIndex === 1
+                                                                  && enabled
+                        onTriggered: volume.perform(volume.modelData.uri ? "unmount" : "eject")
+                        objectName: "volumeMenuRelease-" + volume.index
+                        text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
+                        symbol: "eject"
+                        enabled: !volume.modelData.network && (!!volume.modelData.uri || !
+                                                               !volume.modelData.drive)
+                    }
+                }
                 RowLayout {
                     id: actions
                     anchors.fill: parent
@@ -2054,6 +1916,8 @@ Dialog {
                         }
                     }
                     ToolbarButton {
+                        onClicked: service.request("sendCamera", JSON.stringify([volume.modelData,
+                                                                                 dialog.captured]))
                         objectName: "cameraSend-" + volume.index
                         visible: !!volume.modelData.mtp && dialog.exportCount > 0
                         enabled: !service.busy
@@ -2061,28 +1925,27 @@ Dialog {
                         text: qsTr("Send files (%Ln)", "", Number(dialog.exportCount) || 0)
                         symbol: "upload"
                         compact: dialog.width < 720
-                        onClicked: service.request("sendCamera", JSON.stringify([volume.modelData,
-                                                                                 dialog.captured]))
                     }
                     ToolbarButton {
+                        onClicked: volume.perform("camera")
                         objectName: "cameraImport-" + volume.index
                         visible: !!volume.modelData.mtp
                         text: qsTr("Import files")
                         symbol: "download"
                         compact: dialog.width < 520
                         enabled: !service.busy
-                        onClicked: volume.perform("camera")
                     }
                     ToolbarButton {
+                        onClicked: volume.perform(volume.modelData.uri ? "open" : "mount")
                         objectName: "openVolume-" + volume.index
                         text: volume.modelData.uri || volume.modelData.gvfs ? qsTr("Open", "verb") :
                                                                               qsTr("Mount")
                         symbol: "folder"
                         compact: dialog.width < 460
                         enabled: !service.busy
-                        onClicked: volume.perform(volume.modelData.uri ? "open" : "mount")
                     }
                     ToolbarButton {
+                        onClicked: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                         objectName: "unmountVolume-" + volume.index
                         text: volume.modelData.uri ? qsTr("Unmount") : qsTr("Eject")
                         symbol: "eject"
@@ -2090,9 +1953,18 @@ Dialog {
                         visible: !volume.modelData.network && (!!volume.modelData.uri || !
                                                                !volume.modelData.drive)
                         enabled: !service.busy
-                        onClicked: volume.perform(volume.modelData.uri ? "unmount" : "eject")
                     }
                 }
+            }
+            Label {
+                anchors.centerIn: parent
+                visible: !volumes.count && !service.busy && !service.failure &&
+                         !service.driveUnavailable
+                text: qsTr("No drives or mounted shares found.")
+                color: Theme.onSurfaceVariant
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
             }
         }
     }
@@ -2115,5 +1987,133 @@ Dialog {
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Motion.popupEffectsCurve
         }
+    }
+    Connections {
+        function onFailureChanged() {
+            if (dialog.openingVolume && ["staleMount", "disconnectedMount"].includes(
+                        service.failure))
+                dialog.mountIssues = Object.assign({}, dialog.mountIssues, {
+                                                       [dialog.openingVolume]: service.failure
+                                                   });
+            if (["connection", "offline", "timeout", "refused"].includes(service.failure))
+                dialog.unavailablePlaces = Object.assign({}, dialog.unavailablePlaces, {
+                                                             [dialog.activePlace]: true
+                                                         });
+        }
+        function onRemoteChanged() {
+            filterButton.checked = false;
+            if (service.remote && !JSON.parse(service.remote).offline) {
+                const updated = Object.assign({}, dialog.unavailablePlaces);
+                delete updated[dialog.activePlace];
+                dialog.unavailablePlaces = updated;
+            }
+        }
+        target: service
+    }
+    component LoginField: TextField {
+        Layout.fillWidth: true
+        Layout.minimumWidth: Theme.spaceXL
+        implicitHeight: Theme.rowHeights[4]
+        leftPadding: Theme.padM
+        rightPadding: Theme.padM
+        color: Theme.onSurface
+        placeholderTextColor: Theme.onSurfaceVariant
+        Accessible.name: placeholderText
+        font.family: Theme.fontFamily
+        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
+        background: Rectangle {
+            radius: height / 2
+            color: Theme.surfaceContainerLow
+            border.width: parent.activeFocus ? Theme.focusStrokeWidth : 1
+            border.color: parent.activeFocus ? Theme.focusRingColor : Theme.outline
+        }
+    }
+    // REQ-UX-023: every editable text field in the dialog uses the product-owned
+    // bounded async clipboard policy. Read-only previews keep no insertion policy.
+    FilenamePastePolicy {
+        id: addressPaste
+        target: address
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: loginNamePaste
+        target: loginName
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: passwordPaste
+        target: password
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: bridgeLocationPaste
+        target: bridgeLocation
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: targetNamePaste
+        target: targetName
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: filterTextPaste
+        target: filterText
+        plainText: true
+    }
+    FilePicker {
+        id: uploadPicker
+        onPicked: (uris, sources) => {
+            if (!dialog.opened || service.busy || !dialog.listing || dialog.editing)
+                return;
+            const names = JSON.parse(destination.sourceNamesJson(sources) || "[]");
+            if (names.length !== 1)
+                return;
+            dialog.edit("upload", -1, names[0], sources);
+        }
+        objectName: "uploadPicker"
+        category: "upload"
+        controlPrefix: "uploadPicker"
+        localOnly: true
+        returnFocusItem: dialog.editing === "upload" ? targetName : chooseLocal
+    }
+    StorageModel {
+        id: service
+        onMounted: uri => dialog.openUri(uri)
+        onNoticeChanged: if (notice.startsWith("backup:") || ["created", "replaced", "deleted",
+                                                              "renamed"].includes(notice))
+                             dialog.editing = ""
+        onBusyChanged: {
+            if (!busy)
+                dialog.tryAutoConnect();
+            if (!busy && !failure && (notice === "prepare-delete" || notice
+                                      === "prepare-replace")) {
+
+                dialog.editing = notice.slice(8);
+                safeCancel.forceActiveFocus();
+            }
+        }
+        onWaitingChanged: {
+            if (waiting) {
+                dialog.editing = "";
+                Qt.callLater(function () {
+                    if (service.waiting)
+                        retryTransfer.forceActiveFocus();
+                });
+            } else
+                dialog.tryAutoConnect();
+        }
+        onFailureChanged: {
+            if (failure && (dialog.confirming || (dialog.editing === "rename" && failure
+                                                  === "s3Version")))
+                dialog.editing = "";
+            if (failure && dialog.remoteAttempted && !failure.startsWith("certificate:") && failure
+                    !== "vault" && failure !== "profile" && dialog.visible && address.text.trim(
+                        ).length && !dialog.remoteFailureSignaled) {
+                dialog.remoteFailureSignaled = true;
+                dialog.remoteFailed(address.text.trim());
+            }
+        }
+        implicitTls: implicitMode.visible && implicitMode.checked
+        objectName: "storageModel"
     }
 }

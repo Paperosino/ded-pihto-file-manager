@@ -18,6 +18,16 @@ Dialog {
             return qsTr("Cannot safely display this report.");
         return record || qsTr("No report saved.");
     }
+    onOpened: {
+        viewport.contentY = 0;
+        dismiss.forceActiveFocus(Qt.TabFocusReason);
+        hicsPreferences.readCrashReports();
+    }
+    onAboutToShow: loading = true
+    onClosed: {
+        rustRecord = "";
+        nativeRecord = "";
+    }
 
     objectName: "crashReportsDialog"
     parent: Overlay.overlay
@@ -48,11 +58,6 @@ Dialog {
         }
         Flickable {
             id: viewport
-            objectName: "reportViewport"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            activeFocusOnTab: contentHeight > height
             Keys.onPressed: event => {
                 const end = Math.max(0, contentHeight - height);
                 switch (event.key) {
@@ -73,6 +78,11 @@ Dialog {
                 }
                 event.accepted = true;
             }
+            objectName: "reportViewport"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            activeFocusOnTab: contentHeight > height
             contentWidth: width
             contentHeight: body.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -91,38 +101,37 @@ Dialog {
                     font.pixelSize: Theme.fontBodyLarge
                 }
                 PropertyField {
+                    onActiveFocusChanged: if (activeFocus)
+                                              viewport.contentY = 0
                     objectName: "rustCrashReport"
                     Layout.fillWidth: true
                     label: qsTr("Last Rust panic")
                     value: dialog.describe(dialog.rustRecord)
-                    onActiveFocusChanged: if (activeFocus)
-                                              viewport.contentY = 0
                 }
                 PropertyField {
-                    objectName: "nativeCrashReport"
-                    Layout.fillWidth: true
-                    label: qsTr("Last native crash")
-                    value: dialog.describe(dialog.nativeRecord)
                     onActiveFocusChanged: if (activeFocus)
                                               viewport.contentY = Math.max(0,
                                                                            viewport.contentHeight
                                                                            - viewport.height)
+                    objectName: "nativeCrashReport"
+                    Layout.fillWidth: true
+                    label: qsTr("Last native crash")
+                    value: dialog.describe(dialog.nativeRecord)
                 }
             }
         }
         ToolbarButton {
             id: dismiss
+            onClicked: dialog.close()
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontBodyMedium
             Keys.forwardTo: [viewport]
             objectName: "closeCrashReports"
             Layout.alignment: Qt.AlignRight
             text: qsTr("Close")
-            onClicked: dialog.close()
         }
     }
     Connections {
-        target: hicsPreferences
         function onCrashReportsReady(rustReport, nativeReport) {
             if (!dialog.visible)
                 return;
@@ -130,15 +139,6 @@ Dialog {
             dialog.nativeRecord = nativeReport;
             dialog.loading = false;
         }
-    }
-    onOpened: {
-        viewport.contentY = 0;
-        dismiss.forceActiveFocus(Qt.TabFocusReason);
-        hicsPreferences.readCrashReports();
-    }
-    onAboutToShow: loading = true
-    onClosed: {
-        rustRecord = "";
-        nativeRecord = "";
+        target: hicsPreferences
     }
 }

@@ -16,13 +16,13 @@ import Hics.Files 1.0
 // The text overlay is drawn *behind* the membrane, so it never covers the shapes.
 Item {
     id: root
+    /// Set by the smoke probe: whether the running renderer executes the SDF shader.
+    property bool shaderPath: true
+    readonly property int shapeCount: membrane.group.activeShapeCount
     objectName: "blobFixture"
     implicitWidth: 320
     implicitHeight: 176
     visible: true
-    /// Set by the smoke probe: whether the running renderer executes the SDF shader.
-    property bool shaderPath: true
-    readonly property int shapeCount: membrane.group.activeShapeCount
 
     Rectangle {
         anchors.fill: parent

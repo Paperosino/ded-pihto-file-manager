@@ -4,9 +4,9 @@ import Hics.Files 1.0
 
 Item {
     id: placeholder
-    objectName: "loadingPlaceholder"
     required property bool loading
     required property string label
+    objectName: "loadingPlaceholder"
     visible: loading
     clip: true
     Accessible.role: Accessible.StaticText

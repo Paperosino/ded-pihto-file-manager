@@ -36,19 +36,101 @@ Rectangle {
     required property bool modifiedAvailable
     required property int modifiedNsec
     required property var modified
-    function marked(text) {
-        const revision = controller.filterRevision;
-        return controller.activeDirectoryModel?.highlightedName(text) ?? "";
-    }
     readonly property alias renameAnchorUri: row.entryUri
     readonly property Item renameNameSlot: controller.icons ? captionLabel : nameColumn
     readonly property bool cutPending: {
         const revision = cutLifecycle.revision;
         return cutLifecycle.isCut(entryUri);
     }
+    /// What a screen reader says once for this row (spec 21 §3.4, REQ-A11Y-018): the
+    /// name, the localized kind, the size in locale units and the modification date —
+    /// never the MIME string (REQ-A11Y-022) and never raw bytes (REQ-A11Y-020). The exact
+    /// URI stays in the properties dialog, so it is not repeated on every cursor move.
+    readonly property string itemKindText: {
+        if (typeDescription.length)
+            return typeDescription;
+        // REQ-I18N-018: no localized type available yet is still a word, not an empty cell.
+        return isDirectory || kindId === "directory" ? qsTr("Folder") : kindId === "symlink" ? qsTr(
+                                                                                                   "Link") : kindId
+                                                                                               === "special"
+                                                                                               ? qsTr("Special file") :
+                                                                                                 qsTr("File");
+    }
+    readonly property string accessibilityItemDescription: {
+        const parts = [itemKindText];
+        //: %1 is a localized storage amount including the unit.
+        if (controller.activeDirectoryModel.sortField === 3 && allocatedBytes.length)
+            parts.push(qsTr("On disk: %1").arg(Format.dataSizeText(allocatedBytes)));
+        const sizeText = Format.dataSizeText(sizeBytes);
+        if (!isDirectory && kindId !== "directory" && sizeText.length)
+            parts.push(sizeText);
+        //: %1 is a localized modification date.
+        if (modifiedAvailable)
+            parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)));
+        if (propertySlot.visible && detailsLoader.item?.propertyValue)
+            parts.push(controller.propertyHeading + " " + propertySlot.text);
+        if (ownerSlot.visible && detailsLoader.item?.owner)
+            //: %1 is the file owner from the optional owner column.
+            parts.push(qsTr("Owner: %1").arg(detailsLoader.item.owner));
+        if (targetSlot.visible && kindId === "symlink" && detailsLoader.item?.linkTarget)
+            //: %1 is the displayed path from the symbolic link target column.
+            parts.push(qsTr("Link target: %1").arg(targetSlot.text));
+        if (cutPending)
+            parts.push(qsTr("cut"));
+        return parts.join(", ");
+    }
+    // REQ-A11Y-010: one sentence at most.
+    property bool toolsReady: false
+    property bool toolsOnLeft: false
+    property bool suspended: false
+    property bool peek: false
+    readonly property bool canHover: pointer.hovered && visible && !suspended &&
+                                     !controller.newFolderEditing && !controller.externalModalOpen
+                                     && !controller.contextMenuShowing && !controller.switching &&
+                                     !dragEntry.active && !controller.activeDirectoryModel.busy
+    readonly property alias overTools: pointer.insideTools
+    function marked(text) {
+        const revision = controller.filterRevision;
+        return controller.activeDirectoryModel?.highlightedName(text) ?? "";
+    }
+    function dismissHover() {
+        suspended = true;
+        peek = false;
+        toolsReady = false;
+        toolDelay.stop();
+        previewDelay.stop();
+    }
+    onPeekChanged: {
+        if (peek)
+            controller.hoverPreviewOwner = row;
+        else if (controller.hoverPreviewOwner === row)
+            controller.hoverPreviewOwner = null;
+    }
+    onEntryUriChanged: dismissHover()
+    onCanHoverChanged: {
+        if (canHover) {
+            if (!controller.icons)
+                toolDelay.restart();
+            if (hicsPreferences.hoverPreview && !isDirectory)
+                previewDelay.restart();
+        } else {
+            toolDelay.stop();
+            previewDelay.stop();
+            toolsReady = false;
+            peek = false;
+        }
+    }
     width: controller.icons ? controller.cellWidth - 8 : controller.detailsContentWidth
     height: controller.icons ? controller.cellHeight - 8 : controller.rowHeight
     color: "transparent"
+    // REQ-A11Y-009: the Name stays the bare file name; type, size and date go to the
+    // Description so a move through the list is not a paragraph.
+    Accessible.role: Accessible.ListItem
+    Accessible.name: name
+    Accessible.description: accessibilityItemDescription
+    Accessible.selected: isSelected
+    // The view owns the keyboard focus; this flag tells AT which row the cursor is on.
+    Accessible.focused: controller.cursorRow === index && controller.activeFocus
     // Idle rows need no highlight geometry, palette dependencies or border.
     Loader {
         asynchronous: true
@@ -67,13 +149,13 @@ Rectangle {
         horizontal: row.controller.icons
     }
     Item {
+        // The same gap the header uses, from the same place (REQ-VIEW-031).
+        readonly property real gap: row.controller.columnGap
+        readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft
         visible: !row.controller.icons
         anchors.fill: parent
         anchors.leftMargin: Theme.rowInset
         anchors.rightMargin: Theme.rowInset
-        // The same gap the header uses, from the same place (REQ-VIEW-031).
-        readonly property real gap: row.controller.columnGap
-        readonly property bool rtl: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: true
         // The icon teaches the same distinction the label states; a broken link must not
@@ -111,6 +193,8 @@ Rectangle {
                 spacing: Theme.small
                 Label {
                     id: nameLabel
+                    readonly property string highlighted: visible ? row.marked(row.name) : ""
+                    readonly property real measured: nameMeasure.advanceWidth
                     horizontalAlignment: Qt.application.layoutDirection === Qt.RightToLeft
                                          ? Text.AlignRight : Text.AlignLeft
                     // REQ-A11Y-012: the name is the row's own `Accessible.name`; this label
@@ -119,7 +203,6 @@ Rectangle {
                     opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending
                                                                                ? 0.55 : 1
                     objectName: "cutVisualName"
-                    readonly property string highlighted: visible ? row.marked(row.name) : ""
                     text: highlighted || row.name
                     textFormat: highlighted ? Text.StyledText : Text.PlainText
                     color: Theme.mOnSurface
@@ -130,7 +213,6 @@ Rectangle {
                         font: nameLabel.font
                         text: row.name
                     }
-                    readonly property real measured: nameMeasure.advanceWidth
                 }
                 // REQ-A11Y-012: the Cut badge repeats what the row's description and its
                 // dimmed name already say.
@@ -169,6 +251,7 @@ Rectangle {
         }
         Label {
             id: sizeCell
+            readonly property Item preceding: propertySlot.visible ? propertySlot : nameColumn
             objectName: "fileSize"
             // REQ-A11Y-012: the size is repeated in the row description; the column itself
             // is decoration for AT, which must not read the same number twice.
@@ -177,7 +260,6 @@ Rectangle {
                                       ? row.allocatedBytes : row.sizeBytes) || "—"
             horizontalAlignment: Text.AlignRight
             anchors.verticalCenter: parent.verticalCenter
-            readonly property Item preceding: propertySlot.visible ? propertySlot : nameColumn
             x: parent.rtl ? preceding.x - parent.gap - width : preceding.x + preceding.width
                             + parent.gap
             width: row.controller.sizeColumnWidth
@@ -200,9 +282,6 @@ Rectangle {
                 return row.modifiedAvailable ? Format.relativeTimeText(row.modifiedText, now)
                                                || "—" : "—";
             }
-            HoverHandler {
-                id: modifiedHover
-            }
             Accessible.description: row.modifiedAvailable ? Format.exactTimeText(row.modifiedText,
                                                                                  row.modifiedNsec) :
                                                             ""
@@ -215,6 +294,9 @@ Rectangle {
             color: Theme.mOnSurfaceVariant
             LayoutMirroring.enabled: false
             textFormat: Text.PlainText
+            HoverHandler {
+                id: modifiedHover
+            }
         }
         // Numbers and short type words never mirror (§4.6), so the column stays put.
         // The same width as the header's Type cell, so the column reads as one.
@@ -254,8 +336,8 @@ Rectangle {
         }
         Loader {
             id: detailsLoader
-            asynchronous: true
             readonly property ListView viewport: row.ListView.view
+            asynchronous: true
             active: !row.controller.icons && (row.controller.showOwners
                                               || row.controller.showTargets
                                               || row.controller.propertyWidth > 0) && !!viewport
@@ -269,12 +351,12 @@ Rectangle {
                                                                          row.controller.showTargets,
                                                                          row.controller.propertyId,
                                                                          row.controller.detailRevision])
-                    onRequestKeyChanged: Qt.callLater(request)
                     function request() {
                         loadDetails(row.entryUri, row.controller.showOwners,
                                     row.controller.showTargets && row.kindId === "symlink",
                                     row.controller.propertyId);
                     }
+                    onRequestKeyChanged: Qt.callLater(request)
                     Component.onCompleted: Qt.callLater(request)
                 }
             }
@@ -296,9 +378,9 @@ Rectangle {
         }
         Label {
             id: targetSlot
+            readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
             Accessible.ignored: true
             objectName: "detailtarget"
-            readonly property Item previous: ownerSlot.visible ? ownerSlot : typeSlot
             width: row.controller.targetWidth
             visible: width > 0
             x: parent.rtl ? previous.x - parent.gap - width : previous.x + previous.width
@@ -331,9 +413,9 @@ Rectangle {
             }
             Loader {
                 id: gridThumb
+                readonly property GridView viewport: row.GridView.view
                 asynchronous: true
                 anchors.fill: parent
-                readonly property GridView viewport: row.GridView.view
                 active: row.controller.icons && row.visible && !!viewport && row.index >= 0
                         && row.y + row.height > viewport.contentY && row.y < viewport.contentY
                         + viewport.height && row.kindId === "file" && row.entryUri.startsWith(
@@ -360,20 +442,20 @@ Rectangle {
                                                      cached.cancel()
                         PreviewModel {
                             id: cached
-                            batchImages: true
                             onImageStaged: row.controller.queueImage()
+                            batchImages: true
                         }
                         Connections {
-                            target: row.controller.directoryModel
                             function onThumbnailsBatchChanged() {
                                 if (cached.hasStagedImage())
                                     cached.publishStagedImage();
                             }
+                            target: row.controller.directoryModel
                         }
                         Timer {
                             id: settle
-                            interval: 80
                             onTriggered: cached.inspectCached(row.entryUri)
+                            interval: 80
                         }
                         ViewportImage {
                             id: picture
@@ -389,12 +471,12 @@ Rectangle {
         }
         Label {
             id: captionLabel
+            readonly property string plainCaption: Format.elideName(row.name, font, width)
+            readonly property string highlighted: visible ? row.marked(plainCaption) : ""
             // REQ-A11Y-012: the caption is the row's name drawn again under the icon.
             Accessible.ignored: true
             opacity: row.controller.inlineRenameUri === row.entryUri ? 0 : row.cutPending ? 0.55 : 1
             objectName: "cutVisualName"
-            readonly property string plainCaption: Format.elideName(row.name, font, width)
-            readonly property string highlighted: visible ? row.marked(plainCaption) : ""
             text: highlighted || plainCaption
             textFormat: highlighted ? Text.StyledText : Text.PlainText
             color: Theme.mOnSurface
@@ -416,12 +498,12 @@ Rectangle {
     }
     // One popup per delegate. Size and date take priority over the name hint.
     MetadataTip {
-        objectName: "entryMetadataTip"
-        avoid: row
         readonly property bool showSize: sizeCell.visible && sizeHover.hovered
                                          && row.sizeBytes.length > 0
         readonly property bool showTime: timeCell.visible && modifiedHover.hovered
                                          && row.modifiedAvailable
+        objectName: "entryMetadataTip"
+        avoid: row
         parent: showSize ? sizeCell : showTime ? timeCell : row
         delay: 600
         visible: row.canHover && !row.peek && !row.overTools && !row.controller.newFolderEditing &&
@@ -464,102 +546,20 @@ Rectangle {
                         Format.displayPath(row.entryUri));
         }
     }
-    /// What a screen reader says once for this row (spec 21 §3.4, REQ-A11Y-018): the
-    /// name, the localized kind, the size in locale units and the modification date —
-    /// never the MIME string (REQ-A11Y-022) and never raw bytes (REQ-A11Y-020). The exact
-    /// URI stays in the properties dialog, so it is not repeated on every cursor move.
-    readonly property string itemKindText: {
-        if (typeDescription.length)
-            return typeDescription;
-        // REQ-I18N-018: no localized type available yet is still a word, not an empty cell.
-        return isDirectory || kindId === "directory" ? qsTr("Folder") : kindId === "symlink" ? qsTr(
-                                                                                                   "Link") : kindId
-                                                                                               === "special"
-                                                                                               ? qsTr("Special file") :
-                                                                                                 qsTr("File");
-    }
-    readonly property string accessibilityItemDescription: {
-        const parts = [itemKindText];
-        //: %1 is a localized storage amount including the unit.
-        if (controller.activeDirectoryModel.sortField === 3 && allocatedBytes.length)
-            parts.push(qsTr("On disk: %1").arg(Format.dataSizeText(allocatedBytes)));
-        const sizeText = Format.dataSizeText(sizeBytes);
-        if (!isDirectory && kindId !== "directory" && sizeText.length)
-            parts.push(sizeText);
-        //: %1 is a localized modification date.
-        if (modifiedAvailable)
-            parts.push(qsTr("modified %1").arg(Format.relativeTimeText(modifiedText)));
-        if (propertySlot.visible && detailsLoader.item?.propertyValue)
-            parts.push(controller.propertyHeading + " " + propertySlot.text);
-        if (ownerSlot.visible && detailsLoader.item?.owner)
-            //: %1 is the file owner from the optional owner column.
-            parts.push(qsTr("Owner: %1").arg(detailsLoader.item.owner));
-        if (targetSlot.visible && kindId === "symlink" && detailsLoader.item?.linkTarget)
-            //: %1 is the displayed path from the symbolic link target column.
-            parts.push(qsTr("Link target: %1").arg(targetSlot.text));
-        if (cutPending)
-            parts.push(qsTr("cut"));
-        return parts.join(", ");
-    }
-    // REQ-A11Y-009: the Name stays the bare file name; type, size and date go to the
-    // Description so a move through the list is not a paragraph.
-    Accessible.role: Accessible.ListItem
-    Accessible.name: name
-    Accessible.description: accessibilityItemDescription
-    Accessible.selected: isSelected
-    // The view owns the keyboard focus; this flag tells AT which row the cursor is on.
-    Accessible.focused: controller.cursorRow === index && controller.activeFocus
-    // REQ-A11Y-010: one sentence at most.
-    property bool toolsReady: false
-    property bool toolsOnLeft: false
-    property bool suspended: false
-    property bool peek: false
-    onPeekChanged: {
-        if (peek)
-            controller.hoverPreviewOwner = row;
-        else if (controller.hoverPreviewOwner === row)
-            controller.hoverPreviewOwner = null;
-    }
-    readonly property bool canHover: pointer.hovered && visible && !suspended &&
-                                     !controller.newFolderEditing && !controller.externalModalOpen
-                                     && !controller.contextMenuShowing && !controller.switching &&
-                                     !dragEntry.active && !controller.activeDirectoryModel.busy
-    readonly property alias overTools: pointer.insideTools
-    function dismissHover() {
-        suspended = true;
-        peek = false;
-        toolsReady = false;
-        toolDelay.stop();
-        previewDelay.stop();
-    }
-    onEntryUriChanged: dismissHover()
-    onCanHoverChanged: {
-        if (canHover) {
-            if (!controller.icons)
-                toolDelay.restart();
-            if (hicsPreferences.hoverPreview && !isDirectory)
-                previewDelay.restart();
-        } else {
-            toolDelay.stop();
-            previewDelay.stop();
-            toolsReady = false;
-            peek = false;
-        }
-    }
     Connections {
-        target: row.controller
         function onHoverEpochChanged() {
             row.dismissHover();
         }
+        target: row.controller
     }
     HoverHandler {
         id: pointer
         readonly property bool insideTools: hovered && strip.status === Loader.Ready
                                             && point.position.x >= strip.x && point.position.x
                                             < strip.x + strip.width
+        property point previous: Qt.point(-1, -1)
         onHoveredChanged: if (hovered)
                               row.suspended = false
-        property point previous: Qt.point(-1, -1)
         onPointChanged: {
             if (!hovered || (point.position.x === previous.x && point.position.y === previous.y))
                 return;
@@ -571,7 +571,6 @@ Rectangle {
     }
     Timer {
         id: toolDelay
-        interval: 320
         onTriggered: {
             if (!row.canHover || row.controller.icons)
                 return;
@@ -580,23 +579,24 @@ Rectangle {
             if (!row.toolsOnLeft || pointer.point.position.x > strip.width + Theme.rowInset)
                 row.toolsReady = true;
         }
+        interval: 320
     }
     Timer {
         id: previewDelay
-        interval: 800
         onTriggered: if (row.canHover && !row.overTools && hicsPreferences.hoverPreview)
                          row.peek = true
+        interval: 800
     }
     Loader {
         id: strip
+        readonly property real edge: Math.min(row.height, Theme.touchTargetSize)
+        readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width)
+                                                   - width - Theme.rowInset)
         asynchronous: true
         active: row.toolsReady && !row.controller.icons && row.width > width + Theme.touchTargetSize
-        readonly property real edge: Math.min(row.height, Theme.touchTargetSize)
         width: edge * (row.isDirectory ? 2 : 3)
         height: edge
         anchors.verticalCenter: parent.verticalCenter
-        readonly property real trailingX: Math.max(0, Math.min(row.width, row.controller.width)
-                                                   - width - Theme.rowInset)
         x: row.toolsOnLeft ? Theme.rowInset : trailingX
         sourceComponent: Rectangle {
             objectName: "hoverStrip"
@@ -605,6 +605,7 @@ Rectangle {
             Row {
                 anchors.fill: parent
                 ToolbarButton {
+                    onClicked: row.controller.treePropertiesRequested(row.entryUri, row.name)
                     objectName: "hoverProperties"
                     compact: true
                     focusPolicy: Qt.NoFocus
@@ -613,9 +614,9 @@ Rectangle {
                     symbol: "info"
                     text: qsTranslate("FileView", "Properties")
                     toolTipText: text + "  Alt+Enter"
-                    onClicked: row.controller.treePropertiesRequested(row.entryUri, row.name)
                 }
                 ToolbarButton {
+                    onClicked: row.controller.treeOpenWithRequested(row.entryUri, row.name)
                     objectName: "hoverOpenWith"
                     compact: true
                     visible: !row.isDirectory
@@ -625,9 +626,10 @@ Rectangle {
                     symbol: "open_in_new"
                     text: qsTranslate("FileView", "Open with…")
                     toolTipText: text + "  Ctrl+Shift+O"
-                    onClicked: row.controller.treeOpenWithRequested(row.entryUri, row.name)
                 }
                 ToolbarButton {
+                    onClicked: row.controller.hoverMenu(row.entryUri, row.name, row.isDirectory,
+                                                        mapToItem(row.controller, 0, height))
                     objectName: "hoverMore"
                     compact: true
                     focusPolicy: Qt.NoFocus
@@ -636,8 +638,6 @@ Rectangle {
                     symbol: "more_horiz"
                     text: qsTr("More actions")
                     toolTipText: text + "  Shift+F10"
-                    onClicked: row.controller.hoverMenu(row.entryUri, row.name, row.isDirectory,
-                                                        mapToItem(row.controller, 0, height))
                 }
             }
         }
@@ -646,9 +646,6 @@ Rectangle {
         asynchronous: true
         active: row.peek && !row.overTools && hicsPreferences.hoverPreview
         sourceComponent: Item {
-            PreviewModel {
-                id: cached
-            }
             function showPreview() {
                 cached.inspectCached(row.entryUri);
                 previewTip.open();
@@ -656,10 +653,13 @@ Rectangle {
             Component.onCompleted: Qt.callLater(showPreview)
             Component.onDestruction: if (cached)
                                          cached.cancel()
+            PreviewModel {
+                id: cached
+            }
             Popup {
                 id: previewTip
-                objectName: "cachedHoverPreview"
                 onClosed: row.peek = false
+                objectName: "cachedHoverPreview"
                 parent: row
                 popupType: Popup.Item
                 focus: false
@@ -700,12 +700,6 @@ Rectangle {
 
     DragHandler {
         id: dragEntry
-        target: null
-        acceptedButtons: Qt.LeftButton
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        dragThreshold: Qt.styleHints.startDragDistance
-        enabled: !row.overTools && !row.controller.newFolderEditing &&
-                 !row.controller.externalModalOpen && !row.controller.contextMenuShowing
         property string pressedUri: ""
         onGrabChanged: (transition, point) => {
             if (transition === PointerDevice.GrabPassive)
@@ -715,10 +709,14 @@ Rectangle {
             if (active && pressedUri === row.entryUri)
                 row.controller.startFileDrag(pressedUri, row.index, row.isSelected);
         }
-    }
-    TapHandler {
+        target: null
+        acceptedButtons: Qt.LeftButton
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        dragThreshold: Qt.styleHints.startDragDistance
         enabled: !row.overTools && !row.controller.newFolderEditing &&
                  !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+    }
+    TapHandler {
         onPressedChanged: if (pressed) {
                               row.dismissHover();
                               row.controller.cancelPendingOpen();
@@ -751,20 +749,19 @@ Rectangle {
                                      | Qt.MetaModifier)))
                 row.controller.activate(row.index);
         }
-    }
-    TapHandler {
         enabled: !row.overTools && !row.controller.newFolderEditing &&
                  !row.controller.externalModalOpen && !row.controller.contextMenuShowing
-        acceptedButtons: Qt.MiddleButton
+    }
+    TapHandler {
         onTapped: {
             row.dismissHover();
             row.controller.newTabUriRequested(row.entryUri, row.isDirectory);
         }
-    }
-    TapHandler {
         enabled: !row.overTools && !row.controller.newFolderEditing &&
                  !row.controller.externalModalOpen && !row.controller.contextMenuShowing
-        acceptedButtons: Qt.RightButton
+        acceptedButtons: Qt.MiddleButton
+    }
+    TapHandler {
         onPressedChanged: if (pressed) {
                               row.dismissHover();
                               row.controller.cancelPendingOpen();
@@ -775,5 +772,8 @@ Rectangle {
             const position = row.mapToItem(row.controller, point.position.x, point.position.y);
             row.controller.showContext(row.index, row.isSelected, position.x, position.y);
         }
+        enabled: !row.overTools && !row.controller.newFolderEditing &&
+                 !row.controller.externalModalOpen && !row.controller.contextMenuShowing
+        acceptedButtons: Qt.RightButton
     }
 }

@@ -18,9 +18,6 @@ Item {
     required property bool descending
     required property bool secondary
     signal activated(bool additive)
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
-    Accessible.name: text
     Accessible.onPressAction: activated(false)
     Keys.onPressed: event => {
         if (![Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(event.key))
@@ -29,6 +26,10 @@ Item {
         if (!event.isAutoRepeat)
             activated(!!(event.modifiers & Qt.ShiftModifier));
     }
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
     Rectangle {
         anchors.fill: parent
         visible: cell.activeFocus
@@ -37,19 +38,18 @@ Item {
         border.width: Theme.focusStrokeWidth
         border.color: Theme.focusRingColor
     }
-    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(44))
     HoverHandler {
         id: hover
     }
     TapHandler {
+        onTapped: cell.activated(false)
         acceptedButtons: Qt.LeftButton
         acceptedModifiers: Qt.NoModifier
-        onTapped: cell.activated(false)
     }
     TapHandler {
+        onTapped: cell.activated(true)
         acceptedButtons: Qt.LeftButton
         acceptedModifiers: Qt.ShiftModifier
-        onTapped: cell.activated(true)
     }
     RowLayout {
         anchors.fill: parent

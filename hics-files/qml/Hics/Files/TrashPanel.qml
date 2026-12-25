@@ -13,13 +13,10 @@ import Hics.Files 1.0
 //    asks for confirmation (REQ-OPS-064) and never shares a row with safe actions.
 Dialog {
     id: panel
-    objectName: "trashPanel"
     readonly property bool confirming: confirmEmpty.visible || purgeDialog.visible
                                        || conflictDialog.visible
     readonly property string accessibleName: qsTr("Trash")
     property Item returnFocusItem
-    /// Signal payload: the entry name to restore.
-    signal openOriginal(string original)
 
     readonly property var entries: {
         try {
@@ -39,20 +36,8 @@ Dialog {
     property string pendingKey: ""
     property string pendingOriginal: ""
     property int removedIndex: -1
-
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(640, parent ? parent.width - 32 : 640)
-    height: Math.min(560, parent ? parent.height - 32 : 560)
-    padding: 0
-    modal: true
-    closePolicy: Popup.CloseOnEscape
-    onOpened: {
-        trashModel.refresh();
-        closeButton.forceActiveFocus();
-    }
-    onClosed: if (returnFocusItem)
-                  returnFocusItem.forceActiveFocus()
+    /// Signal payload: the entry name to restore.
+    signal openOriginal(string original)
     function findVisualItem(item, name) {
         if (!item)
             return null;
@@ -101,12 +86,21 @@ Dialog {
             focusNeighbourAfterRemoval(index);
         }
     }
-    Connections {
-        target: trashModel
-        function onEntriesChanged() {
-            Qt.callLater(panel.ensureFocusAfterModelChange);
-        }
+    onOpened: {
+        trashModel.refresh();
+        closeButton.forceActiveFocus();
     }
+    onClosed: if (returnFocusItem)
+                  returnFocusItem.forceActiveFocus()
+    objectName: "trashPanel"
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(640, parent ? parent.width - 32 : 640)
+    height: Math.min(560, parent ? parent.height - 32 : 560)
+    padding: 0
+    modal: true
+    closePolicy: Popup.CloseOnEscape
     font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -261,11 +255,6 @@ Dialog {
                             }
                         }
                         ToolbarButton {
-                            objectName: "trashRestore-" + row.index
-                            text: qsTr("Restore")
-                            symbol: "undo"
-                            compact: row.width < 480
-                            enabled: !trashModel.busy
                             onClicked: {
                                 // Preserve the exact trash record across confirmation.
                                 panel.pendingKey = row.modelData.key;
@@ -282,8 +271,19 @@ Dialog {
                                     });
                                 }
                             }
+                            objectName: "trashRestore-" + row.index
+                            text: qsTr("Restore")
+                            symbol: "undo"
+                            compact: row.width < 480
+                            enabled: !trashModel.busy
                         }
                         ToolbarButton {
+                            onClicked: {
+                                panel.pendingKey = row.modelData.key;
+                                panel.pendingOriginal = row.modelData.original;
+                                panel.removedIndex = row.index;
+                                purgeDialog.open();
+                            }
                             objectName: "trashPurge-" + row.index
                             // Permanent removal is never a single click (REQ-OPS-062):
                             // it opens the confirmation with this object named.
@@ -292,12 +292,6 @@ Dialog {
                             contentColor: Theme.error
                             compact: true
                             enabled: !trashModel.busy
-                            onClicked: {
-                                panel.pendingKey = row.modelData.key;
-                                panel.pendingOriginal = row.modelData.original;
-                                panel.removedIndex = row.index;
-                                purgeDialog.open();
-                            }
                         }
                     }
                 }
@@ -313,13 +307,13 @@ Dialog {
             horizontalAlignment: Text.AlignHCenter
         }
         ToolbarButton {
+            onClicked: trashModel.refresh()
             objectName: "trashReload"
             Layout.alignment: Qt.AlignHCenter
             visible: panel.entries.length === 0 && !trashModel.busy
             text: qsTr("Refresh")
             symbol: "refresh"
             contentColor: Theme.primary
-            onClicked: trashModel.refresh()
         }
     }
 
@@ -339,23 +333,29 @@ Dialog {
                 font.pixelSize: Theme.fontSmall
             }
             ToolbarButton {
+                // Emptying the trash is destructive and needs the confirmation dialog;
+                // toggling a label alone left the action with no effect at all.
+                onClicked: confirmEmpty.open()
                 objectName: "trashEmptyButton"
                 text: qsTr("Empty the trash…")
                 symbol: "delete_forever"
                 contentColor: Theme.error
                 enabled: trashModel.count > 0 && !trashModel.busy
-                // Emptying the trash is destructive and needs the confirmation dialog;
-                // toggling a label alone left the action with no effect at all.
-                onClicked: confirmEmpty.open()
             }
             ToolbarButton {
                 id: closeButton
+                onClicked: panel.close()
                 objectName: "trashPanelClose"
                 Layout.leftMargin: Theme.spaceM
                 text: qsTr("Close")
-                onClicked: panel.close()
             }
         }
+    }
+    Connections {
+        function onEntriesChanged() {
+            Qt.callLater(panel.ensureFocusAfterModelChange);
+        }
+        target: trashModel
     }
 
     // Second step of emptying: the button above only arms the action.
@@ -390,16 +390,11 @@ Dialog {
                 spacing: Theme.spaceS
                 ToolbarButton {
                     id: emptyCancel
+                    onClicked: confirmEmpty.close()
                     objectName: "trashEmptyCancel"
                     text: qsTr("Cancel")
-                    onClicked: confirmEmpty.close()
                 }
                 ToolbarButton {
-                    objectName: "trashEmptyConfirmButton"
-                    destructive: true
-                    contentColor: Theme.error
-                    symbol: "delete_forever"
-                    text: qsTr("Clear")
                     onClicked: {
                         confirmEmpty.close();
                         trashModel.emptyAll();
@@ -408,6 +403,11 @@ Dialog {
                                 closeButton.forceActiveFocus();
                         });
                     }
+                    objectName: "trashEmptyConfirmButton"
+                    destructive: true
+                    contentColor: Theme.error
+                    symbol: "delete_forever"
+                    text: qsTr("Clear")
                 }
             }
         }
@@ -469,14 +469,11 @@ Dialog {
                 spacing: Theme.spaceS
                 ToolbarButton {
                     id: purgeCancel
+                    onClicked: purgeDialog.close()
                     objectName: "trashPurgeCancel"
                     text: qsTr("Cancel")
-                    onClicked: purgeDialog.close()
                 }
                 ToolbarButton {
-                    objectName: "trashPurgeConfirmButton"
-                    destructive: true
-                    text: qsTr("Delete forever")
                     onClicked: {
                         purgeDialog.close();
                         trashModel.purge(panel.pendingKey);
@@ -485,6 +482,9 @@ Dialog {
                                 panel.focusNeighbourAfterRemoval(panel.removedIndex);
                         });
                     }
+                    objectName: "trashPurgeConfirmButton"
+                    destructive: true
+                    text: qsTr("Delete forever")
                 }
             }
         }
@@ -513,10 +513,10 @@ Dialog {
     // Occupied original path: offer an alternative name, never rename silently.
     Dialog {
         id: conflictDialog
-        objectName: "trashRestoreConflict"
         onOpened: conflictCancel.forceActiveFocus()
         onClosed: if (panel.opened)
                       closeButton.forceActiveFocus()
+        objectName: "trashRestoreConflict"
         closePolicy: Popup.CloseOnEscape
         parent: Overlay.overlay
         anchors.centerIn: parent
@@ -544,12 +544,10 @@ Dialog {
                 spacing: Theme.spaceS
                 ToolbarButton {
                     id: conflictCancel
-                    text: qsTr("Cancel")
                     onClicked: conflictDialog.close()
+                    text: qsTr("Cancel")
                 }
                 ToolbarButton {
-                    objectName: "trashRestoreAlternative"
-                    text: qsTr("Under a new name")
                     onClicked: {
                         conflictDialog.close();
                         trashModel.restoreWithAlternative(panel.pendingKey);
@@ -558,6 +556,8 @@ Dialog {
                                 closeButton.forceActiveFocus();
                         });
                     }
+                    objectName: "trashRestoreAlternative"
+                    text: qsTr("Under a new name")
                 }
             }
         }

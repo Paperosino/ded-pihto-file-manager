@@ -508,6 +508,9 @@ def audit_script(stage,text):
         require(restores==[("keyboard","0"),("mouse","1")] and
                 text.splitlines().count("PASS trash offer before restart")==2,
                 "missing or repeated post-restart trash offer")
+    elif stage=="script:qml-order":
+        require(re.search(r"^PASS qml order files=62 categories=1\.\.9$", text, re.M),
+                "QML order report incomplete")
     elif stage=="script:fuzz-targets":
         require(re.search(r"^PASS fuzz targets 12 build nightly: .+$", text, re.M),
                 "fuzz target report incomplete")
@@ -1131,6 +1134,7 @@ def commands(out,binary,cases,selected,base):
         "script:interaction-lifecycle":["bash","qa/interaction/lifecycle.sh",str(binary),str(out/"interaction-lifecycle")],
         "script:error-context":PY+["scripts/check-error-context.py"],
         "script:fuzz-targets":PY+["scripts/check-fuzz-targets.py"],
+        "script:qml-order":["bash","scripts/check-qml-order.sh"],
         "script:palette-coverage":PY+["scripts/check-palette-coverage.py"],
         "script:interaction-map":["bash","qa/interaction/run.sh",str(binary),str(out/"interaction")],
         "script:preview-clipboard":["bash","qa/interaction/preview.sh",str(binary),str(out/"preview-clipboard")],

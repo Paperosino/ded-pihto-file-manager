@@ -104,11 +104,11 @@ Popup {
         // scene space relative to the plate, so it moves with the popup chrome.
         BlobShape {
             id: anchorShape
-            group: membrane.group
-            visible: root.anchorItem !== null && root.anchorItem.visible
             readonly property point anchorTopLeft: root.anchorItem ? root.anchorItem.mapToItem(
                                                                          root.contentItem, 0, 0) :
                                                                      Qt.point(0, 0)
+            group: membrane.group
+            visible: root.anchorItem !== null && root.anchorItem.visible
             x: anchorTopLeft.x - root.leftPadding
             y: anchorTopLeft.y - root.topPadding
             width: root.anchorItem ? root.anchorItem.width : 0

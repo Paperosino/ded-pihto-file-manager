@@ -13,7 +13,6 @@ import Hics.Native
 /// debounced so a fast typist does not trigger a pass per keystroke (§4.3).
 Item {
     id: bar
-    objectName: "filterBar"
     required property var directoryModel
     property bool visibleBar: false
     /// The list focus returns to when the bar closes.
@@ -23,22 +22,22 @@ Item {
     property bool caseSensitive: false
     /// Debounce before the filter is applied, from §4.3.
     readonly property int debounceMs: 50
-    visible: visibleBar
-    implicitHeight: visible ? row.implicitHeight + Theme.spaceM * 2 : 0
-    FilenamePastePolicy {
-        id: filterPaste
-        target: needle
-        plainText: true
-    }
-    function open() {
-        visibleBar = true;
-        needle.forceActiveFocus();
-    }
     // A draft belongs to the model being edited, even while directoryModel changes.
     property var editedOwner: null
     property bool stateReady: false
     property bool loadingState: false
     property bool draftPending: false
+    /// Byte range of the failing text, already converted by the model into the units of
+    /// the needle string (REQ-SEARCH-002). -1 means "no particular text".
+    readonly property int errorStart: directoryModel.filterErrorStart
+    readonly property int errorLength: directoryModel.filterErrorLength
+    /// A query that did not parse (as opposed to an unavailable mode): the needle text
+    /// itself is wrong, so the offending characters are marked inside the field.
+    readonly property bool errorHasRange: errorStart >= 0 && errorLength > 0
+    function open() {
+        visibleBar = true;
+        needle.forceActiveFocus();
+    }
     function loadState() {
         if (!editedOwner || loadingState || draftPending)
             return;
@@ -62,28 +61,6 @@ Item {
         editedOwner = directoryModel;
         loadState();
     }
-    onDirectoryModelChanged: if (stateReady)
-                                 handoff()
-    Component.onCompleted: {
-        stateReady = true;
-        handoff();
-    }
-    Connections {
-        target: bar.editedOwner
-        function onFilterStateChanged() {
-            bar.loadState();
-        }
-        function onLocationChanged() {
-            // A timer started in the previous directory cannot own this draft.
-            debounce.stop();
-            bar.draftPending = false;
-            bar.loadState();
-        }
-        function onFilterFlushRequested() {
-            if (bar.draftPending)
-                bar.applyNow();
-        }
-    }
     function clear() {
         debounce.stop();
         draftPending = false;
@@ -100,8 +77,6 @@ Item {
         if (focusItem)
             focusItem.forceActiveFocus();
     }
-    onVisibleChanged: if (!visible && filterPaste)
-                          filterPaste.invalidateScope()
     function applyNow() {
         debounce.stop();
         if (!editedOwner || loadingState)
@@ -109,13 +84,6 @@ Item {
         draftPending = false;
         editedOwner.setFilter(needle.text, modeBox.currentIndex, caseSensitive);
     }
-    /// Byte range of the failing text, already converted by the model into the units of
-    /// the needle string (REQ-SEARCH-002). -1 means "no particular text".
-    readonly property int errorStart: directoryModel.filterErrorStart
-    readonly property int errorLength: directoryModel.filterErrorLength
-    /// A query that did not parse (as opposed to an unavailable mode): the needle text
-    /// itself is wrong, so the offending characters are marked inside the field.
-    readonly property bool errorHasRange: errorStart >= 0 && errorLength > 0
     /// Rectangle covering the marked range, in the needle field's coordinates.
     function rangeRect(start, length) {
         // A range that runs to the end of the text is drawn up to the last drawn
@@ -132,6 +100,38 @@ Item {
             "width": Math.max(2, x1 - x0),
             "height": needle.contentHeight
         };
+    }
+    onDirectoryModelChanged: if (stateReady)
+                                 handoff()
+    Component.onCompleted: {
+        stateReady = true;
+        handoff();
+    }
+    onVisibleChanged: if (!visible && filterPaste)
+                          filterPaste.invalidateScope()
+    objectName: "filterBar"
+    visible: visibleBar
+    implicitHeight: visible ? row.implicitHeight + Theme.spaceM * 2 : 0
+    FilenamePastePolicy {
+        id: filterPaste
+        target: needle
+        plainText: true
+    }
+    Connections {
+        function onFilterStateChanged() {
+            bar.loadState();
+        }
+        function onLocationChanged() {
+            // A timer started in the previous directory cannot own this draft.
+            debounce.stop();
+            bar.draftPending = false;
+            bar.loadState();
+        }
+        function onFilterFlushRequested() {
+            if (bar.draftPending)
+                bar.applyNow();
+        }
+        target: bar.editedOwner
     }
     RowLayout {
         id: row
@@ -185,6 +185,30 @@ Item {
             }
             TextInput {
                 id: needle
+                /// Select the offending range so a click or F3-like navigation lands on
+                /// the text the message is about, then keep typing over it.
+                function focusError() {
+                    if (!bar.errorHasRange)
+                        return;
+                    forceActiveFocus();
+                    cursorPosition = Math.min(bar.errorStart, text.length);
+                    select(Math.min(bar.errorStart, text.length), Math.min(bar.errorLength, Math.max(0,
+                                                                                                     text.length
+                                                                                                     - bar.errorStart)));
+                }
+                onTextChanged: {
+                    if (!bar.stateReady || bar.loadingState)
+                        return;
+                    bar.draftPending = true;
+                    debounce.restart();
+                }
+                Keys.onEscapePressed: {
+                    if (text.length > 0) {
+                        bar.clear();
+                    } else {
+                        bar.close();
+                    }
+                }
                 objectName: "filterNeedle"
                 ContextMenu.menu: TextPasteMenu {
                     editor: needle
@@ -200,30 +224,6 @@ Item {
                 font.pixelSize: Theme.fontLarger
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
-                onTextChanged: {
-                    if (!bar.stateReady || bar.loadingState)
-                        return;
-                    bar.draftPending = true;
-                    debounce.restart();
-                }
-                /// Select the offending range so a click or F3-like navigation lands on
-                /// the text the message is about, then keep typing over it.
-                function focusError() {
-                    if (!bar.errorHasRange)
-                        return;
-                    forceActiveFocus();
-                    cursorPosition = Math.min(bar.errorStart, text.length);
-                    select(Math.min(bar.errorStart, text.length), Math.min(bar.errorLength, Math.max(0,
-                                                                                                     text.length
-                                                                                                     - bar.errorStart)));
-                }
-                Keys.onEscapePressed: {
-                    if (text.length > 0) {
-                        bar.clear();
-                    } else {
-                        bar.close();
-                    }
-                }
             }
             Label {
                 anchors.fill: parent
@@ -241,6 +241,7 @@ Item {
             // clamped inside the field to at least 44×44 (REQ-A11Y-035), while the
             // visible error wash keeps its exact text range geometry.
             MouseArea {
+                onClicked: needle.focusError()
                 objectName: "filterErrorRangeClick"
                 width: Math.max(Theme.touchTargetSize, errorWash.width)
                 height: Math.max(Theme.touchTargetSize, errorWash.height)
@@ -253,22 +254,22 @@ Item {
                 enabled: bar.errorHasRange
                 visible: enabled
                 cursorShape: Qt.IBeamCursor
-                onClicked: needle.focusError()
             }
         }
         ToolbarButton {
+            onClicked: {
+                bar.caseSensitive = checked;
+                bar.applyNow();
+            }
             objectName: "filterCase"
             //: Aa toggles case sensitivity, off by default.
             text: qsTr("Aa")
             checkable: true
             checked: bar.caseSensitive
-            onClicked: {
-                bar.caseSensitive = checked;
-                bar.applyNow();
-            }
         }
         Basic.ComboBox {
             id: modeBox
+            onActivated: bar.applyNow()
             objectName: "filterMode"
             font.family: Theme.fontFamily
             font.pointSize: Theme.menuTextPointSize
@@ -328,7 +329,6 @@ Item {
             // (REQ-SEARCH-001).
             model: [qsTr("Plain"), qsTr("Glob"), qsTr("Regex"), qsTr("Fuzzy")]
             currentIndex: 0
-            onActivated: bar.applyNow()
         }
         Label {
             objectName: "filterResultCount"
@@ -359,10 +359,10 @@ Item {
             // The sentence names the rule; the range inside the field shows where.
             // Clicking the sentence reaches the same selection for keyboard/AT users.
             MouseArea {
+                onClicked: needle.focusError()
                 anchors.fill: parent
                 enabled: bar.errorHasRange
                 cursorShape: Qt.PointingHandCursor
-                onClicked: needle.focusError()
             }
         }
         TextPasteStatus {
@@ -375,7 +375,7 @@ Item {
     }
     Timer {
         id: debounce
-        interval: bar.debounceMs
         onTriggered: bar.applyNow()
+        interval: bar.debounceMs
     }
 }

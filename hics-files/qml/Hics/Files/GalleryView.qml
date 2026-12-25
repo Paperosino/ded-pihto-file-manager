@@ -9,10 +9,6 @@ import Hics.Files 1.0
 FocusScope {
     id: gallery
     required property var directoryModel
-    signal stageImage
-    ArrowRepeat {
-        id: arrowRepeat
-    }
     property string renameEditingUri: ""
     property bool interactionEnabled: true
     readonly property real cardWidth: Math.max(Theme.touchTargetSize, Theme.scaled(104))
@@ -23,7 +19,6 @@ FocusScope {
     property real renameActionHeight: 0
     property bool renameActionsActive: false
     property bool renameActionsCoverEntry: false
-    objectName: "galleryView"
     readonly property bool entryCutPending: {
         const revision = cutLifecycle.revision;
         return cutLifecycle.isCut(entryUri);
@@ -37,6 +32,37 @@ FocusScope {
     property string pendingCursorSnapshot: ""
     property int pendingEpoch: -1
     property bool restoringCursor: false
+    readonly property string currentUri: entryUri
+    readonly property real contentX: ribbon.contentX
+    readonly property real contentY: 0
+    property string entryUri: ""
+    property string entryName: ""
+    property bool directory: false
+    property bool imageFailed: false
+    readonly property var metadataCard: !publishing && entryUri.length && ribbon.currentItem
+                                        && ribbon.currentItem.entryUri === entryUri
+                                        ? ribbon.currentItem : null
+    readonly property bool metadataBesidePreview: galleryScroll.availableWidth
+                                                  >= Theme.galleryMetadataBreakpoint
+    property bool panMode: false
+    property real zoom: 1
+    readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready &&
+                                       !imageFailed
+    readonly property bool multiple: directoryModel.selectedCount > 1
+    readonly property var selectionInfo: multiple && directoryModel.selectionFacts ? JSON.parse(
+                                                                                         directoryModel.selectionFacts) :
+                                                                                     ({})
+    readonly property string factsTarget: !multiple && metadataCard && metadataCard.isSelected &&
+                                          !directory ? entryUri : ""
+    readonly property var facts: factsTarget && detail.requestedUri === factsTarget && detail.text
+                                 ? JSON.parse(detail.text) : ({})
+    signal stageImage
+    signal interacted
+    signal activationRequested(int row)
+    signal newTabUriRequested(string uri, bool directory)
+    signal quickViewRequested(int row)
+    signal propertiesRequested(int row)
+    signal contextMenuRequested(int row, real sceneX, real sceneY)
     function forceLayout() {
         ribbon.forceLayout();
     }
@@ -103,28 +129,6 @@ FocusScope {
         finishPublication();
         ensureItemVisible(ribbon);
     }
-    readonly property string currentUri: entryUri
-    readonly property real contentX: ribbon.contentX
-    readonly property real contentY: 0
-    property string entryUri: ""
-    property string entryName: ""
-    property bool directory: false
-    property bool imageFailed: false
-    readonly property var metadataCard: !publishing && entryUri.length && ribbon.currentItem
-                                        && ribbon.currentItem.entryUri === entryUri
-                                        ? ribbon.currentItem : null
-    readonly property bool metadataBesidePreview: galleryScroll.availableWidth
-                                                  >= Theme.galleryMetadataBreakpoint
-    property bool panMode: false
-    property real zoom: 1
-    readonly property bool imageReady: preview.kind === "image" && picture.status === Image.Ready &&
-                                       !imageFailed
-    signal interacted
-    signal activationRequested(int row)
-    signal newTabUriRequested(string uri, bool directory)
-    signal quickViewRequested(int row)
-    signal propertiesRequested(int row)
-    signal contextMenuRequested(int row, real sceneX, real sceneY)
 
     function syncPreview(keepPosition) {
         // Clear pixels before updating identifying fields. PreviewModel also rejects
@@ -335,6 +339,24 @@ FocusScope {
             return qsTr("The preview could not be prepared.");
         }
     }
+    function dateLabel(seconds) {
+        return seconds === undefined ? "—" : new Date(Number(seconds) * 1000).toLocaleDateString(Qt.locale(
+                                                                                                     ), Locale.ShortFormat);
+    }
+    // Shell chrome can occupy several rows at narrow widths. Keep the preview
+    // useful rather than letting fixed toolbars/ribbon squeeze it to a few pixels;
+    // all secondary controls remain reachable through the ordinary vertical scrollbar.
+    function ensureItemVisible(item) {
+        if (!item || !galleryScroll.contentItem)
+            return;
+        const position = item.mapToItem(contentColumn, 0, 0);
+        const viewport = galleryScroll.contentItem;
+        if (position.y < viewport.contentY)
+            viewport.contentY = position.y;
+        else if (position.y + item.height > viewport.contentY + galleryScroll.availableHeight)
+            viewport.contentY = Math.max(0, position.y + item.height
+                                         - galleryScroll.availableHeight);
+    }
     onCurrentIndexChanged: {
         if (restoringCursor)
             return;
@@ -348,34 +370,26 @@ FocusScope {
     Keys.onPressed: event => {
         event.accepted = handleKey(event);
     }
-    // FocusScope.forceActiveFocus restores its last focused child, which may be a
-    // toolbar button consuming Space. Navigation returns to this dedicated leaf;
-    // Tab remains free to reach every toolbar action.
-    Item {
-        id: keyboardTarget
-        objectName: "galleryKeyboardTarget"
-        focus: true
-        Keys.onPressed: event => {
-            event.accepted = gallery.handleKey(event);
-        }
-    }
-    readonly property bool multiple: directoryModel.selectedCount > 1
-    readonly property var selectionInfo: multiple && directoryModel.selectionFacts ? JSON.parse(
-                                                                                         directoryModel.selectionFacts) :
-                                                                                     ({})
-    readonly property string factsTarget: !multiple && metadataCard && metadataCard.isSelected &&
-                                          !directory ? entryUri : ""
-    readonly property var facts: factsTarget && detail.requestedUri === factsTarget && detail.text
-                                 ? JSON.parse(detail.text) : ({})
-    function dateLabel(seconds) {
-        return seconds === undefined ? "—" : new Date(Number(seconds) * 1000).toLocaleDateString(Qt.locale(
-                                                                                                     ), Locale.ShortFormat);
-    }
     onFactsTargetChanged: {
         if (factsTarget)
             detail.inspectFacts(factsTarget);
         else
             detail.cancel();
+    }
+    objectName: "galleryView"
+    ArrowRepeat {
+        id: arrowRepeat
+    }
+    // FocusScope.forceActiveFocus restores its last focused child, which may be a
+    // toolbar button consuming Space. Navigation returns to this dedicated leaf;
+    // Tab remains free to reach every toolbar action.
+    Item {
+        id: keyboardTarget
+        Keys.onPressed: event => {
+            event.accepted = gallery.handleKey(event);
+        }
+        objectName: "galleryKeyboardTarget"
+        focus: true
     }
     PreviewModel {
         id: detail
@@ -386,7 +400,6 @@ FocusScope {
         objectName: "galleryPreviewModel"
     }
     Connections {
-        target: gallery.directoryModel
         function onRefreshAboutToApply() {
             gallery.beginPublication();
         }
@@ -422,20 +435,7 @@ FocusScope {
             gallery.currentIndex = -1;
             gallery.syncPreview();
         }
-    }
-    // Shell chrome can occupy several rows at narrow widths. Keep the preview
-    // useful rather than letting fixed toolbars/ribbon squeeze it to a few pixels;
-    // all secondary controls remain reachable through the ordinary vertical scrollbar.
-    function ensureItemVisible(item) {
-        if (!item || !galleryScroll.contentItem)
-            return;
-        const position = item.mapToItem(contentColumn, 0, 0);
-        const viewport = galleryScroll.contentItem;
-        if (position.y < viewport.contentY)
-            viewport.contentY = position.y;
-        else if (position.y + item.height > viewport.contentY + galleryScroll.availableHeight)
-            viewport.contentY = Math.max(0, position.y + item.height
-                                         - galleryScroll.availableHeight);
+        target: gallery.directoryModel
     }
     ScrollView {
         id: galleryScroll
@@ -453,61 +453,61 @@ FocusScope {
                 Layout.fillWidth: true
                 spacing: Theme.spaceXS
                 ToolbarButton {
+                    onClicked: gallery.choose(gallery.currentIndex - 1, 0)
                     objectName: "galleryPrevious"
                     text: qsTr("Previous")
                     symbol: "chevron_left"
                     compact: gallery.width < 700
                     enabled: gallery.interactionEnabled && gallery.currentIndex > 0
-                    onClicked: gallery.choose(gallery.currentIndex - 1, 0)
                 }
                 ToolbarButton {
+                    onClicked: gallery.choose(gallery.currentIndex + 1, 0)
                     objectName: "galleryNext"
                     text: qsTr("Next")
                     symbol: "chevron_right"
                     compact: gallery.width < 700
                     enabled: gallery.interactionEnabled && gallery.currentIndex >= 0
                              && gallery.currentIndex + 1 < gallery.directoryModel.count
-                    onClicked: gallery.choose(gallery.currentIndex + 1, 0)
                 }
                 Item {
                     Layout.fillWidth: true
                 }
                 ToolbarButton {
+                    onClicked: {
+                        gallery.panMode = checked;
+                        if (!checked)
+                            gallery.zoom = 1;
+                    }
                     text: qsTr("Zoom and pan")
                     symbol: "zoom_in"
                     compact: true
                     checkable: true
                     checked: gallery.panMode
                     enabled: gallery.imageReady
-                    onClicked: {
-                        gallery.panMode = checked;
-                        if (!checked)
-                            gallery.zoom = 1;
-                    }
                 }
                 ToolbarButton {
+                    onClicked: gallery.changeZoom(0.8)
                     text: qsTr("Zoom out")
                     symbol: "remove"
                     compact: true
                     enabled: gallery.imageReady && gallery.zoom > 1
-                    onClicked: gallery.changeZoom(0.8)
                 }
                 ToolbarButton {
+                    onClicked: gallery.changeZoom(1.25)
                     objectName: "galleryZoomIn"
                     text: qsTr("Zoom in")
                     symbol: "add"
                     compact: true
                     enabled: gallery.imageReady && gallery.zoom < 8
-                    onClicked: gallery.changeZoom(1.25)
                 }
                 ToolbarButton {
-                    text: qsTr("Fit")
-                    enabled: gallery.imageReady
                     onClicked: {
                         gallery.zoom = 1;
                         canvas.contentX = 0;
                         canvas.contentY = 0;
                     }
+                    text: qsTr("Fit")
+                    enabled: gallery.imageReady
                 }
             }
             GridLayout {
@@ -539,6 +539,10 @@ FocusScope {
                         boundsBehavior: Flickable.StopAtBounds
                         Image {
                             id: picture
+                            onStatusChanged: if (status === Image.Error) {
+                                                 gallery.imageFailed = true;
+                                                 source = "";
+                                             }
                             objectName: "galleryImage"
                             width: canvas.contentWidth
                             height: canvas.contentHeight
@@ -550,17 +554,13 @@ FocusScope {
                             sourceSize.height: 1200
                             Accessible.role: Accessible.Graphic
                             Accessible.name: gallery.entryName
-                            onStatusChanged: if (status === Image.Error) {
-                                                 gallery.imageFailed = true;
-                                                 source = "";
-                                             }
                         }
                         WheelHandler {
-                            enabled: gallery.panMode && gallery.imageReady
                             onWheel: event => {
                                 gallery.changeZoom(event.angleDelta.y > 0 ? 1.25 : 0.8);
                                 event.accepted = true;
                             }
+                            enabled: gallery.panMode && gallery.imageReady
                         }
                     }
                     ScrollView {
@@ -573,10 +573,6 @@ FocusScope {
                             text: preview.text
                             readOnly: true
                             selectByMouse: true
-                            FontMetrics {
-                                id: galleryMetrics
-                                font: galleryText.font
-                            }
                             implicitHeight: Math.min(Math.max(Theme.touchTargetSize, contentHeight
                                                               + topPadding + bottomPadding),
                                                      Math.max(Theme.touchTargetSize, 40
@@ -596,6 +592,10 @@ FocusScope {
                                 radius: Theme.radiusSmall
                                 border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
                                 border.color: Theme.focusRingColor
+                            }
+                            FontMetrics {
+                                id: galleryMetrics
+                                font: galleryText.font
                             }
                         }
                     }
@@ -620,11 +620,11 @@ FocusScope {
                             color: Theme.mOnSurfaceVariant
                         }
                         ToolbarButton {
+                            onClicked: gallery.syncPreview()
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("Retry")
                             visible: !preview.busy && (preview.kind === "error"
                                                        || gallery.imageFailed)
-                            onClicked: gallery.syncPreview()
                         }
                     }
                 }
@@ -748,12 +748,17 @@ FocusScope {
                                                                || qsTr("File")) : ""
                             }
                             PropertyField {
-                                objectName: "galleryMetadataSize"
-                                visible: !gallery.multiple
                                 readonly property string exactSize: gallery.metadataCard
                                                                     ? Format.exactBytesText(
                                                                           gallery.metadataCard.sizeBytes) :
                                                                       ""
+                                objectName: "galleryMetadataSize"
+                                visible: !gallery.multiple
+                                Layout.fillWidth: true
+                                label: qsTr("Size")
+                                value: gallery.metadataCard ? Format.dataSizeText(
+                                                                  gallery.metadataCard.sizeBytes) :
+                                                              ""
                                 HoverHandler {
                                     id: gallerySizeHover
                                 }
@@ -766,11 +771,6 @@ FocusScope {
                                                                         parent.value).arg(
                                                                         parent.exactSize)
                                 }
-                                Layout.fillWidth: true
-                                label: qsTr("Size")
-                                value: gallery.metadataCard ? Format.dataSizeText(
-                                                                  gallery.metadataCard.sizeBytes) :
-                                                              ""
                             }
                             PropertyField {
                                 objectName: "galleryMetadataModified"
@@ -812,25 +812,25 @@ FocusScope {
                         Layout.fillWidth: true
                     }
                     ToolbarButton {
+                        onClicked: gallery.activationRequested(gallery.currentIndex)
                         objectName: "galleryOpen"
                         text: qsTr("Open", "verb")
                         enabled: gallery.interactionEnabled && !!gallery.entryUri
-                        onClicked: gallery.activationRequested(gallery.currentIndex)
                     }
                     ToolbarButton {
+                        onClicked: gallery.quickViewRequested(gallery.currentIndex)
                         text: qsTr("Quick preview")
                         compact: gallery.width < 500
                         symbol: "visibility"
                         enabled: gallery.interactionEnabled && !!gallery.entryUri
-                        onClicked: gallery.quickViewRequested(gallery.currentIndex)
                     }
                     ToolbarButton {
+                        onClicked: gallery.propertiesRequested(gallery.currentIndex)
                         objectName: "galleryProperties"
                         text: qsTr("Properties")
                         compact: gallery.width < 500
                         symbol: "info"
                         enabled: gallery.interactionEnabled && !!gallery.entryUri
-                        onClicked: gallery.propertiesRequested(gallery.currentIndex)
                     }
                     Item {
                         Layout.fillWidth: true
@@ -864,15 +864,9 @@ FocusScope {
                 ScrollBar.horizontal: ScrollBar {}
                 delegate: Rectangle {
                     id: card
-                    readonly property alias renameAnchorUri: card.entryUri
-                    readonly property Item renameNameSlot: ribbonName
                     required property int index
                     required property string name
                     required property string entryUri
-                    readonly property bool cutPending: {
-                        const revision = cutLifecycle.revision;
-                        return cutLifecycle.isCut(entryUri);
-                    }
                     required property string iconSymbol
                     required property bool isSelected
                     required property string typeDescription
@@ -883,38 +877,21 @@ FocusScope {
                     required property bool modifiedAvailable
                     required property string modifiedText
                     required property int modifiedNsec
+                    readonly property alias renameAnchorUri: card.entryUri
+                    readonly property Item renameNameSlot: ribbonName
+                    readonly property bool cutPending: {
+                        const revision = cutLifecycle.revision;
+                        return cutLifecycle.isCut(entryUri);
+                    }
                     readonly property bool inViewport: x + width > ribbon.contentX && x
                                                        < ribbon.contentX + ribbon.width
-                    // Warm only the disk cache. Offscreen delegates own no Image.
-                    Loader {
-                        asynchronous: true
-                        active: !card.inViewport && !ribbon.moving && !gallery.publishing &&
-                                !preview.busy && !gallery.directoryModel.isDirectoryRow(card.index)
-                                && card.x + card.width > ribbon.contentX - ribbon.width * 2 && card.x
-                                < ribbon.contentX + ribbon.width * 3
-                        sourceComponent: Item {
-                            PreviewModel {
-                                id: warm
-                            }
-                            function start() {
-                                warm.prefetchThumbnail(card.entryUri);
-                            }
-                            Component.onCompleted: Qt.callLater(start)
-                            Component.onDestruction: warm.cancel()
-                            Connections {
-                                target: card
-                                function onEntryUriChanged() {
-                                    warm.prefetchThumbnail(card.entryUri);
-                                }
-                            }
-                        }
-                    }
                     readonly property bool thumbnailAdmitted: inViewport && index >= Math.floor(
                                                                   ribbon.contentX
                                                                   / gallery.cardStride) && index
                                                               < Math.floor(ribbon.contentX
                                                                            / gallery.cardStride)
                                                               + 12
+                    Accessible.onPressAction: gallery.choose(index, 0)
                     width: gallery.cardWidth
                     height: gallery.cardHeight
                     radius: Theme.radiusSmall
@@ -925,11 +902,34 @@ FocusScope {
                     Accessible.role: Accessible.ListItem
                     Accessible.name: name
                     Accessible.selected: isSelected
+                    // Warm only the disk cache. Offscreen delegates own no Image.
+                    Loader {
+                        asynchronous: true
+                        active: !card.inViewport && !ribbon.moving && !gallery.publishing &&
+                                !preview.busy && !gallery.directoryModel.isDirectoryRow(card.index)
+                                && card.x + card.width > ribbon.contentX - ribbon.width * 2 && card.x
+                                < ribbon.contentX + ribbon.width * 3
+                        sourceComponent: Item {
+                            function start() {
+                                warm.prefetchThumbnail(card.entryUri);
+                            }
+                            Component.onCompleted: Qt.callLater(start)
+                            Component.onDestruction: warm.cancel()
+                            PreviewModel {
+                                id: warm
+                            }
+                            Connections {
+                                function onEntryUriChanged() {
+                                    warm.prefetchThumbnail(card.entryUri);
+                                }
+                                target: card
+                            }
+                        }
+                    }
                     SelectionMark {
                         selected: card.isSelected
                         horizontal: true
                     }
-                    Accessible.onPressAction: gallery.choose(index, 0)
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.spaceS
@@ -957,8 +957,6 @@ FocusScope {
                         }
                     }
                     TapHandler {
-                        enabled: gallery.interactionEnabled
-                        acceptedButtons: Qt.LeftButton
                         onTapped: {
                             if (!(point.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
                                 gallery.choose(card.index, (point.modifiers & Qt.ControlModifier
@@ -968,10 +966,10 @@ FocusScope {
                         }
                         onDoubleTapped: if (!point.modifiers)
                                             gallery.activationRequested(card.index)
+                        enabled: gallery.interactionEnabled
+                        acceptedButtons: Qt.LeftButton
                     }
                     TapHandler {
-                        enabled: gallery.interactionEnabled
-                        acceptedButtons: Qt.MiddleButton
                         onTapped: {
                             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                                 return;
@@ -979,10 +977,10 @@ FocusScope {
                                                        gallery.directoryModel.isDirectoryRow(
                                                            card.index));
                         }
+                        enabled: gallery.interactionEnabled
+                        acceptedButtons: Qt.MiddleButton
                     }
                     TapHandler {
-                        enabled: gallery.interactionEnabled
-                        acceptedButtons: Qt.RightButton
                         onTapped: {
                             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                                 return;
@@ -996,6 +994,8 @@ FocusScope {
                             const p = card.mapToItem(null, point.position.x, point.position.y);
                             gallery.contextMenuRequested(card.index, p.x, p.y);
                         }
+                        enabled: gallery.interactionEnabled
+                        acceptedButtons: Qt.RightButton
                     }
                     Label {
                         objectName: "cutVisualBadge"
@@ -1030,40 +1030,41 @@ FocusScope {
                                 !gallery.directoryModel.isDirectoryRow(card.index)
                         sourceComponent: Item {
                             id: thumbnail
+                            Component.onDestruction: thumb.cancel()
                             PreviewModel {
                                 id: thumb
-                                batchImages: true
-                                onImageStaged: gallery.stageImage()
                                 function start() {
                                     inspectThumbnail(card.entryUri);
                                 }
+                                onImageStaged: gallery.stageImage()
                                 Component.onCompleted: Qt.callLater(start)
+                                batchImages: true
                             }
                             Connections {
-                                target: gallery.directoryModel
                                 function onThumbnailsBatchChanged() {
                                     if (thumb.hasStagedImage())
                                         thumb.publishStagedImage();
                                 }
+                                target: gallery.directoryModel
                             }
                             Connections {
-                                target: card
                                 function onEntryUriChanged() {
                                     thumb.inspectThumbnail(card.entryUri);
                                 }
+                                target: card
                             }
                             Connections {
-                                target: gallery
                                 function onThumbnailRevisionChanged() {
                                     thumb.inspectThumbnail(card.entryUri);
                                 }
+                                target: gallery
                             }
-                            Component.onDestruction: thumb.cancel()
                             ViewportImage {
                                 anchors.fill: parent
                                 inViewport: card.inViewport
                                 thumbnailSource: thumb.imageSource
                                 opacity: status === Image.Ready ? 1 : 0
+                                visible: status === Image.Ready
                                 Behavior on opacity {
                                     enabled: Motion.effectsEnabled
                                     NumberAnimation {
@@ -1072,17 +1073,16 @@ FocusScope {
                                         easing.bezierCurve: Motion.thumbnailCurve
                                     }
                                 }
-                                visible: status === Image.Ready
                             }
                             // A timed-out queue request is not a broken file. The explicit
                             // retry avoids persistent timers and offscreen decoder work.
                             ToolbarButton {
+                                onClicked: thumb.inspectThumbnail(card.entryUri)
                                 anchors.centerIn: parent
                                 visible: thumb.kind === "error"
                                 text: qsTr("Retry thumbnail")
                                 symbol: "refresh"
                                 compact: true
-                                onClicked: thumb.inspectThumbnail(card.entryUri)
                             }
                         }
                     }
@@ -1091,10 +1091,10 @@ FocusScope {
         }
     }
     Connections {
-        target: preview
         function onImageSourceChanged() {
             gallery.imageFailed = false;
             picture.source = preview.imageSource;
         }
+        target: preview
     }
 }

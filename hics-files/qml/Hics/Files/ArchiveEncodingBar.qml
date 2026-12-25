@@ -22,11 +22,11 @@ Flow {
         delegate: ToolbarButton {
             required property int index
             required property string modelData
+            onClicked: encodingBar.listing.chooseArchiveEncoding(index)
             objectName: "archiveEncoding" + index
             text: index === 0 ? qsTranslate("HicsFileManager", "Automatic") : modelData
             symbol: encodingBar.listing?.archiveEncoding === index ? "check" : "translate"
             Accessible.checked: encodingBar.listing?.archiveEncoding === index
-            onClicked: encodingBar.listing.chooseArchiveEncoding(index)
         }
     }
 }

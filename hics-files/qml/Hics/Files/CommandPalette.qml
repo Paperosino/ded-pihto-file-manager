@@ -7,7 +7,6 @@ import Hics.Native
 
 Dialog {
     id: popup
-    objectName: "commandPalette"
     required property var registryModel
     required property var keyModel
     property Item previous
@@ -18,56 +17,6 @@ Dialog {
     // not hard-code platform key names while still letting traversal escape.
     readonly property int tabKeyCode: 0x01000001
     readonly property int backtabKeyCode: 0x01000002
-    // REQ-UX-023: command query uses the product-owned bounded async clipboard
-    // policy; plain-text mode preserves literal pasted text.
-    FilenamePastePolicy {
-        id: queryPaste
-        target: query
-        plainText: true
-    }
-    signal running(string code, string text)
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(640, parent.width - Theme.spaceXL)
-    height: Math.min(510, parent.height - Theme.spaceXL)
-    padding: Theme.padL
-    modal: true
-    focus: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    background: Rectangle {
-        radius: Theme.radiusLarge
-        color: Theme.surfaceContainerHigh
-        border.color: Theme.outline
-    }
-
-    function showFor(item, help) {
-        if (visible)
-            return;
-        helpMode = !!help;
-        previous = item;
-        query.clear();
-        open();
-    }
-    function rank(label, term) {
-        if (!term)
-            return 0;
-        if (label === term)
-            return 1000;
-        if (label.startsWith(term))
-            return 800;
-        if (label.includes(" " + term))
-            return 600;
-        if (label.includes(term))
-            return 400;
-        let cursor = 0;
-        for (const letter of term) {
-            const found = label.indexOf(letter, cursor);
-            if (found < 0)
-                return -1;
-            cursor = found + letter.length;
-        }
-        return Math.max(1, 300 - 5 * (cursor - term.length));
-    }
     readonly property string term: keyModel.commandKey(query.text.trim().replace(/^>\s*/, ""))
     readonly property var matches: {
         const rows = [];
@@ -125,6 +74,36 @@ Dialog {
     }
         readonly property string selectedCode: list.currentIndex >= 0 && list.currentIndex
         < displayed.length ? displayed[list.currentIndex].item.code : ""
+        signal running(string code, string text)
+
+        function showFor(item, help) {
+        if (visible)
+        return;
+        helpMode = !!help;
+        previous = item;
+        query.clear();
+        open();
+    }
+        function rank(label, term) {
+        if (!term)
+        return 0;
+        if (label === term)
+        return 1000;
+        if (label.startsWith(term))
+        return 800;
+        if (label.includes(" " + term))
+        return 600;
+        if (label.includes(term))
+        return 400;
+        let cursor = 0;
+        for (const letter of term) {
+        const found = label.indexOf(letter, cursor);
+        if (found < 0)
+        return -1;
+        cursor = found + letter.length;
+    }
+        return Math.max(1, 300 - 5 * (cursor - term.length));
+    }
         function execute(code) {
         const row = displayed.find(m => m.item.code === code);
         const action = row ? row.item : null;
@@ -151,6 +130,20 @@ Dialog {
         running(code, helpMode ? "" : query.text);
     }
     }
+        objectName: "commandPalette"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(640, parent.width - Theme.spaceXL)
+        height: Math.min(510, parent.height - Theme.spaceXL)
+        padding: Theme.padL
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+        radius: Theme.radiusLarge
+        color: Theme.surfaceContainerHigh
+        border.color: Theme.outline
+    }
         contentItem: ColumnLayout {
         spacing: Theme.spaceS
         RowLayout {
@@ -161,6 +154,27 @@ Dialog {
     }
         TextField {
         id: query
+        onTextChanged: list.currentIndex = popup.matches.length ? 0 : -1
+        Keys.onPressed: event => {
+        if (inputMethodComposing)
+        return;
+        if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
+        && query.text.trim().length > 0 && (popup.helpMode || !popup.registryModel.routed(query.text))
+        && query.text !== popup.displayed[list.currentIndex].item.title) {
+        // First Tab completes a command name, not a routed query's
+        // payload; a second Tab leaves the field (REQ-KBD-069/094).
+        text = popup.displayed[list.currentIndex].item.title;
+        cursorPosition = text.length;
+    } else if (event.key === popup.tabKeyCode || event.key === popup.backtabKeyCode) {
+        event.accepted = false;
+        return;
+    } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
+        if (!event.isAutoRepeat)
+        popup.execute(popup.selectedCode);
+    } else
+        return;
+        event.accepted = true;
+    }
         objectName: "commandQuery"
         ContextMenu.menu: TextPasteMenu {
         editor: query
@@ -184,33 +198,12 @@ Dialog {
         border.color: query.activeFocus ? Theme.focusRingColor : Theme.outline
         border.width: query.activeFocus ? Theme.focusStrokeWidth : 1
     }
-        onTextChanged: list.currentIndex = popup.matches.length ? 0 : -1
-        Keys.onPressed: event => {
-        if (inputMethodComposing)
-        return;
-        if (event.key === popup.tabKeyCode && !(event.modifiers & Qt.ShiftModifier) && popup.selectedCode
-        && query.text.trim().length > 0 && (popup.helpMode || !popup.registryModel.routed(query.text))
-        && query.text !== popup.displayed[list.currentIndex].item.title) {
-        // First Tab completes a command name, not a routed query's
-        // payload; a second Tab leaves the field (REQ-KBD-069/094).
-        text = popup.displayed[list.currentIndex].item.title;
-        cursorPosition = text.length;
-    } else if (event.key === popup.tabKeyCode || event.key === popup.backtabKeyCode) {
-        event.accepted = false;
-        return;
-    } else if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-        if (!event.isAutoRepeat)
-        popup.execute(popup.selectedCode);
-    } else
-        return;
-        event.accepted = true;
-    }
     }
         ToolbarButton {
+        onClicked: popup.close()
         text: qsTr("Close")
         symbol: "close"
         compact: true
-        onClicked: popup.close()
     }
     }
         TextPasteStatus {
@@ -263,6 +256,13 @@ Dialog {
         required property int index
         required property var modelData
         readonly property var command: modelData.item
+        Keys.onReturnPressed: if (enabled)
+        popup.execute(command.code)
+        Keys.onEnterPressed: if (enabled)
+        popup.execute(command.code)
+        Keys.onSpacePressed: if (enabled)
+        popup.execute(command.code)
+        onClicked: popup.execute(command.code)
         objectName: "command-" + command.code
         width: ListView.view.width - Theme.spaceS
         height: Math.max(Theme.touchTargetSize, Theme.scaled(48), contentItem.implicitHeight + 2
@@ -273,13 +273,6 @@ Dialog {
         activeFocusOnTab: true
         Accessible.name: command.title
         Accessible.description: command.reason || command.keys.join(", ")
-        Keys.onReturnPressed: if (enabled)
-        popup.execute(command.code)
-        Keys.onEnterPressed: if (enabled)
-        popup.execute(command.code)
-        Keys.onSpacePressed: if (enabled)
-        popup.execute(command.code)
-        onClicked: popup.execute(command.code)
         background: Rectangle {
         radius: row.highlighted ? Theme.radiusLarge : Theme.radiusMedium
         color: row.highlighted ? Theme.primaryContainer : row.hovered
@@ -330,5 +323,12 @@ Dialog {
     }
     }
     }
+    }
+        // REQ-UX-023: command query uses the product-owned bounded async clipboard
+        // policy; plain-text mode preserves literal pasted text.
+        FilenamePastePolicy {
+        id: queryPaste
+        target: query
+        plainText: true
     }
     }

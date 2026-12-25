@@ -23,20 +23,6 @@ Dialog {
     readonly property bool blocked: host.anyModalOpen || folder.busy || folder.sorting
                                     || folder.refreshing || pane.switching || pane.newFolderEditing
                                     || pane.contextMenuShowing
-    onBlockedChanged: if (!blocked)
-                          Qt.callLater(drain)
-    Connections {
-        target: router.folder
-        function onLocationChanged() {
-            Qt.callLater(router.drain);
-        }
-    }
-    Connections {
-        target: router.details
-        function onClosed() {
-            router.inspected = "";
-        }
-    }
     property int remoteEpoch: 0
     function remoteGroups(paths, select) {
         const byParent = new Map();
@@ -86,20 +72,6 @@ Dialog {
             if (epoch === remoteEpoch)
                 nextRemote();
         });
-    }
-    Connections {
-        target: router.host.storageDialogRef
-        function onRemoteOpened(uri) {
-            // Keep a highlighted result visible until the user dismisses it.
-            if (!router.host.storageDialogRef.requestedNames.length)
-                router.scheduleRemote();
-        }
-        function onRemoteFailed(uri) {
-            router.scheduleRemote();
-        }
-        function onClosed() {
-            router.scheduleRemote();
-        }
     }
     function acceptRequest(message) {
         launcher.presentDesktopRequest(host, message.startup || "");
@@ -246,6 +218,14 @@ Dialog {
             finishRequest();
         }
     }
+    onBlockedChanged: if (!blocked)
+                          Qt.callLater(drain)
+    onOpened: {
+        itemsList.currentIndex = 0;
+        itemsList.forceActiveFocus();
+    }
+    onClosed: if (!details.visible)
+                  pane.forceActiveFocus()
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -256,12 +236,6 @@ Dialog {
     modal: true
     title: qsTr("Choose an item to inspect")
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onOpened: {
-        itemsList.currentIndex = 0;
-        itemsList.forceActiveFocus();
-    }
-    onClosed: if (!details.visible)
-                  pane.forceActiveFocus()
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -279,6 +253,10 @@ Dialog {
     contentItem: ColumnLayout {
         ListView {
             id: itemsList
+            Keys.onReturnPressed: if (currentItem)
+                                      currentItem.click()
+            Keys.onEnterPressed: if (currentItem)
+                                     currentItem.click()
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -287,13 +265,13 @@ Dialog {
             keyNavigationEnabled: true
             activeFocusOnTab: true
             ScrollBar.vertical: ScrollBar {}
-            Keys.onReturnPressed: if (currentItem)
-                                      currentItem.click()
-            Keys.onEnterPressed: if (currentItem)
-                                     currentItem.click()
             delegate: ToolbarButton {
                 id: desktopChoice
                 required property string modelData
+                onClicked: {
+                    router.close();
+                    router.showDetails(modelData);
+                }
                 width: itemsList.width - Theme.spaceL
                 textAlignment: Text.AlignLeft
                 text: Format.displayName(router.folder.folderLabel(modelData)) + "  ·  " + modelData
@@ -307,16 +285,38 @@ Dialog {
                     verticalAlignment: Text.AlignVCenter
                 }
                 checked: ListView.isCurrentItem
-                onClicked: {
-                    router.close();
-                    router.showDetails(modelData);
-                }
             }
         }
         ToolbarButton {
+            onClicked: router.close()
             Layout.alignment: Qt.AlignRight
             text: qsTr("Close")
-            onClicked: router.close()
         }
+    }
+    Connections {
+        function onLocationChanged() {
+            Qt.callLater(router.drain);
+        }
+        target: router.folder
+    }
+    Connections {
+        function onClosed() {
+            router.inspected = "";
+        }
+        target: router.details
+    }
+    Connections {
+        function onRemoteOpened(uri) {
+            // Keep a highlighted result visible until the user dismisses it.
+            if (!router.host.storageDialogRef.requestedNames.length)
+                router.scheduleRemote();
+        }
+        function onRemoteFailed(uri) {
+            router.scheduleRemote();
+        }
+        function onClosed() {
+            router.scheduleRemote();
+        }
+        target: router.host.storageDialogRef
     }
 }

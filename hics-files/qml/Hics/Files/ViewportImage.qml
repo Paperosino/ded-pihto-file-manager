@@ -15,6 +15,7 @@ Image {
     // The cached preview is capped at 256. Even at that ceiling a screen
     // change releases the old texture before the next request.
     sourceSize: Qt.size(density.edge, density.edge)
+    fillMode: Image.PreserveAspectFit
     QtObject {
         id: density
         readonly property real ratio: previewImage.Screen.devicePixelRatio
@@ -22,13 +23,12 @@ Image {
                                                                                  previewImage.height)
                                                                         * ratio)))
         property bool resetting: false
+        function restore() {
+            resetting = false;
+        }
         onRatioChanged: {
             resetting = true;
             Qt.callLater(restore);
         }
-        function restore() {
-            resetting = false;
-        }
     }
-    fillMode: Image.PreserveAspectFit
 }

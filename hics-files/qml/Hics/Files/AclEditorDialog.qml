@@ -30,67 +30,6 @@ Dialog {
     readonly property bool hasNamed: entries.some(entry => entry.tag === 2 || entry.tag === 8)
     readonly property bool canApply: valid(entries) && !applying && !metadata.aclSaving
     readonly property bool showingDefault: isDefault
-    // REQ-UX-023: the numeric user/group ID field uses the product-owned bounded
-    // async clipboard policy.
-    FilenamePastePolicy {
-        id: newIdPaste
-        target: newIdField
-        plainText: true
-        blocked: editor.applying || metadata.aclSaving
-    }
-
-    objectName: "aclEditorDialog"
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(760, parent ? parent.width - 32 : 760)
-    height: Math.min(650, parent ? parent.height - 32 : 650)
-    padding: Theme.spaceL
-    modal: true
-    // REQ-KBD-068: Escape closes every ordinary dialog state; only a required
-    // confirmation may block dismissal, never a plain applying state.
-    closePolicy: Popup.CloseOnEscape
-    font.family: Theme.fontFamily
-
-    title: qsTr("Edit ACL")
-    header: Label {
-        text: editor.title
-        color: Theme.mOnSurface
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.fontHeadline
-        padding: Theme.spaceL
-        bottomPadding: Theme.spaceS
-    }
-    background: Rectangle {
-        color: Theme.surfaceContainerHigh
-        radius: Theme.radiusDialog
-        border.width: 1
-        border.color: Theme.outline
-    }
-
-    onOpened: {
-        load();
-        if (hostDialog) {
-            hostDialog.header.opacity = 0;
-            hostDialog.footer.opacity = 0;
-            hostDialog.contentItem.opacity = 0;
-            hostDialog.background.opacity = 0;
-        }
-        closeButton.forceActiveFocus();
-    }
-    onAboutToHide: newIdPaste.invalidateScope()
-    onClosed: {
-        newIdPaste.invalidateScope();
-        applying = false;
-        confirmRemove = false;
-        if (hostDialog) {
-            hostDialog.header.opacity = 1;
-            hostDialog.footer.opacity = 1;
-            hostDialog.contentItem.opacity = 1;
-            hostDialog.background.opacity = 1;
-        }
-        if (returnFocusItem)
-            returnFocusItem.forceActiveFocus();
-    }
 
     function parseEntries(text) {
         if (!text || !text.length)
@@ -408,17 +347,57 @@ Dialog {
         }
         }
 
-            Connections {
-            target: editor.metadata
-            function onAclSavingChanged() {
-            if (!editor.applying || editor.metadata.aclSaving)
-            return;
-            editor.applying = false;
-            if (editor.metadata.aclError.length)
-            editor.localError = editor.metadata.aclError;
-            else
-            editor.close();
+            onOpened: {
+            load();
+            if (hostDialog) {
+            hostDialog.header.opacity = 0;
+            hostDialog.footer.opacity = 0;
+            hostDialog.contentItem.opacity = 0;
+            hostDialog.background.opacity = 0;
         }
+            closeButton.forceActiveFocus();
+        }
+            onAboutToHide: newIdPaste.invalidateScope()
+            onClosed: {
+            newIdPaste.invalidateScope();
+            applying = false;
+            confirmRemove = false;
+            if (hostDialog) {
+            hostDialog.header.opacity = 1;
+            hostDialog.footer.opacity = 1;
+            hostDialog.contentItem.opacity = 1;
+            hostDialog.background.opacity = 1;
+        }
+            if (returnFocusItem)
+            returnFocusItem.forceActiveFocus();
+        }
+
+            objectName: "aclEditorDialog"
+            parent: Overlay.overlay
+            anchors.centerIn: parent
+            width: Math.min(760, parent ? parent.width - 32 : 760)
+            height: Math.min(650, parent ? parent.height - 32 : 650)
+            padding: Theme.spaceL
+            modal: true
+            // REQ-KBD-068: Escape closes every ordinary dialog state; only a required
+            // confirmation may block dismissal, never a plain applying state.
+            closePolicy: Popup.CloseOnEscape
+            font.family: Theme.fontFamily
+
+            title: qsTr("Edit ACL")
+            header: Label {
+            text: editor.title
+            color: Theme.mOnSurface
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontHeadline
+            padding: Theme.spaceL
+            bottomPadding: Theme.spaceS
+        }
+            background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusDialog
+            border.width: 1
+            border.color: Theme.outline
         }
 
             contentItem: ColumnLayout {
@@ -428,21 +407,21 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.spaceS
             ToolbarButton {
+            onClicked: editor.switchKind("access")
             objectName: "aclAccessTab"
             text: qsTr("Access")
             checkable: true
             checked: !editor.isDefault
             compact: true
-            onClicked: editor.switchKind("access")
         }
             ToolbarButton {
+            onClicked: editor.switchKind("default")
             objectName: "aclDefaultTab"
             text: qsTr("Default")
             checkable: true
             checked: editor.isDefault
             compact: true
             enabled: editor.defaultSupported
-            onClicked: editor.switchKind("default")
         }
             Label {
             Layout.fillWidth: true
@@ -474,10 +453,10 @@ Dialog {
             spacing: Theme.spaceS
             visible: editor.isDefault && !editor.hasDefault && !editor.entries.length
             ToolbarButton {
+            onClicked: editor.createDefault()
             objectName: "aclCreateDefaultButton"
             text: qsTr("Create default ACL")
             symbol: "add"
-            onClicked: editor.createDefault()
         }
         }
             Label {
@@ -576,28 +555,28 @@ Dialog {
             Accessible.role: Accessible.StaticText
         }
             AclBit {
+            onToggled: editor.setBit(index, 4, checked)
             objectName: "aclBit" + row.index + "-4"
             rowLabel: editor.rowLabel(modelData)
             bitName: qsTr("read")
             value: 4
             checked: (modelData.permissions & 4) !== 0
-            onToggled: editor.setBit(index, 4, checked)
         }
             AclBit {
+            onToggled: editor.setBit(index, 2, checked)
             objectName: "aclBit" + row.index + "-2"
             rowLabel: editor.rowLabel(modelData)
             bitName: qsTr("write")
             value: 2
             checked: (modelData.permissions & 2) !== 0
-            onToggled: editor.setBit(index, 2, checked)
         }
             AclBit {
+            onToggled: editor.setBit(index, 1, checked)
             objectName: "aclBit" + row.index + "-1"
             rowLabel: editor.rowLabel(modelData)
             bitName: qsTr("execute")
             value: 1
             checked: (modelData.permissions & 1) !== 0
-            onToggled: editor.setBit(index, 1, checked)
         }
             Label {
             Layout.fillWidth: true
@@ -609,6 +588,7 @@ Dialog {
             Accessible.name: qsTr("Effective permissions: %1").arg(text)
         }
             ToolbarButton {
+            onClicked: editor.removeEntry(row.index)
             visible: row.removable
             enabled: row.removable && !editor.applying
             compact: true
@@ -617,7 +597,6 @@ Dialog {
             objectName: "aclRemove" + row.index
             //: %1 is the ACL row label, such as a user or group.
             Accessible.name: qsTr("Remove %1").arg(editor.rowLabel(modelData))
-            onClicked: editor.removeEntry(row.index)
         }
             Item {
             visible: !row.removable
@@ -641,6 +620,7 @@ Dialog {
         }
             TextField {
             id: newIdField
+            onTextChanged: editor.newId = text
             ContextMenu.menu: TextPasteMenu {
             editor: newIdField
             policy: newIdPaste
@@ -661,7 +641,6 @@ Dialog {
             topPadding: Theme.spaceXS
             bottomPadding: Theme.spaceXS
             Accessible.name: qsTr("Numeric user or group ID")
-            onTextChanged: editor.newId = text
             background: Rectangle {
             color: Theme.surfaceContainer
             border.width: newIdField.activeFocus ? Theme.focusStrokeWidth : 1
@@ -678,27 +657,27 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.spaceS
             ToolbarButton {
+            onClicked: editor.addNamed(2)
             objectName: "aclAddUser"
             text: qsTr("Add user")
             symbol: "person_add"
             compact: editor.shortForm
-            onClicked: editor.addNamed(2)
         }
             ToolbarButton {
+            onClicked: editor.addNamed(8)
             objectName: "aclAddGroup"
             text: qsTr("Add group")
             symbol: "group_add"
             compact: editor.shortForm
-            onClicked: editor.addNamed(8)
         }
             ToolbarButton {
+            onClicked: editor.removeDefault()
             objectName: "aclRemoveDefault"
             visible: editor.isDefault && editor.hasDefault
             text: qsTr("Remove default ACL")
             symbol: "delete"
             destructive: true
             compact: editor.shortForm
-            onClicked: editor.removeDefault()
         }
         }
             Label {
@@ -714,23 +693,44 @@ Dialog {
             spacing: Theme.spaceS
             ToolbarButton {
             id: closeButton
+            onClicked: editor.close()
             objectName: "aclCancelButton"
             text: qsTr("Cancel")
             compact: true
-            onClicked: editor.close()
         }
             Item {
             Layout.fillWidth: true
         }
             ToolbarButton {
+            onClicked: editor.apply()
             objectName: "aclApplyButton"
             text: editor.applying ? qsTr("Applying…") : qsTr("Apply")
             symbol: "check"
             compact: false
             enabled: editor.canApply
-            onClicked: editor.apply()
         }
         }
+        }
+            // REQ-UX-023: the numeric user/group ID field uses the product-owned bounded
+            // async clipboard policy.
+            FilenamePastePolicy {
+            id: newIdPaste
+            target: newIdField
+            plainText: true
+            blocked: editor.applying || metadata.aclSaving
+        }
+
+            Connections {
+            function onAclSavingChanged() {
+            if (!editor.applying || editor.metadata.aclSaving)
+            return;
+            editor.applying = false;
+            if (editor.metadata.aclError.length)
+            editor.localError = editor.metadata.aclError;
+            else
+            editor.close();
+        }
+            target: editor.metadata
         }
 
             component AclBit: CheckBox {

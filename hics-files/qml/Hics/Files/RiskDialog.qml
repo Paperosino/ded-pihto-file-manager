@@ -8,18 +8,11 @@ Dialog {
     id: dialog
     property string fileName
     property Item returnFocusItem
-    signal choose
-    signal dismiss
     property bool acceptedChoice: false
-    objectName: "riskDialog"
     // REQ-A11Y-016: a conflict asks for a decision, so it is named as an alert.
     readonly property string accessibleName: qsTr("Choose an application")
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(520, parent ? parent.width - 32 : 520)
-    padding: Theme.dialogInset
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    signal choose
+    signal dismiss
     onOpened: {
         acceptedChoice = false;
         cancelButton.forceActiveFocus();
@@ -30,6 +23,13 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
+    objectName: "riskDialog"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(520, parent ? parent.width - 32 : 520)
+    padding: Theme.dialogInset
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -66,17 +66,17 @@ Dialog {
             }
             ToolbarButton {
                 id: cancelButton
-                text: qsTr("Cancel")
                 onClicked: dialog.close()
+                text: qsTr("Cancel")
             }
             ToolbarButton {
-                objectName: "riskChooseButton"
-                text: qsTr("Choose")
                 onClicked: {
                     dialog.acceptedChoice = true;
                     dialog.choose();
                     dialog.close();
                 }
+                objectName: "riskChooseButton"
+                text: qsTr("Choose")
             }
         }
     }

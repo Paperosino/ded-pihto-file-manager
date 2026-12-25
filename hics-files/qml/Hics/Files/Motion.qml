@@ -20,6 +20,46 @@ QtObject {
     // collapsed to 0 under reduced motion and owned by the Motion contract.
     readonly property int spinnerDuration: Theme.extraLargeDuration
 
+    // --- Passport aliases used by components -------------------------------------
+    /// M01 hover state layer (opacity only, no layout).
+    readonly property int hoverDuration: duration("M01")
+    readonly property var hoverCurve: curve("M01")
+    /// M02 press/state change; the command itself waits for nothing (VIS-172).
+    readonly property int pressDuration: duration("M02")
+    readonly property var pressCurve: curve("M02")
+    /// M03 popup chrome: opacity plus a short spatial grow from the anchor.
+    readonly property int popupSpatialDuration: duration("M03")
+    readonly property var popupSpatialCurve: curve("M03")
+    // M03 combines two profiles: bounded opacity must not inherit spatial overshoot.
+    readonly property int popupEffectsDuration: motion.reduced ? 0 : Theme.fastEffectsDuration
+    readonly property var popupEffectsCurve: Theme.fastEffectsCurve
+    /// M04 inspector width/content reveal.
+    readonly property int inspectorDuration: duration("M04")
+    readonly property var inspectorCurve: curve("M04")
+    /// M05 settings disclosure (height/opacity).
+    readonly property int disclosureDuration: duration("M05")
+    readonly property var disclosureCurve: curve("M05")
+    /// M06 view change crossfade.
+    readonly property int viewDuration: duration("M06")
+    readonly property var viewCurve: curve("M06")
+    /// M07 thumbnail ready fade (only a confirmed target).
+    readonly property int thumbnailDuration: duration("M07")
+    readonly property var thumbnailCurve: curve("M07")
+    /// M08 error message reveal; the text stays until the hide finishes.
+    readonly property int messageDuration: duration("M08")
+    readonly property var messageCurve: curve("M08")
+    /// M10 drag destination feedback.
+    readonly property int dropDuration: duration("M10")
+    readonly property var dropCurve: curve("M10")
+    /// M11 tab reorder indicator (no spatial layout change).
+    readonly property int tabDuration: duration("M11")
+    readonly property var tabCurve: curve("M11")
+    /// M12 theme palette change.
+    readonly property int themeDuration: duration("M12")
+    readonly property var themeCurve: curve("M12")
+    /// Enabled flag for `Behavior { enabled: ... }` — reduced motion turns effects off.
+    readonly property bool effectsEnabled: !motion.reduced
+
     /// Duration for a passport, already reduced-motion aware.
     function duration(passport) {
         if (motion.reduced)
@@ -93,44 +133,4 @@ QtObject {
     function stopsWhenHidden(passport) {
         return passport !== "M09";
     }
-
-    // --- Passport aliases used by components -------------------------------------
-    /// M01 hover state layer (opacity only, no layout).
-    readonly property int hoverDuration: duration("M01")
-    readonly property var hoverCurve: curve("M01")
-    /// M02 press/state change; the command itself waits for nothing (VIS-172).
-    readonly property int pressDuration: duration("M02")
-    readonly property var pressCurve: curve("M02")
-    /// M03 popup chrome: opacity plus a short spatial grow from the anchor.
-    readonly property int popupSpatialDuration: duration("M03")
-    readonly property var popupSpatialCurve: curve("M03")
-    // M03 combines two profiles: bounded opacity must not inherit spatial overshoot.
-    readonly property int popupEffectsDuration: motion.reduced ? 0 : Theme.fastEffectsDuration
-    readonly property var popupEffectsCurve: Theme.fastEffectsCurve
-    /// M04 inspector width/content reveal.
-    readonly property int inspectorDuration: duration("M04")
-    readonly property var inspectorCurve: curve("M04")
-    /// M05 settings disclosure (height/opacity).
-    readonly property int disclosureDuration: duration("M05")
-    readonly property var disclosureCurve: curve("M05")
-    /// M06 view change crossfade.
-    readonly property int viewDuration: duration("M06")
-    readonly property var viewCurve: curve("M06")
-    /// M07 thumbnail ready fade (only a confirmed target).
-    readonly property int thumbnailDuration: duration("M07")
-    readonly property var thumbnailCurve: curve("M07")
-    /// M08 error message reveal; the text stays until the hide finishes.
-    readonly property int messageDuration: duration("M08")
-    readonly property var messageCurve: curve("M08")
-    /// M10 drag destination feedback.
-    readonly property int dropDuration: duration("M10")
-    readonly property var dropCurve: curve("M10")
-    /// M11 tab reorder indicator (no spatial layout change).
-    readonly property int tabDuration: duration("M11")
-    readonly property var tabCurve: curve("M11")
-    /// M12 theme palette change.
-    readonly property int themeDuration: duration("M12")
-    readonly property var themeCurve: curve("M12")
-    /// Enabled flag for `Behavior { enabled: ... }` — reduced motion turns effects off.
-    readonly property bool effectsEnabled: !motion.reduced
 }

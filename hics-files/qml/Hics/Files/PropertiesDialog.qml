@@ -36,14 +36,6 @@ Dialog {
     property bool showRegions: false
     property bool showNameBytes: false
     property bool usageRevealPending: false
-    // REQ-UX-023: the single-line octal mode field uses the product-owned
-    // bounded async clipboard policy.
-    FilenamePastePolicy {
-        id: octalPaste
-        target: octalField
-        plainText: true
-        blocked: metadata.saving
-    }
 
     function showFor(uri, name) {
         showRegions = false;
@@ -58,6 +50,18 @@ Dialog {
         metadata.inspect(uri, name);
         open();
     }
+
+    onAboutToHide: octalPaste.invalidateScope()
+    onClosed: {
+        octalPaste.invalidateScope();
+        extensions.close();
+        annotationEditor.close();
+        aclEditor.close();
+        metadata.cancel();
+        if (returnFocusItem)
+            returnFocusItem.forceActiveFocus();
+    }
+    onOpened: closeButton.forceActiveFocus()
 
     anchors.centerIn: parent
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -76,20 +80,6 @@ Dialog {
     }
     contentItem: ScrollView {
         id: scroll
-        Connections {
-            target: metadata
-            function onRequestedUriChanged() {
-                scroll.contentItem.cancelFlick();
-                scroll.contentItem.contentY = scroll.contentItem.originY;
-            }
-        }
-        Connections {
-            target: scroll.contentItem
-            function onContentHeightChanged() {
-                if (dialog.usageRevealPending)
-                    usageLabel.revealUsage();
-            }
-        }
 
         clip: true
         contentWidth: availableWidth
@@ -99,6 +89,20 @@ Dialog {
                                                                    - Theme.space2XL :
                                                                    Theme.space4XL * 8))
         objectName: "propertiesScroll"
+        Connections {
+            function onRequestedUriChanged() {
+                scroll.contentItem.cancelFlick();
+                scroll.contentItem.contentY = scroll.contentItem.originY;
+            }
+            target: metadata
+        }
+        Connections {
+            function onContentHeightChanged() {
+                if (dialog.usageRevealPending)
+                    usageLabel.revealUsage();
+            }
+            target: scroll.contentItem
+        }
 
         ColumnLayout {
             id: fields
@@ -174,6 +178,7 @@ Dialog {
                                                              "Special file")][metadata.kind]
                         }
                         ToolbarButton {
+                            onClicked: metadata.detectType()
                             objectName: "detectTypeButton"
                             Layout.alignment: Qt.AlignBottom
                             // Pseudo-localized labels are much wider than the English source.
@@ -187,7 +192,6 @@ Dialog {
                             visible: metadata.kind === 2
                             enabled: metadata.typeDetectionAvailable && !metadata.busy &&
                                      !metadata.typeDetecting
-                            onClicked: metadata.detectType()
                         }
                     }
                     Label {
@@ -236,14 +240,14 @@ Dialog {
                         visible: metadata.itemCount.length > 0 && metadata.kind === 1
                     }
                     ToolbarButton {
+
+                        onClicked: dialog.showNameBytes = !dialog.showNameBytes
                         checkable: true
                         checked: dialog.showNameBytes
                         enabled: metadata.nameBytes.length > 0
                         objectName: "showNameBytes"
                         text: dialog.showNameBytes ? qsTr("Hide name bytes") : qsTr(
                                                          "Show name bytes")
-
-                        onClicked: dialog.showNameBytes = !dialog.showNameBytes
                     }
                     PropertyField {
                         Layout.fillWidth: true
@@ -414,6 +418,7 @@ Dialog {
                         Layout.fillWidth: true
                         objectName: "propertiesPermissionsField"
                         label: qsTr("Permissions")
+                        value: metadata.permissions || qsTr("Unavailable")
                         HoverHandler {
                             id: modeHover
                         }
@@ -427,7 +432,6 @@ Dialog {
                                                             metadata.permissions) :
                                                         metadata.permissions
                         }
-                        value: metadata.permissions || qsTr("Unavailable")
                     }
                     // REQ-META-005: the same permissions, changeable. The grid is the nine `rwx`
                     // bits; setuid, setgid and sticky are never offered here, because a permission
@@ -436,10 +440,10 @@ Dialog {
                     // change, and dropped only by the explicit action below.
                     ColumnLayout {
                         id: permissionsEditor
-
-                        Layout.fillWidth: true
                         onVisibleChanged: if (!visible && octalPaste)
                                               octalPaste.invalidateScope()
+
+                        Layout.fillWidth: true
                         objectName: "permissionsEditor"
                         spacing: Theme.small
                         visible: metadata.modeEditable
@@ -457,12 +461,6 @@ Dialog {
                         // cell is a layout error the probe sees instead of a silent shuffle.
                         GridLayout {
                             id: permissionGrid
-                            columnSpacing: Theme.small
-                            columns: 4
-                            rowSpacing: Theme.small
-
-                            enabled: !metadata.saving
-                            opacity: metadata.saving ? 0.6 : 1
                             function permissionName(bit: int): string {
                                 const action = [qsTr("read"), qsTr("write"), qsTr("execute")][(8
                                                                                                - bit) % 3];
@@ -471,6 +469,12 @@ Dialog {
                                 //: %1 is the permission class and %2 the action.
                                 return qsTr("%1: %2").arg(owner).arg(action);
                             }
+                            columnSpacing: Theme.small
+                            columns: 4
+                            rowSpacing: Theme.small
+
+                            enabled: !metadata.saving
+                            opacity: metadata.saving ? 0.6 : 1
 
                             Repeater {
                                 model: [
@@ -535,11 +539,16 @@ Dialog {
 
                                 delegate: Rectangle {
                                     id: permissionBit
+                                    required property int modelData
 
                                     readonly property bool granted: (metadata.mode & (1
                                                                                       << permissionBit.modelData))
                                                                     !== 0
-                                    required property int modelData
+
+                                    Accessible.onPressAction: metadata.togglePermission(
+                                                                  permissionBit.modelData)
+                                    Keys.onSpacePressed: metadata.togglePermission(
+                                                             permissionBit.modelData)
 
                                     Accessible.checkable: true
                                     Accessible.checked: permissionBit.granted
@@ -574,11 +583,6 @@ Dialog {
                                     objectName: "permissionBit" + permissionBit.modelData
                                     radius: Theme.radiusSmall
 
-                                    Accessible.onPressAction: metadata.togglePermission(
-                                                                  permissionBit.modelData)
-                                    Keys.onSpacePressed: metadata.togglePermission(
-                                                             permissionBit.modelData)
-
                                     Label {
                                         Accessible.ignored: true
                                         anchors.centerIn: parent
@@ -593,9 +597,9 @@ Dialog {
                                     // Mouse and touch go through the tap handler; the keyboard
                                     // through space; assistive technology through `onPressAction`.
                                     TapHandler {
-                                        enabled: !metadata.saving
 
                                         onTapped: metadata.togglePermission(permissionBit.modelData)
+                                        enabled: !metadata.saving
                                     }
                                 }
                             }
@@ -610,13 +614,13 @@ Dialog {
                             wrapMode: Text.Wrap
                         }
                         ToolbarButton {
+
+                            onClicked: metadata.clearSpecialBits()
                             Layout.fillWidth: true
                             enabled: !metadata.saving
                             objectName: "clearSpecialBitsButton"
                             text: qsTr("Remove special bits")
                             visible: metadata.specialBits
-
-                            onClicked: metadata.clearSpecialBits()
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -624,6 +628,9 @@ Dialog {
 
                             TextField {
                                 id: octalField
+
+                                Keys.onEnterPressed: applyOctalButton.clicked()
+                                Keys.onReturnPressed: applyOctalButton.clicked()
                                 ContextMenu.menu: TextPasteMenu {
                                     editor: octalField
                                     policy: octalPaste
@@ -651,12 +658,11 @@ Dialog {
                                     color: Theme.surfaceContainer
                                     radius: Theme.radiusSmall
                                 }
-
-                                Keys.onEnterPressed: applyOctalButton.clicked()
-                                Keys.onReturnPressed: applyOctalButton.clicked()
                             }
                             ToolbarButton {
                                 id: applyOctalButton
+
+                                onClicked: metadata.applyMode(octalField.text)
 
                                 // `Layout.alignment`, never `anchors`: an item inside a layout that
                                 // anchors itself is positioned against the layout's bounds and cannot
@@ -674,8 +680,6 @@ Dialog {
                                 enabled: !metadata.saving && octalField.text.length > 0
                                 objectName: "applyOctalButton"
                                 text: qsTr("Apply")
-
-                                onClicked: metadata.applyMode(octalField.text)
                             }
                         }
                         Label {
@@ -746,13 +750,13 @@ Dialog {
                         visible: metadata.kind === 1 || metadata.kind === 2
                         ToolbarButton {
                             id: editAclButton
+                            onClicked: aclEditor.open()
                             objectName: "editAclButton"
                             text: qsTr("Edit ACL…")
                             symbol: "edit"
                             compact: true
                             enabled: metadata.aclAvailable && !metadata.saving &&
                                      !metadata.aclSaving
-                            onClicked: aclEditor.open()
                         }
                         Label {
                             Layout.fillWidth: true
@@ -947,29 +951,14 @@ Dialog {
                         Layout.fillWidth: true
                         spacing: Theme.small
                         ToolbarButton {
+                            onClicked: metadata.measure()
                             objectName: "folderMeasure"
                             text: metadata.measuring ? qsTr("Cancel calculation") : qsTr(
                                                            "Calculate space used")
                             symbol: metadata.measuring ? "close" : "calculate"
-                            onClicked: metadata.measure()
                         }
                         Label {
                             id: usageLabel
-                            objectName: "folderUsage"
-                            onTextChanged: {
-                                if (usageLabel.text.length && metadata.kind === 1) {
-                                    dialog.usageRevealPending = true;
-                                    Qt.callLater(revealUsage);
-                                }
-                            }
-                            // The first text change may be laid out with the previous height;
-                            // a wrapped pseudolocale or narrow label needs a second reveal.
-                            onHeightChanged: {
-                                if (usageLabel.text.length && metadata.kind === 1) {
-                                    dialog.usageRevealPending = true;
-                                    Qt.callLater(revealUsage);
-                                }
-                            }
                             function revealUsage() {
                                 if (!visible || !dialog.opened || !dialog.usageRevealPending)
                                     return;
@@ -991,6 +980,21 @@ Dialog {
                                 if (afterTop >= -0.5 && afterBottom <= viewport.height + 0.5)
                                     dialog.usageRevealPending = false;
                             }
+                            onTextChanged: {
+                                if (usageLabel.text.length && metadata.kind === 1) {
+                                    dialog.usageRevealPending = true;
+                                    Qt.callLater(revealUsage);
+                                }
+                            }
+                            // The first text change may be laid out with the previous height;
+                            // a wrapped pseudolocale or narrow label needs a second reveal.
+                            onHeightChanged: {
+                                if (usageLabel.text.length && metadata.kind === 1) {
+                                    dialog.usageRevealPending = true;
+                                    Qt.callLater(revealUsage);
+                                }
+                            }
+                            objectName: "folderUsage"
                             Layout.fillWidth: true
                             color: metadata.usage === "error" || metadata.skipped > 0 ? Theme.error :
                                                                                         Theme.mOnSurfaceVariant
@@ -1022,12 +1026,12 @@ Dialog {
                         }
                     }
                     ToolbarButton {
+                        onClicked: metadata.calculateChecksum()
                         objectName: "propertiesChecksumButton"
                         visible: metadata.canChecksum
                         text: metadata.checking ? qsTr("Cancel calculation") : qsTr(
                                                       "Calculate CRC32C")
                         symbol: metadata.checking ? "close" : "calculate"
-                        onClicked: metadata.calculateChecksum()
                     }
                     PropertyField {
                         Layout.fillWidth: true
@@ -1037,12 +1041,12 @@ Dialog {
                         value: metadata.checksum
                     }
                     ToolbarButton {
+                        onClicked: dialog.showRegions = !dialog.showRegions
                         objectName: "propertiesLayoutToggle"
                         visible: !!dialog.extra.regions?.length
                         text: dialog.showRegions ? qsTr("Hide file layout") : qsTr(
                                                        "Show file layout")
                         symbol: dialog.showRegions ? "expand_less" : "expand_more"
-                        onClicked: dialog.showRegions = !dialog.showRegions
                     }
                     PropertyField {
                         Layout.fillWidth: true
@@ -1144,6 +1148,7 @@ Dialog {
 
         ToolbarButton {
             id: showExtensions
+            onClicked: extensions.open()
             objectName: "showExtensions"
             anchors.left: parent.left
             anchors.leftMargin: Theme.space2XL
@@ -1156,10 +1161,10 @@ Dialog {
                                                                                + Theme.spaceS : 0)))
             enabled: !metadata.busy && !metadata.error.length
             text: qsTr("Extensions")
-            onClicked: extensions.open()
         }
         ToolbarButton {
             id: editMetadata
+            onClicked: annotationEditor.open()
             objectName: "editMetadata"
             anchors.right: closeButton.left
             anchors.rightMargin: Theme.spaceS
@@ -1167,27 +1172,26 @@ Dialog {
             visible: !!dialog.own.revision
             enabled: !metadata.busy && !metadata.saving && !metadata.aclSaving &&
                      !metadata.typeDetecting && metadata.annotationStatus !== 1
+            compact: editLabel.advanceWidth + closeButton.implicitWidth
+                     + showExtensions.implicitWidth + Theme.space4XL * 3 > parent.width
+            symbol: "edit"
+            text: qsTr("Edit metadata")
             TextMetrics {
                 id: editLabel
                 font: editMetadata.font
                 text: editMetadata.text
             }
-            compact: editLabel.advanceWidth + closeButton.implicitWidth
-                     + showExtensions.implicitWidth + Theme.space4XL * 3 > parent.width
-            symbol: "edit"
-            text: qsTr("Edit metadata")
-            onClicked: annotationEditor.open()
         }
         ToolbarButton {
             id: closeButton
+
+            onClicked: dialog.close()
             objectName: "propertiesClose"
 
             anchors.right: parent.right
             anchors.rightMargin: Theme.space2XL
             anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Close")
-
-            onClicked: dialog.close()
         }
     }
     header: Label {
@@ -1198,18 +1202,14 @@ Dialog {
         padding: Theme.space2XL
         text: qsTr("Properties")
     }
-
-    onAboutToHide: octalPaste.invalidateScope()
-    onClosed: {
-        octalPaste.invalidateScope();
-        extensions.close();
-        annotationEditor.close();
-        aclEditor.close();
-        metadata.cancel();
-        if (returnFocusItem)
-            returnFocusItem.forceActiveFocus();
+    // REQ-UX-023: the single-line octal mode field uses the product-owned
+    // bounded async clipboard policy.
+    FilenamePastePolicy {
+        id: octalPaste
+        target: octalField
+        plainText: true
+        blocked: metadata.saving
     }
-    onOpened: closeButton.forceActiveFocus()
 
     PropertiesModel {
         id: metadata
@@ -1232,19 +1232,10 @@ Dialog {
     }
     Dialog {
         id: extensions
-        objectName: "extensionDialog"
         readonly property string accessibleName: title
         readonly property var catalog: metadata.extensions.length ? JSON.parse(metadata.extensions) :
                                                                     ({})
         readonly property string response: metadata.extensionResult
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        width: Math.min(640, parent ? parent.width - Theme.space3XL : 640)
-        height: Math.min(600, parent ? parent.height - Theme.space3XL : 600)
-        padding: Theme.spaceL
-        modal: true
-        closePolicy: Popup.CloseOnEscape
-        title: qsTr("Extensions")
         onOpened: {
             metadata.extensionRequest(-1);
             extensionsClose.forceActiveFocus();
@@ -1253,6 +1244,15 @@ Dialog {
             metadata.extensionRequest(-2);
             showExtensions.forceActiveFocus();
         }
+        objectName: "extensionDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(640, parent ? parent.width - Theme.space3XL : 640)
+        height: Math.min(600, parent ? parent.height - Theme.space3XL : 600)
+        padding: Theme.spaceL
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        title: qsTr("Extensions")
         background: Rectangle {
             radius: Theme.radiusDialog
             color: Theme.surfaceContainerHigh
@@ -1343,12 +1343,6 @@ Dialog {
                                                                                       actionCard.modelData.title
                                 }
                                 Label {
-                                    Layout.fillWidth: true
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
-                                    font.family: Theme.fontFamily
-                                    font.pixelSize: Theme.fontNormal
-                                    color: Theme.mOnSurface
                                     readonly property var entry: actionCard.modelData
                                     readonly property string origin: entry.source === "builtin"
                                                                      ? qsTr("Built-in") :
@@ -1359,6 +1353,12 @@ Dialog {
                                     readonly property string grants: qsTr("Permissions: %1").arg(
                                                                          entry.permissions.join(
                                                                              ", "))
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontNormal
+                                    color: Theme.mOnSurface
                                     text: [entry.name, entry.version || qsTr("Version unknown"),
                                         entry.author || qsTr("Author unknown"), origin].join(" · ")
                                     + "\n" + entry.plugin + " · API " + entry.api_version + "\n"
@@ -1366,14 +1366,6 @@ Dialog {
 
                                 }
                                 ToolbarButton {
-                                    objectName: "runExtension" + actionCard.index
-                                    Layout.maximumWidth: actionDetails.width
-                                    wrapText: true
-                                    enabled: !metadata.extensionBusy &&
-                                             !actionCard.modelData.disabled
-                                    text: actionCard.modelData.disabled ? qsTr(
-                                                                              "Disabled after three failures") :
-                                                                          qsTr("Allow once and run")
                                     onActiveFocusChanged: {
                                         if (!activeFocus)
                                             return;
@@ -1386,6 +1378,14 @@ Dialog {
                                             view.contentY = top;
                                     }
                                     onClicked: metadata.extensionRequest(actionCard.index)
+                                    objectName: "runExtension" + actionCard.index
+                                    Layout.maximumWidth: actionDetails.width
+                                    wrapText: true
+                                    enabled: !metadata.extensionBusy &&
+                                             !actionCard.modelData.disabled
+                                    text: actionCard.modelData.disabled ? qsTr(
+                                                                              "Disabled after three failures") :
+                                                                          qsTr("Allow once and run")
                                 }
                             }
                         }
@@ -1414,13 +1414,13 @@ Dialog {
             implicitHeight: Theme.space4XL + Theme.spaceL
             ToolbarButton {
                 id: extensionsClose
+                onClicked: extensions.close()
                 objectName: "extensionsClose"
                 KeyNavigation.tab: metadata.extensionBusy ? actionStatus : null
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.spaceL
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Close")
-                onClicked: extensions.close()
             }
         }
     }

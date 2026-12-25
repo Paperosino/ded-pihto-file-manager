@@ -7,42 +7,6 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
     required property var pathResolver
-    function operationTitle(entry) {
-        if (entry.retirement === "restore_source")
-            return qsTr("Source restoration");
-        switch (entry.kind) {
-        case "trash":
-            return qsTr("Move to Trash");
-        case "restore_trash":
-            return qsTr("Restore from Trash");
-        case "delete_permanent":
-            return qsTr("Permanent deletion");
-        case "permissions":
-            return qsTr("Permission change");
-        case "user_metadata":
-            return qsTr("Tags and file metadata");
-        case "batch_rename":
-            return qsTr("Batch rename");
-        case "directory_metadata":
-            return qsTr("Folder metadata");
-        case "copy_symlink":
-            return qsTr("Symbolic link copy");
-        case "hardlink":
-            return qsTr("Hard link");
-        case "mkdir":
-            return qsTr("Folder creation");
-        case "create_file":
-            return qsTr("File creation");
-        case "rename":
-            return qsTr("Rename");
-        case "copy":
-            return qsTr("File copy");
-        case "copy_unsafe":
-            return qsTr("Direct copy without staging");
-        default:
-            return qsTr("Unknown operation");
-        }
-    }
     readonly property string accessibleName: qsTr("Operation journal")
     readonly property var retainedHistory: {
         try {
@@ -142,11 +106,11 @@ Dialog {
             returnFocusItem.forceActiveFocus();
     }
     Connections {
-        target: recovery
         function onBusyChanged() {
             if (!recovery.busy && dialog.requestedOperation)
                 Qt.callLater(dialog.revealRequested);
         }
+        target: recovery
     }
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -164,24 +128,24 @@ Dialog {
     signal sourceRestored(string operationId)
     RecoveryModel {
         id: recovery
-        objectName: "recoveryModel"
         onRestoredOpChanged: if (restoredOp.length)
                                  dialog.sourceRestored(restoredOp)
+        objectName: "recoveryModel"
     }
     contentItem: ColumnLayout {
         spacing: Theme.spaceM
         ToolbarButton {
+            onClicked: dialog.copyReportRequested()
             objectName: "lastCopyReportButton"
             visible: dialog.hasCopyReport
             text: qsTr("Report on the last copy")
-            onClicked: dialog.copyReportRequested()
         }
         ToolbarButton {
+            onClicked: dialog.loadCopyReportRequested()
             objectName: "loadSavedCopyReportButton"
             visible: !dialog.hasCopyReport
             enabled: dialog.canLoadCopyReport && !dialog.restoringCopyReport
             text: dialog.restoringCopyReport ? qsTr("Reading report…") : qsTr("Load saved report")
-            onClicked: dialog.loadCopyReportRequested()
         }
         Label {
             objectName: "savedCopyReportLoadStatus"
@@ -204,11 +168,11 @@ Dialog {
             elide: Text.ElideRight
             color: Theme.mError
             textFormat: Text.PlainText
+            ToolTip.visible: recoveryErrorHover.hovered
+            ToolTip.text: recovery.error
             HoverHandler {
                 id: recoveryErrorHover
             }
-            ToolTip.visible: recoveryErrorHover.hovered
-            ToolTip.text: recovery.error
         }
         Label {
             objectName: "retainedRestoreStatus"
@@ -220,11 +184,11 @@ Dialog {
             elide: Text.ElideRight
             color: Theme.primary
             textFormat: Text.PlainText
+            ToolTip.visible: restoreStatusHover.hovered
+            ToolTip.text: recovery.restoreStatus
             HoverHandler {
                 id: restoreStatusHover
             }
-            ToolTip.visible: restoreStatusHover.hovered
-            ToolTip.text: recovery.restoreStatus
         }
         Label {
             visible: recovery.busy
@@ -235,10 +199,10 @@ Dialog {
             Layout.fillWidth: true
             visible: dialog.retainedHistory.total > 0
             ToolbarButton {
+                onClicked: recovery.loadRetainedPage(Math.max(0, recovery.retainedOffset - 50))
                 objectName: "retainedPreviousPage"
                 text: qsTr("Previous")
                 enabled: !recovery.busy && recovery.retainedOffset > 0
-                onClicked: recovery.loadRetainedPage(Math.max(0, recovery.retainedOffset - 50))
             }
             Label {
                 Layout.fillWidth: true
@@ -249,10 +213,10 @@ Dialog {
                 wrapMode: Text.Wrap
             }
             ToolbarButton {
+                onClicked: recovery.loadRetainedPage(recovery.retainedOffset + 50)
                 objectName: "retainedNextPage"
                 text: qsTr("Next")
                 enabled: !recovery.busy && dialog.retainedHistory.truncated
-                onClicked: recovery.loadRetainedPage(recovery.retainedOffset + 50)
             }
         }
         ScrollView {
@@ -346,26 +310,21 @@ Dialog {
                                 Layout.fillWidth: true
                                 spacing: Theme.spaceM
                                 ToolbarButton {
+                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
+                                                                        row.modelData.source))
                                     objectName: "showRecoverySource"
                                     text: qsTr("Show source folder")
                                     enabled: dialog.parentDirectory(row.modelData.source).length > 0
-                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
-                                                                        row.modelData.source))
                                 }
                                 ToolbarButton {
+                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
+                                                                        row.modelData.target))
                                     objectName: "showRecoveryDestination"
                                     text: qsTr("Show destination folder")
                                     enabled: dialog.parentDirectory(row.modelData.target).length > 0
-                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
-                                                                        row.modelData.target))
                                 }
                             }
                             ToolbarButton {
-                                objectName: "reviewOperationButton"
-                                text: dialog.confirmId === row.modelData.op ? qsTr(
-                                                                                  "Confirm review") :
-                                                                              qsTr("I checked the result…")
-                                enabled: !recovery.busy
                                 onClicked: {
                                     if (dialog.confirmId === row.modelData.op) {
                                         dialog.confirmId = "";
@@ -373,6 +332,11 @@ Dialog {
                                     } else
                                         dialog.confirmId = row.modelData.op;
                                 }
+                                objectName: "reviewOperationButton"
+                                text: dialog.confirmId === row.modelData.op ? qsTr(
+                                                                                  "Confirm review") :
+                                                                              qsTr("I checked the result…")
+                                enabled: !recovery.busy
                             }
                         }
                     }
@@ -397,13 +361,13 @@ Dialog {
                     model: dialog.retainedHistory.items
                     delegate: Frame {
                         id: retainedRow
-                        objectName: "retainedSourceRow"
                         required property var modelData
-                        Layout.fillWidth: true
-                        padding: Theme.spaceM
                         readonly property bool requested: !!dialog.requestedOperation
                                                           && dialog.requestedOperation
                                                           === modelData.op
+                        objectName: "retainedSourceRow"
+                        Layout.fillWidth: true
+                        padding: Theme.spaceM
                         background: Rectangle {
                             color: Theme.surfaceContainer
                             radius: Theme.radiusMedium
@@ -470,15 +434,23 @@ Dialog {
                                 Layout.fillWidth: true
                                 spacing: Theme.spaceM
                                 ToolbarButton {
+                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
+                                                                        retainedRow.modelData.payload))
                                     objectName: "showRetainedFolder"
                                     text: qsTr("Show retained folder")
                                     visible: !retainedRow.modelData.restored &&
                                              !retainedRow.modelData.purged
                                     enabled: !recovery.busy && !!retainedRow.modelData.payload
-                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
-                                                                        retainedRow.modelData.payload))
                                 }
                                 ToolbarButton {
+                                    onClicked: {
+                                        const id = "restore:" + retainedRow.modelData.op;
+                                        if (dialog.confirmId === id) {
+                                            dialog.confirmId = "";
+                                            recovery.restoreRetained(retainedRow.modelData.op);
+                                        } else
+                                            dialog.confirmId = id;
+                                    }
                                     objectName: "restoreRetainedSource"
                                     visible: !retainedRow.modelData.restored &&
                                              !retainedRow.modelData.purged
@@ -488,31 +460,15 @@ Dialog {
                                           + retainedRow.modelData.op ? qsTr(
                                                                            "Confirm source restore") :
                                                                        qsTr("Restore source…")
-                                    onClicked: {
-                                        const id = "restore:" + retainedRow.modelData.op;
-                                        if (dialog.confirmId === id) {
-                                            dialog.confirmId = "";
-                                            recovery.restoreRetained(retainedRow.modelData.op);
-                                        } else
-                                            dialog.confirmId = id;
-                                    }
                                 }
                                 ToolbarButton {
+                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
+                                                                        retainedRow.modelData.source))
                                     objectName: "showRestoredSource"
                                     visible: !!retainedRow.modelData.restored
                                     text: qsTr("Show restored source folder")
-                                    onClicked: dialog.showDirectory(dialog.parentDirectory(
-                                                                        retainedRow.modelData.source))
                                 }
                                 ToolbarButton {
-                                    objectName: "purgeRetainedSource"
-                                    visible: !retainedRow.modelData.restored &&
-                                             !retainedRow.modelData.purged && !
-                                             !retainedRow.modelData.can_purge
-                                    enabled: !recovery.busy && !recovery.error.length
-                                    text: dialog.confirmId === "purge:" + retainedRow.modelData.op
-                                          ? qsTr("Confirm permanent purge") : qsTr(
-                                                "Purge retained source…")
                                     onClicked: {
                                         const id = "purge:" + retainedRow.modelData.op;
                                         if (dialog.confirmId === id) {
@@ -521,14 +477,16 @@ Dialog {
                                         } else
                                             dialog.confirmId = id;
                                     }
+                                    objectName: "purgeRetainedSource"
+                                    visible: !retainedRow.modelData.restored &&
+                                             !retainedRow.modelData.purged && !
+                                             !retainedRow.modelData.can_purge
+                                    enabled: !recovery.busy && !recovery.error.length
+                                    text: dialog.confirmId === "purge:" + retainedRow.modelData.op
+                                          ? qsTr("Confirm permanent purge") : qsTr(
+                                                "Purge retained source…")
                                 }
                                 ToolbarButton {
-                                    objectName: "reviewRetainedSource"
-                                    visible: !retainedRow.modelData.reviewed
-                                    enabled: !recovery.busy && !recovery.error.length
-                                    text: dialog.confirmId === retainedRow.modelData.op ? qsTr(
-                                                                                              "Confirm review") :
-                                                                                          qsTr("I checked the result…")
                                     onClicked: {
                                         if (dialog.confirmId === retainedRow.modelData.op) {
                                             dialog.confirmId = "";
@@ -536,6 +494,12 @@ Dialog {
                                         } else
                                             dialog.confirmId = retainedRow.modelData.op;
                                     }
+                                    objectName: "reviewRetainedSource"
+                                    visible: !retainedRow.modelData.reviewed
+                                    enabled: !recovery.busy && !recovery.error.length
+                                    text: dialog.confirmId === retainedRow.modelData.op ? qsTr(
+                                                                                              "Confirm review") :
+                                                                                          qsTr("I checked the result…")
                                 }
                             }
                         }
@@ -612,20 +576,20 @@ Dialog {
             anchors.fill: parent
             anchors.margins: Theme.padM
             ToolbarButton {
-                text: qsTr("Refresh")
-                enabled: !recovery.busy
                 onClicked: {
                     dialog.confirmId = "";
                     recovery.refresh();
                 }
+                text: qsTr("Refresh")
+                enabled: !recovery.busy
             }
             Item {
                 Layout.fillWidth: true
             }
             ToolbarButton {
                 id: closeButton
-                text: qsTr("Close")
                 onClicked: dialog.close()
+                text: qsTr("Close")
             }
         }
     }
@@ -647,6 +611,42 @@ Dialog {
             duration: Motion.popupEffectsDuration
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Motion.popupEffectsCurve
+        }
+    }
+    function operationTitle(entry) {
+        if (entry.retirement === "restore_source")
+            return qsTr("Source restoration");
+        switch (entry.kind) {
+        case "trash":
+            return qsTr("Move to Trash");
+        case "restore_trash":
+            return qsTr("Restore from Trash");
+        case "delete_permanent":
+            return qsTr("Permanent deletion");
+        case "permissions":
+            return qsTr("Permission change");
+        case "user_metadata":
+            return qsTr("Tags and file metadata");
+        case "batch_rename":
+            return qsTr("Batch rename");
+        case "directory_metadata":
+            return qsTr("Folder metadata");
+        case "copy_symlink":
+            return qsTr("Symbolic link copy");
+        case "hardlink":
+            return qsTr("Hard link");
+        case "mkdir":
+            return qsTr("Folder creation");
+        case "create_file":
+            return qsTr("File creation");
+        case "rename":
+            return qsTr("Rename");
+        case "copy":
+            return qsTr("File copy");
+        case "copy_unsafe":
+            return qsTr("Direct copy without staging");
+        default:
+            return qsTr("Unknown operation");
         }
     }
 }

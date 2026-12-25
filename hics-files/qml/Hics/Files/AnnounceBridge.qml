@@ -12,9 +12,6 @@ import Hics.Files 1.0
 /// into QML from native code is never needed.
 Item {
     id: bridge
-    visible: false
-    width: 0
-    height: 0
     /// The text to speak; empty means nothing is announced.
     property string message: ""
     /// `true` for Assertive politeness (errors, conflicts), `false` for Polite
@@ -34,4 +31,7 @@ Item {
         if (message.length > 0)
             bridge.announced(message, assertive);
     }
+    visible: false
+    width: 0
+    height: 0
 }

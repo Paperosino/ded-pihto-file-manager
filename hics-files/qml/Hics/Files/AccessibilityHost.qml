@@ -8,14 +8,38 @@ import Hics.Files 1.0
 Item {
     id: host
     property Item rowOwner: null
-    onRowModelChanged: if (rowModel)
-                           rowModel.bindAccessibleView(host)
-    onFocusedRowChanged: if (rowModel && focusedRow >= 0)
-                             rowModel.announceAccessibleFocus(host, focusedRow)
     readonly property var rowModel: rowOwner?.directoryModel ?? null
     readonly property string rowTitle: rowOwner?.accessibilityName ?? ""
     readonly property string rowSummary: rowOwner?.accessibilityDescription ?? ""
     readonly property int focusedRow: rowOwner?.activeFocus ? rowOwner.cursorRow : -1
+    /// "table" for the Details view, "list" for the icon grid and the tree (spec 21 §3.2,
+    /// REQ-A11Y-011: a grid of icons is never announced as a table).
+    property string role: "list"
+    /// The view this host publishes. The file view keeps addressing `loader.item` for the
+    /// viewport API (`indexAt`, `contentY`, `positionViewAtIndex`) — blank-space clicks,
+    /// refresh anchors, type-ahead — so the host answers with its child instead of
+    /// becoming a different object those call sites would have to be rewritten against.
+    property Item viewport: null
+    property Item verticalScrollBar: null
+    property Item horizontalScrollBar: null
+    // Pointer admission excludes both scrollbar tracks before an exclusive grab.
+    readonly property real backgroundWidth: width - (verticalScrollBar && verticalScrollBar.visible
+                                                     ? verticalScrollBar.width : 0)
+    readonly property real backgroundHeight: height - (horizontalScrollBar
+                                                       && horizontalScrollBar.visible
+                                                       ? horizontalScrollBar.height : 0)
+    property real contentY: 0
+    readonly property real contentX: viewport ? viewport.contentX : 0
+    readonly property real contentHeight: viewport ? viewport.contentHeight : 0
+    readonly property real originY: viewport ? viewport.originY : 0
+    /// The delegate of the cursor row, exactly as the view's other call sites read it.
+    readonly property Item currentItem: viewport ? viewport.currentItem : null
+    /// The cursor row of the view. Assigning it moves the cursor of the viewport, the way
+    /// the file view and the loader already do it; reading gives `-1` while no view is
+    /// loaded.
+    // Explicit synchronization survives imperative assignments from FileView;
+    // a binding here would be removed by its first cursor write.
+    property int currentIndex: -1
     function rowCommand(index, command) {
         const owner = rowOwner;
         const window = host.Window.window;
@@ -45,25 +69,6 @@ Item {
                                                                           modified)));
         return parts.join(", ");
     }
-    implicitWidth: childrenRect.width
-    implicitHeight: childrenRect.height
-    /// "table" for the Details view, "list" for the icon grid and the tree (spec 21 §3.2,
-    /// REQ-A11Y-011: a grid of icons is never announced as a table).
-    property string role: "list"
-    Accessible.role: host.role === "table" ? Accessible.Table : Accessible.List
-    /// The view this host publishes. The file view keeps addressing `loader.item` for the
-    /// viewport API (`indexAt`, `contentY`, `positionViewAtIndex`) — blank-space clicks,
-    /// refresh anchors, type-ahead — so the host answers with its child instead of
-    /// becoming a different object those call sites would have to be rewritten against.
-    property Item viewport: null
-    property Item verticalScrollBar: null
-    property Item horizontalScrollBar: null
-    // Pointer admission excludes both scrollbar tracks before an exclusive grab.
-    readonly property real backgroundWidth: width - (verticalScrollBar && verticalScrollBar.visible
-                                                     ? verticalScrollBar.width : 0)
-    readonly property real backgroundHeight: height - (horizontalScrollBar
-                                                       && horizontalScrollBar.visible
-                                                       ? horizontalScrollBar.height : 0)
     function indexAt(x, y) {
         return viewport ? viewport.indexAt(x, y) : -1;
     }
@@ -78,28 +83,22 @@ Item {
         if (viewport)
             viewport.forceLayout();
     }
-    property real contentY: 0
+    onRowModelChanged: if (rowModel)
+                           rowModel.bindAccessibleView(host)
+    onFocusedRowChanged: if (rowModel && focusedRow >= 0)
+                             rowModel.announceAccessibleFocus(host, focusedRow)
     onContentYChanged: if (viewport && viewport.contentY !== contentY)
                            viewport.contentY = contentY
-    readonly property real contentX: viewport ? viewport.contentX : 0
-    readonly property real contentHeight: viewport ? viewport.contentHeight : 0
-    readonly property real originY: viewport ? viewport.originY : 0
-    /// The delegate of the cursor row, exactly as the view's other call sites read it.
-    readonly property Item currentItem: viewport ? viewport.currentItem : null
-    /// The cursor row of the view. Assigning it moves the cursor of the viewport, the way
-    /// the file view and the loader already do it; reading gives `-1` while no view is
-    /// loaded.
-    // Explicit synchronization survives imperative assignments from FileView;
-    // a binding here would be removed by its first cursor write.
-    property int currentIndex: -1
     onCurrentIndexChanged: if (viewport && viewport.currentIndex !== currentIndex)
                                viewport.currentIndex = currentIndex
     onViewportChanged: {
         currentIndex = viewport ? viewport.currentIndex : -1;
         contentY = viewport ? viewport.contentY : 0;
     }
+    implicitWidth: childrenRect.width
+    implicitHeight: childrenRect.height
+    Accessible.role: host.role === "table" ? Accessible.Table : Accessible.List
     Connections {
-        target: host.viewport
         function onContentYChanged() {
             if (host.contentY !== host.viewport.contentY)
                 host.contentY = host.viewport.contentY;
@@ -108,5 +107,6 @@ Item {
             if (host.currentIndex !== host.viewport.currentIndex)
                 host.currentIndex = host.viewport.currentIndex;
         }
+        target: host.viewport
     }
 }

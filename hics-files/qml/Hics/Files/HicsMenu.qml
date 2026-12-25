@@ -18,31 +18,8 @@ import Hics.Files 1.0
 // focus never wait for the animation.
 MenuControl {
     id: control
-
-    // Replacing a style background removes its implicit size. Measure menu items
-    // explicitly so the membrane cannot collapse to a two-pixel, invisible menu.
-    implicitWidth: {
-        let widest = Theme.space2XL * 8;
-        for (let index = 0; index < count; ++index) {
-            const item = itemAt(index);
-            if (item)
-                widest = Math.max(widest, item.implicitWidth + leftPadding + rightPadding);
-        }
-        const overlay = Overlay.overlay;
-        return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest);
-    }
-    implicitHeight: implicitContentHeight + topPadding + bottomPadding
-    height: Math.min(implicitHeight, Overlay.overlay ? Math.max(0, Overlay.overlay.height
-                                                                - Theme.spaceL) : implicitHeight)
-    margins: Theme.spaceS
-    overlap: 1
     // Qt creates this delegate for native submenu entries as well as Actions.
     property string actionId: ""
-    delegate: MenuOption {
-        actionId: subMenu ? subMenu.actionId : ""
-        objectName: subMenu ? subMenu.objectName.replace(/Menu$/, "") + "Action" : ""
-        symbol: subMenu ? "tune" : ""
-    }
     readonly property bool chainOpen: {
         if (visible)
             return true;
@@ -53,131 +30,12 @@ MenuControl {
         }
         return false;
     }
-    // MenuControl retains native Menu semantics; supply the style's ordinary
-    // scrolling viewport explicitly because its base is the Menu template.
-    function matches(entry) {
-        if (!searchText.length)
-            return true;
-        if (!entry || !entry.text)
-            return false;
-        const text = entry.text + " " + (entry.searchKeywords || "");
-        return text.toLocaleLowerCase().includes(searchText.toLocaleLowerCase());
-    }
-    onSearchTextChanged: {
-        if (!opened)
-            return;
-        for (let i = 0; i < count; ++i) {
-            const entry = itemAt(i);
-            if (entry && entry.text && entry.enabled && matches(entry)) {
-                currentIndex = i;
-                entry.forceActiveFocus(Qt.TabFocusReason);
-                return;
-            }
-        }
-        currentIndex = -1;
-        contentItem.forceActiveFocus(Qt.TabFocusReason);
-    }
-    topPadding: padding + (searchText.length ? queryLabel.implicitHeight + Theme.spaceS : 0)
-    contentItem: ListView {
-        id: menuList
-        HoverHandler {
-            id: hint
-            blocking: false
-            readonly property var row: hovered ? menuList.itemAt(point.position.x
-                                                                 + menuList.contentX,
-                                                                 point.position.y
-                                                                 + menuList.contentY) : null
-        }
-        ToolTip.text: hint.row && !hint.row.enabled && (hint.row.disabledReason
-                                                        || hint.row.Accessible.description) || ""
-        ToolTip.visible: control.visible && hint.hovered && ToolTip.text.length > 0
-        // Keep wheel input inside a constrained popup, including over menu items.
-        WheelHandler {
-            target: null
-            enabled: menuList.interactive
-            onWheel: event => {
-                const delta = event.pixelDelta.y || event.angleDelta.y * Theme.space4XL / 120;
-                if (!delta)
-                    return;
-                menuList.cancelFlick();
-                const top = menuList.originY;
-                const bottom = top + Math.max(0, menuList.contentHeight - menuList.height);
-                menuList.contentY = Math.max(top, Math.min(bottom, menuList.contentY - delta));
-                event.accepted = true;
-            }
-        }
-        Label {
-            id: queryLabel
-            parent: control.background
-            x: control.leftPadding
-            y: control.padding
-            width: control.availableWidth
-            text: control.searchText
-            textFormat: Text.PlainText
-            elide: Text.ElideLeft
-            visible: text.length > 0
-            color: Theme.primary
-            font.family: Theme.fontFamily
-        }
-        Instantiator {
-            model: control.searchText.length ? control.count : 0
-            delegate: QtObject {
-                id: matchState
-                required property int index
-                readonly property var entry: control.itemAt(index)
-                readonly property bool hidden: !!entry && !control.matches(entry)
-                readonly property Binding hide: Binding {
-                    target: matchState.entry
-                    property: "visible"
-                    value: false
-                    when: matchState.hidden
-                }
-                readonly property Binding collapse: Binding {
-                    target: matchState.entry
-                    property: "height"
-                    value: 0
-                    when: matchState.hidden
-                }
-            }
-        }
-        implicitHeight: contentHeight
-        model: control.contentModel
-        currentIndex: control.currentIndex
-        clip: true
-        interactive: contentHeight + control.topPadding + control.bottomPadding > control.height
-        ScrollIndicator.vertical: ScrollIndicator {}
-    }
-    padding: Theme.spaceM
-    font.family: Theme.fontFamily
-    font.pointSize: Theme.menuTextPointSize
-    font.variableAxes: ({
-                            "opsz": Theme.menuTextPointSize
-                        })
-    palette.window: Theme.surfaceContainerHigh
-    palette.windowText: Theme.mOnSurface
-    palette.text: Theme.mOnSurface
-    palette.highlight: Theme.primaryContainer
-    palette.highlightedText: Theme.mOnPrimaryContainer
 
     // Initialise only a fresh hidden→open cycle. Reopening during exit must
     // retain the current frame; Qt cancels that exit before aboutToShow.
     // Qt restores opacity/scale after closed, so initialise here, not in closed.
     property bool _motionCycleActive: false
     property bool _freshMotionEnter: false
-    onAboutToShow: {
-        _freshMotionEnter = !_motionCycleActive;
-        if (_freshMotionEnter) {
-            opacity = Motion.reduced ? 1.0 : 0.0;
-            // Qt caches the resting scale for window-edge positioning immediately
-            // after aboutToShow. Cache final geometry, not the animation's 0.96.
-            scale = 1.0;
-            _motionCycleActive = true;
-        }
-    }
-    onClosed: _motionCycleActive = false
-
-    // Popup chrome: the plate grows from the pointer/target corner.
-    transformOrigin: Item.TopLeft
 
     /// Import the metadata every menu delegate actually exposes.
     ///
@@ -207,6 +65,16 @@ MenuControl {
                          });
         }
         return entries;
+    }
+    // MenuControl retains native Menu semantics; supply the style's ordinary
+    // scrolling viewport explicitly because its base is the Menu template.
+    function matches(entry) {
+        if (!searchText.length)
+            return true;
+        if (!entry || !entry.text)
+            return false;
+        const text = entry.text + " " + (entry.searchKeywords || "");
+        return text.toLocaleLowerCase().includes(searchText.toLocaleLowerCase());
     }
     /// Whether an enabled entry carries the mode `wanted`.
     function hasMode(wanted) {
@@ -253,6 +121,138 @@ MenuControl {
         }
         return false;
     }
+    onSearchTextChanged: {
+        if (!opened)
+            return;
+        for (let i = 0; i < count; ++i) {
+            const entry = itemAt(i);
+            if (entry && entry.text && entry.enabled && matches(entry)) {
+                currentIndex = i;
+                entry.forceActiveFocus(Qt.TabFocusReason);
+                return;
+            }
+        }
+        currentIndex = -1;
+        contentItem.forceActiveFocus(Qt.TabFocusReason);
+    }
+    onAboutToShow: {
+        _freshMotionEnter = !_motionCycleActive;
+        if (_freshMotionEnter) {
+            opacity = Motion.reduced ? 1.0 : 0.0;
+            // Qt caches the resting scale for window-edge positioning immediately
+            // after aboutToShow. Cache final geometry, not the animation's 0.96.
+            scale = 1.0;
+            _motionCycleActive = true;
+        }
+    }
+    onClosed: _motionCycleActive = false
+
+    // Replacing a style background removes its implicit size. Measure menu items
+    // explicitly so the membrane cannot collapse to a two-pixel, invisible menu.
+    implicitWidth: {
+        let widest = Theme.space2XL * 8;
+        for (let index = 0; index < count; ++index) {
+            const item = itemAt(index);
+            if (item)
+                widest = Math.max(widest, item.implicitWidth + leftPadding + rightPadding);
+        }
+        const overlay = Overlay.overlay;
+        return Math.min(widest, overlay ? Math.max(0, overlay.width - Theme.spaceL) : widest);
+    }
+    implicitHeight: implicitContentHeight + topPadding + bottomPadding
+    height: Math.min(implicitHeight, Overlay.overlay ? Math.max(0, Overlay.overlay.height
+                                                                - Theme.spaceL) : implicitHeight)
+    margins: Theme.spaceS
+    overlap: 1
+    delegate: MenuOption {
+        actionId: subMenu ? subMenu.actionId : ""
+        objectName: subMenu ? subMenu.objectName.replace(/Menu$/, "") + "Action" : ""
+        symbol: subMenu ? "tune" : ""
+    }
+    topPadding: padding + (searchText.length ? queryLabel.implicitHeight + Theme.spaceS : 0)
+    contentItem: ListView {
+        id: menuList
+        ToolTip.text: hint.row && !hint.row.enabled && (hint.row.disabledReason
+                                                        || hint.row.Accessible.description) || ""
+        ToolTip.visible: control.visible && hint.hovered && ToolTip.text.length > 0
+        implicitHeight: contentHeight
+        model: control.contentModel
+        currentIndex: control.currentIndex
+        clip: true
+        interactive: contentHeight + control.topPadding + control.bottomPadding > control.height
+        ScrollIndicator.vertical: ScrollIndicator {}
+        HoverHandler {
+            id: hint
+            readonly property var row: hovered ? menuList.itemAt(point.position.x
+                                                                 + menuList.contentX,
+                                                                 point.position.y
+                                                                 + menuList.contentY) : null
+            blocking: false
+        }
+        // Keep wheel input inside a constrained popup, including over menu items.
+        WheelHandler {
+            onWheel: event => {
+                const delta = event.pixelDelta.y || event.angleDelta.y * Theme.space4XL / 120;
+                if (!delta)
+                    return;
+                menuList.cancelFlick();
+                const top = menuList.originY;
+                const bottom = top + Math.max(0, menuList.contentHeight - menuList.height);
+                menuList.contentY = Math.max(top, Math.min(bottom, menuList.contentY - delta));
+                event.accepted = true;
+            }
+            target: null
+            enabled: menuList.interactive
+        }
+        Label {
+            id: queryLabel
+            parent: control.background
+            x: control.leftPadding
+            y: control.padding
+            width: control.availableWidth
+            text: control.searchText
+            textFormat: Text.PlainText
+            elide: Text.ElideLeft
+            visible: text.length > 0
+            color: Theme.primary
+            font.family: Theme.fontFamily
+        }
+        Instantiator {
+            model: control.searchText.length ? control.count : 0
+            delegate: QtObject {
+                id: matchState
+                required property int index
+                readonly property var entry: control.itemAt(index)
+                readonly property bool hidden: !!entry && !control.matches(entry)
+                readonly property Binding hide: Binding {
+                    target: matchState.entry
+                    property: "visible"
+                    value: false
+                    when: matchState.hidden
+                }
+                readonly property Binding collapse: Binding {
+                    target: matchState.entry
+                    property: "height"
+                    value: 0
+                    when: matchState.hidden
+                }
+            }
+        }
+    }
+    padding: Theme.spaceM
+    font.family: Theme.fontFamily
+    font.pointSize: Theme.menuTextPointSize
+    font.variableAxes: ({
+                            "opsz": Theme.menuTextPointSize
+                        })
+    palette.window: Theme.surfaceContainerHigh
+    palette.windowText: Theme.mOnSurface
+    palette.text: Theme.mOnSurface
+    palette.highlight: Theme.primaryContainer
+    palette.highlightedText: Theme.mOnPrimaryContainer
+
+    // Popup chrome: the plate grows from the pointer/target corner.
+    transformOrigin: Item.TopLeft
 
     // Omit from: native Popup transitions sample the current value on retarget.
     enter: Transition {

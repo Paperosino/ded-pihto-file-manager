@@ -6,7 +6,6 @@ import Hics.Files 1.0
 
 Rectangle {
     id: bar
-    objectName: "batchUndoBar"
     required property var renameModel
     required property string outcome
     required property bool blocked
@@ -19,7 +18,6 @@ Rectangle {
     property bool awaitingUndo: false
     property bool stopping: false
     property bool redoing: false
-    signal completionNotice
     readonly property string progressText: renameModel.undoPercent === -2 ? qsTr(
                                                                                 "Restoring names after interruption…") :
                                                                             renameModel.undoPercent
@@ -37,6 +35,13 @@ Rectangle {
                                                                                             qsTr("Undoing changes — %1%").arg(
                                                                                                 Format.number(
                                                                                                     renameModel.undoPercent))
+    property string failure: ""
+    readonly property bool hovered: hover.hovered
+    readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus
+                                          || dismiss.activeFocus || stopButton.activeFocus
+    readonly property bool paused: hovered || actionFocused || !visible || !Window.window ||
+                                   !Window.window.active
+    signal completionNotice
     function stopUndo() {
         if (!awaitingUndo || stopping || renameModel.undoPercent < 0 || renameModel.undoPercent
                 === 100)
@@ -44,12 +49,6 @@ Rectangle {
         stopping = true;
         renameModel.cancel();
     }
-    property string failure: ""
-    readonly property bool hovered: hover.hovered
-    readonly property bool actionFocused: action.activeFocus || redoButton.activeFocus
-                                          || dismiss.activeFocus || stopButton.activeFocus
-    readonly property bool paused: hovered || actionFocused || !visible || !Window.window ||
-                                   !Window.window.active
 
     function dismissNotice() {
         redoDismissed = true;
@@ -101,8 +100,24 @@ Rectangle {
                 lifetime.pause();
         }
     }
+    onPausedChanged: {
+        if (!lifetime.running)
+            return;
+        if (paused)
+            lifetime.pause();
+        else
+            lifetime.resume();
+    }
+    onVisibleChanged: if (visible)
+                          message.Accessible.announce(message.text)
+    objectName: "batchUndoBar"
+
+    visible: !blocked && (awaitingUndo || offered || failure.length > 0 || (renameModel.canRedo &&
+                                                                            !redoDismissed))
+    implicitHeight: row.implicitHeight + 2 * Theme.padM
+    radius: Theme.radiusLarge
+    color: failure.length ? Theme.errorContainer : Theme.inverseSurface
     Connections {
-        target: bar.renameModel
         function onMoveUndoChanged() {
             if (bar.renameModel.moveUndo && !bar.awaitingUndo) {
                 bar.undone = false;
@@ -122,29 +137,14 @@ Rectangle {
             bar.redoing = false;
             bar.failure = bar.renameModel.error;
         }
+        target: bar.renameModel
     }
 
     PauseAnimation {
         id: lifetime
-        duration: Theme.undoWindowMs
         onFinished: bar.offered = false
+        duration: Theme.undoWindowMs
     }
-    onPausedChanged: {
-        if (!lifetime.running)
-            return;
-        if (paused)
-            lifetime.pause();
-        else
-            lifetime.resume();
-    }
-
-    visible: !blocked && (awaitingUndo || offered || failure.length > 0 || (renameModel.canRedo &&
-                                                                            !redoDismissed))
-    onVisibleChanged: if (visible)
-                          message.Accessible.announce(message.text)
-    implicitHeight: row.implicitHeight + 2 * Theme.padM
-    radius: Theme.radiusLarge
-    color: failure.length ? Theme.errorContainer : Theme.inverseSurface
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
@@ -188,6 +188,7 @@ Rectangle {
         }
         ToolbarButton {
             id: stopButton
+            onClicked: bar.stopUndo()
             objectName: "batchUndoStop"
             visible: bar.awaitingUndo
             enabled: !bar.stopping && bar.renameModel.undoPercent >= 0
@@ -198,16 +199,16 @@ Rectangle {
             focusPolicy: Qt.TabFocus
             Layout.maximumWidth: bar.width * 0.45
             wrapText: true
-            onClicked: bar.stopUndo()
         }
         Shortcut {
+            onActivated: bar.stopUndo()
             sequence: "Escape"
             // REQ-KBD-017: a modeless panel never intercepts keys while focus is outside it.
             enabled: bar.visible && bar.awaitingUndo && stopButton.enabled && bar.actionFocused
-            onActivated: bar.stopUndo()
         }
         ToolbarButton {
             id: action
+            onClicked: bar.undo()
             visible: !bar.awaitingUndo && bar.renameModel.canUndo
             objectName: "batchUndoAction"
             text: bar.renameModel.trashUndo ? qsTranslate("BatchUndoBar", "Restore from Trash") :
@@ -219,10 +220,10 @@ Rectangle {
             wrapText: true
             focusPolicy: Qt.TabFocus
             enabled: bar.renameModel.canUndo && !bar.renameModel.busy
-            onClicked: bar.undo()
         }
         ToolbarButton {
             id: redoButton
+            onClicked: bar.redo()
             visible: !bar.awaitingUndo && bar.renameModel.canRedo
             objectName: "batchRedoAction"
             text: bar.renameModel.groupedMove ? qsTr("Redo move") : qsTr("Redo all renames")
@@ -232,10 +233,10 @@ Rectangle {
             wrapText: true
             focusPolicy: Qt.TabFocus
             enabled: bar.renameModel.canRedo && !bar.renameModel.busy
-            onClicked: bar.redo()
         }
         ToolbarButton {
             id: dismiss
+            onClicked: bar.dismissNotice()
             visible: !bar.awaitingUndo
             objectName: "batchUndoDismiss"
             text: qsTr("Dismiss")
@@ -243,7 +244,6 @@ Rectangle {
             compact: true
             focusPolicy: Qt.TabFocus
             contentColor: message.color
-            onClicked: bar.dismissNotice()
         }
     }
 }

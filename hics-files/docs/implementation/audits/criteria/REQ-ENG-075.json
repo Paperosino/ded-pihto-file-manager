@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-075",
   "spec": "| REQ-ENG-075 | Порядок элементов MUST соответствовать списку выше. | MUST | иначе `id` и обработчики «плавают» по файлу, ревью замедляется | ревью + `scripts/check-qml-order.sh` |",
-  "build": "d89a0da020b40c885e73ea4845890c5ae8f5986b",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с DISPLAY_DENSITY.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: все 62 QML-файла отсортированы по девяти категориям §29.5.2; qmlformat повторно сохраняет байты; проверка с положительным и отрицательным контролем.",
   "criteria": [
     {
       "condition": "В новых корнях обязательные свойства идут перед необязательными",
@@ -19,8 +19,16 @@
     },
     {
       "condition": "Порядок элементов MUST соответствовать списку выше.",
-      "verdict": "NOT RUN",
-      "reason": "Найдены 23 объявления required после необязательных. Порядок всех девяти категорий ещё не доказан."
+      "verdict": "PASS",
+      "route": "qml/Hics/Files/*.qml → AST UiObjectMemberList",
+      "check": "bash scripts/check-qml-order.sh",
+      "expected": "id → required → optional → signal → function → handler → binding → child → states/transitions",
+      "observed": "PASS: все 62 файла, 0 инверсий в 9 категориях; negative control с id после property отклонён; qmlformat--exact сохранён",
+      "probes": [
+        "script:qml-order",
+        "script:presentation",
+        "gui:VIEWS"
+      ]
     }
   ]
 }

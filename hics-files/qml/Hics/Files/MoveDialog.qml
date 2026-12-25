@@ -3,6 +3,9 @@ import QtQuick
 import Hics.Files 1.0
 
 FilePicker {
+    property string sourcesJson: ""
+    signal moveRequested(string directory, string sourcesJson)
+    onPicked: (uris, sources) => moveRequested(uris[0], sourcesJson)
     objectName: "moveDialog"
     controlPrefix: "move"
     localOnly: true
@@ -10,8 +13,5 @@ FilePicker {
     mode: FilePicker.SelectFolder
     accessibleName: qsTr("Move to…")
     confirmText: qsTr("Move here")
-    property string sourcesJson: ""
     confirmationAllowed: sourcesJson.length > 0 && sourcesJson !== "[]"
-    signal moveRequested(string directory, string sourcesJson)
-    onPicked: (uris, sources) => moveRequested(uris[0], sourcesJson)
 }

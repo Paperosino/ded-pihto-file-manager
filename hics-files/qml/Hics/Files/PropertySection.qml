@@ -29,6 +29,7 @@ Rectangle {
 
         ToolbarButton {
             id: disclosure
+            onClicked: section.expanded = !section.expanded
             visible: section.collapsible
             Layout.fillWidth: true
             Layout.leftMargin: Theme.spaceXS
@@ -43,7 +44,6 @@ Rectangle {
             Accessible.description: section.expanded ? qsTr("Expanded") : qsTr("Collapsed")
             objectName: section.objectName.length ? section.objectName + "Header" :
                                                     "propertySectionHeader"
-            onClicked: section.expanded = !section.expanded
         }
         Label {
             visible: !section.collapsible

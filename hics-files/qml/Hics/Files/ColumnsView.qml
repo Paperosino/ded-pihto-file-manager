@@ -8,9 +8,6 @@ import Hics.Files 1.0
 // existing FolderModel. This component owns only the bounded chain and its viewport.
 FocusScope {
     id: columns
-    ArrowRepeat {
-        id: arrowRepeat
-    }
     property string renameEditingUri: ""
     readonly property Item renameViewport: {
         // itemAtIndex() alone is not observable when the delegate appears later.
@@ -23,7 +20,6 @@ FocusScope {
         }
         return null;
     }
-    objectName: "columnsView"
     property string initialCursorUri: ""
     property string initialLocation: ""
     // Pure URI normalization is delegated to the core-backed model invokable. JavaScript
@@ -83,11 +79,10 @@ FocusScope {
     property string previewName: ""
     readonly property real contentX: 0
     readonly property real contentY: 0
+    property bool allowPaste: false
     signal interacted
-    onInteracted: cancelEntryCompletion()
     signal viewportShrunk(var viewport, real previousHeight)
     signal activeDirectoryChanged(var directoryModel)
-    property bool allowPaste: false
     signal emptyAction(var owner, string action)
     signal activationRequested(int row)
     signal newTabUriRequested(string uri, bool directory)
@@ -97,26 +92,6 @@ FocusScope {
     signal contextMenuRequested(int row, real sceneX, real sceneY)
     signal copyToRequested
     signal moveToRequested
-
-    ListModel {
-        id: chain
-        dynamicRoles: true
-    }
-    Component {
-        id: directoryFactory
-        FolderModel {}
-    }
-    PreviewModel {
-        id: filePreview
-        objectName: "columnsPreviewModel"
-    }
-    Connections {
-        target: filePreview
-        function onImageSourceChanged() {
-            columns.previewImageFailed = false;
-            columns.previewImageSource = filePreview.imageSource;
-        }
-    }
 
     function invalidatePreview() {
         ++previewRevision;
@@ -138,54 +113,6 @@ FocusScope {
         previewName = activeDirectoryModel.rowName(currentIndex);
         filePreview.inspect(activeDirectoryModel.rowUri(currentIndex));
         previewLayout.restart();
-    }
-    // Unlike engine-wide callLater callbacks, these deferred tasks die with the view.
-    Timer {
-        id: previewLayout
-        interval: 0
-        onTriggered: {
-            if (!renderedPreviewSnapshot.length)
-                return;
-            viewport.forceLayout();
-            let right = viewport.footerItem ? viewport.footerItem.width : 0;
-            for (let i = 0; i < chain.count; ++i)
-                right += chain.get(i).widthPx;
-            // Reveal the optional final column without moving the active directory.
-            if (right > viewport.contentX + viewport.width)
-                viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width),
-                                             Math.max(0, right - viewport.width));
-            // Preview is optional: on a narrow pane it must not scroll the
-            // active directory entirely outside the clipped viewport.
-            columns.ensureVisible(columns.activeColumn);
-        }
-    }
-    Timer {
-        id: previewInvalidation
-        interval: 0
-        onTriggered: columns.invalidatePreview()
-    }
-    Timer {
-        id: activeReveal
-        interval: 0
-        onTriggered: columns.ensureVisible(columns.activeColumn)
-    }
-    Timer {
-        id: deferredNavigation
-        interval: 0
-        property var requests: []
-        onTriggered: {
-            const pending = requests;
-            requests = [];
-            for (const request of pending) {
-                if (request.index < 0 || request.index >= chain.count || chain.get(
-                            request.index).uri !== request.uri)
-                    continue;
-                if (request.reveal)
-                    columns.ensureVisible(request.index);
-                if (request.activate)
-                    columns.activateColumn(request.index, request.takeFocus);
-            }
-        }
     }
     function deferNavigation(index, reveal, activate, takeFocus) {
         deferredNavigation.requests = deferredNavigation.requests.concat([
@@ -651,9 +578,182 @@ FocusScope {
         entryCompletion.snapshot = snapshot;
         entryCompletion.restart();
     }
+    function forceLayout() {
+        viewport.forceLayout();
+    }
+    function refresh() {
+        if (activeDirectoryModel)
+            activeDirectoryModel.refresh();
+    }
+    function setWatchActivity(state) {
+        watchActivity = state;
+        syncActivity();
+    }
+    function handleKey(event) {
+        if (!interactionEnabled || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
+            return false;
+        if (arrowRepeat.consume(event))
+            return true;
+        switch (event.key) {
+        case Qt.Key_Up:
+            moveCursor(-1, 0, event.modifiers);
+            break;
+        case Qt.Key_Down:
+            moveCursor(1, 0, event.modifiers);
+            break;
+        case Qt.Key_Home:
+            moveCursor(0, -1, event.modifiers);
+            break;
+        case Qt.Key_End:
+            moveCursor(0, 1, event.modifiers);
+            break;
+        case Qt.Key_PageUp:
+            moveCursor(-Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers);
+            break;
+        case Qt.Key_PageDown:
+            moveCursor(Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers);
+            break;
+        case Qt.Key_Left:
+            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+                return false;
+            goUp();
+            break;
+        case Qt.Key_Right:
+            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+                return false;
+            if (activeDirectoryModel && currentIndex >= 0 && activeDirectoryModel.isDirectoryRow(
+                        currentIndex))
+                openCurrent(false);
+            break;
+        case Qt.Key_Return:
+        case Qt.Key_Enter:
+            if (event.isAutoRepeat || event.modifiers)
+                return false;
+            openCurrent(false);
+            break;
+        case Qt.Key_Space:
+            if (event.isAutoRepeat || event.modifiers || currentIndex < 0)
+                return false;
+            quickViewRequested(currentIndex);
+            break;
+        default:
+            return false;
+        }
+        event.accepted = true;
+        return true;
+    }
+    onInteracted: cancelEntryCompletion()
+
+    onPreviewSnapshotChanged: updatePreview(false)
+    onCurrentIndexChanged: {
+        const card = viewport.itemAtIndex(activeColumn);
+        if (card && activeDirectoryModel && currentIndex >= -1 && currentIndex
+                < activeDirectoryModel.count)
+            card.setCursor(currentIndex);
+    }
+    onActiveDirectoryModelChanged: {
+        cancelEntryCompletion();
+        activeDirectoryChanged(activeDirectoryModel);
+    }
+    onActiveLocationChanged: cancelEntryCompletion()
+    onWatchActivityChanged: syncActivity()
+    onVisibleChanged: {
+        if (!visible)
+            for (const entry of cache)
+                entry.folderModel.setWatchActivity(3);
+        else
+            syncActivity();
+    }
+    Component.onCompleted: if (initialLocation.length)
+                               navigate(initialLocation, true)
+    Component.onDestruction: {
+        previewLayout.stop();
+        previewInvalidation.stop();
+        activeReveal.stop();
+        deferredNavigation.stop();
+        deferredNavigation.requests = [];
+        filePreview.cancel();
+        for (const entry of cache)
+            entry.folderModel.stopWatching();
+    }
+    Keys.onPressed: event => {
+        if (handleKey(event))
+            event.accepted = true;
+    }
+    objectName: "columnsView"
+    ArrowRepeat {
+        id: arrowRepeat
+    }
+
+    ListModel {
+        id: chain
+        dynamicRoles: true
+    }
+    Component {
+        id: directoryFactory
+        FolderModel {}
+    }
+    PreviewModel {
+        id: filePreview
+        objectName: "columnsPreviewModel"
+    }
+    Connections {
+        function onImageSourceChanged() {
+            columns.previewImageFailed = false;
+            columns.previewImageSource = filePreview.imageSource;
+        }
+        target: filePreview
+    }
+    // Unlike engine-wide callLater callbacks, these deferred tasks die with the view.
+    Timer {
+        id: previewLayout
+        onTriggered: {
+            if (!renderedPreviewSnapshot.length)
+                return;
+            viewport.forceLayout();
+            let right = viewport.footerItem ? viewport.footerItem.width : 0;
+            for (let i = 0; i < chain.count; ++i)
+                right += chain.get(i).widthPx;
+            // Reveal the optional final column without moving the active directory.
+            if (right > viewport.contentX + viewport.width)
+                viewport.contentX = Math.min(Math.max(0, viewport.contentWidth - viewport.width),
+                                             Math.max(0, right - viewport.width));
+            // Preview is optional: on a narrow pane it must not scroll the
+            // active directory entirely outside the clipped viewport.
+            columns.ensureVisible(columns.activeColumn);
+        }
+        interval: 0
+    }
+    Timer {
+        id: previewInvalidation
+        onTriggered: columns.invalidatePreview()
+        interval: 0
+    }
+    Timer {
+        id: activeReveal
+        onTriggered: columns.ensureVisible(columns.activeColumn)
+        interval: 0
+    }
+    Timer {
+        id: deferredNavigation
+        property var requests: []
+        onTriggered: {
+            const pending = requests;
+            requests = [];
+            for (const request of pending) {
+                if (request.index < 0 || request.index >= chain.count || chain.get(
+                            request.index).uri !== request.uri)
+                    continue;
+                if (request.reveal)
+                    columns.ensureVisible(request.index);
+                if (request.activate)
+                    columns.activateColumn(request.index, request.takeFocus);
+            }
+        }
+        interval: 0
+    }
     Timer {
         id: entryCompletion
-        interval: 0
         property FolderModel owner: null
         property int column: -1
         property string uri: ""
@@ -698,22 +798,9 @@ FocusScope {
             snapshot = "";
             owner = null;
         }
+        interval: 0
     }
-    function forceLayout() {
-        viewport.forceLayout();
-    }
-    function refresh() {
-        if (activeDirectoryModel)
-            activeDirectoryModel.refresh();
-    }
-    function setWatchActivity(state) {
-        watchActivity = state;
-        syncActivity();
-    }
-
-    onPreviewSnapshotChanged: updatePreview(false)
     Connections {
-        target: columns.activeDirectoryModel
         // A single-selection change need not change selectedCount. Re-evaluate
         // after the whole model publication, including identity/projection updates.
         function onDataChanged() {
@@ -741,37 +828,7 @@ FocusScope {
             if (entryCompletion.snapshot.length)
                 entryCompletion.restart();
         }
-    }
-    onCurrentIndexChanged: {
-        const card = viewport.itemAtIndex(activeColumn);
-        if (card && activeDirectoryModel && currentIndex >= -1 && currentIndex
-                < activeDirectoryModel.count)
-            card.setCursor(currentIndex);
-    }
-    onActiveDirectoryModelChanged: {
-        cancelEntryCompletion();
-        activeDirectoryChanged(activeDirectoryModel);
-    }
-    onActiveLocationChanged: cancelEntryCompletion()
-    onWatchActivityChanged: syncActivity()
-    onVisibleChanged: {
-        if (!visible)
-            for (const entry of cache)
-                entry.folderModel.setWatchActivity(3);
-        else
-            syncActivity();
-    }
-    Component.onCompleted: if (initialLocation.length)
-                               navigate(initialLocation, true)
-    Component.onDestruction: {
-        previewLayout.stop();
-        previewInvalidation.stop();
-        activeReveal.stop();
-        deferredNavigation.stop();
-        deferredNavigation.requests = [];
-        filePreview.cancel();
-        for (const entry of cache)
-            entry.folderModel.stopWatching();
+        target: columns.activeDirectoryModel
     }
 
     ColumnLayout {
@@ -783,10 +840,10 @@ FocusScope {
                 Layout.fillWidth: true
             }
             ToolbarButton {
+                onClicked: columns.previewEnabled = !columns.previewEnabled
                 objectName: "columnsPreviewToggle"
                 text: columns.previewEnabled ? qsTr("Hide preview") : qsTr("Show preview")
                 Accessible.name: text
-                onClicked: columns.previewEnabled = !columns.previewEnabled
             }
         }
         Label {
@@ -801,6 +858,11 @@ FocusScope {
         }
         ListView {
             id: viewport
+            onMovementEnded: columns.syncActivity()
+            onWidthChanged: {
+                columns.ensureVisible(columns.activeColumn);
+                columns.syncActivity();
+            }
             objectName: "columnsViewport"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -836,11 +898,6 @@ FocusScope {
                     }
                 }
             }
-            onMovementEnded: columns.syncActivity()
-            onWidthChanged: {
-                columns.ensureVisible(columns.activeColumn);
-                columns.syncActivity();
-            }
             footer: Rectangle {
                 id: previewPanel
                 objectName: "columnsPreviewPanel"
@@ -848,6 +905,10 @@ FocusScope {
                 height: viewport.height
                 visible: width > 0
                 opacity: columns.renderedPreviewSnapshot.length ? 1 : 0
+                clip: true
+                color: Theme.surfaceContainerLow
+                border.width: 1
+                border.color: Theme.outline
                 Behavior on opacity {
                     NumberAnimation {
                         duration: Motion.viewDuration
@@ -855,10 +916,6 @@ FocusScope {
                         easing.bezierCurve: Motion.viewCurve
                     }
                 }
-                clip: true
-                color: Theme.surfaceContainerLow
-                border.width: 1
-                border.color: Theme.outline
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.spaceM
@@ -883,6 +940,10 @@ FocusScope {
                         Layout.fillHeight: true
                         Image {
                             id: previewImage
+                            onStatusChanged: if (status === Image.Error) {
+                                                 columns.previewImageFailed = true;
+                                                 columns.previewImageSource = "";
+                                             }
                             objectName: "columnsPreviewImage"
                             anchors.fill: parent
                             visible: !filePreview.busy && filePreview.kind === "image" &&
@@ -895,10 +956,6 @@ FocusScope {
                             sourceSize.height: 1200
                             Accessible.role: Accessible.Graphic
                             Accessible.name: columns.previewName
-                            onStatusChanged: if (status === Image.Error) {
-                                                 columns.previewImageFailed = true;
-                                                 columns.previewImageSource = "";
-                                             }
                         }
                         ScrollView {
                             anchors.fill: parent
@@ -911,10 +968,6 @@ FocusScope {
                                 readOnly: true
                                 selectByMouse: true
                                 persistentSelection: true
-                                FontMetrics {
-                                    id: columnsMetrics
-                                    font: columnsText.font
-                                }
                                 implicitHeight: Math.min(Math.max(Theme.touchTargetSize,
                                                                   contentHeight + topPadding
                                                                   + bottomPadding), Math.max(
@@ -935,6 +988,10 @@ FocusScope {
                                     radius: Theme.radiusSmall
                                     border.width: parent.activeFocus ? Theme.focusStrokeWidth : 0
                                     border.color: Theme.focusRingColor
+                                }
+                                FontMetrics {
+                                    id: columnsMetrics
+                                    font: columnsText.font
                                 }
                             }
                         }
@@ -965,20 +1022,16 @@ FocusScope {
                     RowLayout {
                         Layout.fillWidth: true
                         ToolbarButton {
+                            onClicked: columns.updatePreview(true)
                             objectName: "columnsPreviewRetry"
                             text: qsTr("Retry")
                             visible: !filePreview.busy && (filePreview.kind === "error"
                                                            || columns.previewImageFailed)
-                            onClicked: columns.updatePreview(true)
                         }
                         Item {
                             Layout.fillWidth: true
                         }
                         ToolbarButton {
-                            objectName: "columnsPreviewOpen"
-                            text: qsTr("Open", "verb")
-                            enabled: columns.interactionEnabled && columns.previewSnapshot.length
-                                     > 0
                             onClicked: {
                                 if (columns.activeDirectoryModel
                                         && columns.activeDirectoryModel.rowForSourceSnapshot(
@@ -986,13 +1039,16 @@ FocusScope {
                                         === columns.currentIndex)
                                     columns.activationRequested(columns.currentIndex);
                             }
+                            objectName: "columnsPreviewOpen"
+                            text: qsTr("Open", "verb")
+                            enabled: columns.interactionEnabled && columns.previewSnapshot.length
+                                     > 0
                         }
                     }
                 }
             }
             delegate: Rectangle {
                 id: card
-                readonly property Item renameViewport: files
                 required property int index
                 required property string uri
                 required property FolderModel folderModel
@@ -1000,45 +1056,16 @@ FocusScope {
                 required property string cursorIdentity
                 required property string anchorIdentity
                 required property real offset
+                readonly property Item renameViewport: files
                 property int previousCursor: -1
                 property bool inPool: false
                 property FolderModel positionedModel: null
                 property string positionedUri: ""
                 property bool restoringPosition: false
                 property bool restoreReady: false
-                onFolderModelChanged: {
-                    positionedModel = null;
-                    scheduleRestore();
-                }
-                onUriChanged: {
-                    positionedModel = null;
-                    scheduleRestore();
-                }
                 property real revealOffset: 0
-                transform: Translate {
-                    x: card.revealOffset
-                }
                 readonly property int cursorIndex: files.currentIndex
                 readonly property bool active: index === columns.activeColumn
-                width: widthPx
-                height: viewport.height
-                color: active ? Theme.surfaceContainerLow : Theme.surface
-                border.width: active ? 2 : 1
-                border.color: active ? Theme.primary : Theme.outline
-                objectName: "columnsCard-" + index
-                Timer {
-                    id: positionRestore
-                    interval: 0
-                    // A scene-owned tick cannot outlive this delegate. Stop it
-                    // on pooling and destruction, including before first paint.
-                    running: true
-                    onTriggered: {
-                        if (card.restoreReady)
-                            card.restorePosition();
-                        else
-                            card.initializeColumn();
-                    }
-                }
                 function scheduleRestore() {
                     // Required roles can change before the child timer is constructed.
                     if (!restoreReady)
@@ -1145,6 +1172,14 @@ FocusScope {
                     columns.ensureColumn(index);
                     scheduleRestore();
                 }
+                onFolderModelChanged: {
+                    positionedModel = null;
+                    scheduleRestore();
+                }
+                onUriChanged: {
+                    positionedModel = null;
+                    scheduleRestore();
+                }
                 ListView.onReused: {
                     card.inPool = false;
                     card.positionedModel = null;
@@ -1164,9 +1199,29 @@ FocusScope {
                     restoreReady = false;
                     positionRestore.stop();
                 }
+                transform: Translate {
+                    x: card.revealOffset
+                }
+                width: widthPx
+                height: viewport.height
+                color: active ? Theme.surfaceContainerLow : Theme.surface
+                border.width: active ? 2 : 1
+                border.color: active ? Theme.primary : Theme.outline
+                objectName: "columnsCard-" + index
+                Timer {
+                    id: positionRestore
+                    onTriggered: {
+                        if (card.restoreReady)
+                            card.restorePosition();
+                        else
+                            card.initializeColumn();
+                    }
+                    interval: 0
+                    // A scene-owned tick cannot outlive this delegate. Stop it
+                    // on pooling and destruction, including before first paint.
+                    running: true
+                }
                 Connections {
-                    target: card.folderModel
-                    enabled: !card.inPool
                     function onBusyChanged() {
                         if (card.folderModel && !card.folderModel.busy)
                             card.scheduleRestore();
@@ -1188,6 +1243,8 @@ FocusScope {
                     function onRefreshApplied() {
                         card.scheduleRestore();
                     }
+                    target: card.folderModel
+                    enabled: !card.inPool
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -1211,20 +1268,20 @@ FocusScope {
                             Accessible.name: text
                         }
                         ToolbarButton {
+                            onClicked: columns.setColumnWidth(card.index, card.widthPx - 20)
                             objectName: "columnsNarrower-" + card.index
                             text: "−"
                             compact: true
                             enabled: card.widthPx > columns.minimumColumnWidth
                             Accessible.name: qsTr("Narrower column")
-                            onClicked: columns.setColumnWidth(card.index, card.widthPx - 20)
                         }
                         ToolbarButton {
+                            onClicked: columns.setColumnWidth(card.index, card.widthPx + 20)
                             objectName: "columnsWider-" + card.index
                             text: "+"
                             compact: true
                             enabled: card.widthPx < columns.maximumColumnWidth
                             Accessible.name: qsTr("Wider column")
-                            onClicked: columns.setColumnWidth(card.index, card.widthPx + 20)
                         }
                     }
                     Item {
@@ -1232,7 +1289,6 @@ FocusScope {
                         Layout.fillHeight: true
                         ListView {
                             id: files
-                            objectName: "columnsList-" + card.index
                             property real previousViewportHeight: 0
                             onHeightChanged: {
                                 const previous = previousViewportHeight;
@@ -1240,6 +1296,8 @@ FocusScope {
                                 if (card.active)
                                     columns.viewportShrunk(files, previous);
                             }
+                            onMovementEnded: card.savePosition()
+                            objectName: "columnsList-" + card.index
                             anchors.fill: parent
                             anchors.margins: Theme.rowGap
                             clip: true
@@ -1250,98 +1308,28 @@ FocusScope {
                             model: card.folderModel
                             currentIndex: -1
                             acceptedButtons: Qt.NoButton
-                            DragHandler {
-                                id: columnBand
-                                target: null
-                                enabled: columns.interactionEnabled && !card.inPool && !
-                                         !card.folderModel && !card.folderModel.busy
-                                acceptedDevices: PointerDevice.Mouse
-                                acceptedButtons: Qt.LeftButton
-                                acceptedModifiers: Qt.NoModifier
-                                property point start
-                                property point end
-                                property int anchorRow: -1
-                                property string anchorUri
-                                property int lastHit: -1
-                                function updateRange() {
-                                    if (!active || anchorRow < 0)
-                                        return;
-                                    if (!card.active || !card.folderModel || card.folderModel.rowUri(
-                                                anchorRow) !== anchorUri) {
-                                        anchorRow = -1;
-                                        return;
-                                    }
-                                    const pos = files.mapFromItem(null, centroid.scenePosition.x,
-                                                                  centroid.scenePosition.y);
-                                    end = Qt.point(Math.max(0, Math.min(files.width, pos.x)),
-                                                   Math.max(0, Math.min(files.height, pos.y)));
-                                    const y = Math.min(files.originY + files.contentHeight - 1,
-                                                       files.contentY + end.y);
-                                    const hit = files.indexAt(files.width / 2, y);
-                                    if (hit < 0 || hit === lastHit)
-                                        return;
-                                    lastHit = hit;
-                                    columns.choose(card.index, hit, Qt.ShiftModifier, false);
-                                }
-                                onActiveChanged: {
-                                    anchorRow = -1;
-                                    if (!active)
-                                        return;
-                                    start = files.mapFromItem(null, centroid.scenePressPosition.x,
-                                                              centroid.scenePressPosition.y);
-                                    const hit = files.indexAt(start.x + files.contentX, start.y
-                                                              + files.contentY);
-                                    if (hit < 0)
-                                        return;
-                                    anchorUri = card.folderModel.rowUri(hit);
-                                    anchorRow = hit;
-                                    lastHit = hit;
-                                    end = start;
-                                    columns.choose(card.index, hit, 0, false);
-                                    updateRange();
-                                }
-                                onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
-                                                       updateRange()
-                            }
-                            Rectangle {
-                                parent: files
-                                objectName: "columnSelectionBand"
-                                visible: columnBand.active && columnBand.anchorRow >= 0
-                                x: Math.min(columnBand.start.x, columnBand.end.x)
-                                y: Math.min(columnBand.start.y, columnBand.end.y)
-                                width: Math.abs(columnBand.start.x - columnBand.end.x)
-                                height: Math.abs(columnBand.start.y - columnBand.end.y)
-                                color: Theme.primaryContainer
-                                opacity: 0.35
-                                radius: Theme.radiusSmall
-                                z: 5
-                            }
                             ScrollBar.vertical: ScrollBar {
                                 policy: ScrollBar.AsNeeded
                             }
-                            onMovementEnded: card.savePosition()
                             delegate: Rectangle {
                                 id: row
-                                readonly property alias renameAnchorUri: row.entryUri
-                                readonly property Item renameNameSlot: columnName
                                 required property int index
                                 required property string name
                                 required property string entryUri
+                                required property bool isDirectory
+                                required property bool isSelected
+                                required property string iconSymbol
+                                readonly property alias renameAnchorUri: row.entryUri
+                                readonly property Item renameNameSlot: columnName
                                 readonly property bool cutPending: {
                                     const revision = cutLifecycle.revision;
                                     return cutLifecycle.isCut(entryUri);
                                 }
-                                required property bool isDirectory
-                                required property bool isSelected
-                                required property string iconSymbol
                                 objectName: "columnsRow-" + card.index + "-" + index
                                 Accessible.role: Accessible.ListItem
                                 Accessible.name: row.name
                                 Accessible.selectable: true
                                 Accessible.selected: row.isSelected
-                                SelectionMark {
-                                    selected: row.isSelected
-                                }
                                 Accessible.focused: card.active && columns.activeFocus
                                                     && files.currentIndex === row.index
                                 width: files.width
@@ -1353,6 +1341,9 @@ FocusScope {
                                               && files.currentIndex === index
                                               ? Theme.focusStrokeWidth : 0
                                 border.color: Theme.focusRingColor
+                                SelectionMark {
+                                    selected: row.isSelected
+                                }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.spaceS
@@ -1399,8 +1390,6 @@ FocusScope {
                                     id: hover
                                 }
                                 TapHandler {
-                                    acceptedButtons: Qt.LeftButton
-                                    enabled: columns.interactionEnabled
                                     onTapped: {
                                         if (!(point.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
                                             columns.choose(card.index, row.index, point.modifiers,
@@ -1412,10 +1401,10 @@ FocusScope {
                                         columns.choose(card.index, row.index, 0, false);
                                         columns.openCurrent(false);
                                     }
+                                    acceptedButtons: Qt.LeftButton
+                                    enabled: columns.interactionEnabled
                                 }
                                 TapHandler {
-                                    acceptedButtons: Qt.RightButton
-                                    enabled: columns.interactionEnabled
                                     onTapped: {
                                         if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                                             return;
@@ -1433,31 +1422,99 @@ FocusScope {
                                         columns.contextMenuRequested(row.index, position.x,
                                                                      position.y);
                                     }
+                                    acceptedButtons: Qt.RightButton
+                                    enabled: columns.interactionEnabled
                                 }
                                 TapHandler {
-                                    acceptedButtons: Qt.MiddleButton
-                                    enabled: columns.interactionEnabled
                                     onTapped: {
                                         if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                                             return;
                                         columns.newTabUriRequested(row.entryUri, row.isDirectory);
                                     }
+                                    acceptedButtons: Qt.MiddleButton
+                                    enabled: columns.interactionEnabled
                                 }
+                            }
+                            DragHandler {
+                                id: columnBand
+                                property point start
+                                property point end
+                                property int anchorRow: -1
+                                property string anchorUri
+                                property int lastHit: -1
+                                function updateRange() {
+                                    if (!active || anchorRow < 0)
+                                        return;
+                                    if (!card.active || !card.folderModel || card.folderModel.rowUri(
+                                                anchorRow) !== anchorUri) {
+                                        anchorRow = -1;
+                                        return;
+                                    }
+                                    const pos = files.mapFromItem(null, centroid.scenePosition.x,
+                                                                  centroid.scenePosition.y);
+                                    end = Qt.point(Math.max(0, Math.min(files.width, pos.x)),
+                                                   Math.max(0, Math.min(files.height, pos.y)));
+                                    const y = Math.min(files.originY + files.contentHeight - 1,
+                                                       files.contentY + end.y);
+                                    const hit = files.indexAt(files.width / 2, y);
+                                    if (hit < 0 || hit === lastHit)
+                                        return;
+                                    lastHit = hit;
+                                    columns.choose(card.index, hit, Qt.ShiftModifier, false);
+                                }
+                                onActiveChanged: {
+                                    anchorRow = -1;
+                                    if (!active)
+                                        return;
+                                    start = files.mapFromItem(null, centroid.scenePressPosition.x,
+                                                              centroid.scenePressPosition.y);
+                                    const hit = files.indexAt(start.x + files.contentX, start.y
+                                                              + files.contentY);
+                                    if (hit < 0)
+                                        return;
+                                    anchorUri = card.folderModel.rowUri(hit);
+                                    anchorRow = hit;
+                                    lastHit = hit;
+                                    end = start;
+                                    columns.choose(card.index, hit, 0, false);
+                                    updateRange();
+                                }
+                                onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
+                                                       updateRange()
+                                target: null
+                                enabled: columns.interactionEnabled && !card.inPool && !
+                                         !card.folderModel && !card.folderModel.busy
+                                acceptedDevices: PointerDevice.Mouse
+                                acceptedButtons: Qt.LeftButton
+                                acceptedModifiers: Qt.NoModifier
+                            }
+                            Rectangle {
+                                parent: files
+                                objectName: "columnSelectionBand"
+                                visible: columnBand.active && columnBand.anchorRow >= 0
+                                x: Math.min(columnBand.start.x, columnBand.end.x)
+                                y: Math.min(columnBand.start.y, columnBand.end.y)
+                                width: Math.abs(columnBand.start.x - columnBand.end.x)
+                                height: Math.abs(columnBand.start.y - columnBand.end.y)
+                                color: Theme.primaryContainer
+                                opacity: 0.35
+                                radius: Theme.radiusSmall
+                                z: 5
                             }
                         }
                         FolderPlaceholder {
-                            anchors.fill: parent
-                            owner: card.folderModel
-                            allowPaste: columns.allowPaste
-                            visible: !!owner && !owner.busy && owner.count === 0
-                            enabled: columns.interactionEnabled && !!owner &&
-                                     !owner.creatingDirectory && !owner.refreshing
                             onRequested: action => {
                                 const source = owner;
                                 columns.activateColumn(card.index, true);
                                 if (source && source === columns.activeDirectoryModel)
                                     columns.emptyAction(source, action);
                             }
+                            anchors.fill: parent
+                            owner: card.folderModel
+                            allowPaste: columns.allowPaste
+                            visible: !!owner && !owner.busy && owner.count === 0
+                            enabled: columns.interactionEnabled && !!owner &&
+                                     !owner.creatingDirectory && !owner.refreshing
                         }
                         LoadingSkeleton {
                             anchors.fill: parent
@@ -1466,13 +1523,13 @@ FocusScope {
                             label: qsTr("Loading…")
                         }
                         EmptyState {
+                            onPrimaryRequested: columns.activateColumn(card.index, true)
                             anchors.fill: parent
                             visible: !card.folderModel
                             enabled: columns.interactionEnabled
                             reason: qsTr("This column was released from the cache.")
                             primaryText: qsTr("Retry")
                             primarySymbol: "refresh"
-                            onPrimaryRequested: columns.activateColumn(card.index, true)
                         }
                     }
                 }
@@ -1496,11 +1553,8 @@ FocusScope {
                     }
                     MouseArea {
                         id: resize
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTranslate("ListHeader", "Size")
+                        property real startX: 0
+                        property real startWidth: 0
                         Keys.onLeftPressed: event => {
                             event.accepted = true;
                             columns.setColumnWidth(card.index, card.widthPx - 8);
@@ -1515,9 +1569,6 @@ FocusScope {
                         Keys.onEnterPressed: columns.setColumnWidth(card.index, Math.max(
                                                                         Theme.scaled(48),
                                                                         card.widthPx))
-                        cursorShape: Qt.SplitHCursor
-                        property real startX: 0
-                        property real startWidth: 0
                         onPressed: mouse => {
                             startX = resize.mapToItem(columns, mouse.x, mouse.y).x;
                             startWidth = card.widthPx;
@@ -1527,66 +1578,15 @@ FocusScope {
                                 columns.setColumnWidth(card.index, startWidth + resize.mapToItem(
                                                            columns, mouse.x, mouse.y).x - startX);
                         }
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTranslate("ListHeader", "Size")
+                        cursorShape: Qt.SplitHCursor
                     }
                 }
             }
         }
-    }
-    function handleKey(event) {
-        if (!interactionEnabled || (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)))
-            return false;
-        if (arrowRepeat.consume(event))
-            return true;
-        switch (event.key) {
-        case Qt.Key_Up:
-            moveCursor(-1, 0, event.modifiers);
-            break;
-        case Qt.Key_Down:
-            moveCursor(1, 0, event.modifiers);
-            break;
-        case Qt.Key_Home:
-            moveCursor(0, -1, event.modifiers);
-            break;
-        case Qt.Key_End:
-            moveCursor(0, 1, event.modifiers);
-            break;
-        case Qt.Key_PageUp:
-            moveCursor(-Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers);
-            break;
-        case Qt.Key_PageDown:
-            moveCursor(Math.max(1, Math.floor(viewport.height / rowHeight)), 0, event.modifiers);
-            break;
-        case Qt.Key_Left:
-            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
-                return false;
-            goUp();
-            break;
-        case Qt.Key_Right:
-            if (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
-                return false;
-            if (activeDirectoryModel && currentIndex >= 0 && activeDirectoryModel.isDirectoryRow(
-                        currentIndex))
-                openCurrent(false);
-            break;
-        case Qt.Key_Return:
-        case Qt.Key_Enter:
-            if (event.isAutoRepeat || event.modifiers)
-                return false;
-            openCurrent(false);
-            break;
-        case Qt.Key_Space:
-            if (event.isAutoRepeat || event.modifiers || currentIndex < 0)
-                return false;
-            quickViewRequested(currentIndex);
-            break;
-        default:
-            return false;
-        }
-        event.accepted = true;
-        return true;
-    }
-    Keys.onPressed: event => {
-        if (handleKey(event))
-            event.accepted = true;
     }
 }

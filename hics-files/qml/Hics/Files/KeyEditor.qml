@@ -6,7 +6,6 @@ import Hics.Files 1.0
 
 Dialog {
     id: editor
-    objectName: "keyEditor"
     required property var entries
     required property var current
     readonly property var actions: entries.filter(a => a.binding)
@@ -18,18 +17,6 @@ Dialog {
     property string target: ""
     property var preview: null
     readonly property string scheme: current._scheme || "default"
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(Theme.scaled(720), parent.width - Theme.space3XL)
-    height: Math.min(Theme.scaled(660), parent.height - Theme.space3XL)
-    padding: Theme.spaceL
-    modal: true
-    closePolicy: Popup.CloseOnEscape
-    background: Rectangle {
-        color: Theme.surfaceContainerHigh
-        radius: Theme.radiusDialog
-        border.color: Theme.outline
-    }
     function sheetRows() {
         return entries.filter(a => a.keys.length).map(a => ({
             code: a.code,
@@ -156,26 +143,18 @@ Dialog {
         if (editor.parent.Window.window)
         editor.parent.Window.window.activeFileView.forceActiveFocus();
     }
-        Connections {
-        target: hicsPreferences
-        function onKeyboardFinished(operation, ok, result) {
-        if (!editor.visible)
-        return;
-        editor.resetState();
-        if (!ok) {
-        editor.message = qsTr("Could not read or save shortcuts");
-        return;
-    }
-        if (operation === "import") {
-        const p = JSON.parse(result);
-        editor.message = editor.issue(p);
-        if (!editor.message) {
-        editor.preview = p;
-        confirmImport.forceActiveFocus();
-    }
-    } else
-        editor.message = operation === "apply" ? qsTr("Saved") : result;
-    }
+        objectName: "keyEditor"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.scaled(720), parent.width - Theme.space3XL)
+        height: Math.min(Theme.scaled(660), parent.height - Theme.space3XL)
+        padding: Theme.spaceL
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle {
+        color: Theme.surfaceContainerHigh
+        radius: Theme.radiusDialog
+        border.color: Theme.outline
     }
         contentItem: ColumnLayout {
         spacing: Theme.spaceS
@@ -192,28 +171,20 @@ Dialog {
         model: editor.schemes
         delegate: ToolbarButton {
         required property string modelData
-        text: modelData === "default" ? qsTr("Default") : modelData === "orthodox" ? qsTr(
-        "Orthodox") : modelData
-        objectName: "scheme-" + modelData
-        checked: editor.scheme === modelData
         onClicked: {
         const p = editor.profile();
         p.scheme = modelData;
         editor.apply(p);
     }
+        text: modelData === "default" ? qsTr("Default") : modelData === "orthodox" ? qsTr(
+        "Orthodox") : modelData
+        objectName: "scheme-" + modelData
+        checked: editor.scheme === modelData
     }
     }
     }
         ListView {
         id: list
-        objectName: "shortcutList"
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        clip: true
-        spacing: Theme.spaceXS
-        activeFocusOnTab: true
-        model: editor.actions
-        ScrollBar.vertical: ScrollBar {}
         Keys.onPressed: event => {
         if (editor.recording) {
         event.accepted = true;
@@ -223,9 +194,23 @@ Dialog {
         currentItem.click();
     }
     }
+        objectName: "shortcutList"
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        clip: true
+        spacing: Theme.spaceXS
+        activeFocusOnTab: true
+        model: editor.actions
+        ScrollBar.vertical: ScrollBar {}
         delegate: ToolbarButton {
         required property var modelData
         required property int index
+        onClicked: {
+        editor.resetState();
+        list.currentIndex = index;
+        editor.recording = modelData.binding;
+        list.forceActiveFocus();
+    }
         objectName: "binding-" + modelData.code
         width: list.width - Theme.spaceL
         activeFocusOnTab: ListView.isCurrentItem
@@ -233,12 +218,6 @@ Dialog {
         wrapText: true
         textAlignment: Text.AlignLeft
         text: modelData.title + "    " + (modelData.keys.join("  ·  ") || "—")
-        onClicked: {
-        editor.resetState();
-        list.currentIndex = index;
-        editor.recording = modelData.binding;
-        list.forceActiveFocus();
-    }
     }
     }
         Label {
@@ -258,9 +237,6 @@ Dialog {
         visible: !!editor.conflict || !!editor.preview
         ToolbarButton {
         id: replaceButton
-        objectName: "replaceShortcut"
-        visible: !!editor.conflict
-        text: qsTr("Reassign")
         onClicked: {
         const p = editor.profile();
         p.bindings[editor.conflict] = editor.actions.find(a => a.binding === editor.conflict).keys.filter(
@@ -269,65 +245,89 @@ Dialog {
         editor.apply(p);
         list.forceActiveFocus();
     }
+        objectName: "replaceShortcut"
+        visible: !!editor.conflict
+        text: qsTr("Reassign")
     }
         ToolbarButton {
         id: confirmImport
-        visible: !!editor.preview
-        objectName: "applyKeyImport"
-        text: qsTr("Apply imported shortcuts")
         onClicked: {
         editor.apply(editor.preview);
         list.forceActiveFocus();
     }
+        visible: !!editor.preview
+        objectName: "applyKeyImport"
+        text: qsTr("Apply imported shortcuts")
     }
         ToolbarButton {
-        text: qsTr("Cancel")
         onClicked: {
         editor.resetState();
         list.forceActiveFocus();
     }
+        text: qsTr("Cancel")
     }
     }
         Flow {
         Layout.fillWidth: true
         spacing: Theme.spaceXS
         ToolbarButton {
-        text: qsTr("Reset selected")
-        objectName: "keyReset"
         onClicked: {
         const p = editor.profile();
         delete p.bindings[editor.actions[list.currentIndex].binding];
         editor.apply(p);
     }
+        text: qsTr("Reset selected")
+        objectName: "keyReset"
     }
         ToolbarButton {
-        text: qsTr("Reset all")
-        objectName: "keyResetAll"
         onClicked: editor.apply({
         version: 1,
         scheme: "default",
         bindings: {}
     })
+        text: qsTr("Reset all")
+        objectName: "keyResetAll"
     }
         ToolbarButton {
+        onClicked: editor.request("export", JSON.stringify(editor.profile()))
         text: qsTr("Export")
         objectName: "keyExport"
-        onClicked: editor.request("export", JSON.stringify(editor.profile()))
     }
         ToolbarButton {
+        onClicked: editor.request("import", "")
         text: qsTr("Import")
         objectName: "keyImport"
-        onClicked: editor.request("import", "")
     }
         ToolbarButton {
+        onClicked: editor.request("print", Format.shortcutSheet(editor.sheetRows()))
         text: qsTr("PDF")
         objectName: "keyPdf"
-        onClicked: editor.request("print", Format.shortcutSheet(editor.sheetRows()))
     }
         ToolbarButton {
-        text: qsTr("Close")
         onClicked: editor.close()
+        text: qsTr("Close")
     }
     }
+    }
+        Connections {
+        function onKeyboardFinished(operation, ok, result) {
+        if (!editor.visible)
+        return;
+        editor.resetState();
+        if (!ok) {
+        editor.message = qsTr("Could not read or save shortcuts");
+        return;
+    }
+        if (operation === "import") {
+        const p = JSON.parse(result);
+        editor.message = editor.issue(p);
+        if (!editor.message) {
+        editor.preview = p;
+        confirmImport.forceActiveFocus();
+    }
+    } else
+        editor.message = operation === "apply" ? qsTr("Saved") : result;
+    }
+        target: hicsPreferences
     }
     }

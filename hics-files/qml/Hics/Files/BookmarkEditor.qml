@@ -7,24 +7,11 @@ import Hics.Native
 
 Dialog {
     id: dialog
-    objectName: "bookmarkEditor"
     required property var places
     property Item returnFocusItem
     property string bookmarkId: ""
     property bool submitted: false
     readonly property bool mirrorLocation: false
-    // REQ-UX-023: bookmark name and location fields use the product-owned
-    // bounded async clipboard policy.
-    FilenamePastePolicy {
-        id: bookmarkNamePaste
-        target: name
-        plainText: true
-    }
-    FilenamePastePolicy {
-        id: bookmarkPathPaste
-        target: path
-        plainText: true
-    }
     readonly property bool pasteBusy: (bookmarkNamePaste ? bookmarkNamePaste.busy : false) || (
                                           bookmarkPathPaste ? bookmarkPathPaste.busy : false)
     readonly property bool pasteFailed: (bookmarkNamePaste ? bookmarkNamePaste.readError.length > 0
@@ -34,15 +21,6 @@ Dialog {
                                                                           > 0 || bookmarkPathPaste.pasteRejected :
                                                                           false)
     readonly property string accessibleName: title
-    title: bookmarkId.length ? qsTr("Rename bookmark") : qsTr("Add bookmark")
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(Theme.space2XL * 18, parent ? parent.width - Theme.space3XL : Theme.space2XL
-                                                  * 18)
-
-    padding: Theme.spaceL
-    modal: true
-    closePolicy: places.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     function showFor(uri, label, id) {
         if (places.busy)
             return;
@@ -75,16 +53,16 @@ Dialog {
         if (returnFocusItem)
             returnFocusItem.forceActiveFocus();
     }
-    Connections {
-        target: dialog.places
-        function onBusyChanged() {
-            if (dialog.submitted && !dialog.places.busy) {
-                dialog.submitted = false;
-                if (!dialog.places.error.length)
-                    dialog.close();
-            }
-        }
-    }
+    objectName: "bookmarkEditor"
+    title: bookmarkId.length ? qsTr("Rename bookmark") : qsTr("Add bookmark")
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.space2XL * 18, parent ? parent.width - Theme.space3XL : Theme.space2XL
+                                                  * 18)
+
+    padding: Theme.spaceL
+    modal: true
+    closePolicy: places.busy ? Popup.CloseOnEscape : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusLarge
@@ -105,6 +83,8 @@ Dialog {
         }
         TextField {
             id: name
+            onAccepted: if (!inputMethodComposing)
+                            dialog.submit()
             objectName: "bookmarkName"
             ContextMenu.menu: TextPasteMenu {
                 editor: name
@@ -131,8 +111,6 @@ Dialog {
                 border.width: name.activeFocus ? Theme.focusStrokeWidth : 1
                 border.color: name.activeFocus ? Theme.focusRingColor : Theme.outline
             }
-            onAccepted: if (!inputMethodComposing)
-                            dialog.submit()
         }
         Label {
             text: qsTr("Location")
@@ -140,6 +118,8 @@ Dialog {
         }
         TextField {
             id: path
+            onAccepted: if (!inputMethodComposing)
+                            dialog.submit()
             objectName: "bookmarkLocation"
             ContextMenu.menu: TextPasteMenu {
                 editor: path
@@ -168,8 +148,6 @@ Dialog {
                 border.width: path.activeFocus ? Theme.focusStrokeWidth : 1
                 border.color: path.activeFocus ? Theme.focusRingColor : Theme.outline
             }
-            onAccepted: if (!inputMethodComposing)
-                            dialog.submit()
         }
         TextPasteStatus {
             objectName: "bookmarkPasteStatus"
@@ -191,18 +169,40 @@ Dialog {
                 Layout.fillWidth: true
             }
             ToolbarButton {
+                onClicked: dialog.close()
                 text: qsTr("Cancel")
                 symbol: "close"
                 enabled: !dialog.places.busy
-                onClicked: dialog.close()
             }
             ToolbarButton {
+                onClicked: dialog.submit()
                 objectName: "bookmarkSave"
                 text: qsTr("Save")
                 symbol: "check"
                 enabled: !dialog.places.busy && name.text.trim().length > 0 && path.text.length > 0
-                onClicked: dialog.submit()
             }
         }
+    }
+    // REQ-UX-023: bookmark name and location fields use the product-owned
+    // bounded async clipboard policy.
+    FilenamePastePolicy {
+        id: bookmarkNamePaste
+        target: name
+        plainText: true
+    }
+    FilenamePastePolicy {
+        id: bookmarkPathPaste
+        target: path
+        plainText: true
+    }
+    Connections {
+        function onBusyChanged() {
+            if (dialog.submitted && !dialog.places.busy) {
+                dialog.submitted = false;
+                if (!dialog.places.error.length)
+                    dialog.close();
+            }
+        }
+        target: dialog.places
     }
 }

@@ -6,19 +6,7 @@ EmptyState {
     id: placeholder
     required property var owner
     required property bool allowPaste
-    signal requested(string action)
     property string query: ""
-    function syncFilter() {
-        query = owner ? JSON.parse(owner.filterStateJson()).text : "";
-    }
-    onOwnerChanged: syncFilter()
-    Component.onCompleted: syncFilter()
-    Connections {
-        target: placeholder.owner
-        function onFilterStateChanged() {
-            placeholder.syncFilter();
-        }
-    }
     readonly property string issue: owner ? owner.listingFailure : ""
     readonly property string action: issue === "missing" || issue === "archiveLimit" ? "up" : issue
                                                                                        === "denied"
@@ -29,6 +17,16 @@ EmptyState {
                                                                                                    owner && owner.totalCount
                                                                                                    ? "hidden" :
                                                                                                      "create"
+    signal requested(string action)
+    function syncFilter() {
+        query = owner ? JSON.parse(owner.filterStateJson()).text : "";
+    }
+    onOwnerChanged: syncFilter()
+    Component.onCompleted: syncFilter()
+    onPrimaryRequested: requested(action)
+    onSecondaryRequested: requested(query.length && !issue ? "search" : issue ? (action === "retry"
+                                                                                 ? "up" : "retry") :
+                                                                                "paste")
     reason: !owner ? "" : issue === "missing" ? qsTr("This folder no longer exists.") : issue
                                                 === "timeout" ? qsTr(
                                                                     "The folder did not respond in time. Retry or go to the parent folder.") :
@@ -84,8 +82,10 @@ EmptyState {
     secondarySymbol: query.length && !issue ? "search" : issue ? (action === "retry"
                                                                   ? "arrow_upward" : "refresh") :
                                                                  "content_paste"
-    onPrimaryRequested: requested(action)
-    onSecondaryRequested: requested(query.length && !issue ? "search" : issue ? (action === "retry"
-                                                                                 ? "up" : "retry") :
-                                                                                "paste")
+    Connections {
+        function onFilterStateChanged() {
+            placeholder.syncFilter();
+        }
+        target: placeholder.owner
+    }
 }

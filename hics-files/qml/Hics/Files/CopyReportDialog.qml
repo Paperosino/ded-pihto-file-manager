@@ -8,23 +8,14 @@ import Hics.Native
 Dialog {
     id: dialog
     required property var copyJob
-    objectName: "copyReportDialog"
     readonly property bool linkReport: !!summary.symbolicLinks || !!summary.hardlinks
     readonly property string accessibleName: linkReport ? qsTr("Link creation report") : qsTr(
                                                               "Copy report")
     property Item returnFocusItem
-    signal showDirectory(string directory)
     property bool showResults: false
     property bool exportFailed: false
     property bool undoArmed: false
     property int pageIndex: 0
-    // REQ-UX-023: the report search field only. Read-only report/preview
-    // TextAreas (detail, URI) deliberately have no insertion policy.
-    FilenamePastePolicy {
-        id: reportSearchPaste
-        target: reportSearch
-        plainText: true
-    }
     readonly property var pageData: showResults && visible && copyJob.reportPage.length ? JSON.parse(
                                                                                               copyJob.reportPage) :
                                                                                           ({
@@ -40,27 +31,22 @@ Dialog {
                                                                          !copyJob.reportPageError.length
                                                                          && pageData.query
                                                                          !== reportSearch.text))
+    readonly property var summary: copyJob.reportSummary.length ? JSON.parse(copyJob.reportSummary) :
+                                                                  ({
+                                                                       total: 0,
+                                                                       processed: 0,
+                                                                       copied: 0,
+                                                                       failed: 0,
+                                                                       warnings: 0,
+                                                                       error: ""
+                                                                   })
+    signal showDirectory(string directory)
     function loadPage(index) {
         if (reportSearch.inputMethodComposing)
             return;
         searchDelay.stop();
         pageIndex = index;
         copyJob.searchReportPage(index, problems.checked, reportSearch.text);
-    }
-    Timer {
-        id: searchDelay
-        interval: 150
-        repeat: false
-        onTriggered: if (dialog.visible && dialog.showResults && !reportSearch.inputMethodComposing)
-                         dialog.loadPage(0)
-    }
-    Shortcut {
-        sequence: "Ctrl+F"
-        enabled: dialog.visible && dialog.showResults
-        onActivated: {
-            reportSearch.forceActiveFocus();
-            reportSearch.selectAll();
-        }
     }
     function statusText(row) {
         if (row.uncertain)
@@ -128,31 +114,6 @@ Dialog {
         }
         return lines.join("\n");
     }
-    Connections {
-        target: dialog.copyJob
-        function onReportSummaryChanged() {
-            Qt.callLater(() => {
-                if (dialog.visible && dialog.showResults)
-                    dialog.loadPage(0);
-            });
-        }
-    }
-    readonly property var summary: copyJob.reportSummary.length ? JSON.parse(copyJob.reportSummary) :
-                                                                  ({
-                                                                       total: 0,
-                                                                       processed: 0,
-                                                                       copied: 0,
-                                                                       failed: 0,
-                                                                       warnings: 0,
-                                                                       error: ""
-                                                                   })
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(700, parent ? parent.width - Theme.space3XL : 700)
-    height: Math.min(680, parent ? parent.height - Theme.space3XL : 680)
-    padding: Theme.space2XL
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: {
         exportFailed = false;
         showResults = false;
@@ -167,6 +128,14 @@ Dialog {
     }
     onClosed: if (returnFocusItem)
                   returnFocusItem.forceActiveFocus()
+    objectName: "copyReportDialog"
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(700, parent ? parent.width - Theme.space3XL : 700)
+    height: Math.min(680, parent ? parent.height - Theme.space3XL : 680)
+    padding: Theme.space2XL
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.blobLargeRadius
@@ -239,6 +208,8 @@ Dialog {
                 width: reportScroll.availableWidth
                 spacing: Theme.spaceS
                 ToolbarButton {
+                    onClicked: dialog.exportFailed = !cutLifecycle.copyReportErrors(
+                                   dialog.copyJob.reportErrors)
                     objectName: "copyReportErrors"
                     visible: dialog.copyJob.reportErrors.length > 0
                     text: qsTr("Copy error list")
@@ -259,8 +230,6 @@ Dialog {
                             }
                         }
                     }
-                    onClicked: dialog.exportFailed = !cutLifecycle.copyReportErrors(
-                                   dialog.copyJob.reportErrors)
                 }
                 Label {
                     Layout.fillWidth: true
@@ -297,35 +266,21 @@ Dialog {
             }
         }
         RowLayout {
-            Layout.fillWidth: true
-            visible: dialog.showResults
             onVisibleChanged: if (!visible && reportSearchPaste)
                                   reportSearchPaste.invalidateScope()
+            Layout.fillWidth: true
+            visible: dialog.showResults
             ToolbarButton {
                 id: problems
+                onToggled: if (dialog.showResults)
+                               dialog.loadPage(0)
                 objectName: "copyReportProblems"
                 text: qsTr("Problems")
                 checkable: true
-                onToggled: if (dialog.showResults)
-                               dialog.loadPage(0)
                 Accessible.description: qsTr("Errors, warnings, cancelled and unprocessed objects")
             }
             TextField {
                 id: reportSearch
-                objectName: "copyReportSearch"
-                ContextMenu.menu: TextPasteMenu {
-                    editor: reportSearch
-                    policy: reportSearchPaste
-                }
-                Layout.fillWidth: true
-                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                maximumLength: 16384
-                placeholderText: qsTr("Name, reason or URI")
-                placeholderTextColor: Theme.mOnSurfaceVariant
-                color: Theme.mOnSurface
-                selectionColor: Theme.primaryContainer
-                selectedTextColor: Theme.mOnSurface
-                font.family: Theme.fontFamily
                 onTextEdited: if (!inputMethodComposing)
                                   searchDelay.restart()
                 onInputMethodComposingChanged: {
@@ -347,6 +302,20 @@ Dialog {
                     } else
                         event.accepted = false;
                 }
+                objectName: "copyReportSearch"
+                ContextMenu.menu: TextPasteMenu {
+                    editor: reportSearch
+                    policy: reportSearchPaste
+                }
+                Layout.fillWidth: true
+                implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                maximumLength: 16384
+                placeholderText: qsTr("Name, reason or URI")
+                placeholderTextColor: Theme.mOnSurfaceVariant
+                color: Theme.mOnSurface
+                selectionColor: Theme.primaryContainer
+                selectedTextColor: Theme.mOnSurface
+                font.family: Theme.fontFamily
                 background: Rectangle {
                     color: Theme.surfaceContainerLow
                     radius: Theme.radiusSmall
@@ -356,15 +325,15 @@ Dialog {
                 Accessible.name: qsTr("Search the copy results")
             }
             ToolbarButton {
-                objectName: "copyReportClearSearch"
-                text: qsTr("Clear")
-                visible: reportSearch.text.length > 0
-                enabled: !reportSearch.inputMethodComposing
                 onClicked: {
                     reportSearch.clear();
                     dialog.loadPage(0);
                     reportSearch.forceActiveFocus();
                 }
+                objectName: "copyReportClearSearch"
+                text: qsTr("Clear")
+                visible: reportSearch.text.length > 0
+                enabled: !reportSearch.inputMethodComposing
             }
         }
         TextPasteStatus {
@@ -391,13 +360,6 @@ Dialog {
             model: dialog.searchPending ? [] : dialog.pageData.rows
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
-            }
-            Label {
-                anchors.centerIn: parent
-                visible: !dialog.searchPending && !dialog.copyJob.reportPageError.length
-                         && reportResults.count === 0
-                text: qsTr("No results")
-                color: Theme.mOnSurfaceVariant
             }
             delegate: Frame {
                 id: resultRow
@@ -440,9 +402,9 @@ Dialog {
                         elide: Text.ElideRight
                     }
                     ToolbarButton {
+                        onClicked: resultRow.expanded = !resultRow.expanded
                         objectName: "copyReportDetails"
                         text: resultRow.expanded ? qsTr("Hide details") : qsTr("Details")
-                        onClicked: resultRow.expanded = !resultRow.expanded
                     }
                     ScrollView {
                         id: detailScroll
@@ -484,15 +446,22 @@ Dialog {
                     }
                 }
             }
+            Label {
+                anchors.centerIn: parent
+                visible: !dialog.searchPending && !dialog.copyJob.reportPageError.length
+                         && reportResults.count === 0
+                text: qsTr("No results")
+                color: Theme.mOnSurfaceVariant
+            }
         }
         RowLayout {
             Layout.fillWidth: true
             visible: dialog.showResults
             ToolbarButton {
+                onClicked: dialog.loadPage(dialog.pageIndex - 1)
                 objectName: "copyReportPrevious"
                 text: qsTr("Back")
                 enabled: !dialog.searchPending && dialog.pageIndex > 0
-                onClicked: dialog.loadPage(dialog.pageIndex - 1)
             }
             Label {
                 objectName: "copyReportPagination"
@@ -509,20 +478,28 @@ Dialog {
                 wrapMode: Text.Wrap
             }
             ToolbarButton {
+                onClicked: dialog.loadPage(dialog.pageIndex + 1)
                 objectName: "copyReportNext"
                 text: qsTr("Next")
                 enabled: !dialog.searchPending && dialog.pageIndex + 1 < dialog.pageData.pages
-                onClicked: dialog.loadPage(dialog.pageIndex + 1)
             }
         }
         ToolbarButton {
+            onClicked: dialog.copyJob.saveReport()
             objectName: "saveCopyReport"
             visible: !dialog.showResults
             text: dialog.copyJob.savingReport ? qsTr("Saving…") : qsTr("Save the full report")
             enabled: dialog.copyJob.hasReport && !dialog.copyJob.savingReport
-            onClicked: dialog.copyJob.saveReport()
         }
         ToolbarButton {
+            onClicked: {
+                if (dialog.undoArmed) {
+                    dialog.undoArmed = false;
+                    dialog.copyJob.undoCopy();
+                } else {
+                    dialog.undoArmed = true;
+                }
+            }
             objectName: "undoCopyButton"
             visible: !dialog.showResults && dialog.copyJob.canUndo
             text: dialog.copyJob.busy ? qsTr("Undoing…") : dialog.linkReport ? (dialog.undoArmed ? qsTr(
@@ -533,14 +510,6 @@ Dialog {
                                                                                  qsTr("Undo copy")
             symbol: "undo"
             enabled: dialog.copyJob.canUndo && !dialog.copyJob.busy
-            onClicked: {
-                if (dialog.undoArmed) {
-                    dialog.undoArmed = false;
-                    dialog.copyJob.undoCopy();
-                } else {
-                    dialog.undoArmed = true;
-                }
-            }
         }
         ScrollView {
             id: statusScroll
@@ -603,8 +572,6 @@ Dialog {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.spaceS
             ToolbarButton {
-                objectName: "viewCopyReportResults"
-                text: dialog.showResults ? qsTr("Summary") : qsTr("Results")
                 onClicked: {
                     if (dialog.showResults) {
                         dialog.showResults = false;
@@ -617,19 +584,21 @@ Dialog {
                         dialog.loadPage(0);
                     }
                 }
+                objectName: "viewCopyReportResults"
+                text: dialog.showResults ? qsTr("Summary") : qsTr("Results")
             }
             ToolbarButton {
-                objectName: "showCopyReportDirectory"
-                visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
-                text: qsTr("Show in folder")
                 onClicked: dialog.showDirectory(dialog.copyJob.reportUri.slice(0,
                                                                                dialog.copyJob.reportUri.lastIndexOf(
                                                                                    "/")))
+                objectName: "showCopyReportDirectory"
+                visible: !dialog.showResults && dialog.copyJob.reportUri.length > 0
+                text: qsTr("Show in folder")
             }
             ToolbarButton {
                 id: closeReport
-                text: qsTr("Close")
                 onClicked: dialog.close()
+                text: qsTr("Close")
             }
         }
     }
@@ -653,5 +622,36 @@ Dialog {
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Motion.popupEffectsCurve
         }
+    }
+    // REQ-UX-023: the report search field only. Read-only report/preview
+    // TextAreas (detail, URI) deliberately have no insertion policy.
+    FilenamePastePolicy {
+        id: reportSearchPaste
+        target: reportSearch
+        plainText: true
+    }
+    Timer {
+        id: searchDelay
+        onTriggered: if (dialog.visible && dialog.showResults && !reportSearch.inputMethodComposing)
+                         dialog.loadPage(0)
+        interval: 150
+        repeat: false
+    }
+    Shortcut {
+        onActivated: {
+            reportSearch.forceActiveFocus();
+            reportSearch.selectAll();
+        }
+        sequence: "Ctrl+F"
+        enabled: dialog.visible && dialog.showResults
+    }
+    Connections {
+        function onReportSummaryChanged() {
+            Qt.callLater(() => {
+                if (dialog.visible && dialog.showResults)
+                    dialog.loadPage(0);
+            });
+        }
+        target: dialog.copyJob
     }
 }

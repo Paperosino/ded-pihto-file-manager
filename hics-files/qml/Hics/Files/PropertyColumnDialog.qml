@@ -31,14 +31,14 @@ Dialog {
         }
         close();
     }
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(Theme.scaled(620), parent.width - Theme.space2XL)
-    height: Math.min(implicitHeight, parent.height - Theme.space2XL)
-    padding: Theme.spaceL
-    modal: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    font.family: Theme.fontFamily
+    function reveal(item) {
+        const flick = scroll.contentItem;
+        const top = item.mapToItem(flick.contentItem, 0, 0).y;
+        if (top < flick.contentY)
+            flick.contentY = top;
+        else if (top + item.height > flick.contentY + flick.height)
+            flick.contentY = Math.max(0, top + item.height - flick.height);
+    }
     onAboutToShow: {
         folder = pane.activeLocation;
         const current = pane.propertyId;
@@ -53,12 +53,14 @@ Dialog {
         input.clear();
         pane.forceActiveFocus();
     }
-    FilenamePastePolicy {
-        id: paste
-        target: input
-        plainText: true
-        blocked: !chooser.visible
-    }
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.scaled(620), parent.width - Theme.space2XL)
+    height: Math.min(implicitHeight, parent.height - Theme.space2XL)
+    padding: Theme.spaceL
+    modal: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -99,6 +101,9 @@ Dialog {
                     delegate: ToolbarButton {
                         id: option
                         required property string modelData
+                        onClicked: chooser.choose(modelData)
+                        onActiveFocusChanged: if (activeFocus)
+                                                  chooser.reveal(option)
                         objectName: "propertyOption-" + modelData
                         width: Math.min(implicitWidth, scroll.availableWidth)
                         font.pixelSize: Theme.fontNormal
@@ -108,14 +113,15 @@ Dialog {
                                                                            ? qsTr("Extended attribute") :
                                                                              qsTr("Hide column"))
                         checked: chooser.selected === modelData
-                        onClicked: chooser.choose(modelData)
-                        onActiveFocusChanged: if (activeFocus)
-                                                  chooser.reveal(option)
                     }
                 }
             }
             TextField {
                 id: input
+                onActiveFocusChanged: if (activeFocus)
+                                          Qt.callLater(chooser.reveal, input)
+                Keys.onReturnPressed: if (applyButton.enabled)
+                                          chooser.apply()
                 objectName: "propertyKey"
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.scaled(Theme.touchTargetSize)
@@ -135,10 +141,6 @@ Dialog {
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.onSurface
                 selectByMouse: true
-                onActiveFocusChanged: if (activeFocus)
-                                          Qt.callLater(chooser.reveal, input)
-                Keys.onReturnPressed: if (applyButton.enabled)
-                                          chooser.apply()
                 background: Rectangle {
                     color: Theme.surfaceContainer
                     radius: Theme.radiusSmall
@@ -161,33 +163,31 @@ Dialog {
             }
         }
     }
-    function reveal(item) {
-        const flick = scroll.contentItem;
-        const top = item.mapToItem(flick.contentItem, 0, 0).y;
-        if (top < flick.contentY)
-            flick.contentY = top;
-        else if (top + item.height > flick.contentY + flick.height)
-            flick.contentY = Math.max(0, top + item.height - flick.height);
-    }
     footer: RowLayout {
         Item {
             Layout.fillWidth: true
         }
         ToolbarButton {
             id: cancel
+            onClicked: chooser.close()
             Layout.bottomMargin: Theme.spaceM
             text: qsTr("Cancel")
-            onClicked: chooser.close()
         }
         ToolbarButton {
             id: applyButton
+            onClicked: chooser.apply()
             objectName: "propertyApply"
             Layout.rightMargin: Theme.spaceL
             Layout.bottomMargin: Theme.spaceM
             symbol: "check"
             text: qsTr("Apply")
             enabled: chooser.valid && !chooser.pane.activeDirectoryModel.busy
-            onClicked: chooser.apply()
         }
+    }
+    FilenamePastePolicy {
+        id: paste
+        target: input
+        plainText: true
+        blocked: !chooser.visible
     }
 }

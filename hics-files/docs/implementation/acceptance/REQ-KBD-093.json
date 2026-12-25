@@ -1,49 +1,49 @@
 {
   "id": "REQ-KBD-093",
   "schema": 2,
-  "sources": "7b31101fa86107de959949abbd4b6b9fd54d3463b27dd9d2ea133dd043196dd8",
+  "sources": "7dbed0fac356ba2a7de9367994274a0a771012c571cc41ed6de9fcccf95ec860",
   "requirement": "e2f5395e4c8c7800d3949ce54aa32fe7e4799951d780c1d8341cde3f0fbecaf7",
   "matrix": "b12a6ec01bc46e7aae9b5c3185be75b99197d9710d622cbecef7a7c8c0ded48d",
   "spec": "41e3f3f03124942cad3bf284291538278e2656089a1a8d21099fcc5a14eba362",
   "status": "PASS",
   "mode": "development",
-  "base": "12b47feb21c13daf7d1f24ca86575a0707d3285d",
-  "binary": "37fd885b2bd4c611cc1d2318bf8fdf5dbff6019f3b9e9aa59dd0069ed6dbc5fb",
-  "cli": "11d7a41d9f833e2e7d06b5f573d0986a411fbf17bd10f450e4af8355bda4addc",
+  "base": "4381e04465ae39f7dde9018af6a0d6ec0b865370",
+  "binary": "96890e40c26b79586d7c86e708c69d79722927aa9924f9306ebf5bfc1b240b84",
+  "cli": "2ff8f14622b63f7794af3ab9a146249ac54cb717d4f1190bf6721c6809465358",
   "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "0ad0b74a4904e8f0d0c28ff2b471c9d7613ca82f5b1765ab385311ebfce1c739"
+      "log": "cec163a7054c313a693994fa9b643be66d19504b170d498917033e2347122dae"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "7942f7bae48d11c0664212993e05052b20ff23b674a5e6c7f0fe95ec86d91bb8",
-      "reused": false
+      "cacheKey": "54a01af83d765c7205d90d7534bd731390283f603f00ed85af1842ff159000d0",
+      "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "bfb5c71ab303f599a8518f707b9da9ef41819e4169348d25a36a851300de3295",
-      "cacheKey": "b76910462519e3c845359e44f4d476c0a477bd56932521d883b3a20f8ac79833",
-      "reused": false
+      "log": "02b5fdb5e044a5b7a94b659a41211cc3fb191a7f5bc4573c0e66ec63c8264f99",
+      "cacheKey": "4984cf0a670d1034bebb1a03bdd2489d746096a784b1faf5df86d0597415e738",
+      "reused": true
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "87d7861ad11c94f94dda1da3d48ec2066e706192e59d76dc662c642364d59828",
-      "cacheKey": "35f6614272ad57f1129262a6e33b5a30ee81c2a1205d19b505366c0e0bfabded",
-      "reused": false
+      "log": "7b65c0f0ac694a2d06c53f7416e5a1dba04d96fe762dd150b7051c9d067204a6",
+      "cacheKey": "505e213e7daa31328d3f45fd881c3bcd9f7c5cae3544c20143202388e7061281",
+      "reused": true
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "c7a6417398ad7d7bc73b7ac179c1254d68e3c91f3da2ca504ed74fdf1ca789c5",
-      "cacheKey": "02c4f455b168a71835743dd8cf29223a2c65ee29d299683b6b46736e1085301f",
-      "reused": false
+      "log": "26ae34b3f00a83a1c4e976cab46a224d7cc03c4352cbf5060218e7a9eea1d370",
+      "cacheKey": "85d6ec673a1c4e4f2be1767447b610ae4cb7d42a1c942cb02699877d1c91f59d",
+      "reused": true
     },
     "script:command-palette": {
       "exit": 0,
@@ -74,46 +74,46 @@
       "exit": 0,
       "status": "PASS",
       "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
-      "cacheKey": "184b340e9c18c1a530d1597c5d136307d9b2348cd3cf9264040fcefc6265fd82",
-      "reused": false
+      "cacheKey": "d5d47623eb2853656b81620ae1597b64f625d10922ec7357ce4167c5fba295a2",
+      "reused": true
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "348280ce3674e2bc0f02e7d8db8764c921c1da38674648098f28a063f0a39fc8",
-      "reused": false
+      "cacheKey": "9b5860bb56aae7ba7e94c9d2e41377883bb55cb947c219b7a331988aecbdf1a2",
+      "reused": true
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "bf928dddfde2034ab63f793470f1f3d98815813897bdb433e5c665c270012481",
-      "cacheKey": "57675b1389614d1d5c9d782adac77a2fee25611689d152e0920ac76cdeadd679",
-      "reused": false
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "7a5bde550415d8f8f360fe7bdd5dbb25146356ac7cf01639704adc45e1c2fa33",
+      "reused": true
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
       "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
-      "cacheKey": "dc7e141d69f236e3a4f3d92cd433f44299c8f31a4e25d1ac9008a1e08e9761ff",
-      "reused": false
+      "cacheKey": "c4ccabe12c816df73e45974fb8a55e521973a513fcd5206433d0d4d363b77a12",
+      "reused": true
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
       "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
-      "cacheKey": "00a864e9f5c090aae6ac8004945f984e9cbaae205d2452f5e82cb2966fbcf3d4",
-      "reused": false
+      "cacheKey": "e1a230d36f3616d772d49295833283a2c0ff3cc96867a1a9c5c5a1a94e62c87e",
+      "reused": true
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "dfa16e8036a936687eeb66d5fc2b93c7f7e47fd058e2517049d55212bc960132"
+      "log": "217200e11c3090ca88c5fd954bc9b926406706f70cf7ea4620a251812692fe81"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "1230459df6b09f47a15cf1db4fc3866e6222db304562791804f0016ae43eb604"
+      "log": "94b95ef788fc7f37b1f6834b37faeb35422e0ccc82ae576a37a89d3a3d354a5f"
     },
     "product": {
       "exit": 0,
@@ -123,24 +123,44 @@
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "3ac3d011d4c9123b5bf5aa8d9f46ad96217152639613a78bf398f53f315fc80c"
+      "log": "ffcbac8a873a8d3407c464a6a83b2b042a2453ec448597655a8412d7b8aa9e64"
+    },
+    "pointer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "788f52e926963393b044a90da58e380eeafef4746dfee28966934b25ea30a9cd"
+    },
+    "revisions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d48b6a4b9e4f1a4e8483f5758841ffabe39dce2223ed255a356c704cd7330e6d"
+    },
+    "normal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e1a7f6f836d87f6e39e0d76a4fe776cabb7d08d45fcca74a3a051907e9702a4c"
+    },
+    "reduced": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a36ef2c9da34bf8373ea31cb064dea33fb073fb3977c94be135868ef3e8a0daa"
     }
   },
   "frames": {
     "CRASH_REPORTS": {
-      "path": "CRASH_REPORTS/frames/1916799-6.png",
-      "png": "679aab0b32f82568942d00a0913ef3c60bf61e89819a80e226c7e1e683e52aec",
-      "observation": "Диалог «Отчёты о сбоях» в тёмной теме полностью видим: заголовок, два JSON-образца и кнопка закрытия внутри скруглённой панели; текст не обрезан, фокус на кнопке."
+      "path": "CRASH_REPORTS/frames/2124956-11.png",
+      "png": "4f6eb5cf1d6d6a5cc2911686b2c906004335012eff0824552f45629e16555ceb",
+      "observation": "Диалог «Отчёты о сбоях» в тёмной теме: заголовок, два JSON-образца и кнопка «Закрыть» полностью видимы, текст в скруглённой панели, фокус на кнопке; обрезаний и перекрытий нет."
     },
     "PALETTE": {
-      "path": "PALETTE/frames/1916874-25.png",
-      "png": "d22dd2a8fff47b221cbe66ed0ccbdd68ebf34d5b207e152b904eabbae6279309",
-      "observation": "Палитра команд поверх дерева в светлой теме: поле «Поиск команд», recent-секция с «Дерево», полный список команд с иконками, подписями и сочетаниями; панель не перекрывает критичные элементы, фокусная рамка видна."
+      "path": "PALETTE/frames/2125037-25.png",
+      "png": "9f06ecaa9b49f0006b20e38546c3b6d134e9e2ef5dea62b34d8d1c16070c235f",
+      "observation": "Палитра команд в светлой теме: поле «Поиск команд», recent-команда «Дерево», полный список команд с иконками и сочетаниями; панель не перекрывает критичные элементы, фокусная рамка видна."
     },
     "VIEWS": {
-      "path": "VIEWS/frames/1916964-6.png",
-      "png": "e3e838b3720b8037782b46cd72de75a714433223d0e84b4bbd4008693aaf8d34",
-      "observation": "Сетка значков в светлой теме: три элемента, подписи, боковая панель и шапка без перекрытий; видимое подрезание списка слева является прокручиваемой областью, нижний статус читаем."
+      "path": "VIEWS/frames/2095406-6.png",
+      "png": "6b1d1c035705c0960ecaaec37eb044f5ffcde949e483fa2b194c1bd905029e3b",
+      "observation": "Сетка значков в светлой теме после переупорядочивания QML: три элемента с подписями, корректные иконки и шапка, боковая панель и нижний статус без перекрытий и обрезаний; вид соответствует предыдущей приёмке."
     }
   }
 }

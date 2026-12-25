@@ -9,11 +9,7 @@ import Hics.Files 1.0
 ListView {
     id: treeView
     required property var directoryModel
-    ArrowRepeat {
-        id: arrowRepeat
-    }
     property string renameEditingUri: ""
-    objectName: "treeViewport"
     property bool interactionEnabled: true
     property var rows: []
     property string currentUri: ""
@@ -38,89 +34,15 @@ ListView {
     }
     property bool restoring: false
     property string notice: ""
+    property var transientBranches: []
+    property string waitingUri: ""
+    property real waitProgress: 0
     signal listingNeeded(string uri)
     signal activationRequested(string uri, string name)
     signal newTabUriRequested(string uri, bool directory)
     signal previewRequested(string uri, string name, bool directory)
     signal interacted
     signal contextMenuRequested(int index, real sceneX, real sceneY)
-    clip: true
-    reuseItems: true
-    cacheBuffer: Math.max(0, height)
-    boundsBehavior: Flickable.StopAtBounds
-    keyNavigationEnabled: false
-    model: rows
-    ScrollBar.vertical: ScrollBar {}
-    // Use the published tree projection only. Indexing the directory model here
-    // would also hit hidden descendants or root rows with unrelated identities.
-    acceptedButtons: Qt.NoButton
-    DragHandler {
-        id: treeBand
-        target: null
-        enabled: treeView.interactionEnabled && !treeView.directoryModel.busy
-        acceptedDevices: PointerDevice.Mouse
-        acceptedButtons: Qt.LeftButton
-        acceptedModifiers: Qt.NoModifier
-        property int generation: -1
-        property int lastHit: -1
-        property point start
-        property point end
-        function updateRange() {
-            if (!active || generation !== treeView.treeProjectionRevision || !treeView.count)
-                return;
-            const pt = treeView.mapFromItem(null, centroid.scenePosition.x,
-                                            centroid.scenePosition.y);
-            end = Qt.point(Math.max(0, Math.min(treeView.width, pt.x)), Math.max(0, Math.min(
-                                                                                     treeView.height,
-                                                                                     pt.y)));
-            const y = Math.min(treeView.originY + treeView.contentHeight - 1, treeView.contentY
-                               + end.y);
-            const hit = treeView.indexAt(treeView.width / 2, y);
-            if (hit < 0 || hit === lastHit)
-                return;
-            lastHit = hit;
-            const row = treeView.rows[hit];
-            treeView.directoryModel.treeSelectUri(row.uri, 2);
-            treeView.currentUri = row.uri;
-            treeView.currentIndex = hit;
-        }
-        onActiveChanged: {
-            generation = -1;
-            if (!active)
-                return;
-            start = treeView.mapFromItem(null, centroid.scenePressPosition.x,
-                                         centroid.scenePressPosition.y);
-            const hit = treeView.indexAt(start.x + treeView.contentX, start.y + treeView.contentY);
-            if (hit < 0)
-                return;
-            generation = treeView.treeProjectionRevision;
-            lastHit = hit;
-            end = start;
-            treeView.forceActiveFocus();
-            treeView.directoryModel.treeSelectUri(treeView.rows[hit].uri, 0);
-            treeView.currentUri = treeView.rows[hit].uri;
-            treeView.currentIndex = hit;
-            treeView.interacted();
-            updateRange();
-        }
-        onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
-                               updateRange()
-    }
-    Rectangle {
-        objectName: "treeSelectionBand"
-        parent: treeView
-        visible: treeBand.active && treeBand.generation === treeView.treeProjectionRevision
-        x: Math.min(treeBand.start.x, treeBand.end.x)
-        y: Math.min(treeBand.start.y, treeBand.end.y)
-        width: Math.abs(treeBand.end.x - treeBand.start.x)
-        height: Math.abs(treeBand.end.y - treeBand.start.y)
-        color: Theme.primaryContainer
-        opacity: 0.35
-        radius: Theme.radiusSmall
-        border.color: Theme.primary
-        border.width: 1
-        z: 5
-    }
 
     function indexOfUri(uri) {
         for (let i = 0; i < rows.length; ++i)
@@ -168,9 +90,6 @@ ListView {
         const position = item ? item.mapToItem(null, 0, item.height) : mapToItem(null, 0, 0);
         requestContext(index, position.x, position.y);
     }
-    property var transientBranches: []
-    property string waitingUri: ""
-    property real waitProgress: 0
     function springOpen(index) {
         const node = rows[index];
         if (!node || !node.directory || node.expanded || !interactionEnabled)
@@ -225,23 +144,6 @@ ListView {
             }
         currentIndex = indexOfUri(currentUri);
         restoring = false;
-    }
-    Connections {
-        target: treeView.directoryModel
-        function onTreeRowsChanged() {
-            treeView.refresh();
-        }
-        function onSelectionLeadUriChanged() {
-            const lead = treeView.directoryModel.treeSelectionLeadUri();
-            if (treeView.indexOfUri(lead) >= 0) {
-                treeView.currentUri = lead;
-                treeView.currentIndex = treeView.indexOfUri(lead);
-            }
-        }
-    }
-    onCurrentIndexChanged: {
-        if (!restoring && rows[currentIndex])
-            currentUri = rows[currentIndex].uri;
     }
     function clearSelection() {
         directoryModel.treeClearSelection();
@@ -398,10 +300,35 @@ ListView {
             return false;
         }
     }
+    onCurrentIndexChanged: {
+        if (!restoring && rows[currentIndex])
+            currentUri = rows[currentIndex].uri;
+    }
     Keys.onPressed: event => {
         if (handleKey(event))
             event.accepted = true;
     }
+    Component.onCompleted: {
+        directoryModel.treeReset();
+        refresh();
+        const lead = directoryModel.treeSelectionLeadUri();
+        if (indexOfUri(lead) >= 0)
+            currentUri = lead;
+        currentIndex = indexOfUri(currentUri);
+        if (currentIndex >= 0)
+            positionViewAtIndex(currentIndex, ListView.Contain);
+    }
+    objectName: "treeViewport"
+    clip: true
+    reuseItems: true
+    cacheBuffer: Math.max(0, height)
+    boundsBehavior: Flickable.StopAtBounds
+    keyNavigationEnabled: false
+    model: rows
+    ScrollBar.vertical: ScrollBar {}
+    // Use the published tree projection only. Indexing the directory model here
+    // would also hit hidden descendants or root rows with unrelated identities.
+    acceptedButtons: Qt.NoButton
     header: Label {
         width: treeView.width
         visible: treeView.notice.length > 0
@@ -414,10 +341,10 @@ ListView {
     }
     delegate: Item {
         id: treeRow
-        readonly property string renameAnchorUri: modelData.uri
-        readonly property Item renameNameSlot: treeName
         required property var modelData
         required property int index
+        readonly property string renameAnchorUri: modelData.uri
+        readonly property Item renameNameSlot: treeName
         readonly property bool cutPending: {
             const revision = cutLifecycle.revision;
             return cutLifecycle.isCut(modelData.uri);
@@ -466,6 +393,7 @@ ListView {
             anchors.rightMargin: Theme.spaceM
             spacing: Theme.spaceS
             Item {
+                Accessible.onPressAction: treeView.toggle(treeRow.index)
                 objectName: "treeTwisty-" + treeRow.index
                 // REQ-A11Y-035: one twisty is a 44 px touch target as well as a mouse target.
                 Layout.preferredWidth: Math.max(Theme.touchTargetSize, Theme.scaled(32))
@@ -476,7 +404,6 @@ ListView {
                 Accessible.name: treeRow.modelData.expanded ? qsTr("Collapse folder") : qsTr(
                                                                   "Expand folder")
                 Accessible.ignored: !treeRow.modelData.directory
-                Accessible.onPressAction: treeView.toggle(treeRow.index)
                 MaterialIcon {
                     anchors.centerIn: parent
                     visible: treeRow.modelData.directory
@@ -494,14 +421,14 @@ ListView {
                     }
                 }
                 TapHandler {
-                    acceptedButtons: Qt.LeftButton
-                    enabled: treeView.interactionEnabled && treeRow.modelData.directory
                     onTapped: {
                         if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                             return;
                         treeView.forceActiveFocus();
                         treeView.toggle(treeRow.index);
                     }
+                    acceptedButtons: Qt.LeftButton
+                    enabled: treeView.interactionEnabled && treeRow.modelData.directory
                 }
             }
             Item {
@@ -515,11 +442,6 @@ ListView {
                         color: Theme.primary
                         font.pixelSize: Theme.fontLarge
                         Canvas {
-                            objectName: "folderHoldProgress"
-                            anchors.centerIn: parent
-                            width: Theme.scaled(30)
-                            height: width
-                            visible: treeView.waitingUri === treeRow.modelData.uri
                             property real fraction: visible ? treeView.waitProgress : 0
                             onFractionChanged: if (visible)
                                                    requestPaint()
@@ -535,6 +457,11 @@ ListView {
                                         / 2, (2 * fraction - 0.5) * Math.PI);
                                 ctx.stroke();
                             }
+                            objectName: "folderHoldProgress"
+                            anchors.centerIn: parent
+                            width: Theme.scaled(30)
+                            height: width
+                            visible: treeView.waitingUri === treeRow.modelData.uri
                         }
                     }
                     ColumnLayout {
@@ -581,8 +508,6 @@ ListView {
                     }
                 }
                 TapHandler {
-                    enabled: treeView.interactionEnabled
-                    acceptedButtons: Qt.LeftButton
                     onTapped: {
                         if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                             return;
@@ -596,40 +521,115 @@ ListView {
                             treeView.activateCurrent();
                         }
                     }
+                    enabled: treeView.interactionEnabled
+                    acceptedButtons: Qt.LeftButton
                 }
             }
         }
         TapHandler {
-            enabled: treeView.interactionEnabled
-            acceptedButtons: Qt.RightButton
             onTapped: {
                 if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                     return;
                 const position = treeRow.mapToItem(null, point.position.x, point.position.y);
                 treeView.requestContext(treeRow.index, position.x, position.y);
             }
+            enabled: treeView.interactionEnabled
+            acceptedButtons: Qt.RightButton
         }
         TapHandler {
-            enabled: treeView.interactionEnabled
-            acceptedButtons: Qt.MiddleButton
             onTapped: {
                 if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                     return;
                 treeView.newTabUriRequested(treeRow.modelData.uri, treeRow.modelData.directory);
             }
+            enabled: treeView.interactionEnabled
+            acceptedButtons: Qt.MiddleButton
         }
         HoverHandler {
             id: rowHover
         }
     }
-    Component.onCompleted: {
-        directoryModel.treeReset();
-        refresh();
-        const lead = directoryModel.treeSelectionLeadUri();
-        if (indexOfUri(lead) >= 0)
-            currentUri = lead;
-        currentIndex = indexOfUri(currentUri);
-        if (currentIndex >= 0)
-            positionViewAtIndex(currentIndex, ListView.Contain);
+    ArrowRepeat {
+        id: arrowRepeat
+    }
+    DragHandler {
+        id: treeBand
+        property int generation: -1
+        property int lastHit: -1
+        property point start
+        property point end
+        function updateRange() {
+            if (!active || generation !== treeView.treeProjectionRevision || !treeView.count)
+                return;
+            const pt = treeView.mapFromItem(null, centroid.scenePosition.x,
+                                            centroid.scenePosition.y);
+            end = Qt.point(Math.max(0, Math.min(treeView.width, pt.x)), Math.max(0, Math.min(
+                                                                                     treeView.height,
+                                                                                     pt.y)));
+            const y = Math.min(treeView.originY + treeView.contentHeight - 1, treeView.contentY
+                               + end.y);
+            const hit = treeView.indexAt(treeView.width / 2, y);
+            if (hit < 0 || hit === lastHit)
+                return;
+            lastHit = hit;
+            const row = treeView.rows[hit];
+            treeView.directoryModel.treeSelectUri(row.uri, 2);
+            treeView.currentUri = row.uri;
+            treeView.currentIndex = hit;
+        }
+        onActiveChanged: {
+            generation = -1;
+            if (!active)
+                return;
+            start = treeView.mapFromItem(null, centroid.scenePressPosition.x,
+                                         centroid.scenePressPosition.y);
+            const hit = treeView.indexAt(start.x + treeView.contentX, start.y + treeView.contentY);
+            if (hit < 0)
+                return;
+            generation = treeView.treeProjectionRevision;
+            lastHit = hit;
+            end = start;
+            treeView.forceActiveFocus();
+            treeView.directoryModel.treeSelectUri(treeView.rows[hit].uri, 0);
+            treeView.currentUri = treeView.rows[hit].uri;
+            treeView.currentIndex = hit;
+            treeView.interacted();
+            updateRange();
+        }
+        onCentroidChanged: if (centroid.pressedButtons & Qt.LeftButton)
+                               updateRange()
+        target: null
+        enabled: treeView.interactionEnabled && !treeView.directoryModel.busy
+        acceptedDevices: PointerDevice.Mouse
+        acceptedButtons: Qt.LeftButton
+        acceptedModifiers: Qt.NoModifier
+    }
+    Rectangle {
+        objectName: "treeSelectionBand"
+        parent: treeView
+        visible: treeBand.active && treeBand.generation === treeView.treeProjectionRevision
+        x: Math.min(treeBand.start.x, treeBand.end.x)
+        y: Math.min(treeBand.start.y, treeBand.end.y)
+        width: Math.abs(treeBand.end.x - treeBand.start.x)
+        height: Math.abs(treeBand.end.y - treeBand.start.y)
+        color: Theme.primaryContainer
+        opacity: 0.35
+        radius: Theme.radiusSmall
+        border.color: Theme.primary
+        border.width: 1
+        z: 5
+    }
+    Connections {
+        function onTreeRowsChanged() {
+            treeView.refresh();
+        }
+        function onSelectionLeadUriChanged() {
+            const lead = treeView.directoryModel.treeSelectionLeadUri();
+            if (treeView.indexOfUri(lead) >= 0) {
+                treeView.currentUri = lead;
+                treeView.currentIndex = treeView.indexOfUri(lead);
+            }
+        }
+        target: treeView.directoryModel
     }
 }

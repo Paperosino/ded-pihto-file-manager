@@ -30,12 +30,6 @@ QtObject {
     readonly property int uiScalePercent: typeof hicsPreferences !== "undefined" && hicsPreferences
                                           ? Tokens.scalePercent(hicsPreferences.uiScale) : 100
     readonly property real uiScale: uiScalePercent / 100
-    function scaled(value) {
-        return Tokens.rounded(value, uiScale);
-    }
-    function scaledReal(value) {
-        return Tokens.realSize(value, uiScale);
-    }
     // --- Motion tokens (HICS Config/tokens.hpp + HICS_DESIGN §8–9) ---------------
     // Durations in milliseconds. Curves are two three-segment cubic sequences of six
     // numbers each ("c1x,c1y,c2x,c2y,endX,endY"), exactly as the shell builds them.
@@ -147,9 +141,6 @@ QtObject {
     readonly property var displayRoles: Tokens.roles(hicsPalette, themeMode,
                                                      Qt.styleHints.colorScheme
                                                      === Qt.ColorScheme.Light, highContrast)
-    function role(name, fallback) {
-        return Tokens.lookup(displayRoles, name, fallback);
-    }
     property alias primary_paletteKeyColor: themeRoot.mPrimary_paletteKeyColor
     readonly property color mPrimary_paletteKeyColor: role("primary_paletteKeyColor", "#a8627b")
     property alias secondary_paletteKeyColor: themeRoot.mSecondary_paletteKeyColor
@@ -311,4 +302,13 @@ QtObject {
     readonly property color textDim: mOnSurfaceVariant
     readonly property color text: mOnSurface
     readonly property color bg: mBackground
+    function scaled(value) {
+        return Tokens.rounded(value, uiScale);
+    }
+    function scaledReal(value) {
+        return Tokens.realSize(value, uiScale);
+    }
+    function role(name, fallback) {
+        return Tokens.lookup(displayRoles, name, fallback);
+    }
 }

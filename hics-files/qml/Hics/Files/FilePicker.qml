@@ -8,11 +8,6 @@ import Hics.Native
 // A picker owns its own FolderModel. Only the host acts on the frozen result.
 Dialog {
     id: dialog
-    enum Mode {
-        SelectFolder,
-        OpenFile,
-        OpenFiles
-    }
     property int mode: FilePicker.OpenFile
     property bool localOnly: false
     // The host owns authentication and connection lifetime. Borrow a dedicated session.
@@ -25,34 +20,7 @@ Dialog {
     property string pendingStart: ""
     property bool startFailed: false
     property int startSteps: 0
-    function advanceStart() {
-        if (!opened || !network || !pendingStart || remoteModel.busy)
-            return;
-        const status = remoteModel.failure || startSteps >= 129 ? -1 : remoteModel.pickerStep(
-                                                                      pendingStart);
-
-
-        if (status === 1 && remoteModel.busy) {
-            ++startSteps;
-            return;
-        }
-        startFailed = status !== 0;
-        pendingStart = "";
-    }
     readonly property int selectionCount: network ? remoteRows.length : picker.selectedCount
-    onRemoteModelChanged: if (visible)
-                              reject()
-    Connections {
-        target: dialog.remoteModel
-        function onBusyChanged() {
-            dialog.remoteRows = [];
-            if (dialog.pendingStart)
-                Qt.callLater(dialog.advanceStart);
-        }
-        function onRemoteChanged() {
-            dialog.remoteRows = [];
-        }
-    }
     readonly property bool inArchive: picker.location.startsWith("archive://")
     readonly property string currentUri: network ? (settled && !startFailed && listing
                                                     ? remoteModel.pickerUri(-1) : "") : inArchive
@@ -74,6 +42,25 @@ Dialog {
                                               !remoteModel.waiting : !picker.busy &&
                                               !picker.refreshing && !picker.sorting
     signal picked(var uris, string sources)
+    enum Mode {
+        SelectFolder,
+        OpenFile,
+        OpenFiles
+    }
+    function advanceStart() {
+        if (!opened || !network || !pendingStart || remoteModel.busy)
+            return;
+        const status = remoteModel.failure || startSteps >= 129 ? -1 : remoteModel.pickerStep(
+                                                                      pendingStart);
+
+
+        if (status === 1 && remoteModel.busy) {
+            ++startSteps;
+            return;
+        }
+        startFailed = status !== 0;
+        pendingStart = "";
+    }
     function navigate(path, enterContainer = false) {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked)
             return;
@@ -146,31 +133,8 @@ Dialog {
         picked(uris, sources);
         close();
     }
-    // REQ-UX-023: product-owned bounded async clipboard publication/paste for
-    // the destination text.
-    FilenamePastePolicy {
-        id: destinationPaste
-        target: destinationInput
-        plainText: true
-    }
-
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(560, parent ? parent.width - 32 : 560)
-    height: Math.min(520, parent ? parent.height - 32 : 520)
-    padding: Theme.space2XL
-    modal: true
-    focus: true
-    // Embedded consumers can share the window shortcut guard without knowing its panels.
-    Binding {
-        readonly property Window host: dialog.ApplicationWindow.window
-        target: host && "pickerOpen" in host ? host : null
-        property: "pickerOpen"
-        value: true
-        when: dialog.visible && !!target
-        restoreMode: Binding.RestoreBindingOrValue
-    }
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    onRemoteModelChanged: if (visible)
+                              reject()
     onOpened: {
         pathEdited = false;
         picker.clearSelection();
@@ -205,6 +169,15 @@ Dialog {
             returnFocusItem.forceActiveFocus();
     }
 
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(560, parent ? parent.width - 32 : 560)
+    height: Math.min(520, parent ? parent.height - 32 : 520)
+    padding: Theme.space2XL
+    modal: true
+    focus: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
     font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -229,6 +202,8 @@ Dialog {
             visible: !dialog.network
             TextField {
                 id: destinationInput
+                onTextEdited: dialog.pathEdited = true
+                onAccepted: dialog.navigate(text)
                 objectName: dialog.controlPrefix + "DestinationInput"
                 ContextMenu.menu: TextPasteMenu {
                     editor: destinationInput
@@ -251,17 +226,15 @@ Dialog {
                                                                  Theme.outline
                     border.width: destinationInput.activeFocus ? Theme.focusStrokeWidth : 1
                 }
-                onTextEdited: dialog.pathEdited = true
-                onAccepted: dialog.navigate(text)
             }
             ToolbarButton {
+                onClicked: dialog.navigate(destinationInput.text)
                 objectName: dialog.controlPrefix + "OpenDestination"
                 text: qsTr("Go")
                 symbol: "arrow_forward"
                 compact: true
                 enabled: dialog.settled && destinationInput.text.length > 0 &&
                          !destinationPaste.confirmationBlocked
-                onClicked: dialog.navigate(destinationInput.text)
             }
         }
 
@@ -274,12 +247,6 @@ Dialog {
             Layout.fillWidth: true
             spacing: Theme.spaceS
             ToolbarButton {
-                objectName: dialog.controlPrefix + "UpButton"
-                text: qsTr("Up")
-                symbol: "arrow_upward"
-                compact: true
-                enabled: dialog.settled && (dialog.network ? !!dialog.currentUri && !!dialog.listing
-                                                             ?.back : picker.location !== "/")
                 onClicked: {
                     if (dialog.network)
                         dialog.remoteModel.visit(-1);
@@ -289,6 +256,12 @@ Dialog {
                         picker.goUp();
                     }
                 }
+                objectName: dialog.controlPrefix + "UpButton"
+                text: qsTr("Up")
+                symbol: "arrow_upward"
+                compact: true
+                enabled: dialog.settled && (dialog.network ? !!dialog.currentUri && !!dialog.listing
+                                                             ?.back : picker.location !== "/")
             }
             Label {
                 objectName: dialog.controlPrefix + "DestinationPath"
@@ -302,13 +275,13 @@ Dialog {
                 elide: Text.ElideMiddle
             }
             ToolbarButton {
+                onClicked: dialog.navigate(dialog.previousFolder)
                 objectName: dialog.controlPrefix + "PreviousFolder"
                 visible: dialog.previousFolder.length > 0
                 enabled: dialog.settled
                 symbol: "history"
                 toolTipText: qsTr("Last folder")
                 Accessible.name: toolTipText
-                onClicked: dialog.navigate(dialog.previousFolder)
             }
         }
         ArchiveEncodingBar {
@@ -337,13 +310,6 @@ Dialog {
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             ListView {
                 id: moveFolderList
-                objectName: dialog.controlPrefix + "FolderList"
-                model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : picker
-                spacing: Theme.rowGap
-                activeFocusOnTab: true
-                enabled: visible
-                keyNavigationEnabled: true
-                currentIndex: count > 0 ? 0 : -1
                 Keys.onRightPressed: event => {
                     event.accepted = !!currentItem && currentItem.canEnter;
                     if (event.accepted)
@@ -356,6 +322,13 @@ Dialog {
                     event.accepted = true;
                     dialog.reject();
                 }
+                objectName: dialog.controlPrefix + "FolderList"
+                model: dialog.network ? (dialog.currentUri ? dialog.listing.items : []) : picker
+                spacing: Theme.rowGap
+                activeFocusOnTab: true
+                enabled: visible
+                keyNavigationEnabled: true
+                currentIndex: count > 0 ? 0 : -1
                 // One focus outline follows the cursor, independently of selection.
                 highlightMoveDuration: 0
                 highlightResizeDuration: 0
@@ -376,16 +349,17 @@ Dialog {
                     readonly property bool canEnter: !!dialog && !dialog.network &&
                                                      !dialog.localOnly && !isDirectory && enabled
                                                      && picker.archiveCandidate(model.entryUri)
+                    readonly property bool isDirectory: dialog.network ? model.modelData.folder :
+                                                                         model.isDirectory
+                    readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
+                                                                            index) : model.isSelected
                     function enterArchive() {
                         if (!canEnter)
                             return;
                         moveFolderList.forceActiveFocus();
                         dialog.navigate(model.entryUri, true);
                     }
-                    readonly property bool isDirectory: dialog.network ? model.modelData.folder :
-                                                                         model.isDirectory
-                    readonly property bool isSelected: dialog.network ? dialog.remoteRows.includes(
-                                                                            index) : model.isSelected
+                    Accessible.onPressAction: dialog.activate(index, true)
                     objectName: dialog.controlPrefix + "Row" + index
                     visible: folderRow.isDirectory || !dialog.foldersOnly || canEnter
                     enabled: !!dialog && dialog.settled && (dialog.network ? !!dialog.currentUri : (
@@ -393,7 +367,6 @@ Dialog {
                                                                                  || picker.isFileRow(
                                                                                      index)))
                     Accessible.selected: isSelected
-                    Accessible.onPressAction: dialog.activate(index, true)
                     height: visible ? Math.max(Theme.touchTargetSize, Theme.scaled(40)) : 0
                     width: ListView.view.width
                     radius: Theme.radiusSmall
@@ -427,6 +400,7 @@ Dialog {
                         }
                         ToolbarButton {
                             id: archiveButton
+                            onClicked: folderRow.enterArchive()
                             objectName: dialog.controlPrefix + "Archive" + folderRow.index
                             visible: folderRow.canEnter
                             symbol: "chevron_right"
@@ -434,7 +408,6 @@ Dialog {
                             Accessible.name: toolTipText
                             contentColor: folderRow.isSelected ? Theme.onPrimaryContainer :
                                                                  Theme.mOnSurface
-                            onClicked: folderRow.enterArchive()
                         }
                     }
                     Item {
@@ -468,12 +441,13 @@ Dialog {
             }
             ToolbarButton {
                 id: cancelButton
+                onClicked: dialog.reject()
                 objectName: dialog.controlPrefix + "Cancel"
                 text: qsTr("Cancel")
-                onClicked: dialog.reject()
             }
             ToolbarButton {
                 id: confirmButton
+                onClicked: dialog.submit()
                 objectName: dialog.controlPrefix + "Confirm"
                 text: dialog.confirmText
                 enabled: dialog.confirmationAllowed && dialog.settled && (dialog.network ?
@@ -486,15 +460,8 @@ Dialog {
                                                                                         === FilePicker.OpenFiles
                                                                                         && dialog.selectionCount
                                                                                         > 0))
-                onClicked: dialog.submit()
             }
         }
-    }
-    FolderModel {
-        id: picker
-        objectName: dialog.controlPrefix + "DestinationModel"
-        onLocationChanged: if (!dialog.pathEdited)
-                               destinationInput.text = location
     }
     enter: Transition {
         NumberAnimation {
@@ -515,5 +482,38 @@ Dialog {
             easing.type: Easing.BezierSpline
             easing.bezierCurve: Motion.popupEffectsCurve
         }
+    }
+    Connections {
+        function onBusyChanged() {
+            dialog.remoteRows = [];
+            if (dialog.pendingStart)
+                Qt.callLater(dialog.advanceStart);
+        }
+        function onRemoteChanged() {
+            dialog.remoteRows = [];
+        }
+        target: dialog.remoteModel
+    }
+    // REQ-UX-023: product-owned bounded async clipboard publication/paste for
+    // the destination text.
+    FilenamePastePolicy {
+        id: destinationPaste
+        target: destinationInput
+        plainText: true
+    }
+    // Embedded consumers can share the window shortcut guard without knowing its panels.
+    Binding {
+        readonly property Window host: dialog.ApplicationWindow.window
+        target: host && "pickerOpen" in host ? host : null
+        property: "pickerOpen"
+        value: true
+        when: dialog.visible && !!target
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+    FolderModel {
+        id: picker
+        onLocationChanged: if (!dialog.pathEdited)
+                               destinationInput.text = location
+        objectName: dialog.controlPrefix + "DestinationModel"
     }
 }

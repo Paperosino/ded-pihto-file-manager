@@ -5113,7 +5113,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 736,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/qml_inventory.py",
         "scripts/display_contracts.py",
@@ -5122,12 +5122,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-075.json",
-        "script:display-contracts",
-        "script:presentation",
-        "docs/implementation/CANDIDATES_20_INTEGRATION.md",
-        "scripts/test-qml-order-slice.py"
-      ],
-      "remaining": "Проверить все девять категорий порядка в остальных компонентах, включая вложенные объекты."
+        "docs/implementation/acceptance/REQ-ENG-075.json"
+      ]
     },
     {
       "id": "REQ-ENG-076",

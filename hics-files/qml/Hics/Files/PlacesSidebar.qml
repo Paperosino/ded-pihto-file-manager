@@ -11,7 +11,6 @@ import Hics.Native
 // preserving scrolling, selection and an open editor across external file updates.
 Rectangle {
     id: sidebar
-    objectName: "placesSidebar"
     required property var places
     property string currentUri: ""
     property string currentLocation: ""
@@ -30,13 +29,16 @@ Rectangle {
     property string dropLabel: ""
     property string dropId: ""
     property Item dragPosition: null
-    // REQ-UX-023: the place search field uses the product-owned bounded async
-    // clipboard policy.
-    FilenamePastePolicy {
-        id: placeSearchPaste
-        target: search
-        plainText: true
-    }
+    property string expandedTag: ""
+    property var tagData: ({})
+    readonly property ListView navigationItem: destinations
+    readonly property bool editorOpen: editor.visible
+    readonly property bool menuOpen: placeMenu.visible
+    signal storageRequested
+    signal recentRequested
+    signal tagHit(var hit)
+    signal navigateRequested(string uri)
+    signal newTabRequested(string uri)
     function cancelPaste() {
         if (placeSearchPaste)
             placeSearchPaste.invalidateScope();
@@ -51,28 +53,6 @@ Rectangle {
         dropLabel = "";
         dropId = "";
     }
-    onVisibleChanged: if (!visible) {
-                          cancelReorder();
-                          cancelPaste();
-                      }
-    onEnabledChanged: if (!enabled) {
-                          cancelReorder();
-                          cancelPaste();
-                      }
-    Component.onDestruction: cancelReorder()
-    Connections {
-        target: sidebar.Window.window
-        function onActiveChanged() {
-            if (!sidebar.Window.window.active)
-                sidebar.cancelReorder();
-        }
-    }
-    signal storageRequested
-    signal recentRequested
-    signal tagHit(var hit)
-    property string expandedTag: ""
-    property var tagData: ({})
-    onCurrentUriChanged: expandedTag = ""
     function readTags() {
         tagData = places.tagSnapshot.length ? JSON.parse(places.tagSnapshot) : ({});
         reconcile();
@@ -130,20 +110,11 @@ Rectangle {
             }
         }
     }
-    signal navigateRequested(string uri)
-    signal newTabRequested(string uri)
-    readonly property ListView navigationItem: destinations
     function focusSidebar() {
         if (destinations.currentIndex < 0 && rows.count)
             destinations.currentIndex = 0;
         destinations.forceActiveFocus(Qt.ShortcutFocusReason);
     }
-    readonly property bool editorOpen: editor.visible
-    readonly property bool menuOpen: placeMenu.visible
-    color: Theme.surfaceContainerLow
-    implicitWidth: Theme.space2XL * 8
-    Accessible.role: Accessible.Pane
-    Accessible.name: qsTr("Places")
     function labelFor(row) {
         if (row.bookmarkId.length)
             return row.label;
@@ -335,6 +306,16 @@ Rectangle {
                                                                                               destinations.currentIndex) :
                                                                                           null;
     }
+    onVisibleChanged: if (!visible) {
+                          cancelReorder();
+                          cancelPaste();
+                      }
+    onEnabledChanged: if (!enabled) {
+                          cancelReorder();
+                          cancelPaste();
+                      }
+    Component.onDestruction: cancelReorder()
+    onCurrentUriChanged: expandedTag = ""
     onFilterTextChanged: {
         cancelReorder();
         reconcile();
@@ -343,8 +324,26 @@ Rectangle {
         updateRows();
         readTags();
     }
+    objectName: "placesSidebar"
+    color: Theme.surfaceContainerLow
+    implicitWidth: Theme.space2XL * 8
+    Accessible.role: Accessible.Pane
+    Accessible.name: qsTr("Places")
+    // REQ-UX-023: the place search field uses the product-owned bounded async
+    // clipboard policy.
+    FilenamePastePolicy {
+        id: placeSearchPaste
+        target: search
+        plainText: true
+    }
     Connections {
-        target: sidebar.places
+        function onActiveChanged() {
+            if (!sidebar.Window.window.active)
+                sidebar.cancelReorder();
+        }
+        target: sidebar.Window.window
+    }
+    Connections {
         function onTagSnapshotChanged() {
             sidebar.readTags();
         }
@@ -360,6 +359,7 @@ Rectangle {
             if (sidebar.places.busy)
                 sidebar.cancelReorder();
         }
+        target: sidebar.places
     }
     ListModel {
         id: rows
@@ -373,45 +373,42 @@ Rectangle {
         id: placeMenu
         objectName: "placeMenu"
         HicsMenuItem {
+            onTriggered: sidebar.choose(sidebar.contextRow)
             text: qsTr("Open", "verb")
             symbol: "folder_open"
             enabled: sidebar.contextRow !== null && sidebar.contextRow.available
-            onTriggered: sidebar.choose(sidebar.contextRow)
         }
         HicsMenuItem {
+            onTriggered: sidebar.rename(sidebar.contextRow)
             text: qsTr("Rename bookmark")
             symbol: "edit"
             enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 &&
                      !sidebar.places.busy
-            onTriggered: sidebar.rename(sidebar.contextRow)
         }
         HicsMenuItem {
+            onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, -1)
             text: qsTr("Move up")
             symbol: "arrow_upward"
             enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkIndex > 0 &&
                      !sidebar.places.busy
-            onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, -1)
         }
         HicsMenuItem {
+            onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, 1)
             text: qsTr("Move down")
             symbol: "arrow_downward"
             enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 &&
                      !sidebar.places.busy
-            onTriggered: sidebar.places.moveBookmark(sidebar.contextRow.bookmarkId, 1)
         }
         HicsMenuItem {
+            onTriggered: sidebar.places.removeBookmark(sidebar.contextRow.bookmarkId)
             objectName: "removeBookmarkAction"
             text: qsTr("Remove bookmark")
             symbol: "bookmark_remove"
             enabled: sidebar.contextRow !== null && sidebar.contextRow.bookmarkId.length > 0 &&
                      !sidebar.places.busy
-            onTriggered: sidebar.places.removeBookmark(sidebar.contextRow.bookmarkId)
         }
     }
     Timer {
-        interval: 40
-        repeat: true
-        running: sidebar.draggedId.length > 0 && sidebar.dragPosition !== null
         onTriggered: {
             const point = sidebar.dragPosition.mapToItem(destinations, 0, 0);
             const edge = Theme.space2XL;
@@ -424,6 +421,9 @@ Rectangle {
                                                                                      destinations.contentHeight
                                                                                      - destinations.height)));
         }
+        interval: 40
+        repeat: true
+        running: sidebar.draggedId.length > 0 && sidebar.dragPosition !== null
     }
     ColumnLayout {
         anchors.fill: parent
@@ -441,36 +441,51 @@ Rectangle {
             }
             ToolbarButton {
                 id: addBookmarkButton
+                onClicked: sidebar.addCurrent()
                 objectName: "addBookmarkButton"
                 text: qsTr("Add bookmark")
                 symbol: "bookmark_add"
                 compact: true
                 enabled: sidebar.places.ready && !sidebar.places.busy
                          && sidebar.currentLocation.length > 0
-                onClicked: sidebar.addCurrent()
             }
             ToolbarButton {
+                onClicked: sidebar.places.importBookmarks()
                 objectName: "importBookmarksButton"
                 text: qsTr("Import bookmarks from GTK and KDE")
                 symbol: "download"
                 compact: true
                 enabled: sidebar.places.ready && !sidebar.places.busy
-                onClicked: sidebar.places.importBookmarks()
             }
             ToolbarButton {
+                onClicked: {
+                    sidebar.places.refresh();
+                    sidebar.places.refreshTags();
+                }
                 objectName: "refreshPlacesButton"
                 text: qsTr("Refresh places")
                 symbol: "refresh"
                 compact: true
                 enabled: !sidebar.places.busy
-                onClicked: {
-                    sidebar.places.refresh();
-                    sidebar.places.refreshTags();
-                }
             }
         }
         TextField {
             id: search
+            onAccepted: if (!inputMethodComposing && text.trim() && rows.count)
+                            sidebar.choose(rows.get(0))
+            Keys.onDownPressed: event => {
+                event.accepted = !inputMethodComposing && rows.count > 0;
+                if (event.accepted) {
+                    destinations.currentIndex = 0;
+                    destinations.forceActiveFocus(Qt.TabFocusReason);
+                }
+            }
+            Keys.onEscapePressed: event => {
+                event.accepted = !inputMethodComposing && text.length > 0;
+                if (event.accepted)
+                    clear();
+            }
+            onTextChanged: sidebar.filterText = text
             objectName: "placesSearch"
             ContextMenu.menu: TextPasteMenu {
                 editor: search
@@ -496,21 +511,6 @@ Rectangle {
                 border.width: search.activeFocus ? Theme.focusStrokeWidth : 1
                 border.color: search.activeFocus ? Theme.focusRingColor : Theme.outline
             }
-            onAccepted: if (!inputMethodComposing && text.trim() && rows.count)
-                            sidebar.choose(rows.get(0))
-            Keys.onDownPressed: event => {
-                event.accepted = !inputMethodComposing && rows.count > 0;
-                if (event.accepted) {
-                    destinations.currentIndex = 0;
-                    destinations.forceActiveFocus(Qt.TabFocusReason);
-                }
-            }
-            Keys.onEscapePressed: event => {
-                event.accepted = !inputMethodComposing && text.length > 0;
-                if (event.accepted)
-                    clear();
-            }
-            onTextChanged: sidebar.filterText = text
         }
         TextPasteStatus {
             objectName: "placesPasteStatus"
@@ -564,12 +564,12 @@ Rectangle {
             Accessible.role: Accessible.AlertMessage
         }
         ToolbarButton {
+            onClicked: sidebar.storageRequested()
             objectName: "storageButton"
             Layout.fillWidth: true
             text: qsTr("Network and drives")
             symbol: "storage"
             wrapText: true
-            onClicked: sidebar.storageRequested()
         }
         Label {
             Layout.fillWidth: true
@@ -592,26 +592,14 @@ Rectangle {
         }
         ListView {
             id: destinations
-            objectName: "placesList"
+            // Keep the grabbed source alive while the viewport scrolls.
+            property real dragExtent: 0
             function keepHitVisible() {
                 if (sidebar.currentRow()?.kind === "tagHit" && !moving)
                     positionViewAtIndex(currentIndex, ListView.Contain);
             }
             onHeightChanged: if (visible && currentIndex >= 0)
                                  Qt.callLater(keepHitVisible)
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            clip: true
-            // Keep the grabbed source alive while the viewport scrolls.
-            property real dragExtent: 0
-            cacheBuffer: Math.max(0, sidebar.reorderActive ? dragExtent : height)
-            model: rows
-            spacing: Theme.spaceXS
-            keyNavigationEnabled: true
-            activeFocusOnTab: true
-            Accessible.role: Accessible.List
-            Accessible.name: qsTr("Places")
-            ScrollBar.vertical: ScrollBar {}
             Keys.onReturnPressed: event => {
                 if (!event.isAutoRepeat)
                     sidebar.choose(sidebar.currentRow());
@@ -674,13 +662,22 @@ Rectangle {
                     event.accepted = true;
                 }
             }
+            objectName: "placesList"
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            cacheBuffer: Math.max(0, sidebar.reorderActive ? dragExtent : height)
+            model: rows
+            spacing: Theme.spaceXS
+            keyNavigationEnabled: true
+            activeFocusOnTab: true
+            Accessible.role: Accessible.List
+            Accessible.name: qsTr("Places")
+            ScrollBar.vertical: ScrollBar {}
             delegate: Item {
                 id: destination
                 required property int index
                 required property var model
-                width: ListView.view.width
-                height: button.implicitHeight
-                z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
                 readonly property var record: ({
                                                    id: model.id,
                                                    uri: model.uri,
@@ -694,6 +691,9 @@ Rectangle {
                                                    bookmarkIndex: model.bookmarkIndex,
                                                    tagKey: model.tagKey || ""
                                                })
+                width: ListView.view.width
+                height: button.implicitHeight
+                z: sidebar.draggedId === model.bookmarkId && sidebar.draggedId.length ? 2 : 0
                 FileDrop {
                     objectName: "placeDrop-" + (destination.model.bookmarkId
                                                 || destination.model.id)
@@ -761,8 +761,6 @@ Rectangle {
                         if (centroid.pressedButtons & Qt.LeftButton)
                             dragScenePosition = centroid.scenePosition;
                     }
-                    target: null
-                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
                     onActiveChanged: {
                         if (active) {
                             releaseObserved = false;
@@ -805,11 +803,10 @@ Rectangle {
                             releaseObserved = true;
                         }
                     }
+                    target: null
+                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
                 }
                 DropArea {
-                    anchors.fill: parent
-                    keys: ["hics-bookmark"]
-                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
                     onEntered: drag => {
                         if (!sidebar.draggedId.length || sidebar.draggedId
                                 === destination.model.bookmarkId)
@@ -834,6 +831,9 @@ Rectangle {
                             drop.acceptProposedAction();
                         }
                     }
+                    anchors.fill: parent
+                    keys: ["hics-bookmark"]
+                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
                 }
                 ToolbarButton {
                     id: button
@@ -841,6 +841,7 @@ Rectangle {
                                                           && destination.model.bookmarkId.length
                                                           > 0 && sidebar.visible && sidebar.enabled
                                                           && !sidebar.places.busy
+                    readonly property bool heading: destination.model.kind === "section"
                     onBookmarkPressChanged: {
                         if (bookmarkPress)
                             sidebar.pressedBookmark = button;
@@ -851,7 +852,11 @@ Rectangle {
                         if (sidebar.pressedBookmark === button)
                             sidebar.pressedBookmark = null;
                     }
-                    readonly property bool heading: destination.model.kind === "section"
+                    onClicked: {
+                        destinations.currentIndex = destination.index;
+                        destinations.forceActiveFocus();
+                        sidebar.choose(destination.record);
+                    }
                     objectName: destination.model.kind === "recent" ? "recentButton" : "place-"
                                                                       + destination.model.id
                     anchors.fill: parent
@@ -918,25 +923,20 @@ Rectangle {
                     Accessible.name: destination.model.available ? text : qsTr(
                                                                        "%1, unavailable").arg(
                                                                        Format.displayName(text))
-                    onClicked: {
-                        destinations.currentIndex = destination.index;
-                        destinations.forceActiveFocus();
-                        sidebar.choose(destination.record);
-                    }
                     TapHandler {
+                        onTapped: sidebar.newTabRequested(destination.model.uri)
                         acceptedButtons: Qt.MiddleButton
                         enabled: destination.model.uri.length > 0 && destination.model.available &&
                                  !sidebar.places.busy && !sidebar.reorderActive
-                        onTapped: sidebar.newTabRequested(destination.model.uri)
                     }
                     TapHandler {
-                        enabled: destination.model.uri.length > 0
-                        acceptedButtons: Qt.RightButton
                         onTapped: {
                             destinations.currentIndex = destination.index;
                             sidebar.contextRow = destination.record;
                             placeMenu.popup(button);
                         }
+                        enabled: destination.model.uri.length > 0
+                        acceptedButtons: Qt.RightButton
                     }
                     Rectangle {
                         anchors.fill: parent

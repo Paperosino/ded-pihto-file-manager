@@ -5,6 +5,11 @@ import Hics.Files 1.0
 Text {
     id: glyph
     required property string symbol
+    onSymbolChanged: cache.invalidate()
+    onFontChanged: cache.invalidate()
+    onColorChanged: cache.invalidate()
+    onWidthChanged: cache.invalidate()
+    onHeightChanged: cache.invalidate()
     text: symbol
     font.family: Theme.symbolFamily
     font.pixelSize: Theme.iconStandard
@@ -21,6 +26,13 @@ Text {
     // change, even if the replacement has the same physical dimensions.
     layer.enabled: cache.admitted && visible && GraphicsInfo.api !== GraphicsInfo.Software && width
                    > 0 && height > 0
+    layer.textureSize: Qt.size(Math.ceil(width * cache.ratio), Math.ceil(height * cache.ratio))
+    antialiasing: true
+    textFormat: Text.PlainText
+    color: Theme.mOnSurface
+    horizontalAlignment: Text.AlignHCenter
+    verticalAlignment: Text.AlignVCenter
+    Accessible.ignored: true
     QtObject {
         id: cache
         readonly property real ratio: glyph.Screen.devicePixelRatio
@@ -41,16 +53,4 @@ Text {
         onModeChanged: invalidate()
         onContrastChanged: invalidate()
     }
-    onSymbolChanged: cache.invalidate()
-    onFontChanged: cache.invalidate()
-    onColorChanged: cache.invalidate()
-    onWidthChanged: cache.invalidate()
-    onHeightChanged: cache.invalidate()
-    layer.textureSize: Qt.size(Math.ceil(width * cache.ratio), Math.ceil(height * cache.ratio))
-    antialiasing: true
-    textFormat: Text.PlainText
-    color: Theme.mOnSurface
-    horizontalAlignment: Text.AlignHCenter
-    verticalAlignment: Text.AlignVCenter
-    Accessible.ignored: true
 }

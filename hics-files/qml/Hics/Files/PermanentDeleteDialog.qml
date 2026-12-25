@@ -11,7 +11,6 @@ import Hics.Files 1.0
 // Cancel receives the initial focus, so a mistaken Enter cannot destroy anything.
 Dialog {
     id: dialog
-    objectName: "permanentDeleteDialog"
     // REQ-A11Y-016/026: destructive confirmation is announced as an alert.
     property bool otherLinks: false
     readonly property string linkWarning: qsTr(
@@ -24,7 +23,6 @@ Dialog {
     // Captured before open; confirmation must never read the live selection.
     property string sourcesJson: ""
     property Item returnFocusItem
-    signal confirmed(string sourcesJson)
 
     readonly property int count: names.length
     readonly property string summary: {
@@ -34,6 +32,13 @@ Dialog {
         //: %1 summarizes the visible names. %Ln counts additional entries.
         return count > 5 ? qsTr("%1 and %Ln more", "", Number(count - 5) || 0).arg(listed) : listed;
     }
+    signal confirmed(string sourcesJson)
+    onOpened: {
+        cancelButton.forceActiveFocus();
+    }
+    onClosed: if (returnFocusItem)
+                  returnFocusItem.forceActiveFocus()
+    objectName: "permanentDeleteDialog"
 
     parent: Overlay.overlay
     anchors.centerIn: parent
@@ -41,11 +46,6 @@ Dialog {
     padding: Theme.space2XL
     modal: true
     closePolicy: Popup.CloseOnEscape
-    onOpened: {
-        cancelButton.forceActiveFocus();
-    }
-    onClosed: if (returnFocusItem)
-                  returnFocusItem.forceActiveFocus()
 
     font.family: Theme.fontFamily
     background: Rectangle {
@@ -141,20 +141,20 @@ Dialog {
             }
             ToolbarButton {
                 id: cancelButton
+                onClicked: dialog.close()
                 objectName: "permanentDeleteCancel"
                 text: qsTr("Cancel")
-                onClicked: dialog.close()
             }
             ToolbarButton {
-                objectName: "permanentDeleteConfirm"
-                destructive: true
-                text: qsTr("Delete forever")
-                enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
                 onClicked: {
                     const sources = dialog.sourcesJson;
                     dialog.confirmed(sources);
                     dialog.close();
                 }
+                objectName: "permanentDeleteConfirm"
+                destructive: true
+                text: qsTr("Delete forever")
+                enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
             }
         }
     }

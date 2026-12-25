@@ -15,7 +15,6 @@ MenuItem {
     readonly property string shortcutLabel: command && command.keys.length ? command.keys[0] : ""
     readonly property string disabledReason: enabled ? "" : (command && command.reason || qsTr(
                                                                  "Action unavailable in the current state"))
-    Accessible.description: disabledReason || shortcutLabel
     property string searchKeywords: ""
 
     property string symbol: ""
@@ -24,6 +23,7 @@ MenuItem {
     property bool lastChoice: false
     readonly property color foreground: !enabled ? Qt.alpha(Theme.onSurface, 0.72) : checked
                                                    ? Theme.onTertiaryContainer : Theme.onSurface
+    Accessible.description: disabledReason || shortcutLabel
 
     autoExclusive: choice
     indicator: null
@@ -55,12 +55,6 @@ MenuItem {
     Accessible.name: text
     Accessible.checkable: checkable
     Accessible.checked: checked
-
-    TextMetrics {
-        id: labelMetrics
-        text: menuControl.text
-        font: menuControl.font
-    }
 
     contentItem: RowLayout {
         spacing: menuControl.spacing
@@ -105,5 +99,11 @@ MenuItem {
         control: menuControl
         firstChoice: menuControl.firstChoice
         lastChoice: menuControl.lastChoice
+    }
+
+    TextMetrics {
+        id: labelMetrics
+        text: menuControl.text
+        font: menuControl.font
     }
 }

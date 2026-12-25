@@ -87,37 +87,6 @@ Dialog {
         metadata.editAnnotation(action, pair ? JSON.stringify([first.text, second.text]) :
                                                first.text);
     }
-    Connections {
-        target: editor.metadata
-        function onAnnotationStatusChanged() {
-            if (editor.metadata.annotationStatus === 2 && editor.visible)
-                editor.close();
-        }
-        function onRequestedUriChanged() {
-            editor.close();
-        }
-    }
-    FilenamePastePolicy {
-        id: firstPaste
-        target: first
-        plainText: true
-        blocked: editor.pending
-    }
-    FilenamePastePolicy {
-        id: secondPaste
-        target: second
-        plainText: true
-        blocked: editor.pending
-    }
-
-    parent: Overlay.overlay
-    anchors.centerIn: parent
-    width: Math.min(Theme.scaled(620), parent.width - Theme.space2XL)
-    height: Math.min(Theme.scaled(510), parent.height - Theme.space2XL)
-    padding: Theme.spaceL
-    modal: true
-    closePolicy: Popup.CloseOnEscape
-    font.family: Theme.fontFamily
     onAboutToShow: choose(0, 0)
     onOpened: first.forceActiveFocus()
     onClosed: {
@@ -128,6 +97,15 @@ Dialog {
         if (trigger.visible)
             trigger.forceActiveFocus();
     }
+
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    width: Math.min(Theme.scaled(620), parent.width - Theme.space2XL)
+    height: Math.min(Theme.scaled(510), parent.height - Theme.space2XL)
+    padding: Theme.spaceL
+    modal: true
+    closePolicy: Popup.CloseOnEscape
+    font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
         radius: Theme.radiusDialog
@@ -143,37 +121,13 @@ Dialog {
         bottomPadding: Theme.spaceS
         wrapMode: Text.Wrap
     }
-
-    component Input: TextField {
-        id: field
-        Layout.fillWidth: true
-        Layout.preferredHeight: Theme.scaled(Theme.touchTargetSize)
-        font.pixelSize: Theme.fontLarger
-        onActiveFocusChanged: if (activeFocus)
-                                  Qt.callLater(editor.reveal, field)
-        padding: Theme.small
-        font.family: Theme.fontFamily
-        color: Theme.mOnSurface
-        selectedTextColor: Theme.onSurface
-        selectionColor: Theme.primaryContainer
-        selectByMouse: true
-        placeholderTextColor: Theme.mOnSurfaceVariant
-        Accessible.name: placeholderText
-        enabled: !editor.pending
-        background: Rectangle {
-            color: Theme.surfaceContainer
-            radius: Theme.radiusSmall
-            border.width: field.activeFocus ? Theme.focusStrokeWidth : 1
-            border.color: field.activeFocus ? Theme.focusRingColor : Theme.outline
-        }
-    }
     contentItem: ScrollView {
         id: scroll
+        onContentHeightChanged: if (editor.issue.length)
+                                    Qt.callLater(editor.reveal, feedback)
         objectName: "annotationScroll"
         clip: true
         contentWidth: availableWidth
-        onContentHeightChanged: if (editor.issue.length)
-                                    Qt.callLater(editor.reveal, feedback)
         ColumnLayout {
             width: scroll.availableWidth
             spacing: Theme.spaceS
@@ -193,13 +147,13 @@ Dialog {
                     delegate: ToolbarButton {
                         required property int index
                         required property string modelData
+                        onClicked: if (!checked)
+                                       editor.choose(index, 0)
                         objectName: "annotationGroup" + index
                         text: modelData
                         checked: editor.group === index
                         enabled: !editor.pending
                         width: Math.min(implicitWidth, scroll.availableWidth)
-                        onClicked: if (!checked)
-                                       editor.choose(index, 0)
                     }
                 }
             }
@@ -211,13 +165,13 @@ Dialog {
                     delegate: ToolbarButton {
                         required property int index
                         required property var modelData
+                        onClicked: if (!checked)
+                                       editor.choose(editor.group, index)
                         objectName: "annotationAction" + index
                         text: modelData[1]
                         checked: editor.choice === index
                         enabled: !editor.pending
                         width: Math.min(implicitWidth, scroll.availableWidth)
-                        onClicked: if (!checked)
-                                       editor.choose(editor.group, index)
                     }
                 }
             }
@@ -234,6 +188,8 @@ Dialog {
             }
             Input {
                 id: first
+                Keys.onReturnPressed: if (second.visible)
+                                          second.forceActiveFocus()
                 objectName: "annotationFirst"
                 ContextMenu.menu: TextPasteMenu {
                     editor: first
@@ -241,8 +197,6 @@ Dialog {
                 }
                 placeholderText: [qsTr("Tag"), qsTr("Field key"), qsTr("Rating"), qsTr(
                         "Comment")][editor.group]
-                Keys.onReturnPressed: if (second.visible)
-                                          second.forceActiveFocus()
             }
             TextPasteStatus {
                 policy: firstPaste
@@ -270,14 +224,14 @@ Dialog {
             }
             Label {
                 id: feedback
-                font.pixelSize: Theme.fontNormal
-                Layout.fillWidth: true
-                visible: text.length > 0
-                objectName: "annotationIssue"
                 onTextChanged: if (text.length)
                                    Qt.callLater(editor.reveal, feedback)
                 onHeightChanged: if (text.length)
                                      Qt.callLater(editor.reveal, feedback)
+                font.pixelSize: Theme.fontNormal
+                Layout.fillWidth: true
+                visible: text.length > 0
+                objectName: "annotationIssue"
                 text: editor.issue
                 wrapMode: Text.Wrap
                 color: Theme.mOnErrorContainer
@@ -294,14 +248,15 @@ Dialog {
             Layout.fillWidth: true
         }
         ToolbarButton {
+            onClicked: editor.close()
             Layout.bottomMargin: Theme.spaceM
             objectName: "annotationCancel"
             text: qsTr("Cancel")
             enabled: !editor.pending
-            onClicked: editor.close()
         }
         ToolbarButton {
             id: save
+            onClicked: editor.submit()
             objectName: "annotationSave"
             Layout.rightMargin: Theme.spaceL
             Layout.bottomMargin: Theme.spaceM
@@ -311,7 +266,52 @@ Dialog {
             enabled: !editor.pending && editor.metadata.annotationStatus !== 6
                      && editor.metadata.annotationStatus !== 4 && first.text.length > 0 && (
                          !editor.pair || second.text.length > 0)
-            onClicked: editor.submit()
+        }
+    }
+    Connections {
+        function onAnnotationStatusChanged() {
+            if (editor.metadata.annotationStatus === 2 && editor.visible)
+                editor.close();
+        }
+        function onRequestedUriChanged() {
+            editor.close();
+        }
+        target: editor.metadata
+    }
+    FilenamePastePolicy {
+        id: firstPaste
+        target: first
+        plainText: true
+        blocked: editor.pending
+    }
+    FilenamePastePolicy {
+        id: secondPaste
+        target: second
+        plainText: true
+        blocked: editor.pending
+    }
+
+    component Input: TextField {
+        id: field
+        onActiveFocusChanged: if (activeFocus)
+                                  Qt.callLater(editor.reveal, field)
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.scaled(Theme.touchTargetSize)
+        font.pixelSize: Theme.fontLarger
+        padding: Theme.small
+        font.family: Theme.fontFamily
+        color: Theme.mOnSurface
+        selectedTextColor: Theme.onSurface
+        selectionColor: Theme.primaryContainer
+        selectByMouse: true
+        placeholderTextColor: Theme.mOnSurfaceVariant
+        Accessible.name: placeholderText
+        enabled: !editor.pending
+        background: Rectangle {
+            color: Theme.surfaceContainer
+            radius: Theme.radiusSmall
+            border.width: field.activeFocus ? Theme.focusStrokeWidth : 1
+            border.color: field.activeFocus ? Theme.focusRingColor : Theme.outline
         }
     }
 }
