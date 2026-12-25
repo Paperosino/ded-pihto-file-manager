@@ -1,0 +1,146 @@
+{
+  "id": "REQ-SEL-990",
+  "schema": 2,
+  "sources": "608e1b6f86086d59a6b35a7404b47206be0b30b9aed3932a5b1e33732f4ee8e9",
+  "requirement": "017659c9cfb9ca55609f66bbba1b43401b02bdd264949e47e26255ea9c0e2e47",
+  "matrix": "326363ae6ffaed232156ed8e13438f839689d6223e440b1ccd7aa2cd4c591ad3",
+  "spec": "22de2daca1fdeb879b813f9a5f7819baeae13ea2df5023e57befb4c75927bc52",
+  "status": "PASS",
+  "mode": "development",
+  "base": "c73f69ebef1d38e8cce6dd1c6d894c8431040ddd",
+  "binary": "082662a8b4541800fce35c30ca07e1e1bc5f3f68d9690a1801c1b9a2a8351385",
+  "cli": "3c180e64cd386bfd43bcfc0cad3a5114610236bba6437b03c4dc97202cea681c",
+  "environment": "a837f701aeac46dcaa117ecff355f5705bd9660135b2f91841514594af5967ec",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fda99c4f0efd8f44e2676a71fd9725e971bca07fe7ee0b727c8c6f444a9bad72"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "5e710ab429c8d79e07083c2d502d2ed7e736fa5a28e0fe65d1f1b9d3f226fb06",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c8718490a891c895cd78cfaf78488927526b9d06686742aa61a548a6b4e4eecd",
+      "cacheKey": "45478a1159abf16dedd953e6c4b7fdef462ae6ebd128acc7b6f8e7bf7aa0dc8a",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ff52dc8b70b1c6d7be39ae5198e41eef4ab3c59ed0633da37ed8f47db07fb4dd",
+      "cacheKey": "85a498a47e611dbc269dc9d9eb587770a975e114994f775c10affbc32971c650",
+      "reused": true
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "01b7e28409744d7d574a8618ab4c1f5ec1bc4efc5fe7e6fdbbac2228d38c25f7",
+      "cacheKey": "6655139f3629cb076827dbca6a836e7b4c19165ae67672734ceefaae78389d89",
+      "reused": true
+    },
+    "script:crash-viewer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed29be00b7fcc7ad97b3e4b2502714ad5b22972d8708279ffbc099bc17e0f23f"
+    },
+    "script:interaction-lifecycle": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "437d7e6813d517a6fc7665a76e6aa69536ca0b446fb535ea9473bb82433f5ac8"
+    },
+    "script:interaction-map": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dca0d3b79d901e6b442c7433c40b19caa4dabe1aefcb3a325c4be41150c56b59"
+    },
+    "script:palette-coverage": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "75ed5f1f9e3687a459396f681084f4b24de12688d14f683f667214b650690ff4"
+    },
+    "script:projection": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "21a7d770549d75849caba822c2e60e1f8d51418a285dea5cd84ef5ce70e3e56e"
+    },
+    "script:ux004": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f31ec8d869c3dfbe6ccf35a702bcce781875bbb42d63d9604607f6fb9d7b1eef"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "00f3e221770a4f113771c7a142a5cbb2e142712a2b5ce543deabbca02abab8e4",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "a1fd03f8d5c6411c7dcc8e46b0fd55b5a73cbe885c9135fadc4da3f0577bf0d7",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "eef89006ee2936763ba33829856057feebf3f243b826d37969b0acd05bc8f857",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "d184229c2efa477b7a981c1294be356407f027fdb94a8152cad078d6956b34eb",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6ae6d558ced87f621b8ab0bf9c15699e57b3c69c2d6fb10e44befd4041bfbf42",
+      "cacheKey": "7f89dcfd82284494472bb0e13fbae205526487cf03bad0c7d34211e709444ec6",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "78530ae8461ff8b87969eb143f3a93c69826b96993a7536ce3ce134c2bbc6837"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "efcb28edd732f6a4457558357282c292ac632228250e0eb543e4eb928724bc5c"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8325722955931bf545ea49fb65b02d5d5846a2eb22a39f160fa1f1de899a7d0d"
+    }
+  },
+  "frames": {
+    "CRASH_REPORTS": {
+      "path": "CRASH_REPORTS/frames/2394525-11.png",
+      "png": "b4b3c534045926aa66f975c59710b061dbacb1c61984092c70559ff7c117e7aa",
+      "observation": "Диалог «Отчёты о сбоях»: заголовок, оба JSON-образца и кнопка «Закрыть» полностью видны в тёмной теме; текст не обрезан, фокус на кнопке."
+    },
+    "RENAME": {
+      "path": "RENAME/frames/2394605-13.png",
+      "png": "cec2b3cea540d249346ca99ab2eac2588c2df3e7a91649fab6c39473efbc580f",
+      "observation": "Список после rename в светлой теме: folder, file2.txt, file10.txt; выделена переименованная строка file2.txt, имя и размер читаются, панель и статус не перекрываются."
+    }
+  }
+}

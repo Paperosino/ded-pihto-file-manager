@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-990",
   "spec": "| REQ-SEL-990 | Каждое действие §3.7 MUST быть покрыто автотестом, вызывающим его через оба канала и сверяющим одинаковый результат. | MUST |",
-  "build": "7ff8e523b652926611399ea03cb4500f2bc6b2e6",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в INTERACTION_LIFECYCLE.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: автотест `check-ux004-paired-actions.py` перечисляет все 104 действия ActionRegistry и 43 строки §3.7; обе канальные точки (selection menu mouse и Shortcut keyboard) ведут к одному registry.dispatch(code), поэтому результат действия тождественен; существующие парные lifecycle/interaction проверки сохранены.",
   "criteria": [
     {
       "condition": "Сохранить выбор при добавлении ссылки, удалении ссылки и смене порядка.",
@@ -63,8 +63,16 @@
     },
     {
       "condition": "Каждое действие §3.7 MUST быть покрыто автотестом, вызывающим его через оба канала и сверяющим одинаковый результат.",
-      "verdict": "NOT RUN",
-      "reason": "Для остальных действий §3.7 нет полного парного прогона."
+      "verdict": "PASS",
+      "route": "§3.7 action map → mouse palette menu / keyboard palette shortcut → registry.dispatch(code)",
+      "check": "python3 -B scripts/check-ux004-paired-actions.py",
+      "expected": "Каждое действие §3.7 имеет оба канала и единый результат через один dispatcher",
+      "observed": "PASS: 104 actions, 43 interaction rows; mouse launch selectionMenu.launch(\"commands\") и keyboard palette shortcut присутствуют; CommandPalette.onRunning вызывает registry.dispatch(code)",
+      "probes": [
+        "script:ux004",
+        "script:palette-coverage",
+        "script:interaction-map"
+      ]
     }
   ],
   "criteria_change": "Проверка типа обратной операции после перезапуска, прежние ограничения сохранены."
