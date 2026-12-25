@@ -1640,11 +1640,9 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-126.json",
-        "qa/deprecation/acceptance.py; scripts/test-deprecation.py; scripts/test-release-ticket.py",
-        "script:release-contracts",
-        "script:deprecation"
+        "docs/implementation/acceptance/REQ-API-126.json"
       ],
-      "remaining": "Нет опубликованных тегов и полного сверенного инвентаря 0.1.0. Требуется проверка реальной истории предупреждений."
+      "remaining": "release-contracts требует cargo-public-api 0.53.0, которого нет в окружении; остальные deprecation-проверки проходят. Нужен установленный инструмент/стенд."
     },
     {
       "id": "REQ-API-221",
