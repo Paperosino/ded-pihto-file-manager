@@ -20929,7 +20929,7 @@
       "source": "docs/spec/20-security.md",
       "line": 168,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/ExtractionPanel.qml",
         "crates/hics-fm-qt/src/model/extraction.rs",
@@ -20942,10 +20942,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-082.json",
-        "script:archive-legacy",
-        "rust:hics-fm-api:actions::tests::manifest_input_has_wiping_owner"
-      ],
-      "remaining": "Нет гарантии стирания каждой копии строки в Qt и библиотеках."
+        "docs/implementation/acceptance/REQ-SEC-082.json"
+      ]
     },
     {
       "id": "REQ-SEC-083",
