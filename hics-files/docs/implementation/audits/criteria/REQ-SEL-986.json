@@ -2,24 +2,73 @@
   "version": 1,
   "id": "REQ-SEL-986",
   "spec": "| REQ-SEL-986 | Двойной клик по исполняемому файлу MUST следовать настройке `view.exec_double_click` и MUST NOT запускать файл, принадлежащий другому пользователю, без подтверждения. | MUST |",
-  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
-  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "build": "1b18dba4438bb8736638e9382e8f199deb080361",
+  "review": "Самопроверка §32: сверены нормативный текст §15, реальные пути QML/Qt и три независимых канала нативного probe, плюс модульные проверки разбора настройки и подготовки исполняемого файла. Проверены значения launch, open, ask и чужой владелец.",
   "criteria": [
     {
       "condition": "Показать выбор до запуска",
-      "route": "Двойной клик и Enter по исполняемому файлу",
-      "expected": "Показать выбор до запуска",
-      "observed": "Оба пути открыли диалог на копии true",
-      "check": "script:interaction-map",
+      "route": "Двойной клик или Enter по исполняемому файлу при значении по умолчанию",
+      "check": "qa/interaction/run.sh с профилем без view.exec_double_click; проверка riskDialog и riskChooseButton в mouse и keyboard каналах; gui:ACTIVATE для поверхности диалога",
+      "expected": "До запуска виден диалог с действием запуска; generic chooser остаётся доступен",
+      "observed": "PASS mouse executable chooser before launch, PASS keyboard executable chooser before launch; диалог отрисован на существующей поверхности RiskDialog",
+      "verdict": "PASS",
+      "probes": [
+        "script:interaction-map",
+        "gui:ACTIVATE"
+      ]
+    },
+    {
+      "condition": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах.",
+      "verdict": "N/A",
+      "basis": "REQ-SEL-986",
+      "reason": "Исходное сводное условие первой ревизии разделено на атомарные условия ниже; сохранено как историческая запись."
+    },
+    {
+      "condition": "Настройка launch запускает исполняемый файл",
+      "route": "Двойной клик по +x файлу с view.exec_double_click=launch",
+      "check": "qa/interaction/run.sh: профиль exec-launch, все файлы — исполняемые скрипты, маркер вне каталога листинга",
+      "expected": "Файл выполнен, маркер создан, диалог запуска не показан",
+      "observed": "PASS exec launch setting runs file; маркер ../launched создан запущенным скриптом",
       "verdict": "PASS",
       "probes": [
         "script:interaction-map"
       ]
     },
     {
-      "condition": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах.",
-      "verdict": "NOT RUN",
-      "reason": "Реализовать view.exec_double_click и проверить чужой UID во всех режимах."
+      "condition": "Настройка open открывает документ, а не запускает",
+      "route": "Двойной клик по +x файлу с view.exec_double_click=open",
+      "check": "qa/interaction/run.sh: профиль exec-open; проверка отсутствия riskDialog и попытки открытия через портал",
+      "expected": "Диалог запуска не показан, выполнение файла не начинается, вызывается путь открытия документа",
+      "observed": "PASS exec open setting opens document; riskDialog скрыт, зафиксирована попытка portal OpenFile без ask",
+      "verdict": "PASS",
+      "probes": [
+        "script:interaction-map"
+      ]
+    },
+    {
+      "condition": "Файл другого пользователя требует подтверждения с путём и владельцем перед запуском",
+      "route": "Двойной клик по исполняемому файлу, принадлежащему root, при view.exec_double_click=launch",
+      "check": "qa/interaction/run.sh: профиль exec-foreign, симлинк на /usr/bin/true; проверка launchOnly и текста с ownerId; rust-тест подготовки",
+      "expected": "Показан подтверждающий диалог с путём и владельцем, сам файл без подтверждения не запускается",
+      "observed": "PASS foreign executable requires confirmation; launchOnly=true, ownerId заполнен; запуск выполняется только из confirmChoice; rust-тест root_owned_executable_requires_foreign_owner_confirmation ok",
+      "verdict": "PASS",
+      "probes": [
+        "script:interaction-map",
+        "rust:hics-fm-backend-local:root_owned_executable_requires_foreign_owner_confirmation"
+      ]
+    },
+    {
+      "condition": "Выбор ask запоминается в сеансе и настройка конфигурации имеет приоритет",
+      "route": "Повторный двойной клик после выбора; конфигурация view.exec_double_click",
+      "check": "cargo test -p hics-fm-qt --lib exec_double_click / remembering_a_double_click; матрица значений launch/open/ask/invalid и памяти сеанса",
+      "expected": "Конфигурация launch/open/ask сильнее памяти сеанса; без конфигурации используется запомненный выбор, иначе ask",
+      "observed": "exec_double_click_config_wins_over_the_session_answer ok; remembering_a_double_click_answer_changes_the_default_answer_only ok",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-qt:preferences::tests::exec_double_click_config_wins_over_the_session_answer",
+        "rust:hics-fm-qt:preferences::tests::remembering_a_double_click_answer_changes_the_default_answer_only"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Исходное сводное условие «Реализовать view.exec_double_click и проверить чужой UID во всех режимах.» разделено на атомарные условия по launch, open, ask/память и чужому владельцу, чтобы каждая часть имела отдельную проверку и наблюдение (основание: REQ-SEL-986)."
 }

@@ -24544,16 +24544,19 @@
       "source": "docs/spec/13-interaction.md",
       "line": 1545,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/src/prepare.rs",
-        "qml/Hics/Files/HicsFileManager.qml"
+        "crates/hics-fm-qt/src/activation.rs",
+        "crates/hics-fm-qt/src/activation/desktop.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qml/Hics/Files/RiskDialog.qml"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-986.json",
         "docs/implementation/acceptance/REQ-SEL-986.json"
-      ],
-      "remaining": "openDoubleClick и owner-подтверждение реализованы; подключение режима exec_double_click к исполняемым ломает interaction-map (124), режим не подключён."
+      ]
     },
     {
       "id": "REQ-SEL-987",

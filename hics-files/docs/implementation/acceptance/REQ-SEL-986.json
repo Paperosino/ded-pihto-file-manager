@@ -1,0 +1,137 @@
+{
+  "id": "REQ-SEL-986",
+  "schema": 2,
+  "sources": "f401e681cd27d467db75a963c37291c87dfc7bace64eda836ffdd0df4ca4da1c",
+  "requirement": "1ceefe458f4f077cabf2d1ea59635cea8cb4dae5f6b8ae33a3aed5a3cea1f789",
+  "matrix": "61435ae04a09d994fa4f22ff5039e243fad7014d85bddfdfbbcf3134f33c6b43",
+  "spec": "a074efb5ed2f3c523cc20852efcf0f8ac484f3684dd4021c7ee203f6ca1d20ad",
+  "status": "PASS",
+  "mode": "development",
+  "base": "1b18dba4438bb8736638e9382e8f199deb080361",
+  "binary": "2626da590f5f1a6e5ab737774c04182208f73a416b42a8b668dfdd5b360c85ac",
+  "cli": "39a408bf4dd084f501f684036fc653926325cde1e41f944c9fbf3a4c7db11d3b",
+  "environment": "16276a329cb88c52bd6636c220a177c488d9a548c1c348eeadda10e3c0ae4e0c",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4e2e3897d4053e3cac1d623a03a4e3fbca0db101d00f46958cbce1036ee1b18f"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "a2d7a83213b6c748a4b9c9c17da0568d73cf967f23af4ccc19afa94ca98a9946",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d6aa14824b2c9ab6c73ca249b1defc89ff771ff3d7e098acf8d5ffc4a9acfaa7",
+      "cacheKey": "606a0433e37ecb95df5c191c4bebf98213c50e1069d8b9d86c44528829cc45c8",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "488fbd783fdb30b721dd999cffab16e1e78d19af556eefb97b12b1ba24e97e21",
+      "cacheKey": "b8c3044dd0fd9a48f83427141f873ea9a8ac07adc919748282d4820e09dca6df",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bb867da5cb79277842919ddd5b02a37e56114a92e9eec49d1fa82dbb497aa327",
+      "cacheKey": "7a5b7592bed5728987eec237d11301e302a2b42e5afa721c5f06a1c81a6ef5e9",
+      "reused": false
+    },
+    "rust:hics-fm-backend-local:root_owned_executable_requires_foreign_owner_confirmation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "415b79f2dbb8cb6c65814a77ca7bf0a004f9468009915f0230074e3ce086a79f",
+      "cacheKey": "b0184d26c177329c573af043e8822af01ead7259f8628ae281857d27a510c0a8",
+      "reused": true
+    },
+    "rust:hics-fm-qt:preferences::tests::exec_double_click_config_wins_over_the_session_answer": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0eab8cdfcebd9bc96d52ce3b64c94070e1316afc110efc9889cfd1b8a5633cbb",
+      "cacheKey": "178430477fdf8d0d20c57052c393dffda7f19583cbd52343b001ceb9f5785812",
+      "reused": true
+    },
+    "rust:hics-fm-qt:preferences::tests::remembering_a_double_click_answer_changes_the_default_answer_only": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "777d76c4e072fdc3bb027a29beac552659dbdf3f2a9cdfcbfb299ffda28f4510",
+      "cacheKey": "f78e616c4d5c94ed77202f50456594e722a43252223d741258f75ef4285f99e3",
+      "reused": true
+    },
+    "script:interaction-map": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "af4173e1ebb436fab09eae260b78d220dff9b1da461e5b4ac23d5588fc86042b"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "f5bf018dad40532441a428d52dd515686f1708568178a1677e49b5e5f4400ee2",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "685775e2f5889b0222205943e6bcdcfdd41a84d45f2c6068df78b4a98d6df3b7",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "e11f61d144b9da6b1f40ba519558b756c95b037ad01c292cf5f4fee42900043d",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "6253dff03a95ce78585c68fee16849772719344313ef585a54cdf6f7d868c0df",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "1c0d743820faeef41c79edb4310c656f482dd6eeea486a05e4bce36783e88d34",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cf0b0a1a5097386d4ff2e3e308e2410db0a73a660ef608820608fa47d0ad8d2a"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "2868fd41ed675a01527664c61028c71d436b41cae7109c2703ea8d04ea7300c7"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "357dc5b4a291c3a3c74da07d041c05ba88c248096063e489e28bb07bca52b27c"
+    }
+  },
+  "frames": {
+    "ACTIVATE": {
+      "path": "ACTIVATE/frames/365971-37.png",
+      "png": "1b1867929511ee4e56b3d067beaaf9688748f6cf4503d013de109f32d0731e44",
+      "observation": "Режим списка после сценария активации: 3 строки без обрезки, выделена folder, кнопки Отменить/Выбрать и заголовок «Выберите приложение» в диалоге риска видны целиком на 1100×760; фокус на Отменить, после закрытия возвращается в список."
+    }
+  }
+}
