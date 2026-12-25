@@ -30618,7 +30618,7 @@
       "source": "docs/spec/00-vision.md",
       "line": 200,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
@@ -30629,9 +30629,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-022.json",
-        "script:ci-reports"
-      ],
-      "remaining": "Не доказано побайтовое совпадение независимых сборок."
+        "docs/implementation/acceptance/REQ-UX-022.json"
+      ]
     },
     {
       "id": "REQ-UX-023",
