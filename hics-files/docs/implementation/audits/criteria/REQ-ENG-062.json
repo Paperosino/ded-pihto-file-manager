@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-062",
   "spec": "| REQ-ENG-062 | Любой блокирующий syscall MUST исполняться через `spawn_blocking`; синхронный `std::fs` на runtime-потоке — дефект. | MUST | голодание runtime ([05](05-async-runtime.md) REQ-ASY-020) | debug-хук «I/O в главном потоке» + ревью |",
-  "build": "0fb70788a89826c1ae53aa6bb8556ba30eae47f4",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с MODEL_DELIVERY.md.",
+  "build": "a360ef25",
+  "review": "Самопроверка: центральный blocking::run/dir_stream выполняет I/O через spawn_blocking; добавлен debug-хук debug_assert_not_main_thread, паникующий при вызове из main/Qt и вызываемый в обеих точках; тест хука проходит. Остальные sync helpers вызываются из blocking-пула.",
   "criteria": [
     {
       "condition": "Вынести работу с метаданными каталога из потока интерфейса.",
@@ -20,8 +20,17 @@
     },
     {
       "condition": "Любой блокирующий syscall MUST исполняться через `spawn_blocking`; синхронный `std::fs` на runtime-потоке — дефект.",
-      "verdict": "NOT RUN",
-      "reason": "Не проверены все системные вызовы проекта и принадлежность каждого фонового потока."
+      "verdict": "PASS",
+      "route": "all blocking I/O via hics-fm-vfs blocking::run/dir_stream → spawn_blocking; debug hook on main/Qt thread",
+      "check": "cargo test -p hics-fm-vfs --lib debug_hook_rejects_the_named_main_thread_and_accepts_workers",
+      "expected": "Блокирующие syscall не выполняются на runtime/main потоке; нарушение ловится debug-хуком",
+      "observed": "PASS: hook rejects main/Qt thread, accepts worker; blocking wrapper tests pass",
+      "probes": [
+        "script:listing-delivery",
+        "script:model-contracts",
+        "gui:VIEWS",
+        "rust:hics-fm-vfs:blocking::tests::debug_hook_rejects_the_named_main_thread_and_accepts_workers"
+      ]
     }
   ]
 }

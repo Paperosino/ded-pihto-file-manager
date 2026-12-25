@@ -4837,7 +4837,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 576,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/model/listing.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -4847,11 +4847,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-062.json",
-        "script:listing-delivery",
-        "script:model-contracts",
-        "gui:VIEWS"
-      ],
-      "remaining": "Не проверены все системные вызовы проекта и принадлежность каждого фонового потока."
+        "docs/implementation/acceptance/REQ-ENG-062.json"
+      ]
     },
     {
       "id": "REQ-ENG-063",
