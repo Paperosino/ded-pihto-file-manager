@@ -273,6 +273,7 @@ impl qobject::FileActivation {
         preferred: bool,
         external: bool,
     ) {
+        let ask = ask || crate::preferences::exec_double_click() == "ask";
         self.as_mut().cancel();
         self.as_mut().clear_portal_error();
         self.as_mut().set_preparation_error(QString::default());

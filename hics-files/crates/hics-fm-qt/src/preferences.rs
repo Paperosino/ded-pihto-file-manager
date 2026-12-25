@@ -609,6 +609,22 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
 
 /// Read once per job on a blocking worker. An unreadable policy must
 /// never silently opt the user back into sharing extents.
+/// `view.exec_double_click` controls how an executable double-click is handled.
+pub(crate) fn exec_double_click() -> &'static str {
+    let Some(path) = config_path() else { return "ask" };
+    let Some(bytes) = read(&path).ok().flatten() else { return "ask" };
+    let Ok(doc) = decode(&bytes) else { return "ask" };
+    match doc
+        .get("view")
+        .and_then(|view| view.get("exec_double_click"))
+        .and_then(toml_edit::Item::as_str)
+    {
+        Some("open") => "open",
+        Some("launch") => "launch",
+        _ => "ask",
+    }
+}
+
 pub(crate) fn allow_reflink() -> bool {
     let Some(path) = config_path() else { return false };
     let bytes = match read(&path) {
