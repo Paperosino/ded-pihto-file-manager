@@ -5487,7 +5487,7 @@
         "docs/implementation/audits/criteria/REQ-ENG-098.json",
         "docs/implementation/acceptance/REQ-ENG-098.json"
       ],
-      "remaining": "# Errors добавлены; format_timestamp вынесен в journal_clock.rs для лимита 1500; acceptance workspace-стадия блокируется 60-секундным бюджетом при нагрузке."
+      "remaining": "Секции # Errors добавлены, аудит проходит; acceptance workspace-стадия превышает 60 с под нагрузкой (60–73 с); нужен повторный прогон."
     },
     {
       "id": "REQ-ENG-099",
