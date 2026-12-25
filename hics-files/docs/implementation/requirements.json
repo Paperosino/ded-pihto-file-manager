@@ -26718,7 +26718,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1150,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/check-uri-properties.py",
         "fuzz/src/main.rs",
@@ -26734,9 +26734,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-101.json",
-        "script:uri-replay"
-      ],
-      "remaining": "Не доказан запуск фаззинга по каждому изменённому парсеру на PR. Настроен только фиксированный набор примеров профиля и URI."
+        "docs/implementation/acceptance/REQ-TEST-101.json"
+      ]
     },
     {
       "id": "REQ-TEST-102",

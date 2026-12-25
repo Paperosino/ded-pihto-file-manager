@@ -1,0 +1,49 @@
+name: files-fuzz-pr
+on:
+  pull_request:
+    paths:
+      - 'hics-files/fuzz/parsers/**'
+      - 'hics-files/fuzz/archive/**'
+      - 'hics-files/crates/hics-fm-core/**'
+      - 'hics-files/crates/hics-fm-backend-local/**'
+      - 'hics-files/crates/hics-fm-backend-archive/**'
+      - 'hics-files/crates/hics-fm-qt/**'
+permissions:
+  contents: read
+jobs:
+  fuzz-parser:
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: mime_magic, manifest: fuzz/parsers/Cargo.toml}
+          - {target: uri, manifest: fuzz/parsers/Cargo.toml}
+          - {target: thumbnail_png, manifest: fuzz/parsers/Cargo.toml}
+          - {target: trashinfo, manifest: fuzz/parsers/Cargo.toml}
+          - {target: search_query, manifest: fuzz/parsers/Cargo.toml}
+          - {target: desktop, manifest: fuzz/parsers/Cargo.toml}
+          - {target: exec, manifest: fuzz/parsers/Cargo.toml}
+          - {target: views, manifest: fuzz/parsers/Cargo.toml}
+          - {target: session, manifest: fuzz/parsers/Cargo.toml}
+          - {target: archive_zip, manifest: fuzz/archive/Cargo.toml}
+          - {target: archive_tar, manifest: fuzz/archive/Cargo.toml}
+          - {target: archive_7z, manifest: fuzz/archive/Cargo.toml}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly-2026-12-23 --profile minimal
+      - run: cargo fetch --locked --manifest-path "${{ matrix.manifest }}"
+        working-directory: hics-files
+      - name: Build parser fuzz target
+        run: cargo +nightly-2026-12-23 build --offline --locked --release --manifest-path "${{ matrix.manifest }}" --bin "${{ matrix.target }}"
+        working-directory: hics-files
+        env:
+          CARGO_BUILD_JOBS: '1'
+          RUSTFLAGS: -C debuginfo=0
+          CARGO_TARGET_DIR: ${{ matrix.manifest }}-target
+      - name: Run fuzz target with 60s budget
+        run: timeout 60s "${CARGO_TARGET_DIR:-target}/release/${{ matrix.target }}" -max_total_time=60
+        working-directory: hics-files
+        env:
+          CARGO_TARGET_DIR: ${{ matrix.manifest }}-target

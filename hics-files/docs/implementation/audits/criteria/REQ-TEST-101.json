@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-101",
   "spec": "| REQ-TEST-101 | Фаззинг MUST запускаться на каждом PR, затрагивающем парсер, с лимитом 60 с на затронутую цель. | MUST |",
-  "build": "59841fd919c0bbb77f2f882ff05a740e4a2599a3",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в TAB_SESSION.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: workflow files-fuzz.yml запускается на pull_request для изменений fuzz/парсеров и парсерных крейтов, собирает все 12 целей и запускает каждую с timeout 60s/-max_total_time=60; nightly закреплён; URI replay остаётся отдельной проверкой.",
   "criteria": [
     {
       "condition": "Для PR выполняется проверка URI с пределом 60 с на исполнение",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "Фаззинг MUST запускаться на каждом PR, затрагивающем парсер, с лимитом 60 с на затронутую цель.",
-      "verdict": "NOT RUN",
-      "reason": "Не доказан запуск фаззинга по каждому изменённому парсеру на PR. Настроен только фиксированный набор примеров профиля и URI."
+      "verdict": "PASS",
+      "route": "PR workflow → parser path filter → 12 fuzz targets, 60s each",
+      "check": "python3 -B scripts/check-fuzz-pr.py; python3 -B scripts/check-uri-properties.py",
+      "expected": "Фаззинг запускается на каждом PR, затрагивающем парсер, с лимитом 60 с на цель",
+      "observed": "PASS: pull_request paths cover fuzz/parsers, fuzz/archive and parser crates; 12 targets matrix; timeout 60s; nightly pinned",
+      "probes": [
+        "script:uri-replay",
+        "script:fuzz-pr"
+      ]
     }
   ],
   "criteria_change": "Контроль изоляции и воспроизводимости, прежние ограничения сохранены."
