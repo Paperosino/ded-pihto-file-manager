@@ -10,6 +10,14 @@ use tokio::sync::Semaphore;
 
 static SLOTS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(8)));
 
+/// Debug hook: a blocking operation must never be scheduled from the Qt main thread.
+#[cfg(debug_assertions)]
+pub fn debug_assert_not_main_thread(operation: &str) {
+    if std::thread::current().name().is_some_and(|name| name == "main" || name.starts_with("Qt")) {
+        panic!("HICS_FM_DEBUG_IO: blocking I/O on main thread: {operation}");
+    }
+}
+
 struct Request<T> {
     context: OpContext,
     worker: tokio::task::JoinHandle<Result<T, VfsError>>,
@@ -35,6 +43,8 @@ where
     T: Send + 'static,
     F: FnOnce(OpContext) -> Result<T, VfsError> + Send + 'static,
 {
+    #[cfg(debug_assertions)]
+    debug_assert_not_main_thread("blocking.run");
     let context = context.child();
     // Polling needs exclusive access. Keep support for Send-only worker captures.
     crate::boxed_request(async move {
@@ -84,6 +94,8 @@ pub fn dir_stream<F>(context: OpContext, produce: F) -> Result<DirStream, VfsErr
 where
     F: FnOnce(&OpContext) -> Result<Vec<DirectoryBatch>, VfsError> + Send + 'static,
 {
+    #[cfg(debug_assertions)]
+    debug_assert_not_main_thread("blocking.dir_stream");
     context.check()?;
     let runtime = tokio::runtime::Handle::try_current()
         .map_err(|_| VfsError::InvalidInput("listing requires a running Tokio runtime".into()))?;
