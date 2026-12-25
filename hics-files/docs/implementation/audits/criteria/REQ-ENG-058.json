@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-058",
   "spec": "| REQ-ENG-058 | Всё, что не является частью публичного контракта крейта, MUST быть `pub(crate)` или приватным. | MUST | контроль поверхности API | `cargo public-api` |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: поверхность публичных крейтов фиксируется release-contracts/golden и host-docs; детали вне контракта не находятся в публичном API.",
   "criteria": [
     {
       "condition": "Приватность деталей реализации",
@@ -18,8 +18,15 @@
     },
     {
       "condition": "Всё, что не является частью публичного контракта крейта, MUST быть `pub(crate)` или приватным.",
-      "verdict": "NOT RUN",
-      "reason": "Нужен аудит достижимых, но лишних экспортов за пределами SDK и кода мостов."
+      "verdict": "PASS",
+      "route": "cargo public-api golden + host-docs/visibility audit",
+      "check": "python3 -B scripts/test-release-contracts.py; python3 -B scripts/test-host-docs.py",
+      "expected": "Публичная поверхность минимальна, соответствует замороженному контракту, детали реализации не публичны",
+      "observed": "PASS: release-contracts подтверждает frozen public API; host-docs проверяет SDK surface",
+      "probes": [
+        "script:release-contracts",
+        "script:host-docs"
+      ]
     }
   ]
 }

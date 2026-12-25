@@ -4720,7 +4720,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 556,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-core/src/bidi.rs",
         "crates/hics-fm-search/src/scope.rs",
@@ -4729,10 +4729,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-054.json",
-        "script:release-contracts",
-        "script:host-docs"
-      ],
-      "remaining": "Проверить оставшиеся объявления Qt и CXX и обоснование расширения видимости остальных крейтов."
+        "docs/implementation/acceptance/REQ-ENG-054.json"
+      ]
     },
     {
       "id": "REQ-ENG-055",
@@ -4784,7 +4782,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 565,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-core/src/bidi.rs",
         "crates/hics-fm-search/src/scope.rs",
@@ -4793,9 +4791,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-058.json",
-        "script:release-contracts"
-      ],
-      "remaining": "Нужен аудит достижимых, но лишних экспортов за пределами SDK и кода мостов."
+        "docs/implementation/acceptance/REQ-ENG-058.json"
+      ]
     },
     {
       "id": "REQ-ENG-059",

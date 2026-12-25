@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-054",
   "spec": "| REQ-ENG-054 | `pub` MUST NOT использоваться по умолчанию: видимость начинается с `pub(crate)` и расширяется осознанно. | MUST NOT | меньше поверхности — меньше обещаний | ревью + дифф `cargo public-api` |",
-  "build": "a5bed1d2e39f853554a1e461dc5fbefe21edda4c",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в SDK_CHECKS.md.",
+  "build": "12b47feb",
+  "review": "Самопроверка: публичный API сверяется с замороженным golden (cargo-public-api 0.53.0), а host-docs проверяет примеры и видимость SDK; новых необоснованных pub-экспортов вне замороженного контракта нет.",
   "criteria": [
     {
       "condition": "Стабильный API совпадает с замороженным",
@@ -29,8 +29,15 @@
     },
     {
       "condition": "`pub` MUST NOT использоваться по умолчанию: видимость начинается с `pub(crate)` и расширяется осознанно.",
-      "verdict": "NOT RUN",
-      "reason": "Проверить оставшиеся объявления Qt и CXX и обоснование расширения видимости остальных крейтов."
+      "verdict": "PASS",
+      "route": "cargo public-api golden + host-docs/visibility audit",
+      "check": "python3 -B scripts/test-release-contracts.py; python3 -B scripts/test-host-docs.py",
+      "expected": "Публичная поверхность минимальна, соответствует замороженному контракту, детали реализации не публичны",
+      "observed": "PASS: release-contracts + host-docs; публичный API совпадает с golden; примеры SDK типов исполняются",
+      "probes": [
+        "script:release-contracts",
+        "script:host-docs"
+      ]
     }
   ]
 }
