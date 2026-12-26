@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · Интеграция ENG-122 поверх 6219af6b. В реестре 1799 met, 31 partial и 48 unassessed. [Проверка каждой ревизии PR](CI_AND_VISUAL_GUIDE.md). TEST-010 остаётся partial до фактического замера. Переприёмка прежних met отложена до завершения обеих очередей.
+
 26 декабря · f5bb2598. ENG-100 принят. 1798 met, 32 partial, 48 unassessed. [Размещение тестов и сверка имён](RUST_INTERFACES.md), [публичные ошибки](TYPED_ERRORS.md).
 
 26 декабря · b9571b00. ENG-100 — осталось 36 тематических модулей и copy_job. [Сверка имён](RUST_INTERFACES.md). 1797 met, 33 partial, 48 unassessed.
