@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "8f52059289ea55c9824dcc6627339c0a3492ad73",
-  "review": "Самопроверка §32 вне DSH. Проверены инвентаризация syn, изменения Qt и тесты.",
+  "build": "79903188fd15553ecd4ac876011bd3b1051fa9f2",
+  "review": "Самопроверка §32 вне DSH. Проверки syn, Clippy, граничные пробы движка и бэкендов.",
   "criteria": [
     {
       "condition": "Проверять границы во всех исходных модулях storage",
@@ -105,9 +105,20 @@
     },
     {
       "condition": "Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`).",
-      "verdict": "NOT RUN",
-      "reason": "Вне проверенных модулей осталось 246 индексных выражений по syn. backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
+      "verdict": "PASS",
+      "expected": "Нет прямой индексации в проверяемых модулях и диагностик indexing_slicing на производственных целях. Некорректный план отвергается до публикации.",
+      "observed": "Убраны последние 246 обращений в синтаксическом дереве и срез внутри select! в watch.rs. Проверены усечённый ZIP64, короткая запись, переполнение смещения и неверный шаг дерева.",
+      "route": "docs/implementation/RUST_INTERFACES.md",
+      "check": "script:rust-contracts + script:must-use + rust:hics-fm-backend-local:copy::buffered::tests::short_writes_advance_only_confirmed_bytes + rust:hics-fm-backend-local:copy::buffered::tests::rejects_impossible_write_counts_and_offsets + rust:hics-fm-backend-archive:index::tests::only_overflowed_fields_consume_zip64_values + rust:hics-fm-ops:retirement_coverage::tests::real_copy_receipts_cover_plan_but_count_equal_forged_receipts_do_not",
+      "probes": [
+        "script:rust-contracts",
+        "script:must-use",
+        "rust:hics-fm-backend-local:copy::buffered::tests::short_writes_advance_only_confirmed_bytes",
+        "rust:hics-fm-backend-local:copy::buffered::tests::rejects_impossible_write_counts_and_offsets",
+        "rust:hics-fm-backend-archive:index::tests::only_overflowed_fields_consume_zip64_values",
+        "rust:hics-fm-ops:retirement_coverage::tests::real_copy_receipts_cover_plan_but_count_equal_forged_receipts_do_not"
+      ]
     }
   ],
-  "criteria_change": "Запрет прямой индексации в исходниках Qt в охвате syn"
+  "criteria_change": "Проверять прямые индексы во всех src. Дополнительно проверять раскрытые макросы на производственных целях со всеми возможностями."
 }

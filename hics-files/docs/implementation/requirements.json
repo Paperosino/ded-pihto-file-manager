@@ -4614,7 +4614,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 543,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
@@ -4640,7 +4640,13 @@
         "crates/hics-fm-qt/src/preferences.rs",
         "crates/hics-fm-qt/src/important_places_watch.rs",
         "crates/hics-fm-qt/src/copy_sources.rs",
-        "crates/hics-fm-qt/src/report_store.rs"
+        "crates/hics-fm-qt/src/report_store.rs",
+        "scripts/check-must-use.py",
+        "crates/hics-fm-backend-local/src/copy/buffered.rs",
+        "crates/hics-fm-backend-local/src/watch.rs",
+        "crates/hics-fm-ops/src/tree_execute.rs",
+        "crates/hics-fm-ops/src/retirement_coverage.rs",
+        "crates/hics-fm-backend-archive/src/index.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
@@ -4656,9 +4662,13 @@
         "rust:hics-fm-core:uri::tests::percent_encoding_covers_every_octet",
         "rust:hics-fm-testkit:tests::sample_contract",
         "rust:hics-fm-qt:preview::tests::preview_base64_vectors_and_text_prefixes",
-        "rust:hics-fm-qt:preferences::tests::checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar"
-      ],
-      "remaining": "Вне проверенных модулей осталось 246 индексных выражений по syn. backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
+        "rust:hics-fm-qt:preferences::tests::checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar",
+        "script:must-use",
+        "rust:hics-fm-backend-local:copy::buffered::tests::short_writes_advance_only_confirmed_bytes",
+        "rust:hics-fm-backend-local:copy::buffered::tests::rejects_impossible_write_counts_and_offsets",
+        "rust:hics-fm-backend-archive:index::tests::only_overflowed_fields_consume_zip64_values",
+        "rust:hics-fm-ops:retirement_coverage::tests::real_copy_receipts_cover_plan_but_count_equal_forged_receipts_do_not"
+      ]
     },
     {
       "id": "REQ-ENG-047",
