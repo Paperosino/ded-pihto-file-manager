@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# With no_new_privs fusermount3 cannot use its setuid bit. Isolate only
+# this fixture so the workspace tests retain their real supplementary groups.
+if [[ ${3:-} != --private-mount ]] && grep -Eq '^NoNewPrivs:[[:space:]]+1$' /proc/self/status; then
+    exec unshare --user --map-current-user --mount --propagation private --keep-caps \
+        bash "$0" "$1" "$2" --private-mount
+fi
 binary=$(realpath "$1")
 base=$(realpath -m "$2")
 umask 077
