@@ -2,18 +2,18 @@
   "version": 1,
   "id": "REQ-ENG-149",
   "spec": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
-  "build": "8c44bc15d79dc43820f934ccb213e6fd73395459",
+  "build": "ec1b19aff764a34435f86e59dfb0cad2338a211b",
   "review": "Самопроверка §32 вне DSH. Локальная база RustSec, удалённый CI не запускался.",
   "criteria": [
     {
       "condition": "Устранение либо документированное принятие RustSec",
       "route": "Cargo и история Git → проверка CI",
       "expected": "Не осталось неразобранных бюллетеней",
-      "observed": "Локально cargo-deny 28 → 23. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-20261226.json",
+      "observed": "Локально cargo-deny 23 → 18. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-network-20261226.json",
       "check": "cargo deny check advisories bans licenses sources",
       "verdict": "FAIL",
       "probes": [],
-      "reason": "Проверить оставшиеся 23 срабатывания cargo-deny, включая транзитивный quick-xml 0.38.4, и повторить независимый cargo-audit."
+      "reason": "Проверить оставшиеся 18 срабатываний cargo-deny, включая вновь появившийся ctutils 0.4.2 (RUSTSEC-2026-0385), и повторить независимый cargo-audit."
     }
   ],
   "criteria_change": "Обновлены наблюдения после изменения графа, пороги сохранены."

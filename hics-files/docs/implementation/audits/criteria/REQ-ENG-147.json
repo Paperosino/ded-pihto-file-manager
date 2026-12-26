@@ -2,18 +2,18 @@
   "version": 1,
   "id": "REQ-ENG-147",
   "spec": "| REQ-ENG-147 | `cargo deny check` MUST проходить на каждый PR и MUST проверять все четыре секции. | MUST | [20](20-security.md) REQ-SEC-120 | job `deny` |",
-  "build": "8c44bc15d79dc43820f934ccb213e6fd73395459",
+  "build": "ec1b19aff764a34435f86e59dfb0cad2338a211b",
   "review": "Самопроверка §32 вне DSH. Локальная база RustSec, удалённый CI не запускался.",
   "criteria": [
     {
       "condition": "Все четыре секции должны пройти",
       "route": "Cargo и история Git → проверка CI",
       "expected": "Положительный код допуска для каждого PR",
-      "observed": "Локально cargo-deny 28 → 23. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-20261226.json",
+      "observed": "Локально cargo-deny 23 → 18. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-network-20261226.json",
       "check": "cargo deny check advisories bans licenses sources",
       "verdict": "FAIL",
       "probes": [],
-      "reason": "В cargo-deny остаются 23 срабатывания RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR."
+      "reason": "В cargo-deny остаются 18 срабатываний RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR."
     }
   ],
   "criteria_change": "Обновлены наблюдения после изменения графа, пороги сохранены."

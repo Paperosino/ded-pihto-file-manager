@@ -6373,9 +6373,10 @@
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
         "docs/implementation/audits/criteria/REQ-ENG-147.json",
-        "docs/qa/deny-20261226.json"
+        "docs/qa/deny-20261226.json",
+        "docs/qa/deny-network-20261226.json"
       ],
-      "remaining": "В cargo-deny остаются 23 срабатывания RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR."
+      "remaining": "В cargo-deny остаются 18 срабатываний RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR."
     },
     {
       "id": "REQ-ENG-148",
@@ -6413,9 +6414,10 @@
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
         "docs/implementation/audits/criteria/REQ-ENG-149.json",
-        "docs/qa/deny-20261226.json"
+        "docs/qa/deny-20261226.json",
+        "docs/qa/deny-network-20261226.json"
       ],
-      "remaining": "Проверить оставшиеся 23 срабатывания cargo-deny, включая транзитивный quick-xml 0.38.4, и повторить независимый cargo-audit."
+      "remaining": "Проверить оставшиеся 18 срабатываний cargo-deny, включая вновь появившийся ctutils 0.4.2 (RUSTSEC-2026-0385), и повторить независимый cargo-audit."
     },
     {
       "id": "REQ-ENG-150",
