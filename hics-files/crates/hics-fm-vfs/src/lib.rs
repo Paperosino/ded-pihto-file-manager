@@ -2,6 +2,28 @@
 #![forbid(unsafe_code)]
 
 pub mod spawner;
+/// Original cause of a failed worker handoff. Dereferencing preserves the
+/// concrete error at the first link of the diagnostic source chain.
+#[derive(Debug)]
+pub struct WorkerCause(Box<dyn std::error::Error + Send + Sync>);
+
+impl WorkerCause {
+    /// Retain the original error without formatting or dropping its source.
+    pub fn new(error: impl std::error::Error + Send + Sync + 'static) -> Self {
+        Self(Box::new(error))
+    }
+}
+impl std::ops::Deref for WorkerCause {
+    type Target = dyn std::error::Error + Send + Sync;
+    fn deref(&self) -> &Self::Target {
+        self.0.as_ref()
+    }
+}
+impl std::fmt::Display for WorkerCause {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(&**self, out)
+    }
+}
 /// # Errors: returns an error when the operation fails.
 /// Pin a single-consumer request without requiring its captures to be shared.
 ///
@@ -221,7 +243,7 @@ pub enum VfsError {
         op: &'static str,
         /// Original asynchronous runtime or channel failure.
         #[source]
-        source: Box<dyn std::error::Error + Send + Sync>,
+        source: WorkerCause,
     },
     /// A worker returned malformed native records or invalid input.
     #[error("vfs.invalid_input {0}")]
@@ -262,7 +284,7 @@ impl VfsError {
         op: &'static str,
         source: impl std::error::Error + Send + Sync + 'static,
     ) -> Self {
-        Self::WorkerFailure { op, source: Box::new(source) }
+        Self::WorkerFailure { op, source: WorkerCause::new(source) }
     }
 
     /// Map native errors without discarding errno or location.

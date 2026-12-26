@@ -25,6 +25,7 @@ pub use storage::{StorageAttempt, StorageOutcome};
 mod copy_batch_undo;
 mod copy_window;
 mod extraction_undo;
+pub use extraction_undo::StageError;
 #[path = "retirement.rs"]
 mod retirement;
 use move_undo::MoveMode;
@@ -239,7 +240,7 @@ pub enum OperationError {
         op: &'static str,
         /// Original asynchronous or serialization failure.
         #[source]
-        source: Box<dyn std::error::Error + Send + Sync>,
+        source: hics_fm_vfs::WorkerCause,
     },
 }
 
@@ -249,7 +250,7 @@ impl OperationError {
         op: &'static str,
         source: impl std::error::Error + Send + Sync + 'static,
     ) -> Self {
-        Self::WorkerFailure { op, source: Box::new(source) }
+        Self::WorkerFailure { op, source: hics_fm_vfs::WorkerCause::new(source) }
     }
 }
 struct Inner {

@@ -457,6 +457,10 @@ fn map_error(error: Error, uri: &Uri, op: &'static str) -> VfsError {
             VfsError::from_io(io::Error::from_raw_os_error(errno.raw_os_error()), uri)
         },
         Error::Io(source) => VfsError::from_io(source, uri),
+        Error::Zip(zip::result::ZipError::Io(error)) => VfsError::from_io(error, uri),
+        Error::Zip(_) | Error::Uri(_) | Error::Prefix(_) | Error::Encoding(_) => {
+            VfsError::InvalidInput(error.to_string())
+        },
         Error::Size(error) => VfsError::InvalidInput(error.to_string()),
         Error::Method(_) => VfsError::Unsupported { op, scheme: ArchiveBackend::SCHEME },
         Error::Member { source, .. } => map_error(*source, uri, op),

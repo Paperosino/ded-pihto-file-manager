@@ -56,7 +56,7 @@ pub(super) fn run(
                     ("replace", [_, p]) => Edit::Replace(member(0)?, p),
                     _ => return Err("invalid archive edit".into()),
                 };
-                edit::apply(&target, op, &ctx)
+                edit::apply(&target, op, &ctx).map_err(Into::into)
             });
         let result = tokio::select! {
             r=&mut work=>r,

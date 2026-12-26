@@ -147,7 +147,7 @@ impl qobject::FolderModel {
                             }));
                         }
                         Ok(())
-                    })?;
+                    }).map_err(|error| hics_fm_ops::StageError::Writer(hics_fm_vfs::WorkerCause::new(error)))?;
                     Ok(())
                 }).await?;
                 Ok(true)

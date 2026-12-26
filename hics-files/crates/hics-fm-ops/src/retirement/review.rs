@@ -40,7 +40,7 @@ impl RetirementReview {
         }));
         let result = receiver.await.map_err(|error| RetirementExecutionError::WorkerFailure {
             op: "retirement",
-            source: Box::new(error),
+            source: hics_fm_vfs::WorkerCause::new(error),
         });
         drop(cancellation);
         result?

@@ -513,19 +513,14 @@ impl qobject::FolderModel {
                         &ctx,
                     ) {
                         Ok(()) => 0,
-                        Err(e)
-                            if e.downcast_ref::<rustix::io::Errno>()
-                                == Some(&rustix::io::Errno::EXIST)
-                                || e.downcast_ref::<std::io::Error>().is_some_and(|e| {
-                                    e.kind() == std::io::ErrorKind::AlreadyExists
-                                })
-                                || e.to_string().to_ascii_lowercase().contains("file exists")
-                                || matches!(e.downcast_ref::<hics_fm_vfs::VfsError>(),
-                                    Some(hics_fm_vfs::VfsError::Io { source, .. })
-                                        if source.kind() == std::io::ErrorKind::AlreadyExists) =>
-                        {
-                            2
-                        },
+                        Err(hics_fm_backend_archive::Error::System(rustix::io::Errno::EXIST)) => 2,
+                        Err(
+                            hics_fm_backend_archive::Error::Io(source)
+                            | hics_fm_backend_archive::Error::Vfs(hics_fm_vfs::VfsError::Io {
+                                source,
+                                ..
+                            }),
+                        ) if source.kind() == std::io::ErrorKind::AlreadyExists => 2,
                         Err(_) if ctx.cancellation.is_cancelled() => 3,
                         Err(_) => 1,
                     },

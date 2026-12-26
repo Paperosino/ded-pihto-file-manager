@@ -137,7 +137,7 @@ pub enum RetirementExecutionError<T> {
         /// Stable operation stage; never user-controlled text.
         op: &'static str,
         /// Original supervisor or channel failure.
-        source: Box<dyn std::error::Error + Send + Sync>,
+        source: hics_fm_vfs::WorkerCause,
     },
 }
 impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionError<T> {
@@ -145,7 +145,7 @@ impl<T: std::fmt::Debug + 'static> std::error::Error for RetirementExecutionErro
         match self {
             Self::Backend(error) => Some(error),
             Self::Journal { error, .. } => Some(error),
-            Self::WorkerFailure { source, .. } => Some(source.as_ref()),
+            Self::WorkerFailure { source, .. } => Some(&**source),
             Self::Worker(_) => None,
         }
     }

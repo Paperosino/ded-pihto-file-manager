@@ -15,8 +15,10 @@ fn worker_failures_preserve_source_and_context() -> Result<(), Box<dyn std::erro
             .and_then(io::Error::raw_os_error),
         Some(libc::EIO)
     );
-    let retirement: RetirementExecutionError<()> =
-        RetirementExecutionError::WorkerFailure { op: "retirement.join", source: Box::new(cause) };
+    let retirement: RetirementExecutionError<()> = RetirementExecutionError::WorkerFailure {
+        op: "retirement.join",
+        source: hics_fm_vfs::WorkerCause::new(cause),
+    };
     assert_eq!(
         retirement
             .source()

@@ -183,6 +183,9 @@ async fn extract(req: Request, ctx: OpContext, remaining: &mut Option<String>) -
                         "event": "created", "op": op, "uri": name,
                         "directory": step.directory(), "renamed": step.renamed()
                     }))
+                })
+                .map_err(|error| {
+                    hics_fm_ops::StageError::Writer(hics_fm_vfs::WorkerCause::new(error))
                 })?;
                 Ok(())
             },

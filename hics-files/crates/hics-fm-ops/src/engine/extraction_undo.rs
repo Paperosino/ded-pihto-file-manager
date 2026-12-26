@@ -115,7 +115,41 @@ use std::{
     fs::File,
     os::unix::{ffi::OsStrExt, fs::MetadataExt},
 };
-type StageResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+/// Failure before publication of a private extraction stage.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum StageError {
+    /// Validation or identity mismatch.
+    #[error("{0}")]
+    Invalid(&'static str),
+    /// Local filesystem operation.
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    /// Descriptor-relative system operation.
+    #[error(transparent)]
+    System(#[from] rustix::io::Errno),
+    /// Invalid path.
+    #[error(transparent)]
+    Uri(#[from] hics_fm_core::UriError),
+    /// Backend inspection or cancellation.
+    #[error(transparent)]
+    Backend(#[from] VfsError),
+    /// Journalled creation or publication.
+    #[error(transparent)]
+    Operation(#[from] OperationError),
+    /// Worker exited before returning a result.
+    #[error(transparent)]
+    Join(#[from] tokio::task::JoinError),
+    /// Archive decoder supplied by the caller.
+    #[error("extraction writer failed: {0}")]
+    Writer(#[source] hics_fm_vfs::WorkerCause),
+}
+impl From<&'static str> for StageError {
+    fn from(reason: &'static str) -> Self {
+        Self::Invalid(reason)
+    }
+}
+type StageResult<T> = Result<T, StageError>;
 fn pin(uri: &Uri, id: LocalIdentity) -> StageResult<File> {
     use rustix::fs::{Mode, OFlags, major, minor, open};
     let file = File::from(open(

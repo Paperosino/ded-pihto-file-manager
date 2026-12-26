@@ -1,11 +1,11 @@
 //! Single-container transactions. Only plain files and explicit empty directories are accepted.
 mod compact;
+use crate::Result;
 use crate::{index, stamp, tar_index};
 use hics_fm_vfs::OpContext;
 use rustix::fs::{self, AtFlags, Mode, OFlags, RenameFlags, ResolveFlags};
 use std::{
     collections::BTreeSet,
-    error::Error,
     ffi::{OsStr, OsString},
     fs::File,
     io::{self, Read, Seek, Write},
@@ -13,7 +13,6 @@ use std::{
     path::Path,
 };
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
-type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 /// One edit to a local archive. Creation never replaces an existing path.
 #[non_exhaustive]
@@ -508,7 +507,6 @@ mod tests {
         //! safeguards module for edit.
         use super::super::*;
         use hics_fm_core::DirGeneration;
-        use hics_fm_vfs::VfsError;
         use std::fs as disk;
 
         #[test]
@@ -558,7 +556,10 @@ mod tests {
                         .err()
                         .ok_or("published protected archive")?;
                         assert_eq!(
-                            err.downcast_ref::<VfsError>().map(VfsError::code),
+                            match &err {
+                                crate::Error::Vfs(cause) => Some(cause.code()),
+                                _ => None,
+                            },
                             Some(code),
                             "wrong refusal: {err}"
                         );

@@ -42,6 +42,18 @@ use std::{
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
+    /// Invalid path relative to the selected root.
+    #[error(transparent)]
+    Prefix(#[from] std::path::StripPrefixError),
+    /// Archive metadata is not valid UTF-8.
+    #[error(transparent)]
+    Encoding(#[from] std::str::Utf8Error),
+    /// Invalid local member or destination URI.
+    #[error(transparent)]
+    Uri(#[from] hics_fm_core::UriError),
+    /// ZIP codec or central directory failure.
+    #[error(transparent)]
+    Zip(#[from] zip::result::ZipError),
     /// Index of the rejected member, counted from one.
     #[error("archive member {index}: {source}")]
     Member {
@@ -69,6 +81,11 @@ pub enum Error {
     /// Unsupported archive chain.
     #[error(transparent)]
     Vfs(#[from] hics_fm_vfs::VfsError),
+}
+impl From<&'static str> for Error {
+    fn from(message: &'static str) -> Self {
+        Self::Invalid(message)
+    }
 }
 type Result<T> = std::result::Result<T, Error>;
 fn invalid<T>(message: &'static str) -> Result<T> {

@@ -191,7 +191,7 @@ impl OperationEngine {
                 Ok(RetainedSourceRestoreRequest { source, payload, anchor, claim_name })
             }).await?;
             Ok::<_, OperationError>((guard, request))
-        }.await.map_err(|error| RetirementExecutionError::WorkerFailure { op: "retirement", source: Box::new(error) })?;
+        }.await.map_err(|error| RetirementExecutionError::WorkerFailure { op: "retirement", source: hics_fm_vfs::WorkerCause::new(error) })?;
         let (guard, request) = admit;
         let context = context.child();
         let cancellation = super::super::CancelOnDrop(context.clone());
@@ -279,7 +279,7 @@ impl OperationEngine {
         }));
         let result = receiver.await.map_err(|e| RetirementExecutionError::WorkerFailure {
             op: "retirement",
-            source: Box::new(e),
+            source: hics_fm_vfs::WorkerCause::new(e),
         });
         drop(cancellation);
         result?
@@ -429,7 +429,7 @@ impl OperationEngine {
         .await
         .map_err(|error| RetirementExecutionError::WorkerFailure {
             op: "retirement",
-            source: Box::new(error),
+            source: hics_fm_vfs::WorkerCause::new(error),
         })?;
         let (guard, request) = admit;
         let context = context.child();
@@ -514,7 +514,7 @@ impl OperationEngine {
         }));
         let result = receiver.await.map_err(|e| RetirementExecutionError::WorkerFailure {
             op: "retirement",
-            source: Box::new(e),
+            source: hics_fm_vfs::WorkerCause::new(e),
         });
         drop(cancellation);
         result?

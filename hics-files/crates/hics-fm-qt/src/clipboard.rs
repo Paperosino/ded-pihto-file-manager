@@ -85,7 +85,7 @@ fn offer_urls(offer: &ArchiveOffer) -> Vec<String> {
     offer.0.urls().to_vec()
 }
 fn sweep_offers(root: String) -> Result<(), Box<dyn std::error::Error>> {
-    hics_fm_backend_archive::drag::sweep(std::path::Path::new(&root))
+    hics_fm_backend_archive::drag::sweep(std::path::Path::new(&root)).map_err(Into::into)
 }
 
 fn external_member(root: String, uri: String) -> Result<String, Box<dyn std::error::Error>> {

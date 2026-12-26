@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+use crate::Result;
 const LIMIT: u64 = 2 << 30;
 const TTL: Duration = Duration::from_secs(3600);
 
