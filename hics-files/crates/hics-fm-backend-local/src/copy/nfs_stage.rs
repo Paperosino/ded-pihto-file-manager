@@ -1,7 +1,7 @@
 //! NFS does not implement O_TMPFILE. Keep the payload in a private directory
 //! on the destination mount. Publication still uses the open file descriptor.
 use super::*;
-use std::{fs, io::Read, path::PathBuf};
+use rustix::fs::{AtFlags, unlinkat};
 
 pub(crate) struct Stage<'a> {
     parent: &'a File,
@@ -11,17 +11,13 @@ pub(crate) struct Stage<'a> {
     removed: bool,
 }
 
-fn path(dir: &File, leaf: &str) -> PathBuf {
-    PathBuf::from(format!("/proc/self/fd/{}", dir.as_raw_fd())).join(leaf)
-}
 fn identity(metadata: &Metadata) -> (u64, u64) {
     (metadata.dev(), metadata.ino())
 }
 
 impl<'a> Stage<'a> {
     pub(crate) fn create(parent: &'a File) -> io::Result<(Self, File)> {
-        let mut random = [0; 16];
-        File::open("/dev/urandom")?.read_exact(&mut random)?;
+        let random = crate::namespace::nonce()?;
         let label = format!(".hics-copy-{:032x}", u128::from_le_bytes(random));
         let name = CString::new(label.as_str())?;
         crate::sys::mkdir_at(parent.as_raw_fd(), &name, 0o700)?;
@@ -43,19 +39,21 @@ impl<'a> Stage<'a> {
 
     fn cleanup(&mut self) -> io::Result<()> {
         if let Some(expected) = self.payload {
-            let file = path(&self.dir, "data");
-            if identity(&fs::symlink_metadata(&file)?) != expected {
+            let file = opened(&self.dir, c"data", libc::O_PATH | libc::O_NOFOLLOW, 0)?;
+            if identity(&file.metadata()?) != expected {
                 return Err(io::ErrorKind::InvalidData.into());
             }
-            fs::remove_file(file)?;
+            unlinkat(&self.dir, c"data", AtFlags::empty())?;
             self.payload = None;
         }
-        let folder = path(self.parent, &self.label);
-        if identity(&fs::symlink_metadata(&folder)?) != identity(&self.dir.metadata()?) {
+        let label = CString::new(self.label.as_str())?;
+        let folder =
+            opened(self.parent, &label, libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)?;
+        if identity(&folder.metadata()?) != identity(&self.dir.metadata()?) {
             return Err(io::ErrorKind::InvalidData.into());
         }
         // Never recursively remove contents created by another owner.
-        fs::remove_dir(folder)
+        unlinkat(self.parent, label.as_c_str(), AtFlags::REMOVEDIR).map_err(Into::into)
     }
     pub(crate) fn finish(mut self) -> io::Result<()> {
         self.removed = true;
@@ -73,6 +71,23 @@ impl Drop for Stage<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+
+    #[test]
+    fn moved_stage_does_not_remove_replacement_directory() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let parent = File::open(work.path())?;
+        let (stage, file) = Stage::create(&parent)?;
+        let folder = work.path().join(&stage.label);
+        fs::rename(&folder, work.path().join("moved"))?;
+        fs::create_dir(&folder)?;
+        drop(file);
+        assert!(stage.finish().is_err(), "accepted replaced NFS stage: {folder:?}");
+        assert!(folder.is_dir(), "removed replacement directory: {folder:?}");
+        assert_eq!(fs::read_dir(work.path().join("moved"))?.count(), 0);
+        Ok(())
+    }
+
     #[test]
     fn private_payload_and_foreign_name() -> io::Result<()> {
         let work = tempfile::tempdir()?;

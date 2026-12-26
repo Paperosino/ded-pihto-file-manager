@@ -7,13 +7,13 @@ use hics_fm_vfs::{
 };
 use std::{
     ffi::CString,
-    fs::{File, Metadata, OpenOptions, Permissions},
+    fs::{File, Metadata, Permissions},
     io,
     os::{
         fd::AsRawFd,
         unix::{
             ffi::OsStrExt,
-            fs::{FileExt, MetadataExt, OpenOptionsExt, PermissionsExt},
+            fs::{FileExt, MetadataExt, PermissionsExt},
         },
     },
     path::Path,
@@ -189,11 +189,8 @@ fn copy_inner(
     checkpoint(Checkpoint::SourcePinned);
     context.blocking_copy_step()?;
     // This trusted proc path reopens the already pinned regular inode, not the user path.
-    let source = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
-        .open(format!("/proc/self/fd/{}", pinned.as_raw_fd()))
-        .map_err(|e| VfsError::from_io(e, from))?;
+    let source =
+        crate::namespace::reopen_pin(&pinned, false).map_err(|e| VfsError::from_io(e, from))?;
     checkpoint(Checkpoint::SourceOpened);
     context.check()?;
     let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;

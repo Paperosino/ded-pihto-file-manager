@@ -44,10 +44,7 @@ impl CopyTree<'_> {
         }
         let output = if meta.is_file() {
             // The pin has already excluded special files. Never reopen the user-supplied path.
-            let mut input = OpenOptions::new()
-                .read(true)
-                .open(format!("/proc/self/fd/{}", pin.as_raw_fd()))
-                .map_err(input_error)?;
+            let mut input = crate::namespace::reopen_pin(pin, false).map_err(input_error)?;
             let mut output = opened(
                 dir,
                 name,

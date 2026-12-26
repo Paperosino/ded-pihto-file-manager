@@ -5,7 +5,7 @@ use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsErro
 use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::CString,
-    fs::{self, File},
+    fs::File,
     future::Future,
     io::{self, Write},
     os::{
@@ -603,11 +603,11 @@ fn purge(
     }
     context.check()?;
     if metadata.kind == EntryKind::Directory {
-        // The private parent is held; only the single checked payload component is removed.
-        let path = format!("/proc/self/fd/{}/payload", private.as_raw_fd());
-        fs::remove_dir_all(&path)
+        crate::sys::removal::purge_directory(&private, c"payload", &selected)
             .map_err(|source| VfsError::Published { uri: payload.clone(), source })?;
     } else {
+        crate::sys::removal::verify_purge_target(&private, c"payload", &selected)
+            .map_err(|error| VfsError::from_io(error, &payload))?;
         native::unlink(&private, c"payload")
             .map_err(|source| VfsError::Published { uri: payload.clone(), source })?;
     }

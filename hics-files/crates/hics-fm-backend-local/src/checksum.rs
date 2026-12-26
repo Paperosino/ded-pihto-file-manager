@@ -38,7 +38,7 @@ fn compute(
         Ok((stat.size.ok_or_else(changed)?, stat.ctime.ok_or_else(changed)?, stat.mtime))
     };
     let before = observe(&pin)?;
-    let mut file = File::open(format!("/proc/self/fd/{}", pin.as_raw_fd())).map_err(error)?;
+    let mut file = crate::namespace::reopen_pin(&pin, false).map_err(error)?;
     const CRC: crc::Crc<u32> = crc::Crc::<u32>::new(&crc::CRC_32_ISCSI);
     let mut digest = CRC.digest();
     let mut buf = vec![0; 128 * 1024];

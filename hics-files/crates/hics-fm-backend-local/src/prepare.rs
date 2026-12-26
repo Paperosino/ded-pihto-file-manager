@@ -2,10 +2,10 @@
 use hics_fm_core::Uri;
 use hics_fm_vfs::VfsError;
 use std::{
-    fs::{File, OpenOptions},
+    fs::File,
     os::{
         fd::AsRawFd,
-        unix::fs::{FileExt, MetadataExt, OpenOptionsExt},
+        unix::fs::{FileExt, MetadataExt},
     },
 };
 
@@ -58,13 +58,7 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
     }
     // Reopen the pinned object, not the original (replaceable) pathname.
     let descriptor = format!("/proc/self/fd/{}", path.as_raw_fd());
-    let open_pinned = |write| {
-        OpenOptions::new()
-            .read(true)
-            .write(write)
-            .custom_flags(libc::O_CLOEXEC | libc::O_NONBLOCK)
-            .open(&descriptor)
-    };
+    let open_pinned = |write| crate::namespace::reopen_pin(&path, write);
     let (file, writable) = if external_file {
         (open_pinned(false).map_err(fail)?, false)
     } else {

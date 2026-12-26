@@ -115,6 +115,63 @@ pub(crate) fn retry_resolution<T>(
     }
 }
 
+/// Random names for private scratch entries. Creation still requires exclusivity.
+pub(crate) fn nonce() -> io::Result<[u8; 16]> {
+    let mut nonce = [0u8; 16];
+    let mut filled = 0;
+    while filled < nonce.len() {
+        match rustix::rand::getrandom(&mut nonce[filled..], rustix::rand::GetRandomFlags::empty()) {
+            Ok(0) => return Err(io::Error::other("no entropy returned")),
+            Ok(count) => filled += count,
+            Err(rustix::io::Errno::INTR) => {},
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(nonce)
+}
+
+/// Obtain a fresh file description without resolving the caller's pathname twice.
+/// Directory pins need no procfs. Linux has no AT_EMPTY_PATH for reopening a
+/// regular O_PATH fd: only the generated numeric component can be a magic link.
+pub(crate) fn reopen_pin(pin: &File, writable: bool) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+    use std::os::{fd::AsRawFd, unix::fs::MetadataExt};
+    let original = pin.metadata()?;
+    if original.is_dir() && !writable {
+        return opened(pin, c".", libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW, 0);
+    }
+    if !original.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let proc = entry(b"/proc", libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW)?;
+    if crate::sys::copy_io::filesystem(&proc)?.f_type != libc::PROC_SUPER_MAGIC {
+        return Err(io::Error::from_raw_os_error(libc::EXDEV));
+    }
+    let descriptors = confined(
+        &proc,
+        c"self/fd",
+        OFlags::PATH | OFlags::DIRECTORY,
+        Mode::empty(),
+        ResolveFlags::NO_XDEV,
+    )?;
+    let name = pin.as_raw_fd().to_string();
+    let access = if writable { OFlags::RDWR } else { OFlags::RDONLY };
+    let file = File::from(retry_resolution(|| {
+        openat2(
+            &descriptors,
+            name.as_str(),
+            access | OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOCTTY,
+            Mode::empty(),
+            ResolveFlags::empty(),
+        )
+    })?);
+    let actual = file.metadata()?;
+    if !actual.is_file() || original.dev() != actual.dev() || original.ino() != actual.ino() {
+        return Err(io::Error::from_raw_os_error(libc::ESTALE));
+    }
+    Ok(file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +179,44 @@ mod tests {
         fs,
         os::unix::{ffi::OsStrExt, fs::symlink},
     };
+
+    #[test]
+    fn reopening_survives_unlink_and_keeps_offsets_independent() -> io::Result<()> {
+        use std::io::{Read, Write};
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("item");
+        fs::write(&path, b"old")?;
+        let pin = entry(path.as_os_str().as_bytes(), libc::O_PATH)?;
+        fs::remove_file(&path)?;
+        fs::write(&path, b"new")?;
+        let mut reader = reopen_pin(&pin, false)?;
+        reopen_pin(&pin, true)?.write_all(b"O")?;
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes)?;
+        assert_eq!(bytes, b"Old");
+        assert_eq!(fs::read(path)?, b"new");
+        Ok(())
+    }
+
+    #[test]
+    fn reopening_refuses_links_devices_and_writable_directories() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let link = root.path().join("link");
+        symlink("/dev/null", &link)?;
+        let dir = entry(root.path().as_os_str().as_bytes(), libc::O_PATH)?;
+        assert!(reopen_pin(&dir, false)?.metadata()?.is_dir(), "lost directory type");
+        assert!(reopen_pin(&dir, true).is_err(), "accepted writable directory");
+        for path in [link.as_os_str().as_bytes(), b"/dev/null"] {
+            let pin = entry(path, libc::O_PATH | libc::O_NOFOLLOW)?;
+            for write in [false, true] {
+                assert!(
+                    matches!(reopen_pin(&pin, write), Err(e) if e.kind() == io::ErrorKind::InvalidInput),
+                    "unexpected reopen result for {path:?} write={write}"
+                );
+            }
+        }
+        Ok(())
+    }
 
     #[test]
     fn namespace_is_anchored_and_rejects_escape() -> Result<(), Box<dyn std::error::Error>> {

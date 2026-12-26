@@ -4,7 +4,7 @@ use rustix::fs::{self, AtFlags, Mode, OFlags, StatxFlags, XattrFlags};
 use std::{
     collections::VecDeque,
     fs::File,
-    io::{self, Read, Write},
+    io::{self, Write},
     os::{
         fd::AsRawFd,
         unix::fs::{FileExt, MetadataExt},
@@ -160,8 +160,7 @@ impl crate::LocalBackend {
         {
             return Ok((caps, key.mount, true));
         }
-        let mut random = [0; 16];
-        File::open("/dev/urandom")?.read_exact(&mut random)?;
+        let random = crate::namespace::nonce()?;
         let name = format!(".hics-probe-{:032x}", u128::from_le_bytes(random));
         fs::mkdirat(&parent, name.as_str(), Mode::RWXU)?;
         let child = crate::namespace::beneath(

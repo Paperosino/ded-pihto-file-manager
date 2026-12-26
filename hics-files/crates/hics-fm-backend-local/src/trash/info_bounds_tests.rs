@@ -33,7 +33,7 @@ fn descriptor_read_rejects_growth_after_metadata_and_stops_at_limit_plus_one()
     fs::write(&path, exact_limit_body()?)?;
     let mut reader = File::open(&path)?;
     assert_eq!(reader.metadata()?.len(), MAX_INFO_BYTES);
-    let mut writer = OpenOptions::new().append(true).open(&path)?;
+    let mut writer = std::fs::OpenOptions::new().append(true).open(&path)?;
     writer.write_all(&vec![b'x'; usize::try_from(MAX_INFO_BYTES)?])?;
     let error = read_info_body(&reader, &path).err().ok_or("growth must be refused")?;
     assert!(

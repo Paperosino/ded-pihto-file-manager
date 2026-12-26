@@ -26,7 +26,7 @@ use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, StatSync, VfsError};
 use std::{
     collections::hash_map::DefaultHasher,
     ffi::{CStr, CString, OsStr, OsString},
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     hash::{Hash, Hasher},
     io::{self, Read, Write},
     os::fd::AsRawFd,
@@ -1060,15 +1060,11 @@ pub(crate) fn purge_checked(
     // Hold `files/` open for the whole operation: classification and removal then use the
     // same directory, so re-pointing a parent path cannot redirect either step.
     let files_dir = trash_directory(files_dir)?;
-    // Classify through the pinned directory with `statx(AT_SYMLINK_NOFOLLOW)`: the same
-    // descriptor performs the removal, so a replaced name cannot change the decision.
-    let observed = crate::sys::stat_at(
-        files_dir.as_raw_fd(),
-        name.as_bytes(),
-        Follow::NoFollow,
-        StatSync::Refresh,
-    )
-    .map_err(|e| io_error(e, &entry.object_path))?;
+    let selected = crate::namespace::opened(&files_dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
+        .map_err(|e| io_error(e, &entry.object_path))?;
+    let observed =
+        crate::sys::stat_at(selected.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(|e| io_error(e, &entry.object_path))?;
     let uri = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
         .map_err(|e| invalid(e.to_string()))?;
     if expected.is_some_and(|id| {
@@ -1078,14 +1074,11 @@ pub(crate) fn purge_checked(
     }
     crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, &uri)?;
     if observed.kind == EntryKind::Directory {
-        // Only a real directory (never a symlink) is removed with its contents. The name is
-        // one validated component inside the pinned files/ directory, so the recursive
-        // removal stays inside the trash.
-        let path =
-            PathBuf::from(format!("/proc/self/fd/{}", files_dir.as_raw_fd())).join(&entry.name);
-        fs::remove_dir_all(&path)
+        crate::sys::removal::purge_directory(&files_dir, &name, &selected)
             .map_err(|source| VfsError::Published { uri: uri.clone(), source })?;
     } else {
+        crate::sys::removal::verify_purge_target(&files_dir, &name, &selected)
+            .map_err(|error| io_error(error, &entry.object_path))?;
         unlink_at(&files_dir, &name, &entry.object_path)?;
     }
     remove_info(entry).map_err(|error| VfsError::Published { uri, source: io::Error::other(error) })
@@ -1208,11 +1201,7 @@ pub async fn portal_candidate(
         if !pin.metadata().map_err(err)?.is_file() {
             return Err(VfsError::PermissionDenied { uri });
         }
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(format!("/proc/self/fd/{}", pin.as_raw_fd()))
-            .map_err(err)?;
+        let file = crate::namespace::reopen_pin(&pin, true).map_err(err)?;
         if !expected.matches_observation(observe_source(&file, b"", &uri)?)
             || !expected.matches_observation(observe_source(&parent, name.as_bytes(), &uri)?)
         {

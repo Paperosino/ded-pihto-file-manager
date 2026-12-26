@@ -2,6 +2,7 @@
 use crate::namespace;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, StatSync, VfsError};
+use std::{ffi::CStr, os::unix::fs::MetadataExt};
 use std::{fs::File, io, os::fd::AsRawFd};
 
 pub(crate) fn denied(error: io::Error, pin: &File, uri: &Uri) -> VfsError {
@@ -108,10 +109,132 @@ pub(crate) fn remove_one(
     Ok(())
 }
 
+fn purge_pin(parent: &File, name: &CStr) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags, ResolveFlags};
+    if matches!(name.to_bytes(), b"" | b"." | b"..") || name.to_bytes().contains(&b'/') {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    Ok(namespace::confined(
+        parent,
+        name,
+        OFlags::PATH | OFlags::NOFOLLOW,
+        Mode::empty(),
+        ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
+    )?
+    .into())
+}
+
+pub(crate) fn verify_purge_target(parent: &File, name: &CStr, expected: &File) -> io::Result<()> {
+    let current = purge_pin(parent, name)?.metadata()?;
+    let original = expected.metadata()?;
+    if current.dev() != original.dev() || current.ino() != original.ino() {
+        return Err(io::Error::from_raw_os_error(libc::ESTALE));
+    }
+    Ok(())
+}
+
+/// Only for explicitly approved recursive purges. Each level holds an open
+/// directory until rmdir. Never cross a mount, including same-device binds.
+/// An error may follow partial progress. Linux cannot compare-and-unlink.
+pub(crate) fn purge_directory(
+    parent: &File,
+    name: &std::ffi::CStr,
+    selected: &File,
+) -> io::Result<()> {
+    use rustix::fs::{AtFlags, Dir, Mode, OFlags, unlinkat};
+    use std::ffi::CString;
+
+    struct Frame {
+        name: CString,
+        dir: File,
+        rows: Dir,
+    }
+    impl Frame {
+        fn new(name: &CStr, dir: File) -> io::Result<Self> {
+            let rows = Dir::new(namespace::beneath(
+                &dir,
+                c".",
+                OFlags::RDONLY | OFlags::DIRECTORY,
+                Mode::empty(),
+            )?)?;
+            Ok(Self { name: name.to_owned(), dir, rows })
+        }
+    }
+
+    verify_purge_target(parent, name, selected)?;
+    let mut stack = vec![Frame::new(name, selected.try_clone()?)?];
+    while let Some(frame) = stack.last_mut() {
+        if let Some(row) = frame.rows.next() {
+            let row = row?;
+            let leaf = row.file_name();
+            if matches!(leaf.to_bytes(), b"." | b"..") {
+                continue;
+            }
+            let child = purge_pin(&frame.dir, leaf)?;
+            if child.metadata()?.is_dir() {
+                stack.push(Frame::new(leaf, child)?);
+            } else {
+                verify_purge_target(&frame.dir, leaf, &child)?;
+                unlinkat(&frame.dir, leaf, AtFlags::empty())?;
+            }
+        } else {
+            let completed = stack.pop().ok_or_else(|| io::Error::other("missing purge frame"))?;
+            let base = stack.last().map_or(parent, |ancestor| &ancestor.dir);
+            verify_purge_target(base, &completed.name, &completed.dir)?;
+            unlinkat(base, completed.name.as_c_str(), AtFlags::REMOVEDIR)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::{fs, os::unix::fs::symlink};
+    #[test]
+    fn purge_admission_rejects_mounts_and_non_components() -> io::Result<()> {
+        // Admission only. No deletion calls on the host filesystem.
+        let root = File::open("/")?;
+        assert_eq!(
+            purge_pin(&root, c"proc").err().and_then(|e| e.raw_os_error()),
+            Some(libc::EXDEV)
+        );
+        for name in [c".", c"..", c"", c"etc/passwd", c"/"] {
+            assert!(
+                matches!(purge_pin(&root, name), Err(e) if e.kind() == io::ErrorKind::InvalidInput),
+                "accepted invalid purge component {name:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn purge_refuses_swapped_roots_and_never_descends_into_links() -> io::Result<()> {
+        let work = tempfile::tempdir()?;
+        let parent = File::open(work.path())?;
+        let root = work.path().join("tree");
+        let other = work.path().join("replacement");
+        fs::create_dir_all(root.join("child"))?;
+        fs::write(root.join("child/file"), b"remove")?;
+        fs::create_dir(&other)?;
+        fs::write(other.join("keep"), b"untouched")?;
+        symlink(&other, root.join("child/link"))?;
+        let selected = File::open(&root)?;
+        fs::rename(&root, work.path().join("old"))?;
+        fs::create_dir(&root)?;
+        assert_eq!(
+            purge_directory(&parent, c"tree", &selected).err().and_then(|e| e.raw_os_error()),
+            Some(libc::ESTALE)
+        );
+        assert!(root.is_dir(), "replacement at {root:?} was removed");
+        assert_eq!(fs::read(work.path().join("old/child/file"))?, b"remove");
+        purge_directory(&parent, c"old", &selected)?;
+        let removed = work.path().join("old");
+        hics_fm_test_fs::assert_absent!(removed, "purge left the selected directory: {removed:?}");
+        assert_eq!(fs::read(other.join("keep"))?, b"untouched");
+        Ok(())
+    }
+
     #[test]
     fn replacement_refused_and_link_removal_preserves_target()
     -> Result<(), Box<dyn std::error::Error>> {

@@ -199,7 +199,7 @@ fn inspect(
     observe(&pin)?;
     // Reopen only an already inspected ordinary file/directory, never a swapped
     // pathname, terminal, FIFO or device. This also isolates SEEK_DATA offsets.
-    let file = File::open(format!("/proc/self/fd/{}", pin.as_raw_fd())).map_err(io_error)?;
+    let file = crate::namespace::reopen_pin(&pin, false).map_err(io_error)?;
     for _ in 0..2 {
         cx.check()?;
         let before = observe(&file)?;

@@ -266,19 +266,7 @@ impl CacheDir {
         if bytes.len() > MAX_PNG_BYTES {
             return Err(invalid("cache.write_limit"));
         }
-        let mut nonce = [0u8; 16];
-        let mut filled = 0;
-        while filled < nonce.len() {
-            match rustix::rand::getrandom(
-                &mut nonce[filled..],
-                rustix::rand::GetRandomFlags::empty(),
-            ) {
-                Ok(0) => return Err(io::Error::other("cache.no_nonce")),
-                Ok(count) => filled += count,
-                Err(Errno::INTR) => {},
-                Err(error) => return Err(error.into()),
-            }
-        }
+        let nonce = crate::namespace::nonce()?;
         const HEX: &[u8; 16] = b"0123456789abcdef";
         let nonce: String = nonce
             .iter()
