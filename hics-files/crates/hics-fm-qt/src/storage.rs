@@ -233,6 +233,7 @@ impl qobject::StorageModel {
             return 0;
         }
         let text = start.to_string();
+        #[cfg(feature = "gvfs")]
         if self.rust().browser.is_none() {
             let Some(row) =
                 self.rust().gvfs_page.as_ref().and_then(|page| gvfs::picker_child(page, &text))
