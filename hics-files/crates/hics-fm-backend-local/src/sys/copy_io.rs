@@ -46,12 +46,6 @@ pub(crate) fn link_times(fd: RawFd, times: &[libc::timespec; 2]) -> i32 {
         )
     }
 }
-pub(crate) fn link(source: &CStr, dir: RawFd, name: &CStr) -> i32 {
-    // SAFETY: both C strings remain live through linkat. Only the source link is followed.
-    unsafe {
-        libc::linkat(libc::AT_FDCWD, source.as_ptr(), dir, name.as_ptr(), libc::AT_SYMLINK_FOLLOW)
-    }
-}
 pub(crate) fn symlink(text: &CStr, dir: RawFd, name: &CStr) -> i32 {
     // SAFETY: both inputs are terminated and live for the syscall.
     unsafe { libc::symlinkat(text.as_ptr(), dir, name.as_ptr()) }

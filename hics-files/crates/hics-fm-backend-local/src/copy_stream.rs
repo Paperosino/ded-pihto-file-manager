@@ -7,9 +7,7 @@ use hics_fm_vfs::{
     StreamSource, VfsError,
 };
 use std::{
-    ffi::CString,
     fs::Permissions,
-    io,
     os::{
         fd::AsRawFd,
         unix::fs::{FileExt, MetadataExt, PermissionsExt},
@@ -242,16 +240,13 @@ fn copy_stream_inner(
         Ok(published_identity)
     })();
     let published_identity = prepared?;
-    let descriptor = CString::new(format!("/proc/self/fd/{}", output.as_raw_fd()))
-        .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+    let descriptor = crate::namespace::ProcPin::new(&output).map_err(map_target)?;
     context.check()?;
     if let Some((_, expected)) = shared {
         check_directory(target_parent, expected, to)?;
         context.check()?;
     }
-    if crate::sys::copy_io::link(&descriptor, target.as_raw_fd(), &target_name) != 0 {
-        return Err(map_target(io::Error::last_os_error()));
-    }
+    descriptor.publish(&target, &target_name).map_err(map_target)?;
     if let Some(stage) = named_stage {
         drop(output);
         stage.finish().map_err(|source| VfsError::Published { uri: to.clone(), source })?;

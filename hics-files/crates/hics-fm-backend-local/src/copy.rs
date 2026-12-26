@@ -572,8 +572,7 @@ fn copy_inner(
         Err(error) => return Err(error.at_write_target(to)),
     };
     if !direct {
-        let descriptor = CString::new(format!("/proc/self/fd/{}", output.as_raw_fd()))
-            .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+        let descriptor = crate::namespace::ProcPin::new(&output).map_err(map_target)?;
         // The forced refresh above may have blocked on a hard NFS mount.
         // A deadline or cancellation observed here still precedes publication.
         context.check()?;
@@ -584,9 +583,7 @@ fn copy_inner(
         // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
         // follows only that trusted proc link, NOT the destination leaf. linkat atomically
         // refuses every existing target entry, including a dangling symlink.
-        if crate::sys::copy_io::link(&descriptor, target.as_raw_fd(), &target_name) != 0 {
-            return Err(map_target(io::Error::last_os_error()));
-        }
+        descriptor.publish(&target, &target_name).map_err(map_target)?;
     }
     checkpoint(Checkpoint::Published);
     // Cancellation after publication must not conceal a committed namespace change.

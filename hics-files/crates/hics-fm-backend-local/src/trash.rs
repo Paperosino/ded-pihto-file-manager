@@ -865,7 +865,8 @@ fn copy_into_trash(
 /// Derive Path= from the pinned parent. Never resolve the final symlink.
 /// A detached or renamed directory must not produce an unusable restore path.
 fn recorded_source(parent: &File, leaf: &std::ffi::CStr, uri: &Uri) -> Result<PathBuf, VfsError> {
-    let path = fs::read_link(format!("/proc/self/fd/{}", parent.as_raw_fd()))
+    let path = crate::namespace::ProcPin::new(parent)
+        .and_then(|pin| pin.path())
         .map_err(|e| VfsError::from_io(e, uri))?;
     let reopened = crate::namespace::open(path.as_os_str().as_bytes(), uri)
         .map_err(|e| checked_source_error(e, uri))?;

@@ -57,7 +57,6 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
         return Err(VfsError::Unsupported { op: "open special file", scheme: "file" });
     }
     // Reopen the pinned object, not the original (replaceable) pathname.
-    let descriptor = format!("/proc/self/fd/{}", path.as_raw_fd());
     let open_pinned = |write| crate::namespace::reopen_pin(&path, write);
     let (file, writable) = if external_file {
         (open_pinned(false).map_err(fail)?, false)
@@ -67,7 +66,8 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
             Err(_) => (open_pinned(false).map_err(fail)?, false),
         }
     };
-    let resolved = std::fs::read_link(&descriptor).map_err(fail)?;
+    let resolved =
+        crate::namespace::ProcPin::new(&path).and_then(|pin| pin.path()).map_err(fail)?;
     let mut prefix = [0; 4096];
     let size = file.read_at(&mut prefix, 0).map_err(fail)?;
     let bytes = &prefix[..size];

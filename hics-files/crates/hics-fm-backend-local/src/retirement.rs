@@ -313,7 +313,7 @@ enum ClaimStage {
 /// This is an observation, not a capability for a later path-based mutation.
 fn confirmed_directory(file: &File) -> Option<Uri> {
     use std::os::unix::ffi::OsStrExt;
-    let path = std::fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd())).ok()?;
+    let path = crate::namespace::ProcPin::new(file).and_then(|pin| pin.path()).ok()?;
     let bytes = path.as_os_str().as_bytes();
     let uri = Uri::from_absolute_bytes(bytes).ok()?;
     let reopened = crate::namespace::open(bytes, &uri).ok()?;

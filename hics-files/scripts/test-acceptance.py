@@ -2,6 +2,9 @@
 import json
 import os
 from pathlib import Path
+import signal
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,6 +14,45 @@ import acceptance_contract as rules
 
 
 class Acceptance(unittest.TestCase):
+    def test_stage_termination_releases_grandchild_lock(self):
+        import fcntl
+        # Only the grandchild owns this lock. It acknowledges acquisition
+        # before the stage signals its parent, with a bounded fallback.
+        worker = """
+import fcntl, sys, signal
+signal.alarm(12)
+with open(sys.argv[1], 'w') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    print('ready', flush=True)
+    signal.pause()
+"""
+        child = """
+import os, signal, subprocess, sys
+signal.alarm(12)
+worker = subprocess.Popen([sys.executable, "-c", sys.argv[1], sys.argv[2]],
+                          stdout=subprocess.PIPE)
+assert worker.stdout.readline().strip() == b'ready'
+os.kill(os.getppid(), signal.SIGTERM)
+signal.pause()
+"""
+        runner = """
+import os, sys, pathlib, acceptance
+acceptance.run_stage([sys.executable, '-c', *sys.argv[2:]], pathlib.Path(sys.argv[1]), os.environ)
+"""
+        lock = self.root / "stage.lock"
+        log = self.root / "terminated.log"
+        result = subprocess.run([sys.executable, "-B", "-c", runner, str(log), child, worker, str(lock)],
+                                cwd=Path(__file__).parent, timeout=10, check=False)
+        self.assertEqual(result.returncode, 128 + signal.SIGTERM)
+        with lock.open() as stream:
+            previous = signal.signal(signal.SIGALRM, lambda *_: self.fail("stage lock orphaned"))
+            try:
+                signal.alarm(3)
+                fcntl.flock(stream, fcntl.LOCK_EX)
+            finally:
+                signal.alarm(0)
+                signal.signal(signal.SIGALRM, previous)
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory(dir=os.getenv("TMPDIR","/var/tmp"))
         self.addCleanup(tmp.cleanup)

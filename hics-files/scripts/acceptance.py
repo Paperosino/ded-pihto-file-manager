@@ -1327,17 +1327,40 @@ def commands(out,binary,cases,selected,base):
 
 
 def run_stage(argv,log,env):
+    # Stage leaders run in a separate session so a timeout can stop the
+    # whole tree. Forward termination even when only the runner is signalled.
+    proc = None
+    pending = None
+
+    def terminate(signum, _frame):
+        nonlocal pending
+        pending = signum
+        # During Popen defer delivery until we have the process group ID.
+        if proc is not None:
+            raise SystemExit(128 + signum)
+
     with log.open("wb") as stream:
-        proc=subprocess.Popen(argv,cwd=ROOT,env=env,stdout=stream,stderr=subprocess.STDOUT,start_new_session=True)
+        previous = {sig: signal.signal(sig, terminate)
+                    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
         try:
+            proc = subprocess.Popen(argv, cwd=ROOT, env=env, stdout=stream,
+                                    stderr=subprocess.STDOUT, start_new_session=True)
+            if pending is not None:
+                raise SystemExit(128 + pending)
             return proc.wait(timeout=2400)
         except BaseException:
-            try:
-                os.killpg(proc.pid,signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            proc.wait()
+            for sig in previous:
+                signal.signal(sig, signal.SIG_IGN)
+            if proc is not None and proc.returncode is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait()
             raise
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
 
 
 def stages_for(plans):

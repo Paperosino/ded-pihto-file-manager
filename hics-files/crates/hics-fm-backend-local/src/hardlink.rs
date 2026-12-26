@@ -1,7 +1,7 @@
 //! Checked no-clobber regular-file hard links for copied inode groups.
 use hics_fm_core::Uri;
 use hics_fm_vfs::{EntryKind, Follow, LocalIdentity, OpContext, StatSync, VfsError};
-use std::{ffi::CString, os::fd::AsRawFd};
+use std::os::fd::AsRawFd;
 
 pub(crate) fn create(
     from: Uri,
@@ -45,13 +45,9 @@ fn create_inner(
         .filter(|id| expected_source.matches_observation(*id))
         .ok_or_else(|| VfsError::SourceChanged { uri: from.clone() })?;
     crate::sys::removal::preflight(metadata.attributes, metadata.attributes_mask, &from)?;
-    let descriptor_path = format!("/proc/self/fd/{}", pinned.as_raw_fd());
-    let descriptor = CString::new(descriptor_path.as_bytes())
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    // Reopen the pinned inode for strict sync, not the mutable source pathname.
-    let sync_source = std::fs::OpenOptions::new()
-        .read(true)
-        .open(&descriptor_path)
+    let descriptor =
+        crate::namespace::ProcPin::new(&pinned).map_err(|error| VfsError::from_io(error, &from))?;
+    let sync_source = crate::namespace::reopen_pin(&pinned, false)
         .map_err(|error| VfsError::from_io(error, &from))?;
     let target = crate::namespace::open(target_path, &to)?;
     let actual = crate::sys::stat_at(target.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
@@ -85,9 +81,7 @@ fn create_inner(
     before_link()?;
     // SAFETY: proc source refers to our live pinned fd; destination is one validated
     // component under a held directory fd. The kernel atomically refuses existing names.
-    if crate::sys::copy_io::link(&descriptor, target.as_raw_fd(), &target_name) != 0 {
-        return Err(VfsError::from_io(std::io::Error::last_os_error(), &to));
-    }
+    descriptor.publish(&target, &target_name).map_err(|error| VfsError::from_io(error, &to))?;
     // No cancellation checks after publication: a committed new name is not a rollback.
     let finish = || -> std::io::Result<LocalIdentity> {
         sync_source.sync_all()?;
