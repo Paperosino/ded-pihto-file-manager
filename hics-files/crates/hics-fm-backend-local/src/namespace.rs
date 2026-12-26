@@ -120,9 +120,12 @@ pub(crate) fn nonce() -> io::Result<[u8; 16]> {
     let mut nonce = [0u8; 16];
     let mut filled = 0;
     while filled < nonce.len() {
-        match rustix::rand::getrandom(&mut nonce[filled..], rustix::rand::GetRandomFlags::empty()) {
+        let remaining =
+            nonce.get_mut(filled..).ok_or_else(|| io::Error::other("invalid entropy offset"))?;
+        match rustix::rand::getrandom(&mut *remaining, rustix::rand::GetRandomFlags::empty()) {
             Ok(0) => return Err(io::Error::other("no entropy returned")),
-            Ok(count) => filled += count,
+            Ok(count) if count <= remaining.len() => filled += count,
+            Ok(_) => return Err(io::Error::other("invalid entropy length")),
             Err(rustix::io::Errno::INTR) => {},
             Err(error) => return Err(error.into()),
         }
