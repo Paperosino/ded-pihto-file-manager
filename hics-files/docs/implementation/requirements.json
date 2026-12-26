@@ -4634,7 +4634,13 @@
         "crates/hics-fm-vfs/src/batch.rs",
         "crates/hics-fm-search/src/provider.rs",
         "crates/hics-fm-meta/src/image_header.rs",
-        "crates/hics-fm-cli/src/archive_mount.rs"
+        "crates/hics-fm-cli/src/archive_mount.rs",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-qt/src/important_places_watch.rs",
+        "crates/hics-fm-qt/src/copy_sources.rs",
+        "crates/hics-fm-qt/src/report_store.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
@@ -4648,9 +4654,11 @@
         "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices",
         "rust:hics-fm-storage:native::transfer::recovery::tests::resume_checks_prefix_before_extending",
         "rust:hics-fm-core:uri::tests::percent_encoding_covers_every_octet",
-        "rust:hics-fm-testkit:tests::sample_contract"
+        "rust:hics-fm-testkit:tests::sample_contract",
+        "rust:hics-fm-qt:preview::tests::preview_base64_vectors_and_text_prefixes",
+        "rust:hics-fm-qt:preferences::tests::checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar"
       ],
-      "remaining": "Вне проверенных модулей осталось 560 индексных выражений по syn, включая JSON. Qt 314, backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
+      "remaining": "Вне проверенных модулей осталось 246 индексных выражений по syn. backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
     },
     {
       "id": "REQ-ENG-047",
@@ -5604,7 +5612,8 @@
         "crates/hics-fm-ops/src/retirement_coverage.rs",
         "crates/hics-fm-ops/src/engine/batch.rs",
         "crates/hics-fm-backend-local/src/trash.rs",
-        "crates/hics-fm-qt/src/model.rs"
+        "crates/hics-fm-qt/src/model.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5615,9 +5624,10 @@
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
         "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
         "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
-        "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total"
+        "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
       ],
-      "remaining": "Осталось 29 внешних модулей под cfg(test), включая помощники. Требуется разобрать их по назначению с учётом лимита 1500 строк."
+      "remaining": "Осталось 28 внешних модулей под cfg(test), включая помощники. Требуется разобрать их по назначению с учётом лимита 1500 строк."
     },
     {
       "id": "REQ-ENG-101",
@@ -17272,7 +17282,7 @@
         "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full",
         "script:barriers-normal"
       ],
-      "remaining": "44d01ae7. Прямые сигналы Qt, число и максимум интервала в мс — 100/110, 259/131, 286/115. Пик 10 в каждой серии. При навигации превышены 117 мс. Разделить стоимость смены состояния папки и обработки сигналов QML внутри Enter и Home."
+      "remaining": "8f520592. При навигации 316 и 323 сигнала Qt с максимальными интервалами 133 и 131 мс. Пик 10 за скользящую секунду. Обе серии превысили 117 мс. Отдельно измерить очередь GUI и обработчики snapshotChanged."
     },
     {
       "id": "REQ-OPS-134",
@@ -27408,8 +27418,7 @@
         "scripts/test-acceptance.py",
         "scripts/quality_health.py",
         "scripts/review_policy.py",
-        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
-        "crates/hics-fm-qt/src/thumbnail_bitmaps.rs"
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-144.json",

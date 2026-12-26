@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-100",
   "spec": "| REQ-ENG-100 | Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`. | MUST | юнит-тест рядом виден при правке; интеграционный не тянет приватные детали | `cargo nextest list` |",
-  "build": "1b1a91c805f7dfce366fa9ebbb41fbdc3268fb0b",
-  "review": "Самопроверка §32 вне DSH. Сверка исходников и внешних потребителей с RUST_INTERFACES.md.",
+  "build": "8f52059289ea55c9824dcc6627339c0a3492ad73",
+  "review": "Самопроверка §32 вне DSH. Проверены инвентаризация syn, изменения Qt и тесты.",
   "criteria": [
     {
       "condition": "Перенос девяти модулей к реализации с сохранением имён тестов.",
@@ -65,10 +65,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Разместить генератор BMP в модуле тестов миниатюр",
+      "route": "docs/implementation/RUST_INTERFACES.md",
+      "expected": "Разместить генератор BMP в модуле тестов миниатюр",
+      "observed": "29 → 28 внешних модулей. Генератор и тесты используют один файл без превышения лимита.",
+      "check": "script:rust-contracts + rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`.",
       "verdict": "NOT RUN",
-      "reason": "Осталось 29 внешних модулей под cfg(test), включая помощники. Требуется разобрать их по назначению с учётом лимита 1500 строк."
+      "reason": "Осталось 28 внешних модулей под cfg(test), включая помощники. Требуется разобрать их по назначению с учётом лимита 1500 строк."
     }
   ],
-  "criteria_change": "Перенос девяти модулей к реализации с сохранением имён тестов."
+  "criteria_change": "Разместить генератор BMP в модуле тестов миниатюр"
 }

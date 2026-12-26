@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "76f9b83041c0193074b07eac739ad3df7a824ac4",
-  "review": "Самопроверка §32 вне DSH. Сверка diff и инвентаризации syn до и после изменений.",
+  "build": "8f52059289ea55c9824dcc6627339c0a3492ad73",
+  "review": "Самопроверка §32 вне DSH. Проверены инвентаризация syn, изменения Qt и тесты.",
   "criteria": [
     {
       "condition": "Проверять границы во всех исходных модулях storage",
@@ -91,10 +91,23 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Запрет прямой индексации в исходниках Qt в охвате syn",
+      "route": "docs/implementation/RUST_INTERFACES.md",
+      "expected": "Запрет прямой индексации в исходниках Qt в охвате syn",
+      "observed": "314 → 0. Проверены границы буферов, декодирование и настройки. Сканер включает новые файлы Qt.",
+      "check": "script:rust-contracts + rust:hics-fm-qt:preview::tests::preview_base64_vectors_and_text_prefixes + rust:hics-fm-qt:preferences::tests::checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-qt:preview::tests::preview_base64_vectors_and_text_prefixes",
+        "rust:hics-fm-qt:preferences::tests::checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`).",
       "verdict": "NOT RUN",
-      "reason": "Вне проверенных модулей осталось 560 индексных выражений по syn, включая JSON. Qt 314, backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
+      "reason": "Вне проверенных модулей осталось 246 индексных выражений по syn. backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
     }
   ],
-  "criteria_change": "Проверять ещё девять крейтов целиком, включая новые модули."
+  "criteria_change": "Запрет прямой индексации в исходниках Qt в охвате syn"
 }
