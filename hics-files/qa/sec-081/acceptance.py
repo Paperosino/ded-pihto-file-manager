@@ -499,7 +499,7 @@ def libsecret_channel_problems(auth: str, native: str,
                 '&user, auth::Operation::Load) .await? .ok_or(crate::StorageError::NotSaved)?; }',
                 'if let Some((url, user, password)) = save {',
                 'if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {',
-                'view["warning"] = json!("vault");',
+                'view.as_object_mut() .ok_or(crate::StorageError::Invalid)? .insert("warning".into(), json!("vault"));',
             ),
         ))
     return problems

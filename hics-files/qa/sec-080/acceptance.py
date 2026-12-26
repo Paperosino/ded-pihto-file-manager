@@ -600,7 +600,7 @@ def native_login_problems(native: str, storage_qt: str) -> list[str]:
                 'let mut view = browser.list(url.clone()).await?;',
                 'if let Some((url, user, password)) = save {',
                 'if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {',
-                'view["warning"] = json!("vault");',
+                'view.as_object_mut() .ok_or(crate::StorageError::Invalid)? .insert("warning".into(), json!("vault"));',
             ),
         ))
         list_at = login.find('let mut view = browser.list(url.clone()).await?;')
@@ -731,7 +731,7 @@ def config_secret_problems(places_storage: str, places_storage_raw: str,
                 'address: field("address")?',
                 'user: field("user")?',
                 'auth: field("auth")?',
-                'implicit: req["implicit"] == true',
+                'implicit: req.get("implicit").and_then(Value::as_bool) == Some(true)',
                 'self.save(&book)?;',
             ),
         ))

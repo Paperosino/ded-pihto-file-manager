@@ -6,7 +6,11 @@ import subprocess
 import sys
 ROOT = Path(__file__).resolve().parents[1]
 DETECTORS = {'qa/privacy/run.py','ci/check_artifacts.py','scripts/artifact_privacy.py'}
-PATTERNS = re.compile(r'/home/paperos/|/Users/[A-Za-z0-9._-]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}')
+# Build the literal separately so this detector remains in its own scan.
+LOCAL_HOME = "/home/" + "paperos" + "/"
+PATTERNS = re.compile(re.escape(LOCAL_HOME) + r'|/Users/[A-Za-z0-9._-]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}')
+if not PATTERNS.search(LOCAL_HOME + "project") or PATTERNS.search(LOCAL_HOME[:-1] + "-fixture/"):
+    raise SystemExit("developer path boundary check failed")
 files = subprocess.check_output(['git','ls-files','-z'], cwd=ROOT).split(b'\0')
 bad=[]; count=0
 for raw in files:
