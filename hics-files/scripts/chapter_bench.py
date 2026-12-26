@@ -67,7 +67,7 @@ def search_metrics(log):
             raise ValueError(f"missing or duplicate search evidence: {pattern}")
         return matches[0]
 
-    elapsed = one(r"visited=1001001 resumed=(?:true|false) elapsed=(\d+\.\d+)")
+    elapsed = one(r"walk visited=1001001 indexed=false elapsed=(\d+\.\d+)")
     warm = one(r"warm_n=50 p50_ms=(\d+\.\d+) p95_ms=\d+\.\d+ max_ms=\d+\.\d+")
     size = int(one(r"cache_bytes (\d+)"))
     return {SCAN: metric(float(elapsed), 8, "с"), SEARCH: metric(float(warm), 80, "мс"),
@@ -200,7 +200,13 @@ def execute(rows, names, root, runner=run_route):
             raise ValueError(f"no benchmark for {name}")
         groups.setdefault(route, []).append(name)
     for route, selected in groups.items():
-        with tempfile.TemporaryDirectory(dir=root, prefix="chapter-") as directory:
+        # Listing needs ext4 while the clone benchmark needs Btrfs.
+        parent = root
+        if route == "listing" and os.environ.get("HICS_CHAPTER_EXT4"):
+            parent = Path(os.environ["HICS_CHAPTER_EXT4"]).resolve(strict=True)
+            if not parent.is_dir() or shutil.disk_usage(parent).free < 2 * 2**30:
+                raise ValueError("need a disk directory with 2 GiB free for listing")
+        with tempfile.TemporaryDirectory(dir=parent, prefix="chapter-") as directory:
             results = runner(route, Path(directory))
         if results.keys() != {name for name, row in rows.items() if row["route"] == route}:
             raise ValueError(f"incomplete benchmark: {route}")

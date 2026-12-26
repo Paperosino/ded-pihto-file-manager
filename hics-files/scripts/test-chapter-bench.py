@@ -50,6 +50,12 @@ class Benchmarks(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit("PASS 59 named routes, 23 new diagnostics")
 
+    def test_incomplete_chapter_report(self):
+        import chapter_ci
+        for rows in ([], [{"name": "unknown"}] * 59):
+            with self.assertRaises(ValueError):
+                chapter_ci.check(rows)
+
     def test_exact_names(self):
         self.assertEqual(len(self.rows), 59)
         for name, (route, budget) in EXTRA.items():
@@ -87,13 +93,13 @@ class Benchmarks(unittest.TestCase):
                 grid_metrics(row | wrong)
 
     def test_search_boundaries(self):
-        log = ("visited=1001001 resumed=true elapsed=8.000\ncache_bytes 209715200\n"
+        log = ("walk visited=1001001 indexed=false elapsed=8.000\ncache_bytes 209715200\n"
                "warm_n=50 p50_ms=80.000 p95_ms=100.000 max_ms=120.000\n")
         for name, source, bigger in ((SCAN, "8.000", "8.001"), (SEARCH, "80.000", "80.001"),
                                      (SIZE, "209715200", "209715201")):
             self.assertFalse(search_metrics(log)[name]["exceeded"])
             self.assertTrue(search_metrics(log.replace(source, bigger))[name]["exceeded"])
-        for bad in [log * 2, log.replace("1001001", "1001000"), log.replace("n=50", "n=5"),
+        for bad in [log * 2, log.replace("walk visited=1001001 indexed=false", "visited=1001001 resumed=true"), log.replace("1001001", "1001000"), log.replace("n=50", "n=5"),
                     log.replace("209715200", "0")]:
             with self.assertRaises(ValueError):
                 search_metrics(bad)

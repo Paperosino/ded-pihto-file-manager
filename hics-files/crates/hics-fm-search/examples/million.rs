@@ -33,6 +33,32 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         }
         println!("create_seconds={:.3}", start.elapsed().as_secs_f64());
         let start = Instant::now();
+        let visited = std::cell::Cell::new(0_u64);
+        let needle = key(999999);
+        let raw = hics_fm_search::search(
+            &hics_fm_search::SearchPaths::from_environment()?,
+            &uri,
+            &needle,
+            true,
+            || {
+                visited.set(visited.get() + 1);
+                false
+            },
+        )?;
+        let elapsed = start.elapsed().as_secs_f64();
+        let walk: Value = serde_json::from_str(&raw)?;
+        if walk["indexed"] != false
+            || walk["scanIncomplete"] != false
+            || walk["errors"] != 0
+            || walk["visited"] != 1_001_001
+            || walk["rows"].as_array().map(Vec::len) != Some(1)
+            || walk["rows"][0]["name"] != format!("{needle}.txt")
+            || visited.get() < 1_001_001
+        {
+            return Err(format!("invalid unindexed walk {walk}").into());
+        }
+        println!("walk visited=1001001 indexed=false elapsed={elapsed:.6}");
+        let start = Instant::now();
         let mut previous = 0;
         loop {
             let (v, _) = query(999999)?;
