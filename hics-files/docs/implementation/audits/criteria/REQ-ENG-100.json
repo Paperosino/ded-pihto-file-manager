@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-ENG-100",
   "spec": "| REQ-ENG-100 | Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`. | MUST | юнит-тест рядом виден при правке; интеграционный не тянет приватные детали | `cargo nextest list` |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Проверить кэш через публичный API в tests и обработку суммы в модуле модели",
+      "expected": "Проверить кэш через публичный API в tests и обработку суммы в модуле модели",
+      "observed": "Две независимые интеграционные проверки и модульный тест модели прошли.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory + rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files + rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
+      "probes": [
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+        "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
+        "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Проверить несколько публичных маршрутов одним интеграционным тестом из tests/",
       "expected": "Проверить несколько публичных маршрутов одним интеграционным тестом из tests/",
@@ -46,5 +59,5 @@
       "reason": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }

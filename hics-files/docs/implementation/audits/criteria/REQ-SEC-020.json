@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-SEC-020",
   "spec": "| REQ-SEC-020 | Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией. | MUST |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Копировать дерево между томами от закреплённых объектов",
+      "expected": "Копировать дерево между томами от закреплённых объектов",
+      "observed": "После замены обоих каталогов исходные байты обнаружены в старом каталоге назначения. Реальная EXDEV и синхронизации подтверждены системными вызовами.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege + rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Открывать потомков рекурсивного наблюдения от живого родителя",
       "expected": "Открывать потомков рекурсивного наблюдения от живого родителя",
@@ -145,5 +157,5 @@
       "reason": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }

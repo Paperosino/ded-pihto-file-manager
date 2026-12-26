@@ -4213,7 +4213,8 @@
         "crates/hics-fm-backend-local/src/batch_access.rs",
         "docs/implementation/COPY_DURABILITY.md",
         "crates/hics-fm-backend-local/src/watch/recursive.rs",
-        "crates/hics-fm-backend-local/src/metadata.rs"
+        "crates/hics-fm-backend-local/src/metadata.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-025.json",
@@ -4222,7 +4223,9 @@
         "script:view-perf",
         "rust:hics-fm-backend-local:readable_window_returns_same_allocation_and_preserves_binary_names",
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
-        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity"
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+        "rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime"
       ],
       "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     },
@@ -4239,14 +4242,16 @@
         "crates/hics-fm-core/src/view_state.rs",
         "crates/hics-fm-backend-local/src/metadata.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
-        "crates/hics-fm-backend-local/tests/prepare.rs"
+        "crates/hics-fm-backend-local/tests/prepare.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-026.json",
         "script:rust-contracts",
         "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
-        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity"
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege"
       ],
       "remaining": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
     },
@@ -4369,7 +4374,9 @@
         "crates/hics-fm-ops/src/engine/copy_window.rs",
         "crates/hics-fm-qt/src/copy_batch.rs",
         "crates/hics-fm-backend-local/src/watch/recursive.rs",
-        "crates/hics-fm-backend-local/src/lib.rs"
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-qt/src/trash_model.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-032.json",
@@ -4395,7 +4402,9 @@
         "scripts/workspace-acceptance.sh",
         "script:barriers-normal",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
-        "rust:hics-fm-backend-local:missing_root_returns_with_same_id_and_releases_old_subtree"
+        "rust:hics-fm-backend-local:missing_root_returns_with_same_id_and_releases_old_subtree",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_special_child_keeps_description_and_both_trees",
+        "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total"
       ],
       "remaining": "Нужна единая приёмка с полным набором стендов. Не считать ошибку доставки равнозначной откату. Реальный отказ InvokeMethodFailed не инжектировался."
     },
@@ -4610,15 +4619,18 @@
         "qa/rust-contracts/src/main.rs",
         "crates/hics-fm-backend-archive/src/lib.rs",
         "crates/hics-fm-backend-local/src/metadata.rs",
-        "crates/hics-fm-backend-local/src/namespace.rs"
+        "crates/hics-fm-backend-local/src/namespace.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
         "script:rust-contracts",
         "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
-        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity"
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+        "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files"
       ],
-      "remaining": "Осталось 868 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "remaining": "Осталось 866 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     },
     {
       "id": "REQ-ENG-047",
@@ -5557,7 +5569,9 @@
         "scripts/core_isolation.py",
         "crates/hics-fm-core/src/size_format.rs",
         "crates/hics-fm-backend-local/tests/core_metadata.rs",
-        "crates/hics-fm-backend-local/tests/prepare.rs"
+        "crates/hics-fm-backend-local/tests/prepare.rs",
+        "crates/hics-fm-backend-local/tests/trash_sizes.rs",
+        "crates/hics-fm-qt/src/trash_model.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5565,7 +5579,10 @@
         "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
         "rust:hics-fm-core:size_format::tests::block_accounting_is_saturating_and_respects_the_sparse_threshold",
         "rust:hics-fm-backend-local:a_permission_change_moves_ctime_but_not_mtime",
-        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes"
+        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+        "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
+        "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total"
       ],
       "remaining": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
     },
@@ -20610,7 +20627,10 @@
         "crates/hics-fm-backend-local/src/batch_access.rs",
         "crates/hics-fm-backend-local/tests/copy_window.rs",
         "docs/implementation/COPY_DURABILITY.md",
-        "crates/hics-fm-backend-local/src/ancestry.rs"
+        "crates/hics-fm-backend-local/src/ancestry.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-backend-local/src/trash/location.rs",
+        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -20637,7 +20657,9 @@
         "rust:hics-fm-backend-local:admission_checks_each_parent_and_rejects_non_regular_sources",
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
         "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
-        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel"
+        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -20675,7 +20697,10 @@
         "crates/hics-fm-backend-local/src/handle.rs",
         "crates/hics-fm-backend-local/src/prepare.rs",
         "crates/hics-fm-backend-local/src/space.rs",
-        "crates/hics-fm-backend-local/tests/prepare.rs"
+        "crates/hics-fm-backend-local/tests/prepare.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-backend-local/tests/trash_sizes.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20700,7 +20725,9 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
         "rust:hics-fm-backend-local:broken_target_is_a_flag",
         "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf",
-        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes"
+        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -26983,7 +27010,10 @@
         "scripts/check-security-tests.py",
         "scripts/acceptance_contract.py",
         "scripts/acceptance.py",
-        "crates/hics-fm-backend-local/tests/prepare.rs"
+        "crates/hics-fm-backend-local/tests/prepare.rs",
+        "crates/hics-fm-backend-local/tests/acl_codec.rs",
+        "scripts/test-acl-guest.sh",
+        "scripts/acceptance_cache.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-114.json",
@@ -26991,9 +27021,10 @@
         "script:security-tests",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
-        "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation"
+        "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
+        "rust:hics-fm-backend-local:foreign_owner_acl_change_is_permission_denied"
       ],
-      "remaining": "SWITCH. Инвентарь 80 проб подключён. Общий прогон c7d3a1ea занял 69,1 с при отдельном лимите workspace 60 с. Повторить полную приёмку после устранения причины превышения, обновить протокол и проверить кадры."
+      "remaining": "SWITCH. Инвентарь 93 проб подключён. Общий прогон c7d3a1ea занял 69,1 с при отдельном лимите workspace 60 с. Повторить полную приёмку после устранения причины превышения, обновить протокол и проверить кадры."
     },
     {
       "id": "REQ-TEST-120",
@@ -31267,7 +31298,10 @@
         "crates/hics-fm-backend-local/src/batch_access.rs",
         "crates/hics-fm-backend-local/tests/copy_window.rs",
         "docs/implementation/COPY_DURABILITY.md",
-        "crates/hics-fm-backend-local/src/ancestry.rs"
+        "crates/hics-fm-backend-local/src/ancestry.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-backend-local/src/trash/location.rs",
+        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -31291,7 +31325,9 @@
         "rust:hics-fm-backend-local:admission_checks_each_parent_and_rejects_non_regular_sources",
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
         "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
-        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel"
+        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -31326,7 +31362,10 @@
         "crates/hics-fm-backend-local/src/handle.rs",
         "crates/hics-fm-backend-local/src/prepare.rs",
         "crates/hics-fm-backend-local/src/space.rs",
-        "crates/hics-fm-backend-local/tests/prepare.rs"
+        "crates/hics-fm-backend-local/tests/prepare.rs",
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-backend-local/tests/trash_sizes.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -31346,7 +31385,9 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
         "rust:hics-fm-backend-local:broken_target_is_a_flag",
         "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf",
-        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes"
+        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -32591,7 +32632,7 @@
       "source": "docs/spec/02-history-of-technologies.md",
       "line": 980,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/lib.rs",
@@ -32604,18 +32645,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-202.json",
-        "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree",
-        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
-        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
-        "gui:TRASH",
-        "gui:RENAME",
-        "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities",
-        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits",
-        "rust:hics-fm-search:backend::tests::search_backend_matches_listing_contract",
-        "rust:hics-fm-backend-local:copy::sparse_and_all_hole_files_do_not_materialize_holes",
-        "rust:hics-fm-backend-local:copy_metadata::acl_and_xattr_preservation_are_independent_options"
-      ],
-      "remaining": "Единая приёмка заблокирована. Нужен стенд с subordinate UID map для foreign_owner_acl_change_is_permission_denied и повторный замер workspace в пределах 60 с."
+        "docs/implementation/acceptance/REQ-VFS-202.json"
+      ]
     },
     {
       "id": "REQ-VFS-203",

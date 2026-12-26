@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-ENG-026",
   "spec": "| REQ-ENG-026 | `String` MUST NOT использоваться там, где достаточно `&str` (параметры) или `SmolStr`/байтового типа (хранение имён). | MUST NOT | аллокация на каждый элемент каталога | ревью + бенчмарк листинга |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Донести сырые компоненты дерева и текст ссылки до получателя",
+      "expected": "Донести сырые компоненты дерева и текст ссылки до получателя",
+      "observed": "Файл с байтом ff и ссылка с байтом fe перенесены без перекодировки. Имя из DirEntry передано как &CStr.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Сохранить исходные байты при входе и в stat группы",
       "expected": "Сохранить исходные байты при входе и в stat группы",
@@ -47,5 +58,5 @@
       "reason": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }

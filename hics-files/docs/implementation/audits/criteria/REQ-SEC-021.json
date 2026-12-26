@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Открывать вложенные имена относительно родителя без перехода по ссылке",
+      "expected": "Открывать вложенные имена относительно родителя без перехода по ссылке",
+      "observed": "В strace видны BENEATH и NO_MAGICLINKS. Прочитана сама ссылка с байтом fe. Подмена files на симлинк отвергнута.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege + rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+      "probes": [
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Запретить переход через magic link при первичном открытии и повторной проверке",
       "expected": "Запретить переход через magic link при первичном открытии и повторной проверке",
@@ -144,5 +156,5 @@
       "reason": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }

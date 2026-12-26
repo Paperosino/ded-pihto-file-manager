@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-ENG-025",
   "spec": "| REQ-ENG-025 | `clone()` в горячем пути MUST NOT появляться без замера: комментарий `// PERF:` с номером бенчмарка либо ссылкой на замер в PR. | MUST NOT | клонирование строк/векторов на элемент — главный источник регрессий ([19](19-performance.md) §5) | ревью + бенчмарк горячего пути (`bench-compare.sh`) |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Убрать клонирование имени каждой записи при пересчёте",
+      "expected": "Убрать клонирование имени каждой записи при пересчёте",
+      "observed": "Для обычных файлов нет сборки путей, проверка метаданных использует pin. Пять повторов cache-тестов, ускорение не заявляется.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory + rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime",
+      "probes": [
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+        "rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Измерить обход с клонированием дескриптора каталога и обработку соседей",
       "expected": "Измерить обход с клонированием дескриптора каталога и обработку соседей",
@@ -46,5 +58,5 @@
       "reason": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }

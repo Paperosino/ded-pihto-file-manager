@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-TEST-114",
   "spec": "| REQ-TEST-114 | Тесты безопасности MUST NOT требовать root, кроме случаев, где проверяется привилегированная операция (тогда — отдельный job). | MUST |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Получить реальный отказ изменения ACL от непривилегированного пользователя на частном диске",
+      "expected": "Получить реальный отказ изменения ACL от непривилегированного пользователя на частном диске",
+      "observed": "При отказе newuidmap тот же бинарник выполнен на ext4 в QEMU под UID 1000 с NoNewPrivs. Подтверждены PermissionDenied и неизменная ACL.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "rust:hics-fm-backend-local:foreign_owner_acl_change_is_permission_denied + script:security-tests",
+      "probes": [
+        "rust:hics-fm-backend-local:foreign_owner_acl_change_is_permission_denied",
+        "script:security-tests"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Выполнить новые проверки безопасности от обычного пользователя",
       "expected": "Выполнить новые проверки безопасности от обычного пользователя",
@@ -103,12 +115,12 @@
       "route": "acceptance.py → security_inventory → проверка SEC и обязательные стадии плана",
       "check": "script:security-tests и полный план REQ-TEST-114 под обычным UID",
       "expected": "Все зарегистрированные пробы выполняются без root. Привилегированные исключения запрещены до реализации отдельного job.",
-      "observed": "EUID 1000, 80 уникальных проб (43 Rust, 28 сценариев, 9 сцен), привилегированных исключений нет. Изолированный UID 0 проверяет только отказ запуска внутри user namespace.",
+      "observed": "EUID 1000, 93 уникальные пробы (56 Rust, 28 сценариев, 9 сцен), привилегированных исключений нет. Изолированный UID 0 проверяет только отказ запуска внутри user namespace.",
       "probes": [
         "script:security-tests"
       ],
       "reason": "SWITCH после трёх превышений бюджета workspace. Нужен полный прогон на одном исходном снимке, включая проверку кадров. Отдельные пробы не дают протокол."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }

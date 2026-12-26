@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
-  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
+  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
+  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
   "criteria": [
+    {
+      "condition": "Не вводить индексацию в обход и сведения о размере",
+      "expected": "Не вводить индексацию в обход и сведения о размере",
+      "observed": "Проверка syn для trash/tree.rs и trash_sizes.rs подключена к общей политике доступа.",
+      "route": "docs/implementation/TRASH_TREE.md",
+      "check": "script:rust-contracts + rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Устранить индексацию в пяти модулях локального доступа",
       "expected": "Устранить индексацию в пяти модулях локального доступа",
@@ -32,8 +44,8 @@
     {
       "condition": "Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`).",
       "verdict": "NOT RUN",
-      "reason": "Осталось 868 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "reason": "Осталось 866 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     }
   ],
-  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
+  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
 }
