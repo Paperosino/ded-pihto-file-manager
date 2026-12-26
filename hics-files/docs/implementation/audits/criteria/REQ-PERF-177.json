@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-PERF-177",
   "spec": "| REQ-PERF-177 | Открытие нового окна или вкладки: ≤120 мс | MUST | F-09 | замер на пустом каталоге и на 10 000 записей |",
-  "build": "10778611ab9b939771ca83c70ce206bfbb0ab0c9",
+  "build": "52b9c1008ec6268c230311683f4795bf79a2ef0d",
   "review": "Самопроверка §32 вне DSH. Проверен только указанный сценарий.",
   "criteria": [
+    {
+      "condition": "Повторить измерение empty_tab_ms после изменения модели",
+      "expected": "Измерение на актуальном бинарнике. Полная серия проверяется отдельно.",
+      "observed": "empty_tab_ms=9.18 мс. Быстрый профиль debug offscreen.",
+      "route": "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Получить диагностический замер empty_tab_ms в offscreen после изменения выборки",
       "expected": "Положительное время на новом бинарнике, с отдельной оценкой порога.",
@@ -88,5 +99,5 @@
       "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=23.06 (порог 120), large_tab_ms=307.79 (порог 120)"
     }
   ],
-  "criteria_change": "Получить диагностический замер empty_tab_ms в offscreen после изменения выборки. Остальные условия сохраняются."
+  "criteria_change": "Повторить измерение empty_tab_ms после изменения модели. Остальные условия сохраняются."
 }

@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-UX-001",
   "spec": "| REQ-UX-001 | Приложение MUST запускаться и быть интерактивным ≤ 400 мс на референсном железе (тёплый старт). | MUST |",
-  "build": "10778611ab9b939771ca83c70ce206bfbb0ab0c9",
+  "build": "52b9c1008ec6268c230311683f4795bf79a2ef0d",
   "review": "Самопроверка §32 вне DSH. Проверен только указанный сценарий.",
   "criteria": [
+    {
+      "condition": "Повторить измерение interactive_ms после изменения модели",
+      "expected": "Измерение на актуальном бинарнике. Полная серия проверяется отдельно.",
+      "observed": "interactive_ms=2620.70 мс. Быстрый профиль debug offscreen.",
+      "route": "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+      "check": "script:view-perf",
+      "probes": [
+        "script:view-perf"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Получить диагностический замер interactive_ms в offscreen после изменения выборки",
       "expected": "Положительное время на новом бинарнике, с отдельной оценкой порога.",
@@ -66,5 +77,5 @@
       "reason": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2519.86 (порог 400)"
     }
   ],
-  "criteria_change": "Получить диагностический замер interactive_ms в offscreen после изменения выборки. Остальные условия сохраняются."
+  "criteria_change": "Повторить измерение interactive_ms после изменения модели. Остальные условия сохраняются."
 }

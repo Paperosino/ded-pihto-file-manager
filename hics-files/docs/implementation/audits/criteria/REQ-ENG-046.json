@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "10778611ab9b939771ca83c70ce206bfbb0ab0c9",
+  "build": "52b9c1008ec6268c230311683f4795bf79a2ef0d",
   "review": "Самопроверка §32 вне DSH. Проверен только указанный сценарий.",
   "criteria": [
+    {
+      "condition": "Проверять границы исходной и новой выборок при refresh",
+      "expected": "Некорректный индекс возвращает InvalidInput до публикации.",
+      "observed": "Пройдены пустой набор, индекс длины, usize::MAX и валидная строка.",
+      "route": "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+      "check": "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices",
+      "probes": [
+        "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Безопасно обрабатывать устаревшие индексы проекции",
       "expected": "Исключение по пути убирает запись, расширение отрицательного условия возвращает её. Недействительный индекс не приводит к панике.",
@@ -60,5 +71,5 @@
       "reason": "Осталось 866 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     }
   ],
-  "criteria_change": "Безопасно обрабатывать устаревшие индексы проекции. Остальные условия сохраняются."
+  "criteria_change": "Проверять границы исходной и новой выборок при refresh. Остальные условия сохраняются."
 }

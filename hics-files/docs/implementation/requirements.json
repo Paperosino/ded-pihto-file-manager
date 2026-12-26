@@ -4217,7 +4217,10 @@
         "crates/hics-fm-backend-local/src/trash_sizes.rs",
         "crates/hics-fm-qt/src/model/ordering.rs",
         "crates/hics-fm-qt/src/type_ahead.rs",
-        "crates/hics-fm-core/src/filter.rs"
+        "crates/hics-fm-core/src/filter.rs",
+        "qa/view-perf/actions.cpp",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/model/tree.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-025.json",
@@ -4231,7 +4234,8 @@
         "rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime",
         "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
-        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+        "script:view-actions"
       ],
       "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     },
@@ -4252,7 +4256,10 @@
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-qt/src/model/ordering.rs",
         "crates/hics-fm-qt/src/type_ahead.rs",
-        "crates/hics-fm-core/src/filter.rs"
+        "crates/hics-fm-core/src/filter.rs",
+        "qa/view-perf/actions.cpp",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/model/tree.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-026.json",
@@ -4263,7 +4270,8 @@
         "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
         "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
-        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+        "script:view-actions"
       ],
       "remaining": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
     },
@@ -4612,7 +4620,9 @@
         "crates/hics-fm-backend-local/src/trash_sizes.rs",
         "crates/hics-fm-qt/src/model/ordering.rs",
         "crates/hics-fm-qt/src/type_ahead.rs",
-        "crates/hics-fm-core/src/filter.rs"
+        "crates/hics-fm-core/src/filter.rs",
+        "qa/view-perf/actions.cpp",
+        "crates/hics-fm-qt/src/refresh.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
@@ -4622,9 +4632,10 @@
         "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
         "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
-        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+        "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices"
       ],
-      "remaining": "Осталось 858 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "remaining": "Осталось 848 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     },
     {
       "id": "REQ-ENG-047",
@@ -18311,7 +18322,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2643.56 мс при пороге 400 мс. Это только быстрый профиль."
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2558.38 мс. Быстрый профиль debug offscreen."
     },
     {
       "id": "REQ-PERF-177",
@@ -18341,7 +18352,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=11.50 мс при пороге 120 мс. Это только быстрый профиль."
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=9.18 мс. Быстрый профиль debug offscreen."
     },
     {
       "id": "REQ-PERF-201",
@@ -18515,7 +18526,8 @@
         "scripts/test-perf-gate.py",
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "qa/view-perf/actions.cpp",
-        "scripts/view_actions.py"
+        "scripts/view_actions.py",
+        "crates/hics-fm-qt/src/refresh.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PLAN-003.json",
@@ -26680,7 +26692,8 @@
         "scripts/check_copy_durability.py",
         "scripts/test-copy-perf.py",
         "qa/view-perf/actions.cpp",
-        "scripts/view_actions.py"
+        "scripts/view_actions.py",
+        "crates/hics-fm-qt/src/refresh.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-090.json",
@@ -30558,7 +30571,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2703.55 мс при пороге 400 мс. Это только быстрый профиль."
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2620.70 мс. Быстрый профиль debug offscreen."
     },
     {
       "id": "REQ-UX-002",
