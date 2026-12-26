@@ -429,7 +429,7 @@ impl Catalog {
 /// assert_eq!(selection.local_path(), Some(&b"/notes"[..]));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
-pub trait ActionSelection {
+pub trait ActionSelection: Send + Sync {
     /// Local POSIX path, if applicable.
     fn local_path(&self) -> Option<&[u8]>;
     /// Encoded resource identifier.

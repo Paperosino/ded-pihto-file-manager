@@ -46,7 +46,7 @@ impl Value {
 }
 
 /// A compiled-in provider may extend the registry without owning paths or opening files.
-pub trait Provider {
+pub trait Provider: Send + Sync {
     /// Return the alignment class for recognized identifiers.
     fn numeric(&self, id: &str) -> Option<bool>;
     /// Read one cell from the already pinned file. Missing values are distinct from zero.

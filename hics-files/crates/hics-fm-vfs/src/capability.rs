@@ -3,7 +3,7 @@
 use crate::{Capability, VfsBackend};
 
 /// A provider need not own a URI scheme (e.g. a mount addressed by a private bus ID).
-pub trait Provider {
+pub trait Provider: Send + Sync {
     /// Operations implemented by this adapter, without provider permission hints.
     fn capabilities(&self) -> &'static [Capability];
 }
