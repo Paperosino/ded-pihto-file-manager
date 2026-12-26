@@ -758,7 +758,7 @@ CI_SKIPS = frozenset({
     "a_copy_into_a_nearly_full_filesystem_still_finishes",
     "an_absent_btime_is_absent_not_zero",
     "a_tree_from_a_trashless_mount_is_copied_but_source_retained",
-    "thumbnails::space_tests::a_real_full_disk_yields_no_space",
+    "thumbnails::tests::space::a_real_full_disk_yields_no_space",
 })
 
 

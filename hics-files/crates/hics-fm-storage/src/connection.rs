@@ -62,29 +62,34 @@ impl Drop for ConnectionId {
     }
 }
 
-#[test]
-fn trace_pairs_only_opaque_ids() -> Result<(), Box<dyn std::error::Error>> {
-    let a = ConnectionId::start("untrusted input");
-    let b = ConnectionId::start("sftp");
-    let mut log = Vec::new();
-    a.record(&mut log, true);
-    b.record(&mut log, true);
-    a.record(&mut log, false);
-    let text = String::from_utf8(log)?;
-    assert!(
-        !text.contains("untrusted"),
-        "connection audit exposed the untrusted field in {} bytes of output",
-        text.len()
-    );
-    let rows = text
-        .lines()
-        .map(serde_json::from_str::<serde_json::Value>)
-        .collect::<Result<Vec<_>, _>>()?;
-    assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0]["connection"].as_str().ok_or("missing id")?.parse::<Ulid>()?, a.id);
-    assert_ne!(rows[0]["connection"], rows[1]["connection"]);
-    assert_eq!(rows[0]["connection"], rows[2]["connection"]);
-    assert_eq!(rows[0]["net_connection_active"], 1);
-    assert_eq!(rows[2]["net_connection_active"], 0);
-    Ok(())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trace_pairs_only_opaque_ids() -> Result<(), Box<dyn std::error::Error>> {
+        let a = ConnectionId::start("untrusted input");
+        let b = ConnectionId::start("sftp");
+        let mut log = Vec::new();
+        a.record(&mut log, true);
+        b.record(&mut log, true);
+        a.record(&mut log, false);
+        let text = String::from_utf8(log)?;
+        assert!(
+            !text.contains("untrusted"),
+            "connection audit exposed the untrusted field in {} bytes of output",
+            text.len()
+        );
+        let rows = text
+            .lines()
+            .map(serde_json::from_str::<serde_json::Value>)
+            .collect::<Result<Vec<_>, _>>()?;
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0]["connection"].as_str().ok_or("missing id")?.parse::<Ulid>()?, a.id);
+        assert_ne!(rows[0]["connection"], rows[1]["connection"]);
+        assert_eq!(rows[0]["connection"], rows[2]["connection"]);
+        assert_eq!(rows[0]["net_connection_active"], 1);
+        assert_eq!(rows[2]["net_connection_active"], 0);
+        Ok(())
+    }
 }

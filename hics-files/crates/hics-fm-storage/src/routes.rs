@@ -74,28 +74,6 @@ pub(super) fn load(smb: bool) -> Value {
     choose(text, smb, cfg!(feature = "native-sftp"))
 }
 
-#[test]
-fn route_matrix() {
-    assert_eq!(choose("[backends]\nnfs='gvfs'", true, true)["nfs"], true);
-    assert_eq!(choose("[backends]\nnfs='kernel'", true, true)["nfs"], false);
-    for available in [true, false] {
-        let routes = choose("", available, true);
-        assert_eq!(routes["smb"], available);
-        assert_eq!(routes["sftp"], false);
-        assert_eq!(routes["davs"], false);
-        let routes = choose("[backends]\nsftp='gvfs'\nsmb='native'\ndavs='gvfs'", available, true);
-        assert_eq!(routes["sftp"], true);
-        assert_eq!(routes["smb"], false);
-        assert_eq!(routes["davs"], true);
-        assert_eq!(choose("[backends]\nsftp='native'", available, false)["sftpRequired"], true);
-    }
-    assert_eq!(choose("[backends]\nsftp='other'", false, true)["invalid"], true);
-    assert_eq!(
-        choose("", false, cfg!(feature = "native-sftp"))["sftp"],
-        !cfg!(feature = "native-sftp")
-    );
-}
-
 fn window_size<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<usize, D::Error> {
     let n = usize::deserialize(deserializer)?;
     if (1..=64).contains(&n) {
@@ -146,20 +124,48 @@ pub(crate) fn windows() -> Windows {
         .sftp
 }
 
-#[cfg(feature = "native-sftp")]
-#[test]
-fn windows_are_bounded_and_bulk_is_explicit() -> Result<(), toml::de::Error> {
-    let defaults = Windows::default();
-    assert_eq!((defaults.preview(), defaults.transfer()), (8, 32));
-    let bulk = toml::from_str::<Network>("[sftp]\nbulk_enabled=true")?.sftp;
-    assert_eq!(bulk.transfer(), 64);
-    let custom = toml::from_str::<Network>("[sftp]\ninteractive=2\ntransfer=7\nbulk=15")?.sftp;
-    assert_eq!((custom.preview(), custom.transfer()), (2, 7));
-    for invalid in ["interactive=0", "transfer=65", "bulk=-1", "bulk_enabled=123"] {
-        assert!(
-            toml::from_str::<Network>(&format!("[sftp]\n{invalid}")).is_err(),
-            "SFTP accepted invalid configuration {invalid:?}"
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn route_matrix() {
+        assert_eq!(choose("[backends]\nnfs='gvfs'", true, true)["nfs"], true);
+        assert_eq!(choose("[backends]\nnfs='kernel'", true, true)["nfs"], false);
+        for available in [true, false] {
+            let routes = choose("", available, true);
+            assert_eq!(routes["smb"], available);
+            assert_eq!(routes["sftp"], false);
+            assert_eq!(routes["davs"], false);
+            let routes =
+                choose("[backends]\nsftp='gvfs'\nsmb='native'\ndavs='gvfs'", available, true);
+            assert_eq!(routes["sftp"], true);
+            assert_eq!(routes["smb"], false);
+            assert_eq!(routes["davs"], true);
+            assert_eq!(choose("[backends]\nsftp='native'", available, false)["sftpRequired"], true);
+        }
+        assert_eq!(choose("[backends]\nsftp='other'", false, true)["invalid"], true);
+        assert_eq!(
+            choose("", false, cfg!(feature = "native-sftp"))["sftp"],
+            !cfg!(feature = "native-sftp")
         );
     }
-    Ok(())
+
+    #[cfg(feature = "native-sftp")]
+    #[test]
+    fn windows_are_bounded_and_bulk_is_explicit() -> Result<(), toml::de::Error> {
+        let defaults = Windows::default();
+        assert_eq!((defaults.preview(), defaults.transfer()), (8, 32));
+        let bulk = toml::from_str::<Network>("[sftp]\nbulk_enabled=true")?.sftp;
+        assert_eq!(bulk.transfer(), 64);
+        let custom = toml::from_str::<Network>("[sftp]\ninteractive=2\ntransfer=7\nbulk=15")?.sftp;
+        assert_eq!((custom.preview(), custom.transfer()), (2, 7));
+        for invalid in ["interactive=0", "transfer=65", "bulk=-1", "bulk_enabled=123"] {
+            assert!(
+                toml::from_str::<Network>(&format!("[sftp]\n{invalid}")).is_err(),
+                "SFTP accepted invalid configuration {invalid:?}"
+            );
+        }
+        Ok(())
+    }
 }

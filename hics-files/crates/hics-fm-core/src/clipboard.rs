@@ -522,6 +522,66 @@ mod tests {
         );
         Ok(())
     }
+    mod drop {
+        use super::super::*;
+        #[test]
+        fn portal_paths_cannot_fall_back_to_file_transfers()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let dst = Uri::from_absolute_bytes(b"/dest")?;
+            for entry in
+                ["file:///run/user/1000/doc/abc/x", "file://localhost/run//user/42/./%64oc/abc/x"]
+            {
+                assert!(
+                    parse_copy_drop(entry.as_bytes(), &dst).is_err(),
+                    "accepted portal path {entry}"
+                );
+            }
+            let plain = FileClipboardOffer {
+                text: Some(b"/run/user/1000/doc/key/a"),
+                ..Default::default()
+            };
+            assert!(
+                parse_file_clipboard(plain).is_err(),
+                "plain text must not bypass portal policy"
+            );
+            assert!(
+                parse_copy_drop(b"file:///run/user/1000/documents/a", &dst).is_ok(),
+                "ordinary documents folder blocked"
+            );
+            Ok(())
+        }
+        #[test]
+        fn copy_drop_validates_every_uri_before_admission() -> Result<(), Box<dyn std::error::Error>>
+        {
+            let dst = Uri::from_absolute_bytes(b"/dst/sub")?;
+            for entry in [
+                "unsupported:///a",
+                "sftp://host/x",
+                "file://remote/a",
+                "file:///a%00b",
+                "file:///%2E%2E/out",
+                "file:///dst",
+                "file:///dst/sub",
+                "file:///dst/sub/a",
+                "file:///dst//./sub",
+                "file:///",
+            ] {
+                let input = format!("file:///ok\r\n{entry}\r\n");
+                let result = parse_copy_drop(input.as_bytes(), &dst);
+                assert!(
+                    result.is_err(),
+                    "expected full refusal of {input:?} into {dst}, got {result:?}"
+                );
+            }
+            let data =
+                b"# office\r\nfile://localhost/dst2\r\nfile:///raw%FF%0A\r\nfile:///dst2\r\n";
+            let result = parse_copy_drop(data, &dst)?;
+            assert_eq!(result.effect, ClipboardEffect::Copy, "copy-only offer {data:?}");
+            assert_eq!(result.uris.len(), 2, "ordered deduplication for {data:?}");
+            assert_eq!(result.uris[1].local_bytes(), b"/raw\xff\n", "raw bytes for {data:?}");
+            Ok(())
+        }
+    }
 }
 
 /// # Errors: returns an error when the operation fails.
@@ -540,58 +600,4 @@ pub fn parse_copy_drop(data: &[u8], target: &Uri) -> Result<FileClipboard, FileC
         }
     }
     Ok(files)
-}
-
-#[cfg(test)]
-mod drop_tests {
-    use super::*;
-    #[test]
-    fn portal_paths_cannot_fall_back_to_file_transfers() -> Result<(), Box<dyn std::error::Error>> {
-        let dst = Uri::from_absolute_bytes(b"/dest")?;
-        for entry in
-            ["file:///run/user/1000/doc/abc/x", "file://localhost/run//user/42/./%64oc/abc/x"]
-        {
-            assert!(
-                parse_copy_drop(entry.as_bytes(), &dst).is_err(),
-                "accepted portal path {entry}"
-            );
-        }
-        let plain =
-            FileClipboardOffer { text: Some(b"/run/user/1000/doc/key/a"), ..Default::default() };
-        assert!(parse_file_clipboard(plain).is_err(), "plain text must not bypass portal policy");
-        assert!(
-            parse_copy_drop(b"file:///run/user/1000/documents/a", &dst).is_ok(),
-            "ordinary documents folder blocked"
-        );
-        Ok(())
-    }
-    #[test]
-    fn copy_drop_validates_every_uri_before_admission() -> Result<(), Box<dyn std::error::Error>> {
-        let dst = Uri::from_absolute_bytes(b"/dst/sub")?;
-        for entry in [
-            "unsupported:///a",
-            "sftp://host/x",
-            "file://remote/a",
-            "file:///a%00b",
-            "file:///%2E%2E/out",
-            "file:///dst",
-            "file:///dst/sub",
-            "file:///dst/sub/a",
-            "file:///dst//./sub",
-            "file:///",
-        ] {
-            let input = format!("file:///ok\r\n{entry}\r\n");
-            let result = parse_copy_drop(input.as_bytes(), &dst);
-            assert!(
-                result.is_err(),
-                "expected full refusal of {input:?} into {dst}, got {result:?}"
-            );
-        }
-        let data = b"# office\r\nfile://localhost/dst2\r\nfile:///raw%FF%0A\r\nfile:///dst2\r\n";
-        let result = parse_copy_drop(data, &dst)?;
-        assert_eq!(result.effect, ClipboardEffect::Copy, "copy-only offer {data:?}");
-        assert_eq!(result.uris.len(), 2, "ordered deduplication for {data:?}");
-        assert_eq!(result.uris[1].local_bytes(), b"/raw\xff\n", "raw bytes for {data:?}");
-        Ok(())
-    }
 }

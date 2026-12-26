@@ -537,297 +537,302 @@ pub(crate) async fn enrich_sort_metadata(
 // single-line editor. Human-readable UTF-8 paths stay paths; other paths use URI escapes.
 
 #[cfg(test)]
-mod mime_worker_tests {
+mod tests {
     use super::*;
-    use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
+    mod mime_worker {
+        use super::super::*;
+        use std::os::unix::{ffi::OsStrExt, fs::MetadataExt};
 
-    #[test]
-    fn directory_has_no_size_and_a_regular_file_keeps_its_measured_size()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let uri = Uri::from_absolute_bytes(b"/sample")?;
-        let mimes = Arc::new(MimeRows::default());
-        let mut folder = DirEntry::new(
-            hics_fm_core::EntryId(1),
-            EntryName::new(b"folder".to_vec())?,
-            EntryKind::Directory,
-        );
-        folder.size = Some(12345);
-        let folder = make_row(&uri, &folder, &mimes)?;
-        assert_eq!(folder.size, -1, "a directory must show no size before its measurement");
-        let mut file = DirEntry::new(
-            hics_fm_core::EntryId(2),
-            EntryName::new(b"file".to_vec())?,
-            EntryKind::File,
-        );
-        file.size = Some(42);
-        let file = make_row(&uri, &file, &mimes)?;
-        assert_eq!(file.size, 42, "a regular file must retain the statx size");
-        Ok(())
-    }
+        #[test]
+        fn directory_has_no_size_and_a_regular_file_keeps_its_measured_size()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let uri = Uri::from_absolute_bytes(b"/sample")?;
+            let mimes = Arc::new(MimeRows::default());
+            let mut folder = DirEntry::new(
+                hics_fm_core::EntryId(1),
+                EntryName::new(b"folder".to_vec())?,
+                EntryKind::Directory,
+            );
+            folder.size = Some(12345);
+            let folder = make_row(&uri, &folder, &mimes)?;
+            assert_eq!(folder.size, -1, "a directory must show no size before its measurement");
+            let mut file = DirEntry::new(
+                hics_fm_core::EntryId(2),
+                EntryName::new(b"file".to_vec())?,
+                EntryKind::File,
+            );
+            file.size = Some(42);
+            let file = make_row(&uri, &file, &mimes)?;
+            assert_eq!(file.size, 42, "a regular file must retain the statx size");
+            Ok(())
+        }
 
-    #[test]
-    fn fixed_kind_precedes_filename_even_without_a_readable_target()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let parent = Uri::from_absolute_bytes(b"/absent")?;
-        for (kind, mime) in [
-            (EntryKind::Directory, "inode/directory"),
-            (EntryKind::Symlink, "inode/symlink"),
-            (EntryKind::File, "application/x-zerosize"),
-        ] {
+        #[test]
+        fn fixed_kind_precedes_filename_even_without_a_readable_target()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let parent = Uri::from_absolute_bytes(b"/absent")?;
+            for (kind, mime) in [
+                (EntryKind::Directory, "inode/directory"),
+                (EntryKind::Symlink, "inode/symlink"),
+                (EntryKind::File, "application/x-zerosize"),
+            ] {
+                let mut entry = DirEntry::new(
+                    hics_fm_core::EntryId(1),
+                    EntryName::new(b"library.so".to_vec())?,
+                    kind,
+                );
+                entry.size = Some(0);
+                assert_eq!(
+                    sniff_entry(&parent, &entry, &OpContext::new(hics_fm_core::DirGeneration(1)))?,
+                    mime,
+                    "kind {kind:?}"
+                );
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn explicit_detection_resolves_tied_suffix_without_changing_listing()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let root = tempfile::tempdir()?;
+            let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+            let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+            let path = root.path().join("document.pub");
+            std::fs::write(&path, b"ssh-rsa fixture")?;
+            let entry = snapshot(&path)?;
+            let listed = detect_entry(&uri, &entry, &ctx, false)?;
+            assert_eq!(Some(listed), hics_fm_backend_local::mime_by_name("document.pub"));
+            assert_eq!(sniff_entry(&uri, &entry, &ctx)?, "text/x-ssh-public-key");
+            Ok(())
+        }
+
+        #[test]
+        fn mime_observations_share_descriptions_but_not_identities()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let root = tempfile::tempdir()?;
+            let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+            let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
+            let mut files = Vec::new();
+            for name in ["first.txt", "second.txt", "third.png"] {
+                let path = root.path().join(name);
+                std::fs::write(&path, "payload")?;
+                files.push(snapshot(&path)?);
+            }
+            let data = collect_mimes(&uri, &files, &ctx)?;
+            let mut rows = data.values();
+            let a = rows.next().ok_or("first")?;
+            let b = rows.next().ok_or("second")?;
+            let c = rows.next().ok_or("third")?;
+            assert!(Arc::ptr_eq(&a.description, &b.description), "duplicate MIME payload");
+            assert!(!Arc::ptr_eq(&a.description, &c.description), "mixed MIME types");
+            assert_ne!(a.fingerprint, b.fingerprint);
+            let fresh = collect_mimes(&uri, &files, &ctx)?;
+            assert!(
+                !Arc::ptr_eq(&a.description, &fresh.values().next().ok_or("refresh")?.description),
+                "stale snapshot"
+            );
+            let cache = MimeRows::new(data);
+            let original = files.first().ok_or("entry")?;
+            assert_eq!(cached_mime(&uri, original, &cache).as_deref(), Some("text/plain"));
+            for field in 0..4 {
+                let mut altered = original.clone();
+                match field {
+                    0 => altered.kind = EntryKind::Directory,
+                    1 => altered.local_identity = None,
+                    2 => altered.size = None,
+                    _ => altered.modified = None,
+                }
+                assert_eq!(cached_mime(&uri, &altered, &cache), None);
+            }
+            Ok(())
+        }
+
+        #[tokio::test(flavor = "current_thread")]
+        async fn portable_group_projection_and_refresh() -> Result<(), Box<dyn std::error::Error>> {
+            use rustix::fs::{XattrFlags, setxattr};
+            let root = tempfile::tempdir()?;
+            let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+            let cache = Arc::new(MimeRows::default());
+            let load = |group| {
+                crate::model::collect(
+                    &uri,
+                    OpContext::new(hics_fm_core::DirGeneration(1)),
+                    EntrySort { group, ..EntrySort::default() },
+                    true,
+                    cache.clone(),
+                )
+            };
+            for (name, value) in [("b", "Zoo,Work"), ("a", "work"), ("c", ""), ("d", "Zebra")] {
+                let path = root.path().join(name);
+                std::fs::write(&path, b"plain text\n")?;
+                if !value.is_empty() {
+                    setxattr(&path, "user.xdg.tags", value.as_bytes(), XattrFlags::CREATE)?;
+                }
+            }
+            let rows = load(8).await?;
+            assert_eq!(
+                rows.iter().map(|e| e.name.as_bytes()).collect::<Vec<_>>(),
+                [b"c", b"a", b"b", b"d"]
+            );
+            let sort = EntrySort { group: 8, ..EntrySort::default() };
+            let summary = |i| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+                Ok(serde_json::from_str(
+                    &sort.summary(&rows, &[0, 1, 2, 3], i).ok_or("no summary")?,
+                )?)
+            };
+            assert_eq!(summary(0)?["kind"], "untagged");
+            assert_eq!(summary(1)?["label"], "work");
+            assert_eq!(summary(2)?["count"], 2);
+            let path = root.path().join("b");
+            let stale = snapshot(&path)?;
+            std::fs::rename(&path, root.path().join("old"))?;
+            std::fs::write(&path, b"replacement\n")?;
+            assert_eq!(first_tag(&uri, &stale), None);
+            setxattr(&path, "user.xdg.tags", b"Alpha", XattrFlags::CREATE)?;
+            let updated = load(8).await?;
+            assert_eq!(updated[1].group_key.as_deref(), Some("alpha"));
+            assert_eq!(load(9).await?[0].group_key.as_deref(), Some("text/plain"));
+            assert_eq!(load(0).await?[0].group_key, None);
+            Ok(())
+        }
+
+        fn snapshot(path: &std::path::Path) -> Result<DirEntry, Box<dyn std::error::Error>> {
+            let file = std::fs::File::open(path)?;
+            let metadata = file.metadata()?;
             let mut entry = DirEntry::new(
                 hics_fm_core::EntryId(1),
-                EntryName::new(b"library.so".to_vec())?,
-                kind,
+                EntryName::new(path.file_name().ok_or("name")?.as_bytes().to_vec())?,
+                EntryKind::File,
             );
-            entry.size = Some(0);
-            assert_eq!(
-                sniff_entry(&parent, &entry, &OpContext::new(hics_fm_core::DirGeneration(1)))?,
-                mime,
-                "kind {kind:?}"
-            );
+            entry.local_identity = observed_identity(&file);
+            entry.size = Some(metadata.len());
+            entry.modified = Some(hics_fm_vfs::Timestamp {
+                sec: metadata.mtime(),
+                nsec: u32::try_from(metadata.mtime_nsec())?,
+            });
+            Ok(entry)
         }
-        Ok(())
-    }
 
-    #[test]
-    fn explicit_detection_resolves_tied_suffix_without_changing_listing()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
-        let path = root.path().join("document.pub");
-        std::fs::write(&path, b"ssh-rsa fixture")?;
-        let entry = snapshot(&path)?;
-        let listed = detect_entry(&uri, &entry, &ctx, false)?;
-        assert_eq!(Some(listed), hics_fm_backend_local::mime_by_name("document.pub"));
-        assert_eq!(sniff_entry(&uri, &entry, &ctx)?, "text/x-ssh-public-key");
-        Ok(())
-    }
-
-    #[test]
-    fn mime_observations_share_descriptions_but_not_identities()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-        let ctx = OpContext::new(hics_fm_core::DirGeneration(1));
-        let mut files = Vec::new();
-        for name in ["first.txt", "second.txt", "third.png"] {
-            let path = root.path().join(name);
-            std::fs::write(&path, "payload")?;
-            files.push(snapshot(&path)?);
-        }
-        let data = collect_mimes(&uri, &files, &ctx)?;
-        let mut rows = data.values();
-        let a = rows.next().ok_or("first")?;
-        let b = rows.next().ok_or("second")?;
-        let c = rows.next().ok_or("third")?;
-        assert!(Arc::ptr_eq(&a.description, &b.description), "duplicate MIME payload");
-        assert!(!Arc::ptr_eq(&a.description, &c.description), "mixed MIME types");
-        assert_ne!(a.fingerprint, b.fingerprint);
-        let fresh = collect_mimes(&uri, &files, &ctx)?;
-        assert!(
-            !Arc::ptr_eq(&a.description, &fresh.values().next().ok_or("refresh")?.description),
-            "stale snapshot"
-        );
-        let cache = MimeRows::new(data);
-        let original = files.first().ok_or("entry")?;
-        assert_eq!(cached_mime(&uri, original, &cache).as_deref(), Some("text/plain"));
-        for field in 0..4 {
-            let mut altered = original.clone();
-            match field {
-                0 => altered.kind = EntryKind::Directory,
-                1 => altered.local_identity = None,
-                2 => altered.size = None,
-                _ => altered.modified = None,
-            }
-            assert_eq!(cached_mime(&uri, &altered, &cache), None);
-        }
-        Ok(())
-    }
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn portable_group_projection_and_refresh() -> Result<(), Box<dyn std::error::Error>> {
-        use rustix::fs::{XattrFlags, setxattr};
-        let root = tempfile::tempdir()?;
-        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-        let cache = Arc::new(MimeRows::default());
-        let load = |group| {
-            crate::model::collect(
+        #[tokio::test(flavor = "current_thread")]
+        async fn actual_collection_sniffs_extensionless_content_only_on_worker()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("extensionless-mime-fixture");
+            std::fs::write(&path, b"ordinary UTF-8 text\n")?;
+            let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+            let cache = Arc::new(MimeRows::default());
+            let entries = crate::model::collect(
                 &uri,
                 OpContext::new(hics_fm_core::DirGeneration(1)),
-                EntrySort { group, ..EntrySort::default() },
-                true,
-                cache.clone(),
+                EntrySort::default(),
+                false,
+                Arc::clone(&cache),
             )
-        };
-        for (name, value) in [("b", "Zoo,Work"), ("a", "work"), ("c", ""), ("d", "Zebra")] {
-            let path = root.path().join(name);
-            std::fs::write(&path, b"plain text\n")?;
-            if !value.is_empty() {
-                setxattr(&path, "user.xdg.tags", value.as_bytes(), XattrFlags::CREATE)?;
+            .await?;
+            {
+                let data = cache.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let observation = data.values().next().ok_or("missing worker MIME")?;
+                assert_ne!(
+                    observation.origin,
+                    std::thread::current().id(),
+                    "collection must not sniff on caller/UI executor"
+                );
+                assert_eq!(observation.description.mime, "text/plain");
             }
-        }
-        let rows = load(8).await?;
-        assert_eq!(
-            rows.iter().map(|e| e.name.as_bytes()).collect::<Vec<_>>(),
-            [b"c", b"a", b"b", b"d"]
-        );
-        let sort = EntrySort { group: 8, ..EntrySort::default() };
-        let summary = |i| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
-            Ok(serde_json::from_str(&sort.summary(&rows, &[0, 1, 2, 3], i).ok_or("no summary")?)?)
-        };
-        assert_eq!(summary(0)?["kind"], "untagged");
-        assert_eq!(summary(1)?["label"], "work");
-        assert_eq!(summary(2)?["count"], 2);
-        let path = root.path().join("b");
-        let stale = snapshot(&path)?;
-        std::fs::rename(&path, root.path().join("old"))?;
-        std::fs::write(&path, b"replacement\n")?;
-        assert_eq!(first_tag(&uri, &stale), None);
-        setxattr(&path, "user.xdg.tags", b"Alpha", XattrFlags::CREATE)?;
-        let updated = load(8).await?;
-        assert_eq!(updated[1].group_key.as_deref(), Some("alpha"));
-        assert_eq!(load(9).await?[0].group_key.as_deref(), Some("text/plain"));
-        assert_eq!(load(0).await?[0].group_key, None);
-        Ok(())
-    }
-
-    fn snapshot(path: &std::path::Path) -> Result<DirEntry, Box<dyn std::error::Error>> {
-        let file = std::fs::File::open(path)?;
-        let metadata = file.metadata()?;
-        let mut entry = DirEntry::new(
-            hics_fm_core::EntryId(1),
-            EntryName::new(path.file_name().ok_or("name")?.as_bytes().to_vec())?,
-            EntryKind::File,
-        );
-        entry.local_identity = observed_identity(&file);
-        entry.size = Some(metadata.len());
-        entry.modified = Some(hics_fm_vfs::Timestamp {
-            sec: metadata.mtime(),
-            nsec: u32::try_from(metadata.mtime_nsec())?,
-        });
-        Ok(entry)
-    }
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn actual_collection_sniffs_extensionless_content_only_on_worker()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("extensionless-mime-fixture");
-        std::fs::write(&path, b"ordinary UTF-8 text\n")?;
-        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-        let cache = Arc::new(MimeRows::default());
-        let entries = crate::model::collect(
-            &uri,
-            OpContext::new(hics_fm_core::DirGeneration(1)),
-            EntrySort::default(),
-            false,
-            Arc::clone(&cache),
-        )
-        .await?;
-        {
-            let data = cache.read().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let observation = data.values().next().ok_or("missing worker MIME")?;
-            assert_ne!(
-                observation.origin,
-                std::thread::current().id(),
-                "collection must not sniff on caller/UI executor"
+            assert_eq!(make_row(&uri, entries.first().ok_or("entry")?, &cache)?.mime, "text/plain");
+            // Same inode/size/mtime must not make an old content type permanent.
+            let before = std::fs::metadata(&path)?;
+            std::fs::write(&path, vec![0u8; usize::try_from(before.len())?])?;
+            std::fs::File::open(&path)?.set_modified(before.modified()?)?;
+            let refreshed = crate::model::collect(
+                &uri,
+                OpContext::new(hics_fm_core::DirGeneration(2)),
+                EntrySort::default(),
+                true,
+                Arc::clone(&cache),
+            )
+            .await?;
+            assert_eq!(
+                make_row(&uri, refreshed.first().ok_or("refreshed entry")?, &cache)?.mime,
+                "application/octet-stream"
             );
-            assert_eq!(observation.description.mime, "text/plain");
+            Ok(())
         }
-        assert_eq!(make_row(&uri, entries.first().ok_or("entry")?, &cache)?.mime, "text/plain");
-        // Same inode/size/mtime must not make an old content type permanent.
-        let before = std::fs::metadata(&path)?;
-        std::fs::write(&path, vec![0u8; usize::try_from(before.len())?])?;
-        std::fs::File::open(&path)?.set_modified(before.modified()?)?;
-        let refreshed = crate::model::collect(
-            &uri,
-            OpContext::new(hics_fm_core::DirGeneration(2)),
-            EntrySort::default(),
-            true,
-            Arc::clone(&cache),
-        )
-        .await?;
-        assert_eq!(
-            make_row(&uri, refreshed.first().ok_or("refreshed entry")?, &cache)?.mime,
-            "application/octet-stream"
-        );
-        Ok(())
-    }
 
-    #[tokio::test(start_paused = true)]
-    async fn cached_file_replaced_by_fifo_cannot_block_projection_or_sniff()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let tmp = tempfile::tempdir()?;
-        if hics_fm_test_fs::supervisor::isolated_case(
-            "row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff",
-            std::time::Duration::from_secs(3),
-            tmp.path(),
-        )? {
-            return Ok(());
+        #[tokio::test(start_paused = true)]
+        async fn cached_file_replaced_by_fifo_cannot_block_projection_or_sniff()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let tmp = tempfile::tempdir()?;
+            if hics_fm_test_fs::supervisor::isolated_case(
+                "row::tests::mime_worker::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff",
+                std::time::Duration::from_secs(3),
+                tmp.path(),
+            )? {
+                return Ok(());
+            }
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("extensionless-mime-fixture");
+            std::fs::write(&path, b"plain content\n")?;
+            let entry = snapshot(&path)?;
+            let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+            let context = OpContext::new(hics_fm_core::DirGeneration(1));
+            let cache = MimeRows::new(collect_mimes(&uri, std::slice::from_ref(&entry), &context)?);
+            let captured_description = make_row(&uri, &entry, &cache)?.type_description;
+            std::fs::remove_file(&path)?;
+            let raw = std::ffi::CString::new(path.as_os_str().as_bytes())?;
+            // SAFETY: a valid NUL-terminated private fixture path; no writer ever opens it.
+            rustix::fs::mkfifoat(
+                rustix::fs::CWD,
+                raw.as_c_str(),
+                rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
+            )?;
+            assert_eq!(
+                make_row(&uri, &entry, &cache)?.mime,
+                "text/plain",
+                "projection uses captured MIME without opening the replaced path"
+            );
+            assert_eq!(make_row(&uri, &entry, &cache)?.type_description, captured_description);
+            assert_eq!(
+                sniff_entry(&uri, &entry, &context)?,
+                "application/octet-stream",
+                "stale regular-file observation cannot authorize FIFO content read"
+            );
+            assert_ne!(hics_fm_backend_local::mime_for_path(&path), "text/plain");
+            Ok(())
         }
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("extensionless-mime-fixture");
-        std::fs::write(&path, b"plain content\n")?;
-        let entry = snapshot(&path)?;
-        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-        let context = OpContext::new(hics_fm_core::DirGeneration(1));
-        let cache = MimeRows::new(collect_mimes(&uri, std::slice::from_ref(&entry), &context)?);
-        let captured_description = make_row(&uri, &entry, &cache)?.type_description;
-        std::fs::remove_file(&path)?;
-        let raw = std::ffi::CString::new(path.as_os_str().as_bytes())?;
-        // SAFETY: a valid NUL-terminated private fixture path; no writer ever opens it.
-        rustix::fs::mkfifoat(
-            rustix::fs::CWD,
-            raw.as_c_str(),
-            rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-        )?;
-        assert_eq!(
-            make_row(&uri, &entry, &cache)?.mime,
-            "text/plain",
-            "projection uses captured MIME without opening the replaced path"
-        );
-        assert_eq!(make_row(&uri, &entry, &cache)?.type_description, captured_description);
-        assert_eq!(
-            sniff_entry(&uri, &entry, &context)?,
-            "application/octet-stream",
-            "stale regular-file observation cannot authorize FIFO content read"
-        );
-        assert_ne!(hics_fm_backend_local::mime_for_path(&path), "text/plain");
-        Ok(())
+
+        #[test]
+        fn replaced_regular_identity_and_cancelled_context_are_rejected()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("extensionless-mime-fixture");
+            std::fs::write(&path, b"original")?;
+            let entry = snapshot(&path)?;
+            let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+            std::fs::rename(&path, root.path().join("kept-inode"))?;
+            std::fs::write(&path, b"new textual bytes")?;
+            let context = OpContext::new(hics_fm_core::DirGeneration(1));
+            assert_eq!(sniff_entry(&uri, &entry, &context)?, "application/octet-stream");
+            context.cancellation.cancel();
+            let outcome = collect_mimes(&uri, &[entry], &context);
+            assert!(
+                matches!(outcome, Err(VfsError::Cancelled)),
+                "cancelled MIME collection for {uri:?} returned {outcome:?}"
+            );
+            Ok(())
+        }
     }
 
     #[test]
-    fn replaced_regular_identity_and_cancelled_context_are_rejected()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("extensionless-mime-fixture");
-        std::fs::write(&path, b"original")?;
-        let entry = snapshot(&path)?;
-        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-        std::fs::rename(&path, root.path().join("kept-inode"))?;
-        std::fs::write(&path, b"new textual bytes")?;
-        let context = OpContext::new(hics_fm_core::DirGeneration(1));
-        assert_eq!(sniff_entry(&uri, &entry, &context)?, "application/octet-stream");
-        context.cancellation.cancel();
-        let outcome = collect_mimes(&uri, &[entry], &context);
-        assert!(
-            matches!(outcome, Err(VfsError::Cancelled)),
-            "cancelled MIME collection for {uri:?} returned {outcome:?}"
+    fn theme_resolves_generic_icons_without_losing_specializations() {
+        assert_eq!(
+            themed_symbol("application/x-private-image", "image-x-generic"),
+            hics_fm_core::symbol_for("image/png", false)
         );
-        Ok(())
+        assert_eq!(
+            themed_symbol("application/pdf", "image-x-generic"),
+            hics_fm_core::symbol_for("application/pdf", false)
+        );
+        assert_eq!(themed_symbol("application/x-fixture", ""), "draft");
     }
-}
-
-#[test]
-fn theme_resolves_generic_icons_without_losing_specializations() {
-    assert_eq!(
-        themed_symbol("application/x-private-image", "image-x-generic"),
-        hics_fm_core::symbol_for("image/png", false)
-    );
-    assert_eq!(
-        themed_symbol("application/pdf", "image-x-generic"),
-        hics_fm_core::symbol_for("application/pdf", false)
-    );
-    assert_eq!(themed_symbol("application/x-fixture", ""), "draft");
 }

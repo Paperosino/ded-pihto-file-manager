@@ -478,25 +478,6 @@ impl NameHighlights {
     }
 }
 
-#[test]
-fn highlight_ranges_preserve_spelling() -> Result<(), FilterError> {
-    let mut f = DirFilter::new();
-    for (mode, query, name, want) in [
-        (MatchMode::Plain, "ss", "Straße", "ß"),
-        (MatchMode::Plain, "TXT", "a.txt", "txt"),
-        (MatchMode::Regex, "[0-9]+", "a123.txt", "123"),
-        (MatchMode::Glob, "*.txt", "a.txt", "a.txt"),
-        (MatchMode::Fuzzy, "abc", "a_b_c", "abc"),
-        (MatchMode::Plain, "size:>20", "20", ""),
-    ] {
-        f.set_mode(mode);
-        f.set_needle(query);
-        let got: String = f.highlights()?.ranges(name).into_iter().map(|r| &name[r]).collect();
-        assert_eq!(got, want);
-    }
-    Ok(())
-}
-
 /// A compiled pattern.
 enum Matcher {
     /// Everything passes (empty needle).
@@ -1049,411 +1030,426 @@ mod tests {
         assert_eq!(filter.apply(&complete)?, &[0, 1]);
         Ok(())
     }
-}
+    mod query_integration {
+        use super::super::*;
 
-#[cfg(test)]
-mod query_integration_tests {
-    use super::*;
+        fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
+            names
+                .iter()
+                .enumerate()
+                .map(|(index, name)| FilterEntry {
+                    id: EntryId(index as u64),
+                    name,
+                    size: None,
+                    modified: None,
+                    kind: EntryClass::File,
+                    path: None,
+                })
+                .collect()
+        }
 
-    fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
-        names
-            .iter()
-            .enumerate()
-            .map(|(index, name)| FilterEntry {
-                id: EntryId(index as u64),
+        fn names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
+            positions
+                .iter()
+                .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
+                .collect()
+        }
+
+        /// REQ-SEARCH-005 through the filter: `-` excludes one term, not the query.
+        #[test]
+        fn a_negated_term_excludes_only_its_own_matches() {
+            let list = entries(&["отчёт.docx", "отчёт-черновик.docx", "письмо.docx"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("отчёт -черновик");
+            let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+            assert_eq!(names(&list, &visible), vec!["отчёт.docx"]);
+        }
+
+        /// `ext:` matches the extension exactly, not a substring of the whole name.
+        #[test]
+        fn the_ext_field_matches_the_extension_only() {
+            let list = entries(&["report.pdf", "pdf-notes.txt", "scan.PDF"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("ext:pdf");
+            let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+            assert_eq!(names(&list, &visible), vec!["report.pdf", "scan.PDF"]);
+        }
+
+        /// REQ-SEARCH-004 through the filter: an unknown field still matches the literal text.
+        #[test]
+        fn an_unknown_field_matches_the_literal_text() {
+            let list = entries(&["foo:bar.txt", "other.txt"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("foo:bar");
+            let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+            assert_eq!(names(&list, &visible), vec!["foo:bar.txt"]);
+        }
+
+        #[test]
+        fn a_quoted_needle_keeps_its_spaces() {
+            let list = entries(&["квартальный отчёт.docx", "отчёт.docx"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("\"квартальный отчёт\"");
+            let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
+            assert_eq!(names(&list, &visible), vec!["квартальный отчёт.docx"]);
+        }
+    }
+
+    mod range {
+        use super::super::*;
+
+        /// 2026-01-15T00:00:00Z: a fixed "now" so relative bounds are deterministic.
+        const NOW: i64 = 1_768_435_200;
+        const DAY: i64 = 86_400;
+
+        fn sized(name: &'static str, size: u64, age_days: i64) -> FilterEntry<'static> {
+            FilterEntry {
+                id: EntryId(size),
                 name,
+                size: Some(size),
+                modified: Some(NOW - age_days * DAY),
+                kind: EntryClass::File,
+                path: None,
+            }
+        }
+
+        fn names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
+            positions
+                .iter()
+                .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
+                .collect()
+        }
+
+        fn run(list: &[FilterEntry<'static>], needle: &str) -> Vec<&'static str> {
+            let mut filter = DirFilter::new();
+            filter.set_needle(needle);
+            let visible = filter.apply_at(list, NOW).map(<[u32]>::to_vec).unwrap_or_default();
+            names(list, &visible)
+        }
+
+        #[test]
+        fn a_size_bound_selects_by_size() {
+            let list = [sized("small.bin", 1024, 0), sized("big.bin", 20 * 1024 * 1024, 0)];
+            assert_eq!(run(&list, "size:>10M"), vec!["big.bin"]);
+            assert_eq!(run(&list, "size:<10M"), vec!["small.bin"]);
+        }
+
+        #[test]
+        fn date_ranges_preserve_epoch_and_age_units() {
+            let mut old = sized("early", 1, 0);
+            old.modified = Some(86400);
+            let list = [old, sized("today", 2, 0), sized("week", 3, 7), sized("other", 4, 9)];
+            assert_eq!(run(&list, "mtime:1970-01-01..1970-01-03"), vec!["early"]);
+            assert_eq!(run(&list, "mtime:last0d..last7d"), vec!["today", "week"]);
+            assert_eq!(run(&list, "mtime:>last10y"), vec!["early"]);
+        }
+
+        #[test]
+        fn negative_extension_does_not_exclude_a_name_substring() {
+            let list = [sized("txt.bin", 1, 0), sized("plain.txt", 2, 0)];
+            assert_eq!(run(&list, "-ext:txt"), vec!["txt.bin"]);
+        }
+
+        #[test]
+        fn a_size_range_selects_inside_it() {
+            let list = [
+                sized("tiny.bin", 1024, 0),
+                sized("mid.bin", 5 * 1024 * 1024, 0),
+                sized("huge.bin", 100 * 1024 * 1024, 0),
+            ];
+            assert_eq!(run(&list, "size:1M..10M"), vec!["mid.bin"]);
+        }
+
+        #[test]
+        fn a_relative_time_bound_selects_by_age() {
+            let list = [sized("fresh.txt", 10, 1), sized("old.txt", 10, 30)];
+            assert_eq!(run(&list, "mtime:<last7d"), vec!["fresh.txt"]);
+            assert_eq!(run(&list, "mtime:>last7d"), vec!["old.txt"]);
+        }
+
+        #[test]
+        fn size_and_name_terms_apply_together() {
+            let list = [
+                sized("report-2026.pdf", 20 * 1024 * 1024, 0),
+                sized("report-2025.pdf", 1024, 0),
+                sized("notes.txt", 20 * 1024 * 1024, 0),
+            ];
+            assert_eq!(run(&list, "report size:>10M"), vec!["report-2026.pdf"]);
+        }
+
+        #[test]
+        fn a_bound_on_unknown_data_matches_nothing_rather_than_everything() {
+            // An entry with no size cannot satisfy `size:>1M`; showing it would silently
+            // present an unfiltered list.
+            let list = [FilterEntry {
+                id: EntryId(1),
+                name: "unknown.bin",
                 size: None,
                 modified: None,
                 kind: EntryClass::File,
                 path: None,
-            })
-            .collect()
-    }
-
-    fn names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
-        positions
-            .iter()
-            .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
-            .collect()
-    }
-
-    /// REQ-SEARCH-005 through the filter: `-` excludes one term, not the query.
-    #[test]
-    fn a_negated_term_excludes_only_its_own_matches() {
-        let list = entries(&["отчёт.docx", "отчёт-черновик.docx", "письмо.docx"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("отчёт -черновик");
-        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
-        assert_eq!(names(&list, &visible), vec!["отчёт.docx"]);
-    }
-
-    /// `ext:` matches the extension exactly, not a substring of the whole name.
-    #[test]
-    fn the_ext_field_matches_the_extension_only() {
-        let list = entries(&["report.pdf", "pdf-notes.txt", "scan.PDF"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("ext:pdf");
-        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
-        assert_eq!(names(&list, &visible), vec!["report.pdf", "scan.PDF"]);
-    }
-
-    /// REQ-SEARCH-004 through the filter: an unknown field still matches the literal text.
-    #[test]
-    fn an_unknown_field_matches_the_literal_text() {
-        let list = entries(&["foo:bar.txt", "other.txt"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("foo:bar");
-        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
-        assert_eq!(names(&list, &visible), vec!["foo:bar.txt"]);
-    }
-
-    #[test]
-    fn a_quoted_needle_keeps_its_spaces() {
-        let list = entries(&["квартальный отчёт.docx", "отчёт.docx"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("\"квартальный отчёт\"");
-        let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
-        assert_eq!(names(&list, &visible), vec!["квартальный отчёт.docx"]);
-    }
-}
-
-#[cfg(test)]
-mod range_tests {
-    use super::*;
-
-    /// 2026-01-15T00:00:00Z: a fixed "now" so relative bounds are deterministic.
-    const NOW: i64 = 1_768_435_200;
-    const DAY: i64 = 86_400;
-
-    fn sized(name: &'static str, size: u64, age_days: i64) -> FilterEntry<'static> {
-        FilterEntry {
-            id: EntryId(size),
-            name,
-            size: Some(size),
-            modified: Some(NOW - age_days * DAY),
-            kind: EntryClass::File,
-            path: None,
+            }];
+            assert!(run(&list, "size:>1M").is_empty(), "size:>1M unexpectedly matched fixture");
+            // Without a bound the same entry still matches by name.
+            assert_eq!(run(&list, "unknown"), vec!["unknown.bin"]);
         }
     }
 
-    fn names<'a>(list: &[FilterEntry<'a>], positions: &[u32]) -> Vec<&'a str> {
-        positions
-            .iter()
-            .filter_map(|index| list.get(*index as usize).map(|entry| entry.name))
-            .collect()
+    mod field {
+        use super::super::*;
+
+        fn entry<'a>(name: &'a str, kind: EntryClass, path: Option<&'a str>) -> FilterEntry<'a> {
+            FilterEntry { id: EntryId(1), name, size: None, modified: None, kind, path }
+        }
+
+        fn visible(entries: &[FilterEntry<'_>], needle: &str) -> Vec<String> {
+            let mut filter = DirFilter::new();
+            filter.set_needle(needle);
+            filter
+                .apply_at(entries, 0)
+                .map(|positions| {
+                    positions
+                        .iter()
+                        .filter_map(|index| {
+                            entries.get(*index as usize).map(|entry| entry.name.to_owned())
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
+
+        #[test]
+        fn the_type_field_selects_by_class() {
+            let list = [
+                entry("docs", EntryClass::Directory, None),
+                entry("photo.jpg", EntryClass::File, None),
+                entry("shortcut", EntryClass::Symlink, None),
+            ];
+            assert_eq!(visible(&list, "type:dir"), vec!["docs"]);
+            assert_eq!(visible(&list, "type:file"), vec!["photo.jpg"]);
+            assert_eq!(visible(&list, "type:link"), vec!["shortcut"]);
+            // An unknown type name selects nothing rather than everything.
+            assert!(visible(&list, "type:banana").is_empty(), "unknown type banana matched a row");
+        }
+
+        #[test]
+        fn path_projection_depends_on_parsed_fields_and_can_restore_rows() -> Result<(), FilterError>
+        {
+            let list = [
+                entry("a", EntryClass::File, Some("/home/Anna/a")),
+                entry("b", EntryClass::File, Some("/home/Bob/b")),
+            ];
+            let mut filter = DirFilter::new();
+            filter.set_needle("-in:/HOME/a");
+            assert!(filter.needs_paths(), "negative path lost");
+            assert_eq!(filter.apply(&list)?, &[1]);
+            filter.set_needle("-in:/HOME/al");
+            assert_eq!(filter.refine(&list), Some(Ok(&[0, 1][..])));
+            filter.set_needle("ext:txt");
+            assert!(!filter.needs_paths(), "extension allocated paths");
+            filter.set_mode(MatchMode::Regex);
+            filter.set_needle("path:abc");
+            assert!(!filter.needs_paths(), "literal pattern allocated paths");
+            Ok(())
+        }
+
+        #[test]
+        fn the_path_field_matches_any_segment() {
+            let list = [
+                entry("a.txt", EntryClass::File, Some("/home/anna/work/a.txt")),
+                entry("b.txt", EntryClass::File, Some("/home/bob/work/b.txt")),
+            ];
+            assert_eq!(visible(&list, "path:anna"), vec!["a.txt"]);
+            assert_eq!(visible(&list, "-path:ANNA"), vec!["b.txt"]);
+            assert_eq!(visible(&list, "path:/home").len(), 2);
+        }
+
+        #[test]
+        fn the_in_field_matches_only_a_prefix() {
+            let list = [
+                entry("a.txt", EntryClass::File, Some("/home/anna/a.txt")),
+                entry("b.txt", EntryClass::File, Some("/srv/anna/b.txt")),
+            ];
+            assert_eq!(visible(&list, "in:/home/anna"), vec!["a.txt"]);
+            assert_eq!(visible(&list, "-in:/home/anna"), vec!["b.txt"]);
+        }
+
+        #[test]
+        fn a_path_term_without_a_path_matches_nothing() {
+            // The caller chose not to supply a path; claiming a match would be a lie.
+            let list = [entry("a.txt", EntryClass::File, None)];
+            assert!(
+                visible(&list, "path:anna").is_empty(),
+                "path:anna matched outside supported scope"
+            );
+            // The same entry still matches by name.
+            assert_eq!(visible(&list, "a.txt"), vec!["a.txt"]);
+        }
     }
 
-    fn run(list: &[FilterEntry<'static>], needle: &str) -> Vec<&'static str> {
-        let mut filter = DirFilter::new();
-        filter.set_needle(needle);
-        let visible = filter.apply_at(list, NOW).map(<[u32]>::to_vec).unwrap_or_default();
-        names(list, &visible)
-    }
+    /// REQ-SEARCH-002 end to end through the filter: a query that does not parse reaches the
+    /// caller **with** its byte span, and the span cuts the offending text out of the needle.
+    ///
+    /// Before this, `apply` dropped the parse error (`.ok()`), so the UI learned nothing and
+    /// the broken needle was even matched as raw text. Each test below fails if the span is
+    /// lost on the way out: the comparison is against the exact substring, not merely against
+    /// "there is an error".
+    mod query_error_span {
+        use super::super::*;
 
-    #[test]
-    fn a_size_bound_selects_by_size() {
-        let list = [sized("small.bin", 1024, 0), sized("big.bin", 20 * 1024 * 1024, 0)];
-        assert_eq!(run(&list, "size:>10M"), vec!["big.bin"]);
-        assert_eq!(run(&list, "size:<10M"), vec!["small.bin"]);
-    }
+        fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
+            names
+                .iter()
+                .enumerate()
+                .map(|(index, name)| FilterEntry {
+                    id: EntryId(index as u64),
+                    name,
+                    size: Some(1),
+                    modified: Some(0),
+                    kind: EntryClass::File,
+                    path: None,
+                })
+                .collect()
+        }
 
-    #[test]
-    fn date_ranges_preserve_epoch_and_age_units() {
-        let mut old = sized("early", 1, 0);
-        old.modified = Some(86400);
-        let list = [old, sized("today", 2, 0), sized("week", 3, 7), sized("other", 4, 9)];
-        assert_eq!(run(&list, "mtime:1970-01-01..1970-01-03"), vec!["early"]);
-        assert_eq!(run(&list, "mtime:last0d..last7d"), vec!["today", "week"]);
-        assert_eq!(run(&list, "mtime:>last10y"), vec!["early"]);
-    }
+        /// The visible text a highlighter would select for `error` in `needle`.
+        fn highlighted<'a>(needle: &'a str, error: &FilterError) -> Option<&'a str> {
+            let (_, span) = error.span()?;
+            needle.get(span)
+        }
 
-    #[test]
-    fn negative_extension_does_not_exclude_a_name_substring() {
-        let list = [sized("txt.bin", 1, 0), sized("plain.txt", 2, 0)];
-        assert_eq!(run(&list, "-ext:txt"), vec!["txt.bin"]);
-    }
+        #[test]
+        fn a_bad_size_reports_the_span_of_the_operator_onwards() -> Result<(), FilterError> {
+            let list = entries(&["one.txt", "two.txt"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("size:>10QQ");
+            let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+            assert_eq!(
+                error.span().map(|(code, _)| code),
+                Some(ParseErrorCode::BadNumber),
+                "the filter must carry the parser's error code"
+            );
+            // The spec's own acceptance example: the span points at `>` in `size:>10QQ`.
+            assert_eq!(highlighted("size:>10QQ", &error), Some(">10QQ"));
+            Ok(())
+        }
 
-    #[test]
-    fn a_size_range_selects_inside_it() {
-        let list = [
-            sized("tiny.bin", 1024, 0),
-            sized("mid.bin", 5 * 1024 * 1024, 0),
-            sized("huge.bin", 100 * 1024 * 1024, 0),
-        ];
-        assert_eq!(run(&list, "size:1M..10M"), vec!["mid.bin"]);
-    }
-
-    #[test]
-    fn a_relative_time_bound_selects_by_age() {
-        let list = [sized("fresh.txt", 10, 1), sized("old.txt", 10, 30)];
-        assert_eq!(run(&list, "mtime:<last7d"), vec!["fresh.txt"]);
-        assert_eq!(run(&list, "mtime:>last7d"), vec!["old.txt"]);
-    }
-
-    #[test]
-    fn size_and_name_terms_apply_together() {
-        let list = [
-            sized("report-2026.pdf", 20 * 1024 * 1024, 0),
-            sized("report-2025.pdf", 1024, 0),
-            sized("notes.txt", 20 * 1024 * 1024, 0),
-        ];
-        assert_eq!(run(&list, "report size:>10M"), vec!["report-2026.pdf"]);
-    }
-
-    #[test]
-    fn a_bound_on_unknown_data_matches_nothing_rather_than_everything() {
-        // An entry with no size cannot satisfy `size:>1M`; showing it would silently
-        // present an unfiltered list.
-        let list = [FilterEntry {
-            id: EntryId(1),
-            name: "unknown.bin",
-            size: None,
-            modified: None,
-            kind: EntryClass::File,
-            path: None,
-        }];
-        assert!(run(&list, "size:>1M").is_empty(), "size:>1M unexpectedly matched fixture");
-        // Without a bound the same entry still matches by name.
-        assert_eq!(run(&list, "unknown"), vec!["unknown.bin"]);
-    }
-}
-
-#[cfg(test)]
-mod field_tests {
-    use super::*;
-
-    fn entry<'a>(name: &'a str, kind: EntryClass, path: Option<&'a str>) -> FilterEntry<'a> {
-        FilterEntry { id: EntryId(1), name, size: None, modified: None, kind, path }
-    }
-
-    fn visible(entries: &[FilterEntry<'_>], needle: &str) -> Vec<String> {
-        let mut filter = DirFilter::new();
-        filter.set_needle(needle);
-        filter
-            .apply_at(entries, 0)
-            .map(|positions| {
-                positions
-                    .iter()
-                    .filter_map(|index| {
-                        entries.get(*index as usize).map(|entry| entry.name.to_owned())
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    #[test]
-    fn the_type_field_selects_by_class() {
-        let list = [
-            entry("docs", EntryClass::Directory, None),
-            entry("photo.jpg", EntryClass::File, None),
-            entry("shortcut", EntryClass::Symlink, None),
-        ];
-        assert_eq!(visible(&list, "type:dir"), vec!["docs"]);
-        assert_eq!(visible(&list, "type:file"), vec!["photo.jpg"]);
-        assert_eq!(visible(&list, "type:link"), vec!["shortcut"]);
-        // An unknown type name selects nothing rather than everything.
-        assert!(visible(&list, "type:banana").is_empty(), "unknown type banana matched a row");
-    }
-
-    #[test]
-    fn path_projection_depends_on_parsed_fields_and_can_restore_rows() -> Result<(), FilterError> {
-        let list = [
-            entry("a", EntryClass::File, Some("/home/Anna/a")),
-            entry("b", EntryClass::File, Some("/home/Bob/b")),
-        ];
-        let mut filter = DirFilter::new();
-        filter.set_needle("-in:/HOME/a");
-        assert!(filter.needs_paths(), "negative path lost");
-        assert_eq!(filter.apply(&list)?, &[1]);
-        filter.set_needle("-in:/HOME/al");
-        assert_eq!(filter.refine(&list), Some(Ok(&[0, 1][..])));
-        filter.set_needle("ext:txt");
-        assert!(!filter.needs_paths(), "extension allocated paths");
-        filter.set_mode(MatchMode::Regex);
-        filter.set_needle("path:abc");
-        assert!(!filter.needs_paths(), "literal pattern allocated paths");
-        Ok(())
-    }
-
-    #[test]
-    fn the_path_field_matches_any_segment() {
-        let list = [
-            entry("a.txt", EntryClass::File, Some("/home/anna/work/a.txt")),
-            entry("b.txt", EntryClass::File, Some("/home/bob/work/b.txt")),
-        ];
-        assert_eq!(visible(&list, "path:anna"), vec!["a.txt"]);
-        assert_eq!(visible(&list, "-path:ANNA"), vec!["b.txt"]);
-        assert_eq!(visible(&list, "path:/home").len(), 2);
-    }
-
-    #[test]
-    fn the_in_field_matches_only_a_prefix() {
-        let list = [
-            entry("a.txt", EntryClass::File, Some("/home/anna/a.txt")),
-            entry("b.txt", EntryClass::File, Some("/srv/anna/b.txt")),
-        ];
-        assert_eq!(visible(&list, "in:/home/anna"), vec!["a.txt"]);
-        assert_eq!(visible(&list, "-in:/home/anna"), vec!["b.txt"]);
-    }
-
-    #[test]
-    fn a_path_term_without_a_path_matches_nothing() {
-        // The caller chose not to supply a path; claiming a match would be a lie.
-        let list = [entry("a.txt", EntryClass::File, None)];
-        assert!(
-            visible(&list, "path:anna").is_empty(),
-            "path:anna matched outside supported scope"
-        );
-        // The same entry still matches by name.
-        assert_eq!(visible(&list, "a.txt"), vec!["a.txt"]);
-    }
-}
-
-/// REQ-SEARCH-002 end to end through the filter: a query that does not parse reaches the
-/// caller **with** its byte span, and the span cuts the offending text out of the needle.
-///
-/// Before this, `apply` dropped the parse error (`.ok()`), so the UI learned nothing and
-/// the broken needle was even matched as raw text. Each test below fails if the span is
-/// lost on the way out: the comparison is against the exact substring, not merely against
-/// "there is an error".
-#[cfg(test)]
-mod query_error_span_tests {
-    use super::*;
-
-    fn entries(names: &[&'static str]) -> Vec<FilterEntry<'static>> {
-        names
-            .iter()
-            .enumerate()
-            .map(|(index, name)| FilterEntry {
-                id: EntryId(index as u64),
-                name,
-                size: Some(1),
-                modified: Some(0),
-                kind: EntryClass::File,
-                path: None,
-            })
-            .collect()
-    }
-
-    /// The visible text a highlighter would select for `error` in `needle`.
-    fn highlighted<'a>(needle: &'a str, error: &FilterError) -> Option<&'a str> {
-        let (_, span) = error.span()?;
-        needle.get(span)
-    }
-
-    #[test]
-    fn a_bad_size_reports_the_span_of_the_operator_onwards() -> Result<(), FilterError> {
-        let list = entries(&["one.txt", "two.txt"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("size:>10QQ");
-        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
-        assert_eq!(
-            error.span().map(|(code, _)| code),
-            Some(ParseErrorCode::BadNumber),
-            "the filter must carry the parser's error code"
-        );
-        // The spec's own acceptance example: the span points at `>` in `size:>10QQ`.
-        assert_eq!(highlighted("size:>10QQ", &error), Some(">10QQ"));
-        Ok(())
-    }
-
-    #[test]
-    fn a_span_is_in_bytes_so_non_ascii_text_before_it_does_not_shift_it() -> Result<(), FilterError>
-    {
-        let list = entries(&["отчёт.txt"]);
-        let needle = "name:отчёт size:>10QQ";
-        let mut filter = DirFilter::new();
-        filter.set_needle(needle);
-        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
-        assert_eq!(highlighted(needle, &error), Some(">10QQ"));
-        // `отчёт` is two bytes per letter: a character-indexed span would land elsewhere.
-        let (_, span) = error.span().ok_or(FilterError::InvalidGlob)?;
-        assert_eq!(span.start, "name:отчёт size:".len());
-        Ok(())
-    }
-
-    #[test]
-    fn an_unclosed_quote_highlights_the_opening_quote_to_the_end() -> Result<(), FilterError> {
-        let list = entries(&["report.txt"]);
-        let needle = "\"отчёт";
-        let mut filter = DirFilter::new();
-        filter.set_needle(needle);
-        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
-        assert_eq!(error.span().map(|(code, _)| code), Some(ParseErrorCode::UnclosedQuote));
-        assert_eq!(highlighted(needle, &error), Some("\"отчёт"));
-        Ok(())
-    }
-
-    #[test]
-    fn an_unbalanced_parenthesis_highlights_the_opening_one() -> Result<(), FilterError> {
-        let list = entries(&["report.txt"]);
-        let needle = "report or (draft";
-        let mut filter = DirFilter::new();
-        filter.set_needle(needle);
-        let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
-        assert_eq!(highlighted(needle, &error), Some("("));
-        Ok(())
-    }
-
-    /// Every span the filter reports must be a real range of the needle: half-open, in
-    /// order, and not past the end. A clobbered or swapped span cannot satisfy this.
-    #[test]
-    fn every_reported_span_lies_inside_the_needle() -> Result<(), FilterError> {
-        let list = entries(&["a.txt"]);
-        for needle in ["size:>10QQ", "\"open", "(draft", "tag:", "size:1M..1"] {
+        #[test]
+        fn a_span_is_in_bytes_so_non_ascii_text_before_it_does_not_shift_it()
+        -> Result<(), FilterError> {
+            let list = entries(&["отчёт.txt"]);
+            let needle = "name:отчёт size:>10QQ";
             let mut filter = DirFilter::new();
             filter.set_needle(needle);
             let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
-            assert!(error.span().is_some(), "{needle}: parsed successfully, so no span");
+            assert_eq!(highlighted(needle, &error), Some(">10QQ"));
+            // `отчёт` is two bytes per letter: a character-indexed span would land elsewhere.
             let (_, span) = error.span().ok_or(FilterError::InvalidGlob)?;
-            assert!(span.end <= needle.len(), "{needle}: span {span:?} past the end");
-            assert!(span.start < span.end, "{needle}: empty span {span:?}");
-            assert!(
-                needle.is_char_boundary(span.start) && needle.is_char_boundary(span.end),
-                "span {span:?} splits UTF-8 in {needle:?}"
-            );
+            assert_eq!(span.start, "name:отчёт size:".len());
+            Ok(())
         }
-        Ok(())
+
+        #[test]
+        fn an_unclosed_quote_highlights_the_opening_quote_to_the_end() -> Result<(), FilterError> {
+            let list = entries(&["report.txt"]);
+            let needle = "\"отчёт";
+            let mut filter = DirFilter::new();
+            filter.set_needle(needle);
+            let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+            assert_eq!(error.span().map(|(code, _)| code), Some(ParseErrorCode::UnclosedQuote));
+            assert_eq!(highlighted(needle, &error), Some("\"отчёт"));
+            Ok(())
+        }
+
+        #[test]
+        fn an_unbalanced_parenthesis_highlights_the_opening_one() -> Result<(), FilterError> {
+            let list = entries(&["report.txt"]);
+            let needle = "report or (draft";
+            let mut filter = DirFilter::new();
+            filter.set_needle(needle);
+            let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+            assert_eq!(highlighted(needle, &error), Some("("));
+            Ok(())
+        }
+
+        /// Every span the filter reports must be a real range of the needle: half-open, in
+        /// order, and not past the end. A clobbered or swapped span cannot satisfy this.
+        #[test]
+        fn every_reported_span_lies_inside_the_needle() -> Result<(), FilterError> {
+            let list = entries(&["a.txt"]);
+            for needle in ["size:>10QQ", "\"open", "(draft", "tag:", "size:1M..1"] {
+                let mut filter = DirFilter::new();
+                filter.set_needle(needle);
+                let error = filter.apply(&list).err().ok_or(FilterError::InvalidGlob)?;
+                assert!(error.span().is_some(), "{needle}: parsed successfully, so no span");
+                let (_, span) = error.span().ok_or(FilterError::InvalidGlob)?;
+                assert!(span.end <= needle.len(), "{needle}: span {span:?} past the end");
+                assert!(span.start < span.end, "{needle}: empty span {span:?}");
+                assert!(
+                    needle.is_char_boundary(span.start) && needle.is_char_boundary(span.end),
+                    "span {span:?} splits UTF-8 in {needle:?}"
+                );
+            }
+            Ok(())
+        }
+
+        /// A failure keeps the previous projection: reporting the span must not also blank
+        /// the list (REQ-SEARCH-011 keeps the same rule for glob and regex).
+        #[test]
+        fn a_span_error_keeps_the_previous_result() -> Result<(), FilterError> {
+            let list = entries(&["one.txt", "two.txt"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("one");
+            assert_eq!(filter.apply(&list)?, &[0]);
+            filter.set_needle("size:>10QQ");
+            assert!(filter.apply(&list).is_err(), "invalid filter application succeeded");
+            assert_eq!(filter.visible, vec![0]);
+            Ok(())
+        }
+
+        /// Modes that do not interpret the needle keep it literal: `size:>10QQ` in Glob is a
+        /// pattern, not a query, so nothing is rejected and the one such entry is shown.
+        #[test]
+        fn a_pattern_mode_treats_range_syntax_as_literal_text() -> Result<(), FilterError> {
+            let list = entries(&["size:>10QQ", "other.txt"]);
+            let mut filter = DirFilter::new();
+            filter.set_mode(MatchMode::Glob);
+            filter.set_needle("size:>10QQ");
+            assert_eq!(filter.apply(&list)?, &[0]);
+            Ok(())
+        }
+
+        /// Refinement reports the span even when the previous pass left no stored query.
+        #[test]
+        fn a_refinement_of_a_bad_needle_reports_its_span() -> Result<(), FilterError> {
+            let list = entries(&["one.txt", "two.txt"]);
+            let mut filter = DirFilter::new();
+            filter.set_needle("one");
+            filter.apply(&list)?;
+            filter.set_needle("size:>10QQ");
+            let refined = filter.refine(&list).ok_or(FilterError::InvalidGlob)?;
+            let error = refined.err().ok_or(FilterError::InvalidGlob)?;
+            assert_eq!(highlighted("size:>10QQ", &error), Some(">10QQ"));
+            Ok(())
+        }
     }
 
-    /// A failure keeps the previous projection: reporting the span must not also blank
-    /// the list (REQ-SEARCH-011 keeps the same rule for glob and regex).
     #[test]
-    fn a_span_error_keeps_the_previous_result() -> Result<(), FilterError> {
-        let list = entries(&["one.txt", "two.txt"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("one");
-        assert_eq!(filter.apply(&list)?, &[0]);
-        filter.set_needle("size:>10QQ");
-        assert!(filter.apply(&list).is_err(), "invalid filter application succeeded");
-        assert_eq!(filter.visible, vec![0]);
-        Ok(())
-    }
-
-    /// Modes that do not interpret the needle keep it literal: `size:>10QQ` in Glob is a
-    /// pattern, not a query, so nothing is rejected and the one such entry is shown.
-    #[test]
-    fn a_pattern_mode_treats_range_syntax_as_literal_text() -> Result<(), FilterError> {
-        let list = entries(&["size:>10QQ", "other.txt"]);
-        let mut filter = DirFilter::new();
-        filter.set_mode(MatchMode::Glob);
-        filter.set_needle("size:>10QQ");
-        assert_eq!(filter.apply(&list)?, &[0]);
-        Ok(())
-    }
-
-    /// Refinement reports the span even when the previous pass left no stored query.
-    #[test]
-    fn a_refinement_of_a_bad_needle_reports_its_span() -> Result<(), FilterError> {
-        let list = entries(&["one.txt", "two.txt"]);
-        let mut filter = DirFilter::new();
-        filter.set_needle("one");
-        filter.apply(&list)?;
-        filter.set_needle("size:>10QQ");
-        let refined = filter.refine(&list).ok_or(FilterError::InvalidGlob)?;
-        let error = refined.err().ok_or(FilterError::InvalidGlob)?;
-        assert_eq!(highlighted("size:>10QQ", &error), Some(">10QQ"));
+    fn highlight_ranges_preserve_spelling() -> Result<(), FilterError> {
+        let mut f = DirFilter::new();
+        for (mode, query, name, want) in [
+            (MatchMode::Plain, "ss", "Straße", "ß"),
+            (MatchMode::Plain, "TXT", "a.txt", "txt"),
+            (MatchMode::Regex, "[0-9]+", "a123.txt", "123"),
+            (MatchMode::Glob, "*.txt", "a.txt", "a.txt"),
+            (MatchMode::Fuzzy, "abc", "a_b_c", "abc"),
+            (MatchMode::Plain, "size:>20", "20", ""),
+        ] {
+            f.set_mode(mode);
+            f.set_needle(query);
+            let got: String = f.highlights()?.ranges(name).into_iter().map(|r| &name[r]).collect();
+            assert_eq!(got, want);
+        }
         Ok(())
     }
 }

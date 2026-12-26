@@ -1,6 +1,7 @@
 """Cross-crate Rust API inventory. Parse the source even for disabled features."""
 from collections import Counter
 from pathlib import Path
+import json
 import os
 import sys
 import re
@@ -31,14 +32,36 @@ def check(kind, filename, line):
     require(kind not in {"owned", "ignored", "config", "closed"}, f"{filename}:{line}: {kind}")
 
 
-def check_placement(observed, known):
-    added = sorted((observed - known).elements())
-    removed = sorted((known - observed).elements())
-    require(not added, f"ENG-100: move tests into inline mod tests: {added}")
-    require(not removed, f"ENG-100: remove resolved entries from test-placement.txt: {removed}")
+def check_placement(observed):
+    require(not observed, f"ENG-100: move tests into inline mod tests: {sorted(observed)}")
+
+
+def check_integration(path, crate, root):
+    source = path.resolve()
+    require(source.suffix == ".rs" and any(source.is_relative_to(base / "tests")
+                                            for base in (crate, root)),
+            f"ENG-100: integration test outside tests/: {path}")
+
+
+def integration_targets():
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--locked", "--offline", "--no-deps", "--format-version=1"],
+        timeout=30))
+    root = Path(metadata["workspace_root"]).resolve()
+    rejects(check_integration, root / "src/bad.rs", root, root)
+    total = 0
+    for package in metadata["packages"]:
+        crate = Path(package["manifest_path"]).resolve().parent
+        for target in package["targets"]:
+            if "test" in target["kind"]:
+                check_integration(Path(target["src_path"]), crate, root)
+                total += 1
+    require(total > 0, "missing Cargo integration targets")
+    print("PASS ENG-100 integration targets", total)
 
 
 def main():
+    integration_targets()
     workspace = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]
     require(workspace["lints"]["rust"]["unused_must_use"] == "deny", "unused result policy")
     files = []
@@ -63,7 +86,9 @@ def main():
             #[non_exhaustive] pub enum Allowed { Ready }
             #[non_exhaustive] pub struct ValidOptions { pub max: usize }
             fn nested(path: &[u8]) { write!(out, "{}", format_args!("{}", path[0])); }
-            #[cfg(test)] mod tests { mod inline { mod separate; } }
+            #[test] fn loose() {}
+            #[tokio::test] async fn loose_async() {}
+            #[cfg(test)] mod tests { #[test] fn valid() {} mod inline { mod separate; } }
             fn leaf(path: &[u8]) -> u8 { path[0] }
             fn open() -> Result<(), ()> { Ok(()) }
             fn example() { let x = Arc::new(Mutex::new(1)); println!("bad"); }
@@ -76,13 +101,16 @@ def main():
         counts = Counter()
         edges = set()
         placement = Counter()
-        known = Counter(MANIFEST.with_name("test-placement.txt").read_text().splitlines())
-        rejects(check_placement, known + Counter(["inline_test example.rs regressions"]), known)
-        rejects(check_placement, Counter(), Counter(["external_test example.rs tests"]))
+        loose = set()
+        rejects(check_placement, {"inline_test example.rs regressions"})
+        rejects(check_placement, {"external_test example.rs tests"})
         for row in rows.splitlines():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
             if Path(path) == sample:
+                if kind == "loose_test":
+                    loose.add(detail)
+                    continue
                 if kind in {"inline_test", "nested_external_test"}:
                     require((kind, detail) in {("inline_test", "tests"), ("nested_external_test", "separate")},
                             "incorrect nested test placement")
@@ -99,13 +127,14 @@ def main():
                     if src != detail and src not in {"lib", "main"}:
                         edges.add((root[1], src, detail))
                     continue
-                if kind in {"external_test", "nested_external_test"} or (
+                if kind in {"loose_test", "external_test", "nested_external_test"} or (
                     kind == "inline_test" and detail != "tests"
                 ):
                     placement[f"{kind} {path} {detail}"] += 1
                 counts[kind] += 1
                 check(kind, Path(path), int(number))
-        check_placement(placement, known)
+        require(loose == {"loose", "loose_async"}, "incorrect standalone test detection")
+        check_placement(placement)
         print("INFO ENG-100 nonstandard test declarations", placement.total())
         require(trapped == {"inline_test","nested_external_test","owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")

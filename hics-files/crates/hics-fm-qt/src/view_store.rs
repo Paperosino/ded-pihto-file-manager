@@ -1329,43 +1329,43 @@ mod tests {
         );
         Ok(())
     }
-}
 
-#[test]
-fn picker_history_round_trips_by_category() -> Result<(), Box<dyn std::error::Error>> {
-    let dir = tempfile::tempdir()?;
-    let path = dir.path().join("views.json");
-    fs::write(&path, br#"{"views":{},"foreign":42}"#)?;
-    let mut session = Session::default();
-    let raw = hics_fm_core::Uri::from_absolute_bytes(b"/raw-\xff")?;
-    assert!(session.record_picker("documents", "file:///first"), "first choice not recorded");
-    assert!(session.record_picker("images", raw.as_str()), "non-Unicode directory rejected");
-    assert!(session.record_picker("documents", "file:///last"), "category not updated");
-    assert!(!session.record_picker("documents", "file:///last"), "duplicate caused write");
-    for (key, value) in [
-        ("", "file:///test"),
-        ("../", "file:///test"),
-        ("images", "file:///a/../b"),
-        ("images", "sftp://invalid/"),
-    ] {
-        assert!(!session.record_picker(key, value), "accepted invalid history");
-    }
-    write_at(&path, &[], &ViewState::default(), &[], Some(&session))?;
-    let restored = read_store_at(Some(path.clone()), Default::default())?;
-    assert_eq!(
-        restored.session.picker_folders,
-        vec![("documents".into(), "file:///last".into()), ("images".into(), raw.to_string())]
-    );
-    assert_eq!(serde_json::from_slice::<serde_json::Value>(&fs::read(path)?)?["foreign"], 42);
-    for i in 0..=PICKER_LIMIT {
-        assert!(
-            session.record_picker(&format!("category-{i}"), "file:///tmpdir"),
-            "missing category"
+    #[test]
+    fn picker_history_round_trips_by_category() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("views.json");
+        fs::write(&path, br#"{"views":{},"foreign":42}"#)?;
+        let mut session = Session::default();
+        let raw = hics_fm_core::Uri::from_absolute_bytes(b"/raw-\xff")?;
+        assert!(session.record_picker("documents", "file:///first"), "first choice not recorded");
+        assert!(session.record_picker("images", raw.as_str()), "non-Unicode directory rejected");
+        assert!(session.record_picker("documents", "file:///last"), "category not updated");
+        assert!(!session.record_picker("documents", "file:///last"), "duplicate caused write");
+        for (key, value) in [
+            ("", "file:///test"),
+            ("../", "file:///test"),
+            ("images", "file:///a/../b"),
+            ("images", "sftp://invalid/"),
+        ] {
+            assert!(!session.record_picker(key, value), "accepted invalid history");
+        }
+        write_at(&path, &[], &ViewState::default(), &[], Some(&session))?;
+        let restored = read_store_at(Some(path.clone()), Default::default())?;
+        assert_eq!(
+            restored.session.picker_folders,
+            vec![("documents".into(), "file:///last".into()), ("images".into(), raw.to_string())]
         );
+        assert_eq!(serde_json::from_slice::<serde_json::Value>(&fs::read(path)?)?["foreign"], 42);
+        for i in 0..=PICKER_LIMIT {
+            assert!(
+                session.record_picker(&format!("category-{i}"), "file:///tmpdir"),
+                "missing category"
+            );
+        }
+        assert_eq!(session.picker_folders.len(), PICKER_LIMIT);
+        assert_eq!(session.picker_folders.last().map(|(key, _)| key.as_str()), Some("category-1"));
+        Ok(())
     }
-    assert_eq!(session.picker_folders.len(), PICKER_LIMIT);
-    assert_eq!(session.picker_folders.last().map(|(key, _)| key.as_str()), Some("category-1"));
-    Ok(())
 }
 
 pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {

@@ -863,40 +863,326 @@ mod tests {
         );
         Ok(())
     }
-}
+    mod software {
+        use super::super::*;
 
-#[cfg(test)]
-mod software_tests {
-    use super::*;
+        /// REQ-THM-009: only our own thumbnails may be evicted.
+        #[test]
+        fn foreign_thumbnail_without_size_is_accepted() -> Result<(), Box<dyn std::error::Error>> {
+            let meta = ThumbnailMeta {
+                uri: "file:///foreign.png".to_owned(),
+                mtime: 10,
+                size: None,
+                mime_type: "image/png".to_owned(),
+            };
+            let png = encode_fail_png(&meta, &|| 0);
+            let parsed = parse_metadata(&png)
+                .ok_or_else(|| std::io::Error::other("foreign TMS metadata must parse"))?;
+            assert_eq!(parsed.size, None, "omitted Thumb::Size stays unknown");
+            let now = ThumbnailMeta { size: Some(123), ..meta };
+            assert!(parsed.matches(&now), "omitted optional Size must not make a thumbnail stale");
+            Ok(())
+        }
 
-    /// REQ-THM-009: only our own thumbnails may be evicted.
-    #[test]
-    fn foreign_thumbnail_without_size_is_accepted() -> Result<(), Box<dyn std::error::Error>> {
-        let meta = ThumbnailMeta {
-            uri: "file:///foreign.png".to_owned(),
-            mtime: 10,
-            size: None,
-            mime_type: "image/png".to_owned(),
-        };
-        let png = encode_fail_png(&meta, &|| 0);
-        let parsed = parse_metadata(&png)
-            .ok_or_else(|| std::io::Error::other("foreign TMS metadata must parse"))?;
-        assert_eq!(parsed.size, None, "omitted Thumb::Size stays unknown");
-        let now = ThumbnailMeta { size: Some(123), ..meta };
-        assert!(parsed.matches(&now), "omitted optional Size must not make a thumbnail stale");
-        Ok(())
+        #[test]
+        fn only_our_software_counts_as_ours() {
+            assert!(
+                ThumbnailMeta::software_is_ours("HICS Files 1.0"),
+                "an older own version is ours"
+            );
+            assert!(ThumbnailMeta::software_is_ours(SOFTWARE), "the current software tag is ours");
+            assert!(
+                !ThumbnailMeta::software_is_ours("GNOME Thumbnail Factory"),
+                "another program's thumbnails are not ours"
+            );
+            assert!(!ThumbnailMeta::software_is_ours("HICS"), "a bare prefix is not our tag");
+            assert!(!ThumbnailMeta::software_is_ours(""), "an empty tag is not ours");
+        }
     }
 
-    #[test]
-    fn only_our_software_counts_as_ours() {
-        assert!(ThumbnailMeta::software_is_ours("HICS Files 1.0"), "an older own version is ours");
-        assert!(ThumbnailMeta::software_is_ours(SOFTWARE), "the current software tag is ours");
-        assert!(
-            !ThumbnailMeta::software_is_ours("GNOME Thumbnail Factory"),
-            "another program's thumbnails are not ours"
-        );
-        assert!(!ThumbnailMeta::software_is_ours("HICS"), "a bare prefix is not our tag");
-        assert!(!ThumbnailMeta::software_is_ours(""), "an empty tag is not ours");
+    mod fail {
+        use super::super::*;
+
+        fn meta(uri: &str, mtime: i64) -> ThumbnailMeta {
+            ThumbnailMeta {
+                uri: uri.to_owned(),
+                mtime,
+                size: Some(99),
+                mime_type: "image/png".to_owned(),
+            }
+        }
+
+        fn cache(root: &Path) -> ThumbnailCache {
+            ThumbnailCache::new(root.join("thumbnails"))
+        }
+
+        /// REQ-THM-010: another application's fail file blocks generation at the same mtime.
+        #[test]
+        fn a_foreign_fail_file_blocks_generation() -> Result<(), CacheError> {
+            let root = tempfile::tempdir().map_err(CacheError::Io)?;
+            let cache = cache(root.path());
+            let foreign = cache.fail_root().join("some-other-thumbnailer");
+            create_private_directory(&foreign)?;
+            let uri = "file:///broken.pdf";
+            fs::write(
+                foreign.join(thumbnail_name(uri)),
+                encode_fail_png(&meta(uri, 500), &|| 1000),
+            )?;
+            let skip = cache.failed_before(uri, 500, FailPolicy::default(), 1001)?;
+            assert_eq!(
+                skip,
+                Some(Skip::FailedElsewhere { app: "some-other-thumbnailer".to_owned() })
+            );
+            Ok(())
+        }
+
+        /// A fail file for a *different* mtime says nothing about the current file.
+        #[test]
+        fn a_fail_file_for_an_older_mtime_does_not_block() -> Result<(), CacheError> {
+            let root = tempfile::tempdir().map_err(CacheError::Io)?;
+            let cache = cache(root.path());
+            let foreign = cache.fail_root().join("other");
+            create_private_directory(&foreign)?;
+            let uri = "file:///edited.pdf";
+            fs::write(
+                foreign.join(thumbnail_name(uri)),
+                encode_fail_png(&meta(uri, 500), &|| 1000),
+            )?;
+            // The source was edited: mtime is now 600.
+            assert_eq!(cache.failed_before(uri, 600, FailPolicy::default(), 1001)?, None);
+            Ok(())
+        }
+
+        /// REQ-THM-011: our own fail file expires after the TTL and stops blocking.
+        #[test]
+        fn our_fail_file_expires_after_the_ttl() -> Result<(), CacheError> {
+            let root = tempfile::tempdir().map_err(CacheError::Io)?;
+            let cache = cache(root.path());
+            let uri = "file:///slow.png";
+            // A realistic instant: the failure is recorded now and the test moves the clock.
+            const RECORDED_AT: i64 = 1_700_000_000;
+            cache.record_failure(uri, &meta(uri, 100), &|| RECORDED_AT)?;
+            let policy = FailPolicy { ttl_days: 30, ..FailPolicy::default() };
+            let blocked = RECORDED_AT + policy.ttl_seconds() - 1;
+            assert_eq!(
+                cache.failed_before(uri, 100, policy, blocked)?,
+                Some(Skip::FailedRecently),
+                "inside the TTL the failure still blocks"
+            );
+            let expired = RECORDED_AT + policy.ttl_seconds();
+            assert_eq!(
+                cache.failed_before(uri, 100, policy, expired)?,
+                None,
+                "after the TTL generation may be retried"
+            );
+            hics_fm_test_fs::assert_absent!(
+                cache.own_fail_path(uri),
+                "expired own entry is removed"
+            );
+            Ok(())
+        }
+
+        /// A successful generation clears our own record; a foreign one is never touched.
+        #[test]
+        fn success_clears_only_our_own_fail_file() -> Result<(), CacheError> {
+            let root = tempfile::tempdir().map_err(CacheError::Io)?;
+            let cache = cache(root.path());
+            let uri = "file:///x.png";
+            cache.record_failure(uri, &meta(uri, 100), &|| 100)?;
+            let foreign = cache.fail_root().join("other");
+            create_private_directory(&foreign)?;
+            let foreign_path = foreign.join(thumbnail_name(uri));
+            fs::write(&foreign_path, encode_fail_png(&meta(uri, 100), &|| 100))?;
+
+            cache.clear_failure(uri)?;
+            hics_fm_test_fs::assert_absent!(cache.own_fail_path(uri), "our fail file is removed");
+            assert!(foreign_path.exists(), "another program's fail file is not ours to delete");
+            Ok(())
+        }
+
+        /// The own fail namespace drops oldest records above 1000 entries.
+        #[test]
+        fn own_fail_namespace_is_bounded() -> Result<(), CacheError> {
+            let root = tempfile::tempdir().map_err(CacheError::Io)?;
+            let cache = cache(root.path());
+            use std::{
+                io::Write,
+                os::unix::fs::OpenOptionsExt,
+                time::{Duration, SystemTime},
+            };
+            // The boundary test starts from an existing private cache. The endurance
+            // run additionally exercises publication and fsync for every seed.
+            let endurance = std::env::var_os("HICS_FM_TEST_FAIL_CACHE_ENDURANCE").is_some();
+            let dir = cache.fail_root().join("hics-fm");
+            for index in 0..1005 {
+                let uri = format!("file:///fail-{index}.png");
+                let facts = meta(&uri, 100);
+                let path = cache.own_fail_path(&uri);
+                if endurance || index == 0 || index >= 999 {
+                    cache.record_failure(&uri, &facts, &|| index)?;
+                } else {
+                    let mut file = fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o600)
+                        .open(&path)?;
+                    file.write_all(&encode_fail_png(&facts, &|| index))?;
+                }
+                // Stable eviction order even on coarse timestamp filesystems.
+                fs::File::open(&path)?.set_modified(
+                    SystemTime::UNIX_EPOCH + Duration::from_secs(index.unsigned_abs() + 1),
+                )?;
+                if index >= 999 {
+                    assert_eq!(
+                        fs::read_dir(&dir)?.count(),
+                        1000,
+                        "wrong count after record {index}"
+                    );
+                }
+            }
+            for index in 0..1005 {
+                let path = cache.own_fail_path(&format!("file:///fail-{index}.png"));
+                if index < 5 {
+                    hics_fm_test_fs::assert_absent!(path, "old fail record survived eviction");
+                } else {
+                    assert!(path.symlink_metadata()?.is_file(), "lost fail record {index}");
+                }
+            }
+            hics_fm_test_fs::assert_absent!(
+                cache.own_fail_path("file:///fail-0.png"),
+                "oldest fail record must be pruned"
+            );
+            assert!(
+                cache.own_fail_path("file:///fail-1004.png").exists(),
+                "newest fail record must remain"
+            );
+            Ok(())
+        }
+
+        /// A clock that jumped backwards must not block generation forever.
+        #[test]
+        fn a_clock_that_moved_backwards_expires_the_entry() {
+            let policy = FailPolicy::default();
+            assert!(policy.expired(1000, 500), "a Future-dated entry is treated as stale");
+            assert!(
+                !policy.expired(1000, 1000 + policy.ttl_seconds() - 1),
+                "one second before the TTL the entry is still honoured"
+            );
+        }
+
+        /// REQ-THM-013: the two knobs are configurable, with the specified defaults.
+        #[test]
+        fn the_policy_defaults_match_the_specification() {
+            let policy = FailPolicy::default();
+            assert_eq!(policy.ttl_days, 30);
+            assert!(!policy.write_all_classes, "the default writes only the large class");
+            assert_eq!(
+                FailPolicy { ttl_days: 7, write_all_classes: false }.ttl_seconds(),
+                7 * 86_400
+            );
+        }
+
+        /// REQ-THM-012: the `normal` class is skipped for a large source when the knob is off.
+        #[test]
+        fn the_normal_class_is_skipped_for_large_sources_when_configured() {
+            let policy = FailPolicy { write_all_classes: false, ..FailPolicy::default() };
+            // A 512 px source on both sides does not need a 128 px duplicate.
+            assert!(
+                !should_write(policy, SizeClass::Normal, 512),
+                "with the knob off a 512 px source skips the normal class"
+            );
+            assert!(
+                should_write(policy, SizeClass::Large, 512),
+                "the large class is still written"
+            );
+            // The specification default keeps the normal class off for large sources.
+            assert!(
+                !should_write(FailPolicy::default(), SizeClass::Normal, 512),
+                "the default policy skips the normal class for a large source"
+            );
+            // A small source still needs its `normal` thumbnail.
+            assert!(
+                should_write(policy, SizeClass::Normal, 128),
+                "a 128 px source needs the normal class even with the knob off"
+            );
+        }
+    }
+
+    mod space {
+        use super::super::*;
+
+        fn meta(uri: &str) -> ThumbnailMeta {
+            ThumbnailMeta {
+                uri: uri.to_owned(),
+                mtime: 5,
+                size: Some(6),
+                mime_type: "image/png".to_owned(),
+            }
+        }
+
+        /// A synthetic `ENOSPC` is recognised as "no space" rather than as a generic failure.
+        #[test]
+        fn a_full_disk_is_recognised() {
+            let error = CacheError::Io(io::Error::from_raw_os_error(libc_enospc()));
+            assert!(error.is_no_space(), "ENOSPC must be recognised as a full disk: {error:?}");
+            // Any other OS error is not a full disk and must still surface.
+            assert!(
+                !CacheError::Io(io::Error::from(io::ErrorKind::PermissionDenied)).is_no_space(),
+                "a permission error is not a full disk"
+            );
+            assert!(
+                !CacheError::Symlink { path: PathBuf::from("/x") }.is_no_space(),
+                "a symlink refusal is not a full disk"
+            );
+        }
+
+        /// REQ-THM-014: a full disk yields `NoSpace`, not an error the UI has to report.
+        ///
+        /// The cache is pointed at a real, full filesystem, because a synthetic error would
+        /// only prove that the mapping exists — not that a write actually reaches it.
+        #[test]
+        fn a_real_full_disk_yields_no_space() -> Result<(), CacheError> {
+            let Some(full) = full_filesystem() else {
+                // No tiny filesystem was provided, so this test cannot prove anything and says
+                // so instead of passing quietly: REQ-THM-014 asks for a filesystem filled to
+                // refusal, which `HICS_FM_TEST_FULL_FS` supplies.
+                hics_fm_core::test_support::skipped(
+                    "a_real_full_disk_yields_no_space",
+                    "needs HICS_FM_TEST_FULL_FS",
+                );
+                return Ok(());
+            };
+            let cache = ThumbnailCache::new(full.join("thumbnails"));
+            let facts = meta("file:///a.png");
+            let png = encode_fail_png(&facts, &|| 0);
+            let outcome = cache.store(SizeClass::Normal, "file:///a.png", &png, &facts);
+            assert_eq!(
+                outcome?,
+                WriteOutcome::NoSpace,
+                "a full disk must not reach the UI as an error"
+            );
+            Ok(())
+        }
+
+        /// A filesystem filled to the brim, or `None` when one cannot be prepared.
+        ///
+        /// `HICS_FM_TEST_FULL_FS` names a directory on a full filesystem; without it, nothing
+        /// is mounted and the test reports that it could not run.
+        fn full_filesystem() -> Option<PathBuf> {
+            let path = PathBuf::from(std::env::var_os("HICS_FM_TEST_FULL_FS")?);
+            path.is_dir().then_some(path)
+        }
+
+        /// One incident per directory, however many files fail (REQ-THM-014).
+        #[test]
+        fn a_full_disk_is_logged_once_per_directory() {
+            let mut log = IncidentLog::default();
+            assert!(log.should_log("normal"), "the first incident is logged");
+            assert!(!log.should_log("normal"), "a second one in the same directory is not");
+            assert!(!log.should_log("normal"), "a third failure in the same directory stays quiet");
+            assert!(log.should_log("large"), "another directory has its own incident");
+            assert_eq!(log.reported(), 2);
+        }
     }
 }
 
@@ -1123,190 +1409,6 @@ fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
     out
 }
 
-#[cfg(test)]
-mod fail_tests {
-    use super::*;
-
-    fn meta(uri: &str, mtime: i64) -> ThumbnailMeta {
-        ThumbnailMeta {
-            uri: uri.to_owned(),
-            mtime,
-            size: Some(99),
-            mime_type: "image/png".to_owned(),
-        }
-    }
-
-    fn cache(root: &Path) -> ThumbnailCache {
-        ThumbnailCache::new(root.join("thumbnails"))
-    }
-
-    /// REQ-THM-010: another application's fail file blocks generation at the same mtime.
-    #[test]
-    fn a_foreign_fail_file_blocks_generation() -> Result<(), CacheError> {
-        let root = tempfile::tempdir().map_err(CacheError::Io)?;
-        let cache = cache(root.path());
-        let foreign = cache.fail_root().join("some-other-thumbnailer");
-        create_private_directory(&foreign)?;
-        let uri = "file:///broken.pdf";
-        fs::write(foreign.join(thumbnail_name(uri)), encode_fail_png(&meta(uri, 500), &|| 1000))?;
-        let skip = cache.failed_before(uri, 500, FailPolicy::default(), 1001)?;
-        assert_eq!(skip, Some(Skip::FailedElsewhere { app: "some-other-thumbnailer".to_owned() }));
-        Ok(())
-    }
-
-    /// A fail file for a *different* mtime says nothing about the current file.
-    #[test]
-    fn a_fail_file_for_an_older_mtime_does_not_block() -> Result<(), CacheError> {
-        let root = tempfile::tempdir().map_err(CacheError::Io)?;
-        let cache = cache(root.path());
-        let foreign = cache.fail_root().join("other");
-        create_private_directory(&foreign)?;
-        let uri = "file:///edited.pdf";
-        fs::write(foreign.join(thumbnail_name(uri)), encode_fail_png(&meta(uri, 500), &|| 1000))?;
-        // The source was edited: mtime is now 600.
-        assert_eq!(cache.failed_before(uri, 600, FailPolicy::default(), 1001)?, None);
-        Ok(())
-    }
-
-    /// REQ-THM-011: our own fail file expires after the TTL and stops blocking.
-    #[test]
-    fn our_fail_file_expires_after_the_ttl() -> Result<(), CacheError> {
-        let root = tempfile::tempdir().map_err(CacheError::Io)?;
-        let cache = cache(root.path());
-        let uri = "file:///slow.png";
-        // A realistic instant: the failure is recorded now and the test moves the clock.
-        const RECORDED_AT: i64 = 1_700_000_000;
-        cache.record_failure(uri, &meta(uri, 100), &|| RECORDED_AT)?;
-        let policy = FailPolicy { ttl_days: 30, ..FailPolicy::default() };
-        let blocked = RECORDED_AT + policy.ttl_seconds() - 1;
-        assert_eq!(
-            cache.failed_before(uri, 100, policy, blocked)?,
-            Some(Skip::FailedRecently),
-            "inside the TTL the failure still blocks"
-        );
-        let expired = RECORDED_AT + policy.ttl_seconds();
-        assert_eq!(
-            cache.failed_before(uri, 100, policy, expired)?,
-            None,
-            "after the TTL generation may be retried"
-        );
-        hics_fm_test_fs::assert_absent!(cache.own_fail_path(uri), "expired own entry is removed");
-        Ok(())
-    }
-
-    /// A successful generation clears our own record; a foreign one is never touched.
-    #[test]
-    fn success_clears_only_our_own_fail_file() -> Result<(), CacheError> {
-        let root = tempfile::tempdir().map_err(CacheError::Io)?;
-        let cache = cache(root.path());
-        let uri = "file:///x.png";
-        cache.record_failure(uri, &meta(uri, 100), &|| 100)?;
-        let foreign = cache.fail_root().join("other");
-        create_private_directory(&foreign)?;
-        let foreign_path = foreign.join(thumbnail_name(uri));
-        fs::write(&foreign_path, encode_fail_png(&meta(uri, 100), &|| 100))?;
-
-        cache.clear_failure(uri)?;
-        hics_fm_test_fs::assert_absent!(cache.own_fail_path(uri), "our fail file is removed");
-        assert!(foreign_path.exists(), "another program's fail file is not ours to delete");
-        Ok(())
-    }
-
-    /// The own fail namespace drops oldest records above 1000 entries.
-    #[test]
-    fn own_fail_namespace_is_bounded() -> Result<(), CacheError> {
-        let root = tempfile::tempdir().map_err(CacheError::Io)?;
-        let cache = cache(root.path());
-        use std::{
-            io::Write,
-            os::unix::fs::OpenOptionsExt,
-            time::{Duration, SystemTime},
-        };
-        // The boundary test starts from an existing private cache. The endurance
-        // run additionally exercises publication and fsync for every seed.
-        let endurance = std::env::var_os("HICS_FM_TEST_FAIL_CACHE_ENDURANCE").is_some();
-        let dir = cache.fail_root().join("hics-fm");
-        for index in 0..1005 {
-            let uri = format!("file:///fail-{index}.png");
-            let facts = meta(&uri, 100);
-            let path = cache.own_fail_path(&uri);
-            if endurance || index == 0 || index >= 999 {
-                cache.record_failure(&uri, &facts, &|| index)?;
-            } else {
-                let mut file =
-                    fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
-                file.write_all(&encode_fail_png(&facts, &|| index))?;
-            }
-            // Stable eviction order even on coarse timestamp filesystems.
-            fs::File::open(&path)?.set_modified(
-                SystemTime::UNIX_EPOCH + Duration::from_secs(index.unsigned_abs() + 1),
-            )?;
-            if index >= 999 {
-                assert_eq!(fs::read_dir(&dir)?.count(), 1000, "wrong count after record {index}");
-            }
-        }
-        for index in 0..1005 {
-            let path = cache.own_fail_path(&format!("file:///fail-{index}.png"));
-            if index < 5 {
-                hics_fm_test_fs::assert_absent!(path, "old fail record survived eviction");
-            } else {
-                assert!(path.symlink_metadata()?.is_file(), "lost fail record {index}");
-            }
-        }
-        hics_fm_test_fs::assert_absent!(
-            cache.own_fail_path("file:///fail-0.png"),
-            "oldest fail record must be pruned"
-        );
-        assert!(
-            cache.own_fail_path("file:///fail-1004.png").exists(),
-            "newest fail record must remain"
-        );
-        Ok(())
-    }
-
-    /// A clock that jumped backwards must not block generation forever.
-    #[test]
-    fn a_clock_that_moved_backwards_expires_the_entry() {
-        let policy = FailPolicy::default();
-        assert!(policy.expired(1000, 500), "a Future-dated entry is treated as stale");
-        assert!(
-            !policy.expired(1000, 1000 + policy.ttl_seconds() - 1),
-            "one second before the TTL the entry is still honoured"
-        );
-    }
-
-    /// REQ-THM-013: the two knobs are configurable, with the specified defaults.
-    #[test]
-    fn the_policy_defaults_match_the_specification() {
-        let policy = FailPolicy::default();
-        assert_eq!(policy.ttl_days, 30);
-        assert!(!policy.write_all_classes, "the default writes only the large class");
-        assert_eq!(FailPolicy { ttl_days: 7, write_all_classes: false }.ttl_seconds(), 7 * 86_400);
-    }
-
-    /// REQ-THM-012: the `normal` class is skipped for a large source when the knob is off.
-    #[test]
-    fn the_normal_class_is_skipped_for_large_sources_when_configured() {
-        let policy = FailPolicy { write_all_classes: false, ..FailPolicy::default() };
-        // A 512 px source on both sides does not need a 128 px duplicate.
-        assert!(
-            !should_write(policy, SizeClass::Normal, 512),
-            "with the knob off a 512 px source skips the normal class"
-        );
-        assert!(should_write(policy, SizeClass::Large, 512), "the large class is still written");
-        // The specification default keeps the normal class off for large sources.
-        assert!(
-            !should_write(FailPolicy::default(), SizeClass::Normal, 512),
-            "the default policy skips the normal class for a large source"
-        );
-        // A small source still needs its `normal` thumbnail.
-        assert!(
-            should_write(policy, SizeClass::Normal, 128),
-            "a 128 px source needs the normal class even with the knob off"
-        );
-    }
-}
-
 /// What happened when a thumbnail was requested (REQ-THM-014).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
@@ -1377,84 +1479,6 @@ pub fn should_write(policy: FailPolicy, class: SizeClass, source_edge: u32) -> b
         return false;
     }
     true
-}
-
-#[cfg(test)]
-mod space_tests {
-    use super::*;
-
-    fn meta(uri: &str) -> ThumbnailMeta {
-        ThumbnailMeta {
-            uri: uri.to_owned(),
-            mtime: 5,
-            size: Some(6),
-            mime_type: "image/png".to_owned(),
-        }
-    }
-
-    /// A synthetic `ENOSPC` is recognised as "no space" rather than as a generic failure.
-    #[test]
-    fn a_full_disk_is_recognised() {
-        let error = CacheError::Io(io::Error::from_raw_os_error(libc_enospc()));
-        assert!(error.is_no_space(), "ENOSPC must be recognised as a full disk: {error:?}");
-        // Any other OS error is not a full disk and must still surface.
-        assert!(
-            !CacheError::Io(io::Error::from(io::ErrorKind::PermissionDenied)).is_no_space(),
-            "a permission error is not a full disk"
-        );
-        assert!(
-            !CacheError::Symlink { path: PathBuf::from("/x") }.is_no_space(),
-            "a symlink refusal is not a full disk"
-        );
-    }
-
-    /// REQ-THM-014: a full disk yields `NoSpace`, not an error the UI has to report.
-    ///
-    /// The cache is pointed at a real, full filesystem, because a synthetic error would
-    /// only prove that the mapping exists — not that a write actually reaches it.
-    #[test]
-    fn a_real_full_disk_yields_no_space() -> Result<(), CacheError> {
-        let Some(full) = full_filesystem() else {
-            // No tiny filesystem was provided, so this test cannot prove anything and says
-            // so instead of passing quietly: REQ-THM-014 asks for a filesystem filled to
-            // refusal, which `HICS_FM_TEST_FULL_FS` supplies.
-            hics_fm_core::test_support::skipped(
-                "a_real_full_disk_yields_no_space",
-                "needs HICS_FM_TEST_FULL_FS",
-            );
-            return Ok(());
-        };
-        let cache = ThumbnailCache::new(full.join("thumbnails"));
-        let facts = meta("file:///a.png");
-        let png = encode_fail_png(&facts, &|| 0);
-        let outcome = cache.store(SizeClass::Normal, "file:///a.png", &png, &facts);
-        assert_eq!(
-            outcome?,
-            WriteOutcome::NoSpace,
-            "a full disk must not reach the UI as an error"
-        );
-        Ok(())
-    }
-
-    /// A filesystem filled to the brim, or `None` when one cannot be prepared.
-    ///
-    /// `HICS_FM_TEST_FULL_FS` names a directory on a full filesystem; without it, nothing
-    /// is mounted and the test reports that it could not run.
-    fn full_filesystem() -> Option<PathBuf> {
-        let path = PathBuf::from(std::env::var_os("HICS_FM_TEST_FULL_FS")?);
-        path.is_dir().then_some(path)
-    }
-
-    /// One incident per directory, however many files fail (REQ-THM-014).
-    #[test]
-    fn a_full_disk_is_logged_once_per_directory() {
-        let mut log = IncidentLog::default();
-        assert!(log.should_log("normal"), "the first incident is logged");
-        assert!(!log.should_log("normal"), "a second one in the same directory is not");
-        assert!(!log.should_log("normal"), "a third failure in the same directory stays quiet");
-        assert!(log.should_log("large"), "another directory has its own incident");
-        assert_eq!(log.reported(), 2);
-    }
 }
 
 #[path = "thumbnail_runtime.rs"]

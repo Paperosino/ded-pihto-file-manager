@@ -76,7 +76,10 @@ def audit_script(stage,text):
                   for rule in ("032", "046")]
         require(len(counts[0]) == 1 and counts[0] == counts[1], "incomplete production lint evidence")
     elif stage=="script:rust-contracts":
-        exact_lines(text,["PASS Rust interface contracts","PASS structured startup error"])
+        exact_lines(text,["PASS Rust interface contracts","PASS structured startup error",
+                          "INFO ENG-100 nonstandard test declarations 0"])
+        require(re.search(r"^PASS ENG-100 integration targets [1-9][0-9]*$",text,re.M),
+                "missing integration target inventory")
     elif stage=="script:uri-replay":
         require(re.search(r"^PASS F-07 [1-9][0-9]* names$",text,re.M),"missing URI replay")
         exact_lines(text,["PASS tab profile compatibility"])

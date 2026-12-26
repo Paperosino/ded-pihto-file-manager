@@ -713,32 +713,6 @@ fn needs_wake(slot: &fs::File, event: notify::Result<notify::Event>) -> bool {
     true
 }
 
-#[test]
-fn lost_events_invalidate_only_the_affected_generation() -> Result<()> {
-    use notify::{Event, EventKind, event::Flag};
-    let root = tempfile::tempdir()?;
-    let cache = tempfile::tempdir()?;
-    fs::write(root.path().join("entry"), b"data")?;
-    let scan = || obtain(root.path(), cache.path(), false, false, false, &|| false);
-    assert!(!scan()?.reused, "cold index generation unexpectedly reused");
-    let slot = fs::File::open(cache.path().join("catalog-v3"))?;
-    assert!(
-        !needs_wake(&slot, Ok(Event::new(EventKind::Access(notify::event::AccessKind::Any)))),
-        "access-only event invalidated the index"
-    );
-    assert!(scan()?.reused, "access-only event prevented index reuse");
-    for event in [
-        Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)),
-        Err(notify::Error::generic("queue lost")),
-    ] {
-        let current = fs::File::open(cache.path().join("catalog-v3"))?;
-        assert!(needs_wake(&current, event), "lost events failed to wake the current generation");
-        assert!(!scan()?.reused, "invalidated generation was reused after lost events");
-        assert!(scan()?.reused, "rebuilt index was not reusable");
-    }
-    Ok(())
-}
-
 impl Changes {
     /// # Errors: returns an error when the operation fails.
     pub(super) fn attach(base: &Path, full: bool, cancel: &impl Fn() -> bool) -> Result<Self> {
@@ -903,253 +877,292 @@ pub(super) fn stored_root(base: &Path, full: bool) -> Result<PathBuf> {
     Ok(root)
 }
 
-#[test]
-fn inherited_descriptor_does_not_extend_completed_index_transaction() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let guard = exclusive(dir.path())?;
-    // A concurrent process launch can inherit the open description until exec.
-    let inherited = guard.0.try_clone()?;
-    assert!(exclusive(dir.path()).is_err(), "an active transaction must exclude a second writer");
-    drop(guard);
-    let next = exclusive(dir.path())?;
-    drop(inherited);
-    assert!(
-        exclusive(dir.path()).is_err(),
-        "closing an old descriptor must not unlock a new transaction"
-    );
-    drop(next);
-    Ok(())
-}
-
-#[test]
-fn explicit_scope_survives_disconnect_without_widening() -> Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let cache = tmp.path().join("cache");
-    let a = tmp.path().join("one");
-    let b = tmp.path().join("two");
-    for path in [&cache, &a, &b] {
-        fs::create_dir(path)?;
-    }
-    let scan = |root: &Path, bg| obtain(root, &cache, true, false, bg, &|| false);
-    assert!(scan(tmp.path(), true).is_err(), "startup must not implicitly scan HOME");
-    drop(scan(&a, false)?);
-    fs::rename(&a, tmp.path().join("offline"))?;
-    assert!(scan(tmp.path(), true).is_err(), "missing root widened the scope");
-    fs::rename(tmp.path().join("offline"), &a)?;
-    drop(scan(&a, true)?);
-    drop(scan(&b, false)?);
-    assert!(scan(&a, true).is_err(), "late background task replaced selection");
-    assert_eq!(previous_root(&cache, false)?, b, "the selected root must survive");
-    assert!(previous_root(&cache, true).is_err(), "name search authorized content scan");
-    Ok(())
-}
-
 #[cfg(test)]
-mod boundaries {
-    //! boundaries module for durable.
+mod tests {
     use super::*;
-    use std::os::unix::fs::symlink;
+    mod boundaries {
+        //! boundaries module for durable.
+        use super::super::*;
+        use std::os::unix::fs::symlink;
 
-    fn query(root: &Path, cache: &Path, full: bool, respect: bool) -> Result<Json> {
-        let text = if full { "content:scopeword" } else { "scopeword" };
-        Ok(serde_json::from_str(&run(root, text, Some(cache), respect, || false)?)?)
-    }
-
-    fn count(value: &Json) -> Option<usize> {
-        value["rows"].as_array().map(Vec::len)
-    }
-
-    #[test]
-    fn newly_inherited_ignore_restricts_both_slots() -> Result<()> {
-        let outer = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let root = outer.path().join("selected");
-        fs::create_dir(&root)?;
-        fs::write(root.join("scopeword.txt"), b"scopeword")?;
-        for full in [false, true] {
-            assert_eq!(count(&query(&root, cache.path(), full, true)?), Some(1));
+        fn query(root: &Path, cache: &Path, full: bool, respect: bool) -> Result<Json> {
+            let text = if full { "content:scopeword" } else { "scopeword" };
+            Ok(serde_json::from_str(&run(root, text, Some(cache), respect, || false)?)?)
         }
-        let rule = outer.path().join(".gitignore");
-        fs::write(&rule, b"scopeword.txt\n")?;
-        let fresh: Json = serde_json::from_str(&run(&root, "scopeword", None, true, || false)?)?;
-        assert_eq!(count(&fresh), Some(0));
-        for full in [false, true] {
-            assert_eq!(count(&query(&root, cache.path(), full, true)?), Some(0));
+
+        fn count(value: &Json) -> Option<usize> {
+            value["rows"].as_array().map(Vec::len)
         }
-        fs::remove_file(rule)?;
-        for full in [false, true] {
-            assert_eq!(count(&query(&root, cache.path(), full, true)?), Some(1));
+
+        #[test]
+        fn newly_inherited_ignore_restricts_both_slots() -> Result<()> {
+            let outer = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let root = outer.path().join("selected");
+            fs::create_dir(&root)?;
+            fs::write(root.join("scopeword.txt"), b"scopeword")?;
+            for full in [false, true] {
+                assert_eq!(count(&query(&root, cache.path(), full, true)?), Some(1));
+            }
+            let rule = outer.path().join(".gitignore");
+            fs::write(&rule, b"scopeword.txt\n")?;
+            let fresh: Json =
+                serde_json::from_str(&run(&root, "scopeword", None, true, || false)?)?;
+            assert_eq!(count(&fresh), Some(0));
+            for full in [false, true] {
+                assert_eq!(count(&query(&root, cache.path(), full, true)?), Some(0));
+            }
+            fs::remove_file(rule)?;
+            for full in [false, true] {
+                assert_eq!(count(&query(&root, cache.path(), full, true)?), Some(1));
+            }
+            Ok(())
         }
-        Ok(())
-    }
 
-    #[test]
-    fn swapped_directory_cannot_receive_watches() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let dir = root.path().join("folder");
-        fs::create_dir(&dir)?;
-        fs::write(dir.join("scopeword.txt"), b"file")?;
-        query(root.path(), cache.path(), false, true)?;
-        fs::rename(&dir, root.path().join("away"))?;
-        fs::create_dir(&dir)?;
-        assert!(
-            Changes::attach(cache.path(), false, &|| false).is_err(),
-            "attached to another directory with the same name"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn intermediate_redirect_cannot_authorize_refresh() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let dir = root.path().join("inner");
-        fs::create_dir_all(dir.join("leaf"))?;
-        fs::write(dir.join("leaf/scopeword"), b"scopeword")?;
-        assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(1));
-        let other = tempfile::tempdir()?;
-        fs::rename(&dir, other.path().join("outside"))?;
-        symlink(other.path().join("outside"), dir)?;
-        assert!(
-            Changes::attach(cache.path(), false, &|| false).is_err(),
-            "followed intermediate link"
-        );
-        assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(0));
-        Ok(())
-    }
-
-    #[test]
-    fn initially_hidden_subtree_returns_when_marker_removed() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let child = root.path().join("child");
-        fs::create_dir(&child)?;
-        fs::write(child.join("scopeword.txt"), b"scopeword")?;
-        let marker = child.join(".hics-noindex");
-        symlink("dangling", &marker)?;
-        for full in [false, true] {
-            assert_eq!(count(&query(root.path(), cache.path(), full, false)?), Some(0));
-        }
-        fs::remove_file(marker)?;
-        for full in [false, true] {
-            assert_eq!(count(&query(root.path(), cache.path(), full, false)?), Some(1));
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn ancestor_policy_wakes_background_without_child_event() -> Result<()> {
-        let outer = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let root = outer.path().join("selected");
-        fs::create_dir(&root)?;
-        fs::write(root.join("scopeword.txt"), b"scopeword")?;
-        query(&root, cache.path(), false, true)?;
-        let changes = Changes::attach(cache.path(), false, &|| false)?;
-        assert!(!changes.policy_changed(), "unexpected initial invalidation");
-        fs::write(outer.path().join(".ignore"), b"scopeword.txt\n")?;
-        assert!(changes.policy_changed(), "new inherited ignore not detected");
-        assert!(
-            Changes::attach(cache.path(), false, &|| false).is_err(),
-            "attached despite changed rules"
-        );
-        assert_eq!(count(&query(&root, cache.path(), false, true)?), Some(0));
-        Ok(())
-    }
-
-    #[test]
-    fn disabled_patterns_do_not_suppress_marker() -> Result<()> {
-        let outer = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let root = outer.path().join("selected");
-        fs::create_dir(&root)?;
-        fs::write(root.join("scopeword.txt"), b"scopeword")?;
-        query(&root, cache.path(), false, false)?;
-        let changes = Changes::attach(cache.path(), false, &|| false)?;
-        fs::write(outer.path().join(".gitignore"), b"*")?;
-        assert!(!changes.policy_changed(), "disabled optional rules woke the worker");
-        symlink("missing", outer.path().join(".hics-noindex"))?;
-        assert!(changes.policy_changed(), "mandatory marker did not wake worker");
-        assert_eq!(count(&query(&root, cache.path(), false, false)?), Some(0));
-        Ok(())
-    }
-
-    #[test]
-    fn replacement_is_a_rebuild_even_with_same_children() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let old = tempfile::tempdir()?;
-        let dir = root.path().join("child");
-        fs::create_dir(&dir)?;
-        fs::write(dir.join("scopeword.txt"), b"scopeword")?;
-        query(root.path(), cache.path(), false, true)?;
-        fs::rename(&dir, old.path().join("old"))?;
-        fs::create_dir(&dir)?;
-        fs::write(dir.join("scopeword.txt"), b"other")?;
-        let report = query(root.path(), cache.path(), false, true)?;
-        assert_eq!(report["reused"], false);
-        assert_eq!(count(&report), Some(1));
-        Ok(())
-    }
-
-    #[test]
-    fn removed_marker_wakes_worker_without_watching_private_tree() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let child = root.path().join("private");
-        fs::create_dir(&child)?;
-        let marker = child.join(".hics-noindex");
-        fs::write(&marker, b"")?;
-        fs::write(child.join("scopeword.txt"), b"scopeword")?;
-        assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(0));
-        let record = root_record(cache.path(), false)?;
-        assert!(!record.dirs.contains(child.as_os_str().as_bytes()), "private folder enrolled");
-        assert_eq!(record.markers.len(), 1);
-        assert_eq!(record.entries, 1);
-        let changes = Changes::attach(cache.path(), false, &|| false)?;
-        assert!(!changes.policy_changed(), "intact marker invalidated");
-        fs::remove_file(marker)?;
-        assert!(changes.policy_changed(), "marker removal did not wake worker");
-        Ok(())
-    }
-
-    #[test]
-    fn renamed_subtree_keeps_only_new_paths() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        let from = root.path().join("from");
-        let to = root.path().join("to");
-        fs::create_dir_all(from.join("deep"))?;
-        fs::write(from.join("deep/scopeword.txt"), b"scopeword")?;
-        for full in [false, true] {
-            assert_eq!(count(&query(root.path(), cache.path(), full, true)?), Some(1));
-        }
-        fs::rename(from, &to)?;
-        for full in [false, true] {
-            let result = query(root.path(), cache.path(), full, true)?;
-            assert_eq!(count(&result), Some(1));
-            let rows = result["rows"].to_string();
+        #[test]
+        fn swapped_directory_cannot_receive_watches() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let dir = root.path().join("folder");
+            fs::create_dir(&dir)?;
+            fs::write(dir.join("scopeword.txt"), b"file")?;
+            query(root.path(), cache.path(), false, true)?;
+            fs::rename(&dir, root.path().join("away"))?;
+            fs::create_dir(&dir)?;
             assert!(
-                rows.contains("/to/deep/") && !rows.contains("/from/"),
-                "stale row after rename: {rows}"
+                Changes::attach(cache.path(), false, &|| false).is_err(),
+                "attached to another directory with the same name"
             );
+            Ok(())
+        }
+
+        #[test]
+        fn intermediate_redirect_cannot_authorize_refresh() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let dir = root.path().join("inner");
+            fs::create_dir_all(dir.join("leaf"))?;
+            fs::write(dir.join("leaf/scopeword"), b"scopeword")?;
+            assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(1));
+            let other = tempfile::tempdir()?;
+            fs::rename(&dir, other.path().join("outside"))?;
+            symlink(other.path().join("outside"), dir)?;
+            assert!(
+                Changes::attach(cache.path(), false, &|| false).is_err(),
+                "followed intermediate link"
+            );
+            assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(0));
+            Ok(())
+        }
+
+        #[test]
+        fn initially_hidden_subtree_returns_when_marker_removed() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let child = root.path().join("child");
+            fs::create_dir(&child)?;
+            fs::write(child.join("scopeword.txt"), b"scopeword")?;
+            let marker = child.join(".hics-noindex");
+            symlink("dangling", &marker)?;
+            for full in [false, true] {
+                assert_eq!(count(&query(root.path(), cache.path(), full, false)?), Some(0));
+            }
+            fs::remove_file(marker)?;
+            for full in [false, true] {
+                assert_eq!(count(&query(root.path(), cache.path(), full, false)?), Some(1));
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn ancestor_policy_wakes_background_without_child_event() -> Result<()> {
+            let outer = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let root = outer.path().join("selected");
+            fs::create_dir(&root)?;
+            fs::write(root.join("scopeword.txt"), b"scopeword")?;
+            query(&root, cache.path(), false, true)?;
+            let changes = Changes::attach(cache.path(), false, &|| false)?;
+            assert!(!changes.policy_changed(), "unexpected initial invalidation");
+            fs::write(outer.path().join(".ignore"), b"scopeword.txt\n")?;
+            assert!(changes.policy_changed(), "new inherited ignore not detected");
+            assert!(
+                Changes::attach(cache.path(), false, &|| false).is_err(),
+                "attached despite changed rules"
+            );
+            assert_eq!(count(&query(&root, cache.path(), false, true)?), Some(0));
+            Ok(())
+        }
+
+        #[test]
+        fn disabled_patterns_do_not_suppress_marker() -> Result<()> {
+            let outer = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let root = outer.path().join("selected");
+            fs::create_dir(&root)?;
+            fs::write(root.join("scopeword.txt"), b"scopeword")?;
+            query(&root, cache.path(), false, false)?;
+            let changes = Changes::attach(cache.path(), false, &|| false)?;
+            fs::write(outer.path().join(".gitignore"), b"*")?;
+            assert!(!changes.policy_changed(), "disabled optional rules woke the worker");
+            symlink("missing", outer.path().join(".hics-noindex"))?;
+            assert!(changes.policy_changed(), "mandatory marker did not wake worker");
+            assert_eq!(count(&query(&root, cache.path(), false, false)?), Some(0));
+            Ok(())
+        }
+
+        #[test]
+        fn replacement_is_a_rebuild_even_with_same_children() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let old = tempfile::tempdir()?;
+            let dir = root.path().join("child");
+            fs::create_dir(&dir)?;
+            fs::write(dir.join("scopeword.txt"), b"scopeword")?;
+            query(root.path(), cache.path(), false, true)?;
+            fs::rename(&dir, old.path().join("old"))?;
+            fs::create_dir(&dir)?;
+            fs::write(dir.join("scopeword.txt"), b"other")?;
+            let report = query(root.path(), cache.path(), false, true)?;
+            assert_eq!(report["reused"], false);
+            assert_eq!(count(&report), Some(1));
+            Ok(())
+        }
+
+        #[test]
+        fn removed_marker_wakes_worker_without_watching_private_tree() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let child = root.path().join("private");
+            fs::create_dir(&child)?;
+            let marker = child.join(".hics-noindex");
+            fs::write(&marker, b"")?;
+            fs::write(child.join("scopeword.txt"), b"scopeword")?;
+            assert_eq!(count(&query(root.path(), cache.path(), false, true)?), Some(0));
+            let record = root_record(cache.path(), false)?;
+            assert!(!record.dirs.contains(child.as_os_str().as_bytes()), "private folder enrolled");
+            assert_eq!(record.markers.len(), 1);
+            assert_eq!(record.entries, 1);
+            let changes = Changes::attach(cache.path(), false, &|| false)?;
+            assert!(!changes.policy_changed(), "intact marker invalidated");
+            fs::remove_file(marker)?;
+            assert!(changes.policy_changed(), "marker removal did not wake worker");
+            Ok(())
+        }
+
+        #[test]
+        fn renamed_subtree_keeps_only_new_paths() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            let from = root.path().join("from");
+            let to = root.path().join("to");
+            fs::create_dir_all(from.join("deep"))?;
+            fs::write(from.join("deep/scopeword.txt"), b"scopeword")?;
+            for full in [false, true] {
+                assert_eq!(count(&query(root.path(), cache.path(), full, true)?), Some(1));
+            }
+            fs::rename(from, &to)?;
+            for full in [false, true] {
+                let result = query(root.path(), cache.path(), full, true)?;
+                assert_eq!(count(&result), Some(1));
+                let rows = result["rows"].to_string();
+                assert!(
+                    rows.contains("/to/deep/") && !rows.contains("/from/"),
+                    "stale row after rename: {rows}"
+                );
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn missing_policy_history_cannot_resume() -> Result<()> {
+            let root = tempfile::tempdir()?;
+            let cache = tempfile::tempdir()?;
+            fs::write(root.path().join("scopeword"), b"file")?;
+            query(root.path(), cache.path(), false, true)?;
+            let current = root_record(cache.path(), false)?;
+            let mut payload = serde_json::to_value(&current)?;
+            payload.as_object_mut().ok_or("missing object")?.remove("inherited");
+            let old: Record = serde_json::from_value(payload)?;
+            assert!(
+                !old.valid(&current),
+                "legacy checkpoint accepted despite unknown ancestor rules"
+            );
+            assert!(current.valid(&current), "positive control cannot reuse current checkpoint");
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn lost_events_invalidate_only_the_affected_generation() -> Result<()> {
+        use notify::{Event, EventKind, event::Flag};
+        let root = tempfile::tempdir()?;
+        let cache = tempfile::tempdir()?;
+        fs::write(root.path().join("entry"), b"data")?;
+        let scan = || obtain(root.path(), cache.path(), false, false, false, &|| false);
+        assert!(!scan()?.reused, "cold index generation unexpectedly reused");
+        let slot = fs::File::open(cache.path().join("catalog-v3"))?;
+        assert!(
+            !needs_wake(&slot, Ok(Event::new(EventKind::Access(notify::event::AccessKind::Any)))),
+            "access-only event invalidated the index"
+        );
+        assert!(scan()?.reused, "access-only event prevented index reuse");
+        for event in [
+            Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)),
+            Err(notify::Error::generic("queue lost")),
+        ] {
+            let current = fs::File::open(cache.path().join("catalog-v3"))?;
+            assert!(
+                needs_wake(&current, event),
+                "lost events failed to wake the current generation"
+            );
+            assert!(!scan()?.reused, "invalidated generation was reused after lost events");
+            assert!(scan()?.reused, "rebuilt index was not reusable");
         }
         Ok(())
     }
 
     #[test]
-    fn missing_policy_history_cannot_resume() -> Result<()> {
-        let root = tempfile::tempdir()?;
-        let cache = tempfile::tempdir()?;
-        fs::write(root.path().join("scopeword"), b"file")?;
-        query(root.path(), cache.path(), false, true)?;
-        let current = root_record(cache.path(), false)?;
-        let mut payload = serde_json::to_value(&current)?;
-        payload.as_object_mut().ok_or("missing object")?.remove("inherited");
-        let old: Record = serde_json::from_value(payload)?;
-        assert!(!old.valid(&current), "legacy checkpoint accepted despite unknown ancestor rules");
-        assert!(current.valid(&current), "positive control cannot reuse current checkpoint");
+    fn inherited_descriptor_does_not_extend_completed_index_transaction() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let guard = exclusive(dir.path())?;
+        // A concurrent process launch can inherit the open description until exec.
+        let inherited = guard.0.try_clone()?;
+        assert!(
+            exclusive(dir.path()).is_err(),
+            "an active transaction must exclude a second writer"
+        );
+        drop(guard);
+        let next = exclusive(dir.path())?;
+        drop(inherited);
+        assert!(
+            exclusive(dir.path()).is_err(),
+            "closing an old descriptor must not unlock a new transaction"
+        );
+        drop(next);
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_scope_survives_disconnect_without_widening() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let cache = tmp.path().join("cache");
+        let a = tmp.path().join("one");
+        let b = tmp.path().join("two");
+        for path in [&cache, &a, &b] {
+            fs::create_dir(path)?;
+        }
+        let scan = |root: &Path, bg| obtain(root, &cache, true, false, bg, &|| false);
+        assert!(scan(tmp.path(), true).is_err(), "startup must not implicitly scan HOME");
+        drop(scan(&a, false)?);
+        fs::rename(&a, tmp.path().join("offline"))?;
+        assert!(scan(tmp.path(), true).is_err(), "missing root widened the scope");
+        fs::rename(tmp.path().join("offline"), &a)?;
+        drop(scan(&a, true)?);
+        drop(scan(&b, false)?);
+        assert!(scan(&a, true).is_err(), "late background task replaced selection");
+        assert_eq!(previous_root(&cache, false)?, b, "the selected root must survive");
+        assert!(previous_root(&cache, true).is_err(), "name search authorized content scan");
         Ok(())
     }
 }

@@ -7,34 +7,7 @@ mod dispatch;
 mod window;
 use window::{Group, Window};
 
-// Construct the next request only after the pause boundary, and keep progress live
-// while an already issued request completes. No future is dropped to fake a pause.
-async fn preflight_step<T, F: std::future::Future<Output = Result<T, VfsError>>>(
-    context: &OpContext,
-    request: impl FnOnce() -> F,
-    report: &mut Report,
-    last: &mut tokio::time::Instant,
-    progress: &mut impl FnMut(&Report),
-) -> Result<T, VfsError> {
-    let work = async {
-        context.copy_step().await?;
-        request().await
-    };
-    tokio::pin!(work);
-    let period = UPDATE_PERIOD;
-    let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
-    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    loop {
-        tokio::select! {
-            biased;
-            result = &mut work => { report.pause = PauseStatus::Running; return result; },
-            _ = ticks.tick() => {
-                report.pause = context.copy_pause.as_ref().map_or(PauseStatus::Running, |pause| pause.status());
-                if last.elapsed() >= period { progress(report); *last = tokio::time::Instant::now(); }
-            }
-        }
-    }
-}
+use super::preflight::preflight_step;
 pub(super) async fn run_batch(
     engine: &OperationEngine,
     backend: &dyn VfsBackend,

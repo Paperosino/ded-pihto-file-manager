@@ -235,28 +235,33 @@ impl Scope {
     }
 }
 
-#[tokio::test]
-async fn scoped_metrics_balance_errors_and_cancellation() {
-    let index = scheme("nfs");
-    let scope = || Scope(Some((index, "download", None)));
-    let task = scope().observe(async {
-        let sample = Sample::current().ok_or(crate::StorageError::Missing)?;
-        sample.bytes(8192);
-        window(4);
-        reconnect();
-        let counts = sample.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        assert_eq!((counts.bytes, counts.retries, counts.window), (8192, 1, Some(4)));
-        assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 1);
-        Err(crate::StorageError::Connection)
-    });
-    assert_eq!(task.await, Err(crate::StorageError::Connection));
-    let mut stalled = Box::pin(scope().observe(std::future::pending()));
-    assert!(
-        futures::poll!(&mut stalled).is_pending(),
-        "stalled transport was unexpectedly ready on first poll"
-    );
-    drop(stalled);
-    assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 0);
-    assert_eq!(SCHEMES[scheme("private input")], "other");
-    assert_eq!(kind("private input"), "other");
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn scoped_metrics_balance_errors_and_cancellation() {
+        let index = scheme("nfs");
+        let scope = || Scope(Some((index, "download", None)));
+        let task = scope().observe(async {
+            let sample = Sample::current().ok_or(crate::StorageError::Missing)?;
+            sample.bytes(8192);
+            window(4);
+            reconnect();
+            let counts = sample.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            assert_eq!((counts.bytes, counts.retries, counts.window), (8192, 1, Some(4)));
+            assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 1);
+            Err(crate::StorageError::Connection)
+        });
+        assert_eq!(task.await, Err(crate::StorageError::Connection));
+        let mut stalled = Box::pin(scope().observe(std::future::pending()));
+        assert!(
+            futures::poll!(&mut stalled).is_pending(),
+            "stalled transport was unexpectedly ready on first poll"
+        );
+        drop(stalled);
+        assert_eq!(ACTIVE[index].load(Ordering::Relaxed), 0);
+        assert_eq!(SCHEMES[scheme("private input")], "other");
+        assert_eq!(kind("private input"), "other");
+    }
 }

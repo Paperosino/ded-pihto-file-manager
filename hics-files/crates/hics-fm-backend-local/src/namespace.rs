@@ -360,96 +360,100 @@ mod tests {
         }
         Ok(())
     }
-}
 
-#[test]
-fn local_capabilities_exclude_replace() {
-    use hics_fm_vfs::{Capability as C, VfsBackend};
-    let caps = crate::LocalBackend.capabilities();
-    for op in [C::RenameNoReplace, C::CopyXattrs, C::SparseCopy] {
-        assert!(caps.contains(&op), "local backend missing {op:?}");
-    }
-    assert!(!caps.contains(&C::AtomicReplace), "local backend incorrectly advertises replacement");
-}
-
-#[tokio::test]
-async fn local_refuses_archive_stream_before_lookup() -> Result<(), Box<dyn std::error::Error>> {
-    use hics_fm_vfs::{Capability, OpContext, VfsBackend};
-    assert!(
-        !crate::LocalBackend.capabilities().contains(&Capability::Stream),
-        "local backend unexpectedly advertises archive streaming"
-    );
-    for path in [b"/missing".as_slice(), b"/raw-\xff", b"/"] {
-        let uri = Uri::from_absolute_bytes(path)?;
-        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+    #[test]
+    fn local_capabilities_exclude_replace() {
+        use hics_fm_vfs::{Capability as C, VfsBackend};
+        let caps = crate::LocalBackend.capabilities();
+        for op in [C::RenameNoReplace, C::CopyXattrs, C::SparseCopy] {
+            assert!(caps.contains(&op), "local backend missing {op:?}");
+        }
         assert!(
-            matches!(
-                crate::LocalBackend.open_stream_source(&uri, cx).await,
-                Err(VfsError::Unsupported { .. })
-            ),
-            "unavailable stream looked up {uri:?}"
+            !caps.contains(&C::AtomicReplace),
+            "local backend incorrectly advertises replacement"
         );
     }
-    Ok(())
-}
 
-#[test]
-fn shared_opener_refuses_implicit_cwd_and_parent_escape() -> Result<(), Box<dyn std::error::Error>>
-{
-    let dir = tempfile::tempdir()?;
-    let root = File::open(dir.path())?;
-    let flags = libc::O_PATH | libc::O_DIRECTORY;
-    assert_eq!(
-        crate::sys::open_at(None, c".", flags, 0).err().map(|e| e.kind()),
-        Some(io::ErrorKind::InvalidInput)
-    );
-    assert_eq!(
-        crate::sys::open_at(Some(&root), c"..", flags, 0).err().and_then(|e| e.raw_os_error()),
-        Some(libc::EXDEV)
-    );
-    let opened = File::from(crate::sys::open_at(Some(&root), c".", flags, 0)?);
-    use std::os::unix::fs::MetadataExt;
-    assert_eq!(opened.metadata()?.ino(), root.metadata()?.ino());
-    Ok(())
-}
-
-#[test]
-fn exchanged_directory_cannot_redirect_parent_lookup() -> io::Result<()> {
-    use rustix::fs::{RenameFlags, renameat_with};
-    use std::{fs, sync::Barrier, thread};
-    let temp = tempfile::tempdir()?;
-    let make = |name: &str| -> io::Result<File> {
-        let base = temp.path().join(name);
-        fs::create_dir_all(base.join("slot"))?;
-        fs::write(base.join("marker"), name)?;
-        File::open(base)
-    };
-    let inside = make("inside")?;
-    let outside = make("outside")?;
-    let read = || -> io::Result<()> {
-        let file = opened(&inside, c"slot/../marker", libc::O_RDONLY, 0)?;
-        assert_eq!(io::read_to_string(file)?, "inside");
+    #[tokio::test]
+    async fn local_refuses_archive_stream_before_lookup() -> Result<(), Box<dyn std::error::Error>>
+    {
+        use hics_fm_vfs::{Capability, OpContext, VfsBackend};
+        assert!(
+            !crate::LocalBackend.capabilities().contains(&Capability::Stream),
+            "local backend unexpectedly advertises archive streaming"
+        );
+        for path in [b"/missing".as_slice(), b"/raw-\xff", b"/"] {
+            let uri = Uri::from_absolute_bytes(path)?;
+            let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+            assert!(
+                matches!(
+                    crate::LocalBackend.open_stream_source(&uri, cx).await,
+                    Err(VfsError::Unsupported { .. })
+                ),
+                "unavailable stream looked up {uri:?}"
+            );
+        }
         Ok(())
-    };
-    read()?;
-    let start = Barrier::new(2);
-    thread::scope(|scope| -> io::Result<()> {
-        let mover = scope.spawn(|| -> io::Result<()> {
+    }
+
+    #[test]
+    fn shared_opener_refuses_implicit_cwd_and_parent_escape()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let root = File::open(dir.path())?;
+        let flags = libc::O_PATH | libc::O_DIRECTORY;
+        assert_eq!(
+            crate::sys::open_at(None, c".", flags, 0).err().map(|e| e.kind()),
+            Some(io::ErrorKind::InvalidInput)
+        );
+        assert_eq!(
+            crate::sys::open_at(Some(&root), c"..", flags, 0).err().and_then(|e| e.raw_os_error()),
+            Some(libc::EXDEV)
+        );
+        let opened = File::from(crate::sys::open_at(Some(&root), c".", flags, 0)?);
+        use std::os::unix::fs::MetadataExt;
+        assert_eq!(opened.metadata()?.ino(), root.metadata()?.ino());
+        Ok(())
+    }
+
+    #[test]
+    fn exchanged_directory_cannot_redirect_parent_lookup() -> io::Result<()> {
+        use rustix::fs::{RenameFlags, renameat_with};
+        use std::{fs, sync::Barrier, thread};
+        let temp = tempfile::tempdir()?;
+        let make = |name: &str| -> io::Result<File> {
+            let base = temp.path().join(name);
+            fs::create_dir_all(base.join("slot"))?;
+            fs::write(base.join("marker"), name)?;
+            File::open(base)
+        };
+        let inside = make("inside")?;
+        let outside = make("outside")?;
+        let read = || -> io::Result<()> {
+            let file = opened(&inside, c"slot/../marker", libc::O_RDONLY, 0)?;
+            assert_eq!(io::read_to_string(file)?, "inside");
+            Ok(())
+        };
+        read()?;
+        let start = Barrier::new(2);
+        thread::scope(|scope| -> io::Result<()> {
+            let mover = scope.spawn(|| -> io::Result<()> {
+                start.wait();
+                for _ in 0..2048 {
+                    renameat_with(&inside, "slot", &outside, "slot", RenameFlags::EXCHANGE)?;
+                }
+                Ok(())
+            });
             start.wait();
             for _ in 0..2048 {
-                renameat_with(&inside, "slot", &outside, "slot", RenameFlags::EXCHANGE)?;
+                match read() {
+                    Ok(()) => {},
+                    Err(e) if matches!(e.raw_os_error(), Some(libc::EAGAIN | libc::EXDEV)) => {},
+                    Err(e) => return Err(e),
+                }
             }
-            Ok(())
-        });
-        start.wait();
-        for _ in 0..2048 {
-            match read() {
-                Ok(()) => {},
-                Err(e) if matches!(e.raw_os_error(), Some(libc::EAGAIN | libc::EXDEV)) => {},
-                Err(e) => return Err(e),
-            }
-        }
-        mover.join().map_err(|_| io::Error::other("rename worker failed"))?
-    })?;
-    read()
+            mover.join().map_err(|_| io::Error::other("rename worker failed"))?
+        })?;
+        read()
+    }
 }

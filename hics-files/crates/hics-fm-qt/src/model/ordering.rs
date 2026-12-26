@@ -870,119 +870,118 @@ mod tests {
             "budget rejection covers expression"
         );
     }
-}
+    mod projection {
+        use super::super::*;
+        fn corpus(n: usize) -> Result<Arc<Vec<DirEntry>>, Box<dyn std::error::Error>> {
+            let mut entries = Vec::with_capacity(n);
+            for i in 0..n {
+                let name = format!("item-{i:06}.txt");
+                entries.push(DirEntry::new(
+                    EntryId(u64::try_from(i)?),
+                    EntryName::new(name.into_bytes())?,
+                    EntryKind::File,
+                ));
+            }
+            Ok(Arc::new(entries))
+        }
+        fn job(entries: &Arc<Vec<DirEntry>>, needle: &str) -> ProjectionJob {
+            let mut filter = hics_fm_core::DirFilter::new();
+            filter.set_needle(needle);
+            ProjectionJob {
+                collapsed: Vec::new(),
+                entries: entries.clone(),
+                previous: (0..entries.len()).collect(),
+                mimes: Arc::default(),
+                filter,
+                hidden: false,
+                uri: None,
+                sort: EntrySort::default(),
+            }
+        }
+        #[test]
+        fn path_exclusions_apply_to_the_displayed_projection()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let entries = corpus(3)?;
+            for (text, expected) in [
+                ("-path:000001", vec![0, 2]),
+                ("-in:/home/TEST", vec![]),
+                ("in:/home/test -path:000002", vec![0, 1]),
+                ("ext:txt", vec![0, 1, 2]),
+            ] {
+                let mut work = job(&entries, text);
+                work.uri = Some(Uri::from_absolute_bytes(b"/home/test")?);
+                let result = work
+                    .compute(&CancellationToken::new())
+                    .ok_or("cancelled")?
+                    .map_err(|error| format!("{text}: {error:?}"))?;
+                assert_eq!(result.kept, expected, "{text}");
+            }
+            let mut stale = job(&entries, "item");
+            stale.previous.push(usize::MAX);
+            assert!(
+                matches!(stale.compute(&CancellationToken::new()), Some(Err(_))),
+                "stale row should not index a new snapshot"
+            );
+            Ok(())
+        }
 
-#[cfg(test)]
-mod projection_tests {
-    use super::*;
-    fn corpus(n: usize) -> Result<Arc<Vec<DirEntry>>, Box<dyn std::error::Error>> {
-        let mut entries = Vec::with_capacity(n);
-        for i in 0..n {
-            let name = format!("item-{i:06}.txt");
-            entries.push(DirEntry::new(
-                EntryId(u64::try_from(i)?),
-                EntryName::new(name.into_bytes())?,
-                EntryKind::File,
-            ));
+        #[tokio::test]
+        async fn off_thread_projection() -> Result<(), Box<dyn std::error::Error>> {
+            let entries = corpus(500_000)?;
+            let task = job(&entries, "499999");
+            let cancelled = CancellationToken::new();
+            cancelled.cancel();
+            assert!(
+                job(&entries, "old").compute(&cancelled).is_none(),
+                "cancelled projection returned rows"
+            );
+            let work = task.launch(CancellationToken::new());
+            tokio::task::yield_now().await;
+            assert!(!work.is_finished(), "500k projection must leave the event loop free");
+            let Projection { kept, candidate_count: total, removed, .. } =
+                work.await?.ok_or("cancelled")?.map_err(|_| "projection failed")?;
+            assert_eq!(removed.len(), 499_999);
+            assert_eq!((kept, total), (vec![499_999], 500_000));
+            Ok(())
         }
-        Ok(Arc::new(entries))
-    }
-    fn job(entries: &Arc<Vec<DirEntry>>, needle: &str) -> ProjectionJob {
-        let mut filter = hics_fm_core::DirFilter::new();
-        filter.set_needle(needle);
-        ProjectionJob {
-            collapsed: Vec::new(),
-            entries: entries.clone(),
-            previous: (0..entries.len()).collect(),
-            mimes: Arc::default(),
-            filter,
-            hidden: false,
-            uri: None,
-            sort: EntrySort::default(),
-        }
-    }
-    #[test]
-    fn path_exclusions_apply_to_the_displayed_projection() -> Result<(), Box<dyn std::error::Error>>
-    {
-        let entries = corpus(3)?;
-        for (text, expected) in [
-            ("-path:000001", vec![0, 2]),
-            ("-in:/home/TEST", vec![]),
-            ("in:/home/test -path:000002", vec![0, 1]),
-            ("ext:txt", vec![0, 1, 2]),
-        ] {
-            let mut work = job(&entries, text);
-            work.uri = Some(Uri::from_absolute_bytes(b"/home/test")?);
-            let result = work
-                .compute(&CancellationToken::new())
-                .ok_or("cancelled")?
-                .map_err(|error| format!("{text}: {error:?}"))?;
-            assert_eq!(result.kept, expected, "{text}");
-        }
-        let mut stale = job(&entries, "item");
-        stale.previous.push(usize::MAX);
-        assert!(
-            matches!(stale.compute(&CancellationToken::new()), Some(Err(_))),
-            "stale row should not index a new snapshot"
-        );
-        Ok(())
-    }
 
-    #[tokio::test]
-    async fn off_thread_projection() -> Result<(), Box<dyn std::error::Error>> {
-        let entries = corpus(500_000)?;
-        let task = job(&entries, "499999");
-        let cancelled = CancellationToken::new();
-        cancelled.cancel();
-        assert!(
-            job(&entries, "old").compute(&cancelled).is_none(),
-            "cancelled projection returned rows"
-        );
-        let work = task.launch(CancellationToken::new());
-        tokio::task::yield_now().await;
-        assert!(!work.is_finished(), "500k projection must leave the event loop free");
-        let Projection { kept, candidate_count: total, removed, .. } =
-            work.await?.ok_or("cancelled")?.map_err(|_| "projection failed")?;
-        assert_eq!(removed.len(), 499_999);
-        assert_eq!((kept, total), (vec![499_999], 500_000));
-        Ok(())
-    }
-
-    #[cfg(not(debug_assertions))]
-    #[test]
-    fn projection_latency() -> Result<(), Box<dyn std::error::Error>> {
-        use std::time::Instant;
-        let entries = corpus(100_000)?;
-        let visible: Vec<_> = (0..entries.len()).collect();
-        let context = OpContext::new(DirGeneration(1));
-        let mut filtering = Vec::new();
-        let mut typing = Vec::new();
-        for i in 0..100 {
-            let query = format!("{:04}", i * 97);
-            let start = Instant::now();
-            let Projection { kept, candidate_count: total, .. } = job(&entries, &query)
-                .compute(&context.cancellation)
-                .ok_or("cancelled")?
-                .map_err(|_| "filter failed")?;
-            filtering.push(start.elapsed().as_micros());
-            assert_eq!(total, 100_000);
-            assert!(!kept.is_empty(), "filter lost all matches for {query}");
-            let start = Instant::now();
-            let found =
-                crate::type_ahead::search(&entries, &visible, &query, None, false, true, &context)?;
-            typing.push(start.elapsed().as_micros());
-            assert!(found.is_some(), "type-ahead missed {query}");
+        #[cfg(not(debug_assertions))]
+        #[test]
+        fn projection_latency() -> Result<(), Box<dyn std::error::Error>> {
+            use std::time::Instant;
+            let entries = corpus(100_000)?;
+            let visible: Vec<_> = (0..entries.len()).collect();
+            let context = OpContext::new(DirGeneration(1));
+            let mut filtering = Vec::new();
+            let mut typing = Vec::new();
+            for i in 0..100 {
+                let query = format!("{:04}", i * 97);
+                let start = Instant::now();
+                let Projection { kept, candidate_count: total, .. } = job(&entries, &query)
+                    .compute(&context.cancellation)
+                    .ok_or("cancelled")?
+                    .map_err(|_| "filter failed")?;
+                filtering.push(start.elapsed().as_micros());
+                assert_eq!(total, 100_000);
+                assert!(!kept.is_empty(), "filter lost all matches for {query}");
+                let start = Instant::now();
+                let found = crate::type_ahead::search(
+                    &entries, &visible, &query, None, false, true, &context,
+                )?;
+                typing.push(start.elapsed().as_micros());
+                assert!(found.is_some(), "type-ahead missed {query}");
+            }
+            filtering.sort_unstable();
+            typing.sort_unstable();
+            println!("100k filter p95 {} us, type-ahead p99 {} us", filtering[94], typing[98]);
+            println!("100k filter max {} us", filtering[99]);
+            assert!(
+                filtering[99] <= 50000 && typing[98] <= 16000,
+                "filter max {} us, type-ahead p99 {} us",
+                filtering[99],
+                typing[98]
+            );
+            Ok(())
         }
-        filtering.sort_unstable();
-        typing.sort_unstable();
-        println!("100k filter p95 {} us, type-ahead p99 {} us", filtering[94], typing[98]);
-        println!("100k filter max {} us", filtering[99]);
-        assert!(
-            filtering[99] <= 50000 && typing[98] <= 16000,
-            "filter max {} us, type-ahead p99 {} us",
-            filtering[99],
-            typing[98]
-        );
-        Ok(())
     }
 }

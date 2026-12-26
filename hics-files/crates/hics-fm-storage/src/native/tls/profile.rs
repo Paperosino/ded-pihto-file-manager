@@ -179,19 +179,24 @@ pub(crate) fn webdav(url: &super::super::Url) -> Result<ClientConfig> {
     Ok(config)
 }
 
-#[test]
-fn identity_permissions() -> Result<()> {
-    use std::os::unix::fs::{PermissionsExt, symlink};
-    let dir = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
-    let path = dir.path().join("identity");
-    std::fs::write(&path, b"fixture").map_err(|_| crate::StorageError::Invalid)?;
-    for mode in [0o400, 0o600, 0o640, 0o601, 0o700, 0o644] {
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))
-            .map_err(|_| crate::StorageError::Invalid)?;
-        assert_eq!(private(&path).is_ok(), matches!(mode, 0o400 | 0o600));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identity_permissions() -> Result<()> {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let dir = tempfile::tempdir().map_err(|_| crate::StorageError::Invalid)?;
+        let path = dir.path().join("identity");
+        std::fs::write(&path, b"fixture").map_err(|_| crate::StorageError::Invalid)?;
+        for mode in [0o400, 0o600, 0o640, 0o601, 0o700, 0o644] {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))
+                .map_err(|_| crate::StorageError::Invalid)?;
+            assert_eq!(private(&path).is_ok(), matches!(mode, 0o400 | 0o600));
+        }
+        let link = dir.path().join("link");
+        symlink(&path, &link).map_err(|_| crate::StorageError::Invalid)?;
+        assert!(private(&link).is_err(), "private profile accepted symlink {link:?}");
+        Ok(())
     }
-    let link = dir.path().join("link");
-    symlink(&path, &link).map_err(|_| crate::StorageError::Invalid)?;
-    assert!(private(&link).is_err(), "private profile accepted symlink {link:?}");
-    Ok(())
 }

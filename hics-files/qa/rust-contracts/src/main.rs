@@ -156,6 +156,10 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
     }
 
     fn visit_item_fn(&mut self, f: &'ast ItemFn) {
+        if f.attrs.iter().any(|a| a.path().segments.last().is_some_and(|s| s.ident == "test")) {
+            self.record("loose_test", f, &f.sig.ident.to_string());
+            return;
+        }
         self.result(&f.sig, &f.attrs);
         if testing(&f.attrs) {
             return;

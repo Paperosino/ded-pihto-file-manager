@@ -151,67 +151,71 @@ mod tests {
         assert_ne!(std::fs::metadata(&target)?.ino(), std::fs::metadata(&source)?.ino());
         Ok(())
     }
-}
 
-#[test]
-fn protected_link() -> crate::protected_tests::Test {
-    use crate::protected_tests::{fixture, id, refused, uri};
-    fixture(false, |path, from, identity, cx| {
-        let dest = path.with_file_name("new");
-        let to = uri(&dest)?;
-        let parent = id(path.parent().ok_or("missing parent")?)?;
-        refused(path, || create_inner(from.clone(), to.clone(), identity, parent, cx, || Ok(())))?;
-        assert_eq!(
-            std::fs::symlink_metadata(dest).err().map(|e| e.kind()),
-            Some(std::io::ErrorKind::NotFound)
-        );
-        Ok(())
-    })
-}
+    #[test]
+    fn protected_link() -> crate::tests::protected::Test {
+        use crate::tests::protected::{fixture, id, refused, uri};
+        fixture(false, |path, from, identity, cx| {
+            let dest = path.with_file_name("new");
+            let to = uri(&dest)?;
+            let parent = id(path.parent().ok_or("missing parent")?)?;
+            refused(path, || {
+                create_inner(from.clone(), to.clone(), identity, parent, cx, || Ok(()))
+            })?;
+            assert_eq!(
+                std::fs::symlink_metadata(dest).err().map(|e| e.kind()),
+                Some(std::io::ErrorKind::NotFound)
+            );
+            Ok(())
+        })
+    }
 
-#[test]
-fn rejects_directory_before_link() -> crate::protected_tests::Test {
-    use crate::protected_tests::{fixture, id, uri};
-    fixture(true, |path, from, identity, cx| {
-        let dest = path.with_file_name("new");
-        let parent = id(path.parent().ok_or("missing parent")?)?;
-        let result = create_inner(from.clone(), uri(&dest)?, identity, parent, cx, || {
-            Err(VfsError::Cancelled)
-        });
-        assert!(
-            matches!(result, Err(VfsError::Unsupported { .. })),
-            "directories cannot be hardlinked"
-        );
-        assert_eq!(
-            std::fs::symlink_metadata(dest).err().map(|e| e.kind()),
-            Some(std::io::ErrorKind::NotFound)
-        );
-        Ok(())
-    })
-}
-
-#[test]
-fn rejects_other_volume_before_link() -> crate::protected_tests::Test {
-    use crate::protected_tests::{fixture, id, uri};
-    fixture(false, |path, from, identity, cx| {
-        let Some(volume) =
-            hics_fm_test_fs::verified_second_filesystem(path, "rejects_other_volume_before_link")?
-        else {
-            return Ok(());
-        };
-        let root = tempfile::tempdir_in(volume)?;
-        let dest = root.path().join("new");
-        let result =
-            create_inner(from.clone(), uri(&dest)?, identity, id(root.path())?, cx, || {
+    #[test]
+    fn rejects_directory_before_link() -> crate::tests::protected::Test {
+        use crate::tests::protected::{fixture, id, uri};
+        fixture(true, |path, from, identity, cx| {
+            let dest = path.with_file_name("new");
+            let parent = id(path.parent().ok_or("missing parent")?)?;
+            let result = create_inner(from.clone(), uri(&dest)?, identity, parent, cx, || {
                 Err(VfsError::Cancelled)
             });
-        assert!(
-            matches!(result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::EXDEV)),
-            "cross-volume link must report EXDEV"
-        );
-        assert_eq!(std::fs::read_dir(root.path())?.count(), 0);
-        Ok(())
-    })
+            assert!(
+                matches!(result, Err(VfsError::Unsupported { .. })),
+                "directories cannot be hardlinked"
+            );
+            assert_eq!(
+                std::fs::symlink_metadata(dest).err().map(|e| e.kind()),
+                Some(std::io::ErrorKind::NotFound)
+            );
+            Ok(())
+        })
+    }
+
+    #[test]
+    fn rejects_other_volume_before_link() -> crate::tests::protected::Test {
+        use crate::tests::protected::{fixture, id, uri};
+        fixture(false, |path, from, identity, cx| {
+            let Some(volume) = hics_fm_test_fs::verified_second_filesystem(
+                path,
+                "rejects_other_volume_before_link",
+            )?
+            else {
+                return Ok(());
+            };
+            let root = tempfile::tempdir_in(volume)?;
+            let dest = root.path().join("new");
+            let result =
+                create_inner(from.clone(), uri(&dest)?, identity, id(root.path())?, cx, || {
+                    Err(VfsError::Cancelled)
+                });
+            assert!(
+                matches!(result,Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::EXDEV)),
+                "cross-volume link must report EXDEV"
+            );
+            assert_eq!(std::fs::read_dir(root.path())?.count(), 0);
+            Ok(())
+        })
+    }
 }
 
 /// Reject known cross-device and cross-mount pairs. The kernel still decides at linkat.

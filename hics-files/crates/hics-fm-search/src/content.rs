@@ -150,33 +150,42 @@ pub(super) fn snippet(text: &str, query: &str) -> String {
     text.get(left..).unwrap_or_default().chars().take(200).collect()
 }
 
-#[test]
-fn bounded_unicode_excerpt() {
-    let text = format!("{}глава {}", "начало ".repeat(100), "данные ".repeat(100));
-    let excerpt = snippet(&text, "глава");
-    assert_eq!(excerpt.chars().count(), 200);
-    assert!(excerpt.contains("глава"), "Russian search hit was missing from excerpt {excerpt:?}");
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[test]
-fn enforce_limits_even_for_already_open_files() -> Result<()> {
-    use std::io::{Seek, Write};
-    let mut file = tempfile::tempfile()?;
-    let path = Path::new("text.txt");
-    file.set_len(100 * 1024 * 1024)?;
-    let meta = file.metadata()?;
-    assert!(
-        read_verified(&std::env::temp_dir(), file.try_clone()?, path, &meta, &|| false)?.is_none(),
-        "100 MiB input at {path:?} must be skipped before decoding"
-    );
-    assert_eq!(file.stream_position()?, 0);
-    file.set_len(0)?;
-    file.write_all(&vec![b'a'; OUTPUT + 64])?;
-    file.rewind()?;
-    let meta = file.metadata()?;
-    let text = read_verified(&std::env::temp_dir(), file.try_clone()?, path, &meta, &|| false)?
-        .ok_or("missing text")?;
-    assert_eq!(text.len(), OUTPUT);
-    assert_eq!(file.stream_position()?, (OUTPUT + 4) as u64);
-    Ok(())
+    #[test]
+    fn bounded_unicode_excerpt() {
+        let text = format!("{}глава {}", "начало ".repeat(100), "данные ".repeat(100));
+        let excerpt = snippet(&text, "глава");
+        assert_eq!(excerpt.chars().count(), 200);
+        assert!(
+            excerpt.contains("глава"),
+            "Russian search hit was missing from excerpt {excerpt:?}"
+        );
+    }
+
+    #[test]
+    fn enforce_limits_even_for_already_open_files() -> Result<()> {
+        use std::io::{Seek, Write};
+        let mut file = tempfile::tempfile()?;
+        let path = Path::new("text.txt");
+        file.set_len(100 * 1024 * 1024)?;
+        let meta = file.metadata()?;
+        assert!(
+            read_verified(&std::env::temp_dir(), file.try_clone()?, path, &meta, &|| false)?
+                .is_none(),
+            "100 MiB input at {path:?} must be skipped before decoding"
+        );
+        assert_eq!(file.stream_position()?, 0);
+        file.set_len(0)?;
+        file.write_all(&vec![b'a'; OUTPUT + 64])?;
+        file.rewind()?;
+        let meta = file.metadata()?;
+        let text = read_verified(&std::env::temp_dir(), file.try_clone()?, path, &meta, &|| false)?
+            .ok_or("missing text")?;
+        assert_eq!(text.len(), OUTPUT);
+        assert_eq!(file.stream_position()?, (OUTPUT + 4) as u64);
+        Ok(())
+    }
 }

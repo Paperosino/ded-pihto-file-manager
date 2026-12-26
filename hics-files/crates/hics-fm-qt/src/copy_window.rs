@@ -86,55 +86,60 @@ impl Group {
     }
 }
 
-#[test]
-fn transfer_groups_respect_size_limits_and_reset_after_failure() {
-    let now = Instant::now();
-    let mut groups = Group::new(true);
-    assert!(groups.start(Some(GROUP_BYTES), 0, now), "exactly 256 MiB should fit");
-    assert!(groups.start(Some(1), 0, now), "one more byte must reopen the directory");
-    assert!(!groups.start(None, 0, now), "ineligible source cannot start a group");
-    assert_eq!(groups.count, 0, "ineligible source must end descriptor reuse");
-    assert!(
-        !groups.start(Some(u64::MAX), 0, now),
-        "oversize input must bypass grouping without overflow"
-    );
-    for i in 0..64 {
-        assert_eq!(groups.start(Some(1), 0, now), i == 0, "unexpected reopen for file {i}");
-    }
-    assert!(
-        groups.start(Some(1), 0, now + UPDATE_PERIOD),
-        "slow group must rotate at its boundary"
-    );
-    assert_eq!(groups.window.0, 32, "slow transfer should halve the limit");
-    assert!(
-        groups.start(Some(1), 1, now + UPDATE_PERIOD),
-        "failed group must release the shared descriptor"
-    );
-    assert_eq!(groups.window.0, 16, "failed transfer should halve the limit");
-    assert!(
-        !Group::new(false).start(Some(1), 0, now),
-        "disabled fast path must not request a descriptor"
-    );
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[test]
-fn copy_window_adapts_at_the_latency_boundary_and_stays_bounded() {
-    let fast = std::time::Duration::ZERO;
-    let mut window = Window::new();
-    window.observe(12, fast, false);
-    assert_eq!(window.0, 64, "short sibling range must not increase the next batch");
-    window.observe(64, fast, false);
-    assert_eq!(window.0, 80, "one additive step after a full successful batch");
-    window.observe(80, UPDATE_PERIOD, false);
-    assert_eq!(window.0, 40, "a slow batch must halve the next limit");
-    window.observe(1, fast, true);
-    assert_eq!(window.0, 20, "a single failed transfer must halve the next limit");
-    for _ in 0..100 {
+    #[test]
+    fn transfer_groups_respect_size_limits_and_reset_after_failure() {
+        let now = Instant::now();
+        let mut groups = Group::new(true);
+        assert!(groups.start(Some(GROUP_BYTES), 0, now), "exactly 256 MiB should fit");
+        assert!(groups.start(Some(1), 0, now), "one more byte must reopen the directory");
+        assert!(!groups.start(None, 0, now), "ineligible source cannot start a group");
+        assert_eq!(groups.count, 0, "ineligible source must end descriptor reuse");
+        assert!(
+            !groups.start(Some(u64::MAX), 0, now),
+            "oversize input must bypass grouping without overflow"
+        );
+        for i in 0..64 {
+            assert_eq!(groups.start(Some(1), 0, now), i == 0, "unexpected reopen for file {i}");
+        }
+        assert!(
+            groups.start(Some(1), 0, now + UPDATE_PERIOD),
+            "slow group must rotate at its boundary"
+        );
+        assert_eq!(groups.window.0, 32, "slow transfer should halve the limit");
+        assert!(
+            groups.start(Some(1), 1, now + UPDATE_PERIOD),
+            "failed group must release the shared descriptor"
+        );
+        assert_eq!(groups.window.0, 16, "failed transfer should halve the limit");
+        assert!(
+            !Group::new(false).start(Some(1), 0, now),
+            "disabled fast path must not request a descriptor"
+        );
+    }
+
+    #[test]
+    fn copy_window_adapts_at_the_latency_boundary_and_stays_bounded() {
+        let fast = std::time::Duration::ZERO;
+        let mut window = Window::new();
+        window.observe(12, fast, false);
+        assert_eq!(window.0, 64, "short sibling range must not increase the next batch");
+        window.observe(64, fast, false);
+        assert_eq!(window.0, 80, "one additive step after a full successful batch");
+        window.observe(80, UPDATE_PERIOD, false);
+        assert_eq!(window.0, 40, "a slow batch must halve the next limit");
         window.observe(1, fast, true);
+        assert_eq!(window.0, 20, "a single failed transfer must halve the next limit");
+        for _ in 0..100 {
+            window.observe(1, fast, true);
+        }
+        assert_eq!(window.0, 16, "repeated errors must saturate at the minimum");
+        for _ in 0..100 {
+            window.observe(window.0, fast, false);
+        }
+        assert_eq!(window.0, 1024, "sustained success must respect the VFS upper bound");
     }
-    assert_eq!(window.0, 16, "repeated errors must saturate at the minimum");
-    for _ in 0..100 {
-        window.observe(window.0, fast, false);
-    }
-    assert_eq!(window.0, 1024, "sustained success must respect the VFS upper bound");
 }

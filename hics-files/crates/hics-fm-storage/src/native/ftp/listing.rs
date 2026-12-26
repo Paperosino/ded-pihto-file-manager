@@ -31,18 +31,23 @@ pub(super) fn parse(line: &str, mlsd: bool) -> Option<(String, bool)> {
     (!file.is_symlink()).then(|| (file.name().to_owned(), file.is_directory()))
 }
 
-#[test]
-fn four_list_dialects_and_mlsd() {
-    for (line, name, dir) in [
-        ("-rw-r--r-- 1 ftp ftp 6 Jan 01 2025 test file", "test file", false),
-        ("04-08-14  03:09PM  <DIR> docs", "docs", true),
-        ("+i31.41,m824255902,r,s10376,\tread me", "read me", false),
-        ("DOCS.DIR;1 1 1-JAN-2025 10:30 [TEST] (RWED,RWED,RE,RE)", "DOCS", true),
-        ("DATA.TXT;2 10 1-JAN-2025 10:30 [TEST] (RWED,RWED,RE,RE)", "DATA.TXT;2", false),
-    ] {
-        assert_eq!(parse(line, false), Some((name.to_string(), dir)));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn four_list_dialects_and_mlsd() {
+        for (line, name, dir) in [
+            ("-rw-r--r-- 1 ftp ftp 6 Jan 01 2025 test file", "test file", false),
+            ("04-08-14  03:09PM  <DIR> docs", "docs", true),
+            ("+i31.41,m824255902,r,s10376,\tread me", "read me", false),
+            ("DOCS.DIR;1 1 1-JAN-2025 10:30 [TEST] (RWED,RWED,RE,RE)", "DOCS", true),
+            ("DATA.TXT;2 10 1-JAN-2025 10:30 [TEST] (RWED,RWED,RE,RE)", "DATA.TXT;2", false),
+        ] {
+            assert_eq!(parse(line, false), Some((name.to_string(), dir)));
+        }
+        assert_eq!(parse("Size=1;Type=file; x; y", true), Some(("x; y".into(), false)));
+        assert_eq!(parse("garbage", false), None);
+        assert_eq!(parse("type=unknown; test", true), None);
     }
-    assert_eq!(parse("Size=1;Type=file; x; y", true), Some(("x; y".into(), false)));
-    assert_eq!(parse("garbage", false), None);
-    assert_eq!(parse("type=unknown; test", true), None);
 }

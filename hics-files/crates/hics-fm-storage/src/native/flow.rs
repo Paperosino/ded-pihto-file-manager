@@ -123,33 +123,6 @@ impl Flow {
     }
 }
 
-#[test]
-fn adaptive_windows_are_bounded_and_cancellation_releases_slots() -> std::io::Result<()> {
-    tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
-        for (start, cap) in [(4, 8), (4, 16), (32, 64)] {
-            let f = Flow::new(start, cap);
-            for _ in 0..32 * cap {
-                f.lock().feedback(cap, 0, Duration::from_millis(5), true);
-            }
-            assert_eq!(f.current(), cap);
-            for _ in 0..cap {
-                f.lock().feedback(cap, 0, Duration::from_millis(205), true);
-            }
-            assert_eq!(f.current(), cap / 2);
-            let _ = f.run(async { Err::<(), _>(crate::StorageError::Timeout) }).await;
-            assert_eq!(f.current(), cap / 4);
-            let pending = f.run(std::future::pending::<Result<()>>());
-            use futures::FutureExt;
-            assert!(
-                pending.now_or_never().is_none(),
-                "pending transfer completed without any readiness event"
-            );
-            assert_eq!(f.lock().active, 0);
-        }
-    });
-    Ok(())
-}
-
 #[cfg(all(test, feature = "network-acceptance"))]
 #[path = "../../../../tests/network/netem.rs"]
 mod netem;
@@ -189,6 +162,38 @@ impl Flow {
             *start += data.len() as u64;
             crate::progress::record(*start, Some(size));
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn adaptive_windows_are_bounded_and_cancellation_releases_slots() -> std::io::Result<()> {
+        tokio::runtime::Builder::new_current_thread().build()?.block_on(async {
+            for (start, cap) in [(4, 8), (4, 16), (32, 64)] {
+                let f = Flow::new(start, cap);
+                for _ in 0..32 * cap {
+                    f.lock().feedback(cap, 0, Duration::from_millis(5), true);
+                }
+                assert_eq!(f.current(), cap);
+                for _ in 0..cap {
+                    f.lock().feedback(cap, 0, Duration::from_millis(205), true);
+                }
+                assert_eq!(f.current(), cap / 2);
+                let _ = f.run(async { Err::<(), _>(crate::StorageError::Timeout) }).await;
+                assert_eq!(f.current(), cap / 4);
+                let pending = f.run(std::future::pending::<Result<()>>());
+                use futures::FutureExt;
+                assert!(
+                    pending.now_or_never().is_none(),
+                    "pending transfer completed without any readiness event"
+                );
+                assert_eq!(f.lock().active, 0);
+            }
+        });
         Ok(())
     }
 }

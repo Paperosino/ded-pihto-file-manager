@@ -480,11 +480,11 @@ mod tests {
         assert_eq!(applied, 0o400);
         Ok(())
     }
-}
 
-#[test]
-fn protected_mode() -> crate::protected_tests::Test {
-    crate::protected_tests::fixture(false, |path, uri, _, cx| {
-        crate::protected_tests::refused(path, || change(uri, 0o400, false, cx))
-    })
+    #[test]
+    fn protected_mode() -> crate::tests::protected::Test {
+        crate::tests::protected::fixture(false, |path, uri, _, cx| {
+            crate::tests::protected::refused(path, || change(uri, 0o400, false, cx))
+        })
+    }
 }

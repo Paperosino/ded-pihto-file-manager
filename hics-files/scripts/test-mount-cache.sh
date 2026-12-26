@@ -21,7 +21,7 @@ fi
 trace() {
     local expected=$1
     shift
-    strace -f -ttt -e openat,ppoll "$@" -o "$out/trace" "$bin" --exact mounts::mount_cache_stable_lookup_loop >"$out/result"
+    strace -f -ttt -e openat,ppoll "$@" -o "$out/trace" "$bin" --exact mounts::tests::mount_cache_stable_lookup_loop >"$out/result"
     grep -q '1 passed' "$out/result"
     python3 -B - "$out/trace" "$expected" <<'PYTHON'
 from decimal import Decimal

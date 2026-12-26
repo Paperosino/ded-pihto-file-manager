@@ -143,48 +143,6 @@ pub(super) fn observe_entries(
     Ok(keep)
 }
 
-#[test]
-fn unknown_dirent_uses_nofollow_stat_even_without_eager_metadata()
--> Result<(), Box<dyn std::error::Error>> {
-    let root = tempfile::tempdir()?;
-    let directory = std::fs::File::open(root.path())?;
-    let _socket = std::os::unix::net::UnixListener::bind(root.path().join("socket"))?;
-    std::fs::write(root.path().join("regular"), b"abc")?;
-    std::fs::create_dir(root.path().join("folder"))?;
-    std::os::unix::fs::symlink("absent", root.path().join("link"))?;
-    let mut options = ListOptions::default();
-    options.stat_all = false;
-    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-    let context = OpContext::new(hics_fm_core::DirGeneration(1));
-    for (name, kind) in [
-        ("socket", EntryKind::Special),
-        ("regular", EntryKind::File),
-        ("folder", EntryKind::Directory),
-        ("link", EntryKind::Symlink),
-        ("missing", EntryKind::Unknown),
-    ] {
-        let mut entry = DirEntry::new(
-            EntryId(1),
-            EntryName::new(name.as_bytes().to_vec())?,
-            sys::kind(libc::DT_UNKNOWN),
-        );
-        let present = observe_entries(
-            &mut sys::stat_batch::Batch::default(),
-            directory.as_raw_fd(),
-            std::slice::from_mut(&mut entry),
-            &uri,
-            &options,
-            None,
-            &context,
-        )?;
-        let present = present[0];
-        assert_eq!(present, name != "missing");
-        assert_eq!(entry.kind, kind);
-        assert_eq!(entry.local_identity.is_some(), present);
-    }
-    Ok(())
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum ListStep {
     Admission,
@@ -448,4 +406,51 @@ pub(super) fn list_directory(
     observe(ListStep::End);
     context.check()?;
     send(Ok(DirectoryBatch::new(context.generation, entries, true)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_dirent_uses_nofollow_stat_even_without_eager_metadata()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let directory = std::fs::File::open(root.path())?;
+        let _socket = std::os::unix::net::UnixListener::bind(root.path().join("socket"))?;
+        std::fs::write(root.path().join("regular"), b"abc")?;
+        std::fs::create_dir(root.path().join("folder"))?;
+        std::os::unix::fs::symlink("absent", root.path().join("link"))?;
+        let mut options = ListOptions::default();
+        options.stat_all = false;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        for (name, kind) in [
+            ("socket", EntryKind::Special),
+            ("regular", EntryKind::File),
+            ("folder", EntryKind::Directory),
+            ("link", EntryKind::Symlink),
+            ("missing", EntryKind::Unknown),
+        ] {
+            let mut entry = DirEntry::new(
+                EntryId(1),
+                EntryName::new(name.as_bytes().to_vec())?,
+                sys::kind(libc::DT_UNKNOWN),
+            );
+            let present = observe_entries(
+                &mut sys::stat_batch::Batch::default(),
+                directory.as_raw_fd(),
+                std::slice::from_mut(&mut entry),
+                &uri,
+                &options,
+                None,
+                &context,
+            )?;
+            let present = present[0];
+            assert_eq!(present, name != "missing");
+            assert_eq!(entry.kind, kind);
+            assert_eq!(entry.local_identity.is_some(), present);
+        }
+        Ok(())
+    }
 }

@@ -43,7 +43,7 @@ if __name__ == "__main__":
     print("PASS SDK type examples",len(stable),len(full))
     cargo("clippy","-p","hics-fm-api","--all-targets","--all-features","--","-D","warnings")
     print("PASS SDK visibility and documentation lints")
-    test = "diagnostics::subscriber_receives_structured_search_warning"
+    test = "diagnostics::tests::subscriber_receives_structured_search_warning"
     report = cargo("test","-p","hics-fm-search","--lib",test,"--","--exact")
     require("test "+test+" ... ok" in report and "1 passed; 0 failed" in report, "subscriber missing")
     print("PASS search warning fields")

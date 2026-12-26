@@ -258,14 +258,19 @@ pub(crate) fn set_acl_checked(
     })
 }
 
-#[test]
-fn protected_acl() -> crate::protected_tests::Test {
-    for kind in [AclKind::Access, AclKind::Default] {
-        crate::protected_tests::fixture(kind == AclKind::Default, |path, uri, id, cx| {
-            crate::protected_tests::refused(path, || {
-                set_checked(uri, id, kind, Vec::new(), base_entries(0o700), cx)
-            })
-        })?;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn protected_acl() -> crate::tests::protected::Test {
+        for kind in [AclKind::Access, AclKind::Default] {
+            crate::tests::protected::fixture(kind == AclKind::Default, |path, uri, id, cx| {
+                crate::tests::protected::refused(path, || {
+                    set_checked(uri, id, kind, Vec::new(), base_entries(0o700), cx)
+                })
+            })?;
+        }
+        Ok(())
     }
-    Ok(())
 }

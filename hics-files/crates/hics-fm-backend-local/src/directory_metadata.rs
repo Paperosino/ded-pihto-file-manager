@@ -186,20 +186,20 @@ mod tests {
         assert_eq!(std::fs::metadata(target_path)?.mode() & 0o777, 0o750);
         Ok(())
     }
-}
 
-#[test]
-fn protected_directory_target() -> crate::protected_tests::Test {
-    use crate::protected_tests::{fixture, refused, stat, uri};
-    fixture(true, |path, to, identity, cx| {
-        let src = path.with_file_name("other");
-        std::fs::create_dir(&src)?;
-        let from = uri(&src)?;
-        let options = DirectoryMetadataOptions::from_source(
-            &stat(&src)?,
-            identity,
-            CopyFileOptions::private_data(),
-        )?;
-        refused(path, || apply_inner(from.clone(), to.clone(), options, cx, || Ok(())))
-    })
+    #[test]
+    fn protected_directory_target() -> crate::tests::protected::Test {
+        use crate::tests::protected::{fixture, refused, stat, uri};
+        fixture(true, |path, to, identity, cx| {
+            let src = path.with_file_name("other");
+            std::fs::create_dir(&src)?;
+            let from = uri(&src)?;
+            let options = DirectoryMetadataOptions::from_source(
+                &stat(&src)?,
+                identity,
+                CopyFileOptions::private_data(),
+            )?;
+            refused(path, || apply_inner(from.clone(), to.clone(), options, cx, || Ok(())))
+        })
+    }
 }

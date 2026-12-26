@@ -116,116 +116,6 @@ fn run_mutation_with_slots<
 }
 
 #[cfg(test)]
-mod mutation_tests {
-    use super::*;
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn worker_panics_keep_the_typed_join_cause_and_stage()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
-        let read =
-            run::<(), _>(cx.child(), || std::panic::resume_unwind(Box::new("read fixture"))).await;
-        let mutation = run_mutation::<(), _>(cx.child(), |_| {
-            std::panic::resume_unwind(Box::new("mutation fixture"))
-        })
-        .await;
-        for (result, stage) in [(read, "local.read.join"), (mutation, "local.mutation.join")] {
-            let error = result.err().ok_or("worker panic was reported as success")?;
-            assert!(
-                matches!(&error, VfsError::WorkerFailure { op, .. } if *op == stage),
-                "worker stage mismatch for {stage}: {error:?}"
-            );
-            assert_eq!(error.code(), "vfs.worker");
-            let join = std::error::Error::source(&error)
-                .and_then(|source| source.downcast_ref::<tokio::task::JoinError>())
-                .ok_or("missing typed join cause")?;
-            assert!(join.is_panic(), "worker {stage} must preserve a panic");
-        }
-        Ok(())
-    }
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn synchronous_filesystem_steps_leave_the_runtime_thread()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let runtime = std::thread::current().id();
-        let cx = OpContext::new(hics_fm_core::DirGeneration(1));
-        let (file, writer) = run_mutation(cx.child(), |_| {
-            let file = tempfile::tempfile().map_err(|e| VfsError::Worker(e.to_string()))?;
-            file.set_len(17).map_err(|e| VfsError::Worker(e.to_string()))?;
-            Ok((file, std::thread::current().id()))
-        })
-        .await?;
-        let (size, reader) = run(cx, move || {
-            let metadata = file.metadata().map_err(|e| VfsError::Worker(e.to_string()))?;
-            Ok((metadata.len(), std::thread::current().id()))
-        })
-        .await?;
-        assert_eq!(size, 17);
-        assert_ne!(runtime, writer);
-        assert_ne!(runtime, reader);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn cancellation_while_waiting_for_mutation_slot_never_runs_operation()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let slots = Arc::new(tokio::sync::Semaphore::new(1));
-        let held = slots.clone().acquire_owned().await?;
-        let context = OpContext::new(hics_fm_core::DirGeneration(1));
-        let cancellation = context.cancellation.clone();
-        let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let observed = ran.clone();
-        let mut pending = run_mutation_with_slots(context, slots.clone(), move |_| {
-            observed.store(true, std::sync::atomic::Ordering::SeqCst);
-            Ok(())
-        });
-        std::future::poll_fn(|cx| {
-            assert!(
-                pending.as_mut().poll(cx).is_pending(),
-                "a worker waiting for the only permit must remain pending"
-            );
-            std::task::Poll::Ready(())
-        })
-        .await;
-        cancellation.cancel();
-        assert!(
-            matches!(pending.await, Err(VfsError::Cancelled)),
-            "cancelling the queued worker must return Cancelled"
-        );
-        drop(held);
-        assert!(
-            !ran.load(std::sync::atomic::Ordering::SeqCst),
-            "cancelled closure ran after the permit became available"
-        );
-        assert_eq!(slots.available_permits(), 1);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn cancellation_after_commit_does_not_hide_success()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let context = OpContext::new(hics_fm_core::DirGeneration(1));
-        let cancellation = context.cancellation.clone();
-        let (committed, observed) = tokio::sync::oneshot::channel();
-        let (release, wait) = std::sync::mpsc::channel();
-        let request = tokio::spawn(run_mutation_with_slots(
-            context,
-            Arc::new(tokio::sync::Semaphore::new(1)),
-            move |_| {
-                let _ = committed.send(());
-                wait.recv().map_err(|error| VfsError::Worker(error.to_string()))?;
-                Ok(42)
-            },
-        ));
-        observed.await?;
-        cancellation.cancel();
-        release.send(())?;
-        assert_eq!(request.await??, 42);
-        Ok(())
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     use std::time::Duration;
@@ -275,5 +165,114 @@ mod tests {
             "worker result must drop its sender"
         );
         Ok(())
+    }
+    mod mutation {
+        use super::super::*;
+
+        #[tokio::test(flavor = "current_thread")]
+        async fn worker_panics_keep_the_typed_join_cause_and_stage()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+            let read =
+                run::<(), _>(cx.child(), || std::panic::resume_unwind(Box::new("read fixture")))
+                    .await;
+            let mutation = run_mutation::<(), _>(cx.child(), |_| {
+                std::panic::resume_unwind(Box::new("mutation fixture"))
+            })
+            .await;
+            for (result, stage) in [(read, "local.read.join"), (mutation, "local.mutation.join")] {
+                let error = result.err().ok_or("worker panic was reported as success")?;
+                assert!(
+                    matches!(&error, VfsError::WorkerFailure { op, .. } if *op == stage),
+                    "worker stage mismatch for {stage}: {error:?}"
+                );
+                assert_eq!(error.code(), "vfs.worker");
+                let join = std::error::Error::source(&error)
+                    .and_then(|source| source.downcast_ref::<tokio::task::JoinError>())
+                    .ok_or("missing typed join cause")?;
+                assert!(join.is_panic(), "worker {stage} must preserve a panic");
+            }
+            Ok(())
+        }
+
+        #[tokio::test(flavor = "current_thread")]
+        async fn synchronous_filesystem_steps_leave_the_runtime_thread()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let runtime = std::thread::current().id();
+            let cx = OpContext::new(hics_fm_core::DirGeneration(1));
+            let (file, writer) = run_mutation(cx.child(), |_| {
+                let file = tempfile::tempfile().map_err(|e| VfsError::Worker(e.to_string()))?;
+                file.set_len(17).map_err(|e| VfsError::Worker(e.to_string()))?;
+                Ok((file, std::thread::current().id()))
+            })
+            .await?;
+            let (size, reader) = run(cx, move || {
+                let metadata = file.metadata().map_err(|e| VfsError::Worker(e.to_string()))?;
+                Ok((metadata.len(), std::thread::current().id()))
+            })
+            .await?;
+            assert_eq!(size, 17);
+            assert_ne!(runtime, writer);
+            assert_ne!(runtime, reader);
+            Ok(())
+        }
+
+        #[tokio::test]
+        async fn cancellation_while_waiting_for_mutation_slot_never_runs_operation()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let slots = Arc::new(tokio::sync::Semaphore::new(1));
+            let held = slots.clone().acquire_owned().await?;
+            let context = OpContext::new(hics_fm_core::DirGeneration(1));
+            let cancellation = context.cancellation.clone();
+            let ran = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let observed = ran.clone();
+            let mut pending = run_mutation_with_slots(context, slots.clone(), move |_| {
+                observed.store(true, std::sync::atomic::Ordering::SeqCst);
+                Ok(())
+            });
+            std::future::poll_fn(|cx| {
+                assert!(
+                    pending.as_mut().poll(cx).is_pending(),
+                    "a worker waiting for the only permit must remain pending"
+                );
+                std::task::Poll::Ready(())
+            })
+            .await;
+            cancellation.cancel();
+            assert!(
+                matches!(pending.await, Err(VfsError::Cancelled)),
+                "cancelling the queued worker must return Cancelled"
+            );
+            drop(held);
+            assert!(
+                !ran.load(std::sync::atomic::Ordering::SeqCst),
+                "cancelled closure ran after the permit became available"
+            );
+            assert_eq!(slots.available_permits(), 1);
+            Ok(())
+        }
+
+        #[tokio::test]
+        async fn cancellation_after_commit_does_not_hide_success()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let context = OpContext::new(hics_fm_core::DirGeneration(1));
+            let cancellation = context.cancellation.clone();
+            let (committed, observed) = tokio::sync::oneshot::channel();
+            let (release, wait) = std::sync::mpsc::channel();
+            let request = tokio::spawn(run_mutation_with_slots(
+                context,
+                Arc::new(tokio::sync::Semaphore::new(1)),
+                move |_| {
+                    let _ = committed.send(());
+                    wait.recv().map_err(|error| VfsError::Worker(error.to_string()))?;
+                    Ok(42)
+                },
+            ));
+            observed.await?;
+            cancellation.cancel();
+            release.send(())?;
+            assert_eq!(request.await??, 42);
+            Ok(())
+        }
     }
 }

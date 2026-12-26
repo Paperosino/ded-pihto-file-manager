@@ -481,46 +481,48 @@ mod tests {
             Some((6, None))
         );
     }
-}
+    mod escape {
+        #[test]
+        fn mount_fields_are_decoded_once_without_text_conversion() {
+            for (field, expected) in [
+                (&br"dir\040one"[..], &b"dir one"[..]),
+                (br"dir\011one", b"dir\tone"),
+                (br"dir\012one", b"dir\none"),
+                (br"\134040", br"\040"),
+                (b"a\xff\\134", b"a\xff\\"),
+            ] {
+                assert_eq!(
+                    super::super::unescape(field).as_deref(),
+                    Some(expected),
+                    "mountinfo field {field:?}"
+                );
+            }
+            for broken in [&br"x\0"[..], br"x\00", br"x\000", br"x\777"] {
+                assert_eq!(
+                    super::super::unescape(broken),
+                    None,
+                    "unrecognized mountinfo escape {broken:?}"
+                );
+            }
+        }
+    }
 
-#[cfg(test)]
-mod escape_tests {
     #[test]
-    fn mount_fields_are_decoded_once_without_text_conversion() {
-        for (field, expected) in [
-            (&br"dir\040one"[..], &b"dir one"[..]),
-            (br"dir\011one", b"dir\tone"),
-            (br"dir\012one", b"dir\none"),
-            (br"\134040", br"\040"),
-            (b"a\xff\\134", b"a\xff\\"),
-        ] {
-            assert_eq!(
-                super::unescape(field).as_deref(),
-                Some(expected),
-                "mountinfo field {field:?}"
-            );
+    fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
+        let mut first = cached_plan()?;
+        assert!(!first.0.is_empty(), "expected at least the namespace root mount");
+        let mut reused = 0;
+        for _ in 0..10_000 {
+            let next = cached_plan()?;
+            if Arc::ptr_eq(&first.0, &next.0) {
+                reused += 1;
+            }
+            first = next;
         }
-        for broken in [&br"x\0"[..], br"x\00", br"x\000", br"x\777"] {
-            assert_eq!(super::unescape(broken), None, "unrecognized mountinfo escape {broken:?}");
-        }
+        // A concurrent mount is legal. Only require some sharing across calls.
+        assert!(reused > 0, "none of the 10000 consecutive lookups shared a snapshot");
+        Ok(())
     }
-}
-
-#[test]
-fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
-    let mut first = cached_plan()?;
-    assert!(!first.0.is_empty(), "expected at least the namespace root mount");
-    let mut reused = 0;
-    for _ in 0..10_000 {
-        let next = cached_plan()?;
-        if Arc::ptr_eq(&first.0, &next.0) {
-            reused += 1;
-        }
-        first = next;
-    }
-    // A concurrent mount is legal. Only require some sharing across calls.
-    assert!(reused > 0, "none of the 10000 consecutive lookups shared a snapshot");
-    Ok(())
 }
 
 /// A subscription belongs to a single tab and a single mount generation.

@@ -845,6 +845,297 @@ mod tests {
         assert_eq!(resolve_path(&link), "inode/symlink", "dangling target");
         Ok(())
     }
+    mod resolve {
+        use super::super::*;
+
+        #[test]
+        fn magic_searches_each_offset_and_requires_one_alternative_at_each_level() {
+            let mut bytes = vec![0u8; 256];
+            // Two root alternatives X or A with children Y or masked B.
+            for (start, fields) in [
+                (0, [0, 1, 1, 1, 200, 0, 0, 0]),
+                (32, [0, 100, 1, 1, 201, 0, 2, 64]),
+                (64, [0, 1, 1, 1, 202, 0, 0, 0]),
+                (96, [2, 1, 1, 1, 203, 204, 0, 0]),
+            ] {
+                for (i, n) in fields.into_iter().enumerate() {
+                    let at = start + i * 4;
+                    bytes[at..at + 4].copy_from_slice(&u32::to_be_bytes(n));
+                }
+            }
+            bytes[200..205].copy_from_slice(b"XAYB\xdf");
+            let mut cache = MimeCache { bytes };
+            for (content, expected) in
+                [(b"X..", true), (b".Ab", true), (b".Ac", false), (b"..b", false)]
+            {
+                assert_eq!(cache.matches_any(0, 2, content, 0, &mut 4096), Some(expected));
+            }
+            cache.bytes[60..64].copy_from_slice(&32u32.to_be_bytes());
+            assert_eq!(cache.matches_any(0, 2, b".Ab", 0, &mut 4096), None);
+            assert_eq!(cache.matches_any(0, 2, b"X..", 0, &mut 1), None);
+        }
+
+        #[test]
+        fn literal_names_override_suffixes_and_respect_case_flags() {
+            let mut bytes = vec![0; 128];
+            for (i, n) in
+                [(12, 32), (32, 2), (36, 72), (40, 96), (44, 0x132), (48, 80), (52, 96), (56, 50)]
+            {
+                bytes[i..i + 4].copy_from_slice(&u32::to_be_bytes(n));
+            }
+            bytes[72..77].copy_from_slice(b"BUILD");
+            bytes[80..89].copy_from_slice(b"build.txt");
+            bytes[96..102].copy_from_slice(b"x/test");
+            let db = MimeCache { bytes };
+            assert_eq!(db.lookup("BUILD").as_deref(), Some("x/test"));
+            assert_eq!(db.lookup("Build"), None);
+            assert_eq!(db.lookup("Build.txt").as_deref(), Some("x/test"));
+            if let Some(real) = cache() {
+                assert_eq!(real.lookup("meson_options.txt").as_deref(), Some("text/x-meson"));
+            }
+        }
+
+        fn cache() -> Option<MimeCache> {
+            match MimeCache::load() {
+                Ok(cache) => Some(cache),
+                Err(error) => {
+                    hics_fm_core::test_support::skipped(
+                        "mime cache",
+                        &format!("no usable mime.cache ({error:?})"),
+                    );
+                    None
+                },
+            }
+        }
+
+        #[test]
+        fn ambiguous_suffixes_use_matching_magic_without_replacing_unique_names() {
+            let Some(db) = cache() else { return };
+            for (name, data, expected) in [
+                ("card.ui", "<interface>", "application/x-gtk-builder"),
+                ("track.smi", "<SAMI>", "application/x-sami"),
+                ("captions.sub", "[INFORMATION]", "text/x-subviewer"),
+                ("model.3ds", "MM", "image/x-3ds"),
+                ("graph.dot", "digraph G {}", "text/vnd.graphviz"),
+                ("script.m", "% MATLAB", "text/x-matlab"),
+                ("test.vb", "Imports System", "text/x-vb"),
+                ("unit.service", "# app\n[Unit]\n", "text/x-systemd-unit"),
+                ("disk.vhd", "conectix", "application/x-vhd-disk"),
+                ("board.dts", "/dts-v1/;", "text/x-devicetree-source"),
+                ("board.gbr", "G04 test", "application/vnd.gerber"),
+                ("music.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:1", "application/vnd.apple.mpegurl"),
+                ("key.pub", "ssh-rsa fixture", "text/x-ssh-public-key"),
+                ("mesh.obj", "mtllib mesh.mtl", "model/obj"),
+                ("vpn.pcf", "[main]\nAuthType=1", "application/x-cisco-vpn-settings"),
+            ] {
+                assert_eq!(
+                    resolve(Some(&db), ObjectKind::File, name, Some(data.as_bytes())),
+                    expected,
+                    "wrong type for {name}"
+                );
+            }
+            assert_eq!(db.by_suffix("Sample.C").as_deref(), Some("text/x-c++src"));
+            assert_eq!(db.by_suffix("Sample.c").as_deref(), Some("text/x-csrc"));
+            assert_eq!(db.by_suffix("Sample.PnG").as_deref(), Some("image/png"));
+            assert_eq!(
+                resolve(Some(&db), ObjectKind::File, "other.pub", Some(b"%PDF-1.6")),
+                db.lookup("other.pub").unwrap_or_default(),
+                "unrelated content must not resolve a tie"
+            );
+            assert_eq!(
+                resolve(Some(&db), ObjectKind::File, "other.png", Some(b"ssh-rsa fixture")),
+                "image/png"
+            );
+        }
+
+        #[test]
+        // Steps 0 and 1 take precedence over content.
+        fn directories_and_symlinks_never_look_at_content() {
+            for kind in [ObjectKind::Directory, ObjectKind::Symlink, ObjectKind::Special] {
+                let mime = resolve(None, kind, "anything.png", Some(b"\x89PNG\r\n\x1a\n"));
+                assert!(mime.starts_with("inode/"), "{kind:?} gave {mime}");
+            }
+            assert_eq!(resolve(None, ObjectKind::Directory, "x", None), "inode/directory");
+            assert_eq!(resolve(None, ObjectKind::Symlink, "x", None), "inode/symlink");
+        }
+
+        /// Step 3: a file without a usable extension is identified by its content. These bytes
+        /// are written here rather than taken from a fixture, so the test does not depend on a
+        /// file in the repository going stale.
+        #[test]
+        fn content_identifies_a_file_with_no_extension() {
+            let Some(cache) = cache() else { return };
+            // A PNG signature followed by enough bytes for the magic rules to see.
+            let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+            png.extend_from_slice(&[0u8; 32]);
+            let mime = resolve(Some(&cache), ObjectKind::File, "unnamed", Some(&png));
+            assert_eq!(mime, "image/png", "a PNG without a name must still be recognised");
+
+            // A gzip header.
+            let mut gz = vec![0x1f, 0x8b, 0x08, 0x00];
+            gz.extend_from_slice(&[0u8; 32]);
+            let mime = resolve(Some(&cache), ObjectKind::File, "blob", Some(&gz));
+            assert!(mime.contains("gzip") || mime.contains("zip"), "gzip header gave {mime}");
+        }
+
+        /// Step 6: text without a name is text; binary without a name is the anonymous type.
+        #[test]
+        fn the_text_heuristic_distinguishes_text_from_bytes() {
+            assert_eq!(text_or_binary(Some(b"hello world\n")), "text/plain");
+            assert_eq!(text_or_binary(Some("привет".as_bytes())), "text/plain");
+            // Control characters mark binary, high-bit UTF-8 does not.
+            assert_eq!(text_or_binary(Some(b"a\x00b")), "application/octet-stream");
+            assert_eq!(text_or_binary(Some(b"a\x01b")), "application/octet-stream");
+            // A NUL is binary even when it is valid UTF-8, which it is.
+            assert_eq!(text_or_binary(Some(&[0xff, 0xfe])), "application/octet-stream");
+            // Nothing read at all.
+            assert_eq!(text_or_binary(None), "application/octet-stream");
+            assert_eq!(text_or_binary(Some(&[])), "application/x-zerosize");
+        }
+
+        /// A corrupted count must not turn a parent lookup into a multi-billion-iteration loop.
+        #[test]
+        fn corrupted_parent_counts_are_bounded_by_the_cache_size() -> Result<(), CacheError> {
+            let mut bytes = vec![0u8; 40];
+            bytes[0..2].copy_from_slice(&1u16.to_be_bytes());
+            bytes[8..12].copy_from_slice(&32u32.to_be_bytes());
+            bytes[32..36].copy_from_slice(&u32::MAX.to_be_bytes());
+            let cache = MimeCache::parse(bytes)?;
+            let started = std::time::Instant::now();
+            assert!(cache.parents("text/plain").is_empty(), "damaged cache invented parents");
+            assert!(
+                !cache.is_subclass("application/x-child", "application/x-parent"),
+                "damaged cache invented a subclass relation"
+            );
+            assert!(
+                started.elapsed() < std::time::Duration::from_millis(250),
+                "damaged parent table took {:?} for a 40-byte cache",
+                started.elapsed()
+            );
+            Ok(())
+        }
+
+        /// A real shared-mime-info cache must expose the parent edges used by icon fallback.
+        #[test]
+        fn real_cache_exposes_a_parent_chain() {
+            let Some(cache) = cache() else { return };
+            let parents = cache.parents("text/x-c++hdr");
+            assert!(
+                parents.iter().any(|parent| parent == "text/x-chdr"),
+                "real cache lacks text/x-c++hdr -> text/x-chdr: {parents:?}"
+            );
+        }
+
+        /// Step 2 beats step 3 when the content says nothing.
+        #[test]
+        fn the_name_wins_when_there_is_no_content() {
+            let Some(cache) = cache() else { return };
+            assert_eq!(resolve(Some(&cache), ObjectKind::File, "photo.png", None), "image/png");
+            assert_eq!(resolve(Some(&cache), ObjectKind::File, "notes.txt", None), "text/plain");
+        }
+
+        /// Step 4: the narrower type wins. `text/plain` is a subclass of nothing here, but every
+        /// `text/*` is a subclass of `text/plain`, so a name saying `text/x-python` is more
+        /// specific than content saying `text/plain` and must win.
+        #[test]
+        fn the_narrower_type_wins_when_both_have_an_opinion() {
+            let Some(cache) = cache() else { return };
+            let source = b"print('hi')\n";
+            assert_eq!(
+                resolve(Some(&cache), ObjectKind::File, "tool.py", Some(source)),
+                "text/x-python",
+                "the name is narrower than plain text"
+            );
+            let script = b"#!/usr/bin/env python3\nprint('hi')\n";
+            assert_eq!(
+                resolve(Some(&cache), ObjectKind::File, "tool.py", Some(script)),
+                "text/x-python3",
+                "the Python 3 signature refines the generic Python suffix"
+            );
+        }
+
+        /// The subclass rules from the freedesktop specification itself.
+        #[test]
+        fn the_implicit_subclass_rules_hold() {
+            let Some(cache) = cache() else { return };
+            assert!(
+                cache.is_subclass("text/x-python", "text/plain"),
+                "Python source lost text/plain parent"
+            );
+            assert!(
+                cache.is_subclass("image/png", "application/octet-stream"),
+                "PNG lost octet-stream parent"
+            );
+            assert!(
+                !cache.is_subclass("inode/directory", "application/octet-stream"),
+                "directory became octet-stream"
+            );
+            assert!(
+                cache.is_subclass("image/png", "image/png"),
+                "PNG subclass relation not reflexive"
+            );
+            assert!(!cache.is_subclass("text/plain", "image/png"), "plain text classified as PNG");
+        }
+
+        /// A cache whose major version this build does not know is refused rather than parsed
+        /// at the wrong offsets (§12.3).
+        #[test]
+        fn an_unknown_major_version_is_refused() {
+            let mut bytes = vec![0u8, 9, 0, 2];
+            bytes.extend_from_slice(&[0u8; 64]);
+            assert!(
+                matches!(MimeCache::parse(bytes), Err(CacheError::Format(_))),
+                "unknown cache major did not return Format"
+            );
+            let mut good = vec![0u8, 1, 0, 2];
+            good.extend_from_slice(&[0u8; 64]);
+            assert!(MimeCache::parse(good).is_ok(), "supported cache version rejected");
+        }
+    }
+
+    mod path {
+        use super::super::*;
+
+        /// A file with a known extension is typed from its name alone, which is the cheap path.
+        #[test]
+        fn a_named_file_needs_no_read() -> Result<(), std::io::Error> {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("photo.png");
+            std::fs::write(&path, b"not really a png")?;
+            assert_eq!(resolve_path(&path), "image/png", "the name decides; content is not read");
+            Ok(())
+        }
+
+        /// A file with no extension is typed from its first bytes.
+        #[test]
+        fn an_unnamed_file_is_read() -> Result<(), std::io::Error> {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("no-extension-here");
+            std::fs::write(&path, b"just text\n")?;
+            assert_eq!(
+                resolve_path(&path),
+                "text/plain",
+                "text without a name match is still text"
+            );
+
+            // A name the database does know wins: `README` has its own type, and the specific
+            // answer is better than the generic one.
+            let readme = root.path().join("README");
+            std::fs::write(&readme, b"just text\n")?;
+            let mime = resolve_path(&readme);
+            assert_ne!(mime, "application/octet-stream", "a README is not a binary blob");
+            Ok(())
+        }
+
+        /// A missing file does not panic and does not claim to be text.
+        #[test]
+        fn a_missing_file_is_not_text() {
+            let path = std::path::Path::new("/nonexistent/hics-fm-nothing");
+            let mime = resolve_path(path);
+            assert!(!mime.is_empty(), "an answer is still produced");
+            assert_ne!(mime, "text/plain", "a file that cannot be read is not known to be text");
+        }
+    }
 }
 
 /// What the interface can tell about an object before any content is read.
@@ -1009,290 +1300,3 @@ pub fn text_or_binary(content: Option<&[u8]>) -> &'static str {
 
 /// How many bytes the magic rules may see (REQ-META-026).
 pub const SNIFF_LIMIT: usize = 8192;
-
-#[cfg(test)]
-mod resolve_tests {
-    use super::*;
-
-    #[test]
-    fn magic_searches_each_offset_and_requires_one_alternative_at_each_level() {
-        let mut bytes = vec![0u8; 256];
-        // Two root alternatives X or A with children Y or masked B.
-        for (start, fields) in [
-            (0, [0, 1, 1, 1, 200, 0, 0, 0]),
-            (32, [0, 100, 1, 1, 201, 0, 2, 64]),
-            (64, [0, 1, 1, 1, 202, 0, 0, 0]),
-            (96, [2, 1, 1, 1, 203, 204, 0, 0]),
-        ] {
-            for (i, n) in fields.into_iter().enumerate() {
-                let at = start + i * 4;
-                bytes[at..at + 4].copy_from_slice(&u32::to_be_bytes(n));
-            }
-        }
-        bytes[200..205].copy_from_slice(b"XAYB\xdf");
-        let mut cache = MimeCache { bytes };
-        for (content, expected) in
-            [(b"X..", true), (b".Ab", true), (b".Ac", false), (b"..b", false)]
-        {
-            assert_eq!(cache.matches_any(0, 2, content, 0, &mut 4096), Some(expected));
-        }
-        cache.bytes[60..64].copy_from_slice(&32u32.to_be_bytes());
-        assert_eq!(cache.matches_any(0, 2, b".Ab", 0, &mut 4096), None);
-        assert_eq!(cache.matches_any(0, 2, b"X..", 0, &mut 1), None);
-    }
-
-    #[test]
-    fn literal_names_override_suffixes_and_respect_case_flags() {
-        let mut bytes = vec![0; 128];
-        for (i, n) in
-            [(12, 32), (32, 2), (36, 72), (40, 96), (44, 0x132), (48, 80), (52, 96), (56, 50)]
-        {
-            bytes[i..i + 4].copy_from_slice(&u32::to_be_bytes(n));
-        }
-        bytes[72..77].copy_from_slice(b"BUILD");
-        bytes[80..89].copy_from_slice(b"build.txt");
-        bytes[96..102].copy_from_slice(b"x/test");
-        let db = MimeCache { bytes };
-        assert_eq!(db.lookup("BUILD").as_deref(), Some("x/test"));
-        assert_eq!(db.lookup("Build"), None);
-        assert_eq!(db.lookup("Build.txt").as_deref(), Some("x/test"));
-        if let Some(real) = cache() {
-            assert_eq!(real.lookup("meson_options.txt").as_deref(), Some("text/x-meson"));
-        }
-    }
-
-    fn cache() -> Option<MimeCache> {
-        match MimeCache::load() {
-            Ok(cache) => Some(cache),
-            Err(error) => {
-                hics_fm_core::test_support::skipped(
-                    "mime cache",
-                    &format!("no usable mime.cache ({error:?})"),
-                );
-                None
-            },
-        }
-    }
-
-    #[test]
-    fn ambiguous_suffixes_use_matching_magic_without_replacing_unique_names() {
-        let Some(db) = cache() else { return };
-        for (name, data, expected) in [
-            ("card.ui", "<interface>", "application/x-gtk-builder"),
-            ("track.smi", "<SAMI>", "application/x-sami"),
-            ("captions.sub", "[INFORMATION]", "text/x-subviewer"),
-            ("model.3ds", "MM", "image/x-3ds"),
-            ("graph.dot", "digraph G {}", "text/vnd.graphviz"),
-            ("script.m", "% MATLAB", "text/x-matlab"),
-            ("test.vb", "Imports System", "text/x-vb"),
-            ("unit.service", "# app\n[Unit]\n", "text/x-systemd-unit"),
-            ("disk.vhd", "conectix", "application/x-vhd-disk"),
-            ("board.dts", "/dts-v1/;", "text/x-devicetree-source"),
-            ("board.gbr", "G04 test", "application/vnd.gerber"),
-            ("music.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:1", "application/vnd.apple.mpegurl"),
-            ("key.pub", "ssh-rsa fixture", "text/x-ssh-public-key"),
-            ("mesh.obj", "mtllib mesh.mtl", "model/obj"),
-            ("vpn.pcf", "[main]\nAuthType=1", "application/x-cisco-vpn-settings"),
-        ] {
-            assert_eq!(
-                resolve(Some(&db), ObjectKind::File, name, Some(data.as_bytes())),
-                expected,
-                "wrong type for {name}"
-            );
-        }
-        assert_eq!(db.by_suffix("Sample.C").as_deref(), Some("text/x-c++src"));
-        assert_eq!(db.by_suffix("Sample.c").as_deref(), Some("text/x-csrc"));
-        assert_eq!(db.by_suffix("Sample.PnG").as_deref(), Some("image/png"));
-        assert_eq!(
-            resolve(Some(&db), ObjectKind::File, "other.pub", Some(b"%PDF-1.6")),
-            db.lookup("other.pub").unwrap_or_default(),
-            "unrelated content must not resolve a tie"
-        );
-        assert_eq!(
-            resolve(Some(&db), ObjectKind::File, "other.png", Some(b"ssh-rsa fixture")),
-            "image/png"
-        );
-    }
-
-    #[test]
-    // Steps 0 and 1 take precedence over content.
-    fn directories_and_symlinks_never_look_at_content() {
-        for kind in [ObjectKind::Directory, ObjectKind::Symlink, ObjectKind::Special] {
-            let mime = resolve(None, kind, "anything.png", Some(b"\x89PNG\r\n\x1a\n"));
-            assert!(mime.starts_with("inode/"), "{kind:?} gave {mime}");
-        }
-        assert_eq!(resolve(None, ObjectKind::Directory, "x", None), "inode/directory");
-        assert_eq!(resolve(None, ObjectKind::Symlink, "x", None), "inode/symlink");
-    }
-
-    /// Step 3: a file without a usable extension is identified by its content. These bytes
-    /// are written here rather than taken from a fixture, so the test does not depend on a
-    /// file in the repository going stale.
-    #[test]
-    fn content_identifies_a_file_with_no_extension() {
-        let Some(cache) = cache() else { return };
-        // A PNG signature followed by enough bytes for the magic rules to see.
-        let mut png = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-        png.extend_from_slice(&[0u8; 32]);
-        let mime = resolve(Some(&cache), ObjectKind::File, "unnamed", Some(&png));
-        assert_eq!(mime, "image/png", "a PNG without a name must still be recognised");
-
-        // A gzip header.
-        let mut gz = vec![0x1f, 0x8b, 0x08, 0x00];
-        gz.extend_from_slice(&[0u8; 32]);
-        let mime = resolve(Some(&cache), ObjectKind::File, "blob", Some(&gz));
-        assert!(mime.contains("gzip") || mime.contains("zip"), "gzip header gave {mime}");
-    }
-
-    /// Step 6: text without a name is text; binary without a name is the anonymous type.
-    #[test]
-    fn the_text_heuristic_distinguishes_text_from_bytes() {
-        assert_eq!(text_or_binary(Some(b"hello world\n")), "text/plain");
-        assert_eq!(text_or_binary(Some("привет".as_bytes())), "text/plain");
-        // Control characters mark binary, high-bit UTF-8 does not.
-        assert_eq!(text_or_binary(Some(b"a\x00b")), "application/octet-stream");
-        assert_eq!(text_or_binary(Some(b"a\x01b")), "application/octet-stream");
-        // A NUL is binary even when it is valid UTF-8, which it is.
-        assert_eq!(text_or_binary(Some(&[0xff, 0xfe])), "application/octet-stream");
-        // Nothing read at all.
-        assert_eq!(text_or_binary(None), "application/octet-stream");
-        assert_eq!(text_or_binary(Some(&[])), "application/x-zerosize");
-    }
-
-    /// A corrupted count must not turn a parent lookup into a multi-billion-iteration loop.
-    #[test]
-    fn corrupted_parent_counts_are_bounded_by_the_cache_size() -> Result<(), CacheError> {
-        let mut bytes = vec![0u8; 40];
-        bytes[0..2].copy_from_slice(&1u16.to_be_bytes());
-        bytes[8..12].copy_from_slice(&32u32.to_be_bytes());
-        bytes[32..36].copy_from_slice(&u32::MAX.to_be_bytes());
-        let cache = MimeCache::parse(bytes)?;
-        let started = std::time::Instant::now();
-        assert!(cache.parents("text/plain").is_empty(), "damaged cache invented parents");
-        assert!(
-            !cache.is_subclass("application/x-child", "application/x-parent"),
-            "damaged cache invented a subclass relation"
-        );
-        assert!(
-            started.elapsed() < std::time::Duration::from_millis(250),
-            "damaged parent table took {:?} for a 40-byte cache",
-            started.elapsed()
-        );
-        Ok(())
-    }
-
-    /// A real shared-mime-info cache must expose the parent edges used by icon fallback.
-    #[test]
-    fn real_cache_exposes_a_parent_chain() {
-        let Some(cache) = cache() else { return };
-        let parents = cache.parents("text/x-c++hdr");
-        assert!(
-            parents.iter().any(|parent| parent == "text/x-chdr"),
-            "real cache lacks text/x-c++hdr -> text/x-chdr: {parents:?}"
-        );
-    }
-
-    /// Step 2 beats step 3 when the content says nothing.
-    #[test]
-    fn the_name_wins_when_there_is_no_content() {
-        let Some(cache) = cache() else { return };
-        assert_eq!(resolve(Some(&cache), ObjectKind::File, "photo.png", None), "image/png");
-        assert_eq!(resolve(Some(&cache), ObjectKind::File, "notes.txt", None), "text/plain");
-    }
-
-    /// Step 4: the narrower type wins. `text/plain` is a subclass of nothing here, but every
-    /// `text/*` is a subclass of `text/plain`, so a name saying `text/x-python` is more
-    /// specific than content saying `text/plain` and must win.
-    #[test]
-    fn the_narrower_type_wins_when_both_have_an_opinion() {
-        let Some(cache) = cache() else { return };
-        let source = b"print('hi')\n";
-        assert_eq!(
-            resolve(Some(&cache), ObjectKind::File, "tool.py", Some(source)),
-            "text/x-python",
-            "the name is narrower than plain text"
-        );
-        let script = b"#!/usr/bin/env python3\nprint('hi')\n";
-        assert_eq!(
-            resolve(Some(&cache), ObjectKind::File, "tool.py", Some(script)),
-            "text/x-python3",
-            "the Python 3 signature refines the generic Python suffix"
-        );
-    }
-
-    /// The subclass rules from the freedesktop specification itself.
-    #[test]
-    fn the_implicit_subclass_rules_hold() {
-        let Some(cache) = cache() else { return };
-        assert!(
-            cache.is_subclass("text/x-python", "text/plain"),
-            "Python source lost text/plain parent"
-        );
-        assert!(
-            cache.is_subclass("image/png", "application/octet-stream"),
-            "PNG lost octet-stream parent"
-        );
-        assert!(
-            !cache.is_subclass("inode/directory", "application/octet-stream"),
-            "directory became octet-stream"
-        );
-        assert!(cache.is_subclass("image/png", "image/png"), "PNG subclass relation not reflexive");
-        assert!(!cache.is_subclass("text/plain", "image/png"), "plain text classified as PNG");
-    }
-
-    /// A cache whose major version this build does not know is refused rather than parsed
-    /// at the wrong offsets (§12.3).
-    #[test]
-    fn an_unknown_major_version_is_refused() {
-        let mut bytes = vec![0u8, 9, 0, 2];
-        bytes.extend_from_slice(&[0u8; 64]);
-        assert!(
-            matches!(MimeCache::parse(bytes), Err(CacheError::Format(_))),
-            "unknown cache major did not return Format"
-        );
-        let mut good = vec![0u8, 1, 0, 2];
-        good.extend_from_slice(&[0u8; 64]);
-        assert!(MimeCache::parse(good).is_ok(), "supported cache version rejected");
-    }
-}
-
-#[cfg(test)]
-mod path_tests {
-    use super::*;
-
-    /// A file with a known extension is typed from its name alone, which is the cheap path.
-    #[test]
-    fn a_named_file_needs_no_read() -> Result<(), std::io::Error> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("photo.png");
-        std::fs::write(&path, b"not really a png")?;
-        assert_eq!(resolve_path(&path), "image/png", "the name decides; content is not read");
-        Ok(())
-    }
-
-    /// A file with no extension is typed from its first bytes.
-    #[test]
-    fn an_unnamed_file_is_read() -> Result<(), std::io::Error> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("no-extension-here");
-        std::fs::write(&path, b"just text\n")?;
-        assert_eq!(resolve_path(&path), "text/plain", "text without a name match is still text");
-
-        // A name the database does know wins: `README` has its own type, and the specific
-        // answer is better than the generic one.
-        let readme = root.path().join("README");
-        std::fs::write(&readme, b"just text\n")?;
-        let mime = resolve_path(&readme);
-        assert_ne!(mime, "application/octet-stream", "a README is not a binary blob");
-        Ok(())
-    }
-
-    /// A missing file does not panic and does not claim to be text.
-    #[test]
-    fn a_missing_file_is_not_text() {
-        let path = std::path::Path::new("/nonexistent/hics-fm-nothing");
-        let mime = resolve_path(path);
-        assert!(!mime.is_empty(), "an answer is still produced");
-        assert_ne!(mime, "text/plain", "a file that cannot be read is not known to be text");
-    }
-}

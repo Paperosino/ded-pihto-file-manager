@@ -365,39 +365,6 @@ fn required_units(
 }
 
 #[cfg(test)]
-mod space_tests {
-    use super::*;
-
-    #[test]
-    fn the_estimate_rounds_each_file_up_to_a_whole_allocation_unit() {
-        use hics_fm_vfs::EntryKind::{Directory, File, Symlink};
-        // 4096-byte units: 1 byte -> one unit, 4097 bytes -> two units, and a directory
-        // and a symlink take one unit each for their own entry: 1+2+1+1 = 5 units.
-        let entries = [(File, Some(1)), (File, Some(4097)), (Directory, None), (Symlink, None)];
-        assert_eq!(required_units(&entries, 4096), Some(5 * 4096));
-    }
-
-    #[test]
-    fn an_unknown_file_size_refuses_to_guess() {
-        use hics_fm_vfs::EntryKind::File;
-        // A file whose size could not be read must not be counted as zero: the caller
-        // refuses the move instead of starting one that may not fit (REQ-OPS-027).
-        assert_eq!(required_units(&[(File, None)], 4096), None);
-    }
-
-    #[test]
-    fn a_zero_allocation_unit_makes_the_estimate_unknown() {
-        use hics_fm_vfs::EntryKind::Directory;
-        assert_eq!(required_units(&[(Directory, None)], 0), None);
-    }
-
-    #[test]
-    fn an_empty_plan_needs_nothing() {
-        assert_eq!(required_units(&[], 4096), Some(0));
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -451,5 +418,36 @@ mod tests {
             assert_eq!(unknown.intended_payload, known.intended_payload);
         }
         Ok(())
+    }
+    mod space {
+        use super::super::*;
+
+        #[test]
+        fn the_estimate_rounds_each_file_up_to_a_whole_allocation_unit() {
+            use hics_fm_vfs::EntryKind::{Directory, File, Symlink};
+            // 4096-byte units: 1 byte -> one unit, 4097 bytes -> two units, and a directory
+            // and a symlink take one unit each for their own entry: 1+2+1+1 = 5 units.
+            let entries = [(File, Some(1)), (File, Some(4097)), (Directory, None), (Symlink, None)];
+            assert_eq!(required_units(&entries, 4096), Some(5 * 4096));
+        }
+
+        #[test]
+        fn an_unknown_file_size_refuses_to_guess() {
+            use hics_fm_vfs::EntryKind::File;
+            // A file whose size could not be read must not be counted as zero: the caller
+            // refuses the move instead of starting one that may not fit (REQ-OPS-027).
+            assert_eq!(required_units(&[(File, None)], 4096), None);
+        }
+
+        #[test]
+        fn a_zero_allocation_unit_makes_the_estimate_unknown() {
+            use hics_fm_vfs::EntryKind::Directory;
+            assert_eq!(required_units(&[(Directory, None)], 0), None);
+        }
+
+        #[test]
+        fn an_empty_plan_needs_nothing() {
+            assert_eq!(required_units(&[], 4096), Some(0));
+        }
     }
 }

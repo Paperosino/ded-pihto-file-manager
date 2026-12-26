@@ -161,64 +161,6 @@ fn delivery(result: Result<(), cxx_qt::ThreadingQueueError>) {
 }
 
 #[cfg(test)]
-mod delivery_tests {
-    use cxx_qt::ThreadingQueueError::{InvokeMethodFailed, ObjectDestroyed, Unknown};
-    use std::{
-        io::Write,
-        sync::{Arc, Mutex},
-    };
-
-    #[derive(Clone, Default)]
-    struct Capture(Arc<Mutex<Vec<u8>>>);
-
-    impl Write for Capture {
-        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-            self.0
-                .lock()
-                .map_err(|_| std::io::Error::other("capture poisoned"))?
-                .extend_from_slice(data);
-            Ok(data.len())
-        }
-
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn only_delivery_failures_warn_once() -> Result<(), Box<dyn std::error::Error>> {
-        let capture = Capture::default();
-        let writer = capture.clone();
-        let subscriber =
-            tracing_subscriber::fmt().without_time().with_writer(move || writer.clone()).finish();
-        tracing::subscriber::with_default(subscriber, || {
-            super::delivery(Ok(()));
-            super::delivery(Err(ObjectDestroyed));
-            super::delivery(Err(InvokeMethodFailed));
-            super::delivery(Err(Unknown));
-        });
-        let bytes = capture.0.lock().map_err(|_| "capture poisoned")?;
-        let text = std::str::from_utf8(&bytes)?;
-        let mut lines = text.lines();
-        for reason in ["InvokeMethodFailed", "Unknown"] {
-            let line = lines.next().ok_or("missing warning")?;
-            for field in [
-                "WARN",
-                "hics_files",
-                "qt_dispatch",
-                "line=",
-                reason,
-                "Qt callback delivery failed",
-            ] {
-                assert!(line.contains(field), "missing {field} in {line}");
-            }
-        }
-        assert_eq!(lines.next(), None);
-        Ok(())
-    }
-}
-
-#[cfg(test)]
 mod tests {
     //! The strings the accessibility tree publishes, checked against the catalogs that ship
     //! (docs/spec/21-accessibility-i18n.md REQ-A11Y-008/009/011/016, REQ-I18N-006).
@@ -599,5 +541,63 @@ mod tests {
             catalog["NewFolderEditor"][r"Byte name: \xHH & more"],
             r"Байтовое имя: \xHH & ещё"
         );
+    }
+    mod delivery {
+        use cxx_qt::ThreadingQueueError::{InvokeMethodFailed, ObjectDestroyed, Unknown};
+        use std::{
+            io::Write,
+            sync::{Arc, Mutex},
+        };
+
+        #[derive(Clone, Default)]
+        struct Capture(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for Capture {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.0
+                    .lock()
+                    .map_err(|_| std::io::Error::other("capture poisoned"))?
+                    .extend_from_slice(data);
+                Ok(data.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        #[test]
+        fn only_delivery_failures_warn_once() -> Result<(), Box<dyn std::error::Error>> {
+            let capture = Capture::default();
+            let writer = capture.clone();
+            let subscriber = tracing_subscriber::fmt()
+                .without_time()
+                .with_writer(move || writer.clone())
+                .finish();
+            tracing::subscriber::with_default(subscriber, || {
+                super::super::delivery(Ok(()));
+                super::super::delivery(Err(ObjectDestroyed));
+                super::super::delivery(Err(InvokeMethodFailed));
+                super::super::delivery(Err(Unknown));
+            });
+            let bytes = capture.0.lock().map_err(|_| "capture poisoned")?;
+            let text = std::str::from_utf8(&bytes)?;
+            let mut lines = text.lines();
+            for reason in ["InvokeMethodFailed", "Unknown"] {
+                let line = lines.next().ok_or("missing warning")?;
+                for field in [
+                    "WARN",
+                    "hics_files",
+                    "qt_dispatch",
+                    "line=",
+                    reason,
+                    "Qt callback delivery failed",
+                ] {
+                    assert!(line.contains(field), "missing {field} in {line}");
+                }
+            }
+            assert_eq!(lines.next(), None);
+            Ok(())
+        }
     }
 }

@@ -192,56 +192,62 @@ impl crate::LocalBackend {
         Ok((caps, key.mount, false))
     }
 }
-#[test]
-fn remount_and_expiry_prevent_stale_probe_hits() {
-    let mut cache = Cache::default();
-    let key = Key {
-        dev: 1,
-        mount: 2,
-        magic: 3,
-        namespace: hics_fm_vfs::mounts::VolumeKey {
-            mount: 12,
-            unique: None,
-            device: (1, 0),
-            filesystem: b"btrfs".to_vec(),
-            root: b"/".to_vec(),
-        },
-    };
-    let start = Instant::now();
-    cache.store(
-        key.clone(),
-        start,
-        VolumeCapabilities { reflink: true, sparse: true, xattr: true, acl: true, btime: true },
-    );
-    assert!(
-        cache.lookup(Key { mount: 4, ..key.clone() }, start).is_none(),
-        "remount must invalidate same-device observation"
-    );
-    assert!(
-        cache.lookup(key.clone(), start + Duration::from_secs(299)).is_some(),
-        "original mount must hit before expiry"
-    );
-    assert!(
-        cache.lookup(key.clone(), start + Duration::from_secs(300)).is_none(),
-        "300-second TTL must expire inclusively"
-    );
-}
 
-#[test]
-fn scratch_stays_in_pinned_directory() -> io::Result<()> {
-    let root = tempfile::tempdir()?;
-    let path = root.path().join("probe");
-    std::fs::create_dir(&path)?;
-    let dir = File::open(&path)?;
-    let moved = root.path().join("moved");
-    std::fs::rename(&path, &moved)?;
-    std::fs::create_dir(&path)?;
-    std::fs::write(path.join("candidate"), b"keep")?;
-    let mut file = scratch(&dir, "candidate")?;
-    file.write_all(b"probe")?;
-    assert_eq!(file.metadata()?.nlink(), 0);
-    assert_eq!(file.metadata()?.dev(), dir.metadata()?.dev());
-    assert_eq!(std::fs::read(path.join("candidate"))?, b"keep");
-    assert_eq!(std::fs::read_dir(moved)?.count(), 0);
-    Ok(())
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remount_and_expiry_prevent_stale_probe_hits() {
+        let mut cache = Cache::default();
+        let key = Key {
+            dev: 1,
+            mount: 2,
+            magic: 3,
+            namespace: hics_fm_vfs::mounts::VolumeKey {
+                mount: 12,
+                unique: None,
+                device: (1, 0),
+                filesystem: b"btrfs".to_vec(),
+                root: b"/".to_vec(),
+            },
+        };
+        let start = Instant::now();
+        cache.store(
+            key.clone(),
+            start,
+            VolumeCapabilities { reflink: true, sparse: true, xattr: true, acl: true, btime: true },
+        );
+        assert!(
+            cache.lookup(Key { mount: 4, ..key.clone() }, start).is_none(),
+            "remount must invalidate same-device observation"
+        );
+        assert!(
+            cache.lookup(key.clone(), start + Duration::from_secs(299)).is_some(),
+            "original mount must hit before expiry"
+        );
+        assert!(
+            cache.lookup(key.clone(), start + Duration::from_secs(300)).is_none(),
+            "300-second TTL must expire inclusively"
+        );
+    }
+
+    #[test]
+    fn scratch_stays_in_pinned_directory() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("probe");
+        std::fs::create_dir(&path)?;
+        let dir = File::open(&path)?;
+        let moved = root.path().join("moved");
+        std::fs::rename(&path, &moved)?;
+        std::fs::create_dir(&path)?;
+        std::fs::write(path.join("candidate"), b"keep")?;
+        let mut file = scratch(&dir, "candidate")?;
+        file.write_all(b"probe")?;
+        assert_eq!(file.metadata()?.nlink(), 0);
+        assert_eq!(file.metadata()?.dev(), dir.metadata()?.dev());
+        assert_eq!(std::fs::read(path.join("candidate"))?, b"keep");
+        assert_eq!(std::fs::read_dir(moved)?.count(), 0);
+        Ok(())
+    }
 }

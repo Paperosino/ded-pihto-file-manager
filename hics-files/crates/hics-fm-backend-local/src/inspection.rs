@@ -90,41 +90,6 @@ fn names(file: &File) -> io::Result<Vec<Vec<u8>>> {
         std::sync::LazyLock::new(UnsupportedNames::default);
     UNSUPPORTED.probe(unique_mount(file), || read_names(file))
 }
-#[test]
-fn unsupported_attribute_listing_is_scoped_to_one_mount() -> io::Result<()> {
-    let file = tempfile::tempfile()?;
-    let mount =
-        unique_mount(&file).ok_or_else(|| io::Error::other("expected unique disk mount ID"))?;
-    let cache = UnsupportedNames::default();
-    let mut calls = 0;
-    for _ in 0..1000 {
-        let result = cache.probe(Some(mount), || {
-            calls += 1;
-            Err::<(), _>(io::Error::from_raw_os_error(libc::EOPNOTSUPP))
-        });
-        assert_eq!(
-            result.err().and_then(|e| e.raw_os_error()),
-            Some(libc::EOPNOTSUPP),
-            "unsupported mount {mount} must retain diagnosis"
-        );
-    }
-    assert_eq!(calls, 1, "1000 sequential attribute lookups on unsupported mount {mount}");
-    for other in [Some(mount.wrapping_add(1)), None] {
-        let denied =
-            cache.probe(other, || Err::<(), _>(io::Error::from_raw_os_error(libc::EACCES)));
-        assert_eq!(
-            denied.err().and_then(|e| e.raw_os_error()),
-            Some(libc::EACCES),
-            "independent mount {other:?}"
-        );
-        assert_eq!(
-            cache.probe(other, || Ok(42))?,
-            42,
-            "access denial is not a permanent mount property"
-        );
-    }
-    Ok(())
-}
 fn read_names(file: &File) -> io::Result<Vec<Vec<u8>>> {
     let mut buffer = vec![0; 4096];
     loop {
@@ -419,6 +384,42 @@ mod tests {
             if map.len() > 1 {
                 assert!(map[map.len() - 1].hole, "sparse tail not reported as hole");
             }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unsupported_attribute_listing_is_scoped_to_one_mount() -> io::Result<()> {
+        let file = tempfile::tempfile()?;
+        let mount =
+            unique_mount(&file).ok_or_else(|| io::Error::other("expected unique disk mount ID"))?;
+        let cache = UnsupportedNames::default();
+        let mut calls = 0;
+        for _ in 0..1000 {
+            let result = cache.probe(Some(mount), || {
+                calls += 1;
+                Err::<(), _>(io::Error::from_raw_os_error(libc::EOPNOTSUPP))
+            });
+            assert_eq!(
+                result.err().and_then(|e| e.raw_os_error()),
+                Some(libc::EOPNOTSUPP),
+                "unsupported mount {mount} must retain diagnosis"
+            );
+        }
+        assert_eq!(calls, 1, "1000 sequential attribute lookups on unsupported mount {mount}");
+        for other in [Some(mount.wrapping_add(1)), None] {
+            let denied =
+                cache.probe(other, || Err::<(), _>(io::Error::from_raw_os_error(libc::EACCES)));
+            assert_eq!(
+                denied.err().and_then(|e| e.raw_os_error()),
+                Some(libc::EACCES),
+                "independent mount {other:?}"
+            );
+            assert_eq!(
+                cache.probe(other, || Ok(42))?,
+                42,
+                "access denial is not a permanent mount property"
+            );
         }
         Ok(())
     }

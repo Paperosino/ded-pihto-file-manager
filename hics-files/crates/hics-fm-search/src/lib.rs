@@ -1173,35 +1173,35 @@ mod tests {
         );
         Ok(())
     }
-}
 
-#[test]
-fn documents_first_and_every_cursor_preserves_the_remaining_prefix() -> Result<()> {
-    let dir = tempfile::tempdir()?;
-    let root = dir.path();
-    fs::create_dir(root.join("Documents"))?;
-    for name in ["A", "Z", "Documents/B", "Documents/A"] {
-        fs::write(root.join(name), b"x")?;
+    #[test]
+    fn documents_first_and_every_cursor_preserves_the_remaining_prefix() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::create_dir(root.join("Documents"))?;
+        for name in ["A", "Z", "Documents/B", "Documents/A"] {
+            fs::write(root.join(name), b"x")?;
+        }
+        let expected =
+            ["", "Documents", "Documents/A", "Documents/B", "A", "Z"].map(|name| root.join(name));
+        for start in 0..=expected.len() {
+            let mut actual = vec![];
+            walk(
+                None,
+                root,
+                false,
+                &|| false,
+                expected[..start].last().map(PathBuf::as_path),
+                32,
+                |p, _, _| {
+                    actual.push(p.to_owned());
+                    Ok(true)
+                },
+            )?;
+            assert_eq!(actual, expected[start..], "cursor before index {start}");
+        }
+        Ok(())
     }
-    let expected =
-        ["", "Documents", "Documents/A", "Documents/B", "A", "Z"].map(|name| root.join(name));
-    for start in 0..=expected.len() {
-        let mut actual = vec![];
-        walk(
-            None,
-            root,
-            false,
-            &|| false,
-            expected[..start].last().map(PathBuf::as_path),
-            32,
-            |p, _, _| {
-                actual.push(p.to_owned());
-                Ok(true)
-            },
-        )?;
-        assert_eq!(actual, expected[start..], "cursor before index {start}");
-    }
-    Ok(())
 }
 
 /// # Errors: returns an error when the operation fails.

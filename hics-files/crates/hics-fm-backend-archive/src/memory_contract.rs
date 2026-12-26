@@ -124,100 +124,105 @@ pub fn fuzz_extract(data: &[u8], format: ArchiveFormat) {
 #[cfg(test)]
 type Test = std::result::Result<(), Box<dyn std::error::Error>>;
 
-#[test]
-fn zip_conflict_never_publishes_earlier_members() -> Test {
-    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for path in ["one", "two"] {
-        writer.start_file(path, zip::write::SimpleFileOptions::default())?;
-        writer.write_all(path.as_bytes())?;
-    }
-    let bytes = writer.finish()?.into_inner();
-    let mut fs = FakeVfs::default();
-    fs.0.insert(b"two".to_vec(), b"old".to_vec());
-    let original = fs.0.clone();
-    assert!(fs.unpack(&bytes, ArchiveFormat::Zip).is_err(), "occupied member accepted");
-    assert_eq!(fs.0, original);
-    let mut empty = FakeVfs::default();
-    empty.unpack(&bytes, ArchiveFormat::Zip)?;
-    assert_eq!(empty.0.len(), 2);
-    assert_eq!(empty.0[b"one".as_slice()], b"one");
-    assert_eq!(empty.0[b"two".as_slice()], b"two");
-    Ok(())
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[test]
-fn tar_link_refusal_preserves_entire_namespace() -> Test {
-    for link in [false, true] {
-        let mut builder = tar::Builder::new(Vec::new());
-        let mut header = tar::Header::new_gnu();
-        header.set_size(4);
-        header.set_mode(0o600);
-        header.set_cksum();
-        builder.append_data(&mut header, "folder/file", b"data".as_slice())?;
-        if link {
-            let mut symlink = tar::Header::new_gnu();
-            symlink.set_entry_type(tar::EntryType::Symlink);
-            symlink.set_size(0);
-            builder.append_link(&mut symlink, "link", "/etc/passwd")?;
+    #[test]
+    fn zip_conflict_never_publishes_earlier_members() -> Test {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for path in ["one", "two"] {
+            writer.start_file(path, zip::write::SimpleFileOptions::default())?;
+            writer.write_all(path.as_bytes())?;
         }
+        let bytes = writer.finish()?.into_inner();
         let mut fs = FakeVfs::default();
-        fs.0.insert(b"previous".to_vec(), b"kept".to_vec());
-        let mut expected = fs.0.clone();
-        let result = fs.unpack(&builder.into_inner()?, ArchiveFormat::Tar);
-        if link {
-            assert!(result.is_err(), "link accepted");
-        } else {
-            result?;
-            expected.insert(b"folder/file".to_vec(), b"data".to_vec());
-        }
-        assert_eq!(fs.0, expected);
+        fs.0.insert(b"two".to_vec(), b"old".to_vec());
+        let original = fs.0.clone();
+        assert!(fs.unpack(&bytes, ArchiveFormat::Zip).is_err(), "occupied member accepted");
+        assert_eq!(fs.0, original);
+        let mut empty = FakeVfs::default();
+        empty.unpack(&bytes, ArchiveFormat::Zip)?;
+        assert_eq!(empty.0.len(), 2);
+        assert_eq!(empty.0[b"one".as_slice()], b"one");
+        assert_eq!(empty.0[b"two".as_slice()], b"two");
+        Ok(())
     }
-    Ok(())
-}
 
-#[test]
-fn seven_zip_refusal_preserves_entire_namespace() -> Test {
-    // Synthetic entries; the fixture writer is independent of the worker's TAR adapter.
-    let fixture = |name: &str| -> TestBytes {
-        let mut writer = sevenz_rust::SevenZWriter::new(Cursor::new(Vec::new()))?;
-        writer.set_encrypt_header(false);
-        for (path, data) in [("one", b"first".as_slice()), (name, b"second".as_slice())] {
-            let mut entry = sevenz_rust::SevenZArchiveEntry::new();
-            entry.name = path.to_owned();
-            writer.push_archive_entry(entry, Some(Cursor::new(data)))?;
+    #[test]
+    fn tar_link_refusal_preserves_entire_namespace() -> Test {
+        for link in [false, true] {
+            let mut builder = tar::Builder::new(Vec::new());
+            let mut header = tar::Header::new_gnu();
+            header.set_size(4);
+            header.set_mode(0o600);
+            header.set_cksum();
+            builder.append_data(&mut header, "folder/file", b"data".as_slice())?;
+            if link {
+                let mut symlink = tar::Header::new_gnu();
+                symlink.set_entry_type(tar::EntryType::Symlink);
+                symlink.set_size(0);
+                builder.append_link(&mut symlink, "link", "/etc/passwd")?;
+            }
+            let mut fs = FakeVfs::default();
+            fs.0.insert(b"previous".to_vec(), b"kept".to_vec());
+            let mut expected = fs.0.clone();
+            let result = fs.unpack(&builder.into_inner()?, ArchiveFormat::Tar);
+            if link {
+                assert!(result.is_err(), "link accepted");
+            } else {
+                result?;
+                expected.insert(b"folder/file".to_vec(), b"data".to_vec());
+            }
+            assert_eq!(fs.0, expected);
         }
-        Ok(writer.finish()?.into_inner())
-    };
-    type TestBytes = std::result::Result<Vec<u8>, Box<dyn std::error::Error>>;
-    let valid = fixture("two")?;
-    let mut fs = FakeVfs::default();
-    fs.0.insert(b"two".to_vec(), b"old".to_vec());
-    let original = fs.0.clone();
-    assert!(fs.unpack(&valid, ArchiveFormat::SevenZip).is_err(), "occupied 7z member accepted");
-    assert_eq!(fs.0, original, "7z conflict changed destination");
-    let unsafe_name = fixture("../outside")?;
-    assert!(
-        fs.unpack(&unsafe_name, ArchiveFormat::SevenZip).is_err(),
-        "escaping 7z member accepted"
-    );
-    assert_eq!(fs.0, original, "unsafe 7z member changed destination");
-    let truncated = valid.get(..valid.len() / 2).ok_or("fixture length")?;
-    assert!(fs.unpack(truncated, ArchiveFormat::SevenZip).is_err(), "truncated 7z accepted");
-    assert_eq!(fs.0, original, "truncated 7z changed destination");
-    let mut empty = FakeVfs::default();
-    empty.unpack(&valid, ArchiveFormat::SevenZip)?;
-    assert_eq!(empty.0.len(), 2, "7z member count");
-    assert_eq!(empty.0.get(b"one".as_slice()).map(Vec::as_slice), Some(b"first".as_slice()));
-    assert_eq!(empty.0.get(b"two".as_slice()).map(Vec::as_slice), Some(b"second".as_slice()));
-    Ok(())
-}
+        Ok(())
+    }
 
-#[test]
-fn bounded_sink_refuses_overflow_without_partial_append() -> Test {
-    let mut sink = BoundedBytes::default();
-    sink.write_all(&vec![1; MAX_BYTES])?;
-    assert_eq!(sink.write(&[2]).map_err(|error| error.kind()), Err(io::ErrorKind::StorageFull));
-    assert_eq!(sink.0.len(), MAX_BYTES);
-    assert!(sink.0.iter().all(|byte| *byte == 1), "refused write altered prior bytes");
-    Ok(())
+    #[test]
+    fn seven_zip_refusal_preserves_entire_namespace() -> Test {
+        // Synthetic entries; the fixture writer is independent of the worker's TAR adapter.
+        let fixture = |name: &str| -> TestBytes {
+            let mut writer = sevenz_rust::SevenZWriter::new(Cursor::new(Vec::new()))?;
+            writer.set_encrypt_header(false);
+            for (path, data) in [("one", b"first".as_slice()), (name, b"second".as_slice())] {
+                let mut entry = sevenz_rust::SevenZArchiveEntry::new();
+                entry.name = path.to_owned();
+                writer.push_archive_entry(entry, Some(Cursor::new(data)))?;
+            }
+            Ok(writer.finish()?.into_inner())
+        };
+        type TestBytes = std::result::Result<Vec<u8>, Box<dyn std::error::Error>>;
+        let valid = fixture("two")?;
+        let mut fs = FakeVfs::default();
+        fs.0.insert(b"two".to_vec(), b"old".to_vec());
+        let original = fs.0.clone();
+        assert!(fs.unpack(&valid, ArchiveFormat::SevenZip).is_err(), "occupied 7z member accepted");
+        assert_eq!(fs.0, original, "7z conflict changed destination");
+        let unsafe_name = fixture("../outside")?;
+        assert!(
+            fs.unpack(&unsafe_name, ArchiveFormat::SevenZip).is_err(),
+            "escaping 7z member accepted"
+        );
+        assert_eq!(fs.0, original, "unsafe 7z member changed destination");
+        let truncated = valid.get(..valid.len() / 2).ok_or("fixture length")?;
+        assert!(fs.unpack(truncated, ArchiveFormat::SevenZip).is_err(), "truncated 7z accepted");
+        assert_eq!(fs.0, original, "truncated 7z changed destination");
+        let mut empty = FakeVfs::default();
+        empty.unpack(&valid, ArchiveFormat::SevenZip)?;
+        assert_eq!(empty.0.len(), 2, "7z member count");
+        assert_eq!(empty.0.get(b"one".as_slice()).map(Vec::as_slice), Some(b"first".as_slice()));
+        assert_eq!(empty.0.get(b"two".as_slice()).map(Vec::as_slice), Some(b"second".as_slice()));
+        Ok(())
+    }
+
+    #[test]
+    fn bounded_sink_refuses_overflow_without_partial_append() -> Test {
+        let mut sink = BoundedBytes::default();
+        sink.write_all(&vec![1; MAX_BYTES])?;
+        assert_eq!(sink.write(&[2]).map_err(|error| error.kind()), Err(io::ErrorKind::StorageFull));
+        assert_eq!(sink.0.len(), MAX_BYTES);
+        assert!(sink.0.iter().all(|byte| *byte == 1), "refused write altered prior bytes");
+        Ok(())
+    }
 }

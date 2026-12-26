@@ -1336,46 +1336,45 @@ mod tests {
         hics_fm_test_fs::assert_absent!(target, "a cancelled blocked copy must not publish");
         Ok(())
     }
-}
+    mod sync {
+        use super::super::*;
+        use std::os::unix::fs::MetadataExt;
 
-#[cfg(test)]
-mod sync_tests {
-    use super::*;
-    use std::os::unix::fs::MetadataExt;
+        /// REQ-META-042: the check before publishing sees an in-place edit.
+        ///
+        /// The file keeps its inode and its device; only its size and mtime move. An identity
+        /// comparison alone would pass and the copy would publish stale bytes, so this test
+        /// changes the content without replacing the file.
+        #[test]
+        fn an_in_place_edit_is_visible_to_the_forced_check()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("source");
+            std::fs::write(&path, vec![0x41u8; 64 * 1024])?;
+            let from = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+            let file = std::fs::File::open(&path)?;
+            let pinned = file.metadata()?;
 
-    /// REQ-META-042: the check before publishing sees an in-place edit.
-    ///
-    /// The file keeps its inode and its device; only its size and mtime move. An identity
-    /// comparison alone would pass and the copy would publish stale bytes, so this test
-    /// changes the content without replacing the file.
-    #[test]
-    fn an_in_place_edit_is_visible_to_the_forced_check() -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("source");
-        std::fs::write(&path, vec![0x41u8; 64 * 1024])?;
-        let from = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
-        let file = std::fs::File::open(&path)?;
-        let pinned = file.metadata()?;
+            // Unchanged: the check passes.
+            assert!(
+                unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
+                "an untouched file must pass"
+            );
 
-        // Unchanged: the check passes.
-        assert!(
-            unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
-            "an untouched file must pass"
-        );
-
-        // Edited in place: same inode, different bytes and size. The check compares size
-        // as well as mtime precisely so it does not depend on the clock advancing.
-        std::fs::write(&path, vec![0x42u8; 1024])?;
-        let after = std::fs::metadata(&path)?;
-        assert_eq!(
-            after.ino(),
-            pinned.ino(),
-            "the inode must not change for this test to mean anything"
-        );
-        assert!(
-            !unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
-            "an in-place edit must be detected through the pinned descriptor"
-        );
-        Ok(())
+            // Edited in place: same inode, different bytes and size. The check compares size
+            // as well as mtime precisely so it does not depend on the clock advancing.
+            std::fs::write(&path, vec![0x42u8; 1024])?;
+            let after = std::fs::metadata(&path)?;
+            assert_eq!(
+                after.ino(),
+                pinned.ino(),
+                "the inode must not change for this test to mean anything"
+            );
+            assert!(
+                !unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
+                "an in-place edit must be detected through the pinned descriptor"
+            );
+            Ok(())
+        }
     }
 }

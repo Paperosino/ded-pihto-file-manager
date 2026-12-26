@@ -97,30 +97,35 @@ pub async fn observe<T>(work: impl Future<Output = T>, mut update: impl FnMut(Sa
     }
 }
 
-#[test]
-fn eta_stall_retry_and_unknown_length() {
-    let start = Instant::now();
-    let at = |s| start + Duration::from_secs(s);
-    let mut meter = State::new(start);
-    meter.update(100, Some(501), at(2));
-    assert_eq!(meter.sample(at(2)), Sample { rate: 50, remaining: Some(9), slow: false });
-    assert!(
-        !meter.sample(at(11)).slow,
-        "progress at 11 seconds was marked slow only 9 seconds after the last update"
-    );
-    assert_eq!(meter.sample(at(12)), Sample { rate: 0, remaining: None, slow: true });
-    let mut slow_link = State::new(start);
-    slow_link.update(1, Some(4), at(12));
-    assert!(
-        !slow_link.sample(at(12)).slow,
-        "fresh 1-byte update at 12 seconds was incorrectly treated as a stalled transfer"
-    );
-    meter.update(0, None, at(13));
-    meter.update(72, None, at(15));
-    assert_eq!(meter.sample(at(15)), Sample { rate: 36, remaining: None, slow: false });
-    meter.update(u64::MAX, Some(u64::MAX), at(16));
-    assert!(
-        meter.sample(at(16)).remaining.is_none(),
-        "complete u64::MAX transfer at 16 seconds still has an ETA"
-    );
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn eta_stall_retry_and_unknown_length() {
+        let start = Instant::now();
+        let at = |s| start + Duration::from_secs(s);
+        let mut meter = State::new(start);
+        meter.update(100, Some(501), at(2));
+        assert_eq!(meter.sample(at(2)), Sample { rate: 50, remaining: Some(9), slow: false });
+        assert!(
+            !meter.sample(at(11)).slow,
+            "progress at 11 seconds was marked slow only 9 seconds after the last update"
+        );
+        assert_eq!(meter.sample(at(12)), Sample { rate: 0, remaining: None, slow: true });
+        let mut slow_link = State::new(start);
+        slow_link.update(1, Some(4), at(12));
+        assert!(
+            !slow_link.sample(at(12)).slow,
+            "fresh 1-byte update at 12 seconds was incorrectly treated as a stalled transfer"
+        );
+        meter.update(0, None, at(13));
+        meter.update(72, None, at(15));
+        assert_eq!(meter.sample(at(15)), Sample { rate: 36, remaining: None, slow: false });
+        meter.update(u64::MAX, Some(u64::MAX), at(16));
+        assert!(
+            meter.sample(at(16)).remaining.is_none(),
+            "complete u64::MAX transfer at 16 seconds still has an ETA"
+        );
+    }
 }

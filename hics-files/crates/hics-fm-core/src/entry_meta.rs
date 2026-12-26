@@ -371,153 +371,160 @@ impl EntryMeta {
 }
 
 #[cfg(test)]
-mod meta_tests {
-    use super::*;
+mod tests {
+    mod meta {
+        use super::super::*;
 
-    fn stamp(sec: i64) -> Timestamp {
-        Timestamp { sec, nsec: 0 }
-    }
-
-    /// REQ-META-032: "not fetched" and "the filesystem has none" are different states, and
-    /// the second must not be rendered as 1970.
-    #[test]
-    fn an_absent_birth_time_differs_from_an_unfetched_one() {
-        let unfetched = EntryMeta::empty().with_mtime(stamp(1));
-        assert!(!unfetched.fetched(MetaHave::BTIME), "nothing asked for it yet");
-        assert_eq!(unfetched.btime(), None);
-
-        let absent = unfetched.without_btime();
-        assert!(absent.fetched(MetaHave::BTIME), "it was asked for");
-        assert_eq!(absent.btime(), None, "and the filesystem has none");
-        // The distinction the interface acts on: an unfetched time hides nothing yet, an
-        // absent one means "this filesystem has no creation times", so the row is hidden
-        // rather than shown as the epoch.
-        assert!(!unfetched.fetched(MetaHave::BTIME), "unrequested birth time marked fetched");
-        assert!(absent.fetched(MetaHave::BTIME), "absent birth time marked unfetched");
-        assert_eq!(absent.btime(), None);
-        assert_ne!(absent.btime().map(|time| time.sec), Some(0), "not the epoch");
-    }
-
-    /// REQ-META-033: a second lookup keeps what the first already read.
-    #[test]
-    fn merging_does_not_reset_already_loaded_fields() {
-        let listing =
-            EntryMeta::empty().with_kind(EntryType::File).with_size(4096).with_mtime(stamp(100));
-        let mut dialog = listing;
-        // The properties panel fetches a T2 field.
-        dialog.merge(EntryMeta::empty().with_ctime(stamp(200)));
-        assert_eq!(dialog.size(), Some(4096), "the size from the listing survives");
-        assert_eq!(dialog.mtime(), Some(stamp(100)), "so does the modification time");
-        assert_eq!(dialog.ctime(), Some(stamp(200)), "and the new field is there");
-        // Merging the same value twice changes nothing.
-        let before = dialog;
-        dialog.merge(EntryMeta::empty().with_ctime(stamp(200)));
-        assert_eq!(dialog, before);
-    }
-
-    #[test]
-    fn every_partial_refresh_keeps_unobserved_fields_and_is_idempotent() {
-        let base = EntryMeta::empty()
-            .with_owner(11, 12)
-            .with_size(20)
-            .with_blocks(10)
-            .with_ctime(stamp(10))
-            .with_btime(stamp(1))
-            .with_identity((5, 6), 7);
-        for mask in 0..64 {
-            let mut incoming = EntryMeta::empty();
-            if mask & 1 != 0 {
-                incoming = incoming.with_owner(0, 0);
-            }
-            if mask & 2 != 0 {
-                incoming = incoming.with_size(0);
-            }
-            if mask & 4 != 0 {
-                incoming = incoming.with_blocks(0);
-            }
-            if mask & 8 != 0 {
-                incoming = incoming.with_ctime(stamp(11));
-            }
-            if mask & 16 != 0 {
-                incoming = incoming.with_btime(stamp(2));
-            }
-            if mask & 32 != 0 {
-                incoming = incoming.with_mtime(stamp(12));
-            }
-            let mut current = base;
-            current.merge(incoming);
-            assert_eq!(current.owner(), incoming.owner().or(base.owner()));
-            assert_eq!(current.size(), incoming.size().or(base.size()));
-            assert_eq!(current.blocks(), incoming.blocks().or(base.blocks()));
-            assert_eq!(current.ctime(), incoming.ctime().or(base.ctime()));
-            assert_eq!(current.btime(), incoming.btime().or(base.btime()));
-            assert_eq!(current.mtime(), incoming.mtime());
-            assert_eq!(current.identity(), base.identity());
-            let first = current;
-            current.merge(incoming);
-            assert_eq!(current, first);
-            assert!(current.consistent(), "current metadata inconsistent: {current:?}");
+        fn stamp(sec: i64) -> Timestamp {
+            Timestamp { sec, nsec: 0 }
         }
-    }
 
-    /// A merge never clears a known value, even when the later pass has nothing.
-    #[test]
-    fn an_empty_merge_changes_nothing() {
-        let filled = EntryMeta::empty().with_size(10).with_nlink(2);
-        let mut merged = filled;
-        merged.merge(EntryMeta::empty());
-        assert_eq!(merged, filled);
-    }
+        /// REQ-META-032: "not fetched" and "the filesystem has none" are different states, and
+        /// the second must not be rendered as 1970.
+        #[test]
+        fn an_absent_birth_time_differs_from_an_unfetched_one() {
+            let unfetched = EntryMeta::empty().with_mtime(stamp(1));
+            assert!(!unfetched.fetched(MetaHave::BTIME), "nothing asked for it yet");
+            assert_eq!(unfetched.btime(), None);
 
-    /// REQ-META-034: a value always carries its flag, and an identity is always whole.
-    #[test]
-    fn the_flags_stay_consistent_with_the_values() {
-        let meta = EntryMeta::empty()
-            .with_kind(EntryType::Directory)
-            .with_mode(0o755)
-            .with_owner(1000, 1000)
-            .with_identity((8, 1), 42);
-        assert!(meta.consistent(), "metadata masks inconsistent: {meta:?}");
-        assert!(meta.fetched(MetaHave::KIND), "kind missing from fetched fields");
-        assert_eq!(meta.mode(), Some(0o755));
-        assert_eq!(meta.owner(), Some((1000, 1000)));
-        assert_eq!(meta.identity(), Some(((8, 1), 42)));
-
-        // A birth time fetched as absent is still consistent.
-        assert!(meta.without_btime().consistent(), "clearing birth time damaged mask consistency");
-    }
-
-    /// REQ-META-035: the structure stays small enough to copy per row.
-    #[test]
-    fn the_structure_fits_the_size_budget() {
-        let size = std::mem::size_of::<EntryMeta>();
-        assert!(size <= 192, "EntryMeta is {size} bytes, over the 192-byte budget");
-    }
-
-    /// REQ-META-031: the type must not carry anything that owns a resource. This is checked
-    /// by construction — the fields are integers and options of integers — and here by the
-    /// trait bounds that a copyable, handle-free value must satisfy.
-    #[test]
-    fn the_type_owns_nothing() {
-        fn assert_copy<T: Copy>() {}
-        fn assert_send_sync<T: Send + Sync>() {}
-        assert_copy::<EntryMeta>();
-        assert_send_sync::<EntryMeta>();
-        // A `PathBuf`, `std::fs::Metadata` or a descriptor would make it neither `Copy` nor
-        // `Send + Sync`, so the bounds above are the check.
-    }
-
-    /// The eager set is what a listing reads: the fields every row shows.
-    #[test]
-    fn the_eager_set_covers_what_a_row_shows() {
-        for flag in
-            [MetaHave::KIND, MetaHave::MODE, MetaHave::NLINK, MetaHave::SIZE, MetaHave::MTIME]
-        {
-            assert!(EAGER.contains(flag), "required eager field omitted: {flag:?}");
+            let absent = unfetched.without_btime();
+            assert!(absent.fetched(MetaHave::BTIME), "it was asked for");
+            assert_eq!(absent.btime(), None, "and the filesystem has none");
+            // The distinction the interface acts on: an unfetched time hides nothing yet, an
+            // absent one means "this filesystem has no creation times", so the row is hidden
+            // rather than shown as the epoch.
+            assert!(!unfetched.fetched(MetaHave::BTIME), "unrequested birth time marked fetched");
+            assert!(absent.fetched(MetaHave::BTIME), "absent birth time marked unfetched");
+            assert_eq!(absent.btime(), None);
+            assert_ne!(absent.btime().map(|time| time.sec), Some(0), "not the epoch");
         }
-        // A T2 field is not part of the listing pass.
-        assert!(!EAGER.contains(MetaHave::CTIME), "ctime fetched eagerly");
-        assert!(!EAGER.contains(MetaHave::ATIME), "atime fetched eagerly");
-        assert!(!EAGER.contains(MetaHave::BTIME), "birth time fetched eagerly");
+
+        /// REQ-META-033: a second lookup keeps what the first already read.
+        #[test]
+        fn merging_does_not_reset_already_loaded_fields() {
+            let listing = EntryMeta::empty()
+                .with_kind(EntryType::File)
+                .with_size(4096)
+                .with_mtime(stamp(100));
+            let mut dialog = listing;
+            // The properties panel fetches a T2 field.
+            dialog.merge(EntryMeta::empty().with_ctime(stamp(200)));
+            assert_eq!(dialog.size(), Some(4096), "the size from the listing survives");
+            assert_eq!(dialog.mtime(), Some(stamp(100)), "so does the modification time");
+            assert_eq!(dialog.ctime(), Some(stamp(200)), "and the new field is there");
+            // Merging the same value twice changes nothing.
+            let before = dialog;
+            dialog.merge(EntryMeta::empty().with_ctime(stamp(200)));
+            assert_eq!(dialog, before);
+        }
+
+        #[test]
+        fn every_partial_refresh_keeps_unobserved_fields_and_is_idempotent() {
+            let base = EntryMeta::empty()
+                .with_owner(11, 12)
+                .with_size(20)
+                .with_blocks(10)
+                .with_ctime(stamp(10))
+                .with_btime(stamp(1))
+                .with_identity((5, 6), 7);
+            for mask in 0..64 {
+                let mut incoming = EntryMeta::empty();
+                if mask & 1 != 0 {
+                    incoming = incoming.with_owner(0, 0);
+                }
+                if mask & 2 != 0 {
+                    incoming = incoming.with_size(0);
+                }
+                if mask & 4 != 0 {
+                    incoming = incoming.with_blocks(0);
+                }
+                if mask & 8 != 0 {
+                    incoming = incoming.with_ctime(stamp(11));
+                }
+                if mask & 16 != 0 {
+                    incoming = incoming.with_btime(stamp(2));
+                }
+                if mask & 32 != 0 {
+                    incoming = incoming.with_mtime(stamp(12));
+                }
+                let mut current = base;
+                current.merge(incoming);
+                assert_eq!(current.owner(), incoming.owner().or(base.owner()));
+                assert_eq!(current.size(), incoming.size().or(base.size()));
+                assert_eq!(current.blocks(), incoming.blocks().or(base.blocks()));
+                assert_eq!(current.ctime(), incoming.ctime().or(base.ctime()));
+                assert_eq!(current.btime(), incoming.btime().or(base.btime()));
+                assert_eq!(current.mtime(), incoming.mtime());
+                assert_eq!(current.identity(), base.identity());
+                let first = current;
+                current.merge(incoming);
+                assert_eq!(current, first);
+                assert!(current.consistent(), "current metadata inconsistent: {current:?}");
+            }
+        }
+
+        /// A merge never clears a known value, even when the later pass has nothing.
+        #[test]
+        fn an_empty_merge_changes_nothing() {
+            let filled = EntryMeta::empty().with_size(10).with_nlink(2);
+            let mut merged = filled;
+            merged.merge(EntryMeta::empty());
+            assert_eq!(merged, filled);
+        }
+
+        /// REQ-META-034: a value always carries its flag, and an identity is always whole.
+        #[test]
+        fn the_flags_stay_consistent_with_the_values() {
+            let meta = EntryMeta::empty()
+                .with_kind(EntryType::Directory)
+                .with_mode(0o755)
+                .with_owner(1000, 1000)
+                .with_identity((8, 1), 42);
+            assert!(meta.consistent(), "metadata masks inconsistent: {meta:?}");
+            assert!(meta.fetched(MetaHave::KIND), "kind missing from fetched fields");
+            assert_eq!(meta.mode(), Some(0o755));
+            assert_eq!(meta.owner(), Some((1000, 1000)));
+            assert_eq!(meta.identity(), Some(((8, 1), 42)));
+
+            // A birth time fetched as absent is still consistent.
+            assert!(
+                meta.without_btime().consistent(),
+                "clearing birth time damaged mask consistency"
+            );
+        }
+
+        /// REQ-META-035: the structure stays small enough to copy per row.
+        #[test]
+        fn the_structure_fits_the_size_budget() {
+            let size = std::mem::size_of::<EntryMeta>();
+            assert!(size <= 192, "EntryMeta is {size} bytes, over the 192-byte budget");
+        }
+
+        /// REQ-META-031: the type must not carry anything that owns a resource. This is checked
+        /// by construction — the fields are integers and options of integers — and here by the
+        /// trait bounds that a copyable, handle-free value must satisfy.
+        #[test]
+        fn the_type_owns_nothing() {
+            fn assert_copy<T: Copy>() {}
+            fn assert_send_sync<T: Send + Sync>() {}
+            assert_copy::<EntryMeta>();
+            assert_send_sync::<EntryMeta>();
+            // A `PathBuf`, `std::fs::Metadata` or a descriptor would make it neither `Copy` nor
+            // `Send + Sync`, so the bounds above are the check.
+        }
+
+        /// The eager set is what a listing reads: the fields every row shows.
+        #[test]
+        fn the_eager_set_covers_what_a_row_shows() {
+            for flag in
+                [MetaHave::KIND, MetaHave::MODE, MetaHave::NLINK, MetaHave::SIZE, MetaHave::MTIME]
+            {
+                assert!(EAGER.contains(flag), "required eager field omitted: {flag:?}");
+            }
+            // A T2 field is not part of the listing pass.
+            assert!(!EAGER.contains(MetaHave::CTIME), "ctime fetched eagerly");
+            assert!(!EAGER.contains(MetaHave::ATIME), "atime fetched eagerly");
+            assert!(!EAGER.contains(MetaHave::BTIME), "birth time fetched eagerly");
+        }
     }
 }

@@ -565,104 +565,111 @@ impl Archive {
 }
 
 #[cfg(test)]
-mod stream_tests {
-    use super::*;
-    use std::io::Write;
+mod tests {
+    mod stream {
+        use super::super::*;
+        use std::io::Write;
 
-    #[test]
-    fn deflate_batches_bound_output_and_reject_a_valid_prefix() -> Result<()> {
-        let data = vec![42; OUTPUT_BLOCK * 3 + 17];
-        let mut compressor =
-            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
-        compressor.write_all(&data)?;
-        let compressed = compressor.finish()?;
-        let mut record = Record {
-            path: vec![],
-            raw: vec![],
-            unicode: None,
-            dir: false,
-            method: 8,
-            flags: 0,
-            size: u64::try_from(data.len())?,
-            compressed: u64::try_from(compressed.len())?,
-            offset: 0,
-            crc: Some(crc32fast::hash(&data)),
-            special: false,
-            modified: None,
-            mode: None,
-        };
-        let mut observed = Vec::new();
-        let mut count = 0;
-        inflate(&mut Cursor::new(compressed.clone()), &record, 4096, None, &mut |part| {
-            assert!(part.len() <= OUTPUT_BLOCK, "oversized batch: {}", part.len());
-            count += 1;
-            observed.extend_from_slice(part);
+        #[test]
+        fn deflate_batches_bound_output_and_reject_a_valid_prefix() -> Result<()> {
+            let data = vec![42; OUTPUT_BLOCK * 3 + 17];
+            let mut compressor =
+                flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+            compressor.write_all(&data)?;
+            let compressed = compressor.finish()?;
+            let mut record = Record {
+                path: vec![],
+                raw: vec![],
+                unicode: None,
+                dir: false,
+                method: 8,
+                flags: 0,
+                size: u64::try_from(data.len())?,
+                compressed: u64::try_from(compressed.len())?,
+                offset: 0,
+                crc: Some(crc32fast::hash(&data)),
+                special: false,
+                modified: None,
+                mode: None,
+            };
+            let mut observed = Vec::new();
+            let mut count = 0;
+            inflate(&mut Cursor::new(compressed.clone()), &record, 4096, None, &mut |part| {
+                assert!(part.len() <= OUTPUT_BLOCK, "oversized batch: {}", part.len());
+                count += 1;
+                observed.extend_from_slice(part);
+                Ok(())
+            })?;
+            assert!(
+                count >= 4,
+                "expected four or more writes for three MiB plus tail, got {count}"
+            );
+            assert_eq!(observed.len(), data.len());
+            assert_eq!(Some(crc32fast::hash(&observed)), record.crc);
+            record.size -= 1;
+            let result =
+                inflate(&mut Cursor::new(compressed), &record, 4096, None, &mut |_| Ok(()));
+            assert!(
+                matches!(result, Err(Error::Invalid("deflate output exceeds ZIP size"))),
+                "truncated claim accepted or wrong rejection: {result:?}"
+            );
             Ok(())
-        })?;
-        assert!(count >= 4, "expected four or more writes for three MiB plus tail, got {count}");
-        assert_eq!(observed.len(), data.len());
-        assert_eq!(Some(crc32fast::hash(&observed)), record.crc);
-        record.size -= 1;
-        let result = inflate(&mut Cursor::new(compressed), &record, 4096, None, &mut |_| Ok(()));
-        assert!(
-            matches!(result, Err(Error::Invalid("deflate output exceeds ZIP size"))),
-            "truncated claim accepted or wrong rejection: {result:?}"
-        );
-        Ok(())
-    }
+        }
 
-    #[test]
-    fn stream_limits_are_explicit_and_snapshot_limits_remain() -> Result<()> {
-        let base = Record {
-            path: vec![],
-            raw: vec![],
-            unicode: None,
-            dir: false,
-            method: 8,
-            flags: 0,
-            size: 1024,
-            compressed: 2,
-            offset: 0,
-            crc: Some(0),
-            special: false,
-            modified: None,
-            mode: None,
-        };
-        check_stream_limits(&base)?;
-        let oversized = Record { size: MAX_STREAM_MEMBER_BYTES + 1, compressed: 1, ..base.clone() };
-        assert!(
-            matches!(
-                check_stream_limits(&oversized),
-                Err(Error::Invalid("archive member exceeds streaming size limit"))
-            ),
-            "decoded member above the streaming cap must be refused"
-        );
-        let inflated = Record { size: 1001, compressed: 1, ..base.clone() };
-        assert!(
-            matches!(
-                check_stream_limits(&inflated),
-                Err(Error::Invalid("archive member exceeds streaming compression ratio"))
-            ),
-            "ratio above 1000:1 must be refused"
-        );
-        let ratio_overflow = Record { size: 1, compressed: u64::MAX, ..base.clone() };
-        assert!(
-            matches!(
-                check_stream_limits(&ratio_overflow),
-                Err(Error::Invalid("archive member compression ratio overflow"))
-            ),
-            "u64 overflow in the ratio policy must be refused"
-        );
-        let snapshot =
-            Record { size: (64 << 20) + 1, compressed: (64 << 20) + 1, crc: None, ..base };
-        let mut empty = Cursor::new(Vec::new());
-        assert!(
-            matches!(
-                Archive::payload_offset(&mut empty, &snapshot, u64::MAX),
-                Err(Error::Invalid("archive member exceeds snapshot limit"))
-            ),
-            "the existing 64 MiB snapshot limit must remain for open_read"
-        );
-        Ok(())
+        #[test]
+        fn stream_limits_are_explicit_and_snapshot_limits_remain() -> Result<()> {
+            let base = Record {
+                path: vec![],
+                raw: vec![],
+                unicode: None,
+                dir: false,
+                method: 8,
+                flags: 0,
+                size: 1024,
+                compressed: 2,
+                offset: 0,
+                crc: Some(0),
+                special: false,
+                modified: None,
+                mode: None,
+            };
+            check_stream_limits(&base)?;
+            let oversized =
+                Record { size: MAX_STREAM_MEMBER_BYTES + 1, compressed: 1, ..base.clone() };
+            assert!(
+                matches!(
+                    check_stream_limits(&oversized),
+                    Err(Error::Invalid("archive member exceeds streaming size limit"))
+                ),
+                "decoded member above the streaming cap must be refused"
+            );
+            let inflated = Record { size: 1001, compressed: 1, ..base.clone() };
+            assert!(
+                matches!(
+                    check_stream_limits(&inflated),
+                    Err(Error::Invalid("archive member exceeds streaming compression ratio"))
+                ),
+                "ratio above 1000:1 must be refused"
+            );
+            let ratio_overflow = Record { size: 1, compressed: u64::MAX, ..base.clone() };
+            assert!(
+                matches!(
+                    check_stream_limits(&ratio_overflow),
+                    Err(Error::Invalid("archive member compression ratio overflow"))
+                ),
+                "u64 overflow in the ratio policy must be refused"
+            );
+            let snapshot =
+                Record { size: (64 << 20) + 1, compressed: (64 << 20) + 1, crc: None, ..base };
+            let mut empty = Cursor::new(Vec::new());
+            assert!(
+                matches!(
+                    Archive::payload_offset(&mut empty, &snapshot, u64::MAX),
+                    Err(Error::Invalid("archive member exceeds snapshot limit"))
+                ),
+                "the existing 64 MiB snapshot limit must remain for open_read"
+            );
+            Ok(())
+        }
     }
 }

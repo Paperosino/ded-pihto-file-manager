@@ -349,35 +349,37 @@ impl Browser {
 }
 
 #[cfg(test)]
-mod lease_tests {
-    use super::*;
+mod tests {
+    mod lease {
+        use super::super::*;
 
-    #[test]
-    fn sweep_keeps_locked_nonempty_and_substituted_leases() -> std::io::Result<()> {
-        let root = tempfile::tempdir()?;
-        let id = "00000000-0000-4000-8000-000000000001";
-        let path = root.path().join(id);
-        let marker = root.path().join(format!("{id}.bridge"));
-        fs::create_dir(&path)?;
-        let lock = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&marker)?;
-        flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
-        reap(root.path())?;
-        assert!(path.is_dir() && marker.is_file(), "locked lease lost");
-        drop(lock);
-        let data = path.join("data");
-        fs::write(&data, b"preserve")?;
-        reap(root.path())?;
-        assert_eq!(fs::read(&data)?, b"preserve");
-        assert!(marker.is_file(), "nonempty mount lost marker");
-        fs::remove_file(data)?;
-        fs::write(&marker, b"not a marker")?;
-        reap(root.path())?;
-        assert!(path.is_dir(), "foreign marker allowed cleanup");
-        assert_eq!(fs::read(&marker)?, b"not a marker");
-        fs::write(&marker, b"")?;
-        reap(root.path())?;
-        hics_fm_test_fs::assert_absent!(path);
-        hics_fm_test_fs::assert_absent!(marker);
-        Ok(())
+        #[test]
+        fn sweep_keeps_locked_nonempty_and_substituted_leases() -> std::io::Result<()> {
+            let root = tempfile::tempdir()?;
+            let id = "00000000-0000-4000-8000-000000000001";
+            let path = root.path().join(id);
+            let marker = root.path().join(format!("{id}.bridge"));
+            fs::create_dir(&path)?;
+            let lock = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&marker)?;
+            flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
+            reap(root.path())?;
+            assert!(path.is_dir() && marker.is_file(), "locked lease lost");
+            drop(lock);
+            let data = path.join("data");
+            fs::write(&data, b"preserve")?;
+            reap(root.path())?;
+            assert_eq!(fs::read(&data)?, b"preserve");
+            assert!(marker.is_file(), "nonempty mount lost marker");
+            fs::remove_file(data)?;
+            fs::write(&marker, b"not a marker")?;
+            reap(root.path())?;
+            assert!(path.is_dir(), "foreign marker allowed cleanup");
+            assert_eq!(fs::read(&marker)?, b"not a marker");
+            fs::write(&marker, b"")?;
+            reap(root.path())?;
+            hics_fm_test_fs::assert_absent!(path);
+            hics_fm_test_fs::assert_absent!(marker);
+            Ok(())
+        }
     }
 }

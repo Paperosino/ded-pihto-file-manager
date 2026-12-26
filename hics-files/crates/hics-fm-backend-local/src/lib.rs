@@ -49,6 +49,7 @@ pub use permission_edit::set_selected_mode;
 #[cfg(test)]
 mod tests {
     //! Interrupt real descriptor-relative operations at their syscall and validation boundaries.
+    use super::*;
     use super::{ListStep, list_directory, rename, sys};
     use hics_fm_core::{DirGeneration, Uri};
     use hics_fm_vfs::{
@@ -240,126 +241,254 @@ mod tests {
         }
         Ok(())
     }
+    pub(crate) mod protected {
+        //! Inject only the two statx bits on a single fixture inode, never change real FS flags.
+        use hics_fm_core::{DirGeneration, Uri};
+        use hics_fm_vfs::{Follow, LocalIdentity, OpContext, RenameFlags, StatSync, VfsError};
+        use std::{fs, os::unix::fs::MetadataExt, path::Path};
+        pub(crate) type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                crate::sys::test_flags::set(None);
+            }
+        }
+        pub(crate) fn uri(path: &Path) -> Test<Uri> {
+            Ok(Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?)
+        }
+        pub(crate) fn stat(path: &Path) -> Test<hics_fm_vfs::StatxLike> {
+            Ok(crate::sys::stat_at(
+                libc::AT_FDCWD,
+                uri(path)?.local_bytes(),
+                Follow::NoFollow,
+                StatSync::Refresh,
+            )?)
+        }
+        pub(crate) fn id(path: &Path) -> Test<LocalIdentity> {
+            stat(path)?.local_identity.ok_or_else(|| "missing fixture identity".into())
+        }
+        pub(crate) fn refused<T>(
+            path: &Path,
+            mut attempt: impl FnMut() -> Result<T, VfsError>,
+        ) -> Test {
+            let before = fs::symlink_metadata(path)?;
+            let expected = uri(path)?;
+            let key = id(path)?;
+            for (flag, code) in [
+                (libc::STATX_ATTR_IMMUTABLE, "vfs.immutable"),
+                (libc::STATX_ATTR_APPEND, "vfs.append_only"),
+            ] {
+                let _reset = Reset;
+                crate::sys::test_flags::set(Some((
+                    key.device_major,
+                    key.device_minor,
+                    key.inode,
+                    u64::try_from(flag)?,
+                )));
+                let error = attempt().err().ok_or("protected mutation succeeded")?;
+                assert_eq!(error.ui_error().guidance, code);
+                assert!(
+                    matches!(error,VfsError::Immutable{uri}|VfsError::AppendOnly{uri} if uri==expected),
+                    "refusal must identify the protected inode's URI"
+                );
+                let after = fs::symlink_metadata(path)?;
+                assert_eq!(
+                    (after.ino(), after.mode(), after.nlink(), after.ctime(), after.ctime_nsec()),
+                    (
+                        before.ino(),
+                        before.mode(),
+                        before.nlink(),
+                        before.ctime(),
+                        before.ctime_nsec()
+                    )
+                );
+            }
+            Ok(())
+        }
+        pub(crate) fn fixture(
+            directory: bool,
+            check: impl FnOnce(&Path, &Uri, LocalIdentity, &OpContext) -> Test,
+        ) -> Test {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("source");
+            if directory {
+                fs::create_dir(&path)?;
+            } else {
+                fs::write(&path, b"original")?;
+            }
+            check(&path, &uri(&path)?, id(&path)?, &OpContext::new(DirGeneration(1)))?;
+            if !directory {
+                assert_eq!(fs::read(path)?, b"original");
+            }
+            Ok(())
+        }
+        #[test]
+        fn rename_protected_source() -> Test {
+            fixture(false, |path, from, identity, cx| {
+                let dest = path.with_file_name("new");
+                let to = uri(&dest)?;
+                for flags in [
+                    RenameFlags::NoReplace,
+                    RenameFlags::NoReplaceChecked { expected_source: identity },
+                ] {
+                    refused(path, || {
+                        crate::rename::rename_inner(from.clone(), to.clone(), flags, cx, |_| {})
+                    })?;
+                }
+                assert_eq!(
+                    fs::symlink_metadata(dest).err().map(|e| e.kind()),
+                    Some(std::io::ErrorKind::NotFound)
+                );
+                Ok(())
+            })
+        }
+        #[test]
+        fn trash_protected_source() -> Test {
+            if std::env::var_os("HICS_PROTECTED_SOURCE_CHILD").is_none() {
+                let root = tempfile::tempdir()?;
+                let status = std::process::Command::new(std::env::current_exe()?)
+                    .args(["--exact", "tests::protected::trash_protected_source"])
+                    .env("HOME", root.path())
+                    .env("XDG_DATA_HOME", root.path())
+                    .env("HICS_PROTECTED_SOURCE_CHILD", "1")
+                    .status()?;
+                assert!(status.success(), "isolated trash probe failed");
+                assert_eq!(fs::read_dir(root.path())?.count(), 0);
+                return Ok(());
+            }
+            fixture(false, |path, _, identity, _| {
+                refused(path, || crate::trash::trash(path))?;
+                refused(path, || crate::trash::trash_checked(path, identity))
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn prefetch_includes_the_producer_batch() -> Result<(), Box<dyn std::error::Error>> {
+        let (sender, mut receiver) = listing_channel();
+        sender.try_send(1)?;
+        let second = sender.try_send(2);
+        assert!(
+            matches!(second, Err(mpsc::error::TrySendError::Full(2))),
+            "second send to a full channel must return item 2 as Full, got {second:?}"
+        );
+        assert_eq!(receiver.recv().await, Some(1));
+        sender.try_send(2)?;
+        receiver.close();
+        assert_eq!(sender.send(3).await.map_err(|e| e.0), Err(3));
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_batch_uses_metadata_even_when_stat_all_is_off()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::os::unix::ffi::OsStrExt;
+        let temp = tempfile::tempdir()?;
+        let dir = std::fs::File::open(temp.path())?;
+        let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let mut rows = Vec::new();
+        for i in 0..sys::stat_batch::WIDTH {
+            let name = format!("unknown-{i}");
+            std::fs::write(temp.path().join(&name), vec![1; i])?;
+            rows.push(DirEntry::new(
+                EntryId(i as u64),
+                EntryName::new(name.into_bytes())?,
+                sys::kind(libc::DT_UNKNOWN),
+            ));
+        }
+        let options = ListOptions::default();
+        let visible = observe_entries(
+            &mut sys::stat_batch::Batch::default(),
+            dir.as_raw_fd(),
+            &mut rows,
+            &uri,
+            &options,
+            None,
+            &OpContext::new(hics_fm_core::DirGeneration(20)),
+        )?;
+        for (i, row) in rows.iter().enumerate() {
+            assert_eq!(
+                (visible[i], row.kind, row.size),
+                (true, EntryKind::File, Some(i as u64)),
+                "statx result for unknown-{i}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn streaming_dirents_retain_only_bounded_batches() -> Result<(), Box<dyn std::error::Error>> {
+        use std::cell::Cell;
+        fn high_water() -> std::io::Result<u64> {
+            std::fs::read_to_string("/proc/self/status")?
+                .lines()
+                .find_map(|line| {
+                    line.strip_prefix("VmHWM:")?.split_whitespace().next()?.parse().ok()
+                })
+                .ok_or_else(|| std::io::Error::other("missing VmHWM"))
+        }
+        let full = std::env::var_os("HICS_FM_RSS_LISTING").is_some();
+        let limit = if full { 5_000_000u64 } else { 10_001 };
+        let root = tempfile::tempdir()?;
+        let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
+        let mut produced = 0u64;
+        let consumed = Cell::new(0);
+        let options = ListOptions::default();
+        let before = high_water()?;
+        list_directory(
+            &uri,
+            &options,
+            &OpContext::new(hics_fm_core::DirGeneration(1)),
+            &|item| {
+                let batch = item?;
+                assert!(
+                    batch.entries.len() <= options.batch_max,
+                    "batch of {} exceeds {}",
+                    batch.entries.len(),
+                    options.batch_max
+                );
+                assert!(
+                    batch.entries.iter().all(|e| e.kind == EntryKind::File && e.size.is_none()),
+                    "known DT_REG must not trigger eager stat for synthetic files after {} entries",
+                    consumed.get()
+                );
+                consumed.set(consumed.get() + batch.entries.len() as u64);
+                Ok(())
+            },
+            None,
+            None,
+            (
+                |_, buf: &mut [u8]| {
+                    let mut bytes = 0;
+                    for record in buf.chunks_exact_mut(32) {
+                        if produced == limit {
+                            break;
+                        }
+                        produced += 1;
+                        record[..8].copy_from_slice(&produced.to_ne_bytes());
+                        record[16..18].copy_from_slice(&32u16.to_ne_bytes());
+                        record[18] = libc::DT_REG;
+                        record[19..27].copy_from_slice(format!("{produced:08}").as_bytes());
+                        record[27] = 0;
+                        bytes += 32;
+                    }
+                    Ok(bytes)
+                },
+                |_| {},
+            ),
+        )?;
+        assert_eq!(consumed.get(), limit, "synthetic stream must reach EOF without loss");
+        if full {
+            let delta = high_water()?.saturating_sub(before);
+            eprintln!("synthetic {limit} dirents: peak RSS growth {delta} KiB");
+            assert!(delta <= 8192, "{limit} dirents grew peak RSS by {delta} KiB, expected <=8192");
+        }
+        Ok(())
+    }
 }
 
 mod poll;
 mod prepare;
-#[cfg(test)]
-mod protected_tests {
-    //! Inject only the two statx bits on a single fixture inode, never change real FS flags.
-    use hics_fm_core::{DirGeneration, Uri};
-    use hics_fm_vfs::{Follow, LocalIdentity, OpContext, RenameFlags, StatSync, VfsError};
-    use std::{fs, os::unix::fs::MetadataExt, path::Path};
-    pub(super) type Test<T = ()> = Result<T, Box<dyn std::error::Error>>;
-    struct Reset;
-    impl Drop for Reset {
-        fn drop(&mut self) {
-            crate::sys::test_flags::set(None);
-        }
-    }
-    pub(super) fn uri(path: &Path) -> Test<Uri> {
-        Ok(Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?)
-    }
-    pub(super) fn stat(path: &Path) -> Test<hics_fm_vfs::StatxLike> {
-        Ok(crate::sys::stat_at(
-            libc::AT_FDCWD,
-            uri(path)?.local_bytes(),
-            Follow::NoFollow,
-            StatSync::Refresh,
-        )?)
-    }
-    pub(super) fn id(path: &Path) -> Test<LocalIdentity> {
-        stat(path)?.local_identity.ok_or_else(|| "missing fixture identity".into())
-    }
-    pub(super) fn refused<T>(
-        path: &Path,
-        mut attempt: impl FnMut() -> Result<T, VfsError>,
-    ) -> Test {
-        let before = fs::symlink_metadata(path)?;
-        let expected = uri(path)?;
-        let key = id(path)?;
-        for (flag, code) in [
-            (libc::STATX_ATTR_IMMUTABLE, "vfs.immutable"),
-            (libc::STATX_ATTR_APPEND, "vfs.append_only"),
-        ] {
-            let _reset = Reset;
-            crate::sys::test_flags::set(Some((
-                key.device_major,
-                key.device_minor,
-                key.inode,
-                u64::try_from(flag)?,
-            )));
-            let error = attempt().err().ok_or("protected mutation succeeded")?;
-            assert_eq!(error.ui_error().guidance, code);
-            assert!(
-                matches!(error,VfsError::Immutable{uri}|VfsError::AppendOnly{uri} if uri==expected),
-                "refusal must identify the protected inode's URI"
-            );
-            let after = fs::symlink_metadata(path)?;
-            assert_eq!(
-                (after.ino(), after.mode(), after.nlink(), after.ctime(), after.ctime_nsec()),
-                (before.ino(), before.mode(), before.nlink(), before.ctime(), before.ctime_nsec())
-            );
-        }
-        Ok(())
-    }
-    pub(super) fn fixture(
-        directory: bool,
-        check: impl FnOnce(&Path, &Uri, LocalIdentity, &OpContext) -> Test,
-    ) -> Test {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("source");
-        if directory {
-            fs::create_dir(&path)?;
-        } else {
-            fs::write(&path, b"original")?;
-        }
-        check(&path, &uri(&path)?, id(&path)?, &OpContext::new(DirGeneration(1)))?;
-        if !directory {
-            assert_eq!(fs::read(path)?, b"original");
-        }
-        Ok(())
-    }
-    #[test]
-    fn rename_protected_source() -> Test {
-        fixture(false, |path, from, identity, cx| {
-            let dest = path.with_file_name("new");
-            let to = uri(&dest)?;
-            for flags in [
-                RenameFlags::NoReplace,
-                RenameFlags::NoReplaceChecked { expected_source: identity },
-            ] {
-                refused(path, || {
-                    crate::rename::rename_inner(from.clone(), to.clone(), flags, cx, |_| {})
-                })?;
-            }
-            assert_eq!(
-                fs::symlink_metadata(dest).err().map(|e| e.kind()),
-                Some(std::io::ErrorKind::NotFound)
-            );
-            Ok(())
-        })
-    }
-    #[test]
-    fn trash_protected_source() -> Test {
-        if std::env::var_os("HICS_PROTECTED_SOURCE_CHILD").is_none() {
-            let root = tempfile::tempdir()?;
-            let status = std::process::Command::new(std::env::current_exe()?)
-                .args(["--exact", "protected_tests::trash_protected_source"])
-                .env("HOME", root.path())
-                .env("XDG_DATA_HOME", root.path())
-                .env("HICS_PROTECTED_SOURCE_CHILD", "1")
-                .status()?;
-            assert!(status.success(), "isolated trash probe failed");
-            assert_eq!(fs::read_dir(root.path())?.count(), 0);
-            return Ok(());
-        }
-        fixture(false, |path, _, identity, _| {
-            refused(path, || crate::trash::trash(path))?;
-            refused(path, || crate::trash::trash_checked(path, identity))
-        })
-    }
-}
 
 mod rename;
 mod retirement;
@@ -1147,125 +1276,4 @@ impl LocalBackend {
 // A second buffered slot would allow three batches ahead of the consumer.
 fn listing_channel<T>() -> (mpsc::Sender<T>, mpsc::Receiver<T>) {
     mpsc::channel(1)
-}
-
-#[tokio::test]
-async fn prefetch_includes_the_producer_batch() -> Result<(), Box<dyn std::error::Error>> {
-    let (sender, mut receiver) = listing_channel();
-    sender.try_send(1)?;
-    let second = sender.try_send(2);
-    assert!(
-        matches!(second, Err(mpsc::error::TrySendError::Full(2))),
-        "second send to a full channel must return item 2 as Full, got {second:?}"
-    );
-    assert_eq!(receiver.recv().await, Some(1));
-    sender.try_send(2)?;
-    receiver.close();
-    assert_eq!(sender.send(3).await.map_err(|e| e.0), Err(3));
-    Ok(())
-}
-
-#[test]
-fn unknown_batch_uses_metadata_even_when_stat_all_is_off() -> Result<(), Box<dyn std::error::Error>>
-{
-    use std::os::unix::ffi::OsStrExt;
-    let temp = tempfile::tempdir()?;
-    let dir = std::fs::File::open(temp.path())?;
-    let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
-    let mut rows = Vec::new();
-    for i in 0..sys::stat_batch::WIDTH {
-        let name = format!("unknown-{i}");
-        std::fs::write(temp.path().join(&name), vec![1; i])?;
-        rows.push(DirEntry::new(
-            EntryId(i as u64),
-            EntryName::new(name.into_bytes())?,
-            sys::kind(libc::DT_UNKNOWN),
-        ));
-    }
-    let options = ListOptions::default();
-    let visible = observe_entries(
-        &mut sys::stat_batch::Batch::default(),
-        dir.as_raw_fd(),
-        &mut rows,
-        &uri,
-        &options,
-        None,
-        &OpContext::new(hics_fm_core::DirGeneration(20)),
-    )?;
-    for (i, row) in rows.iter().enumerate() {
-        assert_eq!(
-            (visible[i], row.kind, row.size),
-            (true, EntryKind::File, Some(i as u64)),
-            "statx result for unknown-{i}"
-        );
-    }
-    Ok(())
-}
-
-#[test]
-fn streaming_dirents_retain_only_bounded_batches() -> Result<(), Box<dyn std::error::Error>> {
-    use std::cell::Cell;
-    fn high_water() -> std::io::Result<u64> {
-        std::fs::read_to_string("/proc/self/status")?
-            .lines()
-            .find_map(|line| line.strip_prefix("VmHWM:")?.split_whitespace().next()?.parse().ok())
-            .ok_or_else(|| std::io::Error::other("missing VmHWM"))
-    }
-    let full = std::env::var_os("HICS_FM_RSS_LISTING").is_some();
-    let limit = if full { 5_000_000u64 } else { 10_001 };
-    let root = tempfile::tempdir()?;
-    let uri = Uri::from_absolute_bytes(root.path().as_os_str().as_bytes())?;
-    let mut produced = 0u64;
-    let consumed = Cell::new(0);
-    let options = ListOptions::default();
-    let before = high_water()?;
-    list_directory(
-        &uri,
-        &options,
-        &OpContext::new(hics_fm_core::DirGeneration(1)),
-        &|item| {
-            let batch = item?;
-            assert!(
-                batch.entries.len() <= options.batch_max,
-                "batch of {} exceeds {}",
-                batch.entries.len(),
-                options.batch_max
-            );
-            assert!(
-                batch.entries.iter().all(|e| e.kind == EntryKind::File && e.size.is_none()),
-                "known DT_REG must not trigger eager stat for synthetic files after {} entries",
-                consumed.get()
-            );
-            consumed.set(consumed.get() + batch.entries.len() as u64);
-            Ok(())
-        },
-        None,
-        None,
-        (
-            |_, buf: &mut [u8]| {
-                let mut bytes = 0;
-                for record in buf.chunks_exact_mut(32) {
-                    if produced == limit {
-                        break;
-                    }
-                    produced += 1;
-                    record[..8].copy_from_slice(&produced.to_ne_bytes());
-                    record[16..18].copy_from_slice(&32u16.to_ne_bytes());
-                    record[18] = libc::DT_REG;
-                    record[19..27].copy_from_slice(format!("{produced:08}").as_bytes());
-                    record[27] = 0;
-                    bytes += 32;
-                }
-                Ok(bytes)
-            },
-            |_| {},
-        ),
-    )?;
-    assert_eq!(consumed.get(), limit, "synthetic stream must reach EOF without loss");
-    if full {
-        let delta = high_water()?.saturating_sub(before);
-        eprintln!("synthetic {limit} dirents: peak RSS growth {delta} KiB");
-        assert!(delta <= 8192, "{limit} dirents grew peak RSS by {delta} KiB, expected <=8192");
-    }
-    Ok(())
 }

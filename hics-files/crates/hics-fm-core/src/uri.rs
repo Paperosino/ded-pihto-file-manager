@@ -530,27 +530,6 @@ pub fn remote_navigation_address(text: &str) -> Option<std::borrow::Cow<'_, str>
     .then_some(server)
 }
 
-#[test]
-fn desktop_navigation_rejects_embedded_passwords() {
-    assert_eq!(
-        remote_navigation_address("ftp://anonymous@host/a@b").as_deref(),
-        Some("ftp://host/a@b"),
-        "strip login only"
-    );
-    for bad in [
-        "ftp://x:y@h/",
-        "ftp://x%3Ay@h/",
-        "ftp://x@y@h/",
-        "ftp://a b/",
-        "ftp://h/\0",
-        "ftp://h/?x",
-        "other://host/",
-        "nfs://x@h/",
-    ] {
-        assert!(remote_navigation_address(bad).is_none(), "unsafe navigation accepted: {bad:?}");
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -759,5 +738,29 @@ mod tests {
             "archive URI without a member separator must be rejected"
         );
         Ok(())
+    }
+
+    #[test]
+    fn desktop_navigation_rejects_embedded_passwords() {
+        assert_eq!(
+            remote_navigation_address("ftp://anonymous@host/a@b").as_deref(),
+            Some("ftp://host/a@b"),
+            "strip login only"
+        );
+        for bad in [
+            "ftp://x:y@h/",
+            "ftp://x%3Ay@h/",
+            "ftp://x@y@h/",
+            "ftp://a b/",
+            "ftp://h/\0",
+            "ftp://h/?x",
+            "other://host/",
+            "nfs://x@h/",
+        ] {
+            assert!(
+                remote_navigation_address(bad).is_none(),
+                "unsafe navigation accepted: {bad:?}"
+            );
+        }
     }
 }

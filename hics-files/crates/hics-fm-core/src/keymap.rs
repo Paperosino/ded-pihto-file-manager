@@ -462,6 +462,86 @@ mod tests {
         names.dedup();
         assert_eq!(before, names.len(), "each command appears once");
     }
+    mod escape {
+        use super::super::*;
+
+        /// REQ-KBD-013: each press removes exactly one layer, never two.
+        #[test]
+        fn each_press_removes_exactly_one_layer() {
+            let all = EscapeState {
+                filter: true,
+                quick_view: true,
+                dialog: true,
+                menu: true,
+                rename: true,
+                new_folder: true,
+                type_ahead: true,
+                selection: true,
+            };
+            let mut state = all;
+            let mut seen = Vec::new();
+            while state.next_layer() != EscapeLayer::Nothing {
+                let before = state.depth();
+                seen.push(state.next_layer());
+                state = state.dismiss();
+                assert_eq!(state.depth(), before - 1, "one layer per press, no more and no fewer");
+            }
+            // Every layer appears exactly once, in the documented order.
+            assert_eq!(seen.len(), 8, "eight layers to unwind");
+            let mut unique = seen.clone();
+            unique.sort_by_key(|layer| format!("{layer:?}"));
+            unique.dedup();
+            assert_eq!(unique.len(), 8, "no layer is skipped or repeated");
+        }
+
+        /// The most recently opened thing closes first.
+        #[test]
+        fn the_topmost_layer_closes_first() {
+            let state = EscapeState { dialog: true, menu: true, ..EscapeState::default() };
+            assert_eq!(state.next_layer(), EscapeLayer::Dialog, "a dialog sits above the view");
+            assert_eq!(state.dismiss().next_layer(), EscapeLayer::Menu);
+        }
+
+        /// REQ-KBD-014: Escape has no "close the window" layer at all, so it can never close it.
+        #[test]
+        fn escape_never_reaches_a_window_layer() {
+            let mut state = EscapeState {
+                filter: true,
+                quick_view: true,
+                dialog: true,
+                menu: true,
+                rename: true,
+                new_folder: true,
+                type_ahead: true,
+                selection: true,
+            };
+            while state.next_layer() != EscapeLayer::Nothing {
+                state = state.dismiss();
+            }
+            assert_eq!(
+                state,
+                EscapeState::default(),
+                "the chain ends in an empty state, not a window"
+            );
+        }
+
+        /// An empty state does nothing, so a stray Escape is harmless.
+        #[test]
+        fn escape_on_an_empty_state_does_nothing() {
+            let state = EscapeState::default();
+            assert_eq!(state.next_layer(), EscapeLayer::Nothing);
+            assert_eq!(state.dismiss(), state);
+            assert_eq!(state.depth(), 0);
+        }
+
+        /// Type-ahead is dismissed before the selection: the user typed it most recently.
+        #[test]
+        fn type_ahead_is_dismissed_before_the_selection() {
+            let state = EscapeState { type_ahead: true, selection: true, ..EscapeState::default() };
+            assert_eq!(state.next_layer(), EscapeLayer::TypeAhead);
+            assert_eq!(state.dismiss().next_layer(), EscapeLayer::Selection);
+        }
+    }
 }
 
 /// What `Escape` should do, given everything currently open (REQ-KBD-013/014/015).
@@ -573,83 +653,5 @@ impl EscapeState {
             presses += 1;
         }
         presses
-    }
-}
-
-#[cfg(test)]
-mod escape_tests {
-    use super::*;
-
-    /// REQ-KBD-013: each press removes exactly one layer, never two.
-    #[test]
-    fn each_press_removes_exactly_one_layer() {
-        let all = EscapeState {
-            filter: true,
-            quick_view: true,
-            dialog: true,
-            menu: true,
-            rename: true,
-            new_folder: true,
-            type_ahead: true,
-            selection: true,
-        };
-        let mut state = all;
-        let mut seen = Vec::new();
-        while state.next_layer() != EscapeLayer::Nothing {
-            let before = state.depth();
-            seen.push(state.next_layer());
-            state = state.dismiss();
-            assert_eq!(state.depth(), before - 1, "one layer per press, no more and no fewer");
-        }
-        // Every layer appears exactly once, in the documented order.
-        assert_eq!(seen.len(), 8, "eight layers to unwind");
-        let mut unique = seen.clone();
-        unique.sort_by_key(|layer| format!("{layer:?}"));
-        unique.dedup();
-        assert_eq!(unique.len(), 8, "no layer is skipped or repeated");
-    }
-
-    /// The most recently opened thing closes first.
-    #[test]
-    fn the_topmost_layer_closes_first() {
-        let state = EscapeState { dialog: true, menu: true, ..EscapeState::default() };
-        assert_eq!(state.next_layer(), EscapeLayer::Dialog, "a dialog sits above the view");
-        assert_eq!(state.dismiss().next_layer(), EscapeLayer::Menu);
-    }
-
-    /// REQ-KBD-014: Escape has no "close the window" layer at all, so it can never close it.
-    #[test]
-    fn escape_never_reaches_a_window_layer() {
-        let mut state = EscapeState {
-            filter: true,
-            quick_view: true,
-            dialog: true,
-            menu: true,
-            rename: true,
-            new_folder: true,
-            type_ahead: true,
-            selection: true,
-        };
-        while state.next_layer() != EscapeLayer::Nothing {
-            state = state.dismiss();
-        }
-        assert_eq!(state, EscapeState::default(), "the chain ends in an empty state, not a window");
-    }
-
-    /// An empty state does nothing, so a stray Escape is harmless.
-    #[test]
-    fn escape_on_an_empty_state_does_nothing() {
-        let state = EscapeState::default();
-        assert_eq!(state.next_layer(), EscapeLayer::Nothing);
-        assert_eq!(state.dismiss(), state);
-        assert_eq!(state.depth(), 0);
-    }
-
-    /// Type-ahead is dismissed before the selection: the user typed it most recently.
-    #[test]
-    fn type_ahead_is_dismissed_before_the_selection() {
-        let state = EscapeState { type_ahead: true, selection: true, ..EscapeState::default() };
-        assert_eq!(state.next_layer(), EscapeLayer::TypeAhead);
-        assert_eq!(state.dismiss().next_layer(), EscapeLayer::Selection);
     }
 }

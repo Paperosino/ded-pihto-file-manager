@@ -105,47 +105,59 @@ pub fn transfer_uri(input: &str) -> Result<hics_fm_core::Uri, VfsError> {
     }
 }
 
-#[test]
-fn transfer_boundary_rejects_virtual_writes_before_path_resolution() -> Result<(), VfsError> {
-    for input in ["computer:///", "COMPUTER:///x", "computer:/target"] {
-        assert!(
-            matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "computer", .. })),
-            "computer destination {input:?} was not rejected as unsupported"
-        );
-    }
-    for input in ["trash:///files/name", "TRASH:///%66iles/name", "trash:/files/../files/name"] {
-        assert!(
-            matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "trash", .. })),
-            "trash destination {input:?} was not rejected as unsupported"
-        );
-    }
-    for input in ["relative", "/absolute", "file://evil/path"] {
-        assert!(transfer_uri(input).is_err(), "noncanonical transfer URI {input:?} was accepted");
-    }
-    assert_eq!(transfer_uri("file:///data/%FF")?.local_bytes(), b"/data/\xff");
-    Ok(())
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[test]
-fn typed_route_selects_archive_scheme_without_a_local_fallback() -> Result<(), VfsError> {
-    let registry = BackendRegistry::default();
-    let archive = hics_fm_core::Uri::parse("archive:///tmp/a.zip!/member")
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    assert!(
-        matches!(
-            registry.resolve_uri(&archive, None),
-            Err(VfsError::BackendUnavailable { scheme, .. }) if scheme == "archive"
-        ),
-        "an archive member must resolve the archive scheme, never the local file scheme"
-    );
-    let local = hics_fm_core::Uri::parse("file:///tmp/a")
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    assert!(
-        matches!(
-            registry.resolve_uri(&local, None),
-            Err(VfsError::BackendUnavailable { scheme, .. }) if scheme == "file"
-        ),
-        "a local file must resolve the file scheme"
-    );
-    Ok(())
+    #[test]
+    fn transfer_boundary_rejects_virtual_writes_before_path_resolution() -> Result<(), VfsError> {
+        for input in ["computer:///", "COMPUTER:///x", "computer:/target"] {
+            assert!(
+                matches!(
+                    transfer_uri(input),
+                    Err(VfsError::Unsupported { scheme: "computer", .. })
+                ),
+                "computer destination {input:?} was not rejected as unsupported"
+            );
+        }
+        for input in ["trash:///files/name", "TRASH:///%66iles/name", "trash:/files/../files/name"]
+        {
+            assert!(
+                matches!(transfer_uri(input), Err(VfsError::Unsupported { scheme: "trash", .. })),
+                "trash destination {input:?} was not rejected as unsupported"
+            );
+        }
+        for input in ["relative", "/absolute", "file://evil/path"] {
+            assert!(
+                transfer_uri(input).is_err(),
+                "noncanonical transfer URI {input:?} was accepted"
+            );
+        }
+        assert_eq!(transfer_uri("file:///data/%FF")?.local_bytes(), b"/data/\xff");
+        Ok(())
+    }
+
+    #[test]
+    fn typed_route_selects_archive_scheme_without_a_local_fallback() -> Result<(), VfsError> {
+        let registry = BackendRegistry::default();
+        let archive = hics_fm_core::Uri::parse("archive:///tmp/a.zip!/member")
+            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        assert!(
+            matches!(
+                registry.resolve_uri(&archive, None),
+                Err(VfsError::BackendUnavailable { scheme, .. }) if scheme == "archive"
+            ),
+            "an archive member must resolve the archive scheme, never the local file scheme"
+        );
+        let local = hics_fm_core::Uri::parse("file:///tmp/a")
+            .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+        assert!(
+            matches!(
+                registry.resolve_uri(&local, None),
+                Err(VfsError::BackendUnavailable { scheme, .. }) if scheme == "file"
+            ),
+            "a local file must resolve the file scheme"
+        );
+        Ok(())
+    }
 }

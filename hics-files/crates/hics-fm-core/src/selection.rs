@@ -217,199 +217,196 @@ mod tests {
         selection.select_range(EntryId(2), &order);
         assert_eq!(selection.ids().collect::<Vec<_>>(), vec![EntryId(2)]);
     }
-}
+    mod interaction {
+        use super::super::*;
 
-#[cfg(test)]
-mod interaction_tests {
-    use super::*;
+        fn ids(values: &[u64]) -> Vec<EntryId> {
+            values.iter().map(|value| EntryId(*value)).collect()
+        }
 
-    fn ids(values: &[u64]) -> Vec<EntryId> {
-        values.iter().map(|value| EntryId(*value)).collect()
+        /// REQ-SEL-010: a Shift range follows display order, never the byte order of names.
+        ///
+        /// The `order` argument *is* the projected display order, so a list whose display order
+        /// differs from its numeric identity must still select by position.
+        #[test]
+        fn a_range_follows_display_order_not_identity_order() {
+            let mut selection = Selection::default();
+            // Display order is 3, 1, 2 — deliberately not sorted by identity.
+            let order = ids(&[3, 1, 2]);
+            selection.replace(EntryId(3));
+            // `replace` already anchors on 3, which is the real path a click takes.
+            selection.select_range(EntryId(2), &order);
+            let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            picked.sort_unstable();
+            // Anchor 3 is displayed first and target 2 last, so the whole list is the span.
+            // Sorted by identity the result is 1,2,3 — the opposite of the display order,
+            // which is exactly what proves the range followed position, not identity.
+            assert_eq!(picked, vec![1, 2, 3], "the whole displayed span must be selected");
+        }
+
+        /// REQ-SEL-008: a Shift click with no anchor behaves like Replace and sets the anchor.
+        #[test]
+        fn a_shift_click_without_an_anchor_replaces_and_sets_the_anchor() {
+            let mut selection = Selection::default();
+            let order = ids(&[1, 2, 3, 4]);
+            // No anchor exists: this is the state a fresh view is in before any click, which
+            // is what the UI reaches with `clear()` (no anchor) followed by a range.
+            selection.clear();
+            selection.select_range(EntryId(2), &order);
+            let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            assert_eq!(picked, vec![2]);
+            assert_eq!(selection.anchor(), Some(EntryId(2)), "the target becomes the anchor");
+        }
+
+        /// REQ-SEL-011: Ctrl+Shift adds a range without dropping the earlier selection.
+        #[test]
+        fn an_added_range_keeps_the_existing_selection() {
+            let mut selection = Selection::default();
+            let order = ids(&[1, 2, 3, 4, 5]);
+            selection.replace(EntryId(1));
+            selection.anchor_if_absent(EntryId(1));
+            selection.add_range(EntryId(3), &order);
+            let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            picked.sort_unstable();
+            assert_eq!(picked, vec![1, 2, 3]);
+        }
+
+        /// REQ-SEL-009: Ctrl-clicking the only selected row leaves a defined, testable state.
+        ///
+        /// The implementation toggles it off; the requirement allows either behaviour but
+        /// demands it be determinate. This test pins the choice so a change is visible.
+        #[test]
+        fn toggling_the_only_selected_row_is_determinate() {
+            let mut selection = Selection::default();
+            selection.replace(EntryId(7));
+            selection.toggle(EntryId(7));
+            assert_eq!(selection.ids().count(), 0, "toggling the sole row clears the selection");
+            // The lead survives so the keyboard cursor does not jump.
+            assert_eq!(selection.lead(), Some(EntryId(7)));
+        }
+
+        /// REQ-SEL-005: a modifier click changes the cursor only where the spec allows.
+        ///
+        /// `toggle` moves the lead to the clicked row; `select_range` also sets it. Nothing
+        /// else may move it, so this pins that a plain replace does move it and an add_range
+        /// on an unchanged anchor keeps the clicked row as the lead.
+        #[test]
+        fn the_lead_follows_the_clicked_row_and_nothing_else() {
+            let mut selection = Selection::default();
+            let order = ids(&[1, 2, 3]);
+            selection.replace(EntryId(1));
+            assert_eq!(selection.lead(), Some(EntryId(1)));
+            selection.toggle(EntryId(2));
+            assert_eq!(selection.lead(), Some(EntryId(2)));
+            selection.select_range(EntryId(3), &order);
+            assert_eq!(selection.lead(), Some(EntryId(3)));
+        }
+
+        #[test]
+        fn a_disappeared_anchor_is_replaced_once_and_reconciled_by_identity() {
+            let mut selection = Selection::default();
+            selection.replace(EntryId(99));
+            let order = ids(&[3, 5, 1]);
+            selection.select_range(EntryId(3), &order);
+            assert_eq!(selection.anchor(), Some(EntryId(3)));
+            selection.select_range(EntryId(1), &order);
+            assert_eq!(selection.anchor(), Some(EntryId(3)));
+            assert!(!selection.is_empty(), "visible range lost after anchor replacement");
+            selection.reconcile(&[EntryId(3)].into());
+            assert_eq!(selection.lead(), None);
+            assert_eq!(selection.anchor(), Some(EntryId(3)));
+            selection.reconcile(&std::collections::BTreeSet::new());
+            assert_eq!(selection.anchor(), None);
+            assert!(selection.is_empty(), "removed identities survived reconciliation");
+        }
+
+        /// A removed row never promotes a neighbour into the selection.
+        #[test]
+        fn reconciling_removed_rows_does_not_select_a_replacement() {
+            let mut selection = Selection::default();
+            selection.replace(EntryId(1));
+            selection.anchor_if_absent(EntryId(1));
+            selection.add_range(EntryId(3), &ids(&[1, 2, 3]));
+            let present: BTreeSet<EntryId> = ids(&[1, 3]).into_iter().collect();
+            selection.reconcile(&present);
+            let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            assert_eq!(picked, vec![1, 3], "only the surviving identities remain");
+        }
     }
 
-    /// REQ-SEL-010: a Shift range follows display order, never the byte order of names.
-    ///
-    /// The `order` argument *is* the projected display order, so a list whose display order
-    /// differs from its numeric identity must still select by position.
-    #[test]
-    fn a_range_follows_display_order_not_identity_order() {
-        let mut selection = Selection::default();
-        // Display order is 3, 1, 2 — deliberately not sorted by identity.
-        let order = ids(&[3, 1, 2]);
-        selection.replace(EntryId(3));
-        // `replace` already anchors on 3, which is the real path a click takes.
-        selection.select_range(EntryId(2), &order);
-        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        picked.sort_unstable();
-        // Anchor 3 is displayed first and target 2 last, so the whole list is the span.
-        // Sorted by identity the result is 1,2,3 — the opposite of the display order,
-        // which is exactly what proves the range followed position, not identity.
-        assert_eq!(picked, vec![1, 2, 3], "the whole displayed span must be selected");
-    }
+    mod anchor {
+        use super::super::*;
 
-    /// REQ-SEL-008: a Shift click with no anchor behaves like Replace and sets the anchor.
-    #[test]
-    fn a_shift_click_without_an_anchor_replaces_and_sets_the_anchor() {
-        let mut selection = Selection::default();
-        let order = ids(&[1, 2, 3, 4]);
-        // No anchor exists: this is the state a fresh view is in before any click, which
-        // is what the UI reaches with `clear()` (no anchor) followed by a range.
-        selection.clear();
-        selection.select_range(EntryId(2), &order);
-        let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        assert_eq!(picked, vec![2]);
-        assert_eq!(selection.anchor(), Some(EntryId(2)), "the target becomes the anchor");
-    }
+        fn ids(values: &[u64]) -> Vec<EntryId> {
+            values.iter().map(|value| EntryId(*value)).collect()
+        }
 
-    /// REQ-SEL-011: Ctrl+Shift adds a range without dropping the earlier selection.
-    #[test]
-    fn an_added_range_keeps_the_existing_selection() {
-        let mut selection = Selection::default();
-        let order = ids(&[1, 2, 3, 4, 5]);
-        selection.replace(EntryId(1));
-        selection.anchor_if_absent(EntryId(1));
-        selection.add_range(EntryId(3), &order);
-        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        picked.sort_unstable();
-        assert_eq!(picked, vec![1, 2, 3]);
-    }
+        /// REQ-SEL-019: a Ctrl-click must not move the anchor, so a following Shift-click
+        /// still ranges from the original point.
+        #[test]
+        fn toggling_never_moves_the_anchor() {
+            let mut selection = Selection::default();
+            selection.replace(EntryId(2));
+            let anchor_before = selection.anchor();
+            selection.toggle(EntryId(5));
+            assert_eq!(selection.anchor(), anchor_before, "Ctrl-click keeps the anchor");
+            // The range that follows still starts at the original anchor.
+            selection.select_range(EntryId(4), &ids(&[1, 2, 3, 4, 5]));
+            let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            picked.sort_unstable();
+            assert_eq!(picked, vec![2, 3, 4], "the range starts at the anchor, not the toggle");
+        }
 
-    /// REQ-SEL-009: Ctrl-clicking the only selected row leaves a defined, testable state.
-    ///
-    /// The implementation toggles it off; the requirement allows either behaviour but
-    /// demands it be determinate. This test pins the choice so a change is visible.
-    #[test]
-    fn toggling_the_only_selected_row_is_determinate() {
-        let mut selection = Selection::default();
-        selection.replace(EntryId(7));
-        selection.toggle(EntryId(7));
-        assert_eq!(selection.ids().count(), 0, "toggling the sole row clears the selection");
-        // The lead survives so the keyboard cursor does not jump.
-        assert_eq!(selection.lead(), Some(EntryId(7)));
-    }
+        /// REQ-SEL-023: a range is computed over the display order, which the caller passes as
+        /// `order`; a list whose display order differs from its identity order proves it.
+        #[test]
+        fn a_range_uses_the_display_index_not_the_stored_order() {
+            let mut selection = Selection::default();
+            // Display order is 10, 40, 20, 30: ranging from 10 to 20 must take 10, 40 and 20.
+            // An identity-ordered span from 10 to 20 would take 10, 20 — a different set, so
+            // this distinguishes the two rules rather than merely accepting both.
+            let display = ids(&[10, 40, 20, 30]);
+            selection.replace(EntryId(10));
+            selection.select_range(EntryId(20), &display);
+            let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            picked.sort_unstable();
+            assert_eq!(picked, vec![10, 20, 40], "the span follows display positions");
+        }
 
-    /// REQ-SEL-005: a modifier click changes the cursor only where the spec allows.
-    ///
-    /// `toggle` moves the lead to the clicked row; `select_range` also sets it. Nothing
-    /// else may move it, so this pins that a plain replace does move it and an add_range
-    /// on an unchanged anchor keeps the clicked row as the lead.
-    #[test]
-    fn the_lead_follows_the_clicked_row_and_nothing_else() {
-        let mut selection = Selection::default();
-        let order = ids(&[1, 2, 3]);
-        selection.replace(EntryId(1));
-        assert_eq!(selection.lead(), Some(EntryId(1)));
-        selection.toggle(EntryId(2));
-        assert_eq!(selection.lead(), Some(EntryId(2)));
-        selection.select_range(EntryId(3), &order);
-        assert_eq!(selection.lead(), Some(EntryId(3)));
-    }
+        /// REQ-SEL-024: "select all" covers exactly the visible set, and the caller can tell
+        /// how many of the total that is.
+        #[test]
+        fn select_all_covers_only_the_visible_set() {
+            let mut selection = Selection::default();
+            let visible = ids(&[1, 2, 3]);
+            selection.select_all(&visible);
+            assert_eq!(selection.ids().count(), 3);
+            // A filtered view selects only what the filter left visible.
+            let filtered = ids(&[2]);
+            selection.select_all(&filtered);
+            let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            assert_eq!(picked, vec![2], "select all must not resurrect filtered-out rows");
+        }
 
-    #[test]
-    fn a_disappeared_anchor_is_replaced_once_and_reconciled_by_identity() {
-        let mut selection = Selection::default();
-        selection.replace(EntryId(99));
-        let order = ids(&[3, 5, 1]);
-        selection.select_range(EntryId(3), &order);
-        assert_eq!(selection.anchor(), Some(EntryId(3)));
-        selection.select_range(EntryId(1), &order);
-        assert_eq!(selection.anchor(), Some(EntryId(3)));
-        assert!(!selection.is_empty(), "visible range lost after anchor replacement");
-        selection.reconcile(&[EntryId(3)].into());
-        assert_eq!(selection.lead(), None);
-        assert_eq!(selection.anchor(), Some(EntryId(3)));
-        selection.reconcile(&std::collections::BTreeSet::new());
-        assert_eq!(selection.anchor(), None);
-        assert!(selection.is_empty(), "removed identities survived reconciliation");
-    }
+        /// REQ-SEL-022: the cursor exists even with nothing selected.
+        #[test]
+        fn the_lead_can_exist_without_a_selection() {
+            let mut selection = Selection::default();
+            selection.replace(EntryId(1));
+            selection.toggle(EntryId(1));
+            assert_eq!(selection.ids().count(), 0, "nothing is selected");
+            assert_eq!(selection.lead(), Some(EntryId(1)), "the cursor survives");
+        }
 
-    /// A removed row never promotes a neighbour into the selection.
-    #[test]
-    fn reconciling_removed_rows_does_not_select_a_replacement() {
-        let mut selection = Selection::default();
-        selection.replace(EntryId(1));
-        selection.anchor_if_absent(EntryId(1));
-        selection.add_range(EntryId(3), &ids(&[1, 2, 3]));
-        let present: BTreeSet<EntryId> = ids(&[1, 3]).into_iter().collect();
-        selection.reconcile(&present);
-        let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        assert_eq!(picked, vec![1, 3], "only the surviving identities remain");
-    }
-}
-
-#[cfg(test)]
-mod anchor_tests {
-    use super::*;
-
-    fn ids(values: &[u64]) -> Vec<EntryId> {
-        values.iter().map(|value| EntryId(*value)).collect()
-    }
-
-    /// REQ-SEL-019: a Ctrl-click must not move the anchor, so a following Shift-click
-    /// still ranges from the original point.
-    #[test]
-    fn toggling_never_moves_the_anchor() {
-        let mut selection = Selection::default();
-        selection.replace(EntryId(2));
-        let anchor_before = selection.anchor();
-        selection.toggle(EntryId(5));
-        assert_eq!(selection.anchor(), anchor_before, "Ctrl-click keeps the anchor");
-        // The range that follows still starts at the original anchor.
-        selection.select_range(EntryId(4), &ids(&[1, 2, 3, 4, 5]));
-        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        picked.sort_unstable();
-        assert_eq!(picked, vec![2, 3, 4], "the range starts at the anchor, not the toggle");
-    }
-
-    /// REQ-SEL-023: a range is computed over the display order, which the caller passes as
-    /// `order`; a list whose display order differs from its identity order proves it.
-    #[test]
-    fn a_range_uses_the_display_index_not_the_stored_order() {
-        let mut selection = Selection::default();
-        // Display order is 10, 40, 20, 30: ranging from 10 to 20 must take 10, 40 and 20.
-        // An identity-ordered span from 10 to 20 would take 10, 20 — a different set, so
-        // this distinguishes the two rules rather than merely accepting both.
-        let display = ids(&[10, 40, 20, 30]);
-        selection.replace(EntryId(10));
-        selection.select_range(EntryId(20), &display);
-        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        picked.sort_unstable();
-        assert_eq!(picked, vec![10, 20, 40], "the span follows display positions");
-    }
-
-    /// REQ-SEL-024: "select all" covers exactly the visible set, and the caller can tell
-    /// how many of the total that is.
-    #[test]
-    fn select_all_covers_only_the_visible_set() {
-        let mut selection = Selection::default();
-        let visible = ids(&[1, 2, 3]);
-        selection.select_all(&visible);
-        assert_eq!(selection.ids().count(), 3);
-        // A filtered view selects only what the filter left visible.
-        let filtered = ids(&[2]);
-        selection.select_all(&filtered);
-        let picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        assert_eq!(picked, vec![2], "select all must not resurrect filtered-out rows");
-    }
-
-    /// REQ-SEL-022: the cursor exists even with nothing selected.
-    #[test]
-    fn the_lead_can_exist_without_a_selection() {
-        let mut selection = Selection::default();
-        selection.replace(EntryId(1));
-        selection.toggle(EntryId(1));
-        assert_eq!(selection.ids().count(), 0, "nothing is selected");
-        assert_eq!(selection.lead(), Some(EntryId(1)), "the cursor survives");
-    }
-
-    /// Invert selects the complement of the visible set only.
-    #[test]
-    fn inverting_stays_inside_the_visible_set() {
-        let mut selection = Selection::default();
-        selection.replace(EntryId(99));
-        selection.invert(&ids(&[1, 2, 3]));
-        let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
-        picked.sort_unstable();
-        assert_eq!(picked, vec![1, 2, 3], "a stale identity is not part of the result");
+        /// Invert selects the complement of the visible set only.
+        #[test]
+        fn inverting_stays_inside_the_visible_set() {
+            let mut selection = Selection::default();
+            selection.replace(EntryId(99));
+            selection.invert(&ids(&[1, 2, 3]));
+            let mut picked: Vec<u64> = selection.ids().map(|id| id.0).collect();
+            picked.sort_unstable();
+            assert_eq!(picked, vec![1, 2, 3], "a stale identity is not part of the result");
+        }
     }
 }

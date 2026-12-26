@@ -717,30 +717,6 @@ impl qobject::FolderModel {
 }
 
 #[cfg(test)]
-mod drop_tests {
-    #[test]
-    fn inconsistent_cut_must_never_move_another_uri() {
-        let raw = "file:///a\r\n";
-        for (gnome, kde, cut) in [
-            ("cut\nfile:///b", "", true),
-            ("copy\nfile:///a", "1", true),
-            ("", "1", false),
-            ("", "0", true),
-            ("", "invalid", false),
-        ] {
-            assert!(
-                !super::valid_drop_effect(raw, gnome, kde, cut),
-                "ambiguous drop admitted: {gnome}/{kde}"
-            );
-        }
-        assert!(
-            super::valid_drop_effect(raw, "cut\nfile:///a", "1", true),
-            "consistent cut refused"
-        );
-    }
-}
-
-#[cfg(test)]
 mod tests {
     use super::*;
     #[test]
@@ -824,5 +800,27 @@ mod tests {
             );
         }
         Ok(())
+    }
+    mod drop {
+        #[test]
+        fn inconsistent_cut_must_never_move_another_uri() {
+            let raw = "file:///a\r\n";
+            for (gnome, kde, cut) in [
+                ("cut\nfile:///b", "", true),
+                ("copy\nfile:///a", "1", true),
+                ("", "1", false),
+                ("", "0", true),
+                ("", "invalid", false),
+            ] {
+                assert!(
+                    !super::super::valid_drop_effect(raw, gnome, kde, cut),
+                    "ambiguous drop admitted: {gnome}/{kde}"
+                );
+            }
+            assert!(
+                super::super::valid_drop_effect(raw, "cut\nfile:///a", "1", true),
+                "consistent cut refused"
+            );
+        }
     }
 }

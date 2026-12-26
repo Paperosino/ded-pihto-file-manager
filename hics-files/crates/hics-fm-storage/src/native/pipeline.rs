@@ -262,79 +262,84 @@ fn chunk_size(read: u64, packet: u64, overhead: u64) -> Result<usize> {
     usize::try_from(size).map_err(|_| crate::StorageError::Limit)
 }
 
-#[test]
-fn read_limits_respect_framing_and_server_ceiling() {
-    assert_eq!(chunk_size(0, 0, 9), Ok(32768));
-    assert_eq!(chunk_size(524288, 524288, 9), Ok(262144));
-    assert_eq!(chunk_size(131072, 0, 9), Ok(32768));
-    assert_eq!(chunk_size(261120, 262144, 277), Ok(98304));
-    assert_eq!(chunk_size(16384, 0, 9), Ok(16384));
-    assert_eq!(chunk_size(32768, 1024, 9), Ok(1015));
-    assert!(
-        chunk_size(4096, 9, 9).is_err(),
-        "4096-byte chunk accepted a 9-byte packet limit with 9 bytes of overhead"
-    );
-    assert_eq!(chunk_size(262144, 32768, 277), Ok(32491));
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[test]
-fn requests_are_in_flight_and_reordered_before_delivery() -> std::io::Result<()> {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
-        let (stream, mut server) = tokio::io::duplex(8192);
-        let protocol = async move {
-            assert_eq!(server.read_u32().await?, 5);
-            assert_eq!(server.read_u8().await?, 1);
-            assert_eq!(server.read_u32().await?, 3);
-            server.write_all(&[0, 0, 0, 5, 2, 0, 0, 0, 3]).await?;
-            for group in 0..2 {
-                let mut replies = Vec::new();
-                // Withhold every reply until the configured window is full.
-                for i in 0..8 {
-                    assert_eq!(server.read_u32().await?, 22);
-                    assert_eq!(server.read_u8().await?, 5);
-                    let id = server.read_u32().await?;
-                    assert_eq!(server.read_u32().await?, 1);
-                    assert_eq!(server.read_u8().await?, b'h');
-                    let pos = server.read_u64().await?;
-                    assert_eq!(pos, 8 * group + i);
-                    assert_eq!(server.read_u32().await?, 1);
-                    replies.push((id, u8::try_from(pos).map_err(std::io::Error::other)?));
+    #[test]
+    fn read_limits_respect_framing_and_server_ceiling() {
+        assert_eq!(chunk_size(0, 0, 9), Ok(32768));
+        assert_eq!(chunk_size(524288, 524288, 9), Ok(262144));
+        assert_eq!(chunk_size(131072, 0, 9), Ok(32768));
+        assert_eq!(chunk_size(261120, 262144, 277), Ok(98304));
+        assert_eq!(chunk_size(16384, 0, 9), Ok(16384));
+        assert_eq!(chunk_size(32768, 1024, 9), Ok(1015));
+        assert!(
+            chunk_size(4096, 9, 9).is_err(),
+            "4096-byte chunk accepted a 9-byte packet limit with 9 bytes of overhead"
+        );
+        assert_eq!(chunk_size(262144, 32768, 277), Ok(32491));
+    }
+
+    #[test]
+    fn requests_are_in_flight_and_reordered_before_delivery() -> std::io::Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+            let (stream, mut server) = tokio::io::duplex(8192);
+            let protocol = async move {
+                assert_eq!(server.read_u32().await?, 5);
+                assert_eq!(server.read_u8().await?, 1);
+                assert_eq!(server.read_u32().await?, 3);
+                server.write_all(&[0, 0, 0, 5, 2, 0, 0, 0, 3]).await?;
+                for group in 0..2 {
+                    let mut replies = Vec::new();
+                    // Withhold every reply until the configured window is full.
+                    for i in 0..8 {
+                        assert_eq!(server.read_u32().await?, 22);
+                        assert_eq!(server.read_u8().await?, 5);
+                        let id = server.read_u32().await?;
+                        assert_eq!(server.read_u32().await?, 1);
+                        assert_eq!(server.read_u8().await?, b'h');
+                        let pos = server.read_u64().await?;
+                        assert_eq!(pos, 8 * group + i);
+                        assert_eq!(server.read_u32().await?, 1);
+                        replies.push((id, u8::try_from(pos).map_err(std::io::Error::other)?));
+                    }
+                    // All immediately available requests have been polled.
+                    assert!(
+                        server.read_u8().now_or_never().is_none(),
+                        "pipeline sent an extra request before receiving an outstanding reply"
+                    );
+                    for (id, value) in replies.into_iter().rev() {
+                        server.write_u32(10).await?;
+                        server.write_u8(103).await?;
+                        server.write_u32(id).await?;
+                        server.write_u32(1).await?;
+                        server.write_u8(value).await?;
+                    }
                 }
-                // All immediately available requests have been polled.
-                assert!(
-                    server.read_u8().now_or_never().is_none(),
-                    "pipeline sent an extra request before receiving an outstanding reply"
-                );
-                for (id, value) in replies.into_iter().rev() {
-                    server.write_u32(10).await?;
-                    server.write_u8(103).await?;
-                    server.write_u32(id).await?;
-                    server.write_u32(1).await?;
-                    server.write_u8(value).await?;
-                }
-            }
-            Ok::<_, std::io::Error>(())
-        };
-        let client = async {
-            let raw = RawSftpSession::new(stream);
-            raw.set_timeout(2).await;
-            raw.init().await.map_err(std::io::Error::other)?;
-            let reader = Reader {
-                flow: Arc::new(flow::Flow::new(8, 8)),
-                raw,
-                chunk: 1,
-                handle: "h".to_owned(),
-                size: 16,
-                mtime: None,
+                Ok::<_, std::io::Error>(())
             };
-            let blocks: Vec<Vec<u8>> =
-                reader.blocks(0, 16, 8).try_collect().await.map_err(std::io::Error::other)?;
-            assert_eq!(blocks.concat(), (0_u8..16).collect::<Vec<_>>());
-            Ok::<_, std::io::Error>(())
-        };
-        use futures::FutureExt;
-        tokio::try_join!(client, protocol)?;
-        Ok(())
-    })
+            let client = async {
+                let raw = RawSftpSession::new(stream);
+                raw.set_timeout(2).await;
+                raw.init().await.map_err(std::io::Error::other)?;
+                let reader = Reader {
+                    flow: Arc::new(flow::Flow::new(8, 8)),
+                    raw,
+                    chunk: 1,
+                    handle: "h".to_owned(),
+                    size: 16,
+                    mtime: None,
+                };
+                let blocks: Vec<Vec<u8>> =
+                    reader.blocks(0, 16, 8).try_collect().await.map_err(std::io::Error::other)?;
+                assert_eq!(blocks.concat(), (0_u8..16).collect::<Vec<_>>());
+                Ok::<_, std::io::Error>(())
+            };
+            use futures::FutureExt;
+            tokio::try_join!(client, protocol)?;
+            Ok(())
+        })
+    }
 }

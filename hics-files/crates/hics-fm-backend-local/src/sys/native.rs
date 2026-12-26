@@ -245,6 +245,112 @@ mod tests {
         }
         assert!(decode_records(&[]).is_ok(), "empty directory buffer was rejected");
     }
+    mod mask {
+        use super::super::*;
+
+        /// REQ-META-038: an unreported field is absent, whatever its value looks like.
+        ///
+        /// The regression this guards against is reading the field instead of the mask: on a
+        /// kernel that does report btime, only a direct test of the rule catches it.
+        #[test]
+        fn the_mask_decides_never_the_value() {
+            // Bit not set: absent, even though the value is non-zero.
+            assert_eq!(optional_stamp(0, libc::STATX_BTIME, 1700, 5), None);
+            // Bit not set and the value is zero: still absent, not "the epoch".
+            assert_eq!(optional_stamp(0, libc::STATX_BTIME, 0, 0), None);
+            // Bit set: present, including a genuine zero.
+            assert_eq!(
+                optional_stamp(libc::STATX_BTIME, libc::STATX_BTIME, 1700, 5),
+                Some(Timestamp { sec: 1700, nsec: 5 })
+            );
+            // A different bit being set says nothing about this one.
+            assert_eq!(optional_stamp(libc::STATX_MTIME, libc::STATX_BTIME, 1700, 0), None);
+        }
+
+        #[test]
+        fn compare_listing_masks_on_ten_thousand_entries() -> Result<(), Box<dyn std::error::Error>>
+        {
+            use std::{fs::File, os::fd::AsRawFd, time::Instant};
+            let root = tempfile::tempdir()?;
+            for n in 0..10_000 {
+                File::create(root.path().join(format!("row-{n}")))?;
+            }
+            let measure = |full: bool| -> Result<u128, Box<dyn std::error::Error>> {
+                let dir = File::open(root.path())?;
+                let fd = dir.as_raw_fd();
+                let mut buffer = vec![0; 65536];
+                let mut count = 0;
+                let start = Instant::now();
+                loop {
+                    let n = read_directory(fd, &mut buffer)?;
+                    if n == 0 {
+                        break;
+                    }
+                    for (name, _) in decode_records(&buffer[..n])? {
+                        if name == b"." || name == b".." {
+                            continue;
+                        }
+                        let meta = if full {
+                            stat_at(fd, &name, Follow::NoFollow, StatSync::Cached)?
+                        } else {
+                            stat_listing_at(fd, &name, StatSync::Cached)?
+                        };
+                        assert_eq!(meta.kind, EntryKind::File);
+                        count += 1;
+                    }
+                }
+                assert_eq!(count, 10000);
+                Ok(start.elapsed().as_micros())
+            };
+            // Warm both paths, then alternate which mask runs first.
+            measure(false)?;
+            measure(true)?;
+            let mut samples = [[0u128; 8]; 2];
+            for i in 0..8 {
+                for full in [i % 2 != 0, i % 2 == 0] {
+                    samples[usize::from(full)][i] = measure(full)?;
+                }
+            }
+            for (path, mut timings) in ["basic", "basic+birth+mount"].into_iter().zip(samples) {
+                timings.sort_unstable();
+                println!(
+                    "statx 10000 {path} median_us={} sorted_us={timings:?}",
+                    timings[3].midpoint(timings[4])
+                );
+            }
+            Ok(())
+        }
+
+        /// REQ-META-036: the listing asks for the basic statistics and nothing more.
+        ///
+        /// The requirement is a property of the request, so it is asserted on the constants
+        /// the two paths pass to `statx`: a later "just add MNT_ID here too" edit fails this
+        /// test instead of silently making every listed row cost a mount-id lookup.
+        #[test]
+        fn a_listing_row_requests_only_the_basic_statistics() {
+            assert_eq!(LISTING_MASK, libc::STATX_BASIC_STATS);
+            assert_eq!(LISTING_MASK & (libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK), 0);
+            // Everything a row displays is inside the listing mask.
+            for shown in [
+                libc::STATX_TYPE,
+                libc::STATX_MODE,
+                libc::STATX_NLINK,
+                libc::STATX_UID,
+                libc::STATX_GID,
+                libc::STATX_INO,
+                libc::STATX_SIZE,
+                libc::STATX_BLOCKS,
+                libc::STATX_MTIME,
+            ] {
+                assert_ne!(LISTING_MASK & shown, 0, "{shown:#x} missing from the listing mask");
+            }
+            // The lazy path adds exactly birth time and mount id to the listing fields.
+            assert_eq!(
+                LAZY_MASK,
+                LISTING_MASK | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK
+            );
+        }
+    }
 }
 
 /// `mkdirat`, confined to this module so the unsafe call has one home.
@@ -291,109 +397,6 @@ pub(crate) fn statvfs_at(directory: RawFd) -> io::Result<libc::statvfs> {
     Ok(unsafe { native.assume_init() })
 }
 
-#[cfg(test)]
-mod mask_tests {
-    use super::*;
-
-    /// REQ-META-038: an unreported field is absent, whatever its value looks like.
-    ///
-    /// The regression this guards against is reading the field instead of the mask: on a
-    /// kernel that does report btime, only a direct test of the rule catches it.
-    #[test]
-    fn the_mask_decides_never_the_value() {
-        // Bit not set: absent, even though the value is non-zero.
-        assert_eq!(optional_stamp(0, libc::STATX_BTIME, 1700, 5), None);
-        // Bit not set and the value is zero: still absent, not "the epoch".
-        assert_eq!(optional_stamp(0, libc::STATX_BTIME, 0, 0), None);
-        // Bit set: present, including a genuine zero.
-        assert_eq!(
-            optional_stamp(libc::STATX_BTIME, libc::STATX_BTIME, 1700, 5),
-            Some(Timestamp { sec: 1700, nsec: 5 })
-        );
-        // A different bit being set says nothing about this one.
-        assert_eq!(optional_stamp(libc::STATX_MTIME, libc::STATX_BTIME, 1700, 0), None);
-    }
-
-    #[test]
-    fn compare_listing_masks_on_ten_thousand_entries() -> Result<(), Box<dyn std::error::Error>> {
-        use std::{fs::File, os::fd::AsRawFd, time::Instant};
-        let root = tempfile::tempdir()?;
-        for n in 0..10_000 {
-            File::create(root.path().join(format!("row-{n}")))?;
-        }
-        let measure = |full: bool| -> Result<u128, Box<dyn std::error::Error>> {
-            let dir = File::open(root.path())?;
-            let fd = dir.as_raw_fd();
-            let mut buffer = vec![0; 65536];
-            let mut count = 0;
-            let start = Instant::now();
-            loop {
-                let n = read_directory(fd, &mut buffer)?;
-                if n == 0 {
-                    break;
-                }
-                for (name, _) in decode_records(&buffer[..n])? {
-                    if name == b"." || name == b".." {
-                        continue;
-                    }
-                    let meta = if full {
-                        stat_at(fd, &name, Follow::NoFollow, StatSync::Cached)?
-                    } else {
-                        stat_listing_at(fd, &name, StatSync::Cached)?
-                    };
-                    assert_eq!(meta.kind, EntryKind::File);
-                    count += 1;
-                }
-            }
-            assert_eq!(count, 10000);
-            Ok(start.elapsed().as_micros())
-        };
-        // Warm both paths, then alternate which mask runs first.
-        measure(false)?;
-        measure(true)?;
-        let mut samples = [[0u128; 8]; 2];
-        for i in 0..8 {
-            for full in [i % 2 != 0, i % 2 == 0] {
-                samples[usize::from(full)][i] = measure(full)?;
-            }
-        }
-        for (path, mut timings) in ["basic", "basic+birth+mount"].into_iter().zip(samples) {
-            timings.sort_unstable();
-            println!(
-                "statx 10000 {path} median_us={} sorted_us={timings:?}",
-                timings[3].midpoint(timings[4])
-            );
-        }
-        Ok(())
-    }
-
-    /// REQ-META-036: the listing asks for the basic statistics and nothing more.
-    ///
-    /// The requirement is a property of the request, so it is asserted on the constants
-    /// the two paths pass to `statx`: a later "just add MNT_ID here too" edit fails this
-    /// test instead of silently making every listed row cost a mount-id lookup.
-    #[test]
-    fn a_listing_row_requests_only_the_basic_statistics() {
-        assert_eq!(LISTING_MASK, libc::STATX_BASIC_STATS);
-        assert_eq!(LISTING_MASK & (libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK), 0);
-        // Everything a row displays is inside the listing mask.
-        for shown in [
-            libc::STATX_TYPE,
-            libc::STATX_MODE,
-            libc::STATX_NLINK,
-            libc::STATX_UID,
-            libc::STATX_GID,
-            libc::STATX_INO,
-            libc::STATX_SIZE,
-            libc::STATX_BLOCKS,
-            libc::STATX_MTIME,
-        ] {
-            assert_ne!(LISTING_MASK & shown, 0, "{shown:#x} missing from the listing mask");
-        }
-        // The lazy path adds exactly birth time and mount id to the listing fields.
-        assert_eq!(LAZY_MASK, LISTING_MASK | libc::STATX_BTIME | hics_fm_vfs::UNIQUE_MOUNT_MASK);
-    }
-}
 /// Cached eligibility is conservative. Per-file capability failures still fall back.
 pub(crate) fn batch_filesystem(fd: RawFd) -> bool {
     let start = std::time::Instant::now();

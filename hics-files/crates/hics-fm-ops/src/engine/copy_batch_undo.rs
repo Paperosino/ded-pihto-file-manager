@@ -239,75 +239,75 @@ mod tests {
     async fn undo_created_tree_preserves_unrecorded_arrivals() -> TestResult {
         undo_tree("arrival").await
     }
-}
+    mod large {
+        use super::super::*;
+        use hics_fm_backend_local::LocalBackend;
+        use hics_fm_core::DirGeneration;
+        use hics_fm_vfs::{Follow, StatSync, VfsBackend};
+        use std::{fs, os::unix::ffi::OsStrExt, sync::Arc};
 
-#[cfg(test)]
-mod large_tests {
-    use super::*;
-    use hics_fm_backend_local::LocalBackend;
-    use hics_fm_core::DirGeneration;
-    use hics_fm_vfs::{Follow, StatSync, VfsBackend};
-    use std::{fs, os::unix::ffi::OsStrExt, sync::Arc};
-
-    #[tokio::test]
-    async fn multipart_copy_undo_reopens_and_removes_only_created_files()
-    -> Result<(), Box<dyn std::error::Error>> {
-        let root = tempfile::tempdir()?;
-        let path = root.path().join("state/undo.jsonl");
-        let ctx = || OpContext::new(DirGeneration(1));
-        let backend = Arc::new(LocalBackend);
-        let source = root.path().join("source");
-        fs::write(&source, b"untouched")?;
-        let mut entries = Vec::new();
-        let folder = root.path().join("copies");
-        fs::create_dir(&folder)?;
-        for i in 0..512 {
-            let file = folder.join(format!("copy-{i}"));
-            fs::copy(&source, &file)?;
-            let target = Uri::from_absolute_bytes(file.as_os_str().as_bytes())?;
-            let id = backend
-                .stat(&target, Follow::NoFollow, StatSync::Refresh, ctx())
-                .await?
-                .local_identity
-                .ok_or("no identity")?;
-            entries.push(CopyBatchEntry { target: target.to_string(), identity: id.into() });
+        #[tokio::test]
+        async fn multipart_copy_undo_reopens_and_removes_only_created_files()
+        -> Result<(), Box<dyn std::error::Error>> {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("state/undo.jsonl");
+            let ctx = || OpContext::new(DirGeneration(1));
+            let backend = Arc::new(LocalBackend);
+            let source = root.path().join("source");
+            fs::write(&source, b"untouched")?;
+            let mut entries = Vec::new();
+            let folder = root.path().join("copies");
+            fs::create_dir(&folder)?;
+            for i in 0..512 {
+                let file = folder.join(format!("copy-{i}"));
+                fs::copy(&source, &file)?;
+                let target = Uri::from_absolute_bytes(file.as_os_str().as_bytes())?;
+                let id = backend
+                    .stat(&target, Follow::NoFollow, StatSync::Refresh, ctx())
+                    .await?
+                    .local_identity
+                    .ok_or("no identity")?;
+                entries.push(CopyBatchEntry { target: target.to_string(), identity: id.into() });
+            }
+            let engine =
+                OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+            let op = engine.remember_copy_batch(entries.clone(), ctx()).await?;
+            drop(engine);
+            let raw = fs::read(&path)?;
+            let mut lines = raw.split_inclusive(|b| *b == b'\n');
+            let first = lines.next().ok_or("no first part")?;
+            let second = lines.next().ok_or("no second part")?;
+            assert!(
+                first.len() <= 65536 && second.len() <= 65536,
+                "Undo parts must fit the record limit"
+            );
+            fs::write(&path, first)?;
+            let interrupted =
+                OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
+            assert!(
+                interrupted.latest_copy_batch().await?.is_none(),
+                "prefix must never authorize partial deletion"
+            );
+            drop(interrupted);
+            fs::write(&path, second)?;
+            assert!(
+                OperationEngine::open(path.clone(), backend.clone(), Limits::default())
+                    .await
+                    .is_err(),
+                "noninitial part cannot start a group"
+            );
+            fs::write(&path, &raw)?;
+            let reopened = OperationEngine::open(path, backend, Limits::default()).await?;
+            assert_eq!(
+                reopened.latest_copy_batch().await?,
+                Some((op, entries)),
+                "all identities must survive restart"
+            );
+            let receipts = reopened.undo_copy_batch(op, ctx()).await?;
+            assert_eq!(receipts.len(), 512, "one receipt per created file");
+            assert!(fs::read_dir(&folder)?.next().is_none(), "every created file must be removed");
+            assert_eq!(fs::read(source)?, b"untouched", "source data must survive Undo");
+            Ok(())
         }
-        let engine =
-            OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
-        let op = engine.remember_copy_batch(entries.clone(), ctx()).await?;
-        drop(engine);
-        let raw = fs::read(&path)?;
-        let mut lines = raw.split_inclusive(|b| *b == b'\n');
-        let first = lines.next().ok_or("no first part")?;
-        let second = lines.next().ok_or("no second part")?;
-        assert!(
-            first.len() <= 65536 && second.len() <= 65536,
-            "Undo parts must fit the record limit"
-        );
-        fs::write(&path, first)?;
-        let interrupted =
-            OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await?;
-        assert!(
-            interrupted.latest_copy_batch().await?.is_none(),
-            "prefix must never authorize partial deletion"
-        );
-        drop(interrupted);
-        fs::write(&path, second)?;
-        assert!(
-            OperationEngine::open(path.clone(), backend.clone(), Limits::default()).await.is_err(),
-            "noninitial part cannot start a group"
-        );
-        fs::write(&path, &raw)?;
-        let reopened = OperationEngine::open(path, backend, Limits::default()).await?;
-        assert_eq!(
-            reopened.latest_copy_batch().await?,
-            Some((op, entries)),
-            "all identities must survive restart"
-        );
-        let receipts = reopened.undo_copy_batch(op, ctx()).await?;
-        assert_eq!(receipts.len(), 512, "one receipt per created file");
-        assert!(fs::read_dir(&folder)?.next().is_none(), "every created file must be removed");
-        assert_eq!(fs::read(source)?, b"untouched", "source data must survive Undo");
-        Ok(())
     }
 }

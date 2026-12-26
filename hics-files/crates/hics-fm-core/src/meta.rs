@@ -425,6 +425,78 @@ mod tests {
         assert_eq!(acl_masked(0o7, None), 0o7);
         assert_eq!(acl_masked(0o5, Some(0o7)), 0o5);
     }
+    mod date {
+        use super::super::*;
+
+        /// REQ-META-011: an absent creation time must produce an empty string, because the
+        /// dialog hides the row on emptiness. A dash here would leak into the UI as "—".
+        #[test]
+        fn an_absent_creation_time_yields_an_empty_value() {
+            assert_eq!(optional_time(None).unwrap_or_default(), "");
+            assert!(
+                !optional_time(None).unwrap_or_default().contains('\u{2014}'),
+                "an absent time must not render as an em dash"
+            );
+            assert_eq!(optional_time(Some(1700)).unwrap_or_default(), "1700");
+        }
+    }
+
+    mod device {
+        use super::super::*;
+
+        /// Only a device node carries a device number; an ordinary file must not gain a row.
+        #[test]
+        fn only_devices_report_a_device_number() {
+            assert_eq!(device_number(EntryType::Special, (8, 1)), Some("8:1".to_owned()));
+            assert_eq!(device_number(EntryType::File, (8, 1)), None);
+            assert_eq!(device_number(EntryType::Directory, (0, 0)), None);
+            // A zero pair is the null device number: nothing to report.
+            assert_eq!(device_number(EntryType::Special, (0, 0)), None);
+        }
+
+        /// A block size of zero means "not reported", which must not become a row showing 0.
+        #[test]
+        fn a_zero_block_size_is_absent() {
+            assert_eq!(block_size_text(4096), Some("4096".to_owned()));
+            assert_eq!(block_size_text(0), None);
+        }
+    }
+
+    mod tally {
+        use super::super::*;
+
+        #[test]
+        fn two_names_for_one_inode_are_counted_once() {
+            let mut tally = SizeTally::default();
+            tally.add(Some((8, 100)), 4096, 1000);
+            tally.add(Some((8, 100)), 4096, 1000);
+            assert_eq!(tally.allocated(), 4096, "a hard link adds no space");
+            assert_eq!(tally.entries(), 2);
+            assert_eq!(tally.duplicates(), 1);
+        }
+
+        /// An inode number is unique only within its device, so the same number on another
+        /// device is a different file and must be counted.
+        #[test]
+        fn the_same_inode_on_another_device_is_a_different_file() {
+            let mut tally = SizeTally::default();
+            tally.add(Some((8, 100)), 4096, 1000);
+            tally.add(Some((9, 100)), 8192, 2000);
+            assert_eq!(tally.allocated(), 4096 + 8192);
+            assert_eq!(tally.duplicates(), 0);
+        }
+
+        /// Without an identity the entry is counted: understating a folder's size is worse
+        /// than overstating it for a link.
+        #[test]
+        fn an_entry_without_identity_is_always_counted() {
+            let mut tally = SizeTally::default();
+            tally.add(None, 1024, 500);
+            tally.add(None, 1024, 500);
+            assert_eq!(tally.allocated(), 2048);
+            assert_eq!(tally.duplicates(), 0);
+        }
+    }
 }
 
 /// The kind of an entry as the interface names it (REQ-META-002).
@@ -544,23 +616,6 @@ pub fn malformed_name(bytes: &[u8]) -> Option<MalformedName> {
     Some(MalformedName { display, hex })
 }
 
-#[cfg(test)]
-mod date_tests {
-    use super::*;
-
-    /// REQ-META-011: an absent creation time must produce an empty string, because the
-    /// dialog hides the row on emptiness. A dash here would leak into the UI as "—".
-    #[test]
-    fn an_absent_creation_time_yields_an_empty_value() {
-        assert_eq!(optional_time(None).unwrap_or_default(), "");
-        assert!(
-            !optional_time(None).unwrap_or_default().contains('\u{2014}'),
-            "an absent time must not render as an em dash"
-        );
-        assert_eq!(optional_time(Some(1700)).unwrap_or_default(), "1700");
-    }
-}
-
 /// Device text as "block 8:1" or "character 1:3" (REQ-META-015).
 ///
 /// Only a device node has a device number, and the major:minor pair is what names the
@@ -632,28 +687,6 @@ pub fn acl_marker(extended_acl: Option<bool>) -> &'static str {
 #[must_use]
 pub fn block_size_text(block_size: u32) -> Option<String> {
     (block_size > 0).then(|| block_size.to_string())
-}
-
-#[cfg(test)]
-mod device_tests {
-    use super::*;
-
-    /// Only a device node carries a device number; an ordinary file must not gain a row.
-    #[test]
-    fn only_devices_report_a_device_number() {
-        assert_eq!(device_number(EntryType::Special, (8, 1)), Some("8:1".to_owned()));
-        assert_eq!(device_number(EntryType::File, (8, 1)), None);
-        assert_eq!(device_number(EntryType::Directory, (0, 0)), None);
-        // A zero pair is the null device number: nothing to report.
-        assert_eq!(device_number(EntryType::Special, (0, 0)), None);
-    }
-
-    /// A block size of zero means "not reported", which must not become a row showing 0.
-    #[test]
-    fn a_zero_block_size_is_absent() {
-        assert_eq!(block_size_text(4096), Some("4096".to_owned()));
-        assert_eq!(block_size_text(0), None);
-    }
 }
 
 /// How many entries a directory holds, and how sure the number is (REQ-META-028).
@@ -812,42 +845,5 @@ impl SizeTally {
     #[must_use]
     pub fn duplicates(&self) -> u64 {
         self.duplicates
-    }
-}
-
-#[cfg(test)]
-mod tally_tests {
-    use super::*;
-
-    #[test]
-    fn two_names_for_one_inode_are_counted_once() {
-        let mut tally = SizeTally::default();
-        tally.add(Some((8, 100)), 4096, 1000);
-        tally.add(Some((8, 100)), 4096, 1000);
-        assert_eq!(tally.allocated(), 4096, "a hard link adds no space");
-        assert_eq!(tally.entries(), 2);
-        assert_eq!(tally.duplicates(), 1);
-    }
-
-    /// An inode number is unique only within its device, so the same number on another
-    /// device is a different file and must be counted.
-    #[test]
-    fn the_same_inode_on_another_device_is_a_different_file() {
-        let mut tally = SizeTally::default();
-        tally.add(Some((8, 100)), 4096, 1000);
-        tally.add(Some((9, 100)), 8192, 2000);
-        assert_eq!(tally.allocated(), 4096 + 8192);
-        assert_eq!(tally.duplicates(), 0);
-    }
-
-    /// Without an identity the entry is counted: understating a folder's size is worse
-    /// than overstating it for a link.
-    #[test]
-    fn an_entry_without_identity_is_always_counted() {
-        let mut tally = SizeTally::default();
-        tally.add(None, 1024, 500);
-        tally.add(None, 1024, 500);
-        assert_eq!(tally.allocated(), 2048);
-        assert_eq!(tally.duplicates(), 0);
     }
 }

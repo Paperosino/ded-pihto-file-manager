@@ -182,660 +182,10 @@ impl Drop for CopyJobRust {
         self.page_cancellation.cancel();
     }
 }
-impl qobject::CopyJob {
-    pub fn undo_copy(mut self: Pin<&mut Self>) {
-        if *self.busy() || !*self.can_undo() {
-            return;
-        }
-        let Some(op) = self.rust().undo_op else { return };
-        let Some(runtime) = crate::runtime_handle() else { return };
-        self.as_mut().set_busy(true);
-        self.as_mut().set_can_undo(false);
-        let qt = self.qt_thread();
-        runtime.spawn(async move {
-            let result = async {
-                let engine = crate::operations::engine().await?;
-                engine.undo_copy_batch(op, OpContext::new(DirGeneration(0))).await
-            }
-            .await;
-            crate::delivery(qt.queue(move |mut job| {
-                crate::require_gui_thread();
-                job.as_mut().set_busy(false);
-                job.as_mut().rust_mut().undo_op = None;
-                job.as_mut().set_can_undo(false);
-                if let Ok(receipts) = result {
-                    let parents: std::collections::BTreeSet<_> = receipts
-                        .iter()
-                        .filter_map(|receipt| {
-                            receipt.target.as_str().rsplit_once('/').map(|(p, _)| p)
-                        })
-                        .collect();
-                    for parent in parents {
-                        job.as_mut().directory_changed(&QString::from(parent));
-                    }
-                } else {
-                    job.as_mut().set_report_error(true);
-                    job.as_mut().set_report_status(crate::model::message("copy_undo_stopped", &[]));
-                }
-            }));
-        });
-    }
-    pub fn reset(mut self: Pin<&mut Self>) {
-        if !*self.busy() {
-            self.as_mut().rust_mut().space_prompt = None;
-            self.as_mut().set_snapshot(QString::default());
-        }
-    }
-    pub fn request_pause(mut self: Pin<&mut Self>, paused: bool) {
-        if *self.busy() {
-            self.rust().pause_control.request(paused);
-            self.as_mut().set_pause_requested(paused);
-        }
-    }
-    pub fn load_saved_report(mut self: Pin<&mut Self>) {
-        if *self.has_report() || *self.busy() || *self.saving_report() || *self.restoring_report() {
-            return;
-        }
-        let Some(runtime) = crate::runtime_handle() else {
-            return;
-        };
-        let serial = self.rust().serial;
-        self.as_mut().set_restoring_report(true);
-        self.as_mut().set_report_error(false);
-        self.as_mut().set_report_status(crate::model::message("report_loading", &[]));
-        let qt = self.qt_thread();
-        runtime.spawn(async move {
-            let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
-                let journal = crate::operations::journal_path().map_err(|e| e.to_string())?;
-                let parent = journal
-                    .parent()
-                    .ok_or_else(|| crate::model::message("report_state", &[]).to_string())?;
-                let Some(loaded) = crate::report_store::load(&parent.join("reports"))
-                    .map_err(|e| e.to_string())?
-                else {
-                    return Ok(None);
-                };
-                use std::os::unix::ffi::OsStrExt;
-                let uri = Uri::from_absolute_bytes(loaded.path.as_os_str().as_bytes())
-                    .map_err(|e| e.to_string())?
-                    .to_string();
-                let archive = Arc::new(loaded.report);
-                let pages = Arc::new(crate::report_pages::ReportPages::new(archive.clone()));
-                let errors = report_errors(&archive);
-                Ok(Some((archive, pages, loaded.summary, uri, errors)))
-            })
-            .await
-            .map_err(|e| e.to_string())
-            .and_then(|result| result);
-            crate::delivery(qt.queue(move |mut job| {
-                crate::require_gui_thread();
-                job.as_mut().set_restoring_report(false);
-                if job.rust().serial != serial || *job.has_report() {
-                    return;
-                }
-                match result {
-                    Ok(Some((archive, pages, summary, uri, errors))) => {
-                        job.as_mut().set_report_errors(QString::from(&errors));
-                        job.as_mut().rust_mut().last_report = Some(archive);
-                        job.as_mut().rust_mut().report_pages = Some(pages);
-                        job.as_mut().set_report_summary(QString::from(&summary));
-                        job.as_mut().set_report_uri(QString::from(&uri));
-                        job.as_mut().set_report_status(crate::model::message("report_loaded", &[]));
-                        job.as_mut().set_has_report(true);
-                    },
-                    Ok(None) => {
-                        job.as_mut().set_report_status(crate::model::message("report_absent", &[]))
-                    },
-                    Err(error) => {
-                        job.as_mut().set_report_error(true);
-                        job.as_mut().set_report_status(crate::model::message(
-                            "report_load_failed",
-                            &[&error.to_string()],
-                        ));
-                    },
-                }
-            }));
-        });
-    }
-    pub fn save_report(mut self: Pin<&mut Self>) {
-        if *self.saving_report() {
-            return;
-        }
-        let Some(report) = self.rust().last_report.clone() else {
-            return;
-        };
-        let Some(runtime) = crate::runtime_handle() else {
-            return;
-        };
-        let serial = self.rust().report_serial;
-        self.as_mut().set_report_error(false);
-        self.as_mut().set_saving_report(true);
-        self.as_mut().set_report_status(crate::model::message("report_saving", &[]));
-        let qt = self.qt_thread();
-        runtime.spawn(async move {
-            let result = tokio::task::spawn_blocking(move || -> Result<_, String> {
-                let journal =
-                    crate::operations::journal_path().map_err(|error| error.to_string())?;
-                let parent = journal
-                    .parent()
-                    .ok_or_else(|| crate::model::message("report_state", &[]).to_string())?;
-                let saved = crate::report_store::save(&report, &parent.join("reports"))
-                    .map_err(|error| error.to_string())?;
-                use std::os::unix::ffi::OsStrExt;
-                let uri = Uri::from_absolute_bytes(saved.path.as_os_str().as_bytes())
-                    .map_err(|error| error.to_string())?;
-                Ok((uri.to_string(), saved.durability_warning))
-            })
-            .await
-            .map_err(|error| error.to_string())
-            .and_then(|result| result);
-            crate::delivery(qt.queue(move |mut job| {
-                crate::require_gui_thread();
-                job.as_mut().set_saving_report(false);
-                if job.rust().report_serial != serial {
-                    return;
-                }
-                match result {
-                    Ok((uri, warning)) => {
-                        job.as_mut().set_report_error(warning.is_some());
-                        job.as_mut().set_report_uri(QString::from(&uri));
-                        job.as_mut().set_report_status(QString::from(
-                            &if let Some(warning) = warning {
-                                crate::model::message("report_durability", &[&warning.to_string()])
-                                    .to_string()
-                            } else {
-                                crate::model::message("report_saved", &[]).to_string()
-                            },
-                        ));
-                    },
-                    Err(error) => {
-                        job.as_mut().set_report_error(true);
-                        job.as_mut().set_report_status(crate::model::message(
-                            "report_save_failed",
-                            &[&error.to_string()],
-                        ));
-                    },
-                }
-            }));
-        });
-    }
-    pub fn load_report_page(self: Pin<&mut Self>, page: i32, problems: bool) {
-        self.request_report_page(page, problems, String::new());
-    }
-    pub fn search_report_page(self: Pin<&mut Self>, page: i32, problems: bool, query: &QString) {
-        self.request_report_page(page, problems, query.to_string());
-    }
-    fn request_report_page(mut self: Pin<&mut Self>, page: i32, problems: bool, query: String) {
-        let Some(serial) = self.rust().page_serial.checked_add(1) else {
-            self.as_mut().set_report_page_error(QString::from(
-                &crate::model::message("report_requests", &[]).to_string(),
-            ));
-            return;
-        };
-        self.rust().page_cancellation.cancel();
-        self.as_mut().rust_mut().page_cancellation = CancellationToken::new();
-        self.as_mut().rust_mut().page_serial = serial;
-        self.as_mut().rust_mut().pending_page = Some((page, problems, query, serial));
-        self.as_mut().set_report_page(QString::default());
-        self.as_mut().set_report_page_error(QString::default());
-        self.start_report_page();
-    }
-    fn start_report_page(mut self: Pin<&mut Self>) {
-        if *self.report_loading() {
-            return;
-        }
-        let Some((page, problems, query, serial)) = self.as_mut().rust_mut().pending_page.take()
-        else {
-            return;
-        };
-        let Some(pages) = self.rust().report_pages.clone() else {
-            return;
-        };
-        let Some(runtime) = crate::runtime_handle() else {
-            return;
-        };
-        let report_serial = self.rust().report_serial;
-        let cancellation = self.rust().page_cancellation.clone();
-        let qt = self.qt_thread();
-        self.as_mut().set_report_loading(true);
-        runtime.spawn(async move {
-            let worker_cancellation = cancellation.clone();
-            let result = tokio::task::spawn_blocking(move || {
-                if query.is_empty() {
-                    pages.page(page, problems)
-                } else {
-                    pages.search(page, problems, &query, &worker_cancellation)
-                }
-            })
-            .await
-            .unwrap_or_else(|error| {
-                Err(crate::model::message("report_read", &[&error.to_string()]).to_string())
-            });
-            crate::delivery(qt.queue(move |mut job| {
-                crate::require_gui_thread();
-                job.as_mut().set_report_loading(false);
-                if !cancellation.is_cancelled()
-                    && job.rust().page_serial == serial
-                    && job.rust().report_serial == report_serial
-                {
-                    match result {
-                        Ok(page) => job.as_mut().set_report_page(QString::from(&page)),
-                        Err(error) => job.as_mut().set_report_page_error(QString::from(&error)),
-                    }
-                }
-                job.start_report_page();
-            }));
-        });
-    }
-    pub fn cancel_report_page(mut self: Pin<&mut Self>) {
-        self.rust().page_cancellation.cancel();
-        self.as_mut().rust_mut().pending_page = None;
-        self.as_mut().set_report_page(QString::default());
-        self.as_mut().set_report_page_error(QString::default());
-    }
-    pub fn cancel(self: Pin<&mut Self>) {
-        self.rust().cancellation.cancel();
-    }
-    pub fn start_frozen(
-        mut self: Pin<&mut Self>,
-        sources: &QString,
-        target: &QString,
-        target_snapshot: &QString,
-        operation: &QString,
-        allow_low_space: bool,
-        keep_both: bool,
-    ) {
-        if *self.busy() {
-            return;
-        }
-        let guard =
-            crate::copy_sources::decode(&target_snapshot.to_string()).and_then(|mut sources| {
-                if sources.len() != 1 {
-                    return Err(crate::model::message("job_snapshot", &[]).to_string());
-                }
-                let source = sources.remove(0);
-                let identity = source
-                    .expected
-                    .ok_or_else(|| crate::model::message("job_identity", &[]).to_string())?;
-                if source.uri.to_string() != target.to_string() {
-                    return Err(crate::model::message("job_changed", &[]).to_string());
-                }
-                Ok((source.uri, identity))
-            });
-        match guard {
-            Ok(guard) => self.as_mut().start_inner(
-                sources,
-                target,
-                allow_low_space,
-                keep_both,
-                Some(guard),
-                match operation.to_string().as_str() {
-                    "portal" => LinkMode::Portal,
-                    "link" => LinkMode::Symbolic,
-                    "copy" => LinkMode::None,
-                    _ => return,
-                },
-            ),
-            Err(error) => {
-                self.as_mut().set_snapshot(QString::from(&Report::failure(error).encode(true)))
-            },
-        }
-    }
-    pub fn start_hardlinks(
-        mut self: Pin<&mut Self>,
-        sources: &QString,
-        target: &QString,
-        keep_both: bool,
-    ) {
-        if *self.busy() {
-            return;
-        }
-        let request = self.as_mut().rust_mut().link_request.take();
-        self.as_mut().set_hardlink_ready(false);
-        if let Some((old_sources, old_target, dir, identity)) = request {
-            if old_sources == sources.to_string() && old_target == target.to_string() {
-                self.start_inner(
-                    sources,
-                    target,
-                    false,
-                    keep_both,
-                    Some((dir, identity)),
-                    LinkMode::Hard,
-                );
-                return;
-            }
-        }
-        let failure = Report::failure(crate::model::message("job_changed", &[]).to_string());
-        self.as_mut().set_snapshot(QString::from(&failure.encode(true)));
-    }
-    pub fn start(
-        self: Pin<&mut Self>,
-        sources: &QString,
-        target: &QString,
-        allow_low_space: bool,
-        keep_both: bool,
-    ) {
-        self.start_inner(sources, target, allow_low_space, keep_both, None, LinkMode::None);
-    }
-    fn start_inner(
-        mut self: Pin<&mut Self>,
-        sources: &QString,
-        target: &QString,
-        allow_low_space: bool,
-        keep_both: bool,
-        guard: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
-        links: LinkMode,
-    ) {
-        if *self.busy() {
-            return;
-        }
-        let Some(runtime) = crate::runtime_handle() else {
-            self.as_mut().set_snapshot(QString::from(
-                &Report::failure(crate::model::message("job_runtime", &[]).to_string())
-                    .encode(true),
-            ));
-            return;
-        };
-        let Some(serial) = self.rust().serial.checked_add(1) else {
-            self.as_mut().set_snapshot(QString::from(
-                &Report::failure(crate::model::message("job_limit", &[]).to_string()).encode(true),
-            ));
-            return;
-        };
-        if *self.restoring_report() {
-            // A new copy supersedes the pending restore; do not leave its reading text behind.
-            self.as_mut().set_report_status(QString::default());
-            self.as_mut().set_report_error(false);
-        }
-        let sources = sources.to_string();
-        let target = target.to_string();
-        let mut context = OpContext::new(DirGeneration(serial));
-        let exceptions = self.conflict_exceptions().to_string();
-        let Some(policy) = ConflictPolicy::decode(keep_both, &exceptions) else {
-            let error = Report::failure(crate::model::message("job_changed", &[]).to_string());
-            self.as_mut().set_snapshot(QString::from(&error.encode(true)));
-            return;
-        };
-        let confirmed = self.as_mut().rust_mut().space_prompt.take().filter(|prompt| {
-            allow_low_space
-                && prompt.sources == sources
-                && prompt.target == target
-                && prompt.policy == policy
-                && prompt.mode == links
-        });
-        let allow_low_space = confirmed.is_some();
-        context.direct_copy_confirmed = confirmed.is_some_and(|p| p.short);
-        context.destination_guard = guard;
-        let pause = Arc::new(CopyPause::default());
-        context.copy_pause = Some(pause.clone());
-        self.as_mut().rust_mut().pause_control = pause;
-        self.as_mut().set_pause_requested(false);
-        self.as_mut().rust_mut().serial = serial;
-        self.as_mut().rust_mut().cancellation = context.cancellation.clone();
-        let qt = self.qt_thread();
-        let progress_qt = self.qt_thread();
-        self.as_mut()
-            .set_snapshot(QString::from(&Report { phase: 1, ..Report::default() }.encode(true)));
-        self.as_mut().set_busy(true);
-        // Keep report rows and Undo identities on the worker. A presentation
-        // tick must never clone the accumulated data under the shared lock.
-        // LOCK: The producer replaces one latest report while the timer samples it. A FIFO would retain stale reports.
-        let latest_report: Arc<Mutex<Option<Arc<Report>>>> = Arc::new(Mutex::new(None));
-        let finished = Arc::new(AtomicBool::new(false));
-        let timer_latest = latest_report.clone();
-        let timer_finished = finished.clone();
-        let timer_qt = progress_qt.clone();
-        let _timer = runtime.spawn(async move {
-            let mut timer_estimate = TransferEstimate::default();
-            let mut presentation_tick = 0u64;
-            // Keep at most one callback in flight. Rate limiting uses the
-            // confirmed delivery window even if the GUI thread stalls.
-            let mut cadence = cadence::Cadence::default();
-            let trace = std::env::var_os("HICS_FM_TRACE_COPY_CADENCE").is_some();
-            let mut previous = None;
-            let mut deadline = tokio::time::Instant::now();
-            loop {
-                tokio::time::sleep_until(deadline).await;
-                let woke = tokio::time::Instant::now();
-                if timer_finished.load(Ordering::Acquire) {
-                    break;
-                }
-                let Some(report) =
-                    timer_latest.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
-                else {
-                    deadline = tokio::time::Instant::now() + UPDATE_PERIOD;
-                    continue;
-                };
-                let mut snapshot = report.progress_snapshot(&mut timer_estimate, Instant::now());
-                presentation_tick += 1;
-                // A presentation refresh is still a progress update: the UI must be able
-                // to redraw at the promised cadence even when a single large object has
-                // not produced a new byte count during this 100 ms window.
-                if let Some(fields)=snapshot.as_object_mut(){fields.insert("presentedAt".into(),json!(presentation_tick));}
-                let snapshot = snapshot.to_string();
-                let (ack, delivered) = tokio::sync::oneshot::channel();
-                let queued = tokio::time::Instant::now();
-                if timer_qt
-                    .queue(move |mut job| {
-                        crate::require_gui_thread();
-                        if job.rust().serial == serial && *job.busy() {
-                            let entered = tokio::time::Instant::now();
-                            job.as_mut().set_snapshot(QString::from(&snapshot));
-                            // Receiver may already be gone during runtime shutdown.
-                            if ack.send((entered,tokio::time::Instant::now())).is_err() { tracing::debug!(target:"hics_files", component="copy_job", "Request closed before reply"); }
-                        }
-                    })
-                    .is_err()
-                {
-                    break;
-                }
-                let Ok((entered,at)) = delivered.await else { break };
-                if trace {
-                    if let Some(last) = previous {
-                        let gap = entered.duration_since(last).as_micros();
-                        if gap > 110_000 || at.duration_since(entered).as_millis() >= 5 {
-                            tracing::warn!(target:"hics_files", component="copy_cadence", tick=presentation_tick,
-                                gap_us=gap, planned_us=deadline.duration_since(last).as_micros(),
-                                wake_us=woke.duration_since(deadline).as_micros(),
-                                prepare_us=queued.duration_since(woke).as_micros(),
-                                queue_us=entered.duration_since(queued).as_micros(),
-                                apply_us=at.duration_since(entered).as_micros(),
-                                "Slow copy presentation");
-                        }
-                    }
-                    previous = Some(entered);
-                }
-                deadline = cadence.after_delivery(deadline, at);
-            }
-        });
-        let mut progress = {
-            let latest_report = latest_report.clone();
-            move |state: &Report| {
-                let sample = Arc::new(state.presentation());
-                if let Ok(mut slot) = latest_report.lock() {
-                    *slot = Some(sample);
-                }
-            }
-        };
-        hics_fm_vfs::spawner::track_service_on(&runtime, async move {
-            let mut requested = Vec::new();
-            let request = if links == LinkMode::Portal {
-                portal_transfer::retrieve(&sources, &mut context).await
-            } else {
-                let allow_documents =
-                    links == LinkMode::None && context.destination_guard.is_none();
-                match parse_request_for_copy(&sources, &target, allow_documents) {
-                    Ok((items, dest))
-                        if items.iter().any(|s| hics_fm_core::is_document_portal_uri(&s.uri)) =>
-                    {
-                        portal_transfer::pin_selection(items, dest, &mut context).await
-                    },
-                    other => other,
-                }
-            };
-            let mut report = match request {
-                Ok((sources, target)) => {
-                    requested = sources
-                        .iter()
-                        .map(|source| Value::String(source.uri.to_string()))
-                        .collect();
-                    match crate::operations::engine().await {
-                        Ok(engine) => {
-                            let undo_context = OpContext::new(context.generation);
-                            let mut report = if links == LinkMode::Symbolic {
-                                link_batch::run(
-                                    engine,
-                                    sources,
-                                    target,
-                                    context,
-                                    BatchOptions {
-                                        allow_low_space,
-                                        keep_both,
-                                        exceptions: policy.exceptions.clone(),
-                                        hardlinks: links == LinkMode::Hard,
-                                        ..BatchOptions::default()
-                                    },
-                                    &mut progress,
-                                )
-                                .await
-                            } else {
-                                run_batch(
-                                    engine,
-                                    &LocalBackend,
-                                    sources,
-                                    target,
-                                    context,
-                                    BatchOptions {
-                                        allow_low_space,
-                                        keep_both,
-                                        exceptions: policy.exceptions.clone(),
-                                        hardlinks: links == LinkMode::Hard,
-                                        ..BatchOptions::default()
-                                    },
-                                    &mut progress,
-                                )
-                                .await
-                            };
-                            if !report.created_targets.is_empty() {
-                                let entries = report
-                                    .created_targets
-                                    .iter()
-                                    .map(|(target, identity)| hics_fm_ops::CopyBatchEntry {
-                                        target: target.clone(),
-                                        identity: (*identity).into(),
-                                    })
-                                    .collect();
-                                match engine.remember_copy_batch(entries, undo_context).await {
-                                    Ok(op) => report.undo_op = Some(op),
-                                    Err(_) => {
-                                        report.warnings += 1;
-                                        if !report.error.is_empty() {
-                                            report.error.push('\n');
-                                        }
-                                        report.error.push_str(
-                                            &crate::model::message("copy_undo_unavailable", &[])
-                                                .to_string(),
-                                        );
-                                    },
-                                }
-                            }
-                            report
-                        },
-                        Err(error) => Report {
-                            total: sources.len(),
-                            ..Report::failure(error_message(&error))
-                        },
-                    }
-                },
-                Err(error) => Report::failure(error),
-            };
-            // Preflight can fail before the batch is constructed. Keep its operation in the report.
-            report.symbolic_links = links == LinkMode::Symbolic;
-            report.hardlinks = links == LinkMode::Hard;
-            if links == LinkMode::Portal && report.phase == 6 {
-                // A transfer key is single-use. Never retry by reopening its paths.
-                report =
-                    Report::failure(crate::model::message("copy_space_failed", &[]).to_string());
-            }
-            finished.store(true, Ordering::Release);
-            let changed =
-                report.changed || report.copied > 0 || (report.phase == 5 && report.total > 0);
-            // Only confirmed, top-level publications can become the next selection.
-            let published = Uri::parse(&target)
-                .ok()
-                .or_else(|| Uri::from_absolute_bytes(target.as_bytes()).ok())
-                .and_then(|parent| {
-                    let entries: Vec<_> = report
-                        .created_targets
-                        .iter()
-                        .filter_map(|(path, id)| {
-                            let uri = Uri::parse(path).ok()?;
-                            let bytes = uri.local_bytes();
-                            let split = bytes.iter().rposition(|b| *b == b'/')?;
-                            let dir = bytes.get(..split.max(1))?;
-                            if dir != parent.local_bytes() {
-                                return None;
-                            }
-                            Some(Source { uri, expected: Some(*id) })
-                        })
-                        .collect();
-                    if entries.is_empty() { None } else { copy_sources::encode(&entries).ok() }
-                });
-            let undo_op = report.undo_op;
-            let snapshot = report.encode(true);
-            let summary = report.encode(false);
-            let prompt = (report.phase == 6).then(|| SpacePrompt {
-                sources,
-                target: target.clone(),
-                policy,
-                mode: links,
-                short: report.space_warning_kind == "short",
-            });
-            let archive = if report.phase == 6 {
-                None
-            } else {
-                Some(Arc::new(archive_report(report, requested, target.clone())))
-            };
-            let errors = archive.as_deref().map(report_errors).unwrap_or_default();
-            let pages = archive
-                .as_ref()
-                .map(|archive| Arc::new(crate::report_pages::ReportPages::new(archive.clone())));
-            crate::delivery(qt.queue(move |mut job| {
-                crate::require_gui_thread();
-                if job.rust().serial != serial {
-                    return;
-                }
-                job.as_mut().rust_mut().space_prompt = prompt;
-                job.as_mut().rust_mut().undo_op = undo_op;
-                job.as_mut().set_can_undo(undo_op.is_some());
-                if let Some(archive) = archive {
-                    job.rust().page_cancellation.cancel();
-                    job.as_mut().rust_mut().last_report = Some(archive);
-                    job.as_mut().set_report_errors(QString::from(&errors));
-                    job.as_mut().rust_mut().report_pages = pages;
-                    job.as_mut().rust_mut().pending_page = None;
-                    job.as_mut().set_report_page(QString::default());
-                    job.as_mut().set_report_page_error(QString::default());
-                    job.as_mut().rust_mut().report_serial = serial;
-                    job.as_mut().set_report_summary(QString::from(&summary));
-                    job.as_mut().set_report_status(QString::default());
-                    job.as_mut().set_report_uri(QString::default());
-                    job.as_mut().set_report_error(false);
-                    job.as_mut().set_has_report(true);
-                }
-                job.as_mut().set_snapshot(QString::from(&snapshot));
-                job.as_mut().set_pause_requested(false);
-                job.as_mut().set_busy(false);
-                if changed {
-                    job.as_mut().directory_changed(&QString::from(&target));
-                    if let Some(entries) = published {
-                        job.entries_published(&QString::from(&target), &QString::from(&entries));
-                    }
-                }
-            }));
-        });
-    }
-}
+#[path = "copy_controller.rs"]
+mod controller;
+#[path = "copy_preflight.rs"]
+mod preflight;
 // Prepared off the GUI thread from all results, independent of preview and paging.
 // An oversized export must never silently copy just the first few errors.
 fn report_errors(archive: &Value) -> String {
@@ -1201,8 +551,898 @@ use batch::{copy_with_policy, estimate_bytes};
 use batch::{error_message, run_batch};
 
 #[cfg(test)]
-#[path = "copy_job_tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use std::{
+        error::Error,
+        os::unix::{ffi::OsStrExt, fs::PermissionsExt},
+        path::Path,
+        time::Duration,
+    };
+    pub(super) struct SpaceProbe(
+        pub(super) Option<hics_fm_vfs::FilesystemSpace>,
+        pub(super) Option<std::io::ErrorKind>,
+        pub(super) Option<std::sync::atomic::AtomicUsize>,
+    );
+    impl VfsBackend for SpaceProbe {
+        fn filesystem_space(
+            &self,
+            _: &Uri,
+            _: OpContext,
+        ) -> Pin<
+            Box<
+                dyn std::future::Future<Output = Result<hics_fm_vfs::FilesystemSpace, VfsError>>
+                    + Send
+                    + Sync,
+            >,
+        > {
+            if self
+                .2
+                .as_ref()
+                .is_some_and(|calls| calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 0)
+            {
+                return Box::pin(async {
+                    Err(VfsError::Unsupported { op: "filesystem_space", scheme: "test" })
+                });
+            }
+            let result = match self.1 {
+                Some(kind) => Err(VfsError::Io { source: std::io::Error::from(kind), uri: None }),
+                None => {
+                    self.0.ok_or(VfsError::Unsupported { op: "filesystem_space", scheme: "test" })
+                },
+            };
+            Box::pin(async move { result })
+        }
+        fn stat(
+            &self,
+            uri: &Uri,
+            follow: Follow,
+            sync: StatSync,
+            context: OpContext,
+        ) -> Pin<
+            Box<
+                dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                    + Send
+                    + Sync,
+            >,
+        > {
+            LocalBackend.stat(uri, follow, sync, context)
+        }
+        fn list(
+            &self,
+            uri: &Uri,
+            options: hics_fm_vfs::ListOptions,
+            context: OpContext,
+        ) -> Result<hics_fm_vfs::DirStream, VfsError> {
+            LocalBackend.list(uri, options, context)
+        }
+    }
+    #[test]
+    fn complete_archive_keeps_all_raw_uris_and_details_beyond_preview_limit()
+    -> Result<(), Box<dyn Error>> {
+        let mut report = Report { phase: 4, total: 501, failed: 500, ..Report::default() };
+        let detail = "Подробная причина\n".repeat(100);
+        let mut requested = Vec::new();
+        for i in 0..500 {
+            let mut path = format!("/source/{i}-").into_bytes();
+            path.extend_from_slice(b"\xff\n");
+            let source = Uri::from_absolute_bytes(&path)?;
+            requested.push(Value::String(source.to_string()));
+            report.item(&source, "error", detail.clone());
+        }
+        requested.push(Value::String("file:///source/not-processed".into()));
+        let preview = report.snapshot_value(true);
+        assert_eq!(preview.get("rows").and_then(|v| v.as_array()).ok_or("preview")?.len(), 200);
+        assert_eq!(preview["rows"][0]["detail"].as_str().ok_or("detail")?.chars().count(), 512);
+        assert_eq!(preview["truncated"], true);
+        let archive = archive_report(report, requested, "/target".into());
+        assert_eq!(archive.get("results").and_then(|v| v.as_array()).ok_or("results")?.len(), 500);
+        assert_eq!(archive["results"][499]["detail"], detail);
+        assert_eq!(archive["results"][499]["uri"], "file:///source/499-%FF%0A");
+        assert_eq!(archive["resultsComplete"], true);
+        assert_eq!(archive["summary"]["unprocessed"], 1);
+        assert_eq!(archive["summary"]["previewTruncated"], true);
+        assert!(
+            archive["summary"].get("rows").is_none(),
+            "summary must not duplicate the archived rows"
+        );
+        Ok(())
+    }
+    pub(super) fn uri(path: &Path) -> Result<Uri, Box<dyn Error>> {
+        Ok(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?)
+    }
+    pub(super) async fn engine(path: &Path) -> Result<OperationEngine, Box<dyn Error>> {
+        Ok(OperationEngine::open(
+            path.join("state/undo.jsonl"),
+            Arc::new(LocalBackend),
+            hics_fm_ops::Limits::default(),
+        )
+        .await?)
+    }
+    #[tokio::test]
+    async fn keep_both_preserves_raw_names_and_occupied_symlink_and_directory()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let target = temp.path().join("target");
+        std::fs::create_dir(&target)?;
+        let raw = EntryName::new(b"raw-\xff\n.txt".to_vec())?;
+        let source = temp.path().join(std::ffi::OsStr::from_bytes(raw.as_bytes()));
+        std::fs::write(&source, b"source data")?;
+        let original = target.join(std::ffi::OsStr::from_bytes(raw.as_bytes()));
+        std::fs::write(&original, b"original target")?;
+        let outside = temp.path().join("outside");
+        std::fs::write(&outside, b"outside data")?;
+        let second = target
+            .join(std::ffi::OsStr::from_bytes(raw.numbered(2, 255).ok_or("second")?.as_bytes()));
+        std::os::unix::fs::symlink(&outside, &second)?;
+        let third = target
+            .join(std::ffi::OsStr::from_bytes(raw.numbered(3, 255).ok_or("third")?.as_bytes()));
+        std::fs::create_dir(&third)?;
+        let engine = engine(temp.path()).await?;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            capture_sources(vec![uri(&source)?]).await,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions { keep_both: true, ..BatchOptions::default() },
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.phase, report.copied, report.failed), (3, 1, 0));
+        assert!(
+            report.rows[0]["detail"].as_str().ok_or("detail")?.contains(" (4).txt"),
+            "expected fourth candidate in copy detail, got {}",
+            report.rows[0]["detail"]
+        );
+        let fourth = target
+            .join(std::ffi::OsStr::from_bytes(raw.numbered(4, 255).ok_or("fourth")?.as_bytes()));
+        assert_eq!(std::fs::read(&fourth)?, b"source data");
+        assert_eq!(std::fs::read(&original)?, b"original target");
+        assert_eq!(std::fs::read(&outside)?, b"outside data");
+        assert_eq!(std::fs::read_link(&second)?, outside);
+        assert!(third.is_dir(), "expected occupied directory at {third:?}");
+        assert_eq!(std::fs::read(&source)?, b"source data");
+        let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
+        let records: Vec<Value> =
+            records.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
+        assert_eq!(records.len(), 3); // stat probes of occupied names create no fake operations.
+        assert_eq!(records[0]["target"], uri(&fourth)?.as_str());
+        assert_eq!(report.rows[0]["targetUri"], uri(&fourth)?.as_str());
+        assert_eq!(report.rows[0]["operationId"], records[0]["op"]);
+        Ok(())
+    }
+    struct RacingTarget {
+        target: Uri,
+        once: Arc<AtomicBool>,
+    }
+    impl VfsBackend for RacingTarget {
+        fn stat(
+            &self,
+            uri: &Uri,
+            follow: Follow,
+            sync: StatSync,
+            context: OpContext,
+        ) -> Pin<
+            Box<
+                dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
+                    + Send
+                    + Sync,
+            >,
+        > {
+            let uri = uri.clone();
+            let target = self.target.clone();
+            let once = self.once.clone();
+            Box::pin(async move {
+                let result = LocalBackend.stat(&uri, follow, sync, context).await;
+                if uri == target
+                    && matches!(&result, Err(VfsError::NotFound { .. }))
+                    && once.swap(false, Ordering::AcqRel)
+                {
+                    // Deterministically occupy the probed name before the real engine publishes.
+                    std::fs::write(
+                        std::ffi::OsStr::from_bytes(target.local_bytes()),
+                        b"racing writer",
+                    )
+                    .map_err(|error| VfsError::from_io(error, &target))?;
+                }
+                result
+            })
+        }
+        fn list(
+            &self,
+            uri: &Uri,
+            options: hics_fm_vfs::ListOptions,
+            context: OpContext,
+        ) -> Result<hics_fm_vfs::DirStream, VfsError> {
+            LocalBackend.list(uri, options, context)
+        }
+    }
+    #[tokio::test]
+    async fn occupied_after_probe_is_not_overwritten_and_retry_is_journaled()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let source = temp.path().join("source.txt");
+        std::fs::write(&source, b"our data")?;
+        let target = temp.path().join("target.txt");
+        let engine = engine(temp.path()).await?;
+        let backend = RacingTarget { target: uri(&target)?, once: Arc::new(AtomicBool::new(true)) };
+        let mut options = CopyFileOptions::private_data();
+        options.strict_durability = true;
+        options.expected_source = LocalBackend
+            .stat(
+                &uri(&source)?,
+                Follow::NoFollow,
+                StatSync::Refresh,
+                OpContext::new(DirGeneration(1)),
+            )
+            .await?
+            .local_identity;
+        let result = copy_with_policy(
+            &engine,
+            &backend,
+            uri(&source)?,
+            uri(&target)?,
+            options,
+            ConflictNaming { keep_both: true, max_name_bytes: 255 },
+            OpContext::new(DirGeneration(2)),
+        )
+        .await?;
+        assert_eq!(result.target, uri(&temp.path().join("target (2).txt"))?);
+        assert_eq!(std::fs::read(&target)?, b"racing writer");
+        assert_eq!(std::fs::read(temp.path().join("target (2).txt"))?, b"our data");
+        assert_eq!(std::fs::read(&source)?, b"our data");
+        let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
+        let records: Vec<Value> =
+            records.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
+        assert_eq!(records.iter().filter(|r| r["k"] == "op.abort").count(), 1);
+        assert_eq!(records.iter().filter(|r| r["k"] == "op.commit").count(), 1);
+        assert!(
+            engine.drain(Duration::from_secs(2)).await,
+            "operation engine failed to drain within two seconds"
+        );
+        drop(engine);
+        assert!(
+            hics_fm_ops::inspect_recovery_file(
+                &temp.path().join("state/undo.jsonl"),
+                hics_fm_ops::Limits::default()
+            )?
+            .pending
+            .is_empty(),
+            "journal still has pending entries after worker drain"
+        );
+        Ok(())
+    }
+    #[tokio::test]
+    async fn copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let source = temp.path().join("source");
+        let target = temp.path().join("target");
+        std::fs::create_dir(&source)?;
+        std::fs::create_dir(&target)?;
+        std::fs::write(source.join("a"), b"contents")?;
+        std::fs::set_permissions(source.join("a"), std::fs::Permissions::from_mode(0o640))?;
+        std::fs::write(source.join("conflict"), b"new")?;
+        std::fs::write(target.join("conflict"), b"original")?;
+        std::fs::create_dir(source.join("directory"))?;
+        let raw = source.join(std::ffi::OsStr::from_bytes(b"raw-\xff\n"));
+        std::fs::write(&raw, b"raw bytes")?;
+        let sources = vec![
+            uri(&source.join("a"))?,
+            uri(&source.join("conflict"))?,
+            uri(&source.join("directory"))?,
+            uri(&raw)?,
+        ];
+        let engine = engine(temp.path()).await?;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            capture_sources(sources).await,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.phase, report.processed, report.copied, report.failed), (3, 4, 3, 1));
+        assert_eq!(std::fs::read(target.join("a"))?, b"contents");
+        assert_eq!(std::fs::read(target.join("conflict"))?, b"original");
+        assert_eq!(std::fs::read(target.join(raw.file_name().ok_or("raw name")?))?, b"raw bytes");
+        assert_eq!(std::fs::metadata(target.join("a"))?.permissions().mode() & 0o777, 0o640);
+        assert!(target.join("directory").is_dir(), "directory missing from {target:?}");
+        assert_eq!(std::fs::read(source.join("conflict"))?, b"new");
+        assert!(
+            engine.drain(Duration::from_secs(2)).await,
+            "directory job failed to drain within two seconds"
+        );
+        drop(engine);
+        let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
+        let events: Vec<Value> =
+            journal.lines().map(serde_json::from_str).collect::<Result<_, _>>()?;
+        assert_eq!(events.iter().filter(|e| e["k"] == "op.commit").count(), 4);
+        assert!(
+            hics_fm_ops::inspect_recovery_file(
+                &temp.path().join("state/undo.jsonl"),
+                hics_fm_ops::Limits::default()
+            )?
+            .pending
+            .is_empty(),
+            "pending directory journal entries after drain"
+        );
+        Ok(())
+    }
+    #[tokio::test]
+    async fn hardlink_groups_and_cancellation_do_not_publish_unintended_copies()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let target = temp.path().join("target");
+        std::fs::create_dir(&target)?;
+        let a = temp.path().join("a");
+        let b = temp.path().join("b");
+        std::fs::write(&a, b"hardlink")?;
+        std::fs::hard_link(&a, &b)?;
+        let engine = engine(temp.path()).await?;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            capture_sources(vec![uri(&a)?, uri(&b)?]).await,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.copied, report.failed), (2, 0), "{:?}", report.rows);
+        use std::os::unix::fs::MetadataExt;
+        let first = target.join("a").metadata()?;
+        assert_eq!(first.ino(), target.join("b").metadata()?.ino());
+        assert_ne!(first.ino(), a.metadata()?.ino());
+        assert_eq!(first.nlink(), 2);
+        assert_eq!(report.bytes, 8);
+        assert_eq!(report.snapshot_value(true)["bytesTotal"], "8");
+        let target = temp.path().join("cancel");
+        std::fs::create_dir(&target)?;
+        let context = OpContext::new(DirGeneration(2));
+        let cancel = context.cancellation.clone();
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            capture_sources(vec![uri(&a)?]).await,
+            uri(&target)?,
+            context,
+            BatchOptions::default(),
+            &mut |report| {
+                if report.phase == 2 {
+                    cancel.cancel();
+                }
+            },
+        )
+        .await;
+        assert_eq!((report.phase, report.copied), (4, 0));
+        hics_fm_test_fs::assert_absent!(
+            target.join("a"),
+            "preflight published a file at {target:?}/a"
+        );
+        Ok(())
+    }
+    // Argument evaluation precedes disk_guard(run_batch(...)). Under load a
+    // queued stat can otherwise consume its entire virtual deadline before the
+    // worker is admitted. Missing fixture identity is not a valid test input here.
+    pub(super) async fn guarded_sources(uris: Vec<Uri>) -> Result<Vec<Source>, Box<dyn Error>> {
+        hics_fm_test_fs::disk_guard!(Duration::from_secs(3), async {
+            let mut sources = Vec::new();
+            for uri in uris {
+                let metadata = LocalBackend
+                    .stat(
+                        &uri,
+                        Follow::NoFollow,
+                        StatSync::Refresh,
+                        OpContext::new(DirGeneration(1)),
+                    )
+                    .await?;
+                let identity = metadata.local_identity.ok_or("fixture has no local identity")?;
+                sources.push(Source { uri, expected: Some(identity) });
+            }
+            Ok(sources)
+        })
+        .await?
+    }
+
+    pub(super) async fn capture_sources(uris: Vec<Uri>) -> Vec<Source> {
+        let mut sources = Vec::new();
+        for uri in uris {
+            let expected = LocalBackend
+                .stat(&uri, Follow::NoFollow, StatSync::Refresh, OpContext::new(DirGeneration(1)))
+                .await
+                .ok()
+                .and_then(|metadata| metadata.local_identity);
+            sources.push(Source { uri, expected });
+        }
+        sources
+    }
+    #[test]
+    fn request_bounds_and_raw_uris_are_validated_before_mutation() -> Result<(), Box<dyn Error>> {
+        let (sources, target) = parse_request(
+            "[{\"uri\":\"file:///raw-%FF%0A\",\"identity\":null},{\"uri\":\"file:///raw-%FF%0A\",\"identity\":null}]",
+            "/destination",
+        )?;
+        assert_eq!(sources.len(), 1);
+        assert_eq!(sources[0].uri.local_bytes(), b"/raw-\xff\n");
+        assert_eq!(target.local_bytes(), b"/destination");
+        for (list, target) in [
+            ("[]", "/dest"),
+            ("{}", "/dest"),
+            ("[{\"uri\":\"file:///../a\",\"identity\":null}]", "/dest"),
+            ("[{\"uri\":\"file:///a\",\"identity\":null}]", "relative"),
+            ("[{\"uri\":\"file:///a\",\"identity\":null}]", "/a/../dest"),
+        ] {
+            assert!(
+                parse_request(list, target).is_err(),
+                "invalid request accepted for list={list:?}, target={target:?}"
+            );
+        }
+        assert!(
+            parse_request(&"x".repeat(4 * 1024 * 1024 + 1), "/dest").is_err(),
+            "accepted request one byte above the 4 MiB limit"
+        );
+        Ok(())
+    }
+    #[tokio::test]
+    async fn captured_sources_reject_replacement_and_missing_identity_even_with_space_override()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let source = temp.path().join("source");
+        let saved = temp.path().join("saved");
+        let target = temp.path().join("target");
+        std::fs::create_dir(&target)?;
+        std::fs::write(&source, b"original")?;
+        let captured = capture_sources(vec![uri(&source)?]).await;
+        std::fs::rename(&source, &saved)?;
+        std::fs::write(&source, b"replacement")?;
+        let engine = engine(temp.path()).await?;
+        for allow in [false, true] {
+            let report = run_batch(
+                &engine,
+                &SpaceProbe(None, None, None),
+                captured.clone(),
+                uri(&target)?,
+                OpContext::new(DirGeneration(1)),
+                BatchOptions { allow_low_space: allow, ..BatchOptions::default() },
+                &mut |_| {},
+            )
+            .await;
+            assert_eq!(
+                (report.phase, report.processed, report.copied, report.failed),
+                (3, 1, 0, 1)
+            );
+            assert_eq!(
+                report.rows[0]["detail"],
+                crate::model::message("copy_source_identity", &[]).to_string(),
+                "replacement source {source:?}, space override {allow}"
+            );
+            assert!(report.space_warning_kind.is_empty(), "a failed copy is not a space warning");
+            assert_eq!(report.copy_safety, "safe");
+        }
+        let unknown = vec![Source { uri: uri(&source)?, expected: None }];
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            unknown,
+            uri(&target)?,
+            OpContext::new(DirGeneration(2)),
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.copied, report.failed), (0, 1));
+        assert_eq!(std::fs::read_dir(&target)?.count(), 0);
+        assert_eq!(std::fs::read(&source)?, b"replacement");
+        assert_eq!(std::fs::read(&saved)?, b"original");
+        assert!(
+            std::fs::read(temp.path().join("state/undo.jsonl"))?.is_empty(),
+            "rejected source identity wrote journal data"
+        );
+        let good = temp.path().join("valid");
+        std::fs::write(&good, b"valid contents")?;
+        let mut mixed = captured;
+        mixed.extend(capture_sources(vec![uri(&good)?]).await);
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            mixed,
+            uri(&target)?,
+            OpContext::new(DirGeneration(3)),
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.processed, report.copied, report.failed), (2, 1, 1));
+        assert_eq!(std::fs::read(target.join("valid"))?, b"valid contents");
+        hics_fm_test_fs::assert_absent!(
+            target.join("source"),
+            "stale selection published into {target:?}"
+        );
+        let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
+        let records =
+            journal.lines().map(serde_json::from_str::<Value>).collect::<Result<Vec<_>, _>>()?;
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0]["source"], uri(&good)?.to_string());
+        assert_eq!(records[2]["k"], "op.commit");
+        assert!(
+            engine.recovery_report().await?.pending.is_empty(),
+            "rejected source left pending recovery"
+        );
+        Ok(())
+    }
+    #[tokio::test]
+    async fn recursive_batch_links_keep_both_and_saved_report() -> Result<(), Box<dyn Error>> {
+        use std::os::unix::fs::{MetadataExt, symlink};
+        let temp = tempfile::tempdir()?;
+        let folder = temp.path().join("tree");
+        let target = temp.path().join("target");
+        std::fs::create_dir_all(folder.join("sub"))?;
+        std::fs::create_dir(&target)?;
+        std::fs::create_dir(target.join("tree"))?;
+        std::fs::write(folder.join("a"), b"tree data")?;
+        std::fs::hard_link(folder.join("a"), folder.join("sub/b"))?;
+        symlink("../missing", folder.join("sub/link"))?;
+        let link = temp.path().join("literal-link");
+        symlink("absent", &link)?;
+        symlink("existing-victim", target.join("literal-link"))?;
+        let sources = capture_sources(vec![uri(&folder)?, uri(&link)?]).await;
+        let requested = sources.iter().map(|s| json!(s.uri.as_str())).collect();
+        let engine = engine(temp.path()).await?;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            sources,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions { keep_both: true, ..BatchOptions::default() },
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!(
+            (report.phase, report.copied, report.failed),
+            (3, 2, 0),
+            "{}",
+            report.encode(true)
+        );
+        assert_eq!(report.snapshot_value(true)["bytesTotal"], "9");
+        assert!(
+            report.rows[0]["completedSteps"].as_array().is_some_and(|s| s.len() == 7),
+            "expected seven completed steps, got {}",
+            report.rows[0]["completedSteps"]
+        );
+        let copied = target.join("tree (2)");
+        assert_eq!(std::fs::read(copied.join("a"))?, b"tree data");
+        assert_eq!(
+            std::fs::metadata(copied.join("a"))?.ino(),
+            std::fs::metadata(copied.join("sub/b"))?.ino()
+        );
+        assert_eq!(std::fs::read_link(copied.join("sub/link"))?, Path::new("../missing"));
+        assert_eq!(std::fs::read_link(target.join("literal-link (2)"))?, Path::new("absent"));
+        assert_eq!(std::fs::read_link(target.join("literal-link"))?, Path::new("existing-victim"));
+        let archive = archive_report(report, requested, uri(&target)?.to_string());
+        let saved = temp.path().join("reports");
+        crate::report_store::save(&archive, &saved)?;
+        let loaded = crate::report_store::load(&saved)?.ok_or("report missing")?;
+        assert_eq!(loaded.report, archive);
+        Ok(())
+    }
+    #[tokio::test]
+    async fn recursive_partial_failure_is_explicit_and_refreshes_destination()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let source = temp.path().join("tree");
+        let target = temp.path().join("target");
+        std::fs::create_dir(&source)?;
+        std::fs::create_dir(&target)?;
+        std::fs::write(source.join("file"), b"selected")?;
+        let engine = engine(temp.path()).await?;
+        let mut changed = false;
+        let mut fixture_result: std::io::Result<()> = Ok(());
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            capture_sources(vec![uri(&source)?]).await,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions::default(),
+            &mut |r| {
+                if r.phase == 2 && !changed {
+                    changed = true;
+                    // Keep the old inode alive so reuse cannot accidentally satisfy the observation.
+                    fixture_result =
+                        std::fs::rename(source.join("file"), temp.path().join("retained"))
+                            .and_then(|()| std::fs::write(source.join("file"), b"replacement"));
+                }
+            },
+        )
+        .await;
+        fixture_result?;
+        assert_eq!((report.phase, report.copied, report.failed), (3, 0, 1));
+        assert!(report.changed, "partially published tree must mark destination changed");
+        assert!(target.join("tree").is_dir(), "expected published tree at {target:?}");
+        hics_fm_test_fs::assert_absent!(
+            target.join("tree/file"),
+            "partial tree unexpectedly contains file at {target:?}"
+        );
+        assert_eq!(report.rows[0]["completedSteps"].as_array().ok_or("steps missing")?.len(), 1);
+        assert!(
+            report.rows[0]["detail"]
+                .as_str()
+                .ok_or("detail")?
+                .ends_with(&crate::model::message("job_partial", &["1", ""]).to_string()),
+            "partial tree warning missing from {}",
+            report.rows[0]["detail"]
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn paste_guard_rejects_replacement_before_copy_preflight() -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let target = temp.path().join("target");
+        let saved = temp.path().join("saved");
+        let source = temp.path().join("source");
+        std::fs::create_dir(&target)?;
+        std::fs::write(&source, b"unchanged")?;
+        let target_uri = uri(&target)?;
+        let expected = LocalBackend
+            .stat(
+                &target_uri,
+                Follow::NoFollow,
+                StatSync::Refresh,
+                OpContext::new(DirGeneration(1)),
+            )
+            .await?
+            .local_identity
+            .ok_or("missing identity")?;
+        std::fs::rename(&target, &saved)?;
+        std::fs::create_dir(&target)?;
+        let engine = engine(temp.path()).await?;
+        let mut context = OpContext::new(DirGeneration(1));
+        context.destination_guard = Some((target_uri.clone(), expected));
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            capture_sources(vec![uri(&source)?]).await,
+            target_uri,
+            context,
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!(report.phase, 5);
+        assert_eq!(report.copied, 0);
+        assert_eq!(std::fs::read_dir(&target)?.count(), 0);
+        assert_eq!(std::fs::read_dir(&saved)?.count(), 0);
+        assert_eq!(std::fs::read(&source)?, b"unchanged");
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn paste_missing_first_source_records_error_and_copies_next() -> Result<(), Box<dyn Error>>
+    {
+        let temp = tempfile::tempdir()?;
+        let missing = temp.path().join("missing");
+        let existing = temp.path().join("existing");
+        let target = temp.path().join("target");
+        std::fs::write(&existing, b"available source")?;
+        std::fs::create_dir(&target)?;
+        let sources = capture_sources(vec![uri(&missing)?, uri(&existing)?]).await;
+        assert!(sources[0].expected.is_none(), "missing input unexpectedly acquired an identity");
+        assert!(sources[1].expected.is_some(), "second input lost its valid identity");
+        let engine = engine(temp.path()).await?;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            sources,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.total, report.processed, report.failed, report.copied), (2, 2, 1, 1));
+        assert_eq!(report.rows.len(), 2);
+        assert_eq!(report.rows[0]["uri"], uri(&missing)?.as_str());
+        assert_eq!(report.rows[0]["status"], "error");
+        assert!(
+            !report.rows[0]["detail"].as_str().ok_or("missing error detail")?.is_empty(),
+            "missing source has no actionable error"
+        );
+        assert_eq!(report.rows[1]["uri"], uri(&existing)?.as_str());
+        assert_eq!(report.rows[1]["status"], "ok");
+        assert_eq!(std::fs::read(target.join("existing"))?, b"available source");
+        assert_eq!(std::fs::read(&existing)?, b"available source");
+        hics_fm_test_fs::assert_absent!(missing, "copy created missing source {missing:?}");
+        hics_fm_test_fs::assert_absent!(
+            target.join("missing"),
+            "missing source produced a destination in {target:?}"
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn paste_cancelled_before_mutation_preserves_sources_and_destination()
+    -> Result<(), Box<dyn Error>> {
+        let temp = tempfile::tempdir()?;
+        let first = temp.path().join("first");
+        let second = temp.path().join("second");
+        let target = temp.path().join("target");
+        std::fs::write(&first, b"first source")?;
+        std::fs::write(&second, b"second source")?;
+        std::fs::create_dir(&target)?;
+        let sources = capture_sources(vec![uri(&first)?, uri(&second)?]).await;
+        let engine = engine(temp.path()).await?;
+        let context = OpContext::new(DirGeneration(1));
+        let cancellation = context.cancellation.clone();
+        let mut cancelled = false;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            sources,
+            uri(&target)?,
+            context,
+            BatchOptions::default(),
+            &mut |report| {
+                if report.phase == 2 {
+                    cancellation.cancel();
+                    cancelled = true;
+                }
+            },
+        )
+        .await;
+        assert!(cancelled, "fixture must reach the mutation boundary after preflight");
+        assert_eq!((report.phase, report.processed, report.copied), (4, 0, 0));
+        assert_eq!(std::fs::read_dir(&target)?.count(), 0);
+        assert_eq!(std::fs::read(&first)?, b"first source");
+        assert_eq!(std::fs::read(&second)?, b"second source");
+        assert!(
+            engine.recovery_report().await?.pending.is_empty(),
+            "failed preflight left pending recovery"
+        );
+        let records = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
+        assert!(!records.contains("op.begin"), "rejected preflight journal contains op.begin");
+        Ok(())
+    }
+
+    #[test]
+    fn error_export_includes_late_rows_and_refuses_partial_clipboard_data() {
+        let mut results = vec![json!({"status":"ok","detail":"not an error"}); 201];
+        results.push(json!({"status":"error","uri":"file:///raw-%FF","detail":"denied"}));
+        let mut report = json!({"summary":{"error":"Stopped"},"results":results});
+        assert_eq!(report_errors(&report), "Stopped\nfile:///raw-%FF: denied");
+        report["results"][201]["detail"] = Value::String("Ж".repeat(2 * 1024 * 1024));
+        assert!(report_errors(&report).is_empty(), "oversized error detail must be rejected");
+    }
+
+    #[tokio::test]
+    async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<(), Box<dyn Error>>
+    {
+        let temp = tempfile::tempdir()?;
+        let target = temp.path().join("destination");
+        std::fs::create_dir(&target)?;
+        let mut inputs = Vec::new();
+        for index in 0..10u8 {
+            let path = temp.path().join(index.to_string());
+            std::fs::write(&path, [index])?;
+            inputs.push(uri(&path)?);
+        }
+        let sources = capture_sources(inputs.clone()).await;
+        let denied = temp.path().join("4");
+        std::fs::set_permissions(&denied, std::fs::Permissions::from_mode(0o000))?;
+        // Privileged runners bypass mode bits. Still require a real mid-batch failure.
+        match std::fs::File::open(&denied) {
+            Ok(_) => std::fs::remove_file(&denied)?,
+            Err(e) => assert_eq!(e.kind(), std::io::ErrorKind::PermissionDenied),
+        }
+        let engine = engine(temp.path()).await?;
+        let report = run_batch(
+            &engine,
+            &LocalBackend,
+            sources,
+            uri(&target)?,
+            OpContext::new(DirGeneration(1)),
+            BatchOptions::default(),
+            &mut |_| {},
+        )
+        .await;
+        assert_eq!((report.total, report.processed, report.copied, report.failed), (10, 10, 9, 1));
+        let requested = inputs.iter().map(|source| Value::String(source.to_string())).collect();
+        let saved = archive_report(report, requested, target.display().to_string());
+        let rows = saved.get("results").and_then(|v| v.as_array()).ok_or("results")?;
+        assert_eq!(rows.len(), 10);
+        for (index, row) in (0..10u8).zip(rows) {
+            let path = target.join(index.to_string());
+            assert_eq!(row["uri"], inputs[usize::from(index)].as_str());
+            if index == 4 {
+                assert_eq!(row["status"], "error");
+                assert!(
+                    !row.get("detail")
+                        .and_then(|v| v.as_str())
+                        .ok_or("error reason")?
+                        .trim()
+                        .is_empty(),
+                    "failure for {path:?} has no explanation"
+                );
+                hics_fm_test_fs::assert_absent!(
+                    path,
+                    "rejected transfer unexpectedly published {path:?}"
+                );
+            } else {
+                assert_eq!(row["status"], "ok");
+                assert_eq!(std::fs::read(path)?, [index]);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn sparse_progress_uses_whole_range_for_the_bar_and_only_data_for_speed() {
+        const GB: u64 = 1_000_000_000;
+        let progress = CopyProgress::default();
+        let mut report = Report::default();
+        let mut rates = TransferEstimate::default();
+        let t = std::time::Instant::now();
+        progress.begin(100 * GB);
+        rates.observe(progress.snapshot(), t);
+        progress.advance_extent(50 * GB, GB);
+        report.transfer = progress.snapshot();
+        let midpoint = report.snapshot_value(false);
+        assert_eq!(midpoint["currentBytes"], "50000000000");
+        assert_eq!(midpoint["currentTotalBytes"], "100000000000");
+        let estimate = rates.observe(report.transfer, t + Duration::from_secs(2));
+        assert_eq!(estimate.speed_bps, Some(500_000_000.0));
+        assert_eq!(estimate.eta_seconds, Some(2.0));
+        progress.advance_extent(100 * GB, 0);
+        report.transfer = progress.snapshot();
+        let end = report.snapshot_value(false);
+        assert_eq!(end["currentBytes"], end["currentTotalBytes"]);
+        assert_eq!(report.transfer.data_bytes, Some(GB));
+        assert!(
+            !rates.observe(report.transfer, t + Duration::from_secs(6)).stalled,
+            "hole coverage must not be a stall"
+        );
+        progress.finalizing();
+        report.transfer = progress.snapshot();
+        assert_eq!(report.snapshot_value(false)["currentStage"], "finalizing");
+        assert_eq!(report.copied, 0, "preparation must not count as publication");
+    }
+
+    #[test]
+    fn aggregate_eta_counts_partial_sparse_files_without_claiming_commit() {
+        let mut estimate = TransferEstimate::default();
+        let mut r = Report { phase: 2, total: 10, ..Report::default() };
+        let t = Instant::now();
+        let start = r.progress_snapshot(&mut estimate, t);
+        assert!(start["batchEtaSeconds"].is_null(), "ETA during warmup {start}");
+        r.processed = 2;
+        r.transfer = CopyProgressSnapshot {
+            attempt: 2,
+            logical_bytes: 50,
+            total_bytes: Some(100),
+            data_bytes: Some(1),
+            stage: CopyStage::Data,
+        };
+        let next = r.progress_snapshot(&mut estimate, t + Duration::from_secs(2));
+        assert_eq!(next["batchEtaSeconds"], 6.0);
+        assert_eq!(next["processed"], 2);
+        assert_eq!(next["currentBytes"], "50");
+        r.pause = PauseStatus::Paused;
+        let paused = r.progress_snapshot(&mut estimate, t + Duration::from_secs(3));
+        assert!(paused["batchEtaSeconds"].is_null(), "paused ETA {paused}");
+        r.pause = PauseStatus::Running;
+        let resumed = r.progress_snapshot(&mut estimate, t + Duration::from_secs(4));
+        assert!(resumed["batchEtaSeconds"].is_null(), "ETA reused after pause {resumed}");
+        r.phase = 4;
+        let cancelled = r.progress_snapshot(&mut estimate, t + Duration::from_secs(5));
+        assert!(cancelled["batchEtaSeconds"].is_null(), "cancelled ETA {cancelled}");
+    }
+}
 
 // Drive exactly one progress tick after the pause is acknowledged. During
 // real filesystem waits the runtime must not skip over a stat deadline.

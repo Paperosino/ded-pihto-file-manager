@@ -95,16 +95,6 @@ fn device_path(path: &Path) -> std::io::Result<PathBuf> {
     std::fs::read_link(format!("/proc/self/fd/{}", fd.as_raw_fd()))
 }
 
-#[test]
-fn device_alias_uses_path_handle() -> std::io::Result<()> {
-    assert_eq!(device_path(Path::new("/dev/../dev/null"))?, Path::new("/dev/null"));
-    assert_eq!(
-        device_path(Path::new("/dev/null/missing")).err().and_then(|e| e.raw_os_error()),
-        Some(libc::ENOTDIR)
-    );
-    Ok(())
-}
-
 pub(super) fn uuids() -> BTreeMap<Vec<u8>, Vec<u8>> {
     let mut map = BTreeMap::new();
     if let Ok(rows) = std::fs::read_dir("/dev/disk/by-uuid") {
@@ -145,4 +135,19 @@ pub fn pseudo(fs: &[u8]) -> bool {
             | b"nsfs"
             | b"efivarfs"
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_alias_uses_path_handle() -> std::io::Result<()> {
+        assert_eq!(device_path(Path::new("/dev/../dev/null"))?, Path::new("/dev/null"));
+        assert_eq!(
+            device_path(Path::new("/dev/null/missing")).err().and_then(|e| e.raw_os_error()),
+            Some(libc::ENOTDIR)
+        );
+        Ok(())
+    }
 }
