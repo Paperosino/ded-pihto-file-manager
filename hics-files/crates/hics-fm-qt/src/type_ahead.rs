@@ -14,11 +14,14 @@ pub(crate) fn search(
 ) -> Result<Option<(EntryId, String)>, VfsError> {
     context.check()?;
     let query = prepare(prefix).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let mut best: Option<(MatchRank, EntryId, String)> = None;
+    let mut best: Option<(MatchRank, &DirEntry)> = None;
     let mut folded = String::new();
     for row in type_ahead_rows(visible.len(), current, reverse, include_current) {
         context.check()?;
-        let entry = &entries[visible[row]];
+        let entry = visible
+            .get(row)
+            .and_then(|index| entries.get(*index))
+            .ok_or_else(|| VfsError::InvalidInput("stale type-ahead projection".into()))?;
         let display = entry.name.display();
         let unicode;
         let key = if display.is_ascii() && display.len() <= 16_384 {
@@ -32,13 +35,13 @@ pub(crate) fn search(
             unicode.as_match_text()
         };
         if let Some(rank) = type_ahead_rank(key, query.as_match_text()) {
-            if best.as_ref().is_none_or(|(previous, _, _)| rank > *previous) {
-                best = Some((rank, entry.id, entry.name.display_one_line().into_owned()));
+            if best.as_ref().is_none_or(|(previous, _)| rank > *previous) {
+                best = Some((rank, entry));
             }
         }
     }
     context.check()?;
-    Ok(best.map(|(_, id, name)| (id, name)))
+    Ok(best.map(|(_, entry)| (entry.id, entry.name.display_one_line().into_owned())))
 }
 
 #[cfg(test)]
@@ -61,6 +64,13 @@ mod tests {
             })
             .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
         let context = OpContext::new(DirGeneration(1));
+        assert!(
+            matches!(
+                search(&entries, &[usize::MAX], "a", None, false, false, &context),
+                Err(VfsError::InvalidInput(_))
+            ),
+            "stale projection must be rejected"
+        );
         let visible = [3, 1, 2, 0];
         assert_eq!(
             search(&entries, &visible, "strasse", Some(0), false, false, &context)?

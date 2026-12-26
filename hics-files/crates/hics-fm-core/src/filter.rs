@@ -19,6 +19,8 @@
 //! Regex patterns use the workspace engine with bounded compilation and cache sizes.
 //! Preserve the case of escape sequences and property names in the expression.
 use crate::{EntryId, ParseErrorCode, Span};
+mod predicates;
+use predicates::{bounds_match, matching_text, requires_path, row_text, term_matches};
 
 /// How the needle is matched against a name.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
@@ -206,6 +208,15 @@ impl DirFilter {
         matches!(mode, MatchMode::Plain | MatchMode::Fuzzy)
     }
 
+    /// Whether a projection must prepare full paths for this needle.
+    /// Invalid queries are rejected by apply before any row is matched.
+    #[must_use]
+    pub fn needs_paths(&self) -> bool {
+        Self::query_applies(self.mode)
+            && self.needle.contains(':')
+            && crate::parse_query(&self.needle, self.mode).is_ok_and(|query| requires_path(&query))
+    }
+
     /// # Errors: returns an error when the operation fails.
     /// Recompute the visible positions.
     ///
@@ -239,22 +250,17 @@ impl DirFilter {
         for term in query.terms.iter_mut().chain(query.negated.iter_mut()) {
             term.text = matching_text(&term.text, self.case_sensitive)?;
         }
-        let needs_path = query
-            .terms
-            .iter()
-            .any(|term| matches!(term.field, Some(crate::Field::Path | crate::Field::In)));
+        let needs_path = requires_path(&query);
         let mut visible = Vec::with_capacity(entries.len());
         if self.needle.is_empty() {
             visible
                 .extend((0..entries.len()).map(|index| u32::try_from(index).unwrap_or(u32::MAX)));
         } else {
             for (position, source) in entries.iter().enumerate() {
-                let name = matching_text(
-                    source.name,
-                    self.case_sensitive || self.mode == MatchMode::Regex,
-                )?;
+                let name =
+                    row_text(source.name, self.case_sensitive || self.mode == MatchMode::Regex)?;
                 let path = if needs_path {
-                    source.path.map(|path| matching_text(path, self.case_sensitive)).transpose()?
+                    source.path.map(|path| row_text(path, self.case_sensitive)).transpose()?
                 } else {
                     None
                 };
@@ -290,6 +296,14 @@ impl DirFilter {
         if self.mode == MatchMode::Regex || !self.refinement_valid || self.visible.is_empty() {
             return None;
         }
+        // Extending a negative predicate can bring excluded rows back.
+        // Structured queries also need normalized paths and fresh bounds.
+        if self.needle.contains([':', '-'])
+            || self.query.as_ref().is_some_and(|q| requires_path(q) || !q.negated.is_empty())
+        {
+            self.refinement_valid = false;
+            return Some(self.apply(entries));
+        }
         self.refinement_valid = false;
         let matcher = match Matcher::compile(self.mode, &self.needle, self.case_sensitive) {
             Ok(matcher) => matcher,
@@ -318,7 +332,7 @@ impl DirFilter {
         // satisfied by every visible entry, so re-testing the needle is enough.
         for &position in &self.visible {
             let Some(entry) = entries.get(position as usize) else { continue };
-            let name = match matching_text(entry.name, self.case_sensitive) {
+            let name = match row_text(entry.name, self.case_sensitive) {
                 Ok(name) => name,
                 Err(error) => return Some(Err(error)),
             };
@@ -356,88 +370,6 @@ fn now_seconds() -> i64 {
 #[cfg(test)]
 fn now_seconds() -> i64 {
     1_700_000_000
-}
-
-/// Whether `entry` satisfies the query's size and time bounds.
-///
-/// A bound on a field the entry does not carry cannot be satisfied: hiding everything
-/// would silently change `size:>1M` into "no results" on a listing that has no sizes, so
-/// the entry is treated as **not matching** and the caller sees an empty result rather
-/// than a wrong one. An entry without a bound on that field is unaffected.
-fn bounds_match(query: &crate::Query, entry: &FilterEntry<'_>, now: i64) -> bool {
-    let size_ok = range_matches(&query.size, entry.size);
-    let time_ok = query.mtime.iter().all(|bound| {
-        match entry
-            .modified
-            .and_then(|modified| u64::try_from(modified).ok().map(|instant| (instant, modified)))
-        {
-            Some((instant, modified)) => {
-                if bound.relative {
-                    let age = u64::try_from(now.saturating_sub(modified)).unwrap_or(0);
-                    compare(age, bound.comparison, bound.value)
-                } else {
-                    compare(instant, bound.comparison, bound.value)
-                }
-            },
-            None => false,
-        }
-    });
-    size_ok && time_ok
-}
-
-/// Evaluate a list of bounds as a conjunction.
-///
-/// A `min..max` range arrives as two bounds. If both carry the default `Equal`
-/// comparison, the range means `min <= value <= max`; a range never means "equal to both
-/// ends", which nothing could satisfy.
-fn range_matches(bounds: &[crate::query::Bound], value: Option<u64>) -> bool {
-    use crate::query::Comparison;
-    let Some(value) = value else { return bounds.is_empty() };
-    let both_equal =
-        bounds.len() == 2 && bounds.iter().all(|bound| bound.comparison == Comparison::Equal);
-    if both_equal {
-        let (Some(low), Some(high)) = (bounds.first(), bounds.get(1)) else { return false };
-        return value >= low.value && value <= high.value;
-    }
-    bounds.iter().all(|bound| compare(value, bound.comparison, bound.value))
-}
-
-/// Apply one comparison to a value and a bound.
-fn compare(value: u64, comparison: crate::query::Comparison, bound: u64) -> bool {
-    use crate::query::Comparison;
-    match comparison {
-        Comparison::Greater => value > bound,
-        Comparison::GreaterOrEqual => value >= bound,
-        Comparison::Less => value < bound,
-        Comparison::LessOrEqual => value <= bound,
-        Comparison::Equal => value == bound,
-    }
-}
-
-/// Search keys only: raw names/paths and operation identities are never rewritten.
-fn matching_text(text: &str, case_sensitive: bool) -> Result<String, FilterError> {
-    if text.len() <= 16_384 && text.is_ascii() {
-        return Ok(if case_sensitive { text.to_owned() } else { text.to_ascii_lowercase() });
-    }
-    let key = hics_fm_unicode::prepare(text).map_err(|_| FilterError::NormalizationFailed)?;
-    Ok(if case_sensitive { key.original } else { key.folded })
-}
-
-/// Whether an entry satisfies every positive term and none of the negated ones.
-fn term_matches(query: &crate::Query, entry: &FilterEntry<'_>) -> bool {
-    // Entry text and query terms are prepared once outside this predicate.
-    let extension = entry.name.rsplit_once('.').map(|(_, ext)| ext).unwrap_or_default();
-    let matches = |term: &crate::TextTerm| {
-        let needle = &term.text;
-        match term.field {
-            Some(crate::Field::Ext) => extension == needle,
-            Some(crate::Field::Type) => entry.kind.matches_name(needle),
-            Some(crate::Field::Path) => entry.path.is_some_and(|path| path.contains(needle)),
-            Some(crate::Field::In) => entry.path.is_some_and(|path| path.starts_with(needle)),
-            _ => entry.name.contains(needle),
-        }
-    };
-    query.terms.iter().all(matches) && !query.negated.iter().any(matches)
 }
 
 /// A display-only matcher. Ranges refer to the displayed UTF-8 string, never raw filesystem bytes.
@@ -1177,12 +1109,33 @@ mod field_tests {
     }
 
     #[test]
+    fn path_projection_depends_on_parsed_fields_and_can_restore_rows() -> Result<(), FilterError> {
+        let list = [
+            entry("a", EntryClass::File, Some("/home/Anna/a")),
+            entry("b", EntryClass::File, Some("/home/Bob/b")),
+        ];
+        let mut filter = DirFilter::new();
+        filter.set_needle("-in:/HOME/a");
+        assert!(filter.needs_paths(), "negative path lost");
+        assert_eq!(filter.apply(&list)?, &[1]);
+        filter.set_needle("-in:/HOME/al");
+        assert_eq!(filter.refine(&list), Some(Ok(&[0, 1][..])));
+        filter.set_needle("ext:txt");
+        assert!(!filter.needs_paths(), "extension allocated paths");
+        filter.set_mode(MatchMode::Regex);
+        filter.set_needle("path:abc");
+        assert!(!filter.needs_paths(), "literal pattern allocated paths");
+        Ok(())
+    }
+
+    #[test]
     fn the_path_field_matches_any_segment() {
         let list = [
             entry("a.txt", EntryClass::File, Some("/home/anna/work/a.txt")),
             entry("b.txt", EntryClass::File, Some("/home/bob/work/b.txt")),
         ];
         assert_eq!(visible(&list, "path:anna"), vec!["a.txt"]);
+        assert_eq!(visible(&list, "-path:ANNA"), vec!["b.txt"]);
         assert_eq!(visible(&list, "path:/home").len(), 2);
     }
 
@@ -1193,6 +1146,7 @@ mod field_tests {
             entry("b.txt", EntryClass::File, Some("/srv/anna/b.txt")),
         ];
         assert_eq!(visible(&list, "in:/home/anna"), vec!["a.txt"]);
+        assert_eq!(visible(&list, "-in:/home/anna"), vec!["b.txt"]);
     }
 
     #[test]

@@ -37,39 +37,40 @@ impl ProjectionJob {
         if cancel.is_cancelled() {
             return None;
         }
-        // The name text is a temporary, so it is materialised before the borrow.
-        //
-        // It is the lossy text of the raw name bytes — what the row shows — rather than
-        // `display_one_line`, which adds visible `\\`, `\\n` and `\\u{FFFD}` escapes for
-        // controls and invalid bytes: a user typing the name they see must find the file.
-        let filter_names: Vec<_> =
-            entries.iter().map(|entry| String::from_utf8_lossy(entry.name.as_bytes())).collect();
-        // The projection must respect the same visibility rule the unfiltered list uses:
-        // a hidden entry the model holds but does not show must not appear because a
-        // filter is active.
-        let show_hidden = self.hidden;
-        // `sources` maps a filter position back to the entry index, because the filter
-        // only sees the entries the user can actually see.
+        // Prepare only visible names. A colon in a regex or ext: filter
+        // does not justify allocating a full path for every entry.
         let mut sources = Vec::with_capacity(entries.len());
-        let mut list = Vec::with_capacity(entries.len());
-        // `path:` and `in:` need the full path, which the model can build from its own URI.
-        let parent_path = self.uri.as_ref().map(|uri| uri.path_bytes().into_owned());
+        let mut names = Vec::with_capacity(entries.len());
         let mut paths = Vec::new();
-        if self.filter.needle().contains(':') {
-            for entry in entries.iter() {
-                let mut bytes = parent_path.clone().unwrap_or_default();
+        let needs_paths = self.filter.needs_paths();
+        let parent = self.uri.as_ref().map(Uri::path_bytes).unwrap_or_default();
+        for (index, entry) in entries.iter().enumerate() {
+            if index % 1024 == 0 && cancel.is_cancelled() {
+                return None;
+            }
+            if !self.hidden && entry.name.is_hidden() {
+                continue;
+            }
+            sources.push(index);
+            names.push(entry.name.display());
+            if needs_paths {
+                let mut bytes = Vec::with_capacity(parent.len() + 1 + entry.name.as_bytes().len());
+                bytes.extend_from_slice(&parent);
                 if !bytes.ends_with(b"/") {
                     bytes.push(b'/');
                 }
                 bytes.extend_from_slice(entry.name.as_bytes());
-                paths.push(String::from_utf8_lossy(&bytes).into_owned());
+                paths.push(
+                    String::from_utf8(bytes)
+                        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
+                );
             }
         }
-        for (index, (entry, name)) in entries.iter().zip(filter_names.iter()).enumerate() {
-            if !show_hidden && entry.name.is_hidden() {
-                continue;
-            }
-            sources.push(index);
+        let mut list = Vec::with_capacity(sources.len());
+        for (index, (&source, name)) in sources.iter().zip(&names).enumerate() {
+            let Some(entry) = entries.get(source) else {
+                return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+            };
             list.push(hics_fm_core::FilterEntry {
                 id: entry.id,
                 name: name.as_ref(),
@@ -101,12 +102,17 @@ impl ProjectionJob {
             .iter()
             .filter_map(|index| usize::try_from(*index).ok())
             .filter_map(|index| sources.get(index).copied())
-            .filter(|&i| !self.sort.folded(&entries[i], &self.collapsed))
+            .filter(|&i| {
+                entries.get(i).is_some_and(|entry| !self.sort.folded(entry, &self.collapsed))
+            })
             .collect();
         sort_indices(entries, &mut kept, self.sort);
         let mut present = vec![false; entries.len()];
         for &i in &self.previous {
-            present[i] = true;
+            let Some(slot) = present.get_mut(i) else {
+                return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+            };
+            *slot = true;
         }
         let mut inserted = Vec::new();
         let mut order = Vec::with_capacity(kept.len());
@@ -115,13 +121,15 @@ impl ProjectionJob {
             if i % 1024 == 0 && cancel.is_cancelled() {
                 return None;
             }
-            let entry = &entries[source];
+            let (Some(entry), Some(slot)) = (entries.get(source), present.get_mut(source)) else {
+                return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+            };
             let Ok(row) = i32::try_from(i) else {
                 return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
             };
             by_id.insert(entry.id, row);
             order.push(entry.id.0);
-            if !present[source] {
+            if !*slot {
                 let Some(entry) =
                     self.uri.as_ref().and_then(|uri| make_row(uri, entry, &self.mimes).ok())
                 else {
@@ -129,13 +137,13 @@ impl ProjectionJob {
                 };
                 inserted.push(qobject::RowInsertion { row, entry });
             }
-            present[source] = false;
+            *slot = false;
         }
         let removed = self
             .previous
             .iter()
             .enumerate()
-            .filter(|(_, index)| present[**index])
+            .filter(|(_, index)| present.get(**index).copied().unwrap_or(false))
             .filter_map(|(i, _)| i32::try_from(i).ok())
             .collect();
         Some(Ok(Projection {
@@ -854,6 +862,33 @@ mod projection_tests {
             sort: EntrySort::default(),
         }
     }
+    #[test]
+    fn path_exclusions_apply_to_the_displayed_projection() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let entries = corpus(3)?;
+        for (text, expected) in [
+            ("-path:000001", vec![0, 2]),
+            ("-in:/home/TEST", vec![]),
+            ("in:/home/test -path:000002", vec![0, 1]),
+            ("ext:txt", vec![0, 1, 2]),
+        ] {
+            let mut work = job(&entries, text);
+            work.uri = Some(Uri::from_absolute_bytes(b"/home/test")?);
+            let result = work
+                .compute(&CancellationToken::new())
+                .ok_or("cancelled")?
+                .map_err(|error| format!("{text}: {error:?}"))?;
+            assert_eq!(result.kept, expected, "{text}");
+        }
+        let mut stale = job(&entries, "item");
+        stale.previous.push(usize::MAX);
+        assert!(
+            matches!(stale.compute(&CancellationToken::new()), Some(Err(_))),
+            "stale row should not index a new snapshot"
+        );
+        Ok(())
+    }
+
     #[tokio::test]
     async fn off_thread_projection() -> Result<(), Box<dyn std::error::Error>> {
         let entries = corpus(500_000)?;
