@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 import listing_cost
+import chapter_routes
 from view_budgets import (ACTIONS, BATCH, BUDGETS, COPY, F5, SCROLL, SORT, SPEC,
                           batch_result, inventory, sort_result)
 
@@ -26,6 +27,7 @@ NVME = "1 × 10 ГиБ на NVMe"
 BATTERY = "Индексация на батарее"
 GRID = "Скролл 1 000 строк с миниатюрами 256 px"
 EXTRA = {
+    **{k: (route, limit) for k, (route, limit, _) in chapter_routes.RULES.items()},
     listing_cost.COST: ("listing", "≤ 6 мкс"),
     listing_cost.CALLS: ("listing", "≤ 2"),
     GRID: ("grid", "p99 ≤ 16.7 мс"),
@@ -141,6 +143,8 @@ def run_route(route, work):
         return subprocess.check_output([sys.executable, "-B", ROOT / "scripts" / name, *args],
                                        cwd=ROOT, text=True, timeout=3900, env=dict(os.environ, **env))
 
+    if any(row[0] == route for row in chapter_routes.RULES.values()):
+        return chapter_routes.measure(route, target, work)
     if route == "listing":
         return listing_cost.measure(target, work)
     if route == "view":

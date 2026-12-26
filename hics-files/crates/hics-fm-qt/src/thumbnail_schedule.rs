@@ -218,6 +218,23 @@ mod tests {
     use super::super::PreviewMode;
     use super::*;
     #[test]
+    fn chapter_memory_pressure() {
+        let limit = crate::preferences::thumbnail_memory_mib(None);
+        let used = AtomicUsize::new(0);
+        let mut admitted = 0;
+        for _ in 0..4096 {
+            if reserve(&used, limit) {
+                admitted += 1;
+            }
+        }
+        let peak = used.load(Ordering::Acquire);
+        assert_eq!(peak, admitted * COST);
+        assert_eq!(peak, limit);
+        assert!(admitted < 4096, "consumer gate never refused");
+        eprintln!("CHAPTER memory_mib={peak}");
+    }
+
+    #[test]
     fn sleep_blocks_admission_without_losing_waiters() {
         let mut queue = Queue::default();
         let heavy = queue.push(Priority::Visible, true);

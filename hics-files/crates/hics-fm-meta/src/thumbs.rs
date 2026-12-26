@@ -150,6 +150,7 @@ mod tests {
     use super::*;
     #[test]
     fn budget_rejects_outliers_and_preserves_endpoints() {
+        eprintln!("CHAPTER disk_bytes={}", budget(None));
         for (input, expected) in
             [(None, 512), (Some(32), 512), (Some(9000), 512), (Some(64), 64), (Some(8192), 8192)]
         {

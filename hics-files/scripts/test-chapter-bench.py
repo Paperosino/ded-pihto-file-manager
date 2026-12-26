@@ -31,6 +31,25 @@ class Benchmarks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_calls(text)
 
+    def test_extended_metrics(self):
+        from chapter_routes import RULES, outcome, number, audit
+        self.assertEqual(len(RULES), 23)
+        self.assertTrue(all(v["route"] for v in self.rows.values()))
+        throughput = "Пропускная способность генерации (4 потока)"
+        self.assertFalse(outcome(throughput, 15, "миниатюр/с")["exceeded"])
+        self.assertTrue(outcome(throughput, 14.999, "миниатюр/с")["exceeded"])
+        self.assertTrue(outcome("Первичная индексация 100 000 файлов", 1, "с",
+                                cpu_percent=25.1)["exceeded"])
+        self.assertTrue(outcome("Простой в покое (нет фоновых задач)", 0, "% CPU",
+                                wakeups=1)["exceeded"])
+        for bad in (False, float("inf"), float("nan"), -1, 0):
+            with self.assertRaises(ValueError):
+                outcome(throughput, bad, "миниатюр/с")
+        with self.assertRaises(ValueError):
+            number("cancel 1\ncancel 2", r"cancel (\d+)")
+        with self.assertRaises(ValueError):
+            audit("PASS 59 named routes, 23 new diagnostics")
+
     def test_exact_names(self):
         self.assertEqual(len(self.rows), 59)
         for name, (route, budget) in EXTRA.items():
