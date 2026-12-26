@@ -717,12 +717,12 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
     let worker = engine.clone();
     let mutation = copy(&source, &target)?;
     let task = tokio::spawn(async move { worker.execute(mutation, ctx).await });
-    tokio::time::timeout(
+    hics_fm_test_fs::disk_guard!(
         Duration::from_secs(5),
         events.wait_for(|state| state.status() == hics_fm_vfs::PauseStatus::Paused),
     )
     .await??;
-    tokio::time::timeout(
+    hics_fm_test_fs::disk_guard!(
         Duration::from_secs(2),
         engine.execute(Mutation::Mkdir { target: uri(&unrelated)?, mode: 0o700 }, context()),
     )
@@ -733,12 +733,14 @@ async fn paused_copy_allows_unrelated_work_and_cancels_within_one_second() -> Te
     );
     let start = std::time::Instant::now();
     stop.cancel();
-    let result = tokio::time::timeout(Duration::from_secs(1), task).await??;
+    let result = hics_fm_test_fs::disk_guard!(Duration::from_secs(1), task).await??;
     assert!(
         matches!(result, Err(OperationError::Backend(VfsError::Cancelled))),
         "expected acknowledged cancellation, got {result:?}"
     );
-    eprintln!("COPY_CANCEL_LATENCY_US={}", start.elapsed().as_micros());
+    let elapsed = start.elapsed();
+    assert!(elapsed <= Duration::from_secs(1), "late cancellation after {elapsed:?}");
+    eprintln!("COPY_CANCEL_LATENCY_US={}", elapsed.as_micros());
     assert_eq!(std::fs::read(source)?, b"retained", "cancellation must preserve source");
     hics_fm_test_fs::assert_absent!(
         target,
@@ -782,12 +784,15 @@ async fn explicit_cancel_after_publication_keeps_one_durable_commit() -> TestRes
     let mutation = copy(&source, &target)?;
     let ctx = context();
     let token = ctx.cancellation.clone();
-    let caller = tokio::spawn(async move { owned.execute(mutation, ctx).await });
-    let _ready = tokio::time::timeout(Duration::from_secs(5), entered.acquire()).await??;
+    let mut caller = tokio::spawn(async move { owned.execute(mutation, ctx).await });
+    let _ready = tokio::select! {
+        result = &mut caller => return Err(format!("copy ended before publication gate: {result:?}").into()),
+        permit = hics_fm_test_fs::disk_guard!(Duration::from_secs(5), entered.acquire()) => permit??,
+    };
     assert!(published.load(Ordering::Acquire), "fixture did not reach publication");
     token.cancel();
     release.add_permits(1);
-    tokio::time::timeout(Duration::from_secs(5), caller).await???;
+    hics_fm_test_fs::disk_guard!(Duration::from_secs(5), caller).await???;
     assert_drain(&engine).await?;
     drop(engine);
     let journal = Journal::open_existing(&path, Limits::default())?;
@@ -802,5 +807,18 @@ async fn explicit_cancel_after_publication_keeps_one_durable_commit() -> TestRes
     assert!(rows.iter().all(|row| row.op == rows[0].op), "terminal belongs to another operation");
     assert_eq!(std::fs::read(&source)?, b"original");
     assert_eq!(std::fs::read(&target)?, b"original");
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+async fn disk_guard_ignores_virtual_jumps_and_expires_on_stalled_work() -> TestResult {
+    let value = hics_fm_test_fs::disk_guard!(Duration::from_secs(5), async {
+        tokio::time::advance(Duration::from_secs(60)).await;
+        42
+    })
+    .await?;
+    assert_eq!(value, 42);
+    let expired = hics_fm_test_fs::disk_guard!(Duration::ZERO, std::future::pending::<()>()).await;
+    assert_eq!(expired.err().map(|error| error.kind()), Some(std::io::ErrorKind::TimedOut));
     Ok(())
 }

@@ -136,6 +136,7 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
         let mut acknowledged = false;
         let report = disk_guard(
             Duration::from_secs(3),
+            Some(&pause),
             run_batch(
                 &engine,
                 &LocalBackend,
@@ -265,6 +266,7 @@ impl VfsBackend for PreflightGate {
         let uri = uri.clone();
         Box::pin(async move {
             // Deliberately do not consume a pause inside an already issued stat request.
+            progress_tick().await;
             release.notified().await;
             let result = LocalBackend.stat(&uri, follow, sync, context).await;
             active.store(false, Ordering::SeqCst);
@@ -314,6 +316,7 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
         let mut acknowledged = false;
         let report = disk_guard(
             Duration::from_secs(3),
+            Some(&pause),
             run_batch(
                 &engine,
                 &backend,
@@ -403,12 +406,13 @@ async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
     let pause = Arc::new(CopyPause::default());
     pause.request(true);
     let mut context = OpContext::new(DirGeneration(1));
-    context.copy_pause = Some(pause);
+    context.copy_pause = Some(pause.clone());
     let cancellation = context.cancellation.clone();
     let engine = engine(temp.path()).await?;
     let mut acknowledged = false;
     let report = disk_guard(
         Duration::from_secs(3),
+        Some(&pause),
         run_batch(
             &engine,
             &backend,
@@ -441,65 +445,9 @@ async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
     );
     Ok(())
 }
-struct TransferGate {
-    data: Arc<tokio::sync::Notify>,
-    finalizing: Arc<tokio::sync::Notify>,
-}
-impl VfsBackend for TransferGate {
-    fn list(
-        &self,
-        uri: &Uri,
-        options: hics_fm_vfs::ListOptions,
-        context: OpContext,
-    ) -> Result<hics_fm_vfs::DirStream, VfsError> {
-        LocalBackend.list(uri, options, context)
-    }
-    fn stat(
-        &self,
-        uri: &Uri,
-        follow: Follow,
-        sync: StatSync,
-        context: OpContext,
-    ) -> Pin<
-        Box<
-            dyn std::future::Future<Output = Result<hics_fm_vfs::StatxLike, VfsError>>
-                + Send
-                + Sync,
-        >,
-    > {
-        LocalBackend.stat(uri, follow, sync, context)
-    }
-    fn copy_file(
-        &self,
-        from: &Uri,
-        to: &Uri,
-        options: CopyFileOptions,
-        context: OpContext,
-    ) -> Pin<
-        Box<
-            dyn std::future::Future<Output = Result<hics_fm_vfs::CopyReceipt, VfsError>>
-                + Send
-                + Sync,
-        >,
-    > {
-        let from = from.clone();
-        let to = to.clone();
-        let data = self.data.clone();
-        let finalizing = self.finalizing.clone();
-        Box::pin(async move {
-            let progress = context
-                .copy_progress
-                .as_ref()
-                .ok_or_else(|| VfsError::InvalidInput("missing copy observer".into()))?;
-            progress.begin(5);
-            progress.advance_to(2);
-            tokio::select! { _ = data.notified() => {}, _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled) }
-            progress.finalizing();
-            tokio::select! { _ = finalizing.notified() => {}, _ = context.cancellation.cancelled() => return Err(VfsError::Cancelled) }
-            LocalBackend.copy_file(&from, &to, options, context).await
-        })
-    }
-}
+#[path = "copy_transfer_test.rs"]
+mod transfer;
+use transfer::TransferGate;
 #[tokio::test(start_paused = true)]
 async fn active_transfer_reports_data_and_finalization_before_commit() -> Result<(), Box<dyn Error>>
 {
@@ -521,6 +469,7 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
     let mut gated_stages = Vec::new();
     let report = disk_guard(
         Duration::from_secs(3),
+        None,
         run_batch(
             &engine,
             &LocalBackend,

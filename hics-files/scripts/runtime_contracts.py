@@ -35,7 +35,7 @@ def paused(body):
 def real_waits(body):
     code = re.sub(r"//[^\n]*", "", body)
     # Tokio's virtual time cannot advance a blocking std channel or a parked thread.
-    blocking = re.findall(r"\b(?:recv_timeout|park_timeout|disk_guard)\s*\(", code)
+    blocking = re.findall(r"\b(?:recv_timeout|park_timeout|disk_guard!?)\s*\(", code)
     deadlines = re.findall(r"\b(?:timeout|timeout_at)\s*\(", code)
     return len(blocking) + (0 if paused(body) else len(deadlines))
 
@@ -80,7 +80,7 @@ def main():
                 debt.add(f"{path}::{name} {waits}")
     # Outstanding findings, not waivers. Removing a wait also requires retiring its entry.
     check_debt(debt, set(Path("tooling/real-test-waits.txt").read_text().splitlines()))
-    require(real_waits("#[tokio::test(start_paused = true)] disk_guard(limit, step)") == 1,
+    require(real_waits("#[tokio::test(start_paused = true)] disk_guard!(limit, step)") == 1,
             "virtual time cannot hide the disk watchdog")
     rejects(check_debt, {"new 1"}, {"old 1"})
     rejects(check_debt, {"same 2"}, {"same 1"})

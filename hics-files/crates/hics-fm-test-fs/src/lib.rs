@@ -79,6 +79,36 @@ pub fn verified_second_filesystem(
     Ok(Some(path))
 }
 
+/// Keep the executor aware of a pending OS wait. Tokio 1.44 inhibits automatic
+/// clock jumps while a blocking task is active. The caller can still advance
+/// virtual time explicitly. Do not use for tests that need automatic ticks.
+/// The macro uses the test caller's Tokio runtime, not a dependency of test-fs.
+#[macro_export]
+macro_rules! disk_guard {
+    ($limit:expr, $work:expr $(,)?) => {{
+        let work = $work;
+        let limit = $limit;
+        async move {
+            let (stop, wait) = ::std::sync::mpsc::channel::<()>();
+            let mut alarm = ::tokio::task::spawn_blocking(move || wait.recv_timeout(limit));
+            ::tokio::select! {
+                biased;
+                result = &mut alarm => {
+                    let _ = result.map_err(::std::io::Error::other)?;
+                    Err(::std::io::Error::from(::std::io::ErrorKind::TimedOut))
+                }
+                value = work => {
+                    drop(stop);
+                    match alarm.await.map_err(::std::io::Error::other)? {
+                        Err(::std::sync::mpsc::RecvTimeoutError::Disconnected) => Ok(value),
+                        _ => Err(::std::io::Error::from(::std::io::ErrorKind::TimedOut)),
+                    }
+                }
+            }
+        }
+    }};
+}
+
 #[cfg(test)]
 mod tests {
     use std::{fs, os::unix::fs::symlink};

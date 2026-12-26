@@ -1198,37 +1198,30 @@ use batch::{error_message, run_batch};
 #[path = "copy_job_tests.rs"]
 mod tests;
 
-// Tokio can advance a paused clock past an external worker's entire budget
-// before its first syscall. Keep the disk watchdog independent of UI time.
+// Drive exactly one progress tick after the pause is acknowledged. During
+// real filesystem waits the runtime must not skip over a stat deadline.
 #[cfg(test)]
 async fn disk_guard<F: std::future::Future>(
     limit: std::time::Duration,
+    pause: Option<&CopyPause>,
     work: F,
 ) -> Result<F::Output, std::io::Error> {
-    use std::{sync::mpsc, thread};
-    struct Guard(mpsc::Sender<()>, Option<thread::JoinHandle<()>>);
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            let _ = self.0.send(());
-            if let Some(thread) = self.1.take() {
-                drop(thread.join());
-            }
+    hics_fm_test_fs::disk_guard!(limit, async {
+        let Some(pause) = pause else { return work.await };
+        let mut events = pause.subscribe();
+        tokio::pin!(work);
+        tokio::select! {
+            result = &mut work => return result,
+            _ = events.wait_for(|state| state.status() == PauseStatus::Paused) => {}
         }
-    }
-    let (stop, wait) = mpsc::channel();
-    let (alarm, expired) = tokio::sync::oneshot::channel();
-    let thread = thread::Builder::new().name("copy-test-guard".into()).spawn(move || {
-        if wait.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout) {
-            let _ = alarm.send(());
-        }
-    })?;
-    let _guard = Guard(stop, Some(thread));
-    tokio::select! {
-        biased;
-        result = expired => {
-            result.map_err(std::io::Error::other)?;
-            Err(std::io::ErrorKind::TimedOut.into())
-        }
-        value = work => Ok(value),
-    }
+        progress_tick().await;
+        work.await
+    })
+    .await
+}
+
+#[cfg(test)]
+async fn progress_tick() {
+    // Tokio rounds timer deadlines up to a millisecond.
+    tokio::time::advance(UPDATE_PERIOD + std::time::Duration::from_millis(1)).await;
 }

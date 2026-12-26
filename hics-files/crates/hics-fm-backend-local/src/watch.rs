@@ -491,7 +491,7 @@ mod tests {
         assert_eq!(first.mechanism(), WatchMechanism::Inotify);
         std::fs::remove_dir(&child)?;
         assert_eq!(
-            tokio::time::timeout(Duration::from_secs(3), first.next_event()).await??,
+            hics_fm_test_fs::disk_guard!(Duration::from_secs(3), first.next_event()).await??,
             Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
         );
         assert_eq!(first.mechanism(), WatchMechanism::Polling);
@@ -520,7 +520,7 @@ mod tests {
             assert_eq!(slots.available_permits(), 0);
             std::fs::remove_dir(&path)?;
             assert_eq!(
-                tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??,
+                hics_fm_test_fs::disk_guard!(Duration::from_secs(3), watch.next_event()).await??,
                 Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
             );
             assert_eq!(watch.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
@@ -558,7 +558,7 @@ mod tests {
             LocalBackend.watch(&uri, WatchMode::Shallow, OpContext::new(DirGeneration(3))).await?;
         std::fs::remove_dir(&path)?;
         assert_eq!(
-            tokio::time::timeout(Duration::from_secs(3), watch.next_event()).await??,
+            hics_fm_test_fs::disk_guard!(Duration::from_secs(3), watch.next_event()).await??,
             Some(WatchEvent::Rescan { reason: RescanReason::Invalidated })
         );
         assert_eq!(watch.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
@@ -620,7 +620,8 @@ mod transition_tests {
         stream.set_poll_state(hics_fm_vfs::PollState::Visible);
         stream.touch();
         drop(held);
-        let event = tokio::time::timeout(Duration::from_secs(5), stream.next_event()).await??;
+        let event =
+            hics_fm_test_fs::disk_guard!(Duration::from_secs(5), stream.next_event()).await??;
         assert_eq!(event, Some(WatchEvent::Rescan { reason: RescanReason::Invalidated }));
         assert_eq!(stream.mechanism(), hics_fm_vfs::WatchMechanism::Polling);
         assert!(stream.pending_event.is_none(), "the held event was delivered exactly once");
