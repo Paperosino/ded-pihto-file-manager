@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-013",
   "spec": "| REQ-API-013 | Все публичные типы MUST быть `Send + Sync`, если не указано обратное. | MUST |",
-  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
-  "review": "Проверка внешним потребителем. После E0277 добавлены Send + Sync для ActionSelection и обоих Provider. Повторены оба режима и отрицательные контроли.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Все именованные публичные типы библиотек поддерживают Send + Sync",
@@ -48,12 +48,13 @@
       "observed": "Три теста отмены и освобождения состояния прошли; повторная проверка в составе единой приёмки.",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:blocking::mutation_tests::cancellation_while_waiting_for_mutation_slot_never_runs_operation",
-        "rust:hics-fm-backend-local:blocking::mutation_tests::cancellation_after_commit_does_not_hide_success",
+        "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_while_waiting_for_mutation_slot_never_runs_operation",
+        "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_after_commit_does_not_hide_success",
         "rust:hics-fm-backend-local:blocking::tests::double_cancel_drops_late_value_after_worker_finishes_once",
         "gui:COPY",
         "gui:VIEWS"
       ]
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

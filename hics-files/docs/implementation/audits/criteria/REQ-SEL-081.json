@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-081",
   "spec": "| REQ-SEL-081 | Наличие флага `cut` в payload MUST превращать `Copy` в `Move`. | MUST |",
-  "build": "517f27a9caecaf398c5f4ac9b6e6d9645aa953ca",
-  "review": "Самопроверка §32. События Qt с изолированной файловой системой, отдельные прогоны Weston. Без проверки физических устройств.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Флаг Cut внешнего источника",
@@ -13,10 +13,11 @@
       "probes": [
         "gui:DROP_CUT",
         "gui:DROP_GNOME",
-        "rust:hics-fm-qt:model::navigation::drop_tests::inconsistent_cut_must_never_move_another_uri"
+        "rust:hics-fm-qt:model::navigation::tests::drop::inconsistent_cut_must_never_move_another_uri"
       ],
       "route": "Окно Qt → вход в цель → подсказка → сброс → проверка файловой системы",
-      "check": "gui:DROP_CUT + gui:DROP_GNOME + rust:hics-fm-qt:model::navigation::drop_tests::inconsistent_cut_must_never_move_another_uri"
+      "check": "gui:DROP_CUT + gui:DROP_GNOME + rust:hics-fm-qt:model::navigation::tests::drop::inconsistent_cut_must_never_move_another_uri"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

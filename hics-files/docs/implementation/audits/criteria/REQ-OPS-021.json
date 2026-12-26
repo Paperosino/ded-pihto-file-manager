@@ -1,74 +1,75 @@
 {
- "version": 1,
- "id": "REQ-OPS-021",
- "spec": "| REQ-OPS-021 | Для локальный→локальный копирования MUST использоваться батч-путь (§5.4), если он применим. | MUST |",
- "build": "working tree at 2026-12-18 after 338d32e/cfc7db7",
- "review": "Самопроверка: copy_batch uses §5.4 primitives (stat_siblings/stat_batch, batch_directory, Group 1024/256 MiB, copy_file_range); single CopyBatch Undo record + CopyReportDialog; grouped Report progress. Tests copy_group_tests and copy_window pass; workspace audit passes.",
- "criteria": [
-  {
-   "condition": "Локальный→локальный batch-путь §5.4, когда применим",
-   "expected": "Local→local copy uses the §5.4 batch path when applicable",
-   "route": "copy_batch::run_batch uses stat_siblings (batched statx via stat_batch/io_uring), batch_directory (one opened target dir fd), Group (<=1024 items, <=256 MiB), local copy_file_range per item; ineligible items use the slow per-file path",
-   "check": "copy_group_tests + copy_window::transfer_groups tests; run_batch source: stat_siblings at copy_batch.rs, batch_directory in Group::admit, Group caps, local copy backend copy_file_range",
-   "observed": "Batch stat, shared dst fd, 256 MiB/1024 grouping and copy_file_range are wired; over/mixed/unsupported items fall back per file",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-qt:copy_job::batch::window::transfer_groups_respect_size_limits_and_reset_after_failure"
-   ]
-  },
-  {
-   "condition": "Адаптивная группировка метаданных и reuse дескриптора каталога",
-   "expected": "Adjacent metadata grouped; descriptor bounded by bytes/latency/errors",
-   "route": "copy_batch groups metadata; copy_window bounds destination handle reuse",
-   "check": "copy_group_tests: 128-file run, destination recheck",
-   "observed": "Grouping and shared destination descriptor exist; malformed/substitution tests pass",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-qt:copy_job::batch::window::transfer_groups_respect_size_limits_and_reset_after_failure"
-   ]
-  },
-  {
-   "condition": "Групповой прогресс переноса",
-   "expected": "Grouped transfer progress with exact byte sum",
-   "route": "Report aggregate (total/processed/copied/failed/bytes) and Group batching in copy_batch; exact bytes summed from receipts",
-   "check": "copy_group_tests; CopyJob/Report encode; run_batch progress callback",
-   "observed": "Report advances once per group/progress tick with aggregate counts and exact receipt bytes; Group limits align with transfer windows",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-qt:copy_job::batch::window::transfer_groups_respect_size_limits_and_reset_after_failure"
-   ]
-  },
-  {
-   "condition": "Единая Undo-запись на batch",
-   "expected": "One durable Undo record per completed copy batch, no repeated Undo, original sources kept",
-   "route": "OperationEngine::remember_copy_batch -> journal CopyBatch record -> CopyReportDialog Undo copy -> undo_copy_batch (identity-checked DeletePermanent per target)",
-   "check": "completed copy batch; journal last record is CopyBatch; CopyReportDialog canUndo; click Undo copy; engine deletes only recorded targets",
-   "observed": "CopyBatch record written by copy_job; CopyReportDialog Undo copy calls undo_copy_batch; copy_batch_undo test PASS; sources kept",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets"
-   ]
-  },
-  {
-   "condition": "Разделение группировки по семействам/ошибкам",
-   "expected": "Fallback before mutation for failed metadata observations",
-   "route": "copy_window/copy_batch grouping policy",
-   "check": "copy_group_tests malformed/unsupported/source substitution",
-   "observed": "Grouping policy and fallback tests pass; grouped transfer/Undo remain open",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-qt:copy_job::batch::window::transfer_groups_respect_size_limits_and_reset_after_failure"
-   ]
-  }
- ]
+  "version": 1,
+  "id": "REQ-OPS-021",
+  "spec": "| REQ-OPS-021 | Для локальный→локальный копирования MUST использоваться батч-путь (§5.4), если он применим. | MUST |",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
+  "criteria": [
+    {
+      "condition": "Локальный→локальный batch-путь §5.4, когда применим",
+      "expected": "Local→local copy uses the §5.4 batch path when applicable",
+      "route": "copy_batch::run_batch uses stat_siblings (batched statx via stat_batch/io_uring), batch_directory (one opened target dir fd), Group (<=1024 items, <=256 MiB), local copy_file_range per item; ineligible items use the slow per-file path",
+      "check": "copy_group_tests + copy_window::transfer_groups tests; run_batch source: stat_siblings at copy_batch.rs, batch_directory in Group::admit, Group caps, local copy backend copy_file_range",
+      "observed": "Batch stat, shared dst fd, 256 MiB/1024 grouping and copy_file_range are wired; over/mixed/unsupported items fall back per file",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::batch::window::tests::transfer_groups_respect_size_limits_and_reset_after_failure"
+      ]
+    },
+    {
+      "condition": "Адаптивная группировка метаданных и reuse дескриптора каталога",
+      "expected": "Adjacent metadata grouped; descriptor bounded by bytes/latency/errors",
+      "route": "copy_batch groups metadata; copy_window bounds destination handle reuse",
+      "check": "copy_group_tests: 128-file run, destination recheck",
+      "observed": "Grouping and shared destination descriptor exist; malformed/substitution tests pass",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::batch::window::tests::transfer_groups_respect_size_limits_and_reset_after_failure"
+      ]
+    },
+    {
+      "condition": "Групповой прогресс переноса",
+      "expected": "Grouped transfer progress with exact byte sum",
+      "route": "Report aggregate (total/processed/copied/failed/bytes) and Group batching in copy_batch; exact bytes summed from receipts",
+      "check": "copy_group_tests; CopyJob/Report encode; run_batch progress callback",
+      "observed": "Report advances once per group/progress tick with aggregate counts and exact receipt bytes; Group limits align with transfer windows",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::batch::window::tests::transfer_groups_respect_size_limits_and_reset_after_failure"
+      ]
+    },
+    {
+      "condition": "Единая Undo-запись на batch",
+      "expected": "One durable Undo record per completed copy batch, no repeated Undo, original sources kept",
+      "route": "OperationEngine::remember_copy_batch -> journal CopyBatch record -> CopyReportDialog Undo copy -> undo_copy_batch (identity-checked DeletePermanent per target)",
+      "check": "completed copy batch; journal last record is CopyBatch; CopyReportDialog canUndo; click Undo copy; engine deletes only recorded targets",
+      "observed": "CopyBatch record written by copy_job; CopyReportDialog Undo copy calls undo_copy_batch; copy_batch_undo test PASS; sources kept",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-ops:engine::copy_batch_undo::tests::copy_batch_undo_deletes_only_observed_targets"
+      ]
+    },
+    {
+      "condition": "Разделение группировки по семействам/ошибкам",
+      "expected": "Fallback before mutation for failed metadata observations",
+      "route": "copy_window/copy_batch grouping policy",
+      "check": "copy_group_tests malformed/unsupported/source substitution",
+      "observed": "Grouping policy and fallback tests pass; grouped transfer/Undo remain open",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-qt:copy_job::batch::window::tests::transfer_groups_respect_size_limits_and_reset_after_failure"
+      ]
+    }
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

@@ -2,19 +2,19 @@
   "version": 1,
   "id": "REQ-OPS-135",
   "spec": "| REQ-OPS-135 | Диалог конфликта: пропустить/заменить/переименовать/слиять для файлов и каталогов, «применить ко всем» | MUST | все | конфликт 100 файлов, «применить ко всем» |",
-  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
-  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. safeguards.rs → edit.rs. Повторный запуск связанных проб.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Смешанное разрешение 100 конфликтов",
       "route": "Диалог копирования и сравнение",
       "expected": "Сохранить оба имени либо пропустить без перезаписи, отменить пакет",
       "observed": "Ранее на d2cff7c5. 50 пронумерованных имён, 50 пропусков и один свободный файл. После Undo остались 100 исходных целей.",
-      "check": "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+      "check": "rust:hics-fm-qt:copy_job::conflicts::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
-        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
         "gui:CONFLICT_DECISIONS"
       ]
     },
@@ -33,10 +33,10 @@
       "condition": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
       "expected": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
       "observed": "Связанный родитель отклонён. Победитель конфликта сохранил данные, в каталоге единственный объект.",
-      "route": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-      "check": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "route": "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
+      "check": "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
       "probes": [
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create"
       ],
       "verdict": "PASS"
     },
@@ -48,12 +48,12 @@
       "expected": "Диалог конфликта предлагает skip/replace/rename/merge для файлов и каталогов и apply-to-all",
       "observed": "PASS: mixed 100 conflicts, pair override, skip, CONFLICT_DECISIONS GUI; compare row visible after copy with conflictsLeft>0",
       "probes": [
-        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
-        "rust:hics-fm-qt:copy_job::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch",
+        "rust:hics-fm-qt:copy_job::conflicts::tests::decisions::pair_override_numbers_past_newcomer_and_skips_directory",
         "gui:CONFLICT_DECISIONS",
         "gui:COPY"
       ]
     }
   ],
-  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

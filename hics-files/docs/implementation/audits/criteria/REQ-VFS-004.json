@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-004",
   "spec": "| REQ-VFS-004 | Если возможность не заявлена в `caps`, соответствующий метод MUST вернуть `Unsupported`, а не errno-производную ошибку. | MUST | property-тест по всем методам и всем бэкендам |",
-  "build": "3441b4f5227e3ed7d8e3b275452c918e36f7445d",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Отсутствующие методы архивного бэкенда",
@@ -22,13 +22,14 @@
       "observed": "Три класса входов для потока вернули Unsupported, проверен набор локальных возможностей",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
-        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
+        "rust:hics-fm-backend-local:namespace::tests::local_refuses_archive_stream_before_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::local_capabilities_exclude_replace",
         "gui:TRASH",
         "gui:RENAME"
       ],
       "route": "VfsBackend → capabilities → вызов операции",
-      "check": "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup + rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace + gui:TRASH + gui:RENAME"
+      "check": "rust:hics-fm-backend-local:namespace::tests::local_refuses_archive_stream_before_lookup + rust:hics-fm-backend-local:namespace::tests::local_capabilities_exclude_replace + gui:TRASH + gui:RENAME"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

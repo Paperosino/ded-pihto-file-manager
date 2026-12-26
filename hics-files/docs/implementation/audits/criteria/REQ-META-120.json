@@ -1,85 +1,86 @@
 {
- "id": "REQ-META-120",
- "version": 1,
- "spec": "| REQ-META-120 | Для типа без иконки MUST быть fallback-цепочка: точный тип → родитель (`sub-class-of`) → `text-x-generic`/`application-x-generic`. | MUST | тест на 20 редких типах |",
- "build": "working tree c82cebc + audit/CLI-warning fixes; hics-fm-app 0869c854...; hics-fm-cli rebuilt; fixtures on /var/tmp/dpfm",
- "review": "Independent re-acceptance of the b4a811b cohort, including real syscall tracing, KFileMetaData 6.32 oracle and GUI/CLI probes; findings and open gaps are recorded in the audit document.",
- "criteria": [
-  {
-   "condition": "Точный MIME → symbol",
-   "route": "hics-fm-core mime_icon.rs exact table; row/properties callers",
-   "check": "cargo test -p hics-fm-core mime_icon; HICS_FM_SMOKE_MIME=1",
-   "expected": "image/png and other exact types get their specific symbol",
-   "observed": "PASS: exact table tests and real extensionless PNG GUI probe",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "gui:MIME",
-    "rust:hics-fm-core:mime_icon::tests::parent_chain_handles_one_level_multiple_levels_missing_and_cycles"
-   ]
-  },
-  {
-   "condition": "sub-class-of родительская цепочка (включая несколько уровней)",
-   "route": "MimeCache::parents + symbol_for_mime_with_parents; row.rs themed_symbol and properties localized_type",
-   "check": "unit chains + real cache text/x-c++hdr → text/x-chdr + GUI rare.wwf → application/pdf",
-   "expected": "rare subtype uses parent symbol when exact symbol is absent",
-   "observed": "PASS: rare.wwf icon description through application/pdf; unit chains pass",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "gui:MIME"
-   ]
-  },
-  {
-   "condition": "Нет специализированной иконки → общий fallback",
-   "route": "symbol_for_mime_with_parents; row fallback",
-   "check": "unit tests parent_chain_handles_one_level...; unknown MIME",
-   "expected": "bounded walk, generic fallback, no hang",
-   "observed": "PASS: cycle/damaged/unknown cases return None and callers use generic symbol",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-core:mime_icon::tests::parent_chain_handles_one_level_multiple_levels_missing_and_cycles"
-   ]
-  },
-  {
-   "condition": "20 редких типов проходят цепочку",
-   "route": "mime_icon test twenty_rare_types...",
-   "check": "cargo test -p hics-fm-core twenty_rare_types...",
-   "expected": "all 20 resolve through recorded parent edges",
-   "observed": "PASS: 20 synthetic parent-edge chains resolve",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-core:mime_icon::tests::twenty_rare_types_resolve_through_recorded_parent_edges"
-   ]
-  },
-  {
-   "condition": "Изменение темы",
-   "route": "Material Symbols mapping, Theme.qml color tokens",
-   "check": "Исходники: symbol names do not depend on palette; no desktop icon-theme input",
-   "expected": "symbol mapping not invalidated by palette change",
-   "observed": "N/A: product uses a fixed Material Symbols set, not a switchable desktop icon theme; light/dark affects color only",
-   "verdict": "N/A",
-   "reason": "В продукте нет переключаемого desktop icon-theme; смена светлой/тёмной палитры не меняет Material symbol.",
-   "basis": "REQ-META-027/UX theme design uses HICS Material symbols; there is no desktop icon-theme setting to vary."
-  },
-  {
-   "condition": "Повреждённые счётчики mime.cache ограничены размером",
-   "route": "MimeCache::parents/is_subclass + table_capacity; cache bytes",
-   "check": "cargo test -p hics-fm-core --lib corrupted_parent_counts_are_bounded_by_the_cache_size",
-   "expected": "40-byte cache with u32::MAX counts returns empty quickly, never loops by the untrusted count",
-   "observed": "PASS: both parent lookup and is_subclass count are capped by bytes; test completes in <250 ms and invents no parent",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-core:mime::resolve_tests::corrupted_parent_counts_are_bounded_by_the_cache_size"
-   ]
-  }
- ]
+  "id": "REQ-META-120",
+  "version": 1,
+  "spec": "| REQ-META-120 | Для типа без иконки MUST быть fallback-цепочка: точный тип → родитель (`sub-class-of`) → `text-x-generic`/`application-x-generic`. | MUST | тест на 20 редких типах |",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Исправлен крейт точечной проверки MIME и путь в mod tests.",
+  "criteria": [
+    {
+      "condition": "Точный MIME → symbol",
+      "route": "hics-fm-core mime_icon.rs exact table; row/properties callers",
+      "check": "cargo test -p hics-fm-core mime_icon; HICS_FM_SMOKE_MIME=1",
+      "expected": "image/png and other exact types get their specific symbol",
+      "observed": "PASS: exact table tests and real extensionless PNG GUI probe",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "gui:MIME",
+        "rust:hics-fm-core:mime_icon::tests::parent_chain_handles_one_level_multiple_levels_missing_and_cycles"
+      ]
+    },
+    {
+      "condition": "sub-class-of родительская цепочка (включая несколько уровней)",
+      "route": "MimeCache::parents + symbol_for_mime_with_parents; row.rs themed_symbol and properties localized_type",
+      "check": "unit chains + real cache text/x-c++hdr → text/x-chdr + GUI rare.wwf → application/pdf",
+      "expected": "rare subtype uses parent symbol when exact symbol is absent",
+      "observed": "PASS: rare.wwf icon description through application/pdf; unit chains pass",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "gui:MIME"
+      ]
+    },
+    {
+      "condition": "Нет специализированной иконки → общий fallback",
+      "route": "symbol_for_mime_with_parents; row fallback",
+      "check": "unit tests parent_chain_handles_one_level...; unknown MIME",
+      "expected": "bounded walk, generic fallback, no hang",
+      "observed": "PASS: cycle/damaged/unknown cases return None and callers use generic symbol",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-core:mime_icon::tests::parent_chain_handles_one_level_multiple_levels_missing_and_cycles"
+      ]
+    },
+    {
+      "condition": "20 редких типов проходят цепочку",
+      "route": "mime_icon test twenty_rare_types...",
+      "check": "cargo test -p hics-fm-core twenty_rare_types...",
+      "expected": "all 20 resolve through recorded parent edges",
+      "observed": "PASS: 20 synthetic parent-edge chains resolve",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-core:mime_icon::tests::twenty_rare_types_resolve_through_recorded_parent_edges"
+      ]
+    },
+    {
+      "condition": "Изменение темы",
+      "route": "Material Symbols mapping, Theme.qml color tokens",
+      "check": "Исходники: symbol names do not depend on palette; no desktop icon-theme input",
+      "expected": "symbol mapping not invalidated by palette change",
+      "observed": "N/A: product uses a fixed Material Symbols set, not a switchable desktop icon theme; light/dark affects color only",
+      "verdict": "N/A",
+      "reason": "В продукте нет переключаемого desktop icon-theme; смена светлой/тёмной палитры не меняет Material symbol.",
+      "basis": "REQ-META-027/UX theme design uses HICS Material symbols; there is no desktop icon-theme setting to vary."
+    },
+    {
+      "condition": "Повреждённые счётчики mime.cache ограничены размером",
+      "route": "MimeCache::parents/is_subclass + table_capacity; cache bytes",
+      "check": "cargo test -p hics-fm-core --lib corrupted_parent_counts_are_bounded_by_the_cache_size",
+      "expected": "40-byte cache with u32::MAX counts returns empty quickly, never loops by the untrusted count",
+      "observed": "PASS: both parent lookup and is_subclass count are capped by bytes; test completes in <250 ms and invents no parent",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-backend-local:mime::tests::resolve::corrupted_parent_counts_are_bounded_by_the_cache_size"
+      ]
+    }
+  ],
+  "criteria_change": "Критерии сохранены, фактическое имя сверено через nextest."
 }

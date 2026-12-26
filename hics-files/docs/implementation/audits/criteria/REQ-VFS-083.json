@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-083",
   "spec": "| REQ-VFS-083 | `trash://` MUST NOT позволять `write_at`/`create` в `files/`. | MUST | тест: попытка создания → `Unsupported` |",
-  "build": "a37672584a3922046eac0b9fb3b5ce21fbae363d",
-  "review": "Самопроверка §32. Независимые декодеры Python, strace и изолированные XDG.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Запрет записи через trash://",
@@ -12,10 +12,11 @@
       "verdict": "PASS",
       "probes": [
         "script:archive-edit",
-        "rust:hics-fm-vfs:registry::transfer_boundary_rejects_virtual_writes_before_path_resolution"
+        "rust:hics-fm-vfs:registry::tests::transfer_boundary_rejects_virtual_writes_before_path_resolution"
       ],
       "route": "hics-fm-cli → Запрет записи через trash://",
-      "check": "script:archive-edit + rust:hics-fm-vfs:registry::transfer_boundary_rejects_virtual_writes_before_path_resolution"
+      "check": "script:archive-edit + rust:hics-fm-vfs:registry::tests::transfer_boundary_rejects_virtual_writes_before_path_resolution"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

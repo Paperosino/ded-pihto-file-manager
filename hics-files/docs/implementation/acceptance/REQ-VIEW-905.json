@@ -1,128 +1,128 @@
 {
   "id": "REQ-VIEW-905",
   "schema": 2,
-  "sources": "97f4718df57ee879ee2d80cadc67fb86100af939ea63f745501d9d665d80cb5e",
-  "requirement": "12a999771aec97cebfe24f53b7e428fa2a536853ba01f693347b1f7d0c00fba9",
-  "matrix": "5a8d6ce0290a29caa2d202855e6ea7249ed569728d5bbe89c3413382444a10ec",
+  "sources": "dd5feb4aa770e101a74844e0288971b219e573a6cadf74d8d9193f6ac157e40c",
+  "requirement": "d380319c135b697b6af70b6ccb658212621d14b6eaca36b0b7572096bca78041",
+  "matrix": "4180f5e861d0058721cd823453243fff1b699a546ea0e257b5c8a40d545baaec",
   "spec": "a3da6e7043545713e3ea4cc41bcb7b15c60b0eabbda8296bdc5cf0e69367dd9a",
   "status": "PASS",
   "mode": "development",
-  "base": "f5e867be89c21b1228389b86e3d70d4ff3ae6b8c",
-  "binary": "1b4dd4166b4cbae979b1d343f324baa16adee7064006a15d400f24c2ab1c5b21",
-  "cli": "765bda221d4514c5a555ea29b155898d4bf0b85f743addb0752fbfe655306273",
-  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "base": "6d98fc61bbf26770c9177fa01fa6ce55fa82ac74",
+  "binary": "b6e3b17321ff9b1a0c30338616985ff6331f910c1422bd145d717c7eb5a78d8a",
+  "cli": "e7e12bac219ef1a869a5e958481d0ba88ddf0247a51d3b1534d86f470dd185d6",
+  "environment": "52af0623348187600526ec640c6545133e8c8a9101543e8606c872c1c2909400",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "13cb1113cb1bcdebc8c00dab80d43937f9e14bf7b8f4a661da1a6baed0bf21b9"
+      "log": "6f5f62fa90b8e19ed38e2d109596cb950661853bcc7400b5f2b6b012904f41bd"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "50f81d8af6a9882280d2441a5ef7e19bc6fc79cc3bf2da7519e70ed7bc6ad5b2",
-      "reused": false
+      "cacheKey": "ea4adcd693b7c226406fb872072cfbcc00709ebb4203fde978b8428e1eb545f8",
+      "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "54d2b82492128493381af5eb2eb30bf3f3cde492a317bcc42be3a8a4e8f3e3e9",
-      "cacheKey": "67f901270ce23eb26314520d564fb3cddcb44ec0c7f47fb3cea7e14f75bbf84b",
-      "reused": false
+      "log": "94b037015cb3c0e65b68c4a319b417fa29f3dd2828b80744f2a8a9395399b93b",
+      "cacheKey": "d565ee8d9cd8540ce19cd8c2380f2e6f07fab2b0f9bf1d833b3610bbc2db3f30",
+      "reused": true
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "8006f787b322255628ea27271ce394168dcb2ce4e6a8d40669d9d79cfa459b21",
-      "cacheKey": "6c16cf862a841895c69bc845b474e2ac0c91cd9c074281cb2be15d8005263e49",
+      "log": "b58dc36cb80acf619392e76042d2483a7d6e8bfca0b28a513de60ab867f14290",
+      "cacheKey": "1674052c9e980041d9d3589749dbf92cc8c78d50a6d2aa97494e707f476c4b12",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "93d100641621104b2beeaf7a9c4811e7a4c66173107f4c664ff1764cb683424d",
-      "cacheKey": "09d096d23efc56b42368224b51ebabb2655f3e138e29759f5cd99d4b41e51348",
+      "log": "8d0d02d2fcf03a9c143f1c2dd394dcb2751164ade347cf2703ca37b41857dc3f",
+      "cacheKey": "f652f7b904cef80169770adfcfae99bd611804ed532332463c997fb483cbb114",
       "reused": false
     },
-    "rust:hics-fm-core:filter::highlight_ranges_preserve_spelling": {
+    "rust:hics-fm-core:filter::tests::highlight_ranges_preserve_spelling": {
       "exit": 0,
       "status": "PASS",
-      "log": "3eabf7661a1d220e00615aa25794b453c37508c2c529e61833a7605faabbe962",
-      "cacheKey": "d7496ba034bc4b77d87ef4dcd0e028f0e7f82e7bd00f67b1f6c7b1b7d307df8c",
+      "log": "f76256ad747fd3a18172a8212c9ca135fc591075e26864c4b27677623d15204e",
+      "cacheKey": "be4477e8bd0cbdcb1c36e9f24645e695a74341ec621d65e9c559215783811322",
       "reused": false
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
-      "cacheKey": "a2f3e42ed9e2a1a63cbb69500648b9103cc128e9e6f0a1fd2b53ce3832677c48",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "5b0062b9482b6d37b7f552966d24f13b83153714883e6160597aedda5010c656",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "d940578d92c8d199a2849acba5fd780e9a80f1bdfd485dd03dfca3c49b7f098e",
+      "cacheKey": "1adb918a89d899ff96067d2f4879f27fe4f2ae6608b353d24f0f3c3c4f6bd322",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "e28209ef33fed63413ede8ecf1a4008877b26ff6667dba4c3949f365bbf45801",
-      "cacheKey": "6984c79561e5a06b3d7e6bc285b0dc5e4642c11fb28d92a35cf20544c2ebdca9",
+      "log": "806c9dbca41b1003382b62a4a229d0d7010c9f209bdce28ed41eb8bad36cb8aa",
+      "cacheKey": "0318eca0dd162c5759c73709df8911bff138dc599fc2ddeff95131498e025f14",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
-      "cacheKey": "c1774611b23bb1fcbae47b0db68f60849a21a632414e57eff0deb134f4bdd675",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "90083c4baafb00b5d70c5259c6a61098b507a319bc689dd938e421c70293a317",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
-      "log": "0d3b29ab6ce90ace1c138598e4cafef7b20689ca4bf4252d55cad2c0375f096d",
-      "cacheKey": "455d37c0cd5c55096373f98d9210197405ab0f4e71da46aae55a5b16fca6e62e",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "a1fdda1e809354fae45c1d91756d4b23723973000c5e4759a7c833da8303d10d",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "278a7d6648d4c1e5123ae0381d744229a6b6186f5cadd63fe0cd4f34c297482e"
+      "log": "57e6b8a20fa4bd7577234c48f6cbec7916cd5c3bdf31b9102c247e2133d3858e"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "648b76e200f4ed5fa4a93d285480fb9c4ce1955b6bc970198fc0eb9996479353"
+      "log": "412b9ad3d76e8a8f888d72dfe26394116ff6f44804de7ddb9ebaa1164072aefb"
     },
     "product": {
       "exit": 0,
       "status": "PASS",
-      "log": "0395805cfbdf22a05e66bf27388770e8a6ddd862f4c9adfb7043b9964c73493d"
+      "log": "302254260a9f472e34b36865ed7b872b55c0ec52af526b5de4fdb99c95e08365"
     },
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "ada3e98b3052f94e38354e02f430d5d56314225a07e89850469801ce72368f6f"
+      "log": "96a4b4def61b3707bf7215b773274a9a30f5b41529504d56ea6988b6efba5361"
     }
   },
   "frames": {
     "ARCHIVE_FOLDER": {
-      "path": "ARCHIVE_FOLDER/frames/3176606-16.png",
-      "png": "3713382093f7e86cddbfc3d489da95e520c39ef991d87b559ecddb44fd2c0aab",
-      "observation": "В TAR видны баннер чтения и подчёркнутые окончания txt у z.txt и a.txt, даты не задеты."
+      "path": "ARCHIVE_FOLDER/frames/1594496-16.png",
+      "png": "6a2c1af4d2703d611d92a091323a04f32163e1e2b213629d12db654e82972312",
+      "observation": "Внутри архива видны две строки файлов и строка фильтра под подсказкой."
     },
     "FILTER": {
-      "path": "FILTER/frames/3176643-3.png",
-      "png": "02aafac94dd41040efd5cdbcfb6a3e8bd3f1104340e143766f1d2169841ffe34",
-      "observation": "Рамка ввода полностью видна, длинное название режима сокращено. Край дополнительного столбца частично виден справа."
+      "path": "FILTER/frames/1601237-4.png",
+      "png": "451298efb89ed86e8a0a2671960a6813f23b028f01aae8dc629c80a25d78964f",
+      "observation": "Пустое поле фильтра над списком в фокусе, режим справа отделён."
     },
     "VIEWS": {
-      "path": "VIEWS/frames/3176804-5.png",
-      "png": "60ce56d957e3f7bb9ed316bb2c8b8b8b7a6ca5b53e5a0ca926df970a997656d2",
-      "observation": "После смены вида выделена средняя карточка file2.txt, подпись размера 32 px не перекрывает её."
+      "path": "VIEWS/frames/1605673-5.png",
+      "png": "4e3eea489b7a927c23b1ea41cfa6fe9817bedee29219016a6892eb9ba56ee6b7",
+      "observation": "Верхний ряд из трёх значков и подсказка размера внизу, таблица ещё просвечивает при переходе."
     }
   }
 }

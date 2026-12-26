@@ -4228,16 +4228,16 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-025.json",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
-        "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
+        "rust:hics-fm-qt:row::tests::mime_worker::mime_observations_share_descriptions_but_not_identities",
         "script:view-perf",
         "rust:hics-fm-backend-local:readable_window_returns_same_allocation_and_preserves_binary_names",
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
         "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
         "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
         "rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime",
-        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-qt:model::ordering::tests::projection::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
-        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+        "rust:hics-fm-core:filter::tests::field::path_projection_depends_on_parsed_fields_and_can_restore_rows",
         "script:view-actions"
       ],
       "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
@@ -4270,10 +4270,10 @@
         "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
         "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-qt:model::ordering::tests::projection::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
-        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+        "rust:hics-fm-core:filter::tests::field::path_projection_depends_on_parsed_fields_and_can_restore_rows",
         "script:view-actions"
       ],
       "remaining": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
@@ -4988,7 +4988,7 @@
         "docs/implementation/SUPPLY_CHAIN.md"
       ],
       "verification_evidence": [
-        "rust:hics-fm-backend-local:blocking::mutation_tests::synchronous_filesystem_steps_leave_the_runtime_thread",
+        "rust:hics-fm-backend-local:blocking::tests::mutation::synchronous_filesystem_steps_leave_the_runtime_thread",
         "docs/implementation/audits/criteria/REQ-ENG-064.json",
         "docs/implementation/acceptance/REQ-ENG-064.json"
       ]
@@ -5591,7 +5591,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-099.json",
         "script:rust-contracts",
-        "rust:hics-fm-core:filter::query_error_span_tests::a_pattern_mode_treats_range_syntax_as_literal_text",
+        "rust:hics-fm-core:filter::tests::query_error_span::a_pattern_mode_treats_range_syntax_as_literal_text",
         "docs/implementation/acceptance/REQ-ENG-099.json"
       ]
     },
@@ -5600,7 +5600,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 873,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
@@ -5642,7 +5642,10 @@
         "crates/hics-fm-qt/src/view_store.rs",
         "crates/hics-fm-qt/src/preferences.rs",
         "crates/hics-fm-search/src/execution.rs",
-        "qa/rust-contracts/test-placement.txt"
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-qt/src/copy_preflight.rs",
+        "crates/hics-fm-qt/src/link_batch.rs",
+        "crates/hics-fm-qt/src/copy_conflicts.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5655,8 +5658,7 @@
         "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
-      ],
-      "remaining": "Внешний copy_job::tests подключает ещё четыре файла. В 36 встроенных модулях с именем, отличным от tests, обнаружено 160 тестовых функций. Перенести их с сохранением фильтров и проверить вложенные модули."
+      ]
     },
     {
       "id": "REQ-ENG-101",
@@ -13460,11 +13462,11 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-META-099.json",
-        "rust:hics-fm-backend-local:hardlink::protected_link",
-        "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
-        "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link",
-        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
-        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
+        "rust:hics-fm-backend-local:hardlink::tests::protected_link",
+        "rust:hics-fm-backend-local:hardlink::tests::rejects_directory_before_link",
+        "rust:hics-fm-backend-local:hardlink::tests::rejects_other_volume_before_link",
+        "rust:hics-fm-qt:copy_job::link_batch::tests::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+        "rust:hics-fm-qt:copy_job::link_batch::tests::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
         "gui:HARDLINK",
         "gui:LINK_VOLUME",
         "gui:LINK_DIRECTORY"
@@ -17021,7 +17023,7 @@
         "[Historical] 27.11.2026: 122 workspace tests PASS. Core naming bounds/raw/hidden/LF tests; actual occupied file/symlink/directory raw-name copy test; controlled stale-stat writer test preserves racing bytes and produces next name with durable Abort/Commit and no pending entries after drain/close. Combined 16 GUI probes normal + narrow/reduced-motion/warnings history PASS; pointer and Space toggle, file2 (3)/file10 (2), original preservation, raw source + raw destination bytes and journal terminals verified. Strict Clippy/build/fmt/glyph/manifest/Python checks PASS. Controlled race is not natural external-FM/native filesystem race acceptance.",
         "docs/implementation/audits/criteria/REQ-OPS-101.json",
         "gui:CONFLICT_DECISIONS",
-        "rust:hics-fm-qt:copy_job::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
+        "rust:hics-fm-qt:copy_job::conflicts::tests::decisions::hundred_conflicts_preserve_originals_and_undo_mixed_batch"
       ]
     },
     {
@@ -20467,10 +20469,10 @@
         "docs/implementation/audits/criteria/REQ-SEARCH-114.json",
         "gui:FILTER",
         "rust:hics-fm-core:query::tests::calendar_diagnostics_mark_the_exact_utf8_value",
-        "rust:hics-fm-core:filter::range_tests::date_ranges_preserve_epoch_and_age_units",
-        "rust:hics-fm-core:filter::range_tests::negative_extension_does_not_exclude_a_name_substring",
-        "rust:hics-fm-core:filter::range_tests::a_size_range_selects_inside_it",
-        "rust:hics-fm-core:filter::query_error_span_tests::a_span_error_keeps_the_previous_result"
+        "rust:hics-fm-core:filter::tests::range::date_ranges_preserve_epoch_and_age_units",
+        "rust:hics-fm-core:filter::tests::range::negative_extension_does_not_exclude_a_name_substring",
+        "rust:hics-fm-core:filter::tests::range::a_size_range_selects_inside_it",
+        "rust:hics-fm-core:filter::tests::query_error_span::a_span_error_keeps_the_previous_result"
       ]
     },
     {
@@ -20732,21 +20734,21 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
-        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape",
+        "rust:hics-fm-backend-local:namespace::tests::shared_opener_refuses_implicit_cwd_and_parent_escape",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::changed_record_blocks_mutations",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::linked_record_survives_cleanup",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::recorded_parent_follows_descriptor_not_old_name",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::changed_record_blocks_mutations",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::linked_record_survives_cleanup",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::recorded_parent_follows_descriptor_not_old_name",
         "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
-        "rust:hics-fm-search:durable::boundaries::swapped_directory_cannot_receive_watches",
-        "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+        "rust:hics-fm-search:durable::tests::boundaries::swapped_directory_cannot_receive_watches",
+        "rust:hics-fm-search:durable::tests::boundaries::replacement_is_a_rebuild_even_with_same_children",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
         "script:privacy",
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
         "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
@@ -20756,15 +20758,15 @@
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
         "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
         "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_real_second_volume_retains_original",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
         "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
       ],
       "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
@@ -20812,21 +20814,21 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
-        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape",
+        "rust:hics-fm-backend-local:namespace::tests::shared_opener_refuses_implicit_cwd_and_parent_escape",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::pinned_parent_survives_info_redirect",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::redirected_files_refused_before_mutation",
         "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
         "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
         "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
-        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:durable::tests::boundaries::intermediate_redirect_cannot_authorize_refresh",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
         "script:privacy",
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
         "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
@@ -20834,7 +20836,7 @@
         "rust:hics-fm-backend-local:broken_target_is_a_flag",
         "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
         "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
@@ -20842,7 +20844,7 @@
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
       ],
       "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
@@ -23102,7 +23104,7 @@
         "scripts/gui-smoke.py",
         "gui:DROP_CUT",
         "gui:DROP_GNOME",
-        "rust:hics-fm-qt:model::navigation::drop_tests::inconsistent_cut_must_never_move_another_uri"
+        "rust:hics-fm-qt:model::navigation::tests::drop::inconsistent_cut_must_never_move_another_uri"
       ]
     },
     {
@@ -24760,7 +24762,7 @@
         "scripts/gui-smoke.py",
         "gui:PASTE_CONFLICT",
         "rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries",
-        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
+        "rust:hics-fm-qt:copy_job::link_batch::tests::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created"
       ]
     },
     {
@@ -30971,8 +30973,8 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-004.json",
         "rust:hics-fm-backend-archive:backend::tests::archive_caps_and_refusals_agree",
-        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
-        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
+        "rust:hics-fm-backend-local:namespace::tests::local_refuses_archive_stream_before_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::local_capabilities_exclude_replace",
         "gui:TRASH",
         "gui:RENAME"
       ]
@@ -31401,18 +31403,18 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
-        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape",
+        "rust:hics-fm-backend-local:namespace::tests::shared_opener_refuses_implicit_cwd_and_parent_escape",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::record_identity_follows_open_file",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::record_identity_follows_open_file",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::pinned_parent_survives_info_redirect",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::redirected_files_refused_before_mutation",
         "rust:hics-fm-search:scope::tests::pinned_rows_never_switch_directory",
-        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
-        "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
+        "rust:hics-fm-search:durable::tests::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:durable::tests::boundaries::replacement_is_a_rebuild_even_with_same_children",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
@@ -31422,15 +31424,15 @@
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
         "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
         "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_real_second_volume_retains_original",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
         "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
       ],
       "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
@@ -31477,22 +31479,22 @@
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
         "rust:hics-fm-backend-local:namespace::tests::namespace_is_anchored_and_rejects_escape",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
-        "rust:hics-fm-backend-local:volume::scratch_stays_in_pinned_directory",
+        "rust:hics-fm-backend-local:volume::tests::scratch_stays_in_pinned_directory",
         "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory",
         "rust:hics-fm-search:scope::tests::bounded_retry_preserves_other_errors",
         "rust:hics-fm-search:scope::tests::ancestors_cannot_redirect_metadata",
-        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:durable::tests::boundaries::intermediate_redirect_cannot_authorize_refresh",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup",
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
         "rust:hics-fm-backend-local:broken_target_is_a_flag",
         "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
         "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
         "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
@@ -31500,7 +31502,7 @@
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
       ],
       "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
@@ -32408,7 +32410,7 @@
         "docs/implementation/audits/criteria/REQ-VFS-083.json",
         "scripts/test-archive-edit.py",
         "script:archive-edit",
-        "rust:hics-fm-vfs:registry::transfer_boundary_rejects_virtual_writes_before_path_resolution"
+        "rust:hics-fm-vfs:registry::tests::transfer_boundary_rejects_virtual_writes_before_path_resolution"
       ]
     },
     {
@@ -32516,7 +32518,7 @@
         "docs/implementation/audits/criteria/REQ-VFS-089.json",
         "scripts/gui-smoke.py",
         "scripts/batch-rename-smoke.py",
-        "rust:hics-fm-core:name_text::log_bytes_remain_one_line"
+        "rust:hics-fm-core:name_text::tests::log_bytes_remain_one_line"
       ]
     },
     {
@@ -33738,7 +33740,7 @@
         "gui:DISPLAY_LIGHT",
         "gui:DISPLAY_DARK",
         "gui:VIEWS",
-        "rust:hics-fm-qt:row::mime_worker_tests::portable_group_projection_and_refresh"
+        "rust:hics-fm-qt:row::tests::mime_worker::portable_group_projection_and_refresh"
       ]
     },
     {
@@ -34202,7 +34204,7 @@
         "crates/hics-fm-qt/cpp/smoke_archive_folder.inc",
         "gui:ARCHIVE_FOLDER",
         "gui:FILTER",
-        "rust:hics-fm-core:filter::highlight_ranges_preserve_spelling"
+        "rust:hics-fm-core:filter::tests::highlight_ranges_preserve_spelling"
       ]
     },
     {

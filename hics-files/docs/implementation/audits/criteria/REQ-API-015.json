@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-015",
   "spec": "| REQ-API-015 | Время жизни хэндлов MUST быть явным; `Drop` MUST освобождать ресурсы и отменять задачи. | MUST |",
-  "build": "b6be89fc7a0e60943b4c7b88f7a8a4b0e146a424",
-  "review": "Самопроверка без DSH team_guard. Внешний потребитель проверяет заимствование, реальные локальные тесты сверяют диск и журнал. Drop не прерывает системный вызов посередине и не откатывает commit. Фасад без Qt, GUI использует общие нижние слои. Полнота поиска, кэш метаданных и встраивание QML не заявлены.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Явное время жизни DirSession, JobHandle, SearchSession, WatchHandle",
@@ -39,7 +39,7 @@
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-api:independent_sessions_release_resources_and_preserve_commits",
-        "rust:hics-fm-backend-local:blocking::mutation_tests::cancellation_after_commit_does_not_hide_success"
+        "rust:hics-fm-backend-local:blocking::tests::mutation::cancellation_after_commit_does_not_hide_success"
       ]
     },
     {
@@ -60,5 +60,6 @@
         "gui:VIEWS"
       ]
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

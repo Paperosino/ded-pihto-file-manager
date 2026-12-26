@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VIEW-091",
   "spec": "| REQ-VIEW-091 | Внутри группы MUST применяться обычная сортировка как вторичный ключ. | MUST |",
-  "build": "6f66e1e256e549aa2b8567b410c857faf2350c6d",
-  "review": "Самопроверка §32. Сопоставлены счётчики с составом файлов на диске и независимыми ожиданиями GUI-проб. Проверка порядка и группировки в списке.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Вторичный порядок",
@@ -14,7 +14,7 @@
       "verdict": "PASS",
       "probes": [
         "gui:DISPLAY_LIGHT",
-        "rust:hics-fm-qt:row::mime_worker_tests::portable_group_projection_and_refresh",
+        "rust:hics-fm-qt:row::tests::mime_worker::portable_group_projection_and_refresh",
         "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types"
       ]
     },
@@ -33,5 +33,6 @@
       "route": "Меню сортировки → Группировать по → Обычная сортировка внутри группы",
       "check": "rust:hics-fm-qt:row::grouping::tests::size_order_inside_types + rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field + gui:DISPLAY_LIGHT + gui:DISPLAY_DARK + gui:VIEWS"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

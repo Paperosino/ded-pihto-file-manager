@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-023",
   "spec": "| REQ-API-023 | `FilePicker` MUST запоминать последнюю папку по категории (документы/изображения/…). | SHOULD |",
-  "build": "45d646fd71152c6d535515742952c420dafdd0ff",
-  "review": "Самопроверка в локальной фикстуре. Отдельный экземпляр штатной FolderModel. Выбор сетевых и архивных URI, портал и режим сохранения за пределами проверенного маршрута.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Раздельное хранение по категории и сохранение на диск",
@@ -13,7 +13,7 @@
       "observed": "Две категории независимы, сохранены байты пути и сторонний ключ, предел 32 записи.",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-qt:view_store::picker_history_round_trips_by_category"
+        "rust:hics-fm-qt:view_store::tests::picker_history_round_trips_by_category"
       ]
     },
     {
@@ -27,5 +27,6 @@
         "gui:PICKER"
       ]
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

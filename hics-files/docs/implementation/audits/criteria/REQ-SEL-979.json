@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-979",
   "spec": "| REQ-SEL-979 | Итоговое сообщение MUST содержать точные числа успешных, пропущенных и неудачных. | MUST |",
-  "build": "bc7286b29bf31ad3610274cfc4070db4f7aa91b5",
-  "review": "Самопроверка §32. Проверены кадры Qt с сокращённым движением. Замеры относятся к локальному стенду, без физического дисплея.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Итог при совпадении имён",
@@ -12,11 +12,12 @@
       "verdict": "PASS",
       "probes": [
         "gui:PASTE_CONFLICT",
-        "rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
+        "rust:hics-fm-qt:copy_job::link_batch::tests::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created",
         "rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries"
       ],
       "route": "Окно Qt → вставка в локальный каталог → конфликт → Enter → итог на диске",
-      "check": "gui:PASTE_CONFLICT + rust:hics-fm-qt:copy_job::tests::links::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created + rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries"
+      "check": "gui:PASTE_CONFLICT + rust:hics-fm-qt:copy_job::link_batch::tests::paste_links_uses_literal_bytes_preserves_existing_and_undoes_only_created + rust:hics-fm-qt:copy_job::tests::copy_batch_preserves_data_and_reports_conflict_and_unsupported_entries"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

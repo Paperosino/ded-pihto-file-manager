@@ -2,15 +2,15 @@
   "version": 1,
   "id": "REQ-API-010",
   "spec": "| REQ-API-010 | Библиотека MUST NOT создавать глобальный tokio runtime; runtime передаётся хостом или создаётся в `FileManager`. | MUST |",
-  "build": "fed66f44c07f532a73b50d72d91d948c7b06cc3f",
-  "review": "Самопроверка в отсутствие DSH team_guard. Статический контроль Clippy, независимые отрицательные примеры и два экземпляра Tokio без ожиданий через sleep. Повторная привязка не означает поддержку пересоздания всего QGuiApplication или отмену системного вызова после shutdown_timeout.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Проверка библиотечного запрета на конструкторы Tokio после выделения общей CLI-библиотеки.",
   "criteria": [
     {
       "condition": "Библиотека не создаёт глобальный Tokio runtime",
       "expected": "В производственных библиотечных целях запрещено создавать Runtime. В app и cli планировщики принадлежат исполняемому файлу.",
-      "route": "qa/api-010/acceptance.py; qa/api-010/clippy.toml; crates/hics-fm-app/src/main.rs; crates/hics-fm-cli/src/main.rs",
+      "route": "qa/api-010/acceptance.py; qa/api-010/clippy.toml; crates/hics-fm-app/src/main.rs; crates/hics-fm-cli/src/main.rs; crates/hics-fm-cli/src/companion.rs; crates/hics-fm-cli/src/host.rs",
       "check": "Clippy для библиотек, отрицательные пробы на конструкторы через алиасы",
-      "observed": "Проверены 12 библиотек в default и all-features. Отклонены четыре способа построения runtime, работа с Handle разрешена.",
+      "observed": "Проверены 14 библиотек в default и all-features. Отклонены четыре способа построения runtime, работа с Handle разрешена.",
       "verdict": "PASS",
       "probes": [
         "script:api-010"
@@ -42,5 +42,6 @@
         "gui:VIEWS"
       ]
     }
-  ]
+  ],
+  "criteria_change": "Обновлена граница исполняемых файлов CLI. Запрет проверяется на всех библиотечных целях без исключений."
 }

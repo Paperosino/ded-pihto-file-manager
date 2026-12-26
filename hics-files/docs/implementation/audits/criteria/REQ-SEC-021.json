@@ -2,18 +2,18 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "12d27cf40d0c405256a68bee218dee69322c7ca1",
-  "review": "Самопроверка §32 вне DSH. Три адресных теста под strace.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Публиковать копию относительно каталога назначения и проверенного каталога дескрипторов",
       "expected": "Сохранить inode при замене имени и байты имени после rename. Занятую цель не менять.",
       "observed": "readlinkat(11, \"5\", …), linkat(11, \"5\", 7, \"source\", AT_SYMLINK_FOLLOW) → EEXIST, затем copy → 0. Потоковый target → 0.",
       "route": "docs/implementation/TRASH_DESCRIPTOR.md",
-      "check": "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement + rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification",
+      "check": "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement + rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
       "probes": [
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
       ],
       "verdict": "PASS"
     },
@@ -37,9 +37,9 @@
       "expected": "Открывать вложенные имена относительно родителя без перехода по ссылке",
       "observed": "В strace видны BENEATH и NO_MAGICLINKS. Прочитана сама ссылка с байтом fe. Подмена files на симлинк отвергнута.",
       "route": "docs/implementation/TRASH_TREE.md",
-      "check": "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege + rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+      "check": "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege + rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
       "probes": [
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-backend-local:trash::tests::fallback_copy::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
         "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory"
       ],
       "verdict": "PASS"
@@ -72,10 +72,10 @@
       "route": "Scope::metadata и StampReader::read",
       "expected": "Отклонить новый путь через подменённого предка",
       "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Проверены невозможность получить метку через подмену и отсутствие внешней записи в выдаче",
-      "check": "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
+      "check": "rust:hics-fm-search:durable::tests::boundaries::intermediate_redirect_cannot_authorize_refresh, rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
+        "rust:hics-fm-search:durable::tests::boundaries::intermediate_redirect_cannot_authorize_refresh",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects"
       ]
     },
@@ -96,11 +96,11 @@
       "route": "trash_directory и открытие дочерних записей через namespace::beneath",
       "expected": "Не принимать перенаправленные каталоги",
       "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Ссылка вместо служебного каталога не позволила удалить описание или переместить объект",
-      "check": "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
+      "check": "rust:hics-fm-backend-local:trash::tests::info_bounds::pinned_parent_survives_info_redirect",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::pinned_parent_survives_info_redirect",
-        "rust:hics-fm-backend-local:trash::info_bounds_tests::redirected_files_refused_before_mutation",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::pinned_parent_survives_info_redirect",
+        "rust:hics-fm-backend-local:trash::tests::info_bounds::redirected_files_refused_before_mutation",
         "rust:hics-fm-backend-local:ensure_layout_refuses_a_symlinked_files_directory"
       ]
     },
@@ -110,10 +110,10 @@
       "observed": "Ранее на 12ff513f. Ранее на 4352e10b. Отказ при отсутствии родителя для точки, EXDEV для .., совпадение inode у корректного открытия",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
+        "rust:hics-fm-backend-local:namespace::tests::shared_opener_refuses_implicit_cwd_and_parent_escape"
       ],
       "route": "Метаданные и наблюдение → sys::open_at → namespace::opened",
-      "check": "rust:hics-fm-backend-local:namespace::shared_opener_refuses_implicit_cwd_and_parent_escape"
+      "check": "rust:hics-fm-backend-local:namespace::tests::shared_opener_refuses_implicit_cwd_and_parent_escape"
     },
     {
       "condition": "Отказ при выходе через ссылку",
@@ -143,10 +143,10 @@
       "condition": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
       "expected": "Создание из редактора не следует через ссылку и не заменяет занятое имя.",
       "observed": "Связанный родитель отклонён. Победитель конфликта сохранил данные, в каталоге единственный объект.",
-      "route": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-      "check": "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
+      "route": "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
+      "check": "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create",
       "probes": [
-        "rust:hics-fm-backend-archive:edit::safeguards::confined_create"
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::confined_create"
       ],
       "verdict": "PASS"
     },
@@ -154,10 +154,10 @@
       "condition": "Ограниченный повтор открытия внутри архивной транзакции.",
       "expected": "Ограниченный повтор открытия внутри архивной транзакции.",
       "observed": "Внедрённый EAGAIN вернулся после четырёх вызовов, EACCES после первого.",
-      "route": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
-      "check": "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+      "route": "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget",
+      "check": "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget",
       "probes": [
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+        "rust:hics-fm-backend-archive:edit::tests::safeguards::resolution_budget"
       ],
       "verdict": "PASS"
     },
@@ -166,10 +166,10 @@
       "expected": "Открытие кэша не проходит через симлинк, разрешение относительно дескриптора не читает маркер соседнего каталога",
       "observed": "Проверены пять открытий кэша через общий openat2, отказ при симлинке вместо блокировки, точный компонент и сырое имя. В strace гонки RENAME_EXCHANGE два реальных EAGAIN на slot/../marker. Оба повтора сохранили BENEATH и NO_MAGICLINKS и прочли свой маркер. Ещё 20 прогонов без выхода за границу.",
       "route": "CacheDir → cache_open → namespace::confined → retry_resolution",
-      "check": "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup + rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times + rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal + rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive + rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution + rust:hics-fm-backend-local:broken_target_is_a_flag",
+      "check": "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup + rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times + rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal + rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive + rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution + rust:hics-fm-backend-local:broken_target_is_a_flag",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::exchanged_directory_cannot_redirect_parent_lookup",
         "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
@@ -183,5 +183,5 @@
       "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Публикация и чтение пути через общий ProcPin. Глобальная проверка других бэкендов остаётся открытой."
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

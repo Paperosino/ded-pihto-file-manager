@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VIEW-905",
   "spec": "| REQ-VIEW-905 | Совпадения MUST подсвечиваться в имени. | SHOULD |",
-  "build": "132be3146b853b7f1f705e59a658850d702c86ae",
-  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
   "criteria": [
     {
       "condition": "Отфильтровать строки по txt",
@@ -13,10 +13,11 @@
       "probes": [
         "gui:ARCHIVE_FOLDER",
         "gui:FILTER",
-        "rust:hics-fm-core:filter::highlight_ranges_preserve_spelling"
+        "rust:hics-fm-core:filter::tests::highlight_ranges_preserve_spelling"
       ],
       "route": "Список файлов → Qt → Отфильтровать строки по txt",
-      "check": "gui:ARCHIVE_FOLDER + gui:FILTER + rust:hics-fm-core:filter::highlight_ranges_preserve_spelling"
+      "check": "gui:ARCHIVE_FOLDER + gui:FILTER + rust:hics-fm-core:filter::tests::highlight_ranges_preserve_spelling"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }

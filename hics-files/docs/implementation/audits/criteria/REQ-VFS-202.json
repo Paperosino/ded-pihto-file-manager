@@ -2,9 +2,9 @@
   "version": 1,
   "id": "REQ-VFS-202",
   "spec": "| REQ-VFS-202 | `capabilities()` перечисляет поддерживаемые операции и ограничения (rename, xattr, sparse, atomic-replace) | MUST | B2 | тест на 4 бэкендах |",
-  "build": "46378c418c55a4d8fa54df07261538aff81922df",
-  "review": "Самопроверка §32 вне DSH. Точные имена Cargo сверены с тестовыми бинарниками, GVfs проверен на двух приватных шинах.",
-  "criteria_change": "Обновлены имена двух интеграционных тестов. Подтверждены отдельные случаи локального, поискового, архивного и GVfs-провайдеров.",
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены.",
   "criteria": [
     {
       "condition": "Отсутствующие методы архивного бэкенда",
@@ -23,13 +23,13 @@
       "observed": "Три класса входов для потока вернули Unsupported, проверен набор локальных возможностей",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup",
-        "rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace",
+        "rust:hics-fm-backend-local:namespace::tests::local_refuses_archive_stream_before_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::local_capabilities_exclude_replace",
         "gui:TRASH",
         "gui:RENAME"
       ],
       "route": "VfsBackend → capabilities",
-      "check": "rust:hics-fm-backend-local:namespace::local_refuses_archive_stream_before_lookup + rust:hics-fm-backend-local:namespace::local_capabilities_exclude_replace + gui:TRASH + gui:RENAME"
+      "check": "rust:hics-fm-backend-local:namespace::tests::local_refuses_archive_stream_before_lookup + rust:hics-fm-backend-local:namespace::tests::local_capabilities_exclude_replace + gui:TRASH + gui:RENAME"
     },
     {
       "condition": "Возможности четырёх бэкендов",

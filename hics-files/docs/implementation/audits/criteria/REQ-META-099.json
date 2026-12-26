@@ -8,12 +8,12 @@
       "route": "hardlink::create_inner до before_link",
       "expected": "Отказать до linkat, не оставить новое имя",
       "observed": "Каталог отклонён как Unsupported, на другой дисковой ФС получен EXDEV, назначение пусто",
-      "check": "rust:hics-fm-backend-local:hardlink::protected_link",
+      "check": "rust:hics-fm-backend-local:hardlink::tests::protected_link",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:hardlink::protected_link",
-        "rust:hics-fm-backend-local:hardlink::rejects_directory_before_link",
-        "rust:hics-fm-backend-local:hardlink::rejects_other_volume_before_link"
+        "rust:hics-fm-backend-local:hardlink::tests::protected_link",
+        "rust:hics-fm-backend-local:hardlink::tests::rejects_directory_before_link",
+        "rust:hics-fm-backend-local:hardlink::tests::rejects_other_volume_before_link"
       ]
     },
     {
@@ -21,11 +21,11 @@
       "route": "Выбор каталога и выбор назначения на другой ФС в диалоге копирования",
       "expected": "Команда недоступна после окончания сканирования",
       "observed": "Кнопка отключена в обоих случаях, новых записей нет",
-      "check": "gui:LINK_DIRECTORY, gui:LINK_VOLUME, rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
+      "check": "gui:LINK_DIRECTORY, gui:LINK_VOLUME, rust:hics-fm-qt:copy_job::link_batch::tests::explicit_links_reject_mixed_selection_and_replaced_source_before_publication",
       "probes": [
         "gui:LINK_DIRECTORY",
         "gui:LINK_VOLUME",
-        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_reject_mixed_selection_and_replaced_source_before_publication"
+        "rust:hics-fm-qt:copy_job::link_batch::tests::explicit_links_reject_mixed_selection_and_replaced_source_before_publication"
       ],
       "verdict": "PASS"
     },
@@ -34,14 +34,15 @@
       "route": "Выбор файла → Копировать в папку → Создать жёсткие ссылки",
       "expected": "Новое имя разделяет inode с исходным, Undo оставляет исходные имена",
       "observed": "Проверены samefile, nlink, запись общих байтов, конфликт и отмена",
-      "check": "gui:HARDLINK, rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
+      "check": "gui:HARDLINK, rust:hics-fm-qt:copy_job::link_batch::tests::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names",
       "probes": [
         "gui:HARDLINK",
-        "rust:hics-fm-qt:copy_job::tests::links::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names"
+        "rust:hics-fm-qt:copy_job::link_batch::tests::explicit_links_share_bytes_preserve_conflicts_and_undo_only_new_names"
       ],
       "verdict": "PASS"
     }
   ],
-  "build": "d99a0118112cd4ca389fc0352fb63040cfc43854",
-  "review": "Самопроверка §32. Проверены команда в диалоге, общий inode, блокировка после завершённого сканирования, другой дисковый том и пакетная отмена."
+  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
+  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
 }
