@@ -493,7 +493,8 @@ mod tests {
             .await?;
         let (started, entered) = tokio::sync::oneshot::channel();
         let (release, wait) = tokio::sync::oneshot::channel();
-        let caller = tokio::spawn(review.run_retirement(context(), move |ctx| async move {
+        let mut callers = tokio::task::JoinSet::new();
+        let caller = callers.spawn(review.run_retirement(context(), move |ctx| async move {
             let _ = started.send(());
             wait.await.map_err(|error| hics_fm_vfs::VfsError::Worker(error.to_string()))?;
             assert!(ctx.cancellation.is_cancelled(), "dropping GUI must cancel admitted work");
@@ -501,7 +502,10 @@ mod tests {
         }));
         entered.await?;
         caller.abort();
-        assert!(caller.await.is_err(), "aborted GUI awaiter returned normally");
+        assert!(
+            matches!(callers.join_next().await, Some(Err(error)) if error.is_cancelled()),
+            "awaiter must be cancelled, not panicked or completed"
+        );
         assert_eq!(
             engine.0.running.available_permits(),
             super::super::RUNNING as usize - 1,
@@ -956,7 +960,8 @@ mod tests {
         let (started, entered) = tokio::sync::oneshot::channel();
         let (release, wait) = tokio::sync::oneshot::channel();
         let owned = engine.clone();
-        let caller = tokio::spawn(async move {
+        let mut callers = tokio::task::JoinSet::new();
+        let caller = callers.spawn(async move {
             owned
                 .restore_retained_source_with(original, context(), move |request, ctx| async move {
                     let _ = started.send(());
@@ -975,7 +980,10 @@ mod tests {
         });
         entered.await?;
         caller.abort();
-        assert!(caller.await.is_err(), "dropped restore awaiter unexpectedly succeeded");
+        assert!(
+            matches!(callers.join_next().await, Some(Err(error)) if error.is_cancelled()),
+            "awaiter must be cancelled, not panicked or completed"
+        );
         assert_eq!(engine.0.running.available_permits(), 0);
         release.send(()).map_err(|_| "supervisor disappeared")?;
         // Wait for the supervisor to release admission without spinning or closing the engine.
