@@ -2,26 +2,18 @@
 use crate::blocking;
 use hics_fm_core::Uri;
 use hics_fm_vfs::{FileHandle, OpContext, ReadRequest, ReadSource, VfsError};
-use std::{
-    ffi::OsStr,
-    fs::{File, OpenOptions},
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{FileExt, OpenOptionsExt},
-    },
-    sync::Arc,
-};
+use std::{fs::File, os::unix::fs::FileExt, sync::Arc};
 
 struct LocalFile(Arc<File>, Uri);
 
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(uri: Uri, cx: OpContext) -> hics_fm_vfs::OpenRequest {
     blocking::run(cx, move || {
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY)
-            .open(OsStr::from_bytes(uri.local_bytes()))
-            .map_err(|e| VfsError::from_io(e, &uri))?;
+        let file = crate::namespace::entry(
+            uri.local_bytes(),
+            libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY,
+        )
+        .map_err(|e| VfsError::from_io(e, &uri))?;
         if !file.metadata().map_err(|e| VfsError::from_io(e, &uri))?.is_file() {
             return Err(VfsError::Unsupported { op: "open_read", scheme: "file" });
         }

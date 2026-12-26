@@ -82,11 +82,7 @@ pub fn install_mount_reader() {
 
 use std::{
     ffi::OsStr,
-    fs::OpenOptions,
-    os::{
-        fd::AsRawFd,
-        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
-    },
+    os::{fd::AsRawFd, unix::ffi::OsStrExt},
 };
 
 use hics_fm_core::{EntryId, EntryName, Uri};
@@ -878,16 +874,13 @@ fn list_directory(
             Err(e) => return Err(VfsError::from_io(e.into(), uri)),
         }
     } else {
-        OpenOptions::new()
-            .read(true)
-            .custom_flags(
-                libc::O_PATH
-                    | libc::O_DIRECTORY
-                    | libc::O_CLOEXEC
-                    | if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 },
-            )
-            .open(OsStr::from_bytes(path))
-            .map_err(|error| VfsError::from_io(error, uri))?
+        namespace::entry(
+            path,
+            libc::O_PATH
+                | libc::O_DIRECTORY
+                | if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 },
+        )
+        .map_err(|error| VfsError::from_io(error, uri))?
     };
     observe(ListStep::Pinned);
     context.check()?;
@@ -1176,11 +1169,11 @@ impl LocalBackend {
             let anchor = blocking::run(context.child(), move || {
                 let bytes = root_uri.local_bytes();
                 let len = bytes.iter().rposition(|b| *b != b'/').map_or(1, |i| i + 1);
-                let file = OpenOptions::new()
-                    .read(true)
-                    .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW)
-                    .open(OsStr::from_bytes(&bytes[..len]))
-                    .map_err(|e| VfsError::from_io(e, &root_uri))?;
+                let file = namespace::entry(
+                    &bytes[..len],
+                    libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+                )
+                .map_err(|e| VfsError::from_io(e, &root_uri))?;
                 Ok((std::sync::Arc::new(file), len))
             })
             .await?;

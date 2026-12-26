@@ -5,11 +5,8 @@ use super::*;
 use hics_fm_vfs::{PollPolicy, PollState, WatchMechanism};
 use std::{
     collections::BTreeSet,
-    fs::{self, File, OpenOptions},
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{MetadataExt, OpenOptionsExt},
-    },
+    fs::{self, File},
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::Path,
     time::Instant as Clock,
 };
@@ -60,7 +57,10 @@ fn probe_changes(plan: &Plan, cx: &OpContext, nodes: &[Probe]) -> Result<bool, V
     let map = |e| VfsError::from_io(e, &plan.root);
     if nodes.is_empty() {
         // A missing root must resume when its name reappears.
-        return match fs::symlink_metadata(std::ffi::OsStr::from_bytes(plan.root.local_bytes())) {
+        return match crate::namespace::entry(
+            plan.root.local_bytes(),
+            libc::O_PATH | libc::O_NOFOLLOW,
+        ) {
             Ok(_) => Ok(true),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
             Err(e) => Err(map(e)),
@@ -122,7 +122,8 @@ impl Scan {
         &mut self,
         plan: &Plan,
         cx: &OpContext,
-        path: &Path,
+        parent: Option<&File>,
+        name: CString,
         depth: u8,
     ) -> Result<(), VfsError> {
         cx.check()?;
@@ -130,12 +131,13 @@ impl Scan {
         // Each component is opened relative to the still-live parent descriptor.
         // Neither symlink children nor a replacement at the old pathname can
         // redirect a descendant lookup while an ancestor is being moved.
-        let dir: File = match OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(path)
-        {
-            Ok(file) => file,
+        let dir = match crate::sys::open_at(
+            parent,
+            &name,
+            libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_NONBLOCK,
+            0,
+        ) {
+            Ok(fd) => File::from(fd),
             Err(e)
                 if e.kind() == io::ErrorKind::NotFound
                     || (depth > 0
@@ -160,25 +162,21 @@ impl Scan {
         let before = self.native.as_ref().map_or(0, |n| n.marks.len());
         self.mark(plan, &pinned)?;
         let marked = self.native.as_ref().is_some_and(|n| n.marks.len() > before);
-        let name = if depth == 0 {
-            path.as_os_str()
-        } else {
-            path.file_name()
-                .ok_or_else(|| VfsError::InvalidInput("missing directory component".into()))?
-        };
-        let name = CString::new(name.as_bytes())
-            .map_err(|_| VfsError::InvalidInput("invalid watch component".into()))?;
         self.probes.push(Probe { depth, name, key, stamp: (!marked).then(|| Stamp::from(&m)) });
         let checkpoint = self.probes.len();
         if depth < plan.depth {
-            for child in fs::read_dir(&pinned).map_err(map)? {
+            // The clone shares an offset with our private, newly opened directory.
+            // Only inotify needs the proc descriptor path, never child lookup.
+            use rustix::fs::{Dir, FileType};
+            let entries = Dir::new(dir.try_clone().map_err(map)?).map_err(|e| map(e.into()))?;
+            for child in entries {
                 cx.check()?;
-                let child = child.map_err(map)?;
-                match child.file_type() {
-                    Ok(kind) if kind.is_dir() => self.visit(plan, cx, &child.path(), depth + 1)?,
-                    Ok(_) => (),
-                    Err(e) if e.kind() == io::ErrorKind::NotFound => (),
-                    Err(e) => return Err(map(e)),
+                let child = child.map_err(|e| map(e.into()))?;
+                if matches!(child.file_name().to_bytes(), b"." | b"..") {
+                    continue;
+                }
+                if matches!(child.file_type(), FileType::Directory | FileType::Unknown) {
+                    self.visit(plan, cx, Some(&dir), child.file_name().to_owned(), depth + 1)?;
                 }
             }
         }
@@ -206,8 +204,9 @@ fn scan(plan: Plan, context: &OpContext) -> Job<Scan> {
                 }
             }
         }
-        let root = Path::new(std::ffi::OsStr::from_bytes(plan.root.local_bytes()));
-        scan.visit(&plan, &cx, root, 0)?;
+        let root = CString::new(plan.root.local_bytes())
+            .map_err(|_| VfsError::InvalidInput("invalid watch root".into()))?;
+        scan.visit(&plan, &cx, None, root, 0)?;
         Ok(scan)
     });
     Box::pin(async move {

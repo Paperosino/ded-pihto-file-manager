@@ -1,17 +1,9 @@
 //! Descriptor-anchored single-entry observation and extended-ACL lookup.
 use hics_fm_core::Uri;
 use hics_fm_vfs::{AclSnapshot, Follow, OpContext, StatSync, StatxLike, VfsError};
-use std::{
-    ffi::{CString, OsStr},
-    fs::{File, OpenOptions},
-    future::Future,
-    io,
-    os::{
-        fd::AsRawFd,
-        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
-    },
-    pin::Pin,
-};
+#[cfg(test)]
+use std::os::unix::ffi::OsStrExt;
+use std::{ffi::CString, fs::File, future::Future, io, os::fd::AsRawFd, pin::Pin};
 
 mod flight;
 
@@ -25,7 +17,7 @@ pub(crate) fn siblings(
         return None;
     }
     let first = uris.first()?.local_bytes();
-    let prefix = &first[..=first.iter().rposition(|b| *b == b'/')?];
+    let prefix = first.get(..=first.iter().rposition(|b| *b == b'/')?)?;
     if !uris.iter().all(|u| {
         u.local_bytes()
             .strip_prefix(prefix)
@@ -39,15 +31,26 @@ pub(crate) fn siblings(
     context.deadline = Some(context.deadline.map_or(bound, |d| d.min(bound)));
     Some(crate::blocking::run(context.child(), move || {
         context.blocking_copy_step()?;
-        let directory = EntryPath::new(uris[0].local_bytes())
-            .map_err(|e| VfsError::from_io(e, &uris[0]))?
-            .parent;
+        let first =
+            uris.first().ok_or_else(|| VfsError::InvalidInput("empty sibling batch".into()))?;
+        let prefix = first
+            .local_bytes()
+            .get(..offset)
+            .ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?;
+        // Drop the separator unless this is the filesystem root. No temporary
+        // CString for a leaf that the batch will never open individually.
+        let parent = prefix.strip_suffix(b"/").filter(|p| !p.is_empty()).unwrap_or(prefix);
+        let directory = crate::namespace::open(parent, first)?;
         let fd = directory.as_raw_fd();
         let mut batch = crate::sys::stat_batch::Batch::default();
         let mut out = Vec::with_capacity(uris.len());
         for group in uris.chunks(concurrency.min(crate::sys::stat_batch::WIDTH)) {
             context.blocking_copy_step()?;
-            let names = group.iter().map(|u| &u.local_bytes()[offset..]).collect::<Vec<_>>();
+            let names = group
+                .iter()
+                .map(|u| u.local_bytes().get(offset..))
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| VfsError::InvalidInput("missing sibling name".into()))?;
             let _timer = hics_fm_vfs::telemetry::StatBatchTimer::start(names.len());
             if let Some(rows) = batch.observe(fd, &names, sync, crate::sys::LAZY_MASK, &context) {
                 for (u, row) in group.iter().zip(rows) {
@@ -103,10 +106,8 @@ pub(crate) fn access_acl(
 
 /// One named entry, addressed through its parent directory's descriptor.
 ///
-/// The parent and the name are resolved **once**: every later call (`statx`, `openat`)
-/// uses the pair, so a rename between two calls cannot make the second one describe a
-/// different object than the first. `AT_FDCWD`-relative path walks would re-resolve the
-/// whole string each time and are what the descriptor discipline removes.
+/// The parent is pinned once. The name can still be replaced, so each
+/// observation must take its metadata from the descriptor it acquired.
 pub(crate) struct EntryPath {
     parent: File,
     name: CString,
@@ -118,17 +119,15 @@ impl EntryPath {
             .iter()
             .rposition(|byte| *byte == b'/')
             .ok_or_else(|| io::Error::other("stat requires an absolute path"))?;
-        let name = &path[split + 1..];
+        let (parent, tail) = path.split_at_checked(split).ok_or(io::ErrorKind::InvalidInput)?;
+        let name = tail.strip_prefix(b"/").ok_or(io::ErrorKind::InvalidInput)?;
         let (parent, name) = if name.is_empty() {
             (path, b".".as_slice())
         } else {
-            (if split == 0 { b"/".as_slice() } else { &path[..split] }, name)
+            (if split == 0 { b"/".as_slice() } else { parent }, name)
         };
         // O_PATH needs search permission, not read permission on the parent directory.
-        let parent = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
-            .open(OsStr::from_bytes(parent))?;
+        let parent = crate::namespace::entry(parent, libc::O_PATH | libc::O_DIRECTORY)?;
         let name = CString::new(name).map_err(io::Error::other)?;
         Ok(Self { parent, name })
     }
@@ -188,15 +187,24 @@ impl EntryPath {
 
     /// The `statx` view of the entry the descriptor pin is about.
     pub(crate) fn observe(&self, follow: Follow, sync: StatSync) -> io::Result<StatxLike> {
-        let entry = self.open_entry()?;
-        match follow {
-            // With no follow, the held descriptor *is* the link: asking `statx` about an
-            // empty name on it reports the link itself, with no second path lookup.
-            Follow::NoFollow => super::sys::stat_at(entry.as_raw_fd(), b"", follow, sync),
+        let entry = match follow {
+            Follow::NoFollow => self.open_entry()?,
+            // Explicit navigation may follow absolute links or links to siblings.
+            // Never hand the original name back to statx for a second resolution.
             Follow::Follow => {
-                super::sys::stat_at(self.parent.as_raw_fd(), self.name.as_bytes(), follow, sync)
+                use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+                File::from(crate::namespace::retry_resolution(|| {
+                    openat2(
+                        &self.parent,
+                        self.name.as_c_str(),
+                        OFlags::PATH | OFlags::CLOEXEC,
+                        Mode::empty(),
+                        ResolveFlags::NO_MAGICLINKS,
+                    )
+                })?)
             },
-        }
+        };
+        super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, sync)
     }
 }
 

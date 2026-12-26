@@ -2,14 +2,10 @@
 use hics_fm_core::Uri;
 use hics_fm_vfs::VfsError;
 use std::{
-    ffi::OsStr,
     fs::{File, OpenOptions},
     os::{
         fd::AsRawFd,
-        unix::{
-            ffi::OsStrExt,
-            fs::{FileExt, MetadataExt, OpenOptionsExt},
-        },
+        unix::fs::{FileExt, MetadataExt, OpenOptionsExt},
     },
 };
 
@@ -45,21 +41,16 @@ pub enum PreparedOpen {
 pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsError> {
     let fail = |error| VfsError::from_io(error, uri);
     // O_PATH obtains metadata without opening a FIFO/device for I/O.
-    let path = OpenOptions::new()
-        .read(true)
-        .custom_flags(
-            libc::O_PATH | libc::O_CLOEXEC | if external_file { libc::O_NOFOLLOW } else { 0 },
-        )
-        .open(OsStr::from_bytes(uri.local_bytes()))
-        .map_err(fail)?;
+    let path = crate::namespace::entry(
+        uri.local_bytes(),
+        libc::O_PATH | if external_file { libc::O_NOFOLLOW } else { 0 },
+    )
+    .map_err(fail)?;
     let metadata = path.metadata().map_err(fail)?;
     if metadata.is_dir() && !external_file {
-        let descriptor = format!("/proc/self/fd/{}", path.as_raw_fd());
-        let directory = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NONBLOCK)
-            .open(descriptor)
-            .map_err(fail)?;
+        let directory =
+            crate::namespace::opened(&path, c".", libc::O_DIRECTORY | libc::O_NONBLOCK, 0)
+                .map_err(fail)?;
         return Ok(PreparedOpen::Directory(directory));
     }
     if !metadata.is_file() {
@@ -88,7 +79,7 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
     let bytes = &prefix[..size];
     let desktop = |name: &[u8]| name.to_ascii_lowercase().ends_with(b".desktop");
     let desktop_entry = desktop(uri.local_bytes())
-        || desktop(resolved.as_os_str().as_bytes())
+        || desktop(resolved.as_os_str().as_encoded_bytes())
         || bytes.windows(b"[Desktop Entry]".len()).any(|part| part == b"[Desktop Entry]");
     let executable = metadata.mode() & 0o111 != 0 && !desktop_entry;
     let chooser_recommended = metadata.mode() & 0o111 != 0

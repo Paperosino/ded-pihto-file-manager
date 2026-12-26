@@ -1,16 +1,9 @@
 //! Descriptor-based filesystem space, admitted on the shared blocking pool.
 use hics_fm_core::Uri;
 use hics_fm_vfs::{FilesystemSpace, OpContext, VfsError};
-use std::{
-    ffi::OsStr,
-    fs::OpenOptions,
-    future::Future,
-    os::{
-        fd::AsRawFd,
-        unix::{ffi::OsStrExt, fs::OpenOptionsExt},
-    },
-    pin::Pin,
-};
+#[cfg(test)]
+use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+use std::{future::Future, os::fd::AsRawFd, pin::Pin};
 
 pub(crate) fn query(
     uri: Uri,
@@ -26,13 +19,11 @@ pub(crate) fn query(
             fd
         } else {
             std::sync::Arc::new(
-                OpenOptions::new()
-                    .read(true)
-                    .custom_flags(
-                        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-                    )
-                    .open(OsStr::from_bytes(&path[..end]))
-                    .map_err(|error| VfsError::from_io(error, &uri))?,
+                crate::namespace::entry(
+                    &path[..end],
+                    libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+                )
+                .map_err(|error| VfsError::from_io(error, &uri))?,
             )
         };
         measured(&directory, &uri)

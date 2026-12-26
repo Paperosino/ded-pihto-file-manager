@@ -177,3 +177,69 @@ async fn root_owned_executable_requires_foreign_owner_confirmation()
     assert!(prepared.chooser_recommended, "foreign executable did not require an explicit choice");
     Ok(())
 }
+
+#[tokio::test]
+async fn magic_parent_is_rejected_across_local_routes() -> Result<(), Box<dyn std::error::Error>> {
+    use hics_fm_vfs::{Follow, ListOptions, StatSync, VfsBackend};
+    use std::os::fd::AsRawFd;
+    let root = tempfile::tempdir()?;
+    let actual = root.path().join("actual");
+    fs::create_dir(&actual)?;
+    let raw = OsString::from_vec(vec![b'x', 0xff]);
+    fs::write(actual.join(&raw), b"safe")?;
+    let held = fs::File::open(&actual)?;
+    let magic = root.path().join("magic");
+    symlink(format!("/proc/self/fd/{}", held.as_raw_fd()), &magic)?;
+    let ordinary = root.path().join("ordinary");
+    symlink(&actual, &ordinary)?;
+    let uri = |path: &std::path::Path| Uri::from_absolute_bytes(path.as_os_str().as_bytes());
+    let file = uri(&magic.join(&raw))?;
+    let dir = uri(&magic)?;
+    let backend = LocalBackend;
+    assert!(
+        backend.stat(&dir, Follow::NoFollow, StatSync::Refresh, context()).await.is_ok(),
+        "link itself must remain inspectable"
+    );
+    assert!(
+        backend.stat(&dir, Follow::Follow, StatSync::Refresh, context()).await.is_err(),
+        "stat followed magic leaf"
+    );
+    assert!(
+        backend.stat(&file, Follow::NoFollow, StatSync::Refresh, context()).await.is_err(),
+        "stat followed magic parent"
+    );
+    assert!(backend.open_read(&file, context()).await.is_err(), "read followed magic parent");
+    assert!(
+        backend.prepare_open(&file, context()).await.is_err(),
+        "activation followed magic parent"
+    );
+    assert!(
+        backend.prepare_external_file(&file, context()).await.is_err(),
+        "external grant followed magic parent"
+    );
+    let mut listing = backend.list(&dir, ListOptions::default(), context())?;
+    assert!(matches!(listing.next().await, Some(Err(_))), "listing accepted magic link");
+    drop(listing);
+    assert!(
+        backend.mkdir(&uri(&magic.join("created"))?, 0o700, context()).await.is_err(),
+        "mkdir followed magic parent"
+    );
+    hics_fm_test_fs::assert_absent!(actual.join("created"), "created a child through magic parent");
+    let subdir = actual.join("subdir");
+    fs::create_dir(&subdir)?;
+    assert!(
+        backend.filesystem_space(&uri(&magic.join("subdir"))?, context()).await.is_err(),
+        "free space followed magic parent"
+    );
+    let normal = uri(&ordinary.join(&raw))?;
+    backend.filesystem_space(&uri(&ordinary.join("subdir"))?, context()).await?;
+    backend.open_read(&normal, context()).await?;
+    backend.stat(&uri(&ordinary)?, Follow::Follow, StatSync::Refresh, context()).await?;
+    let PreparedOpen::File(grant) = backend.prepare_external_file(&normal, context()).await? else {
+        return Err("missing file".into());
+    };
+    let mut bytes = [0; 4];
+    grant.file.read_exact_at(&mut bytes, 0)?;
+    assert_eq!(&bytes, b"safe", "ordinary link must preserve raw name");
+    Ok(())
+}

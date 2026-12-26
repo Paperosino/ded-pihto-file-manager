@@ -72,15 +72,20 @@ fn walk(
         if !seen.insert(location) {
             return Err(VfsError::InvalidInput("destination ancestry cycle".into()));
         }
-        let parent = rustix::fs::openat(
-            &current,
-            c"..",
-            rustix::fs::OFlags::PATH
-                | rustix::fs::OFlags::DIRECTORY
-                | rustix::fs::OFlags::NOFOLLOW
-                | rustix::fs::OFlags::CLOEXEC,
-            rustix::fs::Mode::empty(),
-        )
+        // A parent walk deliberately ascends. BENEATH would reject "..".
+        // No user component is accepted here, and no link may be followed.
+        let parent = crate::namespace::retry_resolution(|| {
+            rustix::fs::openat2(
+                &current,
+                c"..",
+                rustix::fs::OFlags::PATH
+                    | rustix::fs::OFlags::DIRECTORY
+                    | rustix::fs::OFlags::NOFOLLOW
+                    | rustix::fs::OFlags::CLOEXEC,
+                rustix::fs::Mode::empty(),
+                rustix::fs::ResolveFlags::NO_MAGICLINKS | rustix::fs::ResolveFlags::NO_SYMLINKS,
+            )
+        })
         .map(std::fs::File::from)
         .map_err(std::io::Error::from)
         .map_err(|e| VfsError::from_io(e, directory))?;

@@ -648,12 +648,11 @@ pub fn resolve_path(path: &std::path::Path) -> String {
     }
     use std::io::Read;
     let mut buffer = vec![0u8; SNIFF_LIMIT];
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-    let Ok(mut file) = std::fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(path)
-    else {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(mut file) = crate::namespace::entry(
+        path.as_os_str().as_encoded_bytes(),
+        libc::O_NONBLOCK | libc::O_NOFOLLOW,
+    ) else {
         // Nothing could be read, so nothing is known: claiming text would be a guess about
         // a file we could not open.
         return resolve(cache, ObjectKind::File, &name, None);

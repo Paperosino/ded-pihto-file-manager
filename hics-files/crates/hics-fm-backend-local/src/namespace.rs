@@ -2,10 +2,9 @@
 use hics_fm_core::{EntryName, Uri};
 use hics_fm_vfs::VfsError;
 use std::{
-    ffi::{CStr, CString, OsStr},
-    fs::{File, OpenOptions},
+    ffi::{CStr, CString},
+    fs::File,
     io,
-    os::unix::{ffi::OsStrExt, fs::OpenOptionsExt},
 };
 
 pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
@@ -13,9 +12,15 @@ pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
     let split = path.iter().rposition(|&byte| byte == b'/').ok_or_else(|| {
         VfsError::InvalidInput("namespace mutation requires an absolute child path".into())
     })?;
-    let name = EntryName::new(path[split + 1..].to_vec())
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let parent = if split == 0 { b"/".as_slice() } else { &path[..split] };
+    let (parent, tail) = path
+        .split_at_checked(split)
+        .ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?;
+    let leaf = tail
+        .strip_prefix(b"/")
+        .ok_or_else(|| VfsError::InvalidInput("missing separator".into()))?;
+    let name =
+        EntryName::new(leaf.to_vec()).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let parent = if split == 0 { b"/".as_slice() } else { parent };
     let name =
         CString::new(name.as_bytes()).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
     Ok((parent, name))
@@ -26,11 +31,31 @@ pub(crate) fn open(parent: &[u8], uri: &Uri) -> Result<File, VfsError> {
     if !parent.starts_with(b"/") {
         return Err(VfsError::InvalidInput("absolute namespace parent required".into()));
     }
-    OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
-        .open(OsStr::from_bytes(parent))
-        .map_err(|error| VfsError::from_io(error, uri))
+    entry(parent, libc::O_PATH | libc::O_DIRECTORY).map_err(|error| VfsError::from_io(error, uri))
+}
+
+/// Absolute namespace entry only. Ordinary absolute symlinks are valid here.
+/// BENEATH starts at the acquired directory, never at the process cwd.
+/// Caller-generated procfs reopenings of pinned fds are a separate operation.
+pub(crate) fn entry(path: &[u8], flags: i32) -> io::Result<File> {
+    absolute(path, flags, 0).map(File::from)
+}
+
+pub(crate) fn absolute(path: &[u8], flags: i32, mode: u32) -> io::Result<std::os::fd::OwnedFd> {
+    use rustix::fs::{CWD, Mode, OFlags, ResolveFlags, openat2};
+    if !path.starts_with(b"/") {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    retry_resolution(|| {
+        openat2(
+            CWD,
+            path,
+            OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC,
+            Mode::from_raw_mode(mode),
+            ResolveFlags::NO_MAGICLINKS,
+        )
+    })
+    .map_err(io::Error::from)
 }
 
 pub(crate) fn opened(
@@ -93,7 +118,10 @@ pub(crate) fn retry_resolution<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, os::unix::fs::symlink};
+    use std::{
+        fs,
+        os::unix::{ffi::OsStrExt, fs::symlink},
+    };
 
     #[test]
     fn namespace_is_anchored_and_rejects_escape() -> Result<(), Box<dyn std::error::Error>> {

@@ -108,13 +108,11 @@ pub fn write(
     use rustix::fs::{AtFlags, Mode, OFlags};
     use std::os::unix::fs::MetadataExt;
     let temporary = format!(".directorysizes.{}.tmp", std::process::id());
-    let dir = rustix::fs::open(
-        &location.root,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
+    let dir = crate::namespace::entry(
+        location.root.as_os_str().as_encoded_bytes(),
+        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
     )
-    .map(fs::File::from)
-    .map_err(|error| io_error(error.into(), &location.root))?;
+    .map_err(|error| io_error(error, &location.root))?;
     let body = encode(entries);
     let mut file = crate::namespace::beneath(
         &dir,

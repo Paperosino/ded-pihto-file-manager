@@ -31,7 +31,7 @@ use std::{
     io::{self, Read, Write},
     os::fd::AsRawFd,
     os::unix::ffi::{OsStrExt, OsStringExt},
-    os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Component, Path, PathBuf},
 };
 
@@ -157,20 +157,14 @@ fn rename_noreplace(from_dir: &File, from: &OsStr, to_dir: &File, to: &OsStr) ->
 /// the operation.
 #[must_use = "check the directory descriptor before accessing its children"]
 fn open_directory(path: &Path) -> Result<File, VfsError> {
-    OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
-        .open(path)
+    crate::namespace::entry(path.as_os_str().as_encoded_bytes(), libc::O_PATH | libc::O_DIRECTORY)
         .map_err(|error| io_error(error, path))
 }
 
 /// Sync a directory so the entries created in it survive a crash.
 fn sync_directory(dir: &Path) -> Result<(), VfsError> {
     // An `O_PATH` descriptor cannot be synced, so this opens read-only instead.
-    let handle = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_CLOEXEC)
-        .open(dir)
+    let handle = crate::namespace::entry(dir.as_os_str().as_encoded_bytes(), libc::O_DIRECTORY)
         .map_err(|error| io_error(error, dir))?;
     handle.sync_all().map_err(|error| io_error(error, dir))
 }
@@ -290,11 +284,11 @@ fn parse_info_at(body: &str, base: Option<&Path>) -> Result<(PathBuf, String), V
 }
 
 fn trash_directory(path: &Path) -> Result<File, VfsError> {
-    OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(path)
-        .map_err(|error| io_error(error, path))
+    crate::namespace::entry(
+        path.as_os_str().as_encoded_bytes(),
+        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+    )
+    .map_err(|error| io_error(error, path))
 }
 
 fn open_info(dir: &File, path: &Path) -> Result<File, VfsError> {
@@ -704,11 +698,11 @@ fn trash_impl(
         percent_encode(stored),
         deletion_date()
     );
-    let claim_dir = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(&info_dir)
-        .map_err(|error| io_error(error, &info_dir))?;
+    let claim_dir = crate::namespace::entry(
+        info_dir.as_os_str().as_encoded_bytes(),
+        libc::O_DIRECTORY | libc::O_NOFOLLOW,
+    )
+    .map_err(|error| io_error(error, &info_dir))?;
     let name_raw = name;
     let claim =
         claim_name(&files_dir, &info_dir, &claim_dir, unique_names(&original_name), context)?;
@@ -1134,10 +1128,7 @@ fn unlink_at(dir: &File, name: &CStr, uri_hint: &Path) -> Result<(), VfsError> {
 
 /// Handle used to keep the trash directories alive while a restore runs.
 pub fn open_dir(path: &Path) -> Result<File, VfsError> {
-    OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC)
-        .open(path)
+    crate::namespace::entry(path.as_os_str().as_encoded_bytes(), libc::O_PATH | libc::O_DIRECTORY)
         .map_err(|error| io_error(error, path))
 }
 

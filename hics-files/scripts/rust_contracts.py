@@ -14,7 +14,17 @@ MANIFEST = Path("qa/rust-contracts/Cargo.toml")
 LONG = re.compile(r"(?m)(?:^[ \t]*//(?![!/]).*(?:\n|\Z)){6,}")
 
 
+# Keep direct subscripts out of the byte-path and recursive lookup code.
+# Remaining workspace sites are inventory until individually reviewed.
+CHECKED_PATHS = {Path("crates/hics-fm-backend-local/src") / name for name in (
+    "metadata.rs", "namespace.rs", "ancestry.rs", "handle.rs", "watch/recursive.rs",
+)}
+
+
 def check(kind, filename, line):
+    if kind == "index":
+        require(filename not in CHECKED_PATHS, f"{filename}:{line}: use checked path access")
+        return
     source = filename.read_text()
     if kind in {"mutex", "construct"}:
         previous = source.splitlines()[max(0,line - 3):line - 1]
@@ -39,6 +49,7 @@ def main():
         files.extend(sorted((root / "src").rglob("*.rs")))
         for file in root.rglob("*.rs"):
             require(not LONG.search(file.read_text()), f"move long comment into module docs: {file}")
+    require(CHECKED_PATHS.issubset(files), "missing checked path module")
     require(len(files) >= 300, "incomplete workspace")
     require(LONG.search("// detail\n"*6) and not LONG.search("/// detail\n"*6),
             "long comment counterexample")
@@ -46,6 +57,7 @@ def main():
         sample = Path(work) / "negative.rs"
         sample.write_text('''pub trait Example { fn parse(
             path: std::path::PathBuf); }
+            fn leaf(path: &[u8]) -> u8 { path[0] }
             fn open() -> Result<(), ()> { Ok(()) }
             fn example() { let x = Arc::new(Mutex::new(1)); println!("bad"); }
             type Counter = std::sync::Arc<std::sync::Mutex<u32>>;
@@ -60,7 +72,11 @@ def main():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
             if Path(path) == sample:
-                rejects(check, kind, sample, int(number))
+                if kind == "index":
+                    for module in CHECKED_PATHS:
+                        rejects(check, kind, module, int(number))
+                else:
+                    rejects(check, kind, sample, int(number))
                 trapped.add(kind)
             else:
                 if kind == "edge":
@@ -71,7 +87,7 @@ def main():
                     continue
                 counts[kind] += 1
                 check(kind, Path(path), int(number))
-        require(trapped == {"owned","ignored","construct","mutex","console"}, "incomplete controls")
+        require(trapped == {"owned","ignored","construct","mutex","console","index"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")
         # Direct crate:: paths are witnesses only. Reexports and aliases need
         # name resolution before a negative result could certify the graph.

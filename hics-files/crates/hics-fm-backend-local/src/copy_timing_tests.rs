@@ -77,14 +77,18 @@ fn cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint() -> 
         test_options.preserve_times = true;
         test_options.reflink = stage == Checkpoint::CloneAttempted;
         test_options.strict_durability = true;
-        let started = Instant::now();
+        // Measure from the cancellation request, excluding transfer and
+        // earlier syncs. A missing checkpoint must fail even after publication.
+        let mut requested = None;
         let result =
             copy_inner(&uri(&source)?, &uri(&target)?, test_options, roomy(), &context, |point| {
                 if point == stage {
+                    requested.get_or_insert_with(Instant::now);
                     cancellation.cancel();
                 }
             });
-        let elapsed = started.elapsed();
+        let elapsed =
+            requested.ok_or_else(|| format!("checkpoint {stage:?} not reached"))?.elapsed();
         assert!(
             elapsed < Duration::from_secs(1),
             "cancellation at {stage:?} exceeded one second: {elapsed:?}, result={result:?}"

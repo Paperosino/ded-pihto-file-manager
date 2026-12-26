@@ -268,16 +268,7 @@ pub(crate) fn open_at(
     if let Some(dir) = parent {
         return crate::namespace::opened(dir, name, flags, mode).map(Into::into);
     }
-    if !name.to_bytes().starts_with(b"/") {
-        return Err(io::Error::from(io::ErrorKind::InvalidInput));
-    }
-    rustix::fs::open(
-        name,
-        rustix::fs::OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes()))
-            | rustix::fs::OFlags::CLOEXEC,
-        rustix::fs::Mode::from_raw_mode(mode),
-    )
-    .map_err(io::Error::from)
+    crate::namespace::absolute(name.to_bytes(), flags, mode)
 }
 
 /// POSIX permits an indeterminate result. Never reinterpret -1 as a length.

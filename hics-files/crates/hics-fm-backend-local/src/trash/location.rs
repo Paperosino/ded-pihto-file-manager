@@ -193,11 +193,11 @@ fn is_writable_directory(path: &Path) -> bool {
 
 /// Open a directory relative to `path` without following a final symlink.
 fn open_private_dir(path: &Path) -> Result<File, VfsError> {
-    OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(path)
-        .map_err(|error| io_error(error, path))
+    crate::namespace::entry(
+        path.as_os_str().as_encoded_bytes(),
+        libc::O_DIRECTORY | libc::O_NOFOLLOW,
+    )
+    .map_err(|error| io_error(error, path))
 }
 
 fn private_dir_meta(dir: &File, path: &Path) -> Result<std::fs::Metadata, VfsError> {
@@ -580,20 +580,22 @@ fn copy_tree_into_trash(source: &Path, target: &Path, created: &mut bool) -> Res
         if !meta.is_file() {
             return Err(invalid("special files cannot be copied into the fallback trash"));
         }
-        let mut input = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(source)
-            .map_err(|error| io_error(error, source))?;
+        let mut input = crate::namespace::entry(
+            source.as_os_str().as_encoded_bytes(),
+            libc::O_NONBLOCK | libc::O_NOFOLLOW,
+        )
+        .map_err(|error| io_error(error, source))?;
         if !input.metadata().map_err(|error| io_error(error, source))?.is_file() {
             return Err(invalid("source changed to a non-regular file during trash copy"));
         }
-        let mut output = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(target)
-            .map_err(|error| io_error(error, target))?;
+        let mut output = File::from(
+            crate::namespace::absolute(
+                target.as_os_str().as_encoded_bytes(),
+                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW,
+                0o600,
+            )
+            .map_err(|error| io_error(error, target))?,
+        );
         *created = true;
         io::copy(&mut input, &mut output).map_err(|error| io_error(error, target))?;
         // Permissions are applied after the copy so a read-only source stays copyable.
@@ -605,11 +607,11 @@ fn copy_tree_into_trash(source: &Path, target: &Path, created: &mut bool) -> Res
     *created = true;
     // Namespace O_PATH handles cannot fchmod/fsync. Open a real directory handle
     // before applying restrictive modes, and never follow a substituted symlink.
-    let target_dir = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
-        .open(target)
-        .map_err(|error| io_error(error, target))?;
+    let target_dir = crate::namespace::entry(
+        target.as_os_str().as_encoded_bytes(),
+        libc::O_DIRECTORY | libc::O_NOFOLLOW,
+    )
+    .map_err(|error| io_error(error, target))?;
     let read = fs::read_dir(source).map_err(|error| io_error(error, source))?;
     for item in read {
         // Skipping an unreadable child would allow removal of an incomplete source tree.
