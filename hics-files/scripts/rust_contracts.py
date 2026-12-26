@@ -32,6 +32,17 @@ def check(kind, filename, line):
     require(kind not in {"owned", "ignored", "config", "closed"}, f"{filename}:{line}: {kind}")
 
 
+def ownership(observed):
+    # Count duplicates as well: CXX signatures occur in both bridge and implementation.
+    approved = Counter()
+    for line in Path("qa/rust-contracts/string-ownership.txt").read_text().splitlines():
+        site, reason = line.split(" | ", 1)
+        require(len(reason) >= 20, "missing String ownership rationale")
+        approved[site] += 1
+    require(approved == observed,
+            f"ENG-026 unreviewed {observed - approved}, obsolete {approved - observed}")
+
+
 def check_placement(observed):
     require(not observed, f"ENG-100: move tests into inline mod tests: {sorted(observed)}")
 
@@ -81,6 +92,8 @@ def main():
         sample = Path(work) / "negative.rs"
         sample.write_text('''pub trait Example { fn parse(
             path: std::path::PathBuf); }
+            fn avoidable(label: String) {}
+            struct BadRow { name: String }
             pub enum Status { Active }
             pub struct BufferLimits { pub max: usize }
             #[non_exhaustive] pub enum Allowed { Ready }
@@ -97,6 +110,7 @@ def main():
         command = ["cargo", "run", "--quiet", "--offline", "--locked", "--manifest-path",
                    MANIFEST, "--", sample, *files]
         rows = subprocess.check_output(command, text=True, timeout=90)
+        inputs = Counter()
         trapped = set()
         counts = Counter()
         edges = set()
@@ -107,6 +121,12 @@ def main():
         for row in rows.splitlines():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
+            if kind in {"string_input", "string_name"}:
+                if Path(path) == sample:
+                    trapped.add(kind)
+                else:
+                    inputs[f"{kind} {path} {detail}"] += 1
+                continue
             if Path(path) == sample:
                 if kind == "loose_test":
                     loose.add(detail)
@@ -136,7 +156,10 @@ def main():
         require(loose == {"loose", "loose_async"}, "incorrect standalone test detection")
         check_placement(placement)
         print("INFO ENG-100 nonstandard test declarations", placement.total())
-        require(trapped == {"inline_test","nested_external_test","owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
+        ownership(inputs)
+        rejects(ownership, inputs + Counter({"unexpected String": 1}))
+        print("PASS ENG-026 reviewed inputs and name storage", inputs.total())
+        require(trapped == {"string_input","string_name","inline_test","nested_external_test","owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")
         # Direct crate:: paths are witnesses only. Reexports and aliases need
         # name resolution before a negative result could certify the graph.

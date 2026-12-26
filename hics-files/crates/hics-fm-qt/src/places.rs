@@ -151,8 +151,8 @@ fn local_path(uri: &str) -> Option<PathBuf> {
     let bytes = crate::model::local_uri_bytes(&uri).ok()?;
     Some(PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec())))
 }
-fn row(id: &str, uri: String, label: String, icon: &str, group: &str, kind: &str) -> Value {
-    let available = local_path(&uri).is_some_and(|path| path.is_dir());
+fn row(id: &str, uri: &str, label: &str, icon: &str, group: &str, kind: &str) -> Value {
+    let available = local_path(uri).is_some_and(|path| path.is_dir());
     let badge = if available {
         ""
     } else if uri.starts_with("file://") {
@@ -164,11 +164,10 @@ fn row(id: &str, uri: String, label: String, icon: &str, group: &str, kind: &str
         "badge":badge,"available":available,"bookmarkId":"","bookmarkIndex":-1})
 }
 fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
-    let mut rows =
-        vec![row("root", "file:///".into(), String::new(), "hard_drive", "places", "system")];
+    let mut rows = vec![row("root", "file:///", "", "hard_drive", "places", "system")];
     let Some(home) = home.filter(|home| view_store::path_uri(home).is_some()) else { return rows };
     if let Some(uri) = view_store::path_uri(home) {
-        rows.insert(0, row("home", uri, String::new(), "home", "places", "system"));
+        rows.insert(0, row("home", &uri, "", "home", "places", "system"));
     }
     let localized = !locale.trim_ascii().is_empty() && std::str::from_utf8(locale).is_ok();
     for (key, suffix) in view_store::USER_DIRS {
@@ -217,7 +216,7 @@ fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
         if rows.iter().any(|row| row.get("uri").and_then(|v| v.as_str()) == Some(uri.as_str())) {
             continue;
         }
-        rows.push(row(key, uri, label, icon, "places", "xdg"));
+        rows.push(row(key, &uri, &label, icon, "places", "xdg"));
     }
     rows
 }
@@ -249,8 +248,8 @@ fn snapshot(paths: &[PathBuf; 3]) -> io::Result<String> {
         }
         let mut item = row(
             &bookmark.id,
-            bookmark.uri,
-            bookmark.label,
+            &bookmark.uri,
+            &bookmark.label,
             &bookmark.icon,
             "bookmarks",
             "bookmark",

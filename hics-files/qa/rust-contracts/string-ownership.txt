@@ -1,0 +1,24 @@
+string_input crates/hics-fm-backend-archive/src/stream.rs into_stream member_uri:String | Поток хранит адрес элемента до проверки завершения.
+string_input crates/hics-fm-ops/src/engine.rs uncertain detail:String | Текст переходит в возвращаемую ошибку OperationError::Uncertain.
+string_input crates/hics-fm-ops/src/journal.rs try_from value:String | Реализация TryFrom<String> принимает владение по контракту типизированного журнала.
+string_input crates/hics-fm-qt/src/clipboard.rs external_member uri:String | Исходный буфер передаётся в вектор элементов экспорта через CXX.
+string_input crates/hics-fm-qt/src/clipboard.rs external_member uri:String | Исходный буфер передаётся в вектор элементов экспорта через CXX.
+string_input crates/hics-fm-qt/src/copy_controller.rs request_report_page query:String | Запрос сохраняется в pending_page до асинхронного ответа.
+string_input crates/hics-fm-qt/src/copy_job.rs archive_report target:String | Строка становится Value::String в возвращаемом отчёте.
+string_input crates/hics-fm-qt/src/copy_job.rs committed detail:String | Буфер без копии передаётся в item и сохраняется в JSON.
+string_input crates/hics-fm-qt/src/copy_job.rs failure error:String | Результат хранит строку ошибки после выхода из функции.
+string_input crates/hics-fm-qt/src/copy_job.rs item detail:String | Владение передано полю detail возвращаемой записи отчёта.
+string_input crates/hics-fm-qt/src/file_manager.rs dispatch startup_id:String | Value::String принимает буфер для сериализации команды очереди.
+string_input crates/hics-fm-qt/src/file_manager.rs dispatch token:String | Маршрут D-Bus перемещает токен через Endpoint в очередь сообщений.
+string_input crates/hics-fm-qt/src/index_search.rs paginate snapshot:String | При отсутствии страниц функция возвращает исходный буфер без копирования.
+string_input crates/hics-fm-qt/src/places/tags.rs scan uri:String | Строка передаётся замыканию spawn_blocking со временем жизни static.
+string_input crates/hics-fm-qt/src/trash_model.rs restore_confirmed key:String | Ключ передаётся в verified_pair для сверки на рабочем потоке.
+string_input crates/hics-fm-qt/src/trash_model.rs verified_pair key:String | Сверка ключа выполняется в отдельной задаче spawn_blocking.
+string_input crates/hics-fm-qt/src/view_store.rs set_primary_folder value:String | Значение переходит в состояние первичной панели до следующего сохранения.
+string_input crates/hics-fm-qt/src/view_store.rs set_split_folder value:String | Значение переходит в состояние второй панели до следующего сохранения.
+string_input crates/hics-fm-storage/src/native/ftp/trust.rs confirm_ssh fingerprint:String | Первый отпечаток сохраняется в общей ячейке до ответа пользователя.
+string_input crates/hics-fm-storage/src/native/s3.rs client user:String | Имя передаётся во владение построителю клиента S3.
+string_name crates/hics-fm-api/src/actions.rs name | Имя поставщика сохраняется после освобождения TOML и отображается в меню.
+string_name crates/hics-fm-qt/src/activation/desktop.rs name | Название приложения хранится до разворачивания кода подстановки %c.
+string_name crates/hics-fm-qt/src/model.rs name | Экранированный текст для передачи в CXX UiRow живёт до преобразования в QString.
+string_name crates/hics-fm-search/src/saved.rs name | Заголовок сохранённого поиска переживает чтение документа настроек.

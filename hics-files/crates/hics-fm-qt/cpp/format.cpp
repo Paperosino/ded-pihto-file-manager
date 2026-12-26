@@ -33,7 +33,7 @@ static void reapExports()
     if (root.isEmpty()) return;
     QThreadPool::globalInstance()->start([root] {
         try {
-            hics::sweep_offers(rust::String(root.toStdString()));
+            hics::sweep_offers(rust::Str(root.toStdString()));
         } catch (const std::exception&) {
             qWarning("Archive export cache unavailable");
         }
@@ -474,7 +474,7 @@ void FormatHelper::prepareExternalMember(const QString& uri, QJSValue ready)
     watcher->setFuture(QtConcurrent::run([root, uri]() -> QString {
         if (root.isEmpty()) return {};
         try {
-            const auto url = hics::external_member(rust::String(root.toStdString()),
+            const auto url = hics::external_member(rust::Str(root.toStdString()),
                                                    rust::String(uri.toStdString()));
             return QString::fromUtf8(url.data(), url.size());
         } catch (const std::exception&) {
@@ -542,7 +542,7 @@ bool FormatHelper::dragFiles(const QStringList& entries, const QColor& surface, 
                     members.push_back(rust::String(bytes.toStdString()));
                 }
                 return std::make_shared<rust::Box<hics::ArchiveOffer>>(
-                    hics::prepare_offer(rust::String(root.toStdString()), std::move(members)));
+                    hics::prepare_offer(rust::Str(root.toStdString()), std::move(members)));
             } catch (const std::exception&) {
                 return {};
             }

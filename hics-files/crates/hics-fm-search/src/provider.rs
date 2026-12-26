@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-fn request(query: String) -> Option<Vec<String>> {
+fn request(query: &str) -> Option<Vec<String>> {
     use gio::{BusType, DBusCallFlags, glib::variant::ToVariant};
     let conn = gio::bus_get_sync(BusType::Session, gio::Cancellable::NONE).ok()?;
     let terms = query.split_whitespace().collect::<Vec<_>>();
@@ -105,7 +105,7 @@ pub(super) fn supplement(root: &Path, text: &str, report: &mut Json, cancel: &im
         return;
     }
     let query = text.to_owned();
-    if merge(root, report, bounded(move || request(query)), cancel).is_err() {
+    if merge(root, report, bounded(move || request(&query)), cancel).is_err() {
         mark_incomplete(report);
     }
 }

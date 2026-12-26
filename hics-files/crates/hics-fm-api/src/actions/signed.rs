@@ -106,7 +106,7 @@ impl Budget {
         let cap = MAX_LIBRARY.min((32 << 20_usize) - self.bytes);
         let library = read(folder, "plugin.so", cap, owner)?;
         self.bytes += library.len();
-        let mut message = Zeroizing::new(Vec::from(&b"HICS-FM-ACTIONS-v1\0"[..]));
+        let mut message = Zeroizing::new(b"HICS-FM-ACTIONS-v1\0".to_vec());
         message.extend_from_slice(&(text.len() as u64).to_le_bytes());
         message.extend_from_slice(text.as_bytes());
         message.extend_from_slice(&library);
@@ -126,7 +126,9 @@ fn actions(data: &[u8]) -> Checked<&[u8]> {
     const BAD: &str = "invalid plugin ELF";
     fn number<const N: usize>(data: &[u8], offset: usize) -> Checked<usize> {
         let mut raw = [0; 8];
-        raw[..N].copy_from_slice(data.get(offset..offset + N).ok_or(BAD)?);
+        raw.get_mut(..N)
+            .ok_or(BAD)?
+            .copy_from_slice(data.get(offset..offset.checked_add(N).ok_or(BAD)?).ok_or(BAD)?);
         usize::try_from(u64::from_le_bytes(raw)).map_err(|_| BAD)
     }
     fn section<'a>(data: &'a [u8], row: &[u8]) -> Checked<&'a [u8]> {

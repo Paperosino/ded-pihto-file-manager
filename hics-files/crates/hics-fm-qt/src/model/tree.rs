@@ -24,12 +24,13 @@ impl qobject::FolderModel {
         {
             return Vec::new();
         }
-        let rows = tree_state(self.rust()).rows(root);
+        let rows: Vec<_> =
+            tree_state(self.rust()).rows(root).into_iter().map(|row| row.uri).collect();
         let sources =
             self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         rows.into_iter()
-            .filter_map(|row| {
-                let source = crate::copy_sources::decode(&sources.get(row.uri.as_str())?.snapshot)
+            .filter_map(|uri| {
+                let source = crate::copy_sources::decode(&sources.get(uri.as_str())?.snapshot)
                     .ok()?
                     .into_iter()
                     .next()?;
@@ -45,7 +46,8 @@ impl qobject::FolderModel {
     }
     pub fn tree_select_uri(mut self: Pin<&mut Self>, path: &QString, modifiers: i32) {
         let order = self.tree_context_order();
-        let Some(target) = order.iter().find(|(uri, _)| uri == &path.to_string()) else { return };
+        let path = path.to_string();
+        let Some(target) = order.iter().find(|(uri, _)| uri == &path) else { return };
         self.rust()
             .selection_context
             .lock()
@@ -180,7 +182,8 @@ impl qobject::FolderModel {
         self.selection_lead_uri().clone()
     }
     pub fn tree_is_selected(&self, path: &QString) -> bool {
-        self.tree_selected_receipts().iter().any(|(uri, _)| uri == &path.to_string())
+        let path = path.to_string();
+        self.tree_selected_receipts().iter().any(|(uri, _)| uri == &path)
     }
     pub(super) fn compute_tree_selected_size_bytes(&self) -> u128 {
         let selected = self.tree_selected_receipts();

@@ -128,6 +128,33 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
         self.record("index", e, "subscript");
         visit::visit_expr_index(self, e);
     }
+    fn visit_signature(&mut self, sig: &'ast Signature) {
+        for arg in &sig.inputs {
+            if let FnArg::Typed(a) = arg {
+                if matches!(
+                    compact(&a.ty).as_str(),
+                    "String" | "std::string::String" | "&String" | "alloc::string::String"
+                ) {
+                    self.record("string_input", a, &format!("{} {}", sig.ident, compact(a)));
+                }
+            }
+        }
+        visit::visit_signature(self, sig);
+    }
+    fn visit_field(&mut self, field: &'ast Field) {
+        if let Some(name) = &field.ident {
+            if matches!(
+                name.to_string().as_str(),
+                "name" | "file_name" | "filename" | "raw_name" | "basename"
+            ) && matches!(
+                compact(&field.ty).as_str(),
+                "String" | "std::string::String" | "Option<String>"
+            ) {
+                self.record("string_name", field, &name.to_string());
+            }
+        }
+        visit::visit_field(self, field);
+    }
     fn visit_item_struct(&mut self, s: &'ast ItemStruct) {
         let name = s.ident.to_string();
         if matches!(s.vis, Visibility::Public(_))

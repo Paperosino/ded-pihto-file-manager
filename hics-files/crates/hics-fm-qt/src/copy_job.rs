@@ -488,7 +488,13 @@ impl Report {
     fn item(&mut self, source: &Uri, status: &str, detail: String) {
         self.processed += 1;
         let name = source.local_bytes().rsplit(|b| *b == b'/').next().unwrap_or_default();
-        self.rows.push(json!({"uri":source.as_str(),"name":EntryName::new(name.to_vec()).map(|name|name.display_one_line().into_owned()).unwrap_or_else(|_|source.to_string()),"status":status,"detail":detail}));
+        let entry = EntryName::new(name.to_vec()).ok();
+        let display = entry.as_ref().map(EntryName::display_one_line);
+        let mut row = json!({"uri":source.as_str(), "name": display.as_deref().unwrap_or(source.as_str()), "status":status});
+        if let Value::Object(fields) = &mut row {
+            fields.insert("detail".into(), Value::String(detail));
+        }
+        self.rows.push(row);
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]

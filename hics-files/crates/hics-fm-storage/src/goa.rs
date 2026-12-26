@@ -134,10 +134,10 @@ pub async fn watch(folder: impl AsRef<std::path::Path>, token: CancellationToken
     let Some(id) = call(&token, move |stop| resolve(&folder, stop)).await else {
         return;
     };
-    watch_account(id, token).await;
+    watch_account(&id, token).await;
 }
-async fn watch_account(id: String, token: CancellationToken) {
-    let Some(clock) = schedule(&id) else {
+async fn watch_account(id: &str, token: CancellationToken) {
+    let Some(clock) = schedule(id) else {
         return;
     };
     loop {
@@ -150,7 +150,7 @@ async fn watch_account(id: String, token: CancellationToken) {
         };
         let now = Instant::now();
         if now >= at {
-            let account = id.clone();
+            let account = id.to_owned();
             let result = call(&token, move |stop| ensure(&account, stop)).await;
             if token.is_cancelled() {
                 return;

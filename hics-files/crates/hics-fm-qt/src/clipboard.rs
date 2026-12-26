@@ -13,10 +13,10 @@ mod ffi {
     }
     extern "Rust" {
         type ArchiveOffer;
-        fn prepare_offer(root: String, entries: Vec<String>) -> Result<Box<ArchiveOffer>>;
+        fn prepare_offer(root: &str, entries: Vec<String>) -> Result<Box<ArchiveOffer>>;
         fn offer_urls(offer: &ArchiveOffer) -> Vec<String>;
-        fn external_member(root: String, uri: String) -> Result<String>;
-        fn sweep_offers(root: String) -> Result<()>;
+        fn external_member(root: &str, uri: String) -> Result<String>;
+        fn sweep_offers(root: &str) -> Result<()>;
         fn encode_file_clipboard(uris: Vec<String>, cut: bool) -> Result<FileClipboardPayload>;
         fn decode_file_clipboard(
             uri: &[u8],
@@ -71,12 +71,12 @@ fn encode_file_clipboard(
 struct ArchiveOffer(hics_fm_backend_archive::drag::Export);
 
 fn prepare_offer(
-    root: String,
+    root: &str,
     entries: Vec<String>,
 ) -> Result<Box<ArchiveOffer>, Box<dyn std::error::Error>> {
     let context = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(1));
     Ok(Box::new(ArchiveOffer(hics_fm_backend_archive::drag::prepare(
-        std::path::Path::new(&root),
+        std::path::Path::new(root),
         entries,
         &context,
     )?)))
@@ -84,11 +84,11 @@ fn prepare_offer(
 fn offer_urls(offer: &ArchiveOffer) -> Vec<String> {
     offer.0.urls().to_vec()
 }
-fn sweep_offers(root: String) -> Result<(), Box<dyn std::error::Error>> {
-    hics_fm_backend_archive::drag::sweep(std::path::Path::new(&root)).map_err(Into::into)
+fn sweep_offers(root: &str) -> Result<(), Box<dyn std::error::Error>> {
+    hics_fm_backend_archive::drag::sweep(std::path::Path::new(root)).map_err(Into::into)
 }
 
-fn external_member(root: String, uri: String) -> Result<String, Box<dyn std::error::Error>> {
+fn external_member(root: &str, uri: String) -> Result<String, Box<dyn std::error::Error>> {
     let offer = prepare_offer(root, vec![uri])?;
     let url = offer.0.urls().first().ok_or("missing archive member")?.clone();
     offer.0.retain_until_expiry();

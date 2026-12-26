@@ -77,7 +77,10 @@ impl Endpoint {
             }
             paths.push(normalized);
         }
-        let body = serde_json::json!({"method":kind,"uris":paths,"startup":startup_id,"limited":truncated});
+        let mut body = serde_json::json!({"method":kind,"uris":paths,"limited":truncated});
+        if let serde_json::Value::Object(fields) = &mut body {
+            fields.insert("startup".into(), serde_json::Value::String(startup_id));
+        }
         self.0
             .try_send(body.to_string())
             .map_err(|_| Error::LimitsExceeded("Desktop queue full".into()))

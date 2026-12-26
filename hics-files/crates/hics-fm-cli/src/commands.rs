@@ -203,7 +203,7 @@ async fn prepare(
 }
 
 async fn files(
-    kind: String,
+    kind: &str,
     sources: Vec<Uri>,
     dst: Option<Uri>,
     dry: bool,
@@ -215,7 +215,7 @@ async fn files(
     let mut claimed = std::collections::BTreeSet::new();
     for source in sources {
         ctx.check()?;
-        let plan = prepare(&kind, source.clone(), dst.as_ref(), total > 1, ctx).await;
+        let plan = prepare(kind, source.clone(), dst.as_ref(), total > 1, ctx).await;
         let plan = plan.and_then(|m| {
             let destination = match &m {
                 Mutation::CopyFile { target, .. } | Mutation::Rename { target, .. } => target,
@@ -345,7 +345,7 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
             }
         },
         Job::Files { kind, sources, dst, dry } => {
-            return files(kind, sources, dst, dry, &ctx, changed).await;
+            return files(&kind, sources, dst, dry, &ctx, changed).await;
         },
         Job::Search(root, query, walk) => {
             let result = tokio::task::spawn_blocking(move || {

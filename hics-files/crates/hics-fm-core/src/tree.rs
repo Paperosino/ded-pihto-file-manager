@@ -12,15 +12,15 @@ use crate::{EntryId, EntryName, Uri};
 
 /// One row of the flattened tree.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct TreeRow {
+pub struct TreeRow<'a> {
     /// The entry this row shows.
     pub id: EntryId,
     /// Folder that holds it.
     pub parent: Uri,
     /// Exact child URI, independent of its display name.
     pub uri: Uri,
-    /// Display name.
-    pub name: String,
+    /// Display text borrows the raw name unless escaping is necessary.
+    pub name: std::borrow::Cow<'a, str>,
     /// Depth below the root, for indentation.
     pub depth: u16,
     /// Whether it is a directory, which decides if it can be opened at all.
@@ -89,7 +89,7 @@ impl TreeState {
     /// Whether `uri` is open.
     #[must_use]
     pub fn is_expanded(&self, uri: &Uri) -> bool {
-        self.expanded.contains(&uri.to_string())
+        self.expanded.contains(uri.as_str())
     }
 
     /// Mark the children of `uri` as loading and return whether a request is needed.
@@ -111,7 +111,7 @@ impl TreeState {
 
     /// Collapse `uri`; its loaded children stay cached.
     pub fn collapse(&mut self, uri: &Uri) {
-        self.expanded.remove(&uri.to_string());
+        self.expanded.remove(uri.as_str());
     }
 
     /// Deliver a node's children (REQ-VIEW-040: arriving later, not blocking).
@@ -138,7 +138,7 @@ impl TreeState {
 
     /// Record that loading `uri` failed; the row stops showing a spinner.
     pub fn set_failed(&mut self, uri: &Uri) {
-        self.expanded.remove(&uri.to_string());
+        self.expanded.remove(uri.as_str());
         let node = self.nodes.entry(uri.to_string()).or_default();
         node.loading = false;
         node.failed = true;
@@ -149,34 +149,34 @@ impl TreeState {
     /// Order follows the loaded children lists; a collapsed node stops the walk, so the
     /// cost is proportional to what is visible, not to the size of the tree.
     #[must_use]
-    pub fn rows(&self, root: &Uri) -> Vec<TreeRow> {
+    pub fn rows(&self, root: &Uri) -> Vec<TreeRow<'_>> {
         let mut rows = Vec::new();
         self.walk(root, 0, &mut rows, 0);
         rows
     }
 
-    fn walk(&self, parent: &Uri, depth: u16, rows: &mut Vec<TreeRow>, guard: u32) {
+    fn walk<'a>(&'a self, parent: &Uri, depth: u16, rows: &mut Vec<TreeRow<'a>>, guard: u32) {
         // A symlink cycle or a corrupt cache could make the tree infinitely deep; the
         // guard keeps rendering bounded instead of hanging the interface.
         if guard > 4096 {
             return;
         }
-        let Some(node) = self.nodes.get(&parent.to_string()) else { return };
+        let Some(node) = self.nodes.get(parent.as_str()) else { return };
         for (id, name, directory) in &node.children {
             let Ok(child) = parent.join(name.as_bytes()) else { continue };
-            let expanded = self.expanded.contains(&child.to_string());
-            let (loading, empty) = match self.nodes.get(&child.to_string()) {
+            let expanded = self.expanded.contains(child.as_str());
+            let (loading, empty) = match self.nodes.get(child.as_str()) {
                 Some(child_node) if *directory => {
                     (child_node.loading && expanded, child_node.loaded_empty && expanded)
                 },
                 _ => (false, false),
             };
-            let failed = self.nodes.get(&child.to_string()).is_some_and(|node| node.failed);
+            let failed = self.nodes.get(child.as_str()).is_some_and(|node| node.failed);
             rows.push(TreeRow {
                 id: *id,
                 parent: parent.clone(),
                 uri: child.clone(),
-                name: name.display_one_line().into_owned(),
+                name: name.display_one_line(),
                 depth,
                 directory: *directory,
                 expanded,
@@ -209,11 +209,11 @@ impl TreeState {
     /// listing, so remembering it across sessions would restore nothing.
     #[must_use]
     pub fn expanded_paths(&self, root: &Uri) -> Vec<String> {
-        let root_text = root.to_string();
+        let root_text = root.as_str();
         self.expanded
             .iter()
             .filter_map(|text| {
-                let rest = text.strip_prefix(&root_text)?;
+                let rest = text.strip_prefix(root_text)?;
                 Some(rest.trim_start_matches('/').to_owned())
             })
             .filter(|rest| !rest.is_empty())
@@ -387,6 +387,31 @@ mod tests {
         }
     }
     #[test]
+    fn projection_borrows_plain_names_and_owns_only_escaped_text()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use std::borrow::Cow;
+        let root = Uri::from_absolute_bytes(b"/root")?;
+        let ordinary = EntryName::new(b"regular.txt".to_vec())?;
+        let original = ordinary.as_bytes().as_ptr();
+        let state = TreeState::new_raw(
+            root.clone(),
+            vec![
+                (EntryId(1), ordinary, false),
+                (EntryId(2), EntryName::new(vec![0xff, b'\n'])?, false),
+            ],
+        );
+        let rows = state.rows(&root);
+        let [plain, escaped] = rows.as_slice() else {
+            return Err("wrong row count".into());
+        };
+        assert!(matches!(plain.name, Cow::Borrowed(_)), "plain display allocated");
+        assert_eq!(plain.name.as_ptr(), original);
+        assert!(matches!(escaped.name, Cow::Owned(_)), "escaped bytes must have separate storage");
+        assert_eq!(escaped.uri.local_bytes(), b"/root/\xff\n");
+        Ok(())
+    }
+
+    #[test]
     fn raw_nested_directories_keep_exact_uri_and_can_be_expanded()
     -> Result<(), Box<dyn std::error::Error>> {
         let root = Uri::from_absolute_bytes(b"/root")?;
@@ -398,23 +423,25 @@ mod tests {
             !row.name.contains('\n'),
             "the display name must not keep the raw newline: {row:?}"
         );
-        assert!(state.begin_expand(&row.uri), "a raw-named directory must be expandable");
+        let row_uri = row.uri;
+        assert!(state.begin_expand(&row_uri), "a raw-named directory must be expandable");
         state.set_children_raw(
-            &row.uri,
+            &row_uri,
             vec![(EntryId(8), EntryName::new(b"nested".to_vec())?, true)],
         );
         let nested = state.rows(&root).into_iter().find(|r| r.depth == 1).ok_or("nested row")?;
         assert!(nested.directory, "the nested raw entry is a directory: {nested:?}");
-        assert!(state.begin_expand(&nested.uri), "the nested raw directory must be expandable");
+        let nested_uri = nested.uri;
+        assert!(state.begin_expand(&nested_uri), "the nested raw directory must be expandable");
         state.set_children_raw(
-            &nested.uri,
+            &nested_uri,
             vec![(EntryId(9), EntryName::new(b"file".to_vec())?, false)],
         );
         let leaf = state.rows(&root).into_iter().find(|r| r.depth == 2).ok_or("leaf row")?;
         assert_eq!(leaf.uri.local_bytes(), b"/root/raw-\xff\n/nested/file");
-        state.collapse(&row.uri);
+        state.collapse(&row_uri);
         assert_eq!(state.rows(&root).len(), 1);
-        assert!(!state.begin_expand(&row.uri), "the collapsed children are cached, so no reload");
+        assert!(!state.begin_expand(&row_uri), "the collapsed children are cached, so no reload");
         assert_eq!(state.rows(&root).len(), 3);
         Ok(())
     }

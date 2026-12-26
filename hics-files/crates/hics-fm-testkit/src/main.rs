@@ -54,8 +54,10 @@ impl TreeGen {
         let mut key = index;
         while remaining != 0 {
             let size = remaining.min(buf.len());
-            self.fill(key, &mut buf[..size])?;
-            visit(&buf[..size])?;
+            let chunk =
+                buf.get_mut(..size).filter(|s| !s.is_empty()).ok_or("empty copy fixture buffer")?;
+            self.fill(key, chunk)?;
+            visit(chunk)?;
             remaining -= size;
             key += self.count;
         }
@@ -87,7 +89,9 @@ impl TreeGen {
             }
             let mut reader = fs::File::open(file)?;
             self.blocks(i, &mut buf, |expected| {
-                let bytes = &mut actual[..expected.len()];
+                let bytes = actual
+                    .get_mut(..expected.len())
+                    .ok_or_else(|| io::Error::other("short verification buffer"))?;
                 reader.read_exact(bytes)?;
                 if bytes != expected {
                     return Err(io::Error::new(
@@ -313,6 +317,10 @@ mod tests {
         small.populate(dir.path())?;
         small.check(dir.path())?;
         let path = dir.path().join("0");
+        assert!(
+            small.blocks(0, &mut [], |_| Ok(())).is_err(),
+            "empty scratch must not loop forever"
+        );
         let mut bytes = fs::read(&path)?;
         *bytes.last_mut().ok_or("short fixture")? ^= 1;
         fs::write(&path, bytes)?;
