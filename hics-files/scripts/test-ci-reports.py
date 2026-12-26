@@ -52,9 +52,20 @@ def test_controls():
 
     job=(FOLDER/"files-pr-core.yml").read_text()
     require("  pull_request:\npermissions:" in job and "self-hosted" not in job and
-            job.count("timeout-minutes: 22")==2 and "commit_suite.py --pr-core" in job and
+            job.count("timeout-minutes: 22")==3 and "commit_suite.py --pr-core" in job and
             "cargo +1.85.0 build --locked --release" in job and "scripts/pr_budgets.py" in job and
             all("--example "+p in job for p in PROGRAMS),"PR checks incomplete")
+    workspace = job.split("\n  workspace:\n")[1].split("\n  budgets:\n")[0]
+    require(all(token in workspace for token in (
+        "runs-on: ubuntu-24.04", "fetch-depth: 0", "persist-credentials: false",
+        "github.event.pull_request.base.sha", "github.event.pull_request.head.sha",
+        "docker run --rm", "dst=/src,readonly", "qt6-tools", "7zip", "dbus", "bubblewrap", "RUSTUP_TOOLCHAIN=1.85.0",
+        'commit_suite.py --pr-workspace "$BASE" "$HEAD_SHA"')) and
+        "continue-on-error" not in workspace, "missing mandatory workspace replay")
+    script = textwrap.dedent(workspace.split("run: |\n")[1].split(MARKER)[0])
+    inner = script.split("archlinux:base-devel bash -euc '",1)[1].rsplit("'",1)[0]
+    for body in (script, inner):
+        subprocess.run(["bash","-n"],input=body,text=True,check=True)
     def output(*args):
         program=Path(args[0]).name
         if program in PROGRAMS:

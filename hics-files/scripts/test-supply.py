@@ -1,6 +1,8 @@
 """Positive and adversarial checks for workspace and CI policies."""
 import datetime as dt
 import json
+import os
+from unittest.mock import patch
 from pathlib import Path
 import subprocess
 import tempfile
@@ -21,16 +23,67 @@ class Supply(unittest.TestCase):
         print("PASS ENG-117")
 
     def test_commits(self):
-        calls = []
-        def check(args,**kw):
-            self.assertTrue((kw["cwd"]/"Cargo.toml").is_file())
-            calls.append(args[1])
-            if len(calls)==2:
-                raise subprocess.CalledProcessError(1,args)
-        with self.assertRaises(subprocess.CalledProcessError):
-            commit_suite.run(["HEAD","HEAD"],check)
-        self.assertEqual(calls,["check","test"])
+        # No network or dependency downloads. All commits share the same old timestamp.
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            with patch("commit_suite.ROOT", root), patch("review_policy.ROOT", root):
+                self.replay_fixture(root)
         print("PASS ENG-122")
+
+    def replay_fixture(self, root):
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+        def commit(label):
+            git("add", "hics-files")
+            git("commit", "-qm", label, "--allow-empty")
+            return git("rev-parse", "HEAD")
+
+        env = dict(os.environ, GIT_AUTHOR_DATE="2001-01-01T00:00:00Z",
+                   GIT_COMMITTER_DATE="2001-01-01T00:00:00Z")
+        git("init", "-q")
+        git("config", "user.name", "Fixture")
+        git("config", "user.email", "fixture@example.invalid")
+        git("config", "commit.gpgsign", "false")
+        folder = root / "hics-files"
+        folder.mkdir()
+        (folder/"Cargo.toml").write_text('[workspace]\nmembers=["core","other"]\nresolver="2"\n')
+        for package in ("core", "other"):
+            crate = folder/package
+            (crate/"src").mkdir(parents=True)
+            (crate/"Cargo.toml").write_text(
+                f'[package]\nname="replay-{package}"\nversion="0.1.0"\nedition="2021"\n')
+            (crate/"src/lib.rs").write_text("#[test] fn probe() { assert_eq!(1, 1); }")
+        subprocess.run(["cargo","generate-lockfile","--offline"], cwd=folder, check=True)
+        base = commit("base")
+        first = commit("green")
+        probe = folder/"other/src/lib.rs"
+        probe.write_text("#[test] fn probe() { assert_eq!(1, 2); }")
+        bad = commit("broken outside core")
+        probe.write_text("#[test] fn probe() { assert_eq!(1, 1); }")
+        tip = commit("repaired")
+        git("checkout", "-q", "--detach", base)
+        target = commit("target advanced")
+        revs = commit_suite.revisions(target, tip, pr=True)
+        self.assertEqual(revs, [first,bad,tip])
+        with self.assertRaisesRegex(ValueError, "ENG-122"):
+            commit_suite.revisions(target, tip)
+        with self.assertRaisesRegex(ValueError, "empty commit range"):
+            commit_suite.run(commit_suite.revisions(tip,tip))
+        calls = []
+        def execute(args, **kw):
+            self.assertIn("--workspace", args)
+            self.assertIn("--locked", args)
+            if args[1]=="check":
+                self.assertIn("--all-targets", args)
+            calls.append(args[1])
+            subprocess.run(args, **kw, capture_output=True, text=True)
+        with self.assertRaises(subprocess.CalledProcessError) as failure:
+            commit_suite.run(revs, execute, hosted=True)
+        self.assertIn("probe ... FAILED", failure.exception.stdout)
+        self.assertEqual(calls, ["check","test","check","test"])
+        commit_suite.run([tip], execute, hosted=True)
+        self.assertEqual(calls[-2:], ["check","test"])
 
     def test_lock(self):
         with tempfile.TemporaryDirectory() as name:
