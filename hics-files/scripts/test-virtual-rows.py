@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import unquote
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -150,7 +151,8 @@ def run(root, rtl, check_activation=False):
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
         (root/name).mkdir(mode=0o700)
     (root/'config/rc.xml').write_text('<labwc_config/>')
-    (root/'config/hics-fm').mkdir(mode=0o700)
+    from view_profile import prepare_config
+    prepare_config(root/'config')
     (root/'config/hics-fm/views.json').write_text('{"version":1,"global":{"sortField":0},"views":{}}\n')
     (home/'folder').mkdir()
     (home/'folder/inside.txt').write_bytes(b'AT-SPI file')
@@ -246,19 +248,68 @@ def run(root, rtl, check_activation=False):
         activate_named(desktop, Atspi.Role.PUSH_BUTTON, 'Close')
         until(lambda: not visible_named(desktop, Atspi.Role.PUSH_BUTTON, 'Extensions'))
         print('PASS AT-SPI properties',rtl,flush=True)
-        if not inside.do_action(actions.index('showMenu')):
-            raise RuntimeError('menu dispatch after properties')
-        activate_named(desktop, Atspi.Role.MENU_ITEM, 'Move to trash')
         source = home/'folder/inside.txt'
-        trashed = root/'data/Trash/files/inside.txt'
-        receipt = root/'data/Trash/info/inside.txt.trashinfo'
-        until(lambda: not source.exists() and trashed.is_file() and receipt.is_file())
+        renamed = source.with_name('renamed.txt')
+
+        def single_row(path):
+            if table.get_child_count() == 1:
+                item = table.get_child_at_index(0)
+                if (item and item.get_role() == Atspi.Role.LIST_ITEM
+                        and item.get_name().strip('\u2068\u2069') == path.name):
+                    return item
+
+        def menu_action(path, name):
+            item = until(lambda: single_row(path))
+            commands = [item.get_action_name(j) for j in range(item.get_n_actions())]
+            if not item.do_action(commands.index('showMenu')):
+                raise RuntimeError(('menu dispatch', name))
+            until(lambda: item.get_state_set().contains(Atspi.StateType.SELECTED))
+            activate_named(desktop, Atspi.Role.MENU_ITEM, name)
+
+        button = Atspi.Role.PUSH_BUTTON
+        for discard in (True, False):
+            menu_action(source, 'Rename')
+            field = until(lambda: visible_named(desktop, Atspi.Role.TEXT, 'Object name')
+                          or visible_named(desktop, Atspi.Role.ENTRY, 'Object name'))
+            until(lambda: Atspi.Text.get_text(field, 0, -1) == source.name)
+            target = 'discarded.txt' if discard else renamed.name
+            if not field.set_text_contents(target):
+                raise RuntimeError('AT-SPI EditableText rejected rename')
+            until(lambda: Atspi.Text.get_text(field, 0, -1) == target)
+            # The main toolbar also contains a Rename button.
+            cancel = until(lambda: visible_named(desktop, button, 'Discard rename'))
+            if discard:
+                activate_named(cancel, button, 'Discard rename')
+            else:
+                parent = cancel.get_parent()
+                for index in reversed(range(cancel.get_index_in_parent())):
+                    sibling = parent.get_child_at_index(index)
+                    if visible_named(sibling, button, 'Rename'):
+                        activate_named(sibling, button, 'Rename')
+                        break
+                else:
+                    raise RuntimeError('missing inline rename confirmation')
+            until(lambda: not visible_named(desktop, button, 'Discard rename'))
+            expected = source if discard else renamed
+            until(lambda: expected.is_file() and single_row(expected))
+            if set(source.parent.iterdir()) != {expected} or expected.read_bytes() != b'AT-SPI file':
+                raise RuntimeError(('unexpected directory after rename', discard))
+            print('PASS AT-SPI', 'discard rename' if discard else 'rename', rtl, flush=True)
+
+        menu_action(renamed, 'Move to trash')
+        trashed = root/'data/Trash/files'/renamed.name
+        receipt = root/'data/Trash/info'/(renamed.name+'.trashinfo')
+        until(lambda: not renamed.exists() and trashed.is_file() and receipt.is_file()
+              and table.get_child_count() == 0)
+        paths = [unquote(line[5:]) for line in receipt.read_text().splitlines() if line.startswith('Path=')]
+        if paths != [str(renamed)]:
+            raise RuntimeError('unexpected source in trash receipt')
         if trashed.read_bytes() != b'AT-SPI file':
             raise RuntimeError('unexpected trash contents')
         activate_named(desktop, Atspi.Role.PUSH_BUTTON, 'Restore from Trash')
-        until(lambda: source.is_file() and not trashed.exists() and not receipt.exists()
-              and table.get_child_count() == 1 and 'inside.txt' in table.get_child_at_index(0).get_name())
-        if source.read_bytes() != b'AT-SPI file':
+        until(lambda: renamed.is_file() and not trashed.exists() and not receipt.exists()
+              and single_row(renamed))
+        if set(renamed.parent.iterdir()) != {renamed} or renamed.read_bytes() != b'AT-SPI file':
             raise RuntimeError('unexpected restored contents')
         print('PASS AT-SPI trash restore',rtl,flush=True)
 

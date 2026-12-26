@@ -655,7 +655,7 @@ def audit_script(stage,text):
                           "PASS first swap before XDG watches","PASS first swap before entry statx","PASS virtual insertion ranges",
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
-                            for check in ("AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI trash restore"))])
+                            for check in ("AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore"))])
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
