@@ -6372,9 +6372,10 @@
       "verification_evidence": [
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
-        "docs/implementation/audits/criteria/REQ-ENG-147.json"
+        "docs/implementation/audits/criteria/REQ-ENG-147.json",
+        "docs/qa/deny-20261226.json"
       ],
-      "remaining": "Устранить отказы секции advisories. Пока четыре секции вместе не проходят."
+      "remaining": "В cargo-deny остаются 23 срабатывания RustSec. Требуется устранить их и повторить все четыре секции, включая CI на PR."
     },
     {
       "id": "REQ-ENG-148",
@@ -6411,9 +6412,10 @@
       "verification_evidence": [
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
-        "docs/implementation/audits/criteria/REQ-ENG-149.json"
+        "docs/implementation/audits/criteria/REQ-ENG-149.json",
+        "docs/qa/deny-20261226.json"
       ],
-      "remaining": "Разобрать 34 совпадения Cargo.lock c базой RustSec и предупреждения, обновить или заменить зависимости без безусловных исключений."
+      "remaining": "Проверить оставшиеся 23 срабатывания cargo-deny, включая транзитивный quick-xml 0.38.4, и повторить независимый cargo-audit."
     },
     {
       "id": "REQ-ENG-150",

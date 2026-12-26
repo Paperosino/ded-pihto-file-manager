@@ -2,18 +2,19 @@
   "version": 1,
   "id": "REQ-ENG-149",
   "spec": "| REQ-ENG-149 | Advisory из `RUSTSEC` MUST быть либо исправлен, либо явно принят в `deny.toml` с датой и планом. | MUST | «молчаливое» игнорирование недопустимо | ревью `deny.toml` |",
-  "build": "4f5dac2c315f6685c58d008fc0f4e7d6b2e2ca4a",
-  "review": "Самопроверка §32. История, отрицательные пробы и локальные сканеры. Удалённый запуск не заявлен.",
+  "build": "8c44bc15d79dc43820f934ccb213e6fd73395459",
+  "review": "Самопроверка §32 вне DSH. Локальная база RustSec, удалённый CI не запускался.",
   "criteria": [
     {
       "condition": "Устранение либо документированное принятие RustSec",
       "route": "Cargo и история Git → проверка CI",
       "expected": "Не осталось неразобранных бюллетеней",
-      "observed": "После обновления осталось 34 совпадения. Исключения не добавлены.",
+      "observed": "Локально cargo-deny 28 → 23. advisories FAILED, bans ok, licenses ok, sources ok. docs/qa/deny-20261226.json",
       "check": "cargo deny check advisories bans licenses sources",
       "verdict": "FAIL",
       "probes": [],
-      "reason": "Разобрать 34 совпадения Cargo.lock c базой RustSec и предупреждения, обновить или заменить зависимости без безусловных исключений."
+      "reason": "Проверить оставшиеся 23 срабатывания cargo-deny, включая транзитивный quick-xml 0.38.4, и повторить независимый cargo-audit."
     }
-  ]
+  ],
+  "criteria_change": "Обновлены наблюдения после изменения графа, пороги сохранены."
 }
