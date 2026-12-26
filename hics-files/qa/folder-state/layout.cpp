@@ -7,6 +7,7 @@
 #include <QUrl>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QSignalMapper>
 #include <memory>
 #include <QGuiApplication>
 #include <QQuickItem>
@@ -119,6 +120,8 @@ static void run() {
                 const bool bench = qEnvironmentVariableIsSet("COPY_BENCH");
                 static QElapsedTimer elapsed;
                 static std::unique_ptr<QSignalSpy> samples;
+                static std::unique_ptr<QSignalMapper> delivery;
+                static QVector<qint64> times;
                 const bool sleep = qEnvironmentVariableIsSet("SLEEP_TEST");
                 static std::unique_ptr<QSignalSpy> checkpoint;
                 static LoginPeer *login = nullptr;
@@ -180,6 +183,12 @@ static void run() {
                     if (bench) {
                         samples = std::make_unique<QSignalSpy>(job,SIGNAL(snapshotChanged()));
                         check(samples->isValid());
+                        times.clear();
+                        delivery = std::make_unique<QSignalMapper>();
+                        delivery->setMapping(job, 1);
+                        check(QObject::connect(job, SIGNAL(snapshotChanged()), delivery.get(), SLOT(map())));
+                        QObject::connect(delivery.get(), &QSignalMapper::mappedInt, delivery.get(),
+                                         [](int) { times.append(elapsed.nsecsElapsed()); });
                         elapsed.start();
                     }
                     if (!click("copyStart")) return;
@@ -216,6 +225,11 @@ static void run() {
                             report()["copyWindows"].toInt(-1),report()["windowItems"].toInt(-1));
                         fprintf(stderr,"MEASURE copy 5000 files wall_ms=%lld snapshots=%lld\n",
                             static_cast<long long>(elapsed.elapsed()),static_cast<long long>(samples->size()));
+                        check(times.size() == samples->size());
+                        delivery.reset();
+                        fprintf(stderr, "MEASURE snapshot_ns");
+                        for (const auto ns : times) fprintf(stderr, " %lld", static_cast<long long>(ns));
+                        fprintf(stderr, "\n");
                         samples.reset();
                         qApp->quit();
                         break;

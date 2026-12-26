@@ -43,6 +43,65 @@ def validate(report, *, quick):
             or report["exceeded"] != [k for k in limits if values[k] > limits[k]]):
         raise ValueError("inconsistent Qt benchmark totals, budgets or violations")
 
+    validate_chapter(report, count, empty, large, nav, scroll)
+
+
+def validate_chapter(report, count, empty, large, nav, scroll):
+    small = report["thousand"]
+    if len(small) != 2 * count:
+        raise ValueError("missing 1k runs")
+    starts, moves = small[::2], small[1::2]
+    for i, row in enumerate(small):
+        if (row["rows"] != 1000 or row["navigation"] is not bool(i % 2)
+                or not all(positive(row[k]) for k in ("swap_ms","ready_ms","tab_ms","rss_kib","final_kib"))
+                or row["swap_ms"] > row["ready_ms"]):
+            raise ValueError("invalid 1k sample")
+        if i % 2:
+            if not positive(row["first_content_ms"]) or row["first_content_ms"] > row["tab_ms"]:
+                raise ValueError("invalid 1k navigation")
+        elif not (positive(row["startup_content_ms"]) and
+                  row["swap_ms"] <= row["startup_content_ms"] <= row["ready_ms"]):
+            raise ValueError("invalid 1k startup")
+    for row in report["samples"] + small:
+        if (type(row["quit_requested_ns"]) is not int or type(row["exit_observed_ns"]) is not int
+                or not 0 < row["quit_requested_ns"] < row["exit_observed_ns"]):
+            raise ValueError("invalid process exit")
+    if (type(scroll["scroll_cpu_ns"]) is not int or scroll["scroll_cpu_ns"] <= 0
+            or type(scroll["longest_gap_ns"]) is not int
+            or not 0 < scroll["longest_gap_ns"] <= scroll["scroll_ms"] * 1e6
+            or scroll["p99_saturated"] is not False):
+        raise ValueError("invalid scroll measurement")
+
+    def mid(series, key):
+        return median(row[key] for row in series)
+
+    expected = {
+        "Старт до первого кадра": (mid(empty,"swap_ms"),400,"мс"),
+        "Старт до первого содержимого каталога (1 000 записей)": (mid(starts,"startup_content_ms"),500,"мс"),
+        "Новая вкладка": (max(mid(group,"tab_ms") for group in (empty,large,starts)),120,"мс"),
+        "Завершение процесса": (median(r["exit_observed_ns"]-r["quit_requested_ns"] for r in empty)/1e9,2,"с"),
+        "1 000 записей, до первого кадра с содержимым": (mid(moves,"first_content_ms"),100,"мс"),
+        "10 000 записей, до первого кадра с содержимым": (mid(nav,"first_content_ms"),100,"мс"),
+        "10 000 записей, полный листинг в модель": (mid(nav,"tab_ms"),250,"мс"),
+        "Базовый RSS (пустое окно)": (mid(empty,"rss_kib")/1024,90,"МиБ"),
+        "RSS на 100 000 записей (list view)": (scroll["rss_kib"]/1024,150,"МиБ"),
+        "Прокрутка списка": (100*scroll["scroll_cpu_ns"]/(scroll["scroll_ms"]*1e6),15,"% CPU одного ядра"),
+    }
+    if report["chapter_four"].keys() != expected.keys():
+        raise ValueError("wrong §4 benchmark names")
+    for key, (value, limit, unit) in expected.items():
+        row = report["chapter_four"][key]
+        if (not positive(row["value"]) or not math.isclose(value, row["value"], rel_tol=1e-12)
+                or row["limit"] != limit or row["unit"] != unit
+                or row["exceeded"] is not (value > limit)):
+            raise ValueError(f"inconsistent §4 measurement: {key}")
+
 
 if __name__ == "__main__":
-    validate(json.loads(Path(sys.argv[1]).read_text()), quick=False)
+    report = json.loads(Path(sys.argv[1]).read_text())
+    validate(report, quick=False)
+    print("### §4 · Offscreen software diagnostics (not release acceptance)\n")
+    print("| Benchmark | Value | Limit | Unit | Over budget |")
+    print("|---|---:|---:|---|---|")
+    for name, row in report["chapter_four"].items():
+        print(f'| {name} | {row["value"]:.3f} | {row["limit"]} | {row["unit"]} | {row["exceeded"]} |')

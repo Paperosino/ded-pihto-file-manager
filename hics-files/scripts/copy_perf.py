@@ -8,12 +8,22 @@ from statistics import median
 import subprocess
 import tempfile
 
+from view_budgets import COPY, F5, SPEC, inventory
 from perf_gate import ROOT, environment
 
 CASE = "F5/5000x4096/debug/offscreen/software/v1"
 
 
-def parse(log):
+def delivery_gap(row):
+    times = row["snapshot_ns"]
+    if (type(times) is not list or len(times) != row["snapshots"] or len(times) < 2
+            or any(type(t) is not int or not 0 <= t < (row["wall_ms"]+1)*1_000_000 for t in times)
+            or times != sorted(times)):
+        raise ValueError("invalid Qt snapshot delivery trace")
+    return max(b-a for a,b in zip(times, times[1:]))
+
+
+def parse(log, *, legacy=False):
     def one(pattern):
         found = re.findall("^" + pattern + "$", log, re.M)
         if len(found) != 1:
@@ -23,7 +33,13 @@ def parse(log):
     one("PASS 5000 × 4096 bytes verified")
     one("MEASURE copy windows=79 items=5000")
     ms, frames = one(r"MEASURE copy 5000 files wall_ms=([1-9][0-9]*) snapshots=([1-9][0-9]*)")
-    return {"wall_ms": int(ms), "snapshots": int(frames)}
+    row = {"wall_ms": int(ms), "snapshots": int(frames)}
+    if legacy and "MEASURE snapshot_ns" not in log:
+        return row
+    trace = one(r"MEASURE snapshot_ns((?: [0-9]+)+)")
+    row["snapshot_ns"] = list(map(int, trace.split()))
+    delivery_gap(row)
+    return row
 
 
 def checked(report):
@@ -36,6 +52,7 @@ def checked(report):
         for key in ("wall_ms", "snapshots"):
             if type(row[key]) is not int or row[key] <= 0:
                 raise ValueError(f"invalid {key}")
+        delivery_gap(row)
     return median(row["wall_ms"] for row in report["samples"])
 
 
@@ -48,12 +65,18 @@ def compare(old, new):
 
 
 def table(reports):
-    lines = ["| Git | F5 samples (ms) | Median (ms) | ≤250 ms |",
+    inventory(SPEC.read_text())
+    limit = COPY[F5][0]
+    lines = [F5, "", f"| Git | F5 samples (ms) | Median (ms) | ≤{limit} ms |",
              "|---|---|---:|---|"]
     for report in reports:
         ms = checked(report)
         values = ", ".join(str(s["wall_ms"]) for s in report["samples"])
-        lines.append(f"| {report['environment']['sha'][:12]} | {values} | {ms} | {'PASS' if ms <= 250 else 'FAIL'} |")
+        lines.append(f"| {report['environment']['sha'][:12]} | {values} | {ms} | {'PASS' if ms <= limit else 'FAIL'} |")
+    lines.extend(["", "Longest interval between Qt snapshots, all phases (ms)"])
+    for report in reports:
+        gaps = ", ".join(f"{delivery_gap(row)/1e6:.3f}" for row in report["samples"])
+        lines.append(f"- {report['environment']['sha'][:12]} {gaps}")
     return "\n".join(lines) + "\n"
 
 

@@ -28,11 +28,13 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
         env["BENCH_START"] = str(time.monotonic_ns())
         result = subprocess.run([binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 timeout=seconds+120, check=True)
+        exited = time.monotonic_ns()
         if grid:
             errors = [line for line in result.stderr.splitlines() if b"hics-fm-qml:" in line]
             if errors:
                 raise ValueError(f"grid QML diagnostics: {errors[:3]!r}")
         row = json.loads(result.stdout)
+        row["exit_observed_ns"] = exited
         if (row["rows"] != count or row["rss_kib"] <= 0 or row["final_kib"] <= 0
                 or not 0 < row["swap_ms"] <= row["ready_ms"]):
             raise ValueError(row)
@@ -76,8 +78,9 @@ def main():
             print(json.dumps(row), flush=True)
             return
         samples = []
+        thousand = []
         previous = 0
-        for count in (0, 10000, 100000):
+        for count in (0, 1000, 10000, 100000):
             for i in range(previous, count):
                 (home / f"entry-{i:06}").touch()
             previous = count
@@ -86,9 +89,10 @@ def main():
                 while time.monotonic() - start < 3:
                     run(binary, probe, home, count, 3)
             for _ in range(1 if args.quick or count == 100000 else 30):
-                samples.append(run(binary, probe, home, count, 5 if args.quick else 600))
-                if count == 10000:
-                    samples.append(run(binary, probe, empty, count, 0, target=home))
+                series = thousand if count == 1000 else samples
+                series.append(run(binary, probe, home, count, 5 if args.quick else 600))
+                if count in (1000, 10000):
+                    series.append(run(binary, probe, empty, count, 0, target=home))
         def median(count, field):
             return statistics.median(r[field] for r in samples if r["rows"] == count and not r["navigation"])
         scroll = samples[-1]
@@ -99,7 +103,9 @@ def main():
                   "scroll_p99_ms": scroll["p99_ms"]}
         limits = dict(navigation_ms=100, startup_ms=400, interactive_ms=400, empty_tab_ms=120,
                       large_tab_ms=120, rss_delta_kib=61440, scroll_p99_ms=16.7)
-        print(json.dumps(dict(profile="offscreen-software", quick=args.quick, samples=samples,
+        from view_budgets import chapter_four
+        metrics = chapter_four(samples, thousand, quick=args.quick)
+        print(json.dumps(dict(thousand=thousand, chapter_four=metrics, profile="offscreen-software", quick=args.quick, samples=samples,
                               values=values, limits=limits, exceeded=[k for k in limits if values[k]>limits[k]])))
 
 

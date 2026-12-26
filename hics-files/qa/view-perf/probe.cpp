@@ -19,6 +19,12 @@ qint64 now() {
     return t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
+qint64 processCpu() {
+    timespec t{};
+    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t)) qFatal("process clock unavailable");
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
 int rss() {
     QFile f("/proc/self/status");
     if (f.open(QIODevice::ReadOnly)) {
@@ -35,6 +41,8 @@ class Observer final : public QObject {
     int rows = qEnvironmentVariableIntValue("BENCH_ROWS");
     qint64 start = qgetenv("BENCH_START").toLongLong(), first = 0, ready = 0, tab = 0;
     qint64 scrolling = 0, last = 0;
+    qint64 cpuStart = 0, longestGap = 0;
+    const bool startupContent = rows == 1000 && target.isEmpty() && !qEnvironmentVariableIsSet("BENCH_GRID");
     // A fixed histogram avoids growing the observer's own RSS during long runs.
     std::array<int,19001> bins{};
     std::array<int,10> minuteRss{};
@@ -58,21 +66,25 @@ class Observer final : public QObject {
 
     bool eventFilter(QObject *obj, QEvent *event) override {
         if (!window && event->type() == QEvent::Show && (window = qobject_cast<QQuickWindow*>(obj))) {
-            if (!target.isEmpty()) {
+            if (!target.isEmpty() || startupContent) {
                 // During synchronization Qt blocks the GUI thread. This probe
                 // navigates from an empty tab, so no old delegate can qualify.
                 connect(window.data(), &QQuickWindow::afterSynchronizing, this, [this] {
-                    if (!view || !tab || !view->isVisible() ||
-                        window->property("activeTab").toInt() != 1) return;
-                    auto content = view->property("contentItem").value<QQuickItem*>();
-                    if (!content || view->property("count").toInt() <= 0) return;
+                    if (startupContent && tab) return;
+                    if (!startupContent && (!tab || window->property("activeTab").toInt() != 1)) return;
+                    auto viewport = view.data();
+                    if (startupContent && !viewport)
+                        viewport = window->findChild<QQuickItem*>("listViewport");
+                    if (!viewport || !viewport->isVisible()) return;
+                    auto content = viewport->property("contentItem").value<QQuickItem*>();
+                    if (!content || viewport->property("count").toInt() <= 0) return;
                     for (auto child : content->childItems()) {
                         bool ok = false;
                         const int index = child->property("index").toInt(&ok);
                         if (!ok || index < 0 || !child->isVisible() || child->opacity() <= 0 ||
                             child->width() <= 0 || child->height() <= 0) continue;
-                        const auto bounds = child->mapRectToItem(view, child->boundingRect());
-                        if (bounds.intersects(view->boundingRect())) {
+                        const auto bounds = child->mapRectToItem(viewport, child->boundingRect());
+                        if (bounds.intersects(viewport->boundingRect())) {
                             synchronizedRows.store(true);
                             break;
                         }
@@ -129,6 +141,7 @@ class Observer final : public QObject {
         if (rows && (target.isEmpty() || tab) && !visible) { window->update(); return; }
         auto folder=window->property("folder").value<QObject*>();
         if (!folder || folder->property("busy").toBool() || !window->isActive()) {window->update(); return;}
+        if (startupContent && !firstContent) { window->update(); return; }
         if (!ready) {
             ready = t;
             initial = rss();
@@ -141,7 +154,7 @@ class Observer final : public QObject {
                 }
             } else {
                 warmStart = now();
-                if (qgetenv("BENCH_SECONDS").toInt() < 60) scrolling = warmStart;
+                if (qgetenv("BENCH_SECONDS").toInt() < 60) { scrolling = warmStart; cpuStart = processCpu(); }
             }
         } else if (tab && window->property("activeTab").toInt() == 1) {
             finish(t);
@@ -150,12 +163,14 @@ class Observer final : public QObject {
         if (warmStart) {
             if (!scrolling && t-warmStart >= 60000000000LL) {
                 scrolling = t;
+                cpuStart = processCpu();
                 warmed = rss();
                 last = 0;
             }
             if (last && t > last && scrolling) {
                 // 10 µs buckets through 100 ms, then 100 µs through 1 s.
                 const qint64 delta = t-last;
+                longestGap = qMax(longestGap, delta);
                 const auto bin = delta <= 100000000 ? (delta+9999)/10000
                     : 10000 + (delta-100000000+99999)/100000;
                 ++bins[qMin<qint64>(19000,bin)];
@@ -242,6 +257,12 @@ class Observer final : public QObject {
             report.insert("maxReadyVisible",maxReady);
             report.insert("framesWith100Ready",hundredFrames);
         }
+        if (startupContent) report.insert("startup_content_ms", (firstContent-start)/1e6);
+        if (scrolling) {
+            report.insert("scroll_cpu_ns", processCpu()-cpuStart);
+            report.insert("longest_gap_ns", longestGap);
+        }
+        report.insert("quit_requested_ns", now());
         fprintf(stdout,"%s\n",QJsonDocument(report).toJson(QJsonDocument::Compact).constData());
         fflush(stdout);
         QCoreApplication::quit();

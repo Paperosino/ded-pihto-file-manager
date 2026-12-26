@@ -7,7 +7,7 @@ from copy_perf import parse, CASE
 
 
 def profile(log):
-    row = parse(log)
+    row = parse(log, legacy=True)
     groups = {}
     for name, calls, ns, errors in re.findall(
             r"^SYNC (\w+) calls=(\d+) ns=(\d+) errors=(\d+)$", log, re.M):

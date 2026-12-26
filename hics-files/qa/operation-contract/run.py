@@ -8,10 +8,14 @@ import re
 import select
 import signal
 import subprocess as sp
+import sys
 import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from view_budgets import batch_result
+
 PREFIX = "copy::tests::operation_contract::"
 FIXTURE = json.loads((ROOT/"tests/fixtures/operations/buffered.json").read_text())
 DATA = bytes([FIXTURE["byte"]]) * FIXTURE["length"]
@@ -138,10 +142,10 @@ def copy_5k_small():
     env["HICS_F01_SEED"]="87"
     binary = Path(bins["hics-fm-ops","hics_fm_ops"]).parents[1]/"hics-fm-testkit"
     sample=json.loads(checked([binary,"verify","many-small"]))
-    require((sample["seed"],sample["files"],sample["bytes"])==(87,5000,20480000),"wrong tree")
-    vfs,cp = (sample[k]["samples_ns"][0] for k in ("vfs","cp"))
-    print("MEASURE seed=87 vfs_ns",vfs,"cp_ns",cp)
-    if vfs>120_000_000 or 2*vfs>3*cp:
+    result = batch_result(sample)
+    print("MEASURE seed=87 vfs_ns", result["vfs_ns"], "cp_ns", result["cp_ns"])
+    print("BUDGET", json.dumps(result, ensure_ascii=False))
+    if result["absolute_miss"] or result["relative_miss"]:
         return "over 120 ms or 1.5x cp"
 
 

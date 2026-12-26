@@ -21,6 +21,16 @@ class Gates(unittest.TestCase):
             with self.assertRaises(ValueError):
                 summarize(bad)
 
+    def test_sort_budget_all_three_keys(self):
+        from view_budgets import sort_result
+        rows = report(120000000)["results"]
+        self.assertFalse(sort_result(rows)["exceeded"])
+        rows["sort/Modified"] = summarize([120000001]*20)
+        self.assertTrue(sort_result(rows)["exceeded"])
+        rows["sort/Modified"]["median_ns"] = 1
+        with self.assertRaises(ValueError):
+            sort_result(rows)
+
     def test_thresholds_apply_per_series(self):
         baseline = report(100)
         current = report(115)

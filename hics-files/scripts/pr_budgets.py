@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 from perf_gate import collect
+from view_budgets import sort_result
 
 
 def summary(directory):
@@ -11,6 +12,9 @@ def summary(directory):
              "| Benchmark | Samples | Median ns | p95 ns |","|---|---:|---:|---:|"]
     for name,row in report["results"].items():
         lines.append(f'| {name} | {row["runs"]} | {row["median_ns"]} | {row["p95_ns"]} |')
+    sort = sort_result(report["results"])
+    lines.extend(["", f"**{sort['name']}** · maximum median {sort['worst_ms']:.6f} ms "
+                  f"(limit {sort['limit']} ms, exceeded {sort['exceeded']}, hosted diagnostic)"])
     return "\n".join(lines)+"\n"
 
 

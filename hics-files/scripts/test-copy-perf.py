@@ -12,6 +12,7 @@ from copy_profile import profile, markdown
 
 LOG = """MEASURE copy windows=79 items=5000
 MEASURE copy 5000 files wall_ms=100 snapshots=7
+MEASURE snapshot_ns 1 2 3 4 5 6 99000000
 PASS 5000 × 4096 bytes verified
 """
 
@@ -72,6 +73,24 @@ class Gate(unittest.TestCase):
             self.assertEqual(run.call_count, 3)
             self.assertIn("111 | PASS", (out / "f01.md").read_text())
             self.assertEqual(json.loads((out / "f01.json").read_text())["samples"][2]["wall_ms"], 111)
+
+    def test_trace_and_batch(self):
+        from view_budgets import batch_result
+        self.assertEqual(copy_perf.delivery_gap(parse(LOG)), 98999994)
+        for trace in ("", "1", "1 2 4 3 5 6 7", "1 2 3 4 5 6 101000000"):
+            with self.assertRaises(ValueError):
+                parse(LOG.replace("1 2 3 4 5 6 99000000", trace))
+        def measure(ns, cp):
+            return batch_result(dict(seed=87, files=5000, bytes=20480000,
+                                mode="verify", name="many-small",
+                                vfs=dict(runs=1, samples_ns=ns), cp=dict(runs=1, samples_ns=[cp])))
+        self.assertFalse(measure([120000000],80000000)["absolute_miss"])
+        self.assertTrue(measure([120000001],90000000)["absolute_miss"])
+        self.assertTrue(measure([120000000],79999999)["relative_miss"])
+        self.assertFalse(measure([120000000],80000000)["relative_miss"])
+        for bad in ([], [1,2], [True], [0], [-1]):
+            with self.assertRaises(ValueError):
+                measure(bad, 1)
 
     def test_window_fences(self):
         data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"

@@ -6,12 +6,25 @@ import tempfile
 import unittest
 
 import acceptance as cli
+import view_budgets
 import acceptance_contract as rules
 import network_oracle as net
 import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_chapter_four_drift(self):
+        spec = view_budgets.SPEC.read_text()
+        rows = view_budgets.inventory(spec)
+        self.assertEqual(len(rows), 59)
+        for name in view_budgets.BUDGETS | view_budgets.COPY | view_budgets.CPU:
+            token = f"| {name} | {rows[name]} |"
+            self.assertIn(token, spec)
+            for replacement in (f"| {name} | other |", f"| missing | {rows[name]} |",
+                                token + "\n" + token):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    view_budgets.inventory(spec.replace(token, replacement))
+
     def test_exact_rust_probe_requires_complete_path_segments(self):
         def probes(path):
             return rules.probes("REQ-OPS-133", {"criteria": [
@@ -41,7 +54,9 @@ class Oracles(unittest.TestCase):
     def test_navigation_uses_the_first_content_swap(self):
         rows = [dict(rows=n, navigation=i==2, recycled=i==3, swap_ms=99, ready_ms=110,
                      rss_kib=10000+n, final_kib=20000, tab_ms=120, frames=300,
-                     scroll_ms=5010, low=0, high=1300, p99_ms=16.71)
+                     scroll_ms=5010, low=0, high=1300, p99_ms=16.71, p99_saturated=False,
+                     quit_requested_ns=100, exit_observed_ns=100000100,
+                     longest_gap_ns=20000000, scroll_cpu_ns=501000000)
                 for i,n in enumerate([0,10000,10000,100000])]
         report = dict(profile="offscreen-software", quick=True, samples=rows,
                       values=dict(navigation_ms=85,startup_ms=99,interactive_ms=110,
@@ -53,9 +68,22 @@ class Oracles(unittest.TestCase):
                       exceeded=["rss_delta_kib","scroll_p99_ms"])
         nav = rows[2]
         nav.update(first_content_ms=85, tab_ms=320)
+        thousand = [rows[0] | dict(rows=1000,startup_content_ms=105),
+                    nav | dict(rows=1000,first_content_ms=80)]
+        report.update(thousand=thousand, chapter_four=view_budgets.chapter_four(rows,thousand,quick=True))
+        for name, measurement in report["chapter_four"].items():
+            for field, bad in [("value", float("nan")), ("value",measurement["value"]+1),
+                               ("limit",99999), ("unit","?"), ("exceeded",not measurement["exceeded"])]:
+                changed = report["chapter_four"] | {name: measurement | {field: bad}}
+                with self.subTest(name=name,field=field), self.assertRaises(ValueError):
+                    cli.view_perf_oracle.validate(report | dict(chapter_four=changed), quick=True)
+        for bad in [[], thousand[::-1], [thousand[0] | dict(startup_content_ms=10), thousand[1]]]:
+            with self.assertRaises(ValueError):
+                cli.view_perf_oracle.validate(report | dict(thousand=bad), quick=True)
         cli.audit_script("script:view-perf",json.dumps(report))
-        full = report | dict(quick=False, samples=[rows[0]]*30 + rows[1:3]*30
+        full = report | dict(quick=False, thousand=thousand*30, samples=[rows[0]]*30 + rows[1:3]*30
                              + [rows[-1] | dict(scroll_ms=600000)])
+        full["chapter_four"] = view_budgets.chapter_four(full["samples"],full["thousand"],quick=False)
         cli.view_perf_oracle.validate(full, quick=False)
         full["samples"][30] = rows[1] | dict(tab_ms=900)
         cli.view_perf_oracle.validate(full, quick=False)
