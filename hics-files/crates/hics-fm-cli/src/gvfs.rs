@@ -25,11 +25,12 @@ fn entry(info: Info) -> serde_json::Value {
 }
 
 pub(super) fn run(
+    factory: crate::RuntimeFactory,
     mut args: impl Iterator<Item = std::ffi::OsString>,
 ) -> Result<(), Box<dyn Error>> {
     let command = args.next().ok_or(crate::Usage("expected gvfs mounts, monitor, list or stat"))?;
     let cx = OpContext::new(DirGeneration(1));
-    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let runtime = factory(crate::RuntimeMode::Local)?;
     let mut out = io::BufWriter::new(io::stdout().lock());
     if command == "monitor" && args.next().is_none() {
         runtime.block_on(hics_fm_backend_gvfs::monitor(&cx,|result|{

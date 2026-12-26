@@ -7,7 +7,10 @@ use std::{
     io::{self, Write},
 };
 
-pub(super) fn run(args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
+pub(super) fn run(
+    factory: crate::RuntimeFactory,
+    args: impl Iterator<Item = OsString>,
+) -> Result<(), Box<dyn Error>> {
     let args = args
         .map(|s| s.into_string().map_err(|_| Usage("use percent-encoded URIs")))
         .collect::<Result<Vec<_>, _>>()?;
@@ -15,7 +18,7 @@ pub(super) fn run(args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Er
         return Err(Usage("actions list|run URI MIME").into());
     };
     let uri = Uri::parse(raw)?;
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let rt = factory(crate::RuntimeMode::Local)?;
     let catalog = rt.block_on(Catalog::discover())?;
     for issue in catalog.rejected() {
         writeln!(io::stderr().lock(), "plugin: {issue}")?;

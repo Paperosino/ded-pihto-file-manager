@@ -16,12 +16,12 @@ fn cache_dir() -> Result<PathBuf, Error> {
         .ok_or(Error::Invalid("missing cache directory"))?;
     Ok(base.join("hics-fm"))
 }
-pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
+pub(super) fn run(factory: crate::RuntimeFactory, mut args: Vec<OsString>) -> ExitCode {
     if args.last().is_some_and(|s| s == "--json") {
         args.pop();
     }
     if args.get(1).is_some_and(|s| s == "tag-rename") {
-        return batch::run(args);
+        return batch::run(factory, args);
     }
     let mut status = 2;
     let mut operation = None;

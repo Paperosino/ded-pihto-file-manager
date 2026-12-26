@@ -387,12 +387,16 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
     Ok(0)
 }
 
-pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
+pub(super) fn run(
+    factory: crate::RuntimeFactory,
+    command: OsString,
+    mut args: Vec<OsString>,
+) -> ExitCode {
     if command == "--op" && args.first().is_some_and(|s| s == "undo-extract") {
-        return super::extract::undo(&args.split_off(1));
+        return super::extract::undo(factory, &args.split_off(1));
     }
     if command == "--op" && args.first().is_some_and(|s| s == "extract") {
-        return super::extract::run(args.split_off(1));
+        return super::extract::run(factory, args.split_off(1));
     }
     let job = if command == "--saved" {
         match saved(args) {
@@ -416,7 +420,7 @@ pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
         if matches!(job, Job::Search(..)) {
             hics_fm_search::limit_index_heap()?;
         }
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let rt = factory(crate::RuntimeMode::Local)?;
         rt.block_on(async {
             let ctx = OpContext::new(DirGeneration(1));
             let token = ctx.cancellation.clone();

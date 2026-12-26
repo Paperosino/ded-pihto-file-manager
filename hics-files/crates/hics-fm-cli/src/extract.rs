@@ -192,7 +192,7 @@ async fn extract(req: Request, ctx: OpContext, remaining: &mut Option<String>) -
     emit(json!({"event":"complete","output":target.as_str(),"op":published.op.to_string()}))?;
     Ok(())
 }
-pub(super) fn run(args: Vec<OsString>) -> ExitCode {
+pub(super) fn run(factory: crate::RuntimeFactory, args: Vec<OsString>) -> ExitCode {
     let request = match parse(args) {
         Ok(v) => v,
         Err(e) => {
@@ -202,7 +202,7 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
     };
     let mut remaining = None;
     let result = (|| -> Result<()> {
-        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        let runtime = factory(crate::RuntimeMode::Local)?;
         runtime.block_on(async {
             let ctx = OpContext::new(DirGeneration(1));
             let cancel = ctx.cancellation.clone();
@@ -226,7 +226,7 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
     }
 }
 
-pub(super) fn undo(args: &[OsString]) -> ExitCode {
+pub(super) fn undo(factory: crate::RuntimeFactory, args: &[OsString]) -> ExitCode {
     let [id, json_arg] = args else { return ExitCode::from(2) };
     let Some(op) = id
         .to_str()
@@ -240,7 +240,7 @@ pub(super) fn undo(args: &[OsString]) -> ExitCode {
         trash::install_data_home(
             trash::environment_data_home().ok_or("missing trash data directory")?,
         )?;
-        tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+        factory(crate::RuntimeMode::Local)?.block_on(async {
             let engine=OperationEngine::open(journal()?,Arc::new(LocalBackend),Limits::default()).await?;
             let receipt=engine.undo_extraction(op,OpContext::new(DirGeneration(1))).await?;
             emit(json!({"event":"rolled_back","extraction":op.to_string(),"op":receipt.op.to_string(),"disposition":"trash"}))?;

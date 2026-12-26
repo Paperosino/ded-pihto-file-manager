@@ -14,8 +14,8 @@ use std::{
     },
 };
 
-pub(super) fn run(args: Vec<OsString>) -> ExitCode {
-    match drive(args) {
+pub(super) fn run(factory: crate::RuntimeFactory, args: Vec<OsString>) -> ExitCode {
+    match drive(factory, args) {
         Ok(code) => ExitCode::from(code),
         Err(e) => {
             crate::report_failure(json!({"event":"failed","reason":e.to_string()}));
@@ -23,8 +23,8 @@ pub(super) fn run(args: Vec<OsString>) -> ExitCode {
         },
     }
 }
-fn drive(args: Vec<OsString>) -> io::Result<u8> {
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+fn drive(factory: crate::RuntimeFactory, args: Vec<OsString>) -> io::Result<u8> {
+    let rt = factory(crate::RuntimeMode::Local)?;
     rt.block_on(async {
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();

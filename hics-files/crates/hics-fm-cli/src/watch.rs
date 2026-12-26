@@ -3,6 +3,7 @@ use super::*;
 use hics_fm_vfs::{WatchEvent, WatchMode};
 
 pub(super) fn run(
+    factory: crate::RuntimeFactory,
     mut args: impl Iterator<Item = std::ffi::OsString>,
 ) -> Result<(), Box<dyn Error>> {
     let root = args.next().ok_or(crate::Usage("missing absolute directory path"))?;
@@ -24,7 +25,7 @@ pub(super) fn run(
         (Some(depth), Some(max_dirs)) => WatchMode::Recursive { depth, max_dirs },
         _ => return Err(crate::Usage("--max-dirs requires --depth").into()),
     };
-    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+    factory(crate::RuntimeMode::Local)?.block_on(async {
         let mut stream = LocalBackend.observe(&uri, mode, OpContext::new(DirGeneration(1))).await?;
         let mut out = io::stdout().lock();
         let mut event = "ready";

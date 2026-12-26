@@ -43,8 +43,20 @@ fn report_failure(value: serde_json::Value) {
 
 mod usage;
 use usage::Usage;
+/// Scheduling requested by a command after validation.
+#[derive(Clone, Copy)]
+#[non_exhaustive]
+pub enum RuntimeMode {
+    /// Poll the command on its calling thread.
+    Local,
+    /// Use the host worker pool for listing and metadata.
+    Parallel,
+}
+/// The binary constructs each command's executor only when needed.
+pub type RuntimeFactory = fn(RuntimeMode) -> io::Result<tokio::runtime::Runtime>;
+
 /// Shared command entry for the public binary and its compatibility name.
-pub fn run_cli() -> ExitCode {
+pub fn run_cli(factory: RuntimeFactory) -> ExitCode {
     hics_fm_backend_local::install_mount_reader();
     if let Some(ok) =
         hics_fm_backend_archive::archive_process().or_else(hics_fm_search::document_process)
@@ -60,14 +72,14 @@ pub fn run_cli() -> ExitCode {
     let mut op = env::args_os().skip(1);
     if let Some(command) = op.next() {
         if command == "--portal-trash-fd" && op.next().is_none() {
-            return match desktop::trash_fd() {
+            return match desktop::trash_fd(factory) {
                 Ok(1) => ExitCode::SUCCESS,
                 Ok(0) => ExitCode::from(42),
                 _ => ExitCode::from(43),
             };
         }
         if command == "--receive-file-transfer" {
-            return if op.next().is_none() && desktop::receive_transfer().is_ok() {
+            return if op.next().is_none() && desktop::receive_transfer(factory).is_ok() {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
@@ -139,7 +151,7 @@ pub fn run_cli() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         if command == "--meta" {
-            return meta::run(op.collect());
+            return meta::run(factory, op.collect());
         }
         if command == "--op"
             || command == "--search"
@@ -147,10 +159,10 @@ pub fn run_cli() -> ExitCode {
             || command == "--bench"
             || command == "--saved"
         {
-            return commands::run(command, op.collect());
+            return commands::run(factory, command, op.collect());
         }
     }
-    match run() {
+    match run(factory) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             crate::diagnostic(format_args!(
@@ -171,11 +183,11 @@ pub fn run_cli() -> ExitCode {
     }
 }
 
-fn run() -> Result<(), Box<dyn Error>> {
+fn run(factory: RuntimeFactory) -> Result<(), Box<dyn Error>> {
     let mut args = env::args_os().skip(1);
     let command = args.next().unwrap_or_default();
     if command == "--open" || command == "--select" {
-        return desktop::dispatch(command == "--select", args.collect());
+        return desktop::dispatch(factory, command == "--select", args.collect());
     }
     if command == "--journal" {
         let json = match args.collect::<Vec<_>>().as_slice() {
@@ -196,10 +208,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
     if command == "archive" {
-        return archive_edit::run(args.collect());
+        return archive_edit::run(factory, args.collect());
     }
     if command == "actions" {
-        return actions::run(args);
+        return actions::run(factory, args);
     }
     if command == "--help" || command == "-h" {
         writeln!(io::stdout().lock(), "{}", archive_edit::HELP)?;
@@ -220,10 +232,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     #[cfg(feature = "gvfs")]
     if command == "gvfs" {
-        return gvfs::run(args);
+        return gvfs::run(factory, args);
     }
     if command == "watch" {
-        return watch::run(args);
+        return watch::run(factory, args);
     }
     if command == "journal" {
         return journal_command(args);
@@ -258,12 +270,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         Uri::from_absolute_bytes(path.as_bytes())?
     };
-    let cpus = std::thread::available_parallelism()?.get();
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(cpus)
-        .max_blocking_threads(cpus.clamp(2, 8))
-        .enable_all()
-        .build()?;
+    let runtime = factory(RuntimeMode::Parallel)?;
     if command == "stat" {
         let metadata = runtime.block_on(LocalBackend.stat(
             &uri,

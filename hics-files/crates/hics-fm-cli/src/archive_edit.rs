@@ -12,7 +12,10 @@ hics-fm-cli archive delete ARCHIVE.zip MEMBER
 hics-fm-cli archive replace ARCHIVE.zip MEMBER SOURCE
 Use absolute paths to regular files or empty directories. Output is private (0600).";
 
-pub(super) fn run(args: Vec<OsString>) -> Result<(), Box<dyn Error>> {
+pub(super) fn run(
+    factory: crate::RuntimeFactory,
+    args: Vec<OsString>,
+) -> Result<(), Box<dyn Error>> {
     if args.first().is_some_and(|s| s == "mount") {
         return crate::archive_mount::run(args.into_iter().skip(1).collect());
     }
@@ -34,7 +37,7 @@ pub(super) fn run(args: Vec<OsString>) -> Result<(), Box<dyn Error>> {
     let target = PathBuf::from(std::ffi::OsStr::from_bytes(uri.local_bytes()));
     let cmd = cmd.to_owned();
     let rest = rest.to_owned();
-    tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
+    factory(crate::RuntimeMode::Local)?.block_on(async {
         let ctx = OpContext::new(DirGeneration(1));
         let cancel = ctx.cancellation.clone();
         let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
