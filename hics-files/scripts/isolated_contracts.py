@@ -47,7 +47,7 @@ def archives():
                      "tar_link_refusal_preserves_entire_namespace",
                      "seven_zip_refusal_preserves_entire_namespace",
                      "bounded_sink_refuses_overflow_without_partial_append"):
-            if f"test memory_contract::{name} ... ok".encode() not in log.splitlines():
+            if f"test memory_contract::tests::{name} ... ok".encode() not in log.splitlines():
                 raise ValueError(f"missing extraction test {name}")
     print("PASS archive memory effects")
 
