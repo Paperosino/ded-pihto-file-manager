@@ -93,7 +93,10 @@ mod tests {
     async fn missing_test_cannot_pass() -> io::Result<()> {
         let tmp = tempfile::tempdir()?;
         let err = isolated_case("does_not_exist", Duration::from_secs(3), tmp.path());
-        assert!(err.is_err_and(|e| e.to_string().contains("0 passed")));
+        assert!(
+            err.is_err_and(|e| e.to_string().contains("0 passed")),
+            "stale test filter must report zero executed tests"
+        );
         Ok(())
     }
 }

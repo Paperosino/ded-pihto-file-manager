@@ -399,7 +399,7 @@ async fn fifo_trashinfo_is_opened_without_blocking() -> TestResult {
     rustix::fs::mkfifoat(rustix::fs::CWD, &fifo, rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR)?;
     assert_eq!(fi_mode(&fifo)?, S_IFIFO);
     let (entries, problems) = trash::list(&layout.location())?;
-    assert!(entries.is_empty());
+    assert!(entries.is_empty(), "FIFO without writer was listed: {entries:?}");
     assert!(problems.iter().any(|problem| problem.contains("non-regular")), "{problems:?}");
     let forged = synthetic_entry(OsStr::new("pipe"), &fifo, &layout.files().join("pipe"));
     let error = trash::original_path_of(&forged).err().ok_or("a FIFO trashinfo must be refused")?;
@@ -430,7 +430,7 @@ async fn read_info_never_reads_a_non_regular_body() -> TestResult {
     let body = b"[Trash Info]\nPath=/tmp/attacker\n";
     writer.write_all(body)?;
     let (entries, problems) = trash::list(&layout.location())?;
-    assert!(entries.is_empty());
+    assert!(entries.is_empty(), "FIFO with queued data was listed: {entries:?}");
     assert!(problems.iter().any(|problem| problem.contains("non-regular")), "{problems:?}");
     drop(writer);
     let mut untouched = Vec::new();
