@@ -6,21 +6,20 @@ use tokio::time::Instant;
 #[derive(Default)]
 pub(super) struct Cadence {
     delivered: [Option<Instant>; 10],
-    next: usize,
 }
 
 impl Cadence {
     pub(super) fn after_delivery(&mut self, scheduled: Instant, acknowledged: Instant) -> Instant {
-        self.delivered[self.next] = Some(acknowledged);
-        self.next = (self.next + 1) % self.delivered.len();
+        self.delivered.rotate_left(1);
+        let [oldest, .., last] = &mut self.delivered;
+        *last = Some(acknowledged);
         // Keep the intended phase across scheduler jitter. After a long stall
         // discard missed ticks and recover at most 10 ms in a single period.
         let target = (scheduled + UPDATE_PERIOD)
             .max(acknowledged + UPDATE_PERIOD - Duration::from_millis(10));
         // Acknowledgement follows the actual signal. The eleventh signal must
         // be at least one second later than the first, even after a stall.
-        self.delivered[self.next]
-            .map_or(target, |oldest| target.max(oldest + Duration::from_secs(1)))
+        oldest.map_or(target, |oldest| target.max(oldest + Duration::from_secs(1)))
     }
 }
 

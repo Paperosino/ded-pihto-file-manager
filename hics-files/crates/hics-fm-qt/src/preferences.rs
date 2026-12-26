@@ -1100,7 +1100,21 @@ fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
 
 // One read-modify-write queue for all config producers, including rename presets.
 static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
+fn settings_table<'a>(
+    document: &'a mut DocumentMut,
+    path: &[&str],
+) -> Result<&'a mut dyn toml_edit::TableLike, Failure> {
+    let mut table: &mut dyn toml_edit::TableLike = document.as_table_mut();
+    for key in path {
+        table = table
+            .entry(key)
+            .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
+            .as_table_like_mut()
+            .ok_or_else(|| Failure::new("invalid", "Expected a settings table"))?;
+    }
+    Ok(table)
+}
+fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) -> Result<(), Failure> {
     const KNOWN_TOP: &[&str] = &[
         "version",
         "ops",
@@ -1141,11 +1155,11 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
             if known.contains(&key) {
                 continue;
             }
-            repaired[section][key] = item.clone();
+            settings_table(repaired, &[section])?.insert(key, item.clone());
         }
     }
     for (section, key, known) in
-        [("ops", "copy", &["reflink"][..]), ("search", "index", &["enabled"][..])]
+        [("ops", "copy", ["reflink"].as_slice()), ("search", "index", ["enabled"].as_slice())]
     {
         let Some(table) = old
             .get(section)
@@ -1158,13 +1172,13 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
             if known.contains(&name) {
                 continue;
             }
-            repaired[section][key][name] = item.clone();
+            settings_table(repaired, &[section, key])?.insert(name, item.clone());
         }
     }
     // Rename presets are an array of tables carrying user data; copy the ops
     // table intact so unknown keys inside its entries survive repair.
     if let Some(ops) = old.get("ops") {
-        repaired["ops"] = ops.clone();
+        repaired.insert("ops", ops.clone());
         if let Some(copy) = repaired
             .get_mut("ops")
             .and_then(|item| item.get_mut("copy"))
@@ -1190,10 +1204,11 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
                 continue;
             };
             for (name, item) in table.iter() {
-                repaired["kbd"][map][name] = item.clone();
+                settings_table(repaired, &["kbd", map])?.insert(name, item.clone());
             }
         }
     }
+    Ok(())
 }
 
 fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
@@ -1215,7 +1230,7 @@ fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
                 let mut repaired = DocumentMut::new();
                 if let Ok(text) = std::str::from_utf8(&bytes) {
                     if let Ok(old) = text.parse::<DocumentMut>() {
-                        preserve_unknown(&old, &mut repaired);
+                        preserve_unknown(&old, &mut repaired)?;
                     }
                 }
                 repaired
@@ -1223,7 +1238,7 @@ fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
         },
     };
     if !document.contains_key("version") {
-        document["version"] = value(1);
+        document.insert("version", value(1));
     }
     if let Some(previous) =
         document.get(section).and_then(|table| table.get(key)).and_then(toml_edit::Item::as_value)
@@ -1232,7 +1247,7 @@ fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
             *next.decor_mut() = previous.decor().clone();
         }
     }
-    document[section][key] = setting;
+    settings_table(&mut document, &[section])?.insert(key, setting);
     let encoded = document.to_string();
     if encoded.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
@@ -1258,7 +1273,7 @@ fn rename_presets_at(
         Some(bytes) => decode(&bytes)?,
         None => {
             let mut document = DocumentMut::new();
-            document["version"] = value(1);
+            document.insert("version", value(1));
             document
         },
     };
@@ -1322,7 +1337,7 @@ fn rename_presets_at(
             entry.insert("spec", settings.into());
             presets.push(entry);
         }
-        document["ops"]["rename_presets"] = value(presets.clone());
+        settings_table(&mut document, &["ops"])?.insert("rename_presets", value(presets.clone()));
         let encoded = document.to_string();
         if encoded.len() as u64 > MAX_CONFIG_BYTES {
             return Err(Failure::new("write", "updated configuration exceeds 1 MiB"));

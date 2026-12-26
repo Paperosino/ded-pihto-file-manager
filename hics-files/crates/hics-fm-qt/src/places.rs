@@ -179,9 +179,10 @@ fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
         path.extend_from_slice(suffix);
         let mut configured = false;
         for line in body.split(|byte| *byte == b'\n') {
-            let Some(at) = line.iter().position(|byte| *byte == b'=') else { continue };
-            if line[..at].trim_ascii() == key.as_bytes() {
-                if let Some(value) = view_store::user_dir_value(&line[at + 1..], Some(home))
+            let mut pair = line.splitn(2, |byte| *byte == b'=');
+            let (Some(key_name), Some(assignment)) = (pair.next(), pair.next()) else { continue };
+            if key_name.trim_ascii() == key.as_bytes() {
+                if let Some(value) = view_store::user_dir_value(assignment, Some(home))
                     .filter(|value| view_store::path_uri(value).is_some())
                 {
                     path = value;
@@ -213,7 +214,7 @@ fn system_rows(home: Option<&[u8]>, body: &[u8], locale: &[u8]) -> Vec<Value> {
             _ => "folder",
         };
         // Same canonical URI retains the stable first system identity.
-        if rows.iter().any(|row| row["uri"] == uri) {
+        if rows.iter().any(|row| row.get("uri").and_then(|v| v.as_str()) == Some(uri.as_str())) {
             continue;
         }
         rows.push(row(key, uri, label, icon, "places", "xdg"));
@@ -230,14 +231,20 @@ pub fn places_json() -> io::Result<String> {
 
 fn snapshot(paths: &[PathBuf; 3]) -> io::Result<String> {
     let home = view_store::home_bytes();
-    let body = view_store::read_bounded(&paths[0], 64 * 1024)?.unwrap_or_default();
-    let locale = view_store::read_bounded(&paths[1], 256)?.unwrap_or_default();
+    let [dirs, locale_file, marks] = paths;
+    let body = view_store::read_bounded(dirs, 64 * 1024)?.unwrap_or_default();
+    let locale = view_store::read_bounded(locale_file, 256)?.unwrap_or_default();
     let mut rows = system_rows(home.as_deref(), &body, &locale);
-    for (index, bookmark) in bookmarks::load(&paths[2])?.into_iter().enumerate() {
-        if let Some(row) = rows.iter_mut().find(|row| row["uri"] == bookmark.uri) {
-            row["bookmarkId"] = json!(bookmark.id);
-            row["bookmarkIndex"] = json!(index);
-            row["label"] = json!(bookmark.label);
+    for (index, bookmark) in bookmarks::load(marks)?.into_iter().enumerate() {
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.get("uri").and_then(|v| v.as_str()) == Some(bookmark.uri.as_str()))
+        {
+            let fields =
+                row.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
+            fields.insert("bookmarkId".into(), json!(bookmark.id));
+            fields.insert("bookmarkIndex".into(), json!(index));
+            fields.insert("label".into(), json!(bookmark.label));
             continue;
         }
         let mut item = row(
@@ -248,8 +255,10 @@ fn snapshot(paths: &[PathBuf; 3]) -> io::Result<String> {
             "bookmarks",
             "bookmark",
         );
-        item["bookmarkId"] = json!(bookmark.id);
-        item["bookmarkIndex"] = json!(index);
+        let fields =
+            item.as_object_mut().ok_or_else(|| io::Error::other("invalid bookmark row"))?;
+        fields.insert("bookmarkId".into(), json!(bookmark.id));
+        fields.insert("bookmarkIndex".into(), json!(index));
         rows.push(item);
     }
     serde_json::to_string(&rows).map_err(io::Error::other)
@@ -393,12 +402,13 @@ impl qobject::PlacesModel {
                     return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
                 }
                 let paths = config_paths()?;
-                let mask = section_state(&paths[2], toggle);
+                let [..,marks]=&paths;
+let mask = section_state(marks,toggle);
                 if toggle.is_some() {
                     return Ok((None, None, mask));
                 }
                 let notice = match change {
-                    Some(change) => bookmarks::change(&paths[2], change)?,
+                    Some(change) => bookmarks::change(marks, change)?,
                     None => None,
                 };
                 Ok((Some(snapshot(&paths)?), notice, mask))
@@ -465,11 +475,11 @@ async fn watch(token: CancellationToken, notify: impl Fn()) -> io::Result<()> {
     use view_store::important_places_watch::Observation;
     loop {
         let prepare = tokio::task::spawn_blocking(|| {
-            let paths = config_paths()?;
+            let [dirs, locale_file, marks] = config_paths()?;
             Ok::<_, io::Error>((
-                Observation::open(&paths[0])?,
-                Observation::open(&paths[1])?,
-                Observation::open(&paths[2])?,
+                Observation::open(&dirs)?,
+                Observation::open(&locale_file)?,
+                Observation::open(&marks)?,
             ))
         });
         let (dirs, locale, bookmarks) = prepare.await.map_err(io::Error::other)??;

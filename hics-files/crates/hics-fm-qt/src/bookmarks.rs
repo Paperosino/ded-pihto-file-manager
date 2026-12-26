@@ -126,7 +126,7 @@ fn load_document(path: &Path) -> io::Result<DocumentMut> {
         Some(bytes) => decode(&bytes),
         None => {
             let mut doc = DocumentMut::new();
-            doc["version"] = value(1);
+            doc.insert("version", value(1));
             Ok(doc)
         },
     }
@@ -199,19 +199,21 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
                         .iter_mut()
                         .find(|t| t.get("id").and_then(Item::as_str) == Some(row.id.as_str()))
                         .ok_or_else(|| invalid("missing bookmark"))?;
-                    existing["order"] = value(order);
+                    existing.insert("order", value(order));
                     order += 10;
                 }
             }
             for (uri, text) in candidates.rows {
                 let mut table = Table::new();
-                table["id"] =
-                    value(hics_fm_ops::OpId::new().map_err(io::Error::other)?.to_string());
-                table["uri"] = value(uri);
-                table["label"] = value(text);
-                table["icon"] = value("folder");
+                table.insert(
+                    "id",
+                    value(hics_fm_ops::OpId::new().map_err(io::Error::other)?.to_string()),
+                );
+                table.insert("uri", value(uri));
+                table.insert("label", value(text));
+                table.insert("icon", value("folder"));
                 order += 10;
-                table["order"] = value(order);
+                table.insert("order", value(order));
                 tables.push(table);
             }
         },
@@ -220,7 +222,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
                 .iter_mut()
                 .find(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str()))
                 .ok_or_else(|| invalid("bookmark no longer exists"))?;
-            table["label"] = value(label(&text)?);
+            table.insert("label", value(label(&text)?));
         },
         Change::Remove { id } => {
             let index = tables
@@ -245,12 +247,15 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
                     .iter_mut()
                     .find(|t| t.get("id").and_then(Item::as_str) == Some(id.as_str()))
                 {
-                    table["order"] = value(i64::try_from(index).map_err(io::Error::other)? * 10);
+                    table.insert(
+                        "order",
+                        value(i64::try_from(index).map_err(io::Error::other)? * 10),
+                    );
                 }
             }
         },
     }
-    document["bookmark"] = Item::ArrayOfTables(tables);
+    document.insert("bookmark", Item::ArrayOfTables(tables));
     let encoded = document.to_string();
     if encoded.len() > MAX_BYTES {
         return Err(invalid("bookmark byte limit exceeded"));

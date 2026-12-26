@@ -59,7 +59,7 @@ fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
     let text = std::fs::read_to_string(&path)?;
     let document = text.parse::<DocumentMut>()?;
     assert_eq!(
-        document["future"]["option"].as_str(),
+        document.get("future").and_then(|v| v.get("option")).and_then(|v| v.as_str()),
         Some("untouched"),
         "repair must preserve unknown top-level keys: {text}"
     );
@@ -88,7 +88,7 @@ fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
         "repair must preserve unknown keys inside rename presets: {text}"
     );
     assert_eq!(
-        document["view"]["single_click_open"].as_bool(),
+        document.get("view").and_then(|v| v.get("single_click_open")).and_then(|v| v.as_bool()),
         Some(true),
         "explicit change must be applied: {text}"
     );
@@ -201,7 +201,10 @@ fn unknown_keys_survive_roundtrip() -> TestResult {
     assert!(text.contains("# click policy"), "saving policy lost click comment");
     let document = text.parse::<DocumentMut>()?;
     assert_eq!(document["view"]["zoom"].as_integer(), Some(48));
-    assert_eq!(document["future"]["option"].as_str(), Some("untouched"));
+    assert_eq!(
+        document.get("future").and_then(|v| v.get("option")).and_then(|v| v.as_str()),
+        Some("untouched")
+    );
     save(&path, false).map_err(|failure| failure.details)?;
     assert!(
         !load(&path).map_err(|failure| failure.details)?,
@@ -413,5 +416,26 @@ fn copy_settings_require_explicit_normal_and_repair_invalid_policy() -> TestResu
         invalid,
         "lost original config"
     );
+    Ok(())
+}
+
+#[test]
+fn checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("config.toml");
+    std::fs::write(&path, "version=1\nview={future=42, single_click_open=false}\n")?;
+    save_setting(&path, Change::SingleClick(true)).map_err(|e| e.details)?;
+    let document = decode(&std::fs::read(&path)?).map_err(|e| e.details)?;
+    let section = document.get("view").ok_or("lost view")?;
+    assert_eq!(section.get("future").and_then(|v| v.as_integer()), Some(42), "unknown key");
+    assert_eq!(
+        section.get("single_click_open").and_then(|v| v.as_bool()),
+        Some(true),
+        "live field"
+    );
+    let mut invalid = "version=1\nview=7\n".parse::<DocumentMut>()?;
+    let before = invalid.to_string();
+    assert!(settings_table(&mut invalid, &["view"]).is_err(), "scalar is not a section");
+    assert_eq!(invalid.to_string(), before, "rejected path mutated document");
     Ok(())
 }

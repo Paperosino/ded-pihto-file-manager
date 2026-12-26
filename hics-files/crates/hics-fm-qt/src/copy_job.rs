@@ -611,7 +611,7 @@ impl qobject::CopyJob {
                 // A presentation refresh is still a progress update: the UI must be able
                 // to redraw at the promised cadence even when a single large object has
                 // not produced a new byte count during this 100 ms window.
-                snapshot["presentedAt"] = json!(presentation_tick);
+                if let Some(fields)=snapshot.as_object_mut(){fields.insert("presentedAt".into(),json!(presentation_tick));}
                 let snapshot = snapshot.to_string();
                 let (ack, delivered) = tokio::sync::oneshot::channel();
                 let queued = tokio::time::Instant::now();
@@ -772,7 +772,7 @@ impl qobject::CopyJob {
                             let uri = Uri::parse(path).ok()?;
                             let bytes = uri.local_bytes();
                             let split = bytes.iter().rposition(|b| *b == b'/')?;
-                            let dir = &bytes[..split.max(1)];
+                            let dir = bytes.get(..split.max(1))?;
                             if dir != parent.local_bytes() {
                                 return None;
                             }
@@ -841,16 +841,20 @@ impl qobject::CopyJob {
 fn report_errors(archive: &Value) -> String {
     const LIMIT: usize = 4 * 1024 * 1024;
     let mut text = String::new();
-    let reason = archive["summary"]["error"].as_str().unwrap_or_default();
+    let reason = archive
+        .get("summary")
+        .and_then(|v| v.get("error"))
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
     if reason.len() > LIMIT {
         return String::new();
     }
     text.push_str(reason);
-    for row in archive["results"].as_array().into_iter().flatten() {
-        if row["status"] != "error" {
+    for row in archive.get("results").and_then(|v| v.as_array()).into_iter().flatten() {
+        if row.get("status").and_then(Value::as_str) != Some("error") {
             continue;
         }
-        let uri = row["uri"].as_str().unwrap_or_default();
+        let uri = row.get("uri").and_then(|v| v.as_str()).unwrap_or_default();
         let detail = row.get("detail").and_then(|v| v.as_str()).unwrap_or_default();
         if text.len() + usize::from(!text.is_empty()) + uri.len() + 2 + detail.len() > LIMIT {
             return String::new();
@@ -1061,7 +1065,9 @@ impl Report {
         let mut snapshot = self.snapshot_value(false);
         let eta = estimate.observe(self.batch_sample(), now).eta_seconds;
         if self.total > 1 && self.processed > 0 {
-            snapshot["batchEtaSeconds"] = json!(eta);
+            if let Some(fields) = snapshot.as_object_mut() {
+                fields.insert("batchEtaSeconds".into(), json!(eta));
+            }
         }
         snapshot
     }

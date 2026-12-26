@@ -606,7 +606,7 @@ fn media_kind_from_file(
     let mut header = [0_u8; MEDIA_HEADER];
     let count = file.read_at(&mut header, 0).map_err(|_| "read_failed")?;
     let extension = media_extension(uri);
-    probe_media(&header[..count], metadata.len(), extension.as_deref())
+    probe_media(header.get(..count).ok_or("read_failed")?, metadata.len(), extension.as_deref())
 }
 /// Image, PDF and RAW inputs return None and keep the sandboxed helper paths.
 fn probe_media(
@@ -627,18 +627,19 @@ fn probe_media(
         return Ok(None);
     }
     if header.len() >= 12 && header.starts_with(b"RIFF") {
-        if header.get(8..12) == Some(&b"WEBP"[..]) {
+        if header.get(8..12) == Some(b"WEBP".as_slice()) {
             return Ok(None);
         }
-        if header.get(8..12) == Some(&b"WAVE"[..]) {
+        if header.get(8..12) == Some(b"WAVE".as_slice()) {
             return Ok(Some(MediaKind::Audio));
         }
-        if header.get(8..12) == Some(&b"AVI "[..]) {
+        if header.get(8..12) == Some(b"AVI ".as_slice()) {
             return Ok(Some(MediaKind::Video));
         }
     }
-    if header.len() >= 12 && header.get(4..8) == Some(&b"ftyp"[..]) {
-        let declared = u32::from_be_bytes([header[0], header[1], header[2], header[3]]);
+    if header.len() >= 12 && header.get(4..8) == Some(b"ftyp".as_slice()) {
+        let declared =
+            u32::from_be_bytes(header.first_chunk::<4>().copied().ok_or("invalid_media")?);
         let size = match declared {
             0 => length,
             1 => {
@@ -659,7 +660,14 @@ fn probe_media(
         }
         let brand = header.get(8..12);
         let audio_brand = brand.is_some_and(|value| {
-            [&b"M4A "[..], &b"M4B "[..], &b"M4P "[..], &b"F4A "[..], &b"F4B "[..]].contains(&value)
+            [
+                b"M4A ".as_slice(),
+                b"M4B ".as_slice(),
+                b"M4P ".as_slice(),
+                b"F4A ".as_slice(),
+                b"F4B ".as_slice(),
+            ]
+            .contains(&value)
         });
         let audio_extension = matches!(extension, Some("m4a" | "m4b" | "m4p" | "aac" | "f4a"));
         return Ok(Some(if audio_brand || audio_extension {
@@ -679,7 +687,7 @@ fn probe_media(
     if header.starts_with(b"fLaC") || header.starts_with(b"ID3") {
         return Ok(Some(MediaKind::Audio));
     }
-    if header.len() >= 2 && header[0] == 0xFF && (header[1] & 0xE0) == 0xE0 {
+    if matches!(header,[0xff, second,..] if second & 0xe0 == 0xe0) {
         return Ok(Some(MediaKind::Audio));
     }
     Ok(None)
@@ -689,7 +697,8 @@ fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
     if end > 64 || !bytes.starts_with(b"S:") {
         return Err("invalid_reply");
     }
-    let level = std::str::from_utf8(&bytes[2..end]).map_err(|_| "invalid_reply")?;
+    let level = std::str::from_utf8(bytes.get(2..end).ok_or("invalid_reply")?)
+        .map_err(|_| "invalid_reply")?;
     if !matches!(
         level,
         "none"
@@ -703,7 +712,7 @@ fn isolation_header(bytes: &[u8]) -> Result<(&str, &[u8]), &'static str> {
     ) {
         return Err("invalid_reply");
     }
-    Ok((level, &bytes[end + 1..]))
+    Ok((level, bytes.get(end + 1..).ok_or("invalid_reply")?))
 }
 fn bwrap_available(
     cancellation: &CancellationToken,
@@ -815,7 +824,7 @@ fn run_helper_observed(
     static MEDIA: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let mut sig = [0; 12];
     let n = file.read_at(&mut sig, 0).map_err(|_| "read_failed")?;
-    let data = &sig[..n];
+    let data = sig.get(..n).ok_or("read_failed")?;
     let heavy = helper.file_name().is_some_and(|x| x == "hics-fm-preview")
         && (data.get(4..8) == Some(b"ftyp")
             || (data.starts_with(b"RIFF") && matches!(data.get(8..12), Some(b"AVI " | b"WAVE")))
@@ -965,19 +974,18 @@ fn run_helper_observed(
     }
 }
 fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
-    if bytes.starts_with(b"P\n") {
-        let png = &bytes[2..];
+    if let Some(png) = bytes.strip_prefix(b"P\n") {
         if !valid_png_header(png) || png.len() > MAX_OUTPUT - 2 {
             return Err("invalid_reply");
         }
         return Ok(Prepared::Image(format!("data:image/png;base64,{}", base64(png))));
     }
-    if bytes.starts_with(b"T0\n") || bytes.starts_with(b"T1\n") {
-        if bytes.len() - 3 > MAX_TEXT {
+    if let [b'T', flag @ (b'0' | b'1'), b'\n', body @ ..] = bytes.as_slice() {
+        if body.len() > MAX_TEXT {
             return Err("invalid_reply");
         }
-        let truncated = bytes[1] == b'1';
-        let text = String::from_utf8(bytes[3..].to_vec()).map_err(|_| "invalid_reply")?;
+        let truncated = *flag == b'1';
+        let text = String::from_utf8(body.to_vec()).map_err(|_| "invalid_reply")?;
         return Ok(Prepared::Text { text, truncated });
     }
     if let Some(code) = bytes.strip_prefix(b"E:") {
@@ -1009,20 +1017,24 @@ fn valid_png_header(png: &[u8]) -> bool {
         && (1..=1200).contains(&u32::from_be_bytes([*e, *f, *g, *h]))
 }
 fn base64(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    fn digit(n: u8) -> char {
+        char::from(match n {
+            0..=25 => b'A' + n,
+            26..=51 => b'a' + (n - 26),
+            52..=61 => b'0' + (n - 52),
+            62 => b'+',
+            _ => b'/',
+        })
+    }
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
-        let a = chunk[0];
+        let Some(&a) = chunk.first() else { continue };
         let b = chunk.get(1).copied().unwrap_or(0);
         let c = chunk.get(2).copied().unwrap_or(0);
-        out.push(char::from(DIGITS[usize::from(a >> 2)]));
-        out.push(char::from(DIGITS[usize::from(((a & 3) << 4) | (b >> 4))]));
-        out.push(if chunk.len() > 1 {
-            char::from(DIGITS[usize::from(((b & 15) << 2) | (c >> 6))])
-        } else {
-            '='
-        });
-        out.push(if chunk.len() > 2 { char::from(DIGITS[usize::from(c & 63)]) } else { '=' });
+        out.push(digit(a >> 2));
+        out.push(digit(((a & 3) << 4) | (b >> 4)));
+        out.push(if chunk.len() > 1 { digit(((b & 15) << 2) | (c >> 6)) } else { '=' });
+        out.push(if chunk.len() > 2 { digit(c & 63) } else { '=' });
     }
     out
 }

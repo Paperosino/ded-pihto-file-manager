@@ -137,7 +137,7 @@ fn encode_l2(
                 "pipe:1",
             ];
             let svt = ["-c:v", "libsvtav1", "-preset", "12", "-crf", crf, "-f", "avif", "pipe:1"];
-            for args in [&with_still[..], &without_still[..], &svt[..]] {
+            for args in [with_still.as_slice(), without_still.as_slice(), svt.as_slice()] {
                 if cancel.is_cancelled() || Instant::now() >= deadline {
                     return None;
                 }
@@ -235,12 +235,16 @@ fn fits_source(png: &[u8], source: (u32, u32)) -> bool {
 fn split_normal(bytes: &[u8]) -> Result<(Option<&[u8]>, &[u8]), &'static str> {
     let Some(body) = bytes.strip_prefix(b"N:") else { return Ok((None, bytes)) };
     let end = body.iter().take(7).position(|b| *b == b'\n').ok_or("invalid_reply")?;
-    let length = std::str::from_utf8(&body[..end])
+    let length = std::str::from_utf8(body.get(..end).ok_or("invalid_reply")?)
         .ok()
         .and_then(|n| n.parse::<usize>().ok())
         .filter(|n| (1..=MAX_THUMB_OUTPUT).contains(n))
         .ok_or("invalid_reply")?;
-    let (normal, rest) = body[end + 1..].split_at_checked(length).ok_or("invalid_reply")?;
+    let (normal, rest) = body
+        .get(end + 1..)
+        .ok_or("invalid_reply")?
+        .split_at_checked(length)
+        .ok_or("invalid_reply")?;
     Ok((Some(normal), rest))
 }
 fn source_reply(payload: &[u8]) -> Result<((u32, u32), &[u8]), &'static str> {
@@ -248,7 +252,8 @@ fn source_reply(payload: &[u8]) -> Result<((u32, u32), &[u8]), &'static str> {
     if end > 32 {
         return Err("invalid_reply");
     }
-    let header = std::str::from_utf8(&payload[..end]).map_err(|_| "invalid_reply")?;
+    let header = std::str::from_utf8(payload.get(..end).ok_or("invalid_reply")?)
+        .map_err(|_| "invalid_reply")?;
     let (width, height) =
         header.strip_prefix("D:").and_then(|text| text.split_once(':')).ok_or("invalid_reply")?;
     let source = (
@@ -258,7 +263,7 @@ fn source_reply(payload: &[u8]) -> Result<((u32, u32), &[u8]), &'static str> {
     if source.0 == 0 || source.1 == 0 || u64::from(source.0) * u64::from(source.1) > 128_000_000 {
         return Err("invalid_reply");
     }
-    Ok((source, &payload[end + 1..]))
+    Ok((source, payload.get(end + 1..).ok_or("invalid_reply")?))
 }
 
 pub(super) fn record_unreadable(uri: &Uri) {
@@ -315,25 +320,10 @@ pub(super) fn prepare(
 // a long text file is not mislabeled binary merely because a codepoint spans
 // the window boundary. Malformed bytes elsewhere still fail text_or_binary.
 fn trim_incomplete_utf8(bytes: &[u8]) -> &[u8] {
-    let end = bytes.len();
-    let mut start = end;
-    while start > 0 && (bytes[start - 1] & 0xc0) == 0x80 {
-        start -= 1;
+    match std::str::from_utf8(bytes) {
+        Err(err) if err.error_len().is_none() => bytes.get(..err.valid_up_to()).unwrap_or(bytes),
+        _ => bytes,
     }
-    if start == 0 {
-        return bytes;
-    }
-    let lead = bytes[start - 1];
-    let length = if (0xc2..=0xdf).contains(&lead) {
-        2usize
-    } else if (0xe0..=0xef).contains(&lead) {
-        3
-    } else if (0xf0..=0xf4).contains(&lead) {
-        4
-    } else {
-        1
-    };
-    if length > end - (start - 1) { &bytes[..start - 1] } else { bytes }
 }
 
 // Recognize an XML document whose document element is SVG. The input is the
@@ -341,8 +331,7 @@ fn trim_incomplete_utf8(bytes: &[u8]) -> &[u8] {
 fn svg_document(bytes: &[u8]) -> bool {
     use quick_xml::{Reader, events::Event};
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let first = bytes.iter().position(|byte| !byte.is_ascii_whitespace()).unwrap_or(bytes.len());
-    let mut reader = Reader::from_reader(&bytes[first..]);
+    let mut reader = Reader::from_reader(bytes.trim_ascii_start());
     loop {
         match reader.read_event() {
             Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
@@ -363,15 +352,15 @@ fn source_mime(file: &File) -> &'static str {
     use std::os::unix::fs::FileExt;
     let mut bytes = [0u8; hics_fm_backend_local::SNIFF_LIMIT];
     let mut filled = 0usize;
-    while filled < bytes.len() {
-        match file.read_at(&mut bytes[filled..], filled as u64) {
+    while let Some(tail) = bytes.get_mut(filled..).filter(|t| !t.is_empty()) {
+        match file.read_at(tail, filled as u64) {
             Ok(0) => break,
             Ok(count) => filled += count,
             Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {},
             Err(_) => return "application/octet-stream",
         }
     }
-    let header = &bytes[..filled];
+    let Some(header) = bytes.get(..filled) else { return "application/octet-stream" };
     match header {
         [0xff, 0xd8, 0xff, ..] => return "image/jpeg",
         [b'B', b'M', ..] => return "image/bmp",
@@ -743,13 +732,49 @@ fn unix_seconds() -> i64 {
 }
 
 #[cfg(test)]
-#[path = "thumbnail_bitmaps.rs"]
-mod bitmaps;
-
-#[cfg(test)]
 mod tests {
-    use super::bitmaps::{bitmap, bmp};
     use super::*;
+    // In-memory BMP fixtures for the real thumbnail helper.
+    fn bmp(color: [u8; 3]) -> Vec<u8> {
+        let mut bytes = header(48, 48);
+        for _ in 0..48 * 48 {
+            bytes.extend_from_slice(&color);
+        }
+        bytes
+    }
+    fn header(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = b"BM".to_vec();
+        for field in [54 + width * height * 3, 0, 54, 40, width, height] {
+            bytes.extend_from_slice(&field.to_le_bytes());
+        }
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&24u16.to_le_bytes());
+        bytes.resize(54, 0);
+        bytes
+    }
+    fn bitmap(edge: u32, height: u32) -> Vec<u8> {
+        let mut data = header(edge, height);
+        let len = 54 + edge as usize * height as usize * 3;
+        for byte in [17, 75, 129].into_iter().cycle().take((len - 54).min(48 * 48 * 3)) {
+            data.push(byte);
+        }
+        data.resize(len, 42);
+        data
+    }
+
+    #[test]
+    fn utf8_cut_preserves_invalid_prefixes() {
+        for ch in ["é", "界", "🎵"] {
+            let text = format!("abc{ch}");
+            for n in 3..text.len() {
+                assert_eq!(trim_incomplete_utf8(&text.as_bytes()[..n]), b"abc", "cut at {n}");
+            }
+            assert_eq!(trim_incomplete_utf8(text.as_bytes()), text.as_bytes(), "complete input");
+        }
+        for bad in [b"\xff\xe2".as_slice(), b"\xed\xa0", b"\x80", b"\xf5"] {
+            assert_eq!(trim_incomplete_utf8(bad), bad, "malformed bytes must stay visible");
+        }
+    }
     fn request(
         path: &Path,
         roots: &(PathBuf, PathBuf),

@@ -75,9 +75,15 @@ fn collect(root: &str, hidden: bool, token: &CancellationToken) -> io::Result<St
             break;
         };
         remaining = left;
-        let mut hit: Value = serde_json::from_str::<Vec<Value>>(&text)?.remove(0);
-        hit["label"] = json!(name.display_one_line());
-        hit["directory"] = json!(kind.is_dir());
+        let hits = serde_json::from_str::<Vec<Value>>(&text)?;
+        let [Value::Object(mut fields)] = <[Value; 1]>::try_from(hits)
+            .map_err(|_| io::Error::other("expected one tag source"))?
+        else {
+            return Err(io::Error::other("invalid tag source"));
+        };
+        fields.insert("label".into(), json!(name.display_one_line()));
+        fields.insert("directory".into(), json!(kind.is_dir()));
+        let hit = Value::Object(fields);
         let id = files.len();
         files.push(hit);
         for tag in tags {
@@ -136,7 +142,7 @@ mod tests {
         assert_eq!(visible["files"][0]["label"], "raw");
         assert_eq!(visible["tags"][0]["key"], "пример");
         let all = read(true)?;
-        assert_eq!(all["files"].as_array().map(Vec::len), Some(2));
+        assert_eq!(all.get("files").and_then(|v| v.as_array()).map(Vec::len), Some(2));
         assert_eq!(all["tags"][1]["members"].as_array().map(Vec::len), Some(2));
         let many = (0..135).map(|i| format!("label-{i}")).collect::<Vec<_>>().join(",");
         rustix::fs::setxattr(
@@ -147,7 +153,7 @@ mod tests {
         )?;
         let limited = read(false)?;
         assert_eq!(limited["partial"], true);
-        assert_eq!(limited["tags"].as_array().map(Vec::len), Some(128));
+        assert_eq!(limited.get("tags").and_then(|v| v.as_array()).map(Vec::len), Some(128));
         token.cancel();
         assert_eq!(
             collect(&root, false, &token).err().map(|e| e.kind()),

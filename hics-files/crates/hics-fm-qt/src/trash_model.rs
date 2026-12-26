@@ -409,8 +409,8 @@ impl qobject::TrashModel {
                         serde_json::from_str(&snapshot).map_err(|e| e.to_string())?;
                     rows.into_iter()
                         .map(|row| {
-                            row["key"]
-                                .as_str()
+                            row.get("key")
+                                .and_then(|v| v.as_str())
                                 .map(str::to_owned)
                                 .ok_or_else(|| "invalid trash key".to_owned())
                         })

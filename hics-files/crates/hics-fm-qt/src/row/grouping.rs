@@ -30,7 +30,7 @@ fn extension(entry: SortEntry<'_>) -> (bool, &[u8]) {
         .iter()
         .rposition(|b| *b == b'.')
         .filter(|p| *p > 0)
-        .map_or(&[][..], |p| &entry.name[p + 1..]);
+        .map_or(&[] as &[u8], |p| entry.name.get(p + 1..).unwrap_or_default());
     (true, suffix)
 }
 fn initial(name: &[u8]) -> Option<char> {
@@ -124,8 +124,8 @@ impl EntrySort {
             at(*i).is_some_and(|entry| self.group_cmp(entry, current).is_eq())
         };
         // Equal keys form one contiguous range. No per-frame directory traversal.
-        let first = indices[..row].partition_point(|i| !same(i));
-        let end = row + indices[row..].partition_point(same);
+        let first = indices.get(..row)?.partition_point(|i| !same(i));
+        let end = row + indices.get(row..)?.partition_point(same);
         let mut kind = "text";
         let value = match (self.group, self.field) {
             (1, SortField::Name) | (3, _) => initial(current.name).map(|c| {

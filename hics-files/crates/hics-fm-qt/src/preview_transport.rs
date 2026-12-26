@@ -45,8 +45,12 @@ fn read_chunks(
 ) -> std::io::Result<()> {
     while out.len() < len {
         let count = (len - out.len()).min(buf.len());
-        file.read_exact(&mut buf[..count])?;
-        out.extend_from_slice(&buf[..count]);
+        let chunk = buf
+            .get_mut(..count)
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| std::io::Error::other("empty preview buffer"))?;
+        file.read_exact(chunk)?;
+        out.extend_from_slice(chunk);
     }
     Ok(())
 }
@@ -90,6 +94,23 @@ mod tests {
             buffers.lock().map_err(|_| "lock")?.rotate_left(1);
         }
         assert_eq!(original, pointers()?);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod boundary_tests {
+    use super::*;
+    #[test]
+    fn empty_buffer_fails_instead_of_spinning() -> std::io::Result<()> {
+        let mut file = tempfile::tempfile()?;
+        let mut out = Vec::new();
+        read_chunks(&mut file, &mut [], &mut out, 0)?;
+        assert!(
+            read_chunks(&mut file, &mut [], &mut out, 1).is_err(),
+            "empty buffer cannot advance"
+        );
+        assert!(out.is_empty(), "unexpected bytes");
         Ok(())
     }
 }

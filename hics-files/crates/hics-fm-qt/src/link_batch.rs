@@ -73,8 +73,12 @@ pub(super) async fn run(
     let mut report =
         run_batch(engine, &LocalBackend, links, target, context, batch, progress).await;
     for row in &mut report.rows {
-        if let Some(original) = row["uri"].as_str().and_then(|uri| names.get(uri)) {
-            row["uri"] = json!(original);
+        if let Some(original) =
+            row.get("uri").and_then(|v| v.as_str()).and_then(|uri| names.get(uri))
+        {
+            if let Some(uri) = row.get_mut("uri") {
+                *uri = json!(original);
+            }
         }
     }
     tokio::task::spawn_blocking(move || drop(guard)).await.ok();

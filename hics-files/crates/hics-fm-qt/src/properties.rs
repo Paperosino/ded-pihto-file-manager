@@ -1187,11 +1187,11 @@ pub(crate) fn sniff_target_for(
     }
     let path = uri.local_bytes();
     let split = path.iter().rposition(|byte| *byte == b'/')?;
-    let name = &path[split + 1..];
+    let name = path.get(split + 1..)?;
     if name.is_empty() {
         return None;
     }
-    let parent_bytes = if split == 0 { b"/".as_slice() } else { &path[..split] };
+    let parent_bytes = if split == 0 { b"/".as_slice() } else { path.get(..split)? };
     let parent = Uri::from_absolute_bytes(parent_bytes).ok()?;
     let name = EntryName::new(name.to_vec()).ok()?;
     let mut entry = DirEntry::new(EntryId(0), name, stat.kind);
@@ -1317,7 +1317,7 @@ fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_j
         (id.device_major, id.device_minor, id.inode),
     )
     .ok()?;
-    if own["warnings"].as_array().is_some_and(|fields| !fields.is_empty()) {
+    if own.get("warnings").and_then(|v| v.as_array()).is_some_and(|fields| !fields.is_empty()) {
         use std::io::Write;
         // Last-resort stderr diagnostic. Do not recurse if the sink is closed.
         writeln!(
@@ -1326,12 +1326,13 @@ fn read_user_fields(uri: &Uri, id: hics_fm_vfs::LocalIdentity) -> Option<serde_j
         )
         .ok();
     }
-    if let (Some(tags), Some(config)) =
-        (own["values"]["tags"].as_array(), crate::view_store::views_path())
-    {
+    if let (Some(tags), Some(config)) = (
+        own.get("values").and_then(|v| v.get("tags")).and_then(|v| v.as_array()),
+        crate::view_store::views_path(),
+    ) {
         if let Ok(colors) = hics_fm_meta::own::tag_colors(&config.with_file_name("tags.toml"), tags)
         {
-            own["tagColors"] = serde_json::Value::Array(colors);
+            own.as_object_mut()?.insert("tagColors".into(), serde_json::Value::Array(colors));
         }
     }
     Some(own)

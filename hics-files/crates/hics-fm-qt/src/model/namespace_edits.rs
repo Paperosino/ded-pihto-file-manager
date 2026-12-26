@@ -450,7 +450,7 @@ impl qobject::FolderModel {
             .visible
             .iter()
             .position(|&index| {
-                let entry = &self.rust().entries[index];
+                let Some(entry) = self.rust().entries.get(index) else { return false };
                 entry.name.as_bytes() == pending.name.as_bytes()
                     && publication_entry_matches(
                         &pending.target,

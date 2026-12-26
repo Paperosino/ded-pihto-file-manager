@@ -876,9 +876,10 @@ impl TreeDeleteSelectionIntent {
             .as_ref()
             .and_then(|lead| self.order.iter().position(|(uri, _)| uri == lead))
             .map(|index| {
-                self.order[index + 1..]
+                self.order
                     .iter()
-                    .chain(self.order[..index].iter().rev())
+                    .skip(index + 1)
+                    .chain(self.order.iter().take(index).rev())
                     .filter(|(uri, _)| !targets.contains(uri))
                     .cloned()
                     .collect()
@@ -1180,8 +1181,8 @@ fn tree_trash_groups(mut sources: Vec<CheckedTrashSource>) -> Vec<Vec<CheckedTra
     let mut groups: Vec<Vec<CheckedTrashSource>> = Vec::new();
     for source in sources {
         let root = source.1.ancestors().skip(1).find_map(|parent| roots.get(parent).copied());
-        if let Some(index) = root {
-            groups[index].push(source);
+        if let Some(group) = root.and_then(|index| groups.get_mut(index)) {
+            group.push(source);
         } else {
             roots.insert(source.1.clone(), groups.len());
             groups.push(vec![source]);

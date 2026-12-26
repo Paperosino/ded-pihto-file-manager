@@ -20,10 +20,11 @@ fn receipt(name: &str, inode: u64) -> TreeReceipt {
     )
 }
 fn fixture() -> (TreeDeleteSelectionIntent, Vec<TreeReceipt>) {
-    let order = vec![receipt("previous", 1), receipt("deleted", 2), receipt("next", 3)];
+    let deleted = receipt("deleted", 2);
+    let order = vec![receipt("previous", 1), deleted.clone(), receipt("next", 3)];
     let owner = TreeSelectionOwner::default();
     let mut context = selection(&owner);
-    context.select(&order[1], 0, &order);
+    context.select(&deleted, 0, &order);
     let revision = context.revision();
     drop(context);
     (
@@ -31,7 +32,7 @@ fn fixture() -> (TreeDeleteSelectionIntent, Vec<TreeReceipt>) {
             owner,
             revision,
             generation: 7,
-            lead: Some(order[1].0.clone()),
+            lead: Some(deleted.0.clone()),
             order: order.clone(),
         },
         order,

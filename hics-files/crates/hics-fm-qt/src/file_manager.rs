@@ -275,7 +275,10 @@ mod tests {
             "full queue must return LimitsExceeded without waiting"
         );
         let body: serde_json::Value = serde_json::from_str(&rx.try_recv()?)?;
-        assert_eq!(body["uris"].as_array().ok_or("missing URI list")?.len(), 50);
+        assert_eq!(
+            body.get("uris").and_then(|v| v.as_array()).ok_or("missing URI list")?.len(),
+            50
+        );
         assert_eq!(body["limited"], true);
         let archive = Endpoint(tx_archive).dispatch(
             "ShowItems",

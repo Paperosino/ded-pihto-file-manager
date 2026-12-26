@@ -275,15 +275,27 @@ impl qobject::StorageModel {
             return QString::default();
         }
         if let (Some(key), Some(page)) = (&state.gvfs_current, &state.gvfs_page) {
-            if state.browser.is_none() && page["id"].as_str() == Some(key.as_str()) {
-                let Some(dir) = page["directory"].as_str() else { return QString::default() };
+            if state.browser.is_none()
+                && page.get("id").and_then(|v| v.as_str()) == Some(key.as_str())
+            {
+                let Some(dir) = page.get("directory").and_then(|v| v.as_str()) else {
+                    return QString::default();
+                };
                 if index == -1 {
                     return QString::from(dir);
                 }
                 let Ok(row) = usize::try_from(index) else { return QString::default() };
-                let item = &page["items"][row];
-                let Some(leaf) = item["leaf"].as_str() else { return QString::default() };
-                let suffix = if item["folder"] == true { "/" } else { "" };
+                let Some(item) = page.get("items").and_then(|v| v.get(row)) else {
+                    return QString::default();
+                };
+                let Some(leaf) = item.get("leaf").and_then(|v| v.as_str()) else {
+                    return QString::default();
+                };
+                let suffix = if item.get("folder").and_then(|v| v.as_bool()) == Some(true) {
+                    "/"
+                } else {
+                    ""
+                };
                 return QString::from(format!("{dir}{leaf}{suffix}").as_str());
             }
         }
@@ -304,19 +316,24 @@ impl qobject::StorageModel {
             return;
         }
         if let (Some(key), Some(page)) = (&self.rust().gvfs_current, &self.rust().gvfs_page) {
-            if self.rust().browser.is_none() && page["id"].as_str() == Some(key.as_str()) {
-                let Some(mut parts) = page["parts"].as_array().cloned() else { return };
+            if self.rust().browser.is_none()
+                && page.get("id").and_then(|v| v.as_str()) == Some(key.as_str())
+            {
+                let Some(mut parts) = page.get("parts").and_then(|v| v.as_array()).cloned() else {
+                    return;
+                };
                 if index == -1 {
                     if parts.pop().is_none() {
                         return;
                     }
                 } else {
                     let Ok(row) = usize::try_from(index) else { return };
-                    let item = &page["items"][row];
-                    if item["folder"] != true {
+                    let Some(item) = page.get("items").and_then(|v| v.get(row)) else { return };
+                    if item.get("folder").and_then(|v| v.as_bool()) != Some(true) {
                         return;
                     }
-                    parts.push(item["raw"].clone());
+                    let Some(raw) = item.get("raw") else { return };
+                    parts.push(raw.clone());
                 }
                 let input = serde_json::json!({"id":key,"parts":parts}).to_string();
                 self.request(QString::from("gvfsOpen"), QString::from(input.as_str()));
@@ -529,10 +546,10 @@ impl qobject::StorageModel {
                                 }
                             }));
                         }).await?;
-                        value["notice"]=serde_json::json!(match action.as_str(){"replace"=>"replaced","delete"=>"deleted","rename"|"renameReplace"=>"renamed",_=>"created"});
-                        if let Some(backup)=value["backup"].as_str(){
-                            value["notice"]=serde_json::json!(format!("backup:{backup}"));
-                        }
+                        let notice=if let Some(backup)=value.get("backup").and_then(|v|v.as_str()){
+                            format!("backup:{backup}")
+                        }else{match action.as_str(){"replace"=>"replaced","delete"=>"deleted","rename"|"renameReplace"=>"renamed",_=>"created"}.to_owned()};
+                        value.as_object_mut().ok_or(StorageError::Changed)?.insert("notice".into(),serde_json::json!(notice));
                         Ok(value)
                     }
                 }
@@ -601,7 +618,7 @@ impl qobject::StorageModel {
                     model.as_mut().set_protocol_reason(QString::from(&format!("{scheme} {reason}")));
                 }
                 if let Ok(value)=&result {
-                    if let Some(path)=value["bridgePath"].as_str(){
+                    if let Some(path)=value.get("bridgePath").and_then(|v| v.as_str()){
                         model.as_mut().set_bridge_path(QString::from(path));
                         if let Some(remote)=browser.as_ref().filter(|_| !path.is_empty()){
                             let end=remote.export_ended();
@@ -642,9 +659,9 @@ impl qobject::StorageModel {
                 model.as_mut().rust_mut().browser=browser;
                 match result{
                     Ok(value)=>{
-                        if let Some(warning)=value["warning"].as_str(){model.as_mut().set_failure(QString::from(warning));}
-                        if let Some(hash)=value["fingerprint"].as_str(){model.as_mut().set_failure(QString::from(&format!("certificate:{hash}")));}
-                        if let Some(notice)=value["notice"].as_str(){model.as_mut().set_notice(QString::from(notice));}
+                        if let Some(warning)=value.get("warning").and_then(|v| v.as_str()){model.as_mut().set_failure(QString::from(warning));}
+                        if let Some(hash)=value.get("fingerprint").and_then(|v| v.as_str()){model.as_mut().set_failure(QString::from(&format!("certificate:{hash}")));}
+                        if let Some(notice)=value.get("notice").and_then(|v| v.as_str()){model.as_mut().set_notice(QString::from(notice));}
                         if value.get("preview").is_some(){model.as_mut().set_preview(QString::from(&value.to_string()));}
                         if value.get("items").is_some(){model.as_mut().set_remote(QString::from(&value.to_string()));}
                     }
@@ -681,8 +698,11 @@ impl qobject::StorageModel {
         let input = input.to_string();
         let remote = matches!(action.as_str(), "connect" | "gvfsOpen")
             || (action == "open"
-                && serde_json::from_str::<serde_json::Value>(&input)
-                    .is_ok_and(|r| r["network"] == true || r["mtp"] == true || r["fuse"] == true));
+                && serde_json::from_str::<serde_json::Value>(&input).is_ok_and(|r| {
+                    r.get("network").and_then(|v| v.as_bool()) == Some(true)
+                        || r.get("mtp").and_then(|v| v.as_bool()) == Some(true)
+                        || r.get("fuse").and_then(|v| v.as_bool()) == Some(true)
+                }));
         let (runtime, slots) = if remote {
             (crate::network_runtime::handle().unwrap_or(runtime), &SLOTS)
         } else if action == "list" {
@@ -748,10 +768,10 @@ impl qobject::StorageModel {
                             model.as_mut().set_places(QString::from(&places.to_string()));
                         }
                         if let Some(folder) = value.get_mut("gvfsListing") {
-                            let key=folder["id"].as_str();
+                            let key=folder.get("id").and_then(|v| v.as_str());
                             let rows=model.rust().gvfs_rows.to_string();
                             let present=serde_json::from_str::<Vec<serde_json::Value>>(&rows)
-                                .is_ok_and(|rows|rows.iter().any(|r|r["id"].as_str()==key));
+                                .is_ok_and(|rows|rows.iter().any(|r|r.get("id").and_then(|v| v.as_str())==key));
                             if !present {
                                 model.as_mut().set_failure(QString::from("backendUnavailable"));
                                 model.set_busy(false);
@@ -774,7 +794,7 @@ impl qobject::StorageModel {
                         if let Some(plan) = value.get("nfs") {
                             model.as_mut().set_nfs_plan(QString::from(&plan.to_string()));
                         }
-                        if let Some(pids) = value["holders"].as_array() {
+                        if let Some(pids) = value.get("holders").and_then(|v| v.as_array()) {
                             let list = pids
                                 .iter()
                                 .filter_map(serde_json::Value::as_u64)
@@ -786,8 +806,8 @@ impl qobject::StorageModel {
                         // Local device discovery is independent of the remote session.
                         // Preserve mounted shares when the system bus is unavailable.
                         let drives_missing = value.get("rows").is_some()
-                            && value["failure"].as_str() == Some("unavailable");
-                        if let Some(code) = value["failure"].as_str().filter(|_| !drives_missing) {
+                            && value.get("failure").and_then(|v| v.as_str()) == Some("unavailable");
+                        if let Some(code) = value.get("failure").and_then(|v| v.as_str()).filter(|_| !drives_missing) {
                             model.as_mut().set_failure(QString::from(code));
                         }
                         if let Some(rows) = value.get("rows") {
@@ -795,7 +815,7 @@ impl qobject::StorageModel {
                             model.as_mut().set_devices(QString::from(&rows.to_string()));
                         }
                         model.as_mut().set_busy(false);
-                        if let Some(uri) = value["open"].as_str() {
+                        if let Some(uri) = value.get("open").and_then(|v| v.as_str()) {
                             model.mounted(QString::from(uri));
                         }
                     },

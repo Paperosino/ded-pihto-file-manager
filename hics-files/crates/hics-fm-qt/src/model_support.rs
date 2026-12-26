@@ -37,8 +37,11 @@ pub(crate) fn canonical_location_uri(text: &str) -> Result<Uri, hics_fm_core::Ur
     if bytes.split(|b| *b == b'/').any(|part| part == b"." || part == b"..") {
         return Err(hics_fm_core::UriError::Invalid);
     }
-    while bytes.len() > 1 && bytes.ends_with(b"/") {
-        bytes = &bytes[..bytes.len() - 1];
+    while let [rest @ .., b'/'] = bytes {
+        if rest.is_empty() {
+            break;
+        }
+        bytes = rest;
     }
     Uri::from_absolute_bytes(bytes)
 }
@@ -66,7 +69,9 @@ pub(crate) fn desktop_row_indices(
         if let Some(entry) = entries.get(*index) {
             if let Ok(uri) = entry.resolve_uri(parent) {
                 if let Some(request) = wanted.remove(uri.as_str()) {
-                    rows[request] = i32::try_from(row).unwrap_or(-1);
+                    if let Some(slot) = rows.get_mut(request) {
+                        *slot = i32::try_from(row).unwrap_or(-1);
+                    }
                 }
             }
         }

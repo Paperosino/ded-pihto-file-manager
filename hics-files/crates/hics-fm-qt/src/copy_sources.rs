@@ -39,6 +39,15 @@ fn schema(object: &BTreeMap<String, Box<RawValue>>, fields: &[&str]) -> Result<(
     }
     Ok(())
 }
+fn field_value<'a>(
+    object: &'a BTreeMap<String, Box<RawValue>>,
+    key: &str,
+) -> Result<&'a RawValue, String> {
+    object
+        .get(key)
+        .map(Box::as_ref)
+        .ok_or_else(|| crate::model::message("source_fields", &[]).to_string())
+}
 fn unsigned(value: &RawValue) -> Result<u64, String> {
     let text: String = serde_json::from_str(value.get())
         .map_err(|_| crate::model::message("source_decimal", &[]).to_string())?;
@@ -55,18 +64,22 @@ fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
         .map_err(|_| crate::model::message("source_identity_invalid", &[]).to_string())?;
     schema(&object, &["deviceMajor", "deviceMinor", "inode", "mount", "birth"])?;
     let device = |field: &str| {
-        serde_json::from_str::<u32>(object[field].get())
+        serde_json::from_str::<u32>(field_value(&object, field)?.get())
             .map_err(|_| crate::model::message("source_device", &[]).to_string())
     };
-    let mount_id =
-        if object["mount"].get() == "null" { None } else { Some(unsigned(&object["mount"])?) };
-    let birth = if object["birth"].get() == "null" {
+    let mount_id = if field_value(&object, "mount")?.get() == "null" {
         None
     } else {
-        let birth: BTreeMap<String, Box<RawValue>> = serde_json::from_str(object["birth"].get())
-            .map_err(|_| crate::model::message("source_birth", &[]).to_string())?;
+        Some(unsigned(field_value(&object, "mount")?)?)
+    };
+    let birth = if field_value(&object, "birth")?.get() == "null" {
+        None
+    } else {
+        let birth: BTreeMap<String, Box<RawValue>> =
+            serde_json::from_str(field_value(&object, "birth")?.get())
+                .map_err(|_| crate::model::message("source_birth", &[]).to_string())?;
         schema(&birth, &["sec", "nsec"])?;
-        let text: String = serde_json::from_str(birth["sec"].get())
+        let text: String = serde_json::from_str(field_value(&birth, "sec")?.get())
             .map_err(|_| crate::model::message("source_seconds", &[]).to_string())?;
         if text.is_empty() || text.len() > 20 {
             return Err(crate::model::message("source_seconds", &[]).to_string());
@@ -74,7 +87,7 @@ fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
         let sec = text
             .parse::<i64>()
             .map_err(|_| crate::model::message("source_seconds_range", &[]).to_string())?;
-        let nsec = serde_json::from_str::<u32>(birth["nsec"].get())
+        let nsec = serde_json::from_str::<u32>(field_value(&birth, "nsec")?.get())
             .ok()
             .filter(|nsec| *nsec < 1_000_000_000)
             .ok_or_else(|| crate::model::message("source_nanos", &[]).to_string())?;
@@ -83,7 +96,7 @@ fn identity(value: &RawValue) -> Result<Option<LocalIdentity>, String> {
     Ok(Some(LocalIdentity {
         device_major: device("deviceMajor")?,
         device_minor: device("deviceMinor")?,
-        inode: unsigned(&object["inode"])?,
+        inode: unsigned(field_value(&object, "inode")?)?,
         mount_id,
         birth,
     }))
@@ -105,11 +118,11 @@ pub(super) fn decode_selection(text: &str, documents: bool) -> Result<Vec<Source
     let mut uris = Vec::with_capacity(values.len());
     for record in values {
         schema(&record, &["uri", "identity"])?;
-        let uri_text: String = serde_json::from_str(record["uri"].get())
+        let uri_text: String = serde_json::from_str(field_value(&record, "uri")?.get())
             .map_err(|_| crate::model::message("source_uri", &[]).to_string())?;
         let uri = hics_fm_vfs::transfer_uri(&uri_text)
             .map_err(|_| crate::model::message("source_uri", &[]).to_string())?;
-        let captured = identity(&record["identity"])?;
+        let captured = identity(field_value(&record, "identity")?)?;
         if let Some(previous) = expected.insert(uri.to_string(), captured) {
             if previous != captured {
                 return Err(crate::model::message("source_conflict", &[]).to_string());
@@ -124,21 +137,35 @@ pub(super) fn decode_selection(text: &str, documents: bool) -> Result<Vec<Source
             || expected.len() != uris.len()
             || uris.iter().any(|u| {
                 !hics_fm_core::is_document_portal_uri(u)
-                    || expected[u.as_str()].is_none()
+                    || expected.get(u.as_str()).is_none_or(Option::is_none)
                     || u.local_bytes().split(|b| *b == b'/').any(|p| p == b"..")
             })
         {
             return Err(crate::model::message("document_selection", &[]).to_string());
         }
-        return Ok(uris
+        return uris
             .into_iter()
-            .map(|uri| Source { expected: expected[uri.as_str()], uri })
-            .collect());
+            .map(|uri| {
+                expected
+                    .get(uri.as_str())
+                    .copied()
+                    .map(|expected| Source { expected, uri })
+                    .ok_or_else(|| crate::model::message("source_fields", &[]).to_string())
+            })
+            .collect();
     }
     let uris = FileClipboard::from_uris(uris, ClipboardEffect::Copy)
         .map_err(|error| error.to_string())?
         .uris;
-    Ok(uris.into_iter().map(|uri| Source { expected: expected[uri.as_str()], uri }).collect())
+    uris.into_iter()
+        .map(|uri| {
+            expected
+                .get(uri.as_str())
+                .copied()
+                .map(|expected| Source { expected, uri })
+                .ok_or_else(|| crate::model::message("source_fields", &[]).to_string())
+        })
+        .collect()
 }
 #[cfg(test)]
 mod tests {

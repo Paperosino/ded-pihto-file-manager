@@ -124,9 +124,14 @@ pub(super) async fn run_batch(
             // Group adjacent local siblings only. Mounted sources retain their
             // individual mount deadlines and admission controls.
             let bytes = source.local_bytes();
-            let prefix = &bytes[..bytes.iter().rposition(|b| *b == b'/').map_or(0, |i| i + 1)];
-            let siblings = sources[index..]
+            let prefix = bytes
                 .iter()
+                .rposition(|b| *b == b'/')
+                .and_then(|i| bytes.get(..=i))
+                .unwrap_or_default();
+            let siblings = sources
+                .iter()
+                .skip(index)
                 .take(metadata_window.0)
                 .take_while(|item| {
                     item.uri
@@ -595,7 +600,7 @@ pub(super) async fn run_batch(
                     let candidates = dispatch::Candidates {
                         normal_batch: settings.normal_batch,
                         recent: &recent,
-                        sources: &sources[index..],
+                        sources: sources.get(index..).unwrap_or_default(),
                         first: &metadata,
                         rest: rest.as_slice(),
                         directory: &target,
@@ -1026,9 +1031,12 @@ async fn copy_named(
             .iter()
             .rposition(|b| *b == b'/')
             .ok_or_else(|| VfsError::InvalidInput(copy_text("copy_invalid_target", &[])))?;
-        let name = EntryName::new(raw[split + 1..].to_vec())
+        let (prefix, leaf) = raw
+            .split_at_checked(split + 1)
+            .ok_or_else(|| VfsError::InvalidInput(copy_text("copy_invalid_target", &[])))?;
+        let name = EntryName::new(leaf.to_vec())
             .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-        let prefix = raw[..=split].to_vec();
+        let prefix = prefix.to_vec();
         for number in 1..=10_000 {
             context.copy_step().await?;
             let candidate = if number == 1 {

@@ -91,7 +91,14 @@ impl Observation {
         for _ in 0..16 {
             match sys::read(self.fd.get_ref(), &mut buffer) {
                 Ok(0) => return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "inotify EOF")),
-                Ok(size) => dirty |= relevant(&buffer[..size], &self.names)?,
+                Ok(size) => {
+                    dirty |= relevant(
+                        buffer
+                            .get(..size)
+                            .ok_or_else(|| io::Error::other("invalid inotify read"))?,
+                        &self.names,
+                    )?
+                },
                 Err(error) if error.kind() == io::ErrorKind::WouldBlock => return Ok(dirty),
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
                 Err(error) => return Err(error),
@@ -114,19 +121,21 @@ fn relevant(bytes: &[u8], names: &BTreeMap<i32, Vec<Vec<u8>>>) -> io::Result<boo
     let mut rest = bytes;
     let mut dirty = false;
     while !rest.is_empty() {
-        let header = rest.get(..16).ok_or_else(|| io::Error::other("short inotify header"))?;
-        let word =
-            |at| u32::from_ne_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]]);
-        let wd = i32::from_ne_bytes([header[0], header[1], header[2], header[3]]);
-        let mask = word(4);
-        let length = usize::try_from(word(12)).map_err(io::Error::other)?;
-        let record = rest
-            .get(
-                16..16usize
-                    .checked_add(length)
-                    .ok_or_else(|| io::Error::other("inotify size overflow"))?,
-            )
-            .ok_or_else(|| io::Error::other("short inotify name"))?;
+        let (header, tail) =
+            rest.split_at_checked(16).ok_or_else(|| io::Error::other("short inotify header"))?;
+        let mut words = header.chunks_exact(4);
+        let mut word = || -> io::Result<[u8; 4]> {
+            words
+                .next()
+                .and_then(|w| w.try_into().ok())
+                .ok_or_else(|| io::Error::other("short inotify word"))
+        };
+        let wd = i32::from_ne_bytes(word()?);
+        let mask = u32::from_ne_bytes(word()?);
+        let _cookie = word()?;
+        let length = usize::try_from(u32::from_ne_bytes(word()?)).map_err(io::Error::other)?;
+        let (record, next) =
+            tail.split_at_checked(length).ok_or_else(|| io::Error::other("short inotify name"))?;
         let name = record.split(|byte| *byte == 0).next().unwrap_or_default();
         dirty |= mask & libc::IN_Q_OVERFLOW != 0
             || names.get(&wd).is_some_and(|expected| {
@@ -137,7 +146,7 @@ fn relevant(bytes: &[u8], names: &BTreeMap<i32, Vec<Vec<u8>>>) -> io::Result<boo
                     != 0
                     || expected.iter().any(|expected| expected == name)
             });
-        rest = &rest[16 + length..];
+        rest = next;
     }
     Ok(dirty)
 }
@@ -537,6 +546,11 @@ mod tests {
             relevant(&record(7, libc::IN_IGNORED, b""), &names)?,
             "ignored watch failed to trigger refresh"
         );
+        let mut malformed = record(7, libc::IN_CREATE, b"other");
+        malformed.pop();
+        let mut events = record(-1, libc::IN_Q_OVERFLOW, b"");
+        events.extend(malformed);
+        assert!(relevant(&events, &names).is_err(), "dirty prefix must not hide a short name");
         assert!(relevant(&[0; 15], &names).is_err(), "15-byte truncated inotify record accepted");
         Ok(())
     }

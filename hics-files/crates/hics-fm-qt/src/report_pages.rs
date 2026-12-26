@@ -29,18 +29,18 @@ impl ReportPages {
         let mut all = Vec::new();
         let mut problems = Vec::new();
         let mut processed = HashSet::new();
-        if let Some(results) = archive["results"].as_array() {
+        if let Some(results) = archive.get("results").and_then(|v| v.as_array()) {
             for (index, result) in results.iter().enumerate() {
                 all.push(Row::Result(index));
-                if result["status"] != "ok" {
+                if result.get("status").and_then(Value::as_str) != Some("ok") {
                     problems.push(Row::Result(index));
                 }
-                if let Some(uri) = result["uri"].as_str() {
+                if let Some(uri) = result.get("uri").and_then(|v| v.as_str()) {
                     processed.insert(uri);
                 }
             }
         }
-        if let Some(requested) = archive["requestedSources"].as_array() {
+        if let Some(requested) = archive.get("requestedSources").and_then(|v| v.as_array()) {
             for (index, uri) in requested.iter().enumerate() {
                 if uri.as_str().is_some_and(|uri| !processed.contains(uri)) {
                     all.push(Row::Unprocessed(index));
@@ -147,16 +147,19 @@ impl ReportPages {
         };
         match row {
             Row::Result(index) => {
-                let row = &self.archive["results"][index];
+                let row =
+                    self.archive.get("results").and_then(|v| v.get(index)).ok_or_else(|| {
+                        crate::model::message("report_unavailable", &[]).to_string()
+                    })?;
                 for key in ["name", "operationId"] {
-                    if let Some(text) = row[key].as_str() {
+                    if let Some(text) = row.get(key).and_then(Value::as_str) {
                         if contains(text)? {
                             return Ok(true);
                         }
                     }
                 }
                 for key in ["uri", "targetUri"] {
-                    if let Some(text) = row[key].as_str() {
+                    if let Some(text) = row.get(key).and_then(Value::as_str) {
                         if uri_matches(text)? {
                             return Ok(true);
                         }
@@ -169,31 +172,39 @@ impl ReportPages {
                     ("ownerDenied", "ownership"),
                     ("specialBitsCleared", "special mode"),
                 ] {
-                    if row["metadataWarnings"][key] == true && contains(text)? {
+                    if row.get("metadataWarnings").and_then(|v| v.get(key)).and_then(Value::as_bool)
+                        == Some(true)
+                        && contains(text)?
+                    {
                         return Ok(true);
                     }
                 }
-                if let Some(steps) = row["completedSteps"].as_array() {
+                if let Some(steps) = row.get("completedSteps").and_then(|v| v.as_array()) {
                     for step in steps {
-                        if let Some(text) = step["targetUri"].as_str() {
+                        if let Some(text) = step.get("targetUri").and_then(|v| v.as_str()) {
                             if uri_matches(text)? {
                                 return Ok(true);
                             }
                         }
-                        if let Some(text) = step["operationId"].as_str() {
+                        if let Some(text) = step.get("operationId").and_then(|v| v.as_str()) {
                             if contains(text)? {
                                 return Ok(true);
                             }
                         }
                     }
                 }
-                if let Some(text) = row["detail"].as_str() {
+                if let Some(text) = row.get("detail").and_then(|v| v.as_str()) {
                     return contains(text);
                 }
                 Ok(false)
             },
             Row::Unprocessed(index) => {
-                let uri = self.archive["requestedSources"][index].as_str().unwrap_or_default();
+                let uri = self
+                    .archive
+                    .get("requestedSources")
+                    .and_then(|v| v.get(index))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
                 Ok(uri_matches(uri)? || contains(&unprocessed_name(uri))? || contains(unprocessed)?)
             },
         }
@@ -218,7 +229,11 @@ impl ReportPages {
             .take(PAGE_SIZE)
             .map(|row| match row {
                 Row::Result(index) => {
-                    let original = &self.archive["results"][*index];
+                    let original = self
+                        .archive
+                        .get("results")
+                        .and_then(|v| v.get(*index))
+                        .unwrap_or(&Value::Null);
                     let mut row = original
                         .as_object()
                         .map(|o| {
@@ -228,7 +243,7 @@ impl ReportPages {
                                 .collect::<serde_json::Map<String, Value>>()
                         })
                         .unwrap_or_default();
-                    if let Some(steps) = original["completedSteps"].as_array() {
+                    if let Some(steps) = original.get("completedSteps").and_then(|v| v.as_array()) {
                         row.insert("completedStepCount".into(), json!(steps.len()));
                         row.insert(
                             "completedSteps".into(),
@@ -238,7 +253,12 @@ impl ReportPages {
                     Value::Object(row)
                 },
                 Row::Unprocessed(index) => {
-                    let uri = self.archive["requestedSources"][*index].as_str().unwrap_or_default();
+                    let uri = self
+                        .archive
+                        .get("requestedSources")
+                        .and_then(|v| v.get(*index))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default();
                     let name = unprocessed_name(uri);
                     json!({"uri":uri,"name":name,"status":"unprocessed","detail":unprocessed})
                 },
@@ -275,11 +295,11 @@ mod tests {
         let late: Value = serde_json::from_str(&pages.page(9, false)?)?;
         assert_eq!(late["count"], 251);
         assert_eq!(late["pages"], 11);
-        assert_eq!(late["rows"].as_array().ok_or("rows")?.len(), 25);
+        assert_eq!(late.get("rows").and_then(|v| v.as_array()).ok_or("rows")?.len(), 25);
         assert_eq!(late["rows"][0]["uri"], "file:///source/225");
         assert_eq!(late["rows"][0]["detail"], detail);
         let last: Value = serde_json::from_str(&pages.page(10, false)?)?;
-        assert_eq!(last["rows"].as_array().ok_or("rows")?.len(), 1);
+        assert_eq!(last.get("rows").and_then(|v| v.as_array()).ok_or("rows")?.len(), 1);
         assert_eq!(last["rows"][0]["uri"], "file:///source/raw-%FF%0A");
         assert_eq!(last["rows"][0]["status"], "unprocessed");
         let text = crate::model::message("report_unprocessed", &[]).to_string();

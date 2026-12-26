@@ -264,7 +264,10 @@ fn state_value(state: &ViewState, bits: Option<u16>) -> io::Result<JsonObject> {
         "scroll": state.scroll.map(|(id, offset)| (id.0, offset)), "used": state.used
     });
     if let Some(bits) = bits {
-        value["overrides"] = bits.into();
+        value
+            .as_object_mut()
+            .ok_or_else(|| io::Error::other("invalid view state"))?
+            .insert("overrides".into(), bits.into());
     }
     object(&value.to_string())
 }
@@ -385,15 +388,20 @@ pub(crate) const USER_DIRS: [(&str, &[u8]); 8] = [
 const USER_DIRS_BUDGET: usize = 64 * 1024;
 const VIEWS_BUDGET: usize = 64 * 1024 * 1024;
 
+fn trim_path(mut path: &[u8]) -> &[u8] {
+    while let [rest @ .., b'/'] = path {
+        if rest.is_empty() {
+            break;
+        }
+        path = rest;
+    }
+    path
+}
 pub(crate) fn path_uri(bytes: &[u8]) -> Option<String> {
     if !bytes.starts_with(b"/") {
         return None;
     }
-    let mut end = bytes.len();
-    while end > 1 && bytes[end - 1] == b'/' {
-        end -= 1;
-    }
-    hics_fm_core::Uri::from_absolute_bytes(&bytes[..end]).ok().map(|uri| uri.to_string())
+    hics_fm_core::Uri::from_absolute_bytes(trim_path(bytes)).ok().map(|uri| uri.to_string())
 }
 
 // Deliberately not a shell: only an absolute double-quoted path or a leading
@@ -410,10 +418,10 @@ pub(crate) fn user_dir_value(text: &[u8], home: Option<&[u8]>) -> Option<Vec<u8>
         rest = tail;
     }
     let mut index = 0;
-    while index < rest.len() {
-        match rest[index] {
+    while let Some(&byte) = rest.get(index) {
+        match byte {
             b'"' => {
-                let tail = rest[index + 1..].trim_ascii();
+                let tail = rest.get(index + 1..)?.trim_ascii();
                 return (tail.is_empty() || tail.starts_with(b"#")).then_some(value);
             },
             b'\\' => {
@@ -447,13 +455,13 @@ fn important_places(home: Option<&[u8]>, body: &[u8]) -> std::collections::BTree
         }
     }
     for line in body.split(|byte| *byte == b'\n') {
-        let Some(split) = line.iter().position(|byte| *byte == b'=') else { continue };
-        let name = line[..split].trim_ascii();
+        let mut pair = line.splitn(2, |byte| *byte == b'=');
+        let (Some(key_name), Some(assignment)) = (pair.next(), pair.next()) else { continue };
+        let name = key_name.trim_ascii();
         let Some((name, _)) = USER_DIRS.iter().find(|(key, _)| key.as_bytes() == name) else {
             continue;
         };
-        if let Some(path) =
-            user_dir_value(&line[split + 1..], home).filter(|path| path_uri(path).is_some())
+        if let Some(path) = user_dir_value(assignment, home).filter(|path| path_uri(path).is_some())
         {
             folders.insert(*name, path);
         }
@@ -662,7 +670,10 @@ pub(crate) fn remember_tabs(text: &str) {
     else {
         return;
     };
-    let tabs = if paths.len() == 1 && active == 0 && canonical_folder_key(&paths[0]).is_some() {
+    let tabs = if paths.len() == 1
+        && active == 0
+        && paths.first().is_some_and(|p| canonical_folder_key(p).is_some())
+    {
         None
     } else if let Some(set) = valid_tabs((active, paths)) {
         Some(set)
@@ -846,11 +857,7 @@ pub(crate) fn folder_key(uri: &hics_fm_core::Uri) -> String {
         return uri.to_string();
     }
     let bytes = uri.local_bytes();
-    let mut end = bytes.len();
-    while end > 1 && bytes[end - 1] == b'/' {
-        end -= 1;
-    }
-    hics_fm_core::Uri::from_absolute_bytes(&bytes[..end])
+    hics_fm_core::Uri::from_absolute_bytes(trim_path(bytes))
         .map(|uri| uri.to_string())
         .unwrap_or_else(|_| uri.to_string())
 }
@@ -1237,7 +1244,11 @@ mod document_integrity_tests {
         );
         assert_eq!(saved["views"]["file:///kept"]["zoom"], 48);
         assert_eq!(
-            saved["views"].as_object().ok_or_else(|| invalid("views object missing"))?.len(),
+            saved
+                .get("views")
+                .and_then(|v| v.as_object())
+                .ok_or_else(|| invalid("views object missing"))?
+                .len(),
             1
         );
         assert!(
@@ -1444,8 +1455,9 @@ pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {
         return value;
     }
     let Some(index) = choices.iter().position(|(k, _)| k == key) else { return 0 };
-    choices[..=index].rotate_right(1);
-    choices[0].1
+    let Some(items) = choices.get_mut(..=index) else { return 0 };
+    items.rotate_right(1);
+    items.first().map_or(0, |x| x.1)
 }
 
 /// Exercise the production views.json parser on untrusted bytes.

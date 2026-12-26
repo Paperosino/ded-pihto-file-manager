@@ -21,7 +21,7 @@ impl VfsBackend for GroupProbe {
         sizes.push(uris.len());
         let count = uris.len();
         if self.reject_group {
-            let uri = uris[0].clone();
+            let uri = uris.first()?.clone();
             return Some(Box::pin(async move { Err(VfsError::SourceChanged { uri }) }));
         }
         match sizes.len() {

@@ -179,8 +179,14 @@ fn destination_parent(target: &Uri) -> Result<Uri, hics_fm_vfs::VfsError> {
         .rposition(|byte| *byte == b'/')
         .filter(|split| split + 1 < bytes.len())
         .ok_or_else(|| VfsError::InvalidInput("missing destination leaf".into()))?;
-    Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))
+    Uri::from_absolute_bytes(if split == 0 {
+        b"/"
+    } else {
+        bytes
+            .get(..split)
+            .ok_or_else(|| VfsError::InvalidInput("missing destination parent".into()))?
+    })
+    .map_err(|error| VfsError::InvalidInput(error.to_string()))
 }
 
 // A case-only target that resolves to our single-link inode must go through

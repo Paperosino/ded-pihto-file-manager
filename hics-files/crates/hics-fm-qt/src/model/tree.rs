@@ -349,16 +349,20 @@ impl qobject::FolderModel {
                         },
                     );
                 }
-                let child = Uri::parse(value["uri"].as_str()?).ok()?;
+                let child = Uri::parse(value.get("uri").and_then(|v| v.as_str())?).ok()?;
                 let raw = crate::model::local_uri_bytes(&child).ok()?;
                 let split = raw.iter().rposition(|b| *b == b'/')?;
-                let parent = if split == 0 { b"/".as_slice() } else { &raw[..split] };
+                let parent = if split == 0 { b"/".as_slice() } else { raw.get(..split)? };
                 if parent != uri.local_bytes() {
                     return None;
                 }
-                let name = hics_fm_core::EntryName::new(raw[split + 1..].to_vec()).ok()?;
-                let id = value["id"].as_str()?.parse::<u64>().ok()?;
-                Some((hics_fm_core::EntryId(id), name, value["directory"].as_bool()?))
+                let name = hics_fm_core::EntryName::new(raw.get(split + 1..)?.to_vec()).ok()?;
+                let id = value.get("id").and_then(|v| v.as_str())?.parse::<u64>().ok()?;
+                Some((
+                    hics_fm_core::EntryId(id),
+                    name,
+                    value.get("directory").and_then(|v| v.as_bool())?,
+                ))
             })
             .collect::<Option<Vec<_>>>();
         match parsed {
@@ -379,24 +383,28 @@ impl qobject::FolderModel {
                 let mut source_bytes: usize =
                     sources.iter().map(|(uri, snapshot)| uri.len() + snapshot.snapshot.len()).sum();
                 for value in &values {
-                    let Some(snapshot) = value["sourceSnapshot"].as_str() else { continue };
+                    let Some(snapshot) = value.get("sourceSnapshot").and_then(|v| v.as_str())
+                    else {
+                        continue;
+                    };
                     let Ok(decoded) = crate::copy_sources::decode(snapshot) else { continue };
-                    if decoded.len() == 1
-                        && decoded[0].expected.is_some()
-                        && value["uri"].as_str() == Some(decoded[0].uri.as_str())
+                    let [item] = decoded.as_slice() else { continue };
+                    if item.expected.is_some()
+                        && value.get("uri").and_then(|v| v.as_str()) == Some(item.uri.as_str())
                     {
-                        source_bytes = source_bytes
-                            .saturating_add(decoded[0].uri.as_str().len() + snapshot.len());
+                        source_bytes =
+                            source_bytes.saturating_add(item.uri.as_str().len() + snapshot.len());
                         if source_bytes > 16 * 1024 * 1024 || sources.len() >= 100_000 {
                             break;
                         }
                         sources.insert(
-                            decoded[0].uri.to_string(),
+                            item.uri.to_string(),
                             Observation {
                                 snapshot: snapshot.to_string(),
-                                other_links: value["otherLinks"] == true,
-                                bytes: value["sizeBytes"].as_u64(),
-                                modified: value["modified"].as_i64(),
+                                other_links: value.get("otherLinks").and_then(|v| v.as_bool())
+                                    == Some(true),
+                                bytes: value.get("sizeBytes").and_then(|v| v.as_u64()),
+                                modified: value.get("modified").and_then(|v| v.as_i64()),
                             },
                         );
                     }

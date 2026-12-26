@@ -117,8 +117,12 @@ fn parent(uri: &Uri) -> Result<Uri, String> {
     if split + 1 == bytes.len() {
         return Err("non-leaf source/destination".to_owned());
     }
-    Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
-        .map_err(|error| error.to_string())
+    Uri::from_absolute_bytes(if split == 0 {
+        b"/"
+    } else {
+        bytes.get(..split).ok_or("missing URI parent")?
+    })
+    .map_err(|error| error.to_string())
 }
 fn child(parent: &Uri, name: &[u8]) -> Result<Uri, String> {
     let mut bytes = parent.local_bytes().to_vec();

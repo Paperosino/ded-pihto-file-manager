@@ -69,7 +69,7 @@ pub(super) fn inspect(
                 return Err("cancelled");
             }
             let count = source
-                .read(&mut bytes[used..(used + 8192).min(LIMIT)])
+                .read(bytes.get_mut(used..(used + 8192).min(LIMIT)).ok_or("read_failed")?)
                 .map_err(|_| "read_failed")?;
             if count == 0 {
                 break;
@@ -79,7 +79,7 @@ pub(super) fn inspect(
         if cancel.is_cancelled() {
             return Err("cancelled");
         }
-        let bytes = &bytes[..used];
+        let bytes = bytes.get(..used).ok_or("read_failed")?;
         if dimensions.is_none() {
             dimensions = size(bytes).filter(|(w, h)| *w > 0 && *h > 0);
             if let Some(pair) = dimensions {
@@ -173,9 +173,10 @@ impl Tiff<'_> {
         if value > max {
             return None;
         }
-        if sign == signs[0] {
+        let [positive, negative] = signs;
+        if sign == positive {
             Some(value)
-        } else if sign == signs[1] {
+        } else if sign == negative {
             Some(-value)
         } else {
             None

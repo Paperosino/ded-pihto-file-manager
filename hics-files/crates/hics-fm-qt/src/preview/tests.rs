@@ -592,3 +592,19 @@ fn stale_or_non_media_failure_is_ignored() {
     );
     assert!(!media_failure_applies("video", "", ""), "empty media source failure must be ignored");
 }
+
+#[test]
+fn preview_base64_vectors_and_text_prefixes() {
+    for (input, expected) in [
+        (b"".as_slice(), ""),
+        (b"f", "Zg=="),
+        (b"fo", "Zm8="),
+        (b"foo", "Zm9v"),
+        (&[251, 255, 255], "+///"),
+    ] {
+        assert_eq!(base64(input), expected, "base64 input {input:?}");
+    }
+    for bytes in [b"T".as_slice(), b"T1", b"T2\n", b"T0\n\xff"] {
+        assert!(parse_reply(bytes.to_vec()).is_err(), "invalid text reply {bytes:?}");
+    }
+}

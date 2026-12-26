@@ -369,18 +369,24 @@ fn paginate(snapshot: String) -> Vec<String> {
     let Ok(mut report) = serde_json::from_str::<serde_json::Value>(&snapshot) else {
         return vec![snapshot];
     };
-    let Some(rows) = report["rows"].as_array_mut() else { return vec![snapshot] };
+    let Some(rows) = report.get_mut("rows").and_then(|v| v.as_array_mut()) else {
+        return vec![snapshot];
+    };
     rows.truncate(hics_fm_core::DEFAULT_LIMIT);
     let mut rows = std::mem::take(rows).into_iter();
     let count = rows.len();
     let pages = count.div_ceil(1000).max(1);
-    report["totalRows"] = count.into();
-    report["pages"] = pages.into();
+    let Some(fields) = report.as_object_mut() else { return vec![snapshot] };
+    fields.insert("totalRows".into(), count.into());
+    fields.insert("pages".into(), pages.into());
     (0..pages)
         .map(|page| {
-            report["page"] = page.into();
-            report["rows"] = serde_json::Value::Array(rows.by_ref().take(1000).collect());
-            report.to_string()
+            fields.insert("page".into(), page.into());
+            fields.insert(
+                "rows".into(),
+                serde_json::Value::Array(rows.by_ref().take(1000).collect()),
+            );
+            serde_json::to_string(fields).unwrap_or_else(|_| snapshot.clone())
         })
         .collect()
 }

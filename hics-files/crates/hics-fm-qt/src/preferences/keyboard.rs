@@ -97,7 +97,10 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
         }
         let pdf = (0..data.len())
             .step_by(2)
-            .map(|i| u8::from_str_radix(&data[i..i + 2], 16).map_err(|_| invalid()))
+            .map(|i| {
+                u8::from_str_radix(data.get(i..i + 2).ok_or_else(invalid)?, 16)
+                    .map_err(|_| invalid())
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let target = dir.join("shortcuts.pdf");
         write_atomic(&target, &pdf).map_err(io)?;
@@ -121,17 +124,16 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
         Some(bytes) => decode(&bytes)?,
         None => DocumentMut::new(),
     };
-    doc["version"] = value(1);
+    doc.insert("version", value(1));
     if doc.get("kbd").is_some_and(|k| k.as_table_like().is_none()) {
         return Err(invalid());
     }
     // Indexing an absent section creates an inline value. Nested Item::Table
     // children of that value would silently disappear during serialization.
-    let section = doc
+    let mut section = doc
         .remove("kbd")
         .map_or_else(toml_edit::Table::new, |item| item.into_table().unwrap_or_default());
-    doc["kbd"] = toml_edit::Item::Table(section);
-    doc["kbd"]["scheme"] = value(&profile.scheme);
+    section.insert("scheme", value(&profile.scheme));
     let expected = profile.bindings.clone();
     let mut assignments = toml_edit::Table::new();
     let mut disabled = toml_edit::Table::new();
@@ -143,8 +145,9 @@ fn transact(path: &Path, op: &str, data: &str) -> Result<String, Failure> {
             assignments.insert(&id, value(array));
         }
     }
-    doc["kbd"]["bindings"] = toml_edit::Item::Table(assignments);
-    doc["kbd"]["disabled"] = toml_edit::Item::Table(disabled);
+    section.insert("bindings", toml_edit::Item::Table(assignments));
+    section.insert("disabled", toml_edit::Item::Table(disabled));
+    doc.insert("kbd", toml_edit::Item::Table(section));
     let bytes = doc.to_string();
     if bytes.len() as u64 > MAX_CONFIG_BYTES {
         return Err(invalid());

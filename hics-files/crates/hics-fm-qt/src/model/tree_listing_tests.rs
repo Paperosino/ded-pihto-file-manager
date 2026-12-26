@@ -51,19 +51,19 @@ async fn listing_transports_types_and_raw_names_without_following_symlinks()
     )?;
     assert_eq!(rows.len(), 2);
     for row in &rows {
-        let captured =
-            crate::copy_sources::decode(row["sourceSnapshot"].as_str().ok_or("snapshot missing")?)?;
+        let captured = crate::copy_sources::decode(
+            row.get("sourceSnapshot").and_then(|v| v.as_str()).ok_or("snapshot missing")?,
+        )?;
         assert_eq!(captured.len(), 1);
         assert!(captured[0].expected.is_some(), "Tree selection lost the first captured identity");
-        assert_eq!(Some(captured[0].uri.as_str()), row["uri"].as_str());
+        assert_eq!(Some(captured[0].uri.as_str()), row.get("uri").and_then(|v| v.as_str()));
     }
     let nested = rows.iter().find(|r| r["directory"] == true).ok_or("directory type lost")?;
-    let child = Uri::parse(nested["uri"].as_str().ok_or("URI")?)?;
+    let child = Uri::parse(nested.get("uri").and_then(|v| v.as_str()).ok_or("URI")?)?;
     assert_eq!(child.local_bytes(), raw.as_os_str().as_bytes());
     assert!(
-        rows.iter()
-            .any(|r| r["directory"] == false
-                && r["uri"].as_str().is_some_and(|u| u.ends_with("/link"))),
+        rows.iter().any(|r| r["directory"] == false
+            && r.get("uri").and_then(|v| v.as_str()).is_some_and(|u| u.ends_with("/link"))),
         "symlink missing or classified as a directory: {rows:?}"
     );
     let shown: Vec<serde_json::Value> = serde_json::from_str(

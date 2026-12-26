@@ -209,13 +209,18 @@ impl qobject::FolderModel {
         let mut out = String::new();
         let mut start = 0;
         for range in ranges {
-            out.push_str(&escape(&text[start..range.start]));
+            let (Some(before), Some(hit)) = (text.get(start..range.start), text.get(range.clone()))
+            else {
+                return QString::default();
+            };
+            out.push_str(&escape(before));
             out.push_str("<u><b>");
-            out.push_str(&escape(&text[range.clone()]));
+            out.push_str(&escape(hit));
             out.push_str("</b></u>");
             start = range.end;
         }
-        out.push_str(&escape(&text[start..]));
+        let Some(tail) = text.get(start..) else { return QString::default() };
+        out.push_str(&escape(tail));
         QString::from(&out)
     }
     pub fn cancel_sort(mut self: Pin<&mut Self>) {
@@ -371,13 +376,16 @@ impl qobject::FolderModel {
                 if worker_token.is_cancelled() {
                     return None;
                 }
-                let by_id = visible
+                let identities: Vec<_> = visible
+                    .iter()
+                    .map(|source| entries.get(*source).map(|entry| entry.id))
+                    .collect::<Option<_>>()?;
+                let by_id = identities
                     .iter()
                     .enumerate()
-                    .map(|(row, source)| i32::try_from(row).map(|row| (entries[*source].id, row)))
+                    .map(|(row, source)| i32::try_from(row).map(|row| (*source, row)))
                     .collect::<Result<BTreeMap<_, _>, _>>();
-                let identities: Vec<_> =
-                    visible.iter().map(|source| entries[*source].id.0).collect();
+                let identities: Vec<_> = identities.into_iter().map(|id| id.0).collect();
                 Some((visible, by_id, identities))
             })
             .await;
@@ -728,7 +736,12 @@ impl qobject::FolderModel {
             .iter()
             .enumerate()
             .map(|(row, source)| {
-                i32::try_from(row).map(|row| (self.rust().entries[*source].id, row))
+                let entry = self
+                    .rust()
+                    .entries
+                    .get(*source)
+                    .ok_or_else(|| "invalid visible row".to_string())?;
+                i32::try_from(row).map(|row| (entry.id, row)).map_err(|e| e.to_string())
             })
             .collect();
         let by_id = match by_id {
@@ -750,7 +763,9 @@ impl qobject::FolderModel {
             .visible
             .iter()
             .enumerate()
-            .filter(|(_, source)| !by_id.contains_key(&self.rust().entries[**source].id))
+            .filter(|(_, source)| {
+                self.rust().entries.get(**source).is_none_or(|entry| !by_id.contains_key(&entry.id))
+            })
             .map(|(row, _)| i32::try_from(row))
             .collect();
         let removed = match removed {
@@ -763,7 +778,7 @@ impl qobject::FolderModel {
         let inserted: Result<Vec<_>, _> = visible
             .iter()
             .filter_map(|source| {
-                let entry = &self.rust().entries[*source];
+                let entry = self.rust().entries.get(*source)?;
                 if self.rust().row_by_id.contains_key(&entry.id) {
                     return None;
                 }

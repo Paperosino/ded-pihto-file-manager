@@ -269,7 +269,10 @@ pub(super) async fn fill_window(
     let mut vanished = Vec::new();
     for (index, stat) in indices.into_iter().zip(stats) {
         match stat {
-            Ok(meta) => entries[index].apply_observation(&meta),
+            Ok(meta) => entries
+                .get_mut(index)
+                .ok_or_else(|| VfsError::InvalidInput("invalid observation slot".into()))?
+                .apply_observation(&meta),
             Err(VfsError::NotFound { .. }) => vanished.push(index),
             Err(VfsError::PermissionDenied { .. }) => {},
             Err(error) => return Err(error),

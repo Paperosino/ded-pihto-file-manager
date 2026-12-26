@@ -81,11 +81,12 @@ impl qobject::FolderModel {
                         let receipts: Vec<_> = values
                             .iter()
                             .filter_map(|value| {
-                                let source =
-                                    crate::copy_sources::decode(value["sourceSnapshot"].as_str()?)
-                                        .ok()?
-                                        .into_iter()
-                                        .next()?;
+                                let source = crate::copy_sources::decode(
+                                    value.get("sourceSnapshot").and_then(|v| v.as_str())?,
+                                )
+                                .ok()?
+                                .into_iter()
+                                .next()?;
                                 Some((source.uri.to_string(), source.expected?))
                             })
                             .collect();
@@ -101,8 +102,9 @@ impl qobject::FolderModel {
                         }
                         if !show_hidden {
                             values.retain(|value| {
-                                value["uri"]
-                                    .as_str()
+                                value
+                                    .get("uri")
+                                    .and_then(|v| v.as_str())
                                     .and_then(|text| Uri::parse(text).ok())
                                     .is_some_and(|uri| {
                                         !uri.local_bytes()
@@ -709,7 +711,7 @@ impl qobject::FolderModel {
         }
         let Some(parent) = state.uri.as_ref() else { return -2 };
         let Ok(sources) = crate::copy_sources::decode(&snapshot.to_string()) else { return -2 };
-        if sources.len() != 1 || sources[0].expected.is_none() {
+        if sources.len() != 1 || sources.first().is_none_or(|s| s.expected.is_none()) {
             return -2;
         }
         matching_visible_source_ids(parent, &state.entries, &state.visible, &sources)

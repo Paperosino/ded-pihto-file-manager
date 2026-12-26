@@ -175,7 +175,7 @@ fn detect_entry(
         cache,
         hics_fm_backend_local::ObjectKind::File,
         &name,
-        Some(&bytes[..read]),
+        bytes.get(..read),
     ))
 }
 /// Must run inside the bounded collection worker, never during Qt row publication.
@@ -456,7 +456,12 @@ pub(crate) fn compare_names(a: &[u8], b: &[u8]) -> std::cmp::Ordering {
     }
 }
 pub(crate) fn sort_indices(entries: &[DirEntry], visible: &mut [usize], sort: EntrySort) {
-    visible.sort_by(|a, b| compare_entries(sort, &entries[*a], &entries[*b]));
+    visible.sort_by(|a, b| match (entries.get(*a), entries.get(*b)) {
+        (Some(left), Some(right)) => compare_entries(sort, left, right),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        _ => a.cmp(b),
+    });
 }
 pub(crate) async fn enrich_sort_metadata(
     entries: Arc<Vec<DirEntry>>,
@@ -505,9 +510,12 @@ pub(crate) async fn enrich_sort_metadata(
             // A vanished or inaccessible sibling has an unknown sort key.
             // Whole-request cancellation and deadline errors propagate above.
             let Ok(metadata) = metadata else { continue };
-            entries[index].allocated = metadata.blocks.and_then(|n| n.checked_mul(512));
-            entries[index].size = metadata.size;
-            entries[index].modified = metadata.mtime;
+            let entry = entries
+                .get_mut(index)
+                .ok_or_else(|| VfsError::InvalidInput("invalid sort slot".into()))?;
+            entry.allocated = metadata.blocks.and_then(|n| n.checked_mul(512));
+            entry.size = metadata.size;
+            entry.modified = metadata.mtime;
         }
         start = end;
     }

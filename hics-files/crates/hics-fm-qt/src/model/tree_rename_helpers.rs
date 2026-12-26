@@ -12,8 +12,8 @@ pub(super) fn tree_rename_source(
     let identity = source.expected?;
     let bytes = source.uri.local_bytes();
     let at = bytes.iter().rposition(|byte| *byte == b'/')?;
-    let parent = Uri::from_absolute_bytes(if at == 0 { b"/" } else { &bytes[..at] }).ok()?;
-    let name = EntryName::new(bytes[at + 1..].to_vec()).ok()?;
+    let parent = Uri::from_absolute_bytes(if at == 0 { b"/" } else { bytes.get(..at)? }).ok()?;
+    let name = EntryName::new(bytes.get(at + 1..)?.to_vec()).ok()?;
     Some((source.uri, identity, parent, name))
 }
 // Listing generations do not grant mutation authority: the engine checks the frozen
@@ -29,7 +29,7 @@ pub(super) fn remap_tree_uri(uri: &Uri, from: &Uri, to: &Uri) -> Option<Uri> {
     let prefix = from.local_bytes();
     if raw == prefix || (raw.starts_with(prefix) && raw.get(prefix.len()) == Some(&b'/')) {
         let mut mapped = to.local_bytes().to_vec();
-        mapped.extend_from_slice(&raw[prefix.len()..]);
+        mapped.extend_from_slice(raw.get(prefix.len()..)?);
         Uri::from_absolute_bytes(&mapped).ok()
     } else {
         Some(uri.clone())

@@ -113,16 +113,16 @@ pub(crate) fn load(directory: &Path) -> io::Result<Option<Loaded>> {
 fn validate(report: &Value) -> io::Result<String> {
     use hics_fm_core::Uri;
     use std::collections::HashSet;
-    if report["format"] != "hics-copy-report"
-        || report["version"].as_u64() != Some(1)
-        || report["resultsComplete"] != true
+    if report.get("format").and_then(Value::as_str) != Some("hics-copy-report")
+        || report.get("version").and_then(|v| v.as_u64()) != Some(1)
+        || report.get("resultsComplete").and_then(Value::as_bool) != Some(true)
     {
         return Err(invalid(&crate::model::message("report_format", &[]).to_string()));
     }
-    let requested = report["requestedSources"].as_array().ok_or_else(|| {
+    let requested = report.get("requestedSources").and_then(|v| v.as_array()).ok_or_else(|| {
         invalid(&crate::model::message("report_sources_missing", &[]).to_string())
     })?;
-    let rows = report["results"].as_array().ok_or_else(|| {
+    let rows = report.get("results").and_then(|v| v.as_array()).ok_or_else(|| {
         invalid(&crate::model::message("report_results_missing", &[]).to_string())
     })?;
     if requested.len() > 10_000 || rows.len() > requested.len() {
@@ -149,16 +149,16 @@ fn validate(report: &Value) -> io::Result<String> {
     let (mut copied, mut failed, mut warnings) = (0_u64, 0_u64, 0_u64);
     let mut step_count = 0_usize;
     for row in rows {
-        let uri = canonical(&row["uri"])?;
+        let uri = canonical(row.get("uri").unwrap_or(&Value::Null))?;
         if !sources.contains(&uri) || !processed.insert(uri) {
             return Err(invalid(&crate::model::message("report_mismatch", &[]).to_string()));
         }
         for key in ["name", "detail"] {
-            if !row[key].is_string() {
+            if !row.get(key).is_some_and(Value::is_string) {
                 return Err(invalid(&crate::model::message("report_text", &[]).to_string()));
             }
         }
-        match row["status"].as_str() {
+        match row.get("status").and_then(|v| v.as_str()) {
             Some("ok") => copied += 1,
             Some("warning") => {
                 copied += 1;
@@ -202,8 +202,8 @@ fn validate(report: &Value) -> io::Result<String> {
                 return Err(invalid(&crate::model::message("report_many_steps", &[]).to_string()));
             }
             for step in steps {
-                canonical(&step["targetUri"])?;
-                let id = step["operationId"].as_str().ok_or_else(|| {
+                canonical(step.get("targetUri").unwrap_or(&Value::Null))?;
+                let id = step.get("operationId").and_then(|v| v.as_str()).ok_or_else(|| {
                     invalid(&crate::model::message("report_missing_id", &[]).to_string())
                 })?;
                 if id.len() != 26
@@ -219,7 +219,7 @@ fn validate(report: &Value) -> io::Result<String> {
             if !flags.is_object()
                 || ["xattrsUnsupported", "selinuxDenied", "capabilitiesDenied"]
                     .iter()
-                    .any(|key| !flags[*key].is_boolean())
+                    .any(|key| !flags.get(*key).is_some_and(Value::is_boolean))
                 || ["ownerDenied", "specialBitsCleared"]
                     .iter()
                     .filter_map(|key| flags.get(*key))
@@ -229,7 +229,9 @@ fn validate(report: &Value) -> io::Result<String> {
             }
         }
     }
-    let summary = &report["summary"];
+    let summary = report
+        .get("summary")
+        .ok_or_else(|| invalid(&crate::model::message("report_incomplete", &[]).to_string()))?;
     for (key, expected) in [
         ("total", requested.len() as u64),
         ("processed", rows.len() as u64),
@@ -238,7 +240,7 @@ fn validate(report: &Value) -> io::Result<String> {
         ("warnings", warnings),
         ("unprocessed", (requested.len() - rows.len()) as u64),
     ] {
-        if summary[key].as_u64() != Some(expected) {
+        if summary.get(key).and_then(Value::as_u64) != Some(expected) {
             return Err(invalid(&crate::model::message("report_counters", &[]).to_string()));
         }
     }
@@ -248,8 +250,9 @@ fn validate(report: &Value) -> io::Result<String> {
         return Err(invalid(&crate::model::message("report_incomplete", &[]).to_string()));
     }
     // Bound GUI transport separately from the preserved diagnostic archive.
-    let error = summary["error"]
-        .as_str()
+    let error = summary
+        .get("error")
+        .and_then(Value::as_str)
         .ok_or_else(|| invalid(&crate::model::message("report_reason", &[]).to_string()))?;
     let truncated = error.chars().nth(4096).is_some();
     let mut visible_error: String = error.chars().take(4096).collect();
@@ -312,7 +315,7 @@ mod tests {
             assert!(encoded.len() < 30 * 1024, "summary exceeded 30 KiB: {} bytes", encoded.len());
             let summary: Value = serde_json::from_str(&encoded)?;
             assert_eq!(summary["errorTruncated"], true);
-            let visible = summary["error"].as_str().ok_or("error")?;
+            let visible = summary.get("error").and_then(|v| v.as_str()).ok_or("error")?;
             assert!(
                 visible.starts_with(&text.chars().take(4096).collect::<String>()),
                 "summary lost first 4096 characters"

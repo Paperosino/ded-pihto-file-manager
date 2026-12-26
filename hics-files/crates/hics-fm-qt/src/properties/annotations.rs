@@ -81,7 +81,7 @@ impl qobject::PropertiesModel {
                             path,
                             (&action, &value),
                             (id.device_major, id.device_minor, id.inode),
-                            &snapshot["own"],
+                            snapshot.get("own").unwrap_or(&serde_json::Value::Null),
                             |meta| if admit(meta) { Ok(()) } else { Err(Error::Conflict) },
                         )
                         .map(drop)

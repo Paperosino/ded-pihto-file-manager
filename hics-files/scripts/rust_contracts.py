@@ -25,7 +25,7 @@ CHECKED_PATHS = {Path("crates/hics-fm-backend-local/src") / name for name in (
 # All production storage modules, including newly added transports.
 STORAGE = Path("crates/hics-fm-storage/src")
 CHECKED_PATHS.update(STORAGE.rglob("*.rs"))
-for name in ("core", "api", "vfs", "backend-gvfs", "testkit", "test-fs", "meta", "search", "cli"):
+for name in ("core", "api", "vfs", "backend-gvfs", "testkit", "test-fs", "meta", "search", "cli", "qt"):
     root = Path("crates") / f"hics-fm-{name}" / "src"
     require(root.is_dir(), f"missing checked crate: {root}")
     CHECKED_PATHS.update(root.rglob("*.rs"))

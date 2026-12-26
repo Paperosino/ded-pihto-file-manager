@@ -210,11 +210,11 @@ fn complete_archive_keeps_all_raw_uris_and_details_beyond_preview_limit()
     }
     requested.push(Value::String("file:///source/not-processed".into()));
     let preview = report.snapshot_value(true);
-    assert_eq!(preview["rows"].as_array().ok_or("preview")?.len(), 200);
+    assert_eq!(preview.get("rows").and_then(|v| v.as_array()).ok_or("preview")?.len(), 200);
     assert_eq!(preview["rows"][0]["detail"].as_str().ok_or("detail")?.chars().count(), 512);
     assert_eq!(preview["truncated"], true);
     let archive = archive_report(report, requested, "/target".into());
-    assert_eq!(archive["results"].as_array().ok_or("results")?.len(), 500);
+    assert_eq!(archive.get("results").and_then(|v| v.as_array()).ok_or("results")?.len(), 500);
     assert_eq!(archive["results"][499]["detail"], detail);
     assert_eq!(archive["results"][499]["uri"], "file:///source/499-%FF%0A");
     assert_eq!(archive["resultsComplete"], true);
@@ -1376,7 +1376,7 @@ async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<()
     assert_eq!((report.total, report.processed, report.copied, report.failed), (10, 10, 9, 1));
     let requested = inputs.iter().map(|source| Value::String(source.to_string())).collect();
     let saved = archive_report(report, requested, target.display().to_string());
-    let rows = saved["results"].as_array().ok_or("results")?;
+    let rows = saved.get("results").and_then(|v| v.as_array()).ok_or("results")?;
     assert_eq!(rows.len(), 10);
     for (index, row) in (0..10u8).zip(rows) {
         let path = target.join(index.to_string());
@@ -1384,7 +1384,11 @@ async fn ten_sources_one_unreadable_preserves_all_report_outcomes() -> Result<()
         if index == 4 {
             assert_eq!(row["status"], "error");
             assert!(
-                !row["detail"].as_str().ok_or("error reason")?.trim().is_empty(),
+                !row.get("detail")
+                    .and_then(|v| v.as_str())
+                    .ok_or("error reason")?
+                    .trim()
+                    .is_empty(),
                 "failure for {path:?} has no explanation"
             );
             hics_fm_test_fs::assert_absent!(

@@ -34,7 +34,13 @@ impl Queue {
     }
     fn push(&mut self, lane: Priority, heavy: bool) -> u64 {
         self.next += 1;
-        self.lanes[lane as usize].push_back((self.next, heavy));
+        let [visible, prefetch, background] = &mut self.lanes;
+        match lane {
+            Priority::Visible => visible,
+            Priority::Prefetch => prefetch,
+            Priority::Background => background,
+        }
+        .push_back((self.next, heavy));
         self.next
     }
     fn candidate(&self, limit: usize) -> Option<(usize, usize, u64)> {
@@ -43,8 +49,8 @@ impl Queue {
         }
         (0..ROUND.len()).find_map(|i| {
             let pos = (self.cursor + i) % ROUND.len();
-            let lane = ROUND[pos];
-            let &(id, heavy) = self.lanes[lane].front()?;
+            let lane = *ROUND.get(pos)?;
+            let &(id, heavy) = self.lanes.get(lane)?.front()?;
             (!heavy || !self.heavy).then_some((pos, lane, id))
         })
     }
@@ -53,7 +59,9 @@ impl Queue {
         if head != id {
             return false;
         }
-        let Some((_, heavy)) = self.lanes[lane].pop_front() else { return false };
+        let Some((_, heavy)) = self.lanes.get_mut(lane).and_then(VecDeque::pop_front) else {
+            return false;
+        };
         self.heavy |= heavy;
         self.running += 1;
         self.cursor = (pos + 1) % ROUND.len();

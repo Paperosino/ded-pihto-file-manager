@@ -517,10 +517,14 @@ fn split(uri: &Uri) -> Result<(Uri, EntryName), String> {
         .iter()
         .rposition(|byte| *byte == b'/')
         .ok_or_else(|| crate::model::message("batch_parent_missing", &[]).to_string())?;
+    let (parent, leaf) = bytes
+        .split_at_checked(index)
+        .and_then(|(p, l)| Some((p, l.strip_prefix(b"/")?)))
+        .ok_or_else(|| crate::model::message("batch_parent_missing", &[]).to_string())?;
     Ok((
-        Uri::from_absolute_bytes(if index == 0 { b"/" } else { &bytes[..index] })
+        Uri::from_absolute_bytes(if parent.is_empty() { b"/" } else { parent })
             .map_err(|e| e.to_string())?,
-        EntryName::new(bytes[index + 1..].to_vec()).map_err(|e| e.to_string())?,
+        EntryName::new(leaf.to_vec()).map_err(|e| e.to_string())?,
     ))
 }
 async fn prepare(
@@ -643,9 +647,12 @@ fn plan(
         }
     }
     let mut changed = 0;
-    for (index, row) in preview.rows.iter().enumerate() {
+    if preview.rows.len() != frozen.len() {
+        return Err(message("batch_parent_missing", &[]).to_string());
+    }
+    for (row, source) in preview.rows.iter().zip(frozen.iter()) {
         let target = row.new.as_ref().and_then(|name| {
-            let mut bytes = frozen[index].parent.local_bytes().to_vec();
+            let mut bytes = source.parent.local_bytes().to_vec();
             if !bytes.ends_with(b"/") {
                 bytes.push(b'/');
             }
@@ -655,9 +662,8 @@ fn plan(
         if row.verdict == BatchVerdict::Changed {
             changed += 1;
         }
-        rows.push(json!({"old":row.old.display_one_line(),"new":row.new.as_ref().map(|name|name.display_one_line()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":frozen[index].source.to_string(),"targetUri":target.as_ref().map(Uri::as_str)}));
+        rows.push(json!({"old":row.old.display_one_line(),"new":row.new.as_ref().map(|name|name.display_one_line()),"verdict":format!("{:?}",row.verdict),"error":row.error,"sourceUri":source.source.to_string(),"targetUri":target.as_ref().map(Uri::as_str)}));
         if preview.can_apply && row.verdict == BatchVerdict::Changed {
-            let source = &frozen[index];
             let mut bytes = source.parent.local_bytes().to_vec();
             if !bytes.ends_with(b"/") {
                 bytes.push(b'/');
@@ -683,7 +689,7 @@ fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
         return Err(crate::model::message("batch_settings_limit", &[]).to_string());
     }
     let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
-    let string = |key: &str| value[key].as_str().unwrap_or("").to_owned();
+    let string = |key: &str| value.get(key).and_then(|v| v.as_str()).unwrap_or("").to_owned();
     Ok({
         let mut settings = BatchRenameSpec::default();
         settings.mode = match string("mode").as_str() {
@@ -695,14 +701,15 @@ fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
         settings.pattern = string("pattern");
         settings.find = string("find");
         settings.replacement = string("replacement");
-        settings.regex = value["regex"].as_bool().unwrap_or(false);
+        settings.regex = value.get("regex").and_then(|v| v.as_bool()).unwrap_or(false);
         settings.numbering = {
             let mut settings = Numbering::default();
-            settings.start = value["start"].as_i64().unwrap_or(1);
-            settings.step = value["step"].as_i64().unwrap_or(1);
-            settings.padding = usize::try_from(value["padding"].as_u64().unwrap_or(0))
-                .map_err(|e| e.to_string())?;
-            settings.reverse = value["reverse"].as_bool().unwrap_or(false);
+            settings.start = value.get("start").and_then(|v| v.as_i64()).unwrap_or(1);
+            settings.step = value.get("step").and_then(|v| v.as_i64()).unwrap_or(1);
+            settings.padding =
+                usize::try_from(value.get("padding").and_then(|v| v.as_u64()).unwrap_or(0))
+                    .map_err(|e| e.to_string())?;
+            settings.reverse = value.get("reverse").and_then(|v| v.as_bool()).unwrap_or(false);
             settings
         };
         settings.case = match string("case").as_str() {
@@ -712,7 +719,7 @@ fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
             "Sentence" => CaseTransform::Sentence,
             _ => CaseTransform::None,
         };
-        settings.translit = value["translit"].as_bool().unwrap_or(false);
+        settings.translit = value.get("translit").and_then(|v| v.as_bool()).unwrap_or(false);
         settings.apply_to = match string("scope").as_str() {
             "Ext" => RenameScope::Ext,
             "Both" => RenameScope::Both,

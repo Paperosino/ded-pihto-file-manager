@@ -445,7 +445,7 @@ impl qobject::PasteJob {
                         Err(error) => return Err(error),
                     };
                     if let Some(items) = &pinned {
-                        if !items[sources.len()].expected.zip(captured.expected)
+                        if !items.get(sources.len()).and_then(|item|item.expected).zip(captured.expected)
                             .is_some_and(|(a,b)|a.matches_observation(b)) {
                             return Err(crate::model::message("copy_source_identity", &[]).to_string());
                         }
@@ -616,8 +616,8 @@ impl qobject::PasteJob {
                         }
                         for source in changed {
                             let bytes = source.local_bytes();
-                            if let Some(split) = bytes.iter().rposition(|b|*b == b'/') {
-                                if let Ok(parent) = Uri::from_absolute_bytes(if split == 0 {b"/"} else {&bytes[..split]}) {
+                            if let Some(parent_bytes) = bytes.iter().rposition(|b|*b == b'/').and_then(|n|bytes.get(..n.max(1))) {
+                                if let Ok(parent) = Uri::from_absolute_bytes(parent_bytes) {
                                     job.as_mut().directory_changed(&QString::from(parent.as_str()));
                                 }
                             }

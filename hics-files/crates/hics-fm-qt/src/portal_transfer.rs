@@ -56,8 +56,9 @@ pub(super) async fn retrieve(
     let mut sources = Vec::new();
     for path in names {
         if path.len() > 4096
-            || !path.starts_with('/')
-            || path[1..].split('/').any(|s| matches!(s, "" | "." | ".."))
+            || path
+                .strip_prefix('/')
+                .is_none_or(|tail| tail.split('/').any(|s| matches!(s, "" | "." | "..")))
         {
             return Err(failure());
         }

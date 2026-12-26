@@ -120,10 +120,11 @@ pub(super) async fn run(
         let mut delivered = false;
         loop {
             let mut size = [0; 4];
-            if output.read(&mut size[..1]).await? == 0 {
+            let (first, rest) = size.split_at_mut(1);
+            if output.read(first).await? == 0 {
                 return Ok::<_, io::Error>(delivered);
             }
-            output.read_exact(&mut size[1..]).await?;
+            output.read_exact(rest).await?;
             let len = u32::from_le_bytes(size) as usize;
             if len > RESPONSE || (len == 0) != request.is_none() {
                 return Err(io::ErrorKind::InvalidData.into());

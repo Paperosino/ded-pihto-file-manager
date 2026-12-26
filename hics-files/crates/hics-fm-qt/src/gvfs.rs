@@ -32,7 +32,7 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
                     "label":format!("{} · {}",m.kind().to_uppercase(),m.label())})
                 })
                 .collect::<Vec<_>>();
-            let ids = rows.iter().filter_map(|r| r["id"].as_str().map(str::to_owned)).collect();
+            let ids = rows.iter().filter_map(|r| r.get("id").and_then(|v| v.as_str()).map(str::to_owned)).collect();
             tx.send_replace((json!(rows).to_string(), ids));
         });
         let publish = async {
@@ -76,7 +76,7 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) async fn open(input: &str) -> Result<Value, StorageError> {
     let row: Value = serde_json::from_str(input).map_err(|_| StorageError::Invalid)?;
-    let id = row["id"].as_str().ok_or(StorageError::Invalid)?;
+    let id = row.get("id").and_then(|v| v.as_str()).ok_or(StorageError::Invalid)?;
     let cx = OpContext::new(DirGeneration(1));
     let mount = mounts(&cx)
         .await
@@ -196,7 +196,7 @@ async fn browse(
     {
         return Err(StorageError::Changed);
     }
-    items.sort_by_key(|v| v["folder"] != true);
+    items.sort_by_key(|v| v.get("folder").and_then(|v| v.as_bool()) != Some(true));
     Ok(
         json!({"gvfsListing":{"scheme":"gvfs","directory":directory,"id":id,"title":title,"back":!parts.is_empty(),"parts":parts,"items":items}}),
     )
