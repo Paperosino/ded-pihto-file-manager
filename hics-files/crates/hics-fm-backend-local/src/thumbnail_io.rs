@@ -24,8 +24,10 @@ fn invalid(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, reason)
 }
 fn leaf(name: &OsStr) -> io::Result<()> {
-    let mut parts = Path::new(name).components();
-    if !matches!(parts.next(), Some(Component::Normal(_))) || parts.next().is_some() {
+    // Path::components normalizes "dir/." and trailing separators. mkdirat
+    // and unlinkat must receive exactly one raw component, including on errors.
+    let bytes = name.as_bytes();
+    if matches!(bytes, b"" | b"." | b"..") || bytes.contains(&b'/') || bytes.contains(&0) {
         return Err(invalid("cache.component"));
     }
     Ok(())
@@ -37,9 +39,18 @@ fn owned(fd: &OwnedFd) -> io::Result<()> {
     }
     Ok(())
 }
+fn cache_open(
+    parent: &OwnedFd,
+    name: impl AsRef<OsStr>,
+    flags: OFlags,
+    mode: Mode,
+) -> rustix::io::Result<OwnedFd> {
+    crate::namespace::confined(parent, name.as_ref(), flags, mode, fs::ResolveFlags::NO_SYMLINKS)
+}
+
 fn directory_at(parent: &OwnedFd, name: &OsStr, create: bool) -> io::Result<OwnedFd> {
     leaf(name)?;
-    match fs::openat(parent, name, DIR_FLAGS, Mode::empty()) {
+    match cache_open(parent, name, DIR_FLAGS, Mode::empty()) {
         Ok(fd) => Ok(fd),
         Err(Errno::NOENT) if create => {
             match fs::mkdirat(parent, name, Mode::from_raw_mode(0o700)) {
@@ -47,7 +58,7 @@ fn directory_at(parent: &OwnedFd, name: &OsStr, create: bool) -> io::Result<Owne
                 Err(error) => return Err(error.into()),
             }
             // A concurrent substitution is rejected by NOFOLLOW, including after mkdir.
-            fs::openat(parent, name, DIR_FLAGS, Mode::empty()).map_err(Into::into)
+            cache_open(parent, name, DIR_FLAGS, Mode::empty()).map_err(Into::into)
         },
         Err(error) => Err(error.into()),
     }
@@ -116,7 +127,7 @@ impl CacheDir {
         Ok(Self { fd })
     }
     pub(super) fn try_lock(&self) -> io::Result<Option<File>> {
-        let fd = fs::openat(
+        let fd = cache_open(
             &self.fd,
             ".hics-admission.lock",
             OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CREATE,
@@ -191,7 +202,7 @@ impl CacheDir {
         opened: impl FnOnce(),
     ) -> io::Result<Option<Vec<u8>>> {
         leaf(name)?;
-        let fd = match fs::openat(
+        let fd = match cache_open(
             &self.fd,
             name,
             OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK,
@@ -276,7 +287,7 @@ impl CacheDir {
             })
             .collect();
         let temporary = OsString::from(format!(".hics-{nonce}.tmp"));
-        let fd = fs::openat(
+        let fd = cache_open(
             &self.fd,
             &temporary,
             OFlags::WRONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::CREATE | OFlags::EXCL,
@@ -365,6 +376,53 @@ mod tests {
 
     fn directory(root: &Path) -> io::Result<CacheDir> {
         CacheDir::open(root, &[], true)?.ok_or_else(|| io::Error::other("missing directory"))
+    }
+
+    #[test]
+    fn admission_lock_rejects_symlink_and_stays_exclusive() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        let path = root.path().join(".hics-admission.lock");
+        dir.write(OsStr::new("other"), b"original")?;
+        symlink("other", &path)?;
+        assert_eq!(dir.try_lock().err().and_then(|e| e.raw_os_error()), Some(libc::ELOOP));
+        stdfs::remove_file(path)?;
+        let held = dir.try_lock()?.ok_or_else(|| io::Error::other("missing lock"))?;
+        assert!(dir.try_lock()?.is_none(), "second owner acquired the same lock");
+        drop(held);
+        assert!(dir.try_lock()?.is_some(), "unreleased cache lock");
+        assert_eq!(stdfs::read(root.path().join("other"))?, b"original");
+        Ok(())
+    }
+
+    #[test]
+    fn exact_cache_components_and_no_symlink_traversal() -> io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let dir = directory(root.path())?;
+        for bad in ["", ".", "..", "sub/", "sub/.", "sub//", "sub/file", "/sub", "nul\0"] {
+            let name = OsStr::new(bad);
+            assert_eq!(
+                directory_at(&dir.fd, name, true).err().map(|e| e.kind()),
+                Some(io::ErrorKind::InvalidInput),
+                "{bad:?}"
+            );
+            assert_eq!(
+                dir.remove(name).err().map(|e| e.kind()),
+                Some(io::ErrorKind::InvalidInput),
+                "{bad:?}"
+            );
+        }
+        let raw = OsStr::from_bytes(b"raw-\xff");
+        dir.write(raw, b"data")?;
+        assert_eq!(dir.read(raw, 4)?, Some(b"data".to_vec()));
+        stdfs::create_dir(root.path().join("real"))?;
+        symlink("real", root.path().join("alias"))?;
+        assert_eq!(
+            cache_open(&dir.fd, "alias/member", OFlags::CREATE | OFlags::WRONLY, Mode::RUSR).err(),
+            Some(Errno::LOOP)
+        );
+        assert_eq!(stdfs::read_dir(root.path().join("real"))?.count(), 0);
+        Ok(())
     }
 
     #[test]

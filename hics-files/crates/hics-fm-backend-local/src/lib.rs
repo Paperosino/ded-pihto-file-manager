@@ -861,23 +861,18 @@ fn list_directory(
     // Ordinary navigation may select a directory symlink. Resolve that once
     // with O_PATH, then enumerate "." relative to the pinned directory.
     let pin = if let Some((root, prefix)) = anchor {
-        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+        use rustix::fs::{Mode, OFlags, ResolveFlags};
         let suffix =
             path.get(*prefix..).ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })?;
         let suffix = suffix.strip_prefix(b"/").unwrap_or(suffix);
         let relative = if suffix.is_empty() { b".".as_slice() } else { suffix };
-        match namespace::retry_resolution(|| {
-            openat2(
-                root.as_ref(),
-                OsStr::from_bytes(relative),
-                OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-                Mode::empty(),
-                ResolveFlags::BENEATH
-                    | ResolveFlags::NO_XDEV
-                    | ResolveFlags::NO_SYMLINKS
-                    | ResolveFlags::NO_MAGICLINKS,
-            )
-        }) {
+        match namespace::confined(
+            root.as_ref(),
+            OsStr::from_bytes(relative),
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
+            Mode::empty(),
+            ResolveFlags::NO_XDEV | ResolveFlags::NO_SYMLINKS,
+        ) {
             Ok(fd) => std::fs::File::from(fd),
 
             Err(e) => return Err(VfsError::from_io(e.into(), uri)),
@@ -1010,13 +1005,15 @@ fn list_directory(
                         // A separate O_PATH probe never supplies row metadata. Do not follow
                         // magic links or trigger mounts across a filesystem boundary.
                         use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-                        entry.broken_link = openat2(
-                            &directory,
-                            entry.name.as_bytes(),
-                            OFlags::PATH | OFlags::CLOEXEC,
-                            Mode::empty(),
-                            ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
-                        )
+                        entry.broken_link = namespace::retry_resolution(|| {
+                            openat2(
+                                &directory,
+                                entry.name.as_bytes(),
+                                OFlags::PATH | OFlags::CLOEXEC,
+                                Mode::empty(),
+                                ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
+                            )
+                        })
                         .or_else(|err| {
                             // NO_XDEV also refuses the initial jump to / in an absolute
                             // symlink. Start that lookup at / and keep the same fence.
@@ -1039,13 +1036,15 @@ fn list_directory(
                             if relative.is_empty() {
                                 return Ok(root);
                             }
-                            openat2(
-                                &root,
-                                relative,
-                                OFlags::PATH | OFlags::CLOEXEC,
-                                Mode::empty(),
-                                ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
-                            )
+                            namespace::retry_resolution(|| {
+                                openat2(
+                                    &root,
+                                    relative,
+                                    OFlags::PATH | OFlags::CLOEXEC,
+                                    Mode::empty(),
+                                    ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_XDEV,
+                                )
+                            })
                         })
                         .is_err_and(|e| {
                             matches!(

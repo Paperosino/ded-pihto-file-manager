@@ -55,6 +55,17 @@ pub(crate) fn beneath(
     flags: rustix::fs::OFlags,
     mode: rustix::fs::Mode,
 ) -> rustix::io::Result<std::os::fd::OwnedFd> {
+    confined(parent, name, flags, mode, rustix::fs::ResolveFlags::empty())
+}
+
+/// Callers may only strengthen the resolution policy, never replace its base flags.
+pub(crate) fn confined(
+    parent: &impl std::os::fd::AsFd,
+    name: impl rustix::path::Arg + Copy,
+    flags: rustix::fs::OFlags,
+    mode: rustix::fs::Mode,
+    extra: rustix::fs::ResolveFlags,
+) -> rustix::io::Result<std::os::fd::OwnedFd> {
     use rustix::fs::{OFlags, ResolveFlags, openat2};
     retry_resolution(|| {
         openat2(
@@ -62,7 +73,7 @@ pub(crate) fn beneath(
             name,
             flags | OFlags::CLOEXEC,
             mode,
-            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
+            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | extra,
         )
     })
 }
@@ -216,4 +227,45 @@ fn shared_opener_refuses_implicit_cwd_and_parent_escape() -> Result<(), Box<dyn 
     use std::os::unix::fs::MetadataExt;
     assert_eq!(opened.metadata()?.ino(), root.metadata()?.ino());
     Ok(())
+}
+
+#[test]
+fn exchanged_directory_cannot_redirect_parent_lookup() -> io::Result<()> {
+    use rustix::fs::{RenameFlags, renameat_with};
+    use std::{fs, sync::Barrier, thread};
+    let temp = tempfile::tempdir()?;
+    let make = |name: &str| -> io::Result<File> {
+        let base = temp.path().join(name);
+        fs::create_dir_all(base.join("slot"))?;
+        fs::write(base.join("marker"), name)?;
+        File::open(base)
+    };
+    let inside = make("inside")?;
+    let outside = make("outside")?;
+    let read = || -> io::Result<()> {
+        let file = opened(&inside, c"slot/../marker", libc::O_RDONLY, 0)?;
+        assert_eq!(io::read_to_string(file)?, "inside");
+        Ok(())
+    };
+    read()?;
+    let start = Barrier::new(2);
+    thread::scope(|scope| -> io::Result<()> {
+        let mover = scope.spawn(|| -> io::Result<()> {
+            start.wait();
+            for _ in 0..2048 {
+                renameat_with(&inside, "slot", &outside, "slot", RenameFlags::EXCHANGE)?;
+            }
+            Ok(())
+        });
+        start.wait();
+        for _ in 0..2048 {
+            match read() {
+                Ok(()) => {},
+                Err(e) if matches!(e.raw_os_error(), Some(libc::EAGAIN | libc::EXDEV)) => {},
+                Err(e) => return Err(e),
+            }
+        }
+        mover.join().map_err(|_| io::Error::other("rename worker failed"))?
+    })?;
+    read()
 }
