@@ -994,7 +994,7 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 149,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qml/Hics/Files/FilePicker.qml",
         "crates/hics-fm-qt/src/model/collection.rs; crates/hics-fm-backend-archive/src/address.rs",
@@ -1005,7 +1005,8 @@
         "qml/Hics/Files/FilePicker.qml — displayPath для MTP",
         "crates/hics-fm-backend-gvfs/src/lib.rs — server_origin для FTP и режимов TLS",
         "crates/hics-fm-qt/src/gvfs.rs",
-        "crates/hics-fm-qt/src/storage.rs"
+        "crates/hics-fm-qt/src/storage.rs",
+        "crates/hics-fm-qt/cpp/smoke_picker.inc"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-021.json",
@@ -1016,9 +1017,10 @@
         "scripts/batch-rename-smoke.py --flow gvfs-ftp, scripts/gvfs_fixture.py, scripts/protocol_fixture.py",
         "rust:hics-fm-qt:storage::gvfs::tests::picker_step_requires_unique_descendant_on_same_mount",
         "gui:STORAGE",
-        "gui:PICKER"
-      ],
-      "remaining": "Прямой GVfs без FUSE проверен для SFTP, FTP и явного FTPS. Требуются проверка ftpis в реальном подключении и сопоставление URI остальных провайдеров. Хост предоставляет авторизованную модель."
+        "gui:PICKER",
+        "rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities",
+        "rust:hics-fm-storage:native::picker::tests::only_listed_unambiguous_children_are_picker_targets"
+      ]
     },
     {
       "id": "REQ-API-022",

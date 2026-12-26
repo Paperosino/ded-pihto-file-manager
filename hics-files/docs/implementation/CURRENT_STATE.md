@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · API-021 принят на d1ca0cf4. 1797 met, 33 partial, 48 unassessed. [Выбор URI](FILE_PICKER.md) — поиск, localOnly и FTPS на 990.
+
 26 декабря · OPS-133 принят на 3b601e7d. 1796 met, 34 partial, 48 unassessed. [Сигналы Qt](MODEL_DELIVERY.md) — 109, 115 и 117 мс, максимум 10 Гц.
 
 26 декабря · 3acfcdb9. ENG-100 · 11 модулей перенесены, осталось 17 прямых и 3 вложенных. Обновлены 37 протоколов без повышения статусов. [Подробности](RUST_INTERFACES.md).

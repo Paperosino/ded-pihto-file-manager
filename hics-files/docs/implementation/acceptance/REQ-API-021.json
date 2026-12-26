@@ -1,0 +1,161 @@
+{
+  "id": "REQ-API-021",
+  "schema": 2,
+  "sources": "fc4889085122d47963e67da68ba62362337f9795d91cacee6da5f9a941768d6d",
+  "requirement": "650e64e40613dc0681bc6a73858dadd81a9142d89281b022caf1d860c9fc7748",
+  "matrix": "1b8ecc23fcdb085381edb7599d38f8a46a882561aaefcd4fe79927e209161330",
+  "spec": "38bb420c24c6d10b233f1de7c4338252c86fc971768a37f8338f5d234bdd08ee",
+  "status": "PASS",
+  "mode": "development",
+  "base": "6dda856a1a7f848c6f6e5703f9232309d8bea0c5",
+  "binary": "bf6edfe9587e9e909fea92e16b76612efd29edda34e389d72a1cc1853ec5f0a4",
+  "cli": "24511f701d246e9daf0ad46f326070c494710f33b433bda66e7686d8ca12338d",
+  "environment": "170d0cf2b7cf431b0ce3fdf2b0f95711f1e9bd1895a909b2cf1d570378b76d1b",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "405da3fcd380ac61fa02b249c2448fd85c640f239dd1e90918eccc91cebac404"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "95ad74f01b87a5f396394a8045f6e548d54a307b32530bfc313478521a8fb28c",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d52308f2c5a4dca08923e2bcff2c56334f01159ae17640781abf56d91d3e343d",
+      "cacheKey": "131d6cac2df227c6f0825e0f83cec05b8a84a2fea1e167278ce900c6a07d514d",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "6af32bbce4d9576c2bb6d7e6cb42a7c36f5b534133bf1dd89cb734aaa45f58c2",
+      "cacheKey": "b79fbc3a490cebe691f2d19299b856993f9e26196a6173546adb67e1cee2d14d",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a6fd1ef11c533e3384c3b975ee081e2659f435f348e4864d2b82f32a00c74a1a",
+      "cacheKey": "76b00069a3f423c1e5affb9f8302b0c361fdcf5acd125a9a153fb46f0f11e2cb",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:address::tests::child_and_parent_preserve_member_bytes_and_container": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a0fa10186a642fb8e2aa801d9c80bd98d6be86dbb2687b7610a66bd6e20ef9ef",
+      "cacheKey": "b6b7e18873315a029867cd3f3d869f856b9f137fbd854d12273256d1256d48e3",
+      "reused": false
+    },
+    "rust:hics-fm-backend-archive:address::tests::crossing_containers_round_trips_raw_names": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f901c4ddf8da6d482efb01079ce6589ae41a5dc7ac553fc10bdf61d2311297f0",
+      "cacheKey": "b2dc7b865dca37245fd1ab0d34e728e088d1490643156d8224186f10960a000f",
+      "reused": false
+    },
+    "rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3bf0e508926bcd03965079c5998d45575e880b50b3688d860bda87e78d225c8e",
+      "cacheKey": "4404a39a15b496af32738afa3b2c5d570445721ed7ce79ec845023e33a0303f0",
+      "reused": false
+    },
+    "rust:hics-fm-qt:storage::gvfs::tests::picker_step_requires_unique_descendant_on_same_mount": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d7a2d02405da1181a39d7eb3cf4a9e2b835aa0b0f3b812b6e629487b7f357420",
+      "cacheKey": "53dbb591aaa513381102154c0069ac293a8e5efe129e18a1f7ac92d5e7738420",
+      "reused": false
+    },
+    "rust:hics-fm-storage:native::picker::tests::only_listed_unambiguous_children_are_picker_targets": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "447d6a70adee301d0c7bc012b0d9e848f7de034ef432878b683c5d75928e9573",
+      "cacheKey": "b513dbc7d905e9278000ed593da777838bc13b8e0840fc87e25435ff38644abd",
+      "reused": false
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "b7606c0aa9c937598797c5acd5e471b5c8067c3ec21b9b208644b7c239c06448",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "663419806b0766e57c8ba1787d5615bdead327fac858c489e2cef8d587ebac4c",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "fcc64c77cf532b62ca5f7fafb1dc6a1c0fa769354c9ffd36d313378a1d85b82b",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "cbd5c1176997e002ef390bea47b5396a07a2af67c16208dd35e204dfbd466727",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "e4d11a4decc230f7e3074065b8dd58e34c0488e6606e677e5f9843fb225104ea",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7af008e013b2123df135030de86f93f0855d48b05a2e9e35fdcbcd9b6433c638"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0e748594e50b48e2ba6d6e4d111347a17e7610fa63943cd13839d099ffdf11b"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ecc750aeab5e1622b4e852dbcfe2d1d3b5b19cca862d1e0ac70dc5b8b3804b47"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f1da1c558a8b4dad7dc71e13a3c6fae0f17598bcb496fd986bfec099652dd42f"
+    }
+  },
+  "frames": {
+    "PICKER": {
+      "path": "PICKER/frames/3483426-48.png",
+      "png": "02c960e2fb77451a7c7ee2728f7b5fdc0bfa63fa904647e2f5acec957e766212",
+      "observation": "В диалоге выбора папки строка folder под адресом, стрелка и обе нижние кнопки внутри поверхности. Длинный путь сокращён в подписи."
+    },
+    "STORAGE": {
+      "path": "STORAGE/frames/3483530-48.png",
+      "png": "a728a3b1a8b8edd9d332428760790a1c59a94e61ac6f083ef9fa5e38d641d5c7",
+      "observation": "Рамка вокруг Test Volume не задевает строку FUSE. Отмена рядом с полем адреса, значок закрытия внутри диалога."
+    },
+    "TREE_DIALOGS": {
+      "path": "TREE_DIALOGS/frames/3483639-15.png",
+      "png": "114004757318178b083113d0a2157b1f1f5bfa686a1b492662d27efdbfe0b62f",
+      "observation": "В диалоге перемещения виден конец пути destination и рамка фокуса. Обе кнопки помещаются, за модальным окном выделены две строки."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/3483883-6.png",
+      "png": "6eb08a23e448664fb4459829b7b7743eb0a4fee808900f3272a76ea574c2c996",
+      "observation": "Видна смена списка на значки с подсказкой 32 px. В последнем кадре ещё просвечивает список. Устойчивый вид сетки этим снимком не подтверждён."
+    }
+  }
+}

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-021",
   "spec": "| REQ-API-021 | `FilePicker` MUST поддерживать все схемы URI, доступные приложению (включая архивы и сеть). | MUST |",
-  "build": "bee779d23c164ede3258ae7a76b2bebc93d1800b",
-  "review": "Самопроверка §32 вне DSH. Проверена указанная часть, общая приёмка остаётся открытой.",
+  "build": "d1ca0cf494fabf970c25c6fcddcd3139513fe13d",
+  "review": "Самопроверка §32 вне DSH. Сопоставлены UriScheme, Browser::picker_uri и прямой GVfs. Подробности и границы в FILE_PICKER.md.",
   "criteria": [
     {
       "condition": "Открыть дочерний startDirectory прямого GVfs по FTPS",
@@ -94,9 +94,18 @@
     },
     {
       "condition": "Выбор URI всех схем приложения, включая сеть и архивы",
-      "reason": "Прямой GVfs без FUSE проверен для SFTP, FTP и явного FTPS. Требуются проверка ftpis в реальном подключении и сопоставление URI остальных провайдеров. Хост предоставляет авторизованную модель.",
-      "verdict": "BLOCKED"
+      "verdict": "PASS",
+      "expected": "У каждого доступного источника списка есть маршрут выбора. Виртуальный поиск возвращает URI результата, FTPS не раскрывает логин.",
+      "observed": "PICKER выбрал sample.zip через search:// и отклонил оба виртуальных адреса в localOnly. В ru/en настоящий GVfs ftpis на 990 вернул ftps:// без логина, четыре защищённых листинга в каждой локали. Карта остальных маршрутов в FILE_PICKER.md.",
+      "route": "docs/implementation/FILE_PICKER.md",
+      "check": "scripts/test-net.sh + gui:PICKER",
+      "probes": [
+        "gui:PICKER",
+        "gui:STORAGE",
+        "rust:hics-fm-backend-gvfs:tests::picker_origin_rejects_credentials_and_invalid_authorities",
+        "rust:hics-fm-storage:native::picker::tests::only_listed_unambiguous_children_are_picker_targets"
+      ]
     }
   ],
-  "criteria_change": "Открыть дочерний startDirectory прямого GVfs по FTPS"
+  "criteria_change": "Проверить implicit FTPS, виртуальную папку сохранённого поиска и границу localOnly."
 }
