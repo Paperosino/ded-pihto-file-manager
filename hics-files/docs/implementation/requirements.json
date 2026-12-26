@@ -20599,7 +20599,9 @@
         "crates/hics-fm-backend-local/src/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-backend-local/src/trash/location.rs",
-        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs"
+        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs",
+        "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
+        "crates/hics-fm-backend-local/src/retirement.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -20628,9 +20630,14 @@
         "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
         "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
         "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original"
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
+        "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory"
       ],
-      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-SEC-021",
@@ -20669,7 +20676,9 @@
         "crates/hics-fm-backend-local/tests/prepare.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-backend-local/src/trash_sizes.rs",
-        "crates/hics-fm-backend-local/tests/trash_sizes.rs"
+        "crates/hics-fm-backend-local/tests/trash_sizes.rs",
+        "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
+        "crates/hics-fm-backend-local/src/retirement.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20696,9 +20705,14 @@
         "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
         "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory"
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
+        "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory"
       ],
-      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-SEC-022",
@@ -31260,7 +31274,9 @@
         "crates/hics-fm-backend-local/src/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-backend-local/src/trash/location.rs",
-        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs"
+        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs",
+        "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
+        "crates/hics-fm-backend-local/src/retirement.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -31286,9 +31302,14 @@
         "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
         "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
         "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original"
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_real_second_volume_retains_original",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
+        "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory"
       ],
-      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-VFS-033",
@@ -31324,7 +31345,9 @@
         "crates/hics-fm-backend-local/tests/prepare.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-backend-local/src/trash_sizes.rs",
-        "crates/hics-fm-backend-local/tests/trash_sizes.rs"
+        "crates/hics-fm-backend-local/tests/trash_sizes.rs",
+        "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
+        "crates/hics-fm-backend-local/src/retirement.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -31346,9 +31369,14 @@
         "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
         "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
-        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory"
+        "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
+        "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory"
       ],
-      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-VFS-034",

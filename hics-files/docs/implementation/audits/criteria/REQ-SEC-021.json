@@ -2,9 +2,24 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
-  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
+  "build": "d62610f437673992579cfcf17977a345fca32271",
+  "review": "Самопроверка §32 вне DSH. Трасса системных вызовов и границы в TRASH_DESCRIPTOR.md.",
   "criteria": [
+    {
+      "condition": "Запретить выход через вложенное монтирование и подмену каталога при очистке",
+      "expected": "Отказ EXDEV на границе тома, отказ ESTALE при замене, внешняя цель ссылки цела.",
+      "observed": "strace подтвердил запрет перехода в /proc и unlinkat ссылки без AT_REMOVEDIR. Подменённая папка осталась на месте. После unlink чтение и запись затронули только старый inode.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components + rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links + rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent + rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories + rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
+      "probes": [
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_admission_rejects_mounts_and_non_components",
+        "rust:hics-fm-backend-local:sys::removal::tests::purge_refuses_swapped_roots_and_never_descends_into_links",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
+        "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Открывать вложенные имена относительно родителя без перехода по ссылке",
       "expected": "Открывать вложенные имена относительно родителя без перехода по ссылке",
@@ -153,8 +168,8 @@
     {
       "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
-      "reason": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
+      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
+  "criteria_change": "Проверка допуска и именованных операций очистки по дескрипторам. Общие критерии остаются открыты."
 }

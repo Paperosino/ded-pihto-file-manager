@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · d62610f4. Очистка корзины и карантина через дескрипторы, повторное открытие и очистка временного дерева NFS. Диагностика 10 ID прошла, 1793 met / 37 partial / 48 unassessed. Границы в TRASH_DESCRIPTOR.md.
+
 26 декабря · 1793 met / 37 partial / 48 unassessed. Устранено повторное закрытие Notify. Добавлены два измерения §4. Срок доставки OPS-133 превышен, см. MODEL_DELIVERY.md и CHAPTER_FOUR_DIAGNOSTICS.md.
 
 26 декабря · 1793 met / 37 partial / 48 unassessed. Принято TEST-060 на 28fff46a. Для системных операций сохранены независимые пределы, см. RUNTIME_MODEL.md.
