@@ -1,0 +1,7 @@
+[[action]]
+id = "show"
+title = "Show name"
+mime = ["text/plain"]
+schemes = ["file"]
+program = "basename"
+argv = [{selection = "path"}]

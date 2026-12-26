@@ -10,6 +10,7 @@ license.workspace = true
 unstable = []
 
 [dependencies]
+ring = "~0.17.14"
 hics-fm-core.workspace = true
 hics-fm-ops.workspace = true
 hics-fm-vfs.workspace = true
@@ -18,7 +19,7 @@ tokio = { workspace = true, features = ["process", "io-util"] }
 serde.workspace = true
 toml = "~0.9.5"
 zeroize = "~1.9.2"
-rustix = { version = "~1.1.2", features = ["fs"] }
+rustix = { version = "~1.1.2", features = ["fs", "process"] }
 tokio-util.workspace = true
 
 [dev-dependencies]

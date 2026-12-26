@@ -79,6 +79,64 @@ def verify(cli, root):
     for program in ("other", "/usr/bin/dirname"):
         file.write_text(manifest(program, ["spawn:dirname", "read:path"]))
         invoke(None, ["spawn:dirname", "read:path"])
+    # Compile a real provider and sign it with an ephemeral, independent OpenSSL key.
+    sample = Path(__file__).resolve().parents[2] / "examples/signed-action"
+    library = folder / "plugin.so"
+    signature = folder / "plugin.sig"
+    key = root / "signing.pem"
+    public = root / ".config/hics-fm/plugin.ed25519"
+    public.parent.mkdir(parents=True, mode=0o700)
+
+    def call(*args):
+        return subprocess.check_output(args, timeout=60, cwd=root)
+
+    def sign():
+        signature.unlink(missing_ok=True)
+        call(sys.executable, "-B", sample / "sign.py", key, folder)
+
+    call("rustc", "--edition=2024", "--crate-type=cdylib", sample / "provider.rs", "-o", library)
+    call("openssl", "genpkey", "-algorithm", "Ed25519", "-out", key)
+    trusted = call("openssl", "pkey", "-in", key, "-pubout", "-outform", "DER")[-32:]
+    header = (sample / "plugin.toml").read_bytes()
+    file.write_bytes(header)
+    original = library.read_bytes()
+    grants = ["spawn:basename", "read:path"]
+    sign()
+    invoke(None, grants)
+    public.write_bytes(trusted)
+    invoke("basename", grants)
+    invoke(None, ["read:path"])
+    public.chmod(0o666)
+    invoke(None, grants)
+    public.chmod(0o600)
+    public.write_bytes(bytes(32))
+    invoke(None, grants)
+    public.write_bytes(trusted)
+    file.write_text(manifest("basename", grants))
+    invoke(None, grants)
+    file.write_bytes(header + b"\n")
+    invoke(None, grants)
+    file.write_bytes(header)
+    library.write_bytes(original + b"X")
+    invoke(None, grants)
+    library.write_bytes(original)
+    library.rename(root / "real.so")
+    library.symlink_to(root / "real.so")
+    invoke(None, grants)
+    library.unlink()
+    library.write_bytes(original)
+    signature.unlink()
+    invoke(None, grants)
+    for data in (original[:63], original.replace(b".hics.actions", b".hics.missing"),
+                 original.replace(b'program = "basename"', b'program = "/bin/env"')):
+        require(data != original, "mutation did not apply")
+        library.write_bytes(data)
+        sign()
+        invoke(None, grants)
+    library.write_bytes(original)
+    sign()
+    invoke("basename", grants)
+    print("PASS signed cdylib pair, pinned key, invalid ELF and permission boundaries")
     print("PASS action grants and exact exec sequence")
     print("PASS denied actions preserve selection and private diagnostics")
 

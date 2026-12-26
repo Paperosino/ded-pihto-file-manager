@@ -1,0 +1,7 @@
+library = "plugin.so"
+[plugin]
+name = "Show file name"
+id = "action.scope"
+api_version = "1.0"
+abi = 1
+permissions = ["read:path", "spawn:basename"]

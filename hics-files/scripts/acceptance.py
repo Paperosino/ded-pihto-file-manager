@@ -226,7 +226,8 @@ def audit_script(stage,text):
         exact_lines(text,["PASS journal export matches independent disk records",
                           "PASS dry-run, all four exit codes, partial batch, symlink, raw bytes and shared journal"])
     elif stage=="script:action-permissions":
-        exact_lines(text,["PASS action grants and exact exec sequence",
+        exact_lines(text,["PASS signed cdylib pair, pinned key, invalid ELF and permission boundaries",
+                          "PASS action grants and exact exec sequence",
                           "PASS denied actions preserve selection and private diagnostics"])
     elif stage=="script:actions":
         exact_lines(text,["PASS actions system and XDG resolution",

@@ -16,6 +16,8 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command};
 use zeroize::Zeroizing;
 
+mod signed;
+
 const LIMIT: usize = 65536;
 const DEADLINE: Duration = Duration::from_secs(2);
 
@@ -82,7 +84,10 @@ fn valid_mime(value: &str, pattern: bool) -> bool {
 
 impl Manifest {
     fn parse(text: &str) -> Result<Self, &'static str> {
-        let mut value: Self = toml::from_str(text).map_err(|_| "invalid plugin.toml")?;
+        Self::validate(toml::from_str(text).map_err(|_| "invalid plugin.toml")?)
+    }
+
+    fn validate(mut value: Self) -> Result<Self, &'static str> {
         let p = &value.plugin;
         if p.api_version != "1.0" {
             return Err("unsupported api_version (expected 1.0)");
@@ -190,7 +195,7 @@ fn read_manifest(
     root: &File,
     name: &std::ffi::OsStr,
     system: bool,
-) -> io::Result<Zeroizing<Vec<u8>>> {
+) -> io::Result<(File, Zeroizing<Vec<u8>>)> {
     let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::RDONLY | OFlags::NONBLOCK;
     let folder = File::from(openat(root, name, flags | OFlags::DIRECTORY, Mode::empty())?);
     let file = File::from(openat(&folder, "plugin.toml", flags, Mode::empty())?);
@@ -208,7 +213,7 @@ fn read_manifest(
     if text.len() > LIMIT {
         return Err(io::ErrorKind::InvalidData.into());
     }
-    Ok(text)
+    Ok((folder, text))
 }
 
 const BUILTIN: &str = r#"
@@ -342,14 +347,19 @@ impl Catalog {
             return Err(io::Error::other("too many plugin entries"));
         }
         entries.sort_by_key(|e| e.file_name());
+        let mut budget = signed::Budget::default();
         for (index, entry) in entries.into_iter().enumerate() {
             let name = entry.file_name();
             let result = read_manifest(&root, &name, system)
                 .map_err(|_| "unreadable manifest")
-                .and_then(|text| {
-                    Manifest::parse(
-                        std::str::from_utf8(&text).map_err(|_| "invalid manifest encoding")?,
-                    )
+                .and_then(|(folder, text)| {
+                    let source =
+                        std::str::from_utf8(&text).map_err(|_| "invalid manifest encoding")?;
+                    if signed::has_artifacts(&folder) {
+                        budget.load(&folder, system, source)
+                    } else {
+                        Manifest::parse(source)
+                    }
                 });
             self.register(
                 if system { "system" } else { "user" },
@@ -968,7 +978,7 @@ argv=[{selection="uri"}]
         fs::create_dir(root.path().join("entry"))?;
         fs::write(root.path().join("entry/plugin.toml"), GOOD)?;
         let dir = File::open(root.path())?;
-        let data = read_manifest(&dir, std::ffi::OsStr::new("entry"), false)?;
+        let (_, data) = read_manifest(&dir, std::ffi::OsStr::new("entry"), false)?;
         requires_wipe(&data);
         assert_eq!(data.as_slice(), GOOD.as_bytes());
         Ok(())
