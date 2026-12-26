@@ -1438,7 +1438,8 @@ pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {
 /// Exercise the production views.json parser on untrusted bytes.
 #[cfg(feature = "fuzz")]
 pub fn fuzz_views(data: &[u8]) {
-    let _ = decode_document(data);
+    // Malformed fuzz input is expected. Only a panic is a parser failure here.
+    drop(decode_document(data));
 }
 
 /// Exercise the production pane session decoder and validator on untrusted bytes.

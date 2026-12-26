@@ -1,5 +1,4 @@
 crates/hics-fm-app/src/shutdown.rs::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget 3
-crates/hics-fm-backend-local/src/blocking.rs::double_cancel_drops_late_value_after_worker_finishes_once 3
 crates/hics-fm-backend-local/src/watch.rs::deletion_cancellation_and_deadline_are_explicit 1
 crates/hics-fm-backend-local/src/watch.rs::deletion_releases_the_only_native_slot_before_polling_is_dropped 1
 crates/hics-fm-backend-local/src/watch.rs::dropping_receive_during_fallback_registration_preserves_pending_transition 1
@@ -16,6 +15,4 @@ crates/hics-fm-qt/src/copy_job_tests.rs::preflight_pause_finishes_inflight_stat_
 crates/hics-fm-qt/src/index_worker.rs::cancellation_interrupts_exit_grace 1
 crates/hics-fm-qt/src/mount_signals.rs::bus_event 1
 crates/hics-fm-qt/src/row.rs::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff 1
-crates/hics-fm-qt/src/thumbnail_jobs.rs::last_subscriber_stops_process 1
-crates/hics-fm-qt/src/thumbnail_jobs.rs::running_work_survives_cancellation_and_serves_late_subscribers 1
 crates/hics-fm-search/src/recovery.rs::restart_after_pending_event 1

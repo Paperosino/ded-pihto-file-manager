@@ -4,7 +4,8 @@
 pub fn fuzz_desktop_entry(data: &[u8]) {
     if let Ok(text) = std::str::from_utf8(data) {
         let file = gio::glib::KeyFile::new();
-        let _ = file.load_from_data(text, gio::glib::KeyFileFlags::NONE);
+        // Malformed fuzz input is expected. Only a panic is a parser failure here.
+        drop(file.load_from_data(text, gio::glib::KeyFileFlags::NONE));
     }
 }
 
@@ -12,7 +13,8 @@ pub fn fuzz_desktop_entry(data: &[u8]) {
 #[cfg(feature = "fuzz")]
 pub fn fuzz_exec_string(data: &[u8]) {
     if let Ok(text) = std::str::from_utf8(data) {
-        let _ = gio::glib::shell_parse_argv(text);
+        // Malformed fuzz input is expected. Only a panic is a parser failure here.
+        drop(gio::glib::shell_parse_argv(text));
     }
 }
 

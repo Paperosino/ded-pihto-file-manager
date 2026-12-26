@@ -142,7 +142,7 @@ pub(super) fn admit(uri: &str) -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[tokio::test(flavor = "current_thread")]
+    #[tokio::test(start_paused = true)]
     async fn last_subscriber_stops_process() -> Result<(), Box<dyn std::error::Error>> {
         use std::os::unix::fs::PermissionsExt;
         for lane in [Priority::Visible, Priority::Prefetch] {
@@ -168,26 +168,29 @@ mod tests {
                         false,
                         &[],
                         |id| {
-                            let _ = started.send(id);
+                            assert!(started.send(id).is_ok(), "PID receiver closed");
                         },
                     );
-                    let _ = done.send(reply.err());
+                    assert!(done.send(reply.err()).is_ok(), "outcome receiver closed");
                     Err("cancelled")
                 })
                 .await
             });
             let id = rustix::process::Pid::from_raw(i32::try_from(pid.await?)?).ok_or("pid")?;
+            let cancelled_at = Instant::now();
             stop.cancel();
             assert_eq!(task.await?.err(), Some("cancelled"));
             assert_eq!(
                 tokio::time::timeout(Duration::from_secs(1), result).await??,
                 Some("cancelled")
             );
+            // Paused time cannot measure the OS process reap.
+            assert!(cancelled_at.elapsed() <= Duration::from_secs(1), "slow helper cancellation");
             assert_eq!(rustix::process::test_kill_process(id), Err(rustix::io::Errno::SRCH));
         }
         Ok(())
     }
-    #[tokio::test(flavor = "current_thread")]
+    #[tokio::test(start_paused = true)]
     async fn running_work_survives_cancellation_and_serves_late_subscribers()
     -> Result<(), Box<dyn std::error::Error>> {
         let uri = Uri::parse("file:///test-cancel.bmp")?;
@@ -197,19 +200,25 @@ mod tests {
         let first = uri.clone();
         let (started, ready) = tokio::sync::oneshot::channel();
         let (release, wait) = std::sync::mpsc::channel();
-        let leader = tokio::spawn(async move {
-            run(first, &token, deadline, Priority::Visible, move |_, _| {
-                started.send(()).map_err(|()| "start")?;
-                wait.recv_timeout(Duration::from_secs(2)).map_err(|_| "timeout")?;
-                Err("original")
-            })
-            .await
+        let leader = run(first, &token, deadline, Priority::Visible, move |_, _| {
+            started.send(()).map_err(|()| "start")?;
+            wait.recv().map_err(|_| "test aborted")?;
+            Err("original")
         });
-        ready.await?;
+        tokio::pin!(leader);
+        tokio::select! {
+            _ = &mut leader => return Err("leader completed before registration".into()),
+            signal = ready => signal?,
+        }
         let (follower, first) = subscribe(&mut *JOBS.lock().map_err(|_| "jobs")?, uri.as_str())?;
         assert!(!first, "follower must join the running job");
         cancel.cancel();
-        assert_eq!(leader.await?.err(), Some("cancelled"));
+        // Fail immediately instead of blocking the sender behind the worker.
+        tokio::select! {
+            biased;
+            reply = &mut leader => assert_eq!(reply.err(), Some("cancelled")),
+            () = std::future::ready(()) => return Err("leader still waiting after cancellation".into()),
+        }
         let token = CancellationToken::new();
         let (a, b, released) = tokio::join!(
             run(uri.clone(), &token, deadline, Priority::Visible, |_, _| Err("duplicate")),

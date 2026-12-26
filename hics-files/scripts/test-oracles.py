@@ -13,6 +13,13 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_must_use_evidence(self):
+        ok = "PASS ENG-032 production targets=18 all features"
+        cli.audit_script("script:must-use", ok)
+        for bad in ("", ok.replace("18", "0"), ok.replace("all", "default"), ok + "\n" + ok):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                cli.audit_script("script:must-use", bad)
+
     def test_chapter_four_drift(self):
         spec = view_budgets.SPEC.read_text()
         rows = view_budgets.inventory(spec)

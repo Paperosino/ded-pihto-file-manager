@@ -604,6 +604,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-ENG-026","REQ-ENG-027","REQ-ENG-029","REQ-ENG-046","REQ-ENG-047","REQ-ENG-048",
                "REQ-ENG-050","REQ-ENG-051","REQ-ENG-060","REQ-ENG-061","REQ-ENG-099","REQ-ENG-100"}:
         names.add("script:rust-contracts")
+    if key == "REQ-ENG-032":
+        names.add("script:must-use")
     if key in {"REQ-ENG-113","REQ-ENG-115"}:
         names.add("script:directory-bench")
     if key in {"REQ-UI-071","REQ-UI-072"}:

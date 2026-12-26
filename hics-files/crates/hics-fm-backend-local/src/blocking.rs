@@ -230,7 +230,7 @@ mod lifetime_tests {
     use super::*;
     use std::time::Duration;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn double_cancel_drops_late_value_after_worker_finishes_once()
     -> Result<(), Box<dyn std::error::Error>> {
         struct LateValue(tokio::sync::oneshot::Sender<()>);
@@ -239,16 +239,24 @@ mod lifetime_tests {
         let (started, entered) = tokio::sync::oneshot::channel();
         let (release, wait) = std::sync::mpsc::channel();
         let (tx, mut dropped) = tokio::sync::oneshot::channel::<()>();
-        let job = tokio::spawn(run(cx, move || {
-            let _ = started.send(());
-            wait.recv_timeout(Duration::from_secs(5))
-                .map_err(|e| VfsError::Worker(e.to_string()))?;
+        let mut job = run(cx, move || {
+            started.send(()).map_err(|()| VfsError::Worker("missing observer".into()))?;
+            wait.recv().map_err(|e| VfsError::Worker(e.to_string()))?;
             Ok(LateValue(tx))
-        }));
-        entered.await?;
+        });
+        tokio::select! {
+            result = &mut job => return Err(format!("worker completed before release: {}", result.is_ok()).into()),
+            signal = entered => signal?,
+        }
         cancel.cancel();
         cancel.cancel();
-        let result = tokio::time::timeout(Duration::from_secs(1), job).await??;
+        // Do not await a worker which is waiting on us. Cancellation is ready
+        // on the next poll. Any early return drops release and wakes the worker.
+        let result = tokio::select! {
+            biased;
+            result = job => result,
+            () = std::future::ready(()) => return Err("cancellation did not wake request".into()),
+        };
         if let Ok(LateValue(sender)) = result {
             drop(sender);
             return Err("cancelled request leaked a late result".into());
