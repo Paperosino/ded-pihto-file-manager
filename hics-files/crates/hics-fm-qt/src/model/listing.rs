@@ -112,6 +112,7 @@ impl qobject::FolderModel {
             // incorrectly publish an empty selection for the incoming folder.
             self.as_mut().rust_mut().highlights = None;
             self.as_mut().rust_mut().filter.clear();
+            self.as_mut().rust_mut().published_filter = Arc::default();
             self.as_mut().set_filter_error(QString::default());
             self.as_mut().set_filter_error_span(None);
             self.as_mut().set_filter_candidate_count(0);

@@ -1638,7 +1638,19 @@ argv=[{literal="60"}]
         fixture_check(not (home / "draft-in-progress.txt").exists())
         fixture_check((home / "file2.txt").read_bytes() == (home / "file2 (2).txt").read_bytes() == b"second file")
         events = [json.loads(line) for line in (private / "state/hics-fm/undo.jsonl").read_text().splitlines()]
-        fixture_check(len(events) == 3 and events[-1]["k"] == "op.commit")
+        expect_equal([event["k"] for event in events],
+                     ["op.begin", "step.done", "op.commit", "copy.batch"], case=args.output.name)
+        begin, step, commit, batch = events
+        target = (home / "file2 (2).txt").as_uri()
+        expect_equal((begin["kind"], begin["source"], begin["target"]),
+                     ("copy", (home / "file2.txt").as_uri(), target), case=args.output.name)
+        expect_equal((step["op"], commit["op"], step["created"], commit["items"], commit["bytes"]),
+                     (begin["op"], begin["op"], target, 1, len(b"second file")), case=args.output.name)
+        [undo_entry] = batch["entries"]
+        expect_equal((undo_entry["target"], undo_entry["identity"]["object"]),
+                     (target, step["observed"]), case=args.output.name)
+        expect_equal(step["observed"]["inode"], (home / "file2 (2).txt").stat().st_ino,
+                     case=args.output.name)
         print("PASS: stable refresh/cursor/selection/scroll, failure snapshot/recovery and own-copy automatic refresh without reset")
         if watch_probe:
             print("PASS: external namespace/replacement and moved-directory detection via " + ("real polling fallback" if poll_probe else "real inotify") + ", without F5; automatic recovery after return")

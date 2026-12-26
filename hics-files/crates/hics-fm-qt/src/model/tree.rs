@@ -13,6 +13,17 @@ pub(super) struct Observation {
 impl qobject::FolderModel {
     pub(super) fn tree_context_order(&self) -> Vec<(String, hics_fm_vfs::LocalIdentity)> {
         let Some(root) = self.rust().uri.as_ref() else { return Vec::new() };
+        // List selection also asks for tree totals. Without observations there
+        // are no receipts, and touching tree_state would materialize every row.
+        if self
+            .rust()
+            .tree_sources
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .is_empty()
+        {
+            return Vec::new();
+        }
         let rows = tree_state(self.rust()).rows(root);
         let sources =
             self.rust().tree_sources.lock().unwrap_or_else(std::sync::PoisonError::into_inner);

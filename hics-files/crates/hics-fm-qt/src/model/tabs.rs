@@ -101,6 +101,7 @@ impl qobject::FolderModel {
             model.selection_seen_revision = None;
             model.selection.clear();
             model.filter.clear();
+            model.published_filter = Arc::default();
             model.highlights = None;
         }
         self.as_mut().start_listing(uri);

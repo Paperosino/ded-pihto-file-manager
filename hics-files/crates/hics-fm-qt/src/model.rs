@@ -1012,6 +1012,8 @@ pub struct FolderModelRust {
     /// touching `entries`, so clearing it needs no reload.
     highlights: Option<hics_fm_core::NameHighlights>,
     filter_cancel: CancellationToken,
+    // Identity of the published projection, distinct from pending/invalid editor input.
+    published_filter: Arc<Option<(String, hics_fm_core::MatchMode, bool)>>,
     filter: hics_fm_core::DirFilter,
     filter_case_sensitive: bool,
     projecting: bool,

@@ -37,7 +37,7 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_TREE_COPY") == 1) {
         // Only the subsequent nested selection must disappear from the root projection.
         if (treeCopy.stage == 1) {
             if (folder->property("selectedCount").toInt()!=1) { fail(763,"Home must select the first folder"); return; }
-        } else if (folder->property("selectedCount").toInt() != 0) {
+        } else if (treeCopy.stage >= 2 && folder->property("selectedCount").toInt() != 0) {
             fail(763, "nested selection leaked into root model"); return;
         }
         auto key = [&](int code, Qt::KeyboardModifiers modifiers = Qt::NoModifier) {

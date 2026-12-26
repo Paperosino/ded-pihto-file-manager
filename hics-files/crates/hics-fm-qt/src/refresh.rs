@@ -106,6 +106,10 @@ fn compatible(old: &DirEntry, entry: &DirEntry) -> bool {
             _ => true, // Provisional raw-name matching is not a filesystem capability.
         }
 }
+fn projected_entry(entries: &[DirEntry], index: usize) -> Result<&DirEntry, VfsError> {
+    entries.get(index).ok_or_else(|| VfsError::InvalidInput("refresh_projection_index".into()))
+}
+
 fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
     // Local refresh keys only. Archive URIs are accepted by Uri::parse but are
     // not local; reject them explicitly instead of slicing the empty
@@ -113,7 +117,7 @@ fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
     let bytes = crate::model::local_uri_bytes(uri)?;
     let end =
         bytes.iter().rposition(|byte| *byte != b'/').map_or(bytes.len().min(1), |index| index + 1);
-    Ok(&bytes[..end])
+    bytes.get(..end).ok_or(hics_fm_core::UriError::Invalid)
 }
 impl qobject::FolderModel {
     pub fn refresh(mut self: Pin<&mut Self>) {
@@ -176,6 +180,8 @@ impl qobject::FolderModel {
         };
         self.as_mut().rust_mut().generation = generation;
         let old = Arc::clone(&self.rust().entries);
+        let projection = Arc::clone(&self.rust().published_filter);
+        let filter_snapshot = Arc::clone(&projection);
         let old_visible = self.rust().visible.clone();
         let entry_serial = self.rust().entry_serial;
         let hidden = self.rust().show_hidden;
@@ -210,7 +216,6 @@ impl qobject::FolderModel {
                 tokio::task::spawn_blocking(move || {
                     context.check()?;
                     hics_fm_vfs::view_cache::publish(ticket, &uri, &format!("{sort:?}"), &incoming);
-                    let previous_serial = entry_serial;
                     let (entries, entry_serial) = reconcile(&old, incoming, entry_serial)?;
                     context.check()?;
                     // Prepare only strong rename receipts on the worker. Never
@@ -238,71 +243,88 @@ impl qobject::FolderModel {
                             }
                         }
                     }
-                    let visible: Vec<_> = entries
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, entry)| hidden || !entry.name.is_hidden())
-                        .filter(|(_, entry)| !sort.folded(entry, &collapsed))
-                        .map(|(i, _)| i)
-                        .collect();
-                    let present: BTreeSet<_> = visible.iter().map(|&i| entries[i].id).collect();
-                    let old_ids: BTreeSet<_> = old_visible.iter().map(|&i| old[i].id).collect();
-                    let removed = old_visible
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, i)| !present.contains(&old[**i].id))
-                        .map(|(row, _)| {
-                            i32::try_from(row)
-                                .map_err(|error| VfsError::InvalidInput(error.to_string()))
-                        })
-                        .collect::<Result<Vec<_>, _>>()?;
-                    let inserted = visible
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, i)| !old_ids.contains(&entries[**i].id))
-                        .map(|(row, &i)| {
+                    // Build the diff directly against the last successful filter.
+                    // Publishing unfiltered rows first causes a transient disclosure
+                    // and a second full remove/insert cycle in the GUI.
+                    let (visible, candidates) =
+                        if let Some((needle, mode, sensitive)) = filter_snapshot.as_ref() {
+                            let mut filter = hics_fm_core::DirFilter::new();
+                            filter.set_mode(*mode);
+                            filter.set_case_sensitive(*sensitive);
+                            filter.set_needle(needle);
+                            let result = ordering::filtered_indices(
+                                &entries,
+                                Some(&uri),
+                                hidden,
+                                sort,
+                                &collapsed,
+                                &mut filter,
+                                &context.cancellation,
+                            );
                             context.check()?;
-                            Ok(qobject::RowInsertion {
-                                row: i32::try_from(row)
-                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-                                entry: make_row(&uri, &entries[i], &mime_rows)
-                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-                            })
-                        })
-                        .collect::<Result<Vec<_>, VfsError>>()?;
-                    drop(old_ids);
-                    drop(old);
-                    // reconcile rejects IDs above the old serial and allocates
-                    // every new ID strictly above it, including hidden rows.
-                    // Every surviving payload is rebuilt from worker observations. MIME can
-                    // change even if name/size/mtime were deliberately restored; the
-                    // native shim suppresses dataChanged for identical UiRow fields.
-                    let updates = visible
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, i)| entries[**i].id.0 <= previous_serial)
-                        .map(|(row, &i)| {
-                            context.check()?;
-                            Ok(qobject::RowInsertion {
-                                row: i32::try_from(row)
-                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-                                entry: make_row(&uri, &entries[i], &mime_rows)
-                                    .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
-                            })
-                        })
-                        .collect::<Result<Vec<_>, VfsError>>()?;
-                    let by_id = visible
-                        .iter()
-                        .enumerate()
-                        .map(|(row, &i)| i32::try_from(row).map(|row| (entries[i].id, row)))
-                        .collect::<Result<BTreeMap<_, _>, _>>()
-                        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-                    let order: Vec<_> = visible.iter().map(|&i| entries[i].id.0).collect();
+                            let (indices, count) = result
+                                .and_then(Result::ok)
+                                .ok_or_else(|| VfsError::InvalidInput("refresh_filter".into()))?;
+                            (indices, Some(count))
+                        } else {
+                            let indices: Vec<_> = entries
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, entry)| hidden || !entry.name.is_hidden())
+                                .filter(|(_, entry)| !sort.folded(entry, &collapsed))
+                                .map(|(i, _)| i)
+                                .collect();
+                            (indices, None)
+                        };
+                    let mut old_ids = BTreeSet::new();
+                    for &index in &old_visible {
+                        context.check()?;
+                        if !old_ids.insert(projected_entry(&old, index)?.id) {
+                            return Err(VfsError::InvalidInput("refresh_duplicate_source".into()));
+                        }
+                    }
+                    let mut by_id = BTreeMap::new();
+                    let mut order = Vec::with_capacity(visible.len());
+                    let mut inserted = Vec::new();
+                    let mut updates = Vec::new();
+                    let row_number = |row: usize| {
+                        i32::try_from(row)
+                            .map_err(|error| VfsError::InvalidInput(error.to_string()))
+                    };
+                    // Build exactly one payload per visible ID. A previously hidden
+                    // survivor needs insertion only. Re-observe MIME for survivors
+                    // even if name, size and timestamps are unchanged.
+                    for (row, &index) in visible.iter().enumerate() {
+                        context.check()?;
+                        let entry = projected_entry(&entries, index)?;
+                        let row = row_number(row)?;
+                        if by_id.insert(entry.id, row).is_some() {
+                            return Err(VfsError::InvalidInput("refresh_duplicate_target".into()));
+                        }
+                        order.push(entry.id.0);
+                        let payload = qobject::RowInsertion {
+                            row,
+                            entry: make_row(&uri, entry, &mime_rows)
+                                .map_err(|error| VfsError::InvalidInput(error.to_string()))?,
+                        };
+                        if old_ids.contains(&entry.id) {
+                            updates.push(payload);
+                        } else {
+                            inserted.push(payload);
+                        }
+                    }
+                    let mut removed = Vec::new();
+                    for (row, &index) in old_visible.iter().enumerate() {
+                        context.check()?;
+                        if !by_id.contains_key(&projected_entry(&old, index)?.id) {
+                            removed.push(row_number(row)?);
+                        }
+                    }
                     context.check()?;
                     Ok::<_, VfsError>((
                         Arc::new(entries),
+                        candidates,
                         visible,
-                        present,
                         removed,
                         inserted,
                         updates,
@@ -327,14 +349,16 @@ impl qobject::FolderModel {
                 match result {
                     // A scan admitted before delete may have observed only part
                     // of the batch. Drop that snapshot and coalesce a new scan.
-                    _ if model.rust().deletion_generation == Some(generation) => {
+                    _ if model.rust().deletion_generation == Some(generation)
+                        || !Arc::ptr_eq(&projection, &model.rust().published_filter) =>
+                    {
                         model.as_mut().rust_mut().refresh_pending = true;
                         model.as_mut().rust_mut().selection_observation = None;
                     },
                     Ok((
                         entries,
+                        candidates,
                         visible,
-                        present,
                         removed,
                         inserted,
                         updates,
@@ -345,6 +369,13 @@ impl qobject::FolderModel {
                     )) => {
                         model.as_mut().refresh_about_to_apply();
                         if token.is_cancelled() || model.rust().generation != generation {
+                            return;
+                        }
+                        if !Arc::ptr_eq(&projection, &model.rust().published_filter) {
+                            model.as_mut().rust_mut().refresh_pending = true;
+                            model.as_mut().rust_mut().selection_observation = None;
+                            model.as_mut().set_refreshing(false);
+                            model.flush_refresh();
                             return;
                         }
                         if model.rust().rename_target.as_ref().is_some_and(|target| {
@@ -408,7 +439,7 @@ impl qobject::FolderModel {
                                 .set_type_ahead_error(crate::model::message("refresh_search", &[]));
                         }
                         if model.rust().type_ahead_identity.is_some_and(|id| {
-                            !present.contains(&id)
+                            !model.rust().row_by_id.contains_key(&id)
                                 || updates.iter().any(|update| update.entry.id == id.0)
                         }) {
                             model.as_mut().rust_mut().type_ahead_identity = None;
@@ -417,11 +448,12 @@ impl qobject::FolderModel {
                                 .as_mut()
                                 .set_type_ahead_error(crate::model::message("refresh_result", &[]));
                         }
-                        if !model.rust().filter.needle().is_empty() {
-                            model.as_mut().apply_filter();
-                        } else {
-                            model.as_mut().publish_visible_selection();
+                        if let Some(count) = candidates {
+                            model.as_mut().set_filter_candidate_count(
+                                i32::try_from(count).unwrap_or(i32::MAX),
+                            );
                         }
+                        model.as_mut().publish_visible_selection();
                         model.as_mut().set_listing_failure(QString::default());
                         model.as_mut().set_error(QString::default());
                         model.as_mut().rust_mut().watch_gate.applied(std::time::Instant::now());
@@ -474,6 +506,20 @@ mod tests {
         });
         Ok(entry)
     }
+    #[test]
+    fn refresh_projection_rejects_stale_indices() -> Result<(), VfsError> {
+        let entries = [entry(9, b"visible", Some(42))?];
+        assert_eq!(projected_entry(&entries, 0)?.id, EntryId(9));
+        for index in [1, usize::MAX] {
+            assert!(
+                matches!(projected_entry(&entries, index), Err(VfsError::InvalidInput(_))),
+                "stale index {index} accepted for one entry"
+            );
+        }
+        assert!(projected_entry(&[], 0).is_err(), "empty projection accepted index zero");
+        Ok(())
+    }
+
     #[test]
     fn hidden_rename_draft_uses_complete_snapshot_but_rejects_replacement_or_external_rename()
     -> Result<(), VfsError> {

@@ -14,6 +14,14 @@ if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_FILTER_RETAIN") == 1) {
             qCritical("unexpected modelReset in filter workflow");
             finishSmoke(882);
         });
+        // F5 only removes a hidden file in this fixture. Even a transient
+        // insertion would expose an unfiltered row to synchronous consumers.
+        connect(qobject_cast<QAbstractItemModel*>(model), &QAbstractItemModel::rowsInserted, this, [] {
+            if (stage == 9) {
+                qCritical("refresh temporarily exposed a nonmatching row");
+                finishSmoke(882);
+            }
+        });
         connect(model, SIGNAL(refreshApplied()), this, SLOT(watch_applied()));
     }
     if (!observingFrames) {

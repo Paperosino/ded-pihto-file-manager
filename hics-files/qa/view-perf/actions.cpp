@@ -6,7 +6,9 @@
 #include <QJsonObject>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
+#include <memory>
 #include <QTimer>
 #include <algorithm>
 #include <array>
@@ -37,10 +39,12 @@ class Actions final : public QObject {
         Clear,
         Filter,
         Result,
+        Refresh,
         Closing,
         Done
     };
     Stage stage = Start;
+    std::unique_ptr<QSignalSpy> refreshed;
     qint64 began = 0;
     std::atomic<int> synchronized{-1};
     QJsonObject times;
@@ -117,6 +121,10 @@ class Actions final : public QObject {
             return model->property("typeAheadMatch").toString().isEmpty();
         case Filter:
             return visible("filterNeedle") && visible("filterNeedle")->hasActiveFocus();
+        case Refresh:
+            if (!refreshed || refreshed->isEmpty() || model->property("refreshing").toBool())
+                return false;
+            [[fallthrough]];
         case Result:
             return row("listViewport", 1) && visible("filterNeedle") &&
                    visible("filterNeedle")->property("text").toString() == "o";
@@ -216,6 +224,20 @@ class Actions final : public QObject {
             auto *model = qobject_cast<QAbstractItemModel *>(window->property("folder").value<QObject *>());
             if (!model || model->rowCount() != count)
                 qFatal("filter started with wrong model");
+            // Static fixture. A refresh must not restore the full directory
+            // between the first removal and the synchronized filtered frame.
+            connect(model, &QAbstractItemModel::rowsInserted, this, [this] {
+                if (stage == Result || stage == Refresh) {
+                    fprintf(stderr, "unexpected row insertion during stage %d\n", int(stage));
+                    qFatal("filter republished discarded rows");
+                }
+            });
+            connect(model, &QAbstractItemModel::modelReset, this, [this] {
+                if (stage == Result || stage == Refresh) {
+                    fprintf(stderr, "unexpected model reset during stage %d\n", int(stage));
+                    qFatal("filter reset the model");
+                }
+            });
             connect(model, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this] {
                 if (stage == Result && !times.contains("before_remove"))
                     times.insert("before_remove", stamp() - began);
@@ -227,8 +249,18 @@ class Actions final : public QObject {
             key(Result, Qt::Key_O);
             break;
         }
-        case Result:
+        case Result: {
             times.insert("filter", elapsed);
+            // Outside the timed interval: prove a completed rescan keeps the
+            // projection throughout, including intermediate model signals.
+            auto *model = window->property("folder").value<QObject *>();
+            refreshed = std::make_unique<QSignalSpy>(model, SIGNAL(refreshApplied()));
+            if (!refreshed->isValid())
+                qFatal("missing refresh signal");
+            key(Refresh, Qt::Key_F5);
+            break;
+        }
+        case Refresh:
             stage = Closing;
             began = stamp();
             if (!window->close() || window->isVisible())

@@ -25,6 +25,86 @@ struct ProjectionJob {
     sort: EntrySort,
 }
 type ProjectionResult = Result<Projection, hics_fm_core::FilterError>;
+type FilteredIndices = Result<(Vec<usize>, usize), hics_fm_core::FilterError>;
+pub(super) fn filtered_indices(
+    entries: &[DirEntry],
+    uri: Option<&Uri>,
+    hidden: bool,
+    sort: EntrySort,
+    collapsed: &[String],
+    filter: &mut hics_fm_core::DirFilter,
+    cancel: &CancellationToken,
+) -> Option<FilteredIndices> {
+    // Prepare only visible names. A colon in a regex or ext: filter
+    // does not justify allocating a full path for every entry.
+    let mut sources = Vec::with_capacity(entries.len());
+    let mut names = Vec::with_capacity(entries.len());
+    let mut paths = Vec::new();
+    let needs_paths = filter.needs_paths();
+    let parent = uri.map(Uri::path_bytes).unwrap_or_default();
+    for (index, entry) in entries.iter().enumerate() {
+        if index % 1024 == 0 && cancel.is_cancelled() {
+            return None;
+        }
+        if !hidden && entry.name.is_hidden() {
+            continue;
+        }
+        sources.push(index);
+        names.push(entry.name.display());
+        if needs_paths {
+            let mut bytes = Vec::with_capacity(parent.len() + 1 + entry.name.as_bytes().len());
+            bytes.extend_from_slice(&parent);
+            if !bytes.ends_with(b"/") {
+                bytes.push(b'/');
+            }
+            bytes.extend_from_slice(entry.name.as_bytes());
+            paths.push(
+                String::from_utf8(bytes)
+                    .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
+            );
+        }
+    }
+    let mut list = Vec::with_capacity(sources.len());
+    for (index, (&source, name)) in sources.iter().zip(&names).enumerate() {
+        let Some(entry) = entries.get(source) else {
+            return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
+        };
+        list.push(hics_fm_core::FilterEntry {
+            id: entry.id,
+            name: name.as_ref(),
+            size: entry.size,
+            modified: entry.modified.map(|time| time.sec),
+            kind: match entry.kind {
+                EntryKind::Directory => hics_fm_core::EntryClass::Directory,
+                EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
+                EntryKind::File => hics_fm_core::EntryClass::File,
+                _ => hics_fm_core::EntryClass::Special,
+            },
+            // The path is the parent plus the name; it is built here rather than kept
+            // per row so a filtered listing does not carry a second string per entry.
+            path: paths.get(index).map(String::as_str),
+        });
+    }
+
+    if cancel.is_cancelled() {
+        return None;
+    }
+    let visible = match filter.apply(&list) {
+        Ok(v) => v,
+        Err(e) => return Some(Err(e)),
+    };
+    if cancel.is_cancelled() {
+        return None;
+    }
+    let mut kept: Vec<_> = visible
+        .iter()
+        .filter_map(|index| usize::try_from(*index).ok())
+        .filter_map(|index| sources.get(index).copied())
+        .filter(|&i| entries.get(i).is_some_and(|entry| !sort.folded(entry, collapsed)))
+        .collect();
+    sort_indices(entries, &mut kept, sort);
+    Some(Ok((kept, sources.len())))
+}
 impl ProjectionJob {
     fn launch(
         self,
@@ -37,76 +117,18 @@ impl ProjectionJob {
         if cancel.is_cancelled() {
             return None;
         }
-        // Prepare only visible names. A colon in a regex or ext: filter
-        // does not justify allocating a full path for every entry.
-        let mut sources = Vec::with_capacity(entries.len());
-        let mut names = Vec::with_capacity(entries.len());
-        let mut paths = Vec::new();
-        let needs_paths = self.filter.needs_paths();
-        let parent = self.uri.as_ref().map(Uri::path_bytes).unwrap_or_default();
-        for (index, entry) in entries.iter().enumerate() {
-            if index % 1024 == 0 && cancel.is_cancelled() {
-                return None;
-            }
-            if !self.hidden && entry.name.is_hidden() {
-                continue;
-            }
-            sources.push(index);
-            names.push(entry.name.display());
-            if needs_paths {
-                let mut bytes = Vec::with_capacity(parent.len() + 1 + entry.name.as_bytes().len());
-                bytes.extend_from_slice(&parent);
-                if !bytes.ends_with(b"/") {
-                    bytes.push(b'/');
-                }
-                bytes.extend_from_slice(entry.name.as_bytes());
-                paths.push(
-                    String::from_utf8(bytes)
-                        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()),
-                );
-            }
-        }
-        let mut list = Vec::with_capacity(sources.len());
-        for (index, (&source, name)) in sources.iter().zip(&names).enumerate() {
-            let Some(entry) = entries.get(source) else {
-                return Some(Err(hics_fm_core::FilterError::NormalizationFailed));
-            };
-            list.push(hics_fm_core::FilterEntry {
-                id: entry.id,
-                name: name.as_ref(),
-                size: entry.size,
-                modified: entry.modified.map(|time| time.sec),
-                kind: match entry.kind {
-                    EntryKind::Directory => hics_fm_core::EntryClass::Directory,
-                    EntryKind::Symlink => hics_fm_core::EntryClass::Symlink,
-                    EntryKind::File => hics_fm_core::EntryClass::File,
-                    _ => hics_fm_core::EntryClass::Special,
-                },
-                // The path is the parent plus the name; it is built here rather than kept
-                // per row so a filtered listing does not carry a second string per entry.
-                path: paths.get(index).map(String::as_str),
-            });
-        }
-
-        if cancel.is_cancelled() {
-            return None;
-        }
-        let visible = match self.filter.apply(&list) {
-            Ok(v) => v,
-            Err(e) => return Some(Err(e)),
+        let (kept, candidate_count) = match filtered_indices(
+            entries,
+            self.uri.as_ref(),
+            self.hidden,
+            self.sort,
+            &self.collapsed,
+            &mut self.filter,
+            cancel,
+        )? {
+            Ok(value) => value,
+            Err(error) => return Some(Err(error)),
         };
-        if cancel.is_cancelled() {
-            return None;
-        }
-        let mut kept: Vec<_> = visible
-            .iter()
-            .filter_map(|index| usize::try_from(*index).ok())
-            .filter_map(|index| sources.get(index).copied())
-            .filter(|&i| {
-                entries.get(i).is_some_and(|entry| !self.sort.folded(entry, &self.collapsed))
-            })
-            .collect();
-        sort_indices(entries, &mut kept, self.sort);
         let mut present = vec![false; entries.len()];
         for &i in &self.previous {
             let Some(slot) = present.get_mut(i) else {
@@ -146,14 +168,7 @@ impl ProjectionJob {
             .filter(|(_, index)| present.get(**index).copied().unwrap_or(false))
             .filter_map(|(i, _)| i32::try_from(i).ok())
             .collect();
-        Some(Ok(Projection {
-            kept,
-            candidate_count: sources.len(),
-            inserted,
-            removed,
-            order,
-            by_id,
-        }))
+        Some(Ok(Projection { kept, candidate_count, inserted, removed, order, by_id }))
     }
 }
 
@@ -623,6 +638,15 @@ impl qobject::FolderModel {
                     self.set_error(internal_state("filter_order"));
                     return;
                 }
+                let state = self.rust();
+                let published = (!state.filter.needle().is_empty()).then(|| {
+                    (
+                        state.filter.needle().to_owned(),
+                        state.filter.mode(),
+                        state.filter_case_sensitive,
+                    )
+                });
+                self.as_mut().rust_mut().published_filter = Arc::new(published);
                 self.as_mut()
                     .set_filter_candidate_count(i32::try_from(candidate_count).unwrap_or(i32::MAX));
                 self.as_mut().set_filter_error(QString::default());
