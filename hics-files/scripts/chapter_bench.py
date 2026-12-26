@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 
+import listing_cost
 from view_budgets import (ACTIONS, BATCH, BUDGETS, COPY, F5, SCROLL, SORT, SPEC,
                           batch_result, inventory, sort_result)
 
@@ -25,6 +26,8 @@ NVME = "1 × 10 ГиБ на NVMe"
 BATTERY = "Индексация на батарее"
 GRID = "Скролл 1 000 строк с миниатюрами 256 px"
 EXTRA = {
+    listing_cost.COST: ("listing", "≤ 6 мкс"),
+    listing_cost.CALLS: ("listing", "≤ 2"),
     GRID: ("grid", "p99 ≤ 16.7 мс"),
     MILLION: ("million-view", "≤ 8 с"),
     RSS: ("million-view", "≤ 900 МиБ `[ТРЕБУЕТ ЗАМЕРА]`"),
@@ -138,6 +141,8 @@ def run_route(route, work):
         return subprocess.check_output([sys.executable, "-B", ROOT / "scripts" / name, *args],
                                        cwd=ROOT, text=True, timeout=3900, env=dict(os.environ, **env))
 
+    if route == "listing":
+        return listing_cost.measure(target, work)
     if route == "view":
         return json.loads(script("view-perf.py", binary, "--quick"))["chapter_four"]
     if route == "actions":

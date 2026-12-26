@@ -2,6 +2,7 @@
 import unittest
 from unittest.mock import patch
 
+from listing_cost import parse_calls, parse_ordered
 from chapter_bench import (EXTRA, GRID, LARGE, MILLION, NVME, RSS, SCAN, SEARCH, SIZE, SPEC,
                            grid_metrics, require_nvme,
                            TINY, catalog, copy_metrics, disk_root, execute, search_metrics)
@@ -11,6 +12,24 @@ class Benchmarks(unittest.TestCase):
     def setUp(self):
         self.text = SPEC.read_text()
         self.rows = catalog(self.text)
+
+    def test_listing_requires_checked_order_and_trace(self):
+        self.assertEqual(parse_ordered("ORDERED 100000 600000000\n"), 600000000)
+        for text in ("ORDERED 99999 1\n", "ORDERED 100000 0\n", "OK"):
+            with self.assertRaises(ValueError):
+                parse_ordered(text)
+        summary = (" 1.00 0.000 0 7 getdents64\n"
+                   " 99.00 0.004 1 100000 2 statx\n"
+                   "100.00 0.004 1 100007 2 total\n")
+        self.assertEqual(parse_calls(summary), {"getdents64": 7, "statx": 100000})
+        ring = summary.replace("100000 2 statx", "99999 2 io_uring_enter\n 0 0 0 1 io_uring_setup")
+        self.assertEqual(parse_calls(ring)["io_uring_enter"], 99999)
+        with self.assertRaises(ValueError):
+            parse_calls(ring.replace("io_uring_enter", "openat"))
+        for text in ("", summary * 2, summary.replace("100007", "100006"),
+                     summary.replace("statx", "openat"), summary.replace("getdents64", "openat")):
+            with self.assertRaises(ValueError):
+                parse_calls(text)
 
     def test_exact_names(self):
         self.assertEqual(len(self.rows), 59)
