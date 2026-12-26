@@ -5641,7 +5641,8 @@
         "crates/hics-fm-qt/src/preview.rs",
         "crates/hics-fm-qt/src/view_store.rs",
         "crates/hics-fm-qt/src/preferences.rs",
-        "crates/hics-fm-search/src/execution.rs"
+        "crates/hics-fm-search/src/execution.rs",
+        "qa/rust-contracts/test-placement.txt"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5655,7 +5656,7 @@
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
       ],
-      "remaining": "Внешний copy_job::tests подключает ещё четыре файла. В 81 встроенном модуле с именем, отличным от tests, обнаружено 297 тестовых функций. Перенести их с сохранением фильтров и проверить вложенные модули."
+      "remaining": "Внешний copy_job::tests подключает ещё четыре файла. В 53 встроенных модулях с именем, отличным от tests, обнаружено 206 тестовых функций. Перенести их с сохранением фильтров и проверить вложенные модули."
     },
     {
       "id": "REQ-ENG-101",
