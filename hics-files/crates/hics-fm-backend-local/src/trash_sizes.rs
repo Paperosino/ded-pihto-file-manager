@@ -191,7 +191,7 @@ pub fn disk_usage(path: &Path) -> Result<u64, VfsError> {
         libc::O_PATH | libc::O_NOFOLLOW,
     )
     .map_err(|e| io_error(e, path))?;
-    crate::trash::tree::usage(&pin, path, 128)
+    crate::trash_common::usage(&pin, path, 128)
 }
 
 /// Recompute the cache for every trashed directory and return the total trash size.
@@ -222,13 +222,13 @@ pub fn refresh(location: &TrashLocation) -> Result<u64, VfsError> {
     let cached = read_at(&dir).unwrap_or_default();
     let mut total = 0_u64;
     let mut keep = BTreeMap::new();
-    for row in crate::trash::children(&data, &files)? {
+    for row in crate::trash_common::children(&data, &files)? {
         let row = row.map_err(|e| io_error(e.into(), &files))?;
         let leaf = row.file_name();
         if matches!(leaf.to_bytes(), b"." | b"..") {
             continue;
         }
-        let pin = crate::trash::tree::pin_child(&data, leaf, &files)?;
+        let pin = crate::trash_common::pin_child(&data, leaf, &files)?;
         let metadata = pin.metadata().map_err(|e| io_error(e, &files))?;
         if !metadata.is_dir() {
             total = total.saturating_add(metadata.blocks().saturating_mul(512));
@@ -256,7 +256,7 @@ pub fn refresh(location: &TrashLocation) -> Result<u64, VfsError> {
         let hit = cached.get(name).filter(|entry| Some(entry.info_mtime) == mtime);
         let size = match hit {
             Some(entry) => entry.size,
-            None => crate::trash::tree::usage(&pin, &files, 128)?,
+            None => crate::trash_common::usage(&pin, &files, 128)?,
         };
         total = total.saturating_add(size);
         if let Some(info_mtime) = mtime {

@@ -43,6 +43,7 @@ const GROUP_HEADER: &str = "[Trash Info]";
 const MAX_INFO_BYTES: u64 = 64 * 1024;
 
 pub use crate::trash_common::TrashLocation;
+use crate::trash_common::children;
 pub(crate) use crate::trash_common::{invalid, io_error, percent_decode, percent_encode};
 pub use hics_fm_vfs::TrashEntry;
 
@@ -350,13 +351,6 @@ fn read_info_body(file: &File, info_path: &Path) -> Result<String, VfsError> {
 
 /// The `.trashinfo` suffix as bytes, so names never pass through text.
 const INFO_SUFFIX: &[u8] = b".trashinfo";
-
-pub(crate) fn children(dir: &File, path: &Path) -> Result<rustix::fs::Dir, VfsError> {
-    use rustix::fs::{Dir, Mode, OFlags};
-    crate::namespace::beneath(dir, ".", OFlags::DIRECTORY | OFlags::RDONLY, Mode::empty())
-        .and_then(Dir::new)
-        .map_err(|error| io_error(error.into(), path))
-}
 
 fn optional_directory(path: &Path) -> Result<Option<File>, VfsError> {
     match trash_directory(path) {

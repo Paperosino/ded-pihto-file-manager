@@ -18,7 +18,7 @@ LONG = re.compile(r"(?m)(?:^[ \t]*//(?![!/]).*(?:\n|\Z)){6,}")
 # Remaining workspace sites are inventory until individually reviewed.
 CHECKED_PATHS = {Path("crates/hics-fm-backend-local/src") / name for name in (
     "metadata.rs", "namespace.rs", "ancestry.rs", "handle.rs", "watch/recursive.rs",
-    "trash/tree.rs", "trash_sizes.rs",
+    "trash/tree.rs", "trash_sizes.rs", "trash_common.rs",
 )}
 
 

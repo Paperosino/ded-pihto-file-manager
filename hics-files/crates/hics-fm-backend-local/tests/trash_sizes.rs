@@ -262,7 +262,7 @@ fn cache_rejects_reserved_components_and_untrusted_files() -> TestResult {
     let file = fs::File::create(&cache)?;
     file.set_len(8 * 1024 * 1024 + 1)?;
     assert!(trash_sizes::read(&location).is_empty(), "oversized cache accepted");
-    let parsed = trash_sizes::parse("1 2 %2E\n2 3 %2E%2E\n1 1 %00\n2 4 ok\n");
+    let parsed = trash_sizes::parse("1 2 %2E\n2 3 %2E%2E\n1 1 %00\n1 1 %+A\n1 1 %F\n2 4 ok\n");
     assert_eq!(parsed.len(), 1, "reserved entries survived parsing");
     assert!(parsed.contains_key(std::ffi::OsStr::new("ok")), "valid sibling disappeared");
     for name in [".", "..", "a/b", "\0"] {

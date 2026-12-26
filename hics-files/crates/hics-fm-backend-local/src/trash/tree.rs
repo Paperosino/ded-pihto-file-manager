@@ -1,41 +1,8 @@
-//! Descriptor-relative fallback copying and disk accounting for trash objects.
+//! Descriptor-relative fallback copying for trash objects.
 use super::*;
 use crate::namespace::{beneath, opened};
+use crate::trash_common::{pin_child, visit};
 use rustix::fs::{Mode, OFlags};
-
-fn visit(
-    dir: &File,
-    hint: &Path,
-    mut child: impl FnMut(&CStr, File) -> Result<(), VfsError>,
-) -> Result<(), VfsError> {
-    for row in children(dir, hint)? {
-        let row = row.map_err(|e| io_error(e.into(), hint))?;
-        let name = row.file_name();
-        if matches!(name.to_bytes(), b"." | b"..") {
-            continue;
-        }
-        let pin = pin_child(dir, name, hint)?;
-        child(name, pin)?;
-    }
-    Ok(())
-}
-
-pub(crate) fn pin_child(dir: &File, name: &CStr, hint: &Path) -> Result<File, VfsError> {
-    opened(dir, name, libc::O_PATH | libc::O_NOFOLLOW, 0).map_err(|e| io_error(e, hint))
-}
-
-pub(crate) fn usage(pin: &File, hint: &Path, depth: u16) -> Result<u64, VfsError> {
-    let meta = pin.metadata().map_err(|e| io_error(e, hint))?;
-    let mut total = meta.blocks().saturating_mul(512);
-    if meta.is_dir() {
-        let next = depth.checked_sub(1).ok_or_else(|| invalid("trash directory depth limit"))?;
-        visit(pin, hint, |_, child| {
-            total = total.saturating_add(usage(&child, hint, next)?);
-            Ok(())
-        })?;
-    }
-    Ok(total)
-}
 
 /// Both path arguments are diagnostics only. A replaced parent cannot redirect the copy.
 pub(super) fn copy(
