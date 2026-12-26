@@ -539,12 +539,7 @@ Dialog {
 
                                 delegate: Rectangle {
                                     id: permissionBit
-                                    enabled: !metadata.saving
                                     required property int modelData
-
-                                    readonly property bool granted: (metadata.mode & (1
-                                                                                      << permissionBit.modelData))
-                                                                    !== 0
 
                                     Accessible.onPressAction: metadata.togglePermission(
                                                                   permissionBit.modelData)
@@ -552,7 +547,7 @@ Dialog {
                                                              permissionBit.modelData)
 
                                     Accessible.checkable: true
-                                    Accessible.checked: permissionBit.granted
+                                    Accessible.checked: (metadata.mode & (1 << permissionBit.modelData)) !== 0
                                     Accessible.name: permissionGrid.permissionName(
                                                          permissionBit.modelData)
                                     // A screen reader hears the bit as a checkbox with its current
@@ -579,8 +574,9 @@ Dialog {
                                                   ? Theme.focusStrokeWidth :
                                                     permissionBitMouse.hovered
                                                     ? Theme.focusStrokeWidth : 0
-                                    color: permissionBit.granted ? Theme.primaryContainer :
+                                    color: permissionBit.Accessible.checked ? Theme.primaryContainer :
                                                                    Theme.surfaceContainer
+                                    enabled: !metadata.saving
                                     objectName: "permissionBit" + permissionBit.modelData
                                     radius: Theme.radiusSmall
 
@@ -588,7 +584,7 @@ Dialog {
                                         Accessible.ignored: true
                                         anchors.centerIn: parent
                                         color: Theme.mOnSurface
-                                        text: permissionBit.granted ? "\u2713" : ""
+                                        text: permissionBit.Accessible.checked ? "\u2713" : ""
                                     }
                                     HoverHandler {
                                         id: permissionBitMouse
