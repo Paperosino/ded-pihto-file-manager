@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-026",
   "spec": "| REQ-ENG-026 | `String` MUST NOT использоваться там, где достаточно `&str` (параметры) или `SmolStr`/байтового типа (хранение имён). | MUST NOT | аллокация на каждый элемент каталога | ревью + бенчмарк листинга |",
-  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
-  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
+  "build": "6afcefa37c41f60eee0bb297b3b26f613f3270a5",
+  "review": "Самопроверка §32. Сверка владельцев во всех исходных модулях workspace до раскрытия макросов, исходников CXX и проекции дерева. Проверка адреса буфера и реального каталога в STRING_OWNERSHIP.md.",
   "criteria": [
     {
       "condition": "Исключить преобразование имён пустого по источникам дерева при выборе в списке",
@@ -78,8 +78,16 @@
     },
     {
       "condition": "`String` MUST NOT использоваться там, где достаточно `&str` (параметры) или `SmolStr`/байтового типа (хранение имён).",
-      "verdict": "NOT RUN",
-      "reason": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
+      "verdict": "PASS",
+      "expected": "Строки, которые только читаются, передаются по ссылке. Исходные имена хранятся в байтах. Проекция обычного имени использует тот же буфер.",
+      "observed": "Реестр входов проверен через syn с отрицательным контролем. Тест сравнивает указатель обычного имени и байты URI для имени с невалидным UTF-8. Замер на диске задокументирован отдельно.",
+      "route": "script:rust-contracts → rust:hics-fm-core:tree::tests::projection_borrows_plain_names_and_owns_only_escaped_text",
+      "check": "scripts/rust_contracts.py и crates/hics-fm-core/examples/name_projection.rs",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-core:tree::tests::projection_borrows_plain_names_and_owns_only_escaped_text",
+        "gui:TREE"
+      ]
     }
   ],
   "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."

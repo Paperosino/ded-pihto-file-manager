@@ -4250,7 +4250,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 441,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
@@ -4265,7 +4265,11 @@
         "crates/hics-fm-core/src/filter.rs",
         "qa/view-perf/actions.cpp",
         "crates/hics-fm-qt/src/refresh.rs",
-        "crates/hics-fm-qt/src/model/tree.rs"
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "qa/rust-contracts/string-ownership.txt",
+        "crates/hics-fm-core/src/tree.rs",
+        "crates/hics-fm-core/examples/name_projection.rs",
+        "docs/implementation/STRING_OWNERSHIP.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-026.json",
@@ -4277,9 +4281,10 @@
         "rust:hics-fm-qt:model::ordering::tests::projection::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
         "rust:hics-fm-core:filter::tests::field::path_projection_depends_on_parsed_fields_and_can_restore_rows",
-        "script:view-actions"
-      ],
-      "remaining": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
+        "script:view-actions",
+        "rust:hics-fm-core:tree::tests::projection_borrows_plain_names_and_owns_only_escaped_text",
+        "gui:TREE"
+      ]
     },
     {
       "id": "REQ-ENG-027",

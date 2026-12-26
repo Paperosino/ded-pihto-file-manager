@@ -7,12 +7,14 @@ import statistics
 import subprocess
 import tempfile
 import time
+from view_profile import decline_telemetry
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False):
     with tempfile.TemporaryDirectory() as tmp:
+        decline_telemetry(tmp)
         env = dict(HOME=str(home), PATH="/usr/bin:/bin", XDG_RUNTIME_DIR=tmp, TMPDIR=tmp,
                    QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                    BENCH_ROWS=str(count), BENCH_SECONDS=str(seconds), LD_PRELOAD=str(probe))
@@ -61,6 +63,7 @@ def main():
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)
     with tempfile.TemporaryDirectory() as tmp:
+        decline_telemetry(tmp)
         work = Path(tmp)
         probe = work / "probe.so"
         flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick", "Qt6Test"], text=True)
