@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VIEW-102",
   "spec": "| REQ-VIEW-102 | Набор колонок details-вида конфигурируется и сохраняется per-folder | MUST | Dolphin, §4/18 | изменить колонки в папке A, открыть B — набор B не изменился |",
-  "build": "6712b18e8f4ce3738a951167ef973acee1008c2d",
-  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Независимый набор дополнительных колонок списка по каталогам",
@@ -11,7 +11,7 @@
       "observed": "Две пары переходов A/B до и после выхода с масками 1 и 2. Сериализация сохраняет ширины и обе настройки",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder",
         "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
         "rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets",
         "script:folder-state",
@@ -19,7 +19,7 @@
         "gui:VIEWS"
       ],
       "route": "Меню вида → Владелец или цель ссылки → Независимый набор дополнительных колонок списка по каталогам",
-      "check": "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder + rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field + rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets + script:folder-state + gui:HEADER + gui:VIEWS"
+      "check": "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder + rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field + rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets + script:folder-state + gui:HEADER + gui:VIEWS"
     }
   ]
 }

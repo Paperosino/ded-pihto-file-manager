@@ -2,18 +2,18 @@
   "version": 1,
   "id": "REQ-ENG-028",
   "spec": "| REQ-ENG-028 | `as`-приведения с сужением (`u64 as u32`, `usize as u16`, `f64 as u8`) MUST NOT применяться; только `TryFrom`/`u32::try_from`. | MUST NOT | тихая потеря данных в размерах и смещениях | `clippy::cast_possible_truncation` = deny |",
-  "build": "fd2ff3b2f45750330f8167a47188c377765acd91",
-  "review": "Самопроверка §32. Локальные проверки с отрицательными контролями. Удалённое исполнение CI не заявлено.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Проверяемое сужение ширины столбца",
       "route": "auto_fit_width и Clippy",
       "expected": "Нет разрешений cast_possible_truncation в crates",
       "observed": "Clippy workspace и крайние случаи округления и насыщения. 65536 даёт 16384, NaN даёт минимум.",
-      "check": "rust:hics-fm-core:view_state::width_tests::auto_fit_handles_a_silly_measurement_without_wrapping",
+      "check": "rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-core:view_state::width_tests::auto_fit_handles_a_silly_measurement_without_wrapping"
+        "rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping"
       ]
     }
   ]

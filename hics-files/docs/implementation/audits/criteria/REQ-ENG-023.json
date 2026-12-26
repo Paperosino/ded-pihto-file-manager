@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-023",
   "spec": "| REQ-ENG-023 | `unsafe` MUST NOT появляться без блока `// SAFETY:` с перечислением инвариантов, ссылок на man-страницу и обоснования, почему безопасная альтернатива не подходит. | MUST NOT | недокументированный `unsafe` невозможно ревьюить | `check-unsafe.sh` (ищет `unsafe {` без предшествующего `// SAFETY:`) |",
-  "build": "12b47feb",
-  "review": "Самопроверка: check-unsafe-rationale.py обходит 102 unsafe-сайта, все находятся в разрешённых sys/ffi границах и имеют // SAFETY: с инвариантами рядом; clippy и unsafe-confinement gate проходят.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Проверен удалённый linkat в 12d27cf4. Число участков сверяется по текущим исходникам, неполные и дублированные отчёты отклонены.",
   "criteria": [
     {
       "condition": "Документировать два небезопасных вызова",
@@ -25,7 +25,7 @@
       "observed": "PASS: 102 unsafe sites, 0 без SAFETY; все в 2 разрешённых границах; clippy/gate проходят",
       "probes": [
         "script:unsafe-rationale",
-        "rust:hics-fm-backend-local:copy::timing_tests::rename_of_pinned_source_continues_operation"
+        "rust:hics-fm-backend-local:copy::tests::rename_of_pinned_source_continues_operation"
       ]
     }
   ]

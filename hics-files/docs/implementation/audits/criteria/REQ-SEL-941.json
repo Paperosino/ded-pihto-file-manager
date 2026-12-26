@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEL-941",
   "spec": "| REQ-SEL-941 | Смена только регистра MUST работать на нечувствительных к регистру ФС. | MUST |",
-  "build": "a7d9347c3bac97d4505af5418b1e4a5636c0789f",
-  "review": "Самопроверка §32. Сверены условия ТЗ, границы проверяемого маршрута и независимые ожидания тестов.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Sample становится sample с сохранением данных и без замены второй ссылки",
@@ -14,7 +14,7 @@
       "verdict": "PASS",
       "probes": [
         "script:case-rename",
-        "rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link",
+        "rust:hics-fm-qt:operations::tests::spelling_change_never_replaces_a_second_link",
         "gui:RENAME"
       ]
     }

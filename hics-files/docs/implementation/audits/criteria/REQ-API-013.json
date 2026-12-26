@@ -2,15 +2,15 @@
   "version": 1,
   "id": "REQ-API-013",
   "spec": "| REQ-API-013 | Все публичные типы MUST быть `Send + Sync`, если не указано обратное. | MUST |",
-  "build": "7870da4ac9d45856eec2ef9d53710ea64819fdbf",
-  "review": "Самопроверка с независимым от реализации потребителем rustc. DSH team_guard недоступен. Контракт проверен для публично именуемых типов, включая запросы и объекты трейтов. Анонимные состояния async fn с аргументами пользователя зависят от этих аргументов. Ограничения в THREAD_SAFETY.md.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Проверка внешним потребителем. После E0277 добавлены Send + Sync для ActionSelection и обоих Provider. Повторены оба режима и отрицательные контроли.",
   "criteria": [
     {
       "condition": "Все именованные публичные типы библиотек поддерживают Send + Sync",
       "expected": "Проверка внешним потребителем структур, enum, type и dyn Trait, в том числе обобщённых контейнеров при T: Send + Sync",
       "route": "qa/api-013/acceptance.py; docs/implementation/THREAD_SAFETY.md",
       "check": "Rustdoc all.html, cargo check metadata и rustc; отрицательные контроли Cell и MutexGuard",
-      "observed": "Две конфигурации, по 261 типу из 12 библиотек и 22 сигнатуры методов VFS. Отрицательные примеры отклонены компилятором по E0277.",
+      "observed": "default — 305 публичных типов, 14 библиотек, 23 сигнатур запросов. all — 306 публичных типов, 14 библиотек, 23 сигнатур запросов. Отрицательные примеры отклонены компилятором по E0277.",
       "verdict": "PASS",
       "probes": [
         "script:api-013"
@@ -36,7 +36,7 @@
       "observed": "Оба сценария прошли на усиленных границах.",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-backend-local:watch::transition_tests::dropping_receive_during_fallback_registration_preserves_pending_transition",
+        "rust:hics-fm-backend-local:watch::tests::dropping_receive_during_fallback_registration_preserves_pending_transition",
         "rust:hics-fm-backend-archive:stream_cursor_rejects_invalid_lengths_and_oversized_chunks"
       ]
     },
@@ -50,7 +50,7 @@
       "probes": [
         "rust:hics-fm-backend-local:blocking::mutation_tests::cancellation_while_waiting_for_mutation_slot_never_runs_operation",
         "rust:hics-fm-backend-local:blocking::mutation_tests::cancellation_after_commit_does_not_hide_success",
-        "rust:hics-fm-backend-local:blocking::lifetime_tests::double_cancel_drops_late_value_after_worker_finishes_once",
+        "rust:hics-fm-backend-local:blocking::tests::double_cancel_drops_late_value_after_worker_finishes_once",
         "gui:COPY",
         "gui:VIEWS"
       ]

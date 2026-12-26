@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-016",
   "spec": "| REQ-THM-016 | Миниатюры L2 MUST храниться в WebP (lossless для `text/*`, `image/svg+xml`, скриншотов; lossy q=82 иначе). | MUST | Тест на выбор кодека по MIME. |",
-  "build": "bc4ff865 (real text/SVG L2 storage test + helper; core 362, qt preview 47 PASS)",
-  "review": "Audit-thumb-07 fail (percent-encoded screenshots, text/SVG unreachable) addressed; helper now renders bounded safe text/SVG thumbnails and source_mime detects them; canonical percent decode tested; residual: safe SVG subset, heuristic screenshot names, external ffmpeg.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria_change": "Прежний FAIL-критерий заменён уточнёнными атомарными условиями: canonical screenshot URI, реальная text/SVG генерация, metadata/TMS; смысл исходного MUST сохранён. Основание: docs/spec/10-thumbnails-and-preview.md:433 и 296-313.",
   "criteria": [
     {
@@ -14,7 +14,7 @@
       "observed": "PASS: core 362 tests, qt preview 46 tests; text/SVG helper returns D/P PNG; source_mime text/plain + image/svg+xml; canonical screenshot URIs lossless; helper/QA",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-core:thumbnails::l2_lossless_tests::canonical_percent_encoded_screenshot_uris_are_lossless",
+        "rust:hics-fm-core:thumbnails::tests::canonical_percent_encoded_screenshot_uris_are_lossless",
         "rust:hics-fm-core:thumbnails::tests::l2_codec_choice_by_mime_and_screenshot_name",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::source_mime_detects_bounded_text_and_svg",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::l2_codec_selection_produces_real_webp_lossless_and_lossy"

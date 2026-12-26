@@ -13,10 +13,10 @@
       "probes": [
         "gui:DISPLAY_LIGHT",
         "script:sort-locales",
-        "rust:hics-fm-core:sort::metadata_sort_tests::secondary_only_breaks_primary_ties_and_id_is_always_ascending"
+        "rust:hics-fm-core:sort::tests::secondary_only_breaks_primary_ties_and_id_is_always_ascending"
       ]
     }
   ],
-  "build": "6f66e1e256e549aa2b8567b410c857faf2350c6d",
-  "review": "Самопроверка §32. Сопоставлены счётчики с составом файлов на диске и независимыми ожиданиями GUI-проб. Проверка порядка и группировки в списке."
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса."
 }

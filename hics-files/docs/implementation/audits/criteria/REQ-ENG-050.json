@@ -2,18 +2,18 @@
   "version": 1,
   "id": "REQ-ENG-050",
   "spec": "| REQ-ENG-050 | Публичные `enum` и структуры конфигурации MUST быть `#[non_exhaustive]`. | MUST | добавление варианта не должно ломать SemVer | `clippy::exhaustive_enums`, `exhaustive_structs` |",
-  "build": "1b1a91c805f7dfce366fa9ebbb41fbdc3268fb0b",
-  "review": "Самопроверка §32 вне DSH. Сверка исходников и внешних потребителей с RUST_INTERFACES.md.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Обнаружение закрытых перечислений и настроек",
-      "route": "script:rust-contracts → rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
+      "route": "script:rust-contracts → rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once",
       "expected": "Обнаружение закрытых перечислений и настроек",
       "observed": "Сканирование модулей src и отрицательная проба на Status и BufferLimits. Примеры с non_exhaustive приняты.",
       "check": "script:rust-contracts",
       "probes": [
         "script:rust-contracts",
-        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once"
+        "rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once"
       ],
       "verdict": "PASS"
     },

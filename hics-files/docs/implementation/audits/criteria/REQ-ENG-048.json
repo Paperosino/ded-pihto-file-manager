@@ -2,19 +2,19 @@
   "version": 1,
   "id": "REQ-ENG-048",
   "spec": "| REQ-ENG-048 | Публичные функции, принимающие строку/путь, MUST принимать `&str`, `&Path`, `impl AsRef<Path>` — но не `String`/`PathBuf`. | MUST | вызывающий не должен отдавать владение | `clippy::ptr_arg` |",
-  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Публичные параметры строк и путей не требуют передачи String и PathBuf",
-      "route": "script:rust-contracts → rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor → rust:hics-fm-core:view_state::bounded_lru_tests::export_import_preserves_age_and_does_not_visit_every_entry → rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes → gui:VIEWS",
+      "route": "script:rust-contracts → rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor → rust:hics-fm-core:view_state::tests::export_import_preserves_age_and_does_not_visit_every_entry → rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes → gui:VIEWS",
       "expected": "Публичные параметры строк и путей не требуют передачи String и PathBuf",
       "observed": "Изменены 26 параметров, сканер не нашёл оставшихся прямых владеющих строковых и путевых параметров. Многострочная сигнатура с PathBuf отклонена.",
       "check": "script:rust-contracts",
       "probes": [
         "script:rust-contracts",
         "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
-        "rust:hics-fm-core:view_state::bounded_lru_tests::export_import_preserves_age_and_does_not_visit_every_entry",
+        "rust:hics-fm-core:view_state::tests::export_import_preserves_age_and_does_not_visit_every_entry",
         "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
         "gui:VIEWS"
       ],

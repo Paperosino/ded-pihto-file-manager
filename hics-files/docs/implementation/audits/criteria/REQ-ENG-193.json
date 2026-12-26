@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-193",
   "spec": "| REQ-ENG-193 | Ускорение MUST NOT достигаться ценой молчаливого изменения семантики (материализация дыр, потеря xattr/ACL, изменение порядка). | MUST NOT | «быстро, но неправильно» хуже, чем медленно | матричные тесты [07](07-file-operations.md) |",
-  "build": "9b23cba9c7e96172a8f51ecdc2930b78e0446297",
-  "review": "Самопроверка §32. Проверено локальное правило и отрицательные сценарии. GitHub API смоделирован. Защита ветки и достоверность внешних артефактов требуют проверки владельцем проекта.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Сравнение семантики",
@@ -21,14 +21,14 @@
       "route": "GitHub Issues → проверка задачи и PR → отчёт этапа",
       "expected": "Сохранение разреженности, отказ публикации при изменении атрибута, порядок применения прав",
       "observed": "Именованные регрессии копирования включены в протокол",
-      "check": "rust:hics-fm-backend-local:copy::privilege_tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
+      "check": "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
       "verdict": "PASS",
       "probes": [
         "script:task-gate",
         "rust:hics-fm-backend-local:copy::tests::direct_sparse_copy_preserves_extents_identity_and_exclusive_name",
         "rust:hics-fm-backend-local:copy::tests::changed_xattr_after_snapshot_prevents_publication",
         "rust:hics-fm-backend-local:copy_metadata::tests::directory_attribute_failure_does_not_grant_source_acl_permissions_early",
-        "rust:hics-fm-backend-local:copy::privilege_tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order"
+        "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order"
       ]
     }
   ]

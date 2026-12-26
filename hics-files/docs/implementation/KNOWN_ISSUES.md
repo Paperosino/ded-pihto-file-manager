@@ -43,3 +43,13 @@
 
 - **REQ-TEST-132** — visual-history cache исключён из policy-вердикта/targets/fingerprint; qa/visual-policy проверяет unsigned/signed cold-warm через policy.decide, но не полный history.py/product.py путь и не ошибки повреждённой previous history до policy; внешние CI build caches не сертифицированы.
 
+
+### 26 декабря · условия повторной приёмки поиска и колонок
+
+На 0fe11733 SEARCH при нагрузке выше числа CPU дважды достигал
+тайм-аута этапа 15, ожидая новую ревизию после Escape. Проверять
+background::paused и нагрузку хоста. Не отключать политику паузы.
+При resolution в script:property-columns один раз получен
+view-state shutdown deadline exceeded (generation 1) после успешной
+проверки отображения. Причина не установлена. Повторный проход успешен.
+При повторении записать время очереди сохранения, записи и синхронизации.

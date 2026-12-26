@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-005",
   "spec": "| REQ-VFS-005 | `list` MUST отдавать первый батч не позже `cx.first_byte`; иначе `Timeout` и закрытие ресурсов. | MUST | тест с искусственно медленным бэкендом (`hics-fm-testkit`) |",
-  "build": "9e2a422facd87acd236cd29735e22448739d06dc",
-  "review": "Самопроверка §32. Независимые контрольные данные и процессы в изолированном окружении.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Задержка до первой порции",
@@ -11,10 +11,10 @@
       "observed": "Остановленный производитель получил отмену и закрытие канала, close дождался выхода, родитель активен",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-vfs:listing_contract::stalled_first_batch_cancels_worker_and_closes_channel"
+        "rust:hics-fm-vfs:tests::stalled_first_batch_cancels_worker_and_closes_channel"
       ],
       "route": "VfsBackend::list → DirStream::next",
-      "check": "rust:hics-fm-vfs:listing_contract::stalled_first_batch_cancels_worker_and_closes_channel"
+      "check": "rust:hics-fm-vfs:tests::stalled_first_batch_cancels_worker_and_closes_channel"
     },
     {
       "condition": "После первого ответа",
@@ -22,12 +22,12 @@
       "observed": "Проверены снятие первого срока и одновременная отмена с истёкшим сроком",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-vfs:listing_contract::first_budget_disarms_after_batch_and_cancel_has_priority",
+        "rust:hics-fm-vfs:tests::first_budget_disarms_after_batch_and_cancel_has_priority",
         "rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors",
         "gui:VIEWS"
       ],
       "route": "VfsBackend::list → DirStream::next",
-      "check": "rust:hics-fm-vfs:listing_contract::first_budget_disarms_after_batch_and_cancel_has_priority + rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors + gui:VIEWS"
+      "check": "rust:hics-fm-vfs:tests::first_budget_disarms_after_batch_and_cancel_has_priority + rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors + gui:VIEWS"
     }
   ]
 }

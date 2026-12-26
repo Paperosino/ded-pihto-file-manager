@@ -2,19 +2,19 @@
   "version": 1,
   "id": "REQ-ENG-047",
   "spec": "| REQ-ENG-047 | `dyn Trait` MUST использоваться на границах слоёв (реестры, бэкенды, плагины); `impl Trait` — внутри слоя, где тип известен статически. | MUST | `dyn` даёт расширяемость, `impl` — мономорфизацию и скорость | ревью |",
-  "build": "12b47feb",
-  "review": "Самопроверка: на границе VFS реестр/бэкенды используют dyn VfsBackend (registry + операции), внутри слоя типы статические; rust-contracts фиксирует trait-object boundary; тесты маршрутизации archive/local проходят.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Динамический интерфейс на границе VFS",
-      "route": "script:rust-contracts → rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once → rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+      "route": "script:rust-contracts → rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once → rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
       "expected": "Динамический интерфейс на границе VFS",
       "observed": "ReadSource скрывает тип конкретного читателя за объектным интерфейсом.",
       "check": "script:rust-contracts",
       "probes": [
         "script:rust-contracts",
-        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once",
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
         "gui:VIEWS"
       ],
       "verdict": "PASS"
@@ -28,8 +28,8 @@
       "observed": "PASS: dyn VFS registry boundary; static typed providers inside engine; rust-contracts and route tests pass",
       "probes": [
         "script:rust-contracts",
-        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once",
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
         "gui:VIEWS"
       ]
     }

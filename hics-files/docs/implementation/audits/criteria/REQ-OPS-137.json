@@ -1,49 +1,49 @@
 {
- "id": "REQ-OPS-137",
- "version": 1,
- "spec": "| REQ-OPS-137 | При копировании сохраняются mode, mtime, owner (если можно), xattr, ACL; невозможность сохранить — явное предупреждение, а не тишина | MUST | §4/51 | `getfacl`/`getfattr` до и после |",
- "build": "working tree b31e3fc + private staging fallback for filesystems without O_TMPFILE; rootless ext4 via fuse2fs /var/tmp/dpfm/ext4fs-041209/mnt",
- "review": "Re-audit with a rootless ext4 mounted through fuse2fs (distinct filesystem type). The safe copy now falls back to a private, mode-0700 staging directory when O_TMPFILE is unsupported and still publishes atomically. Owned copy preserved mode 07750, owner/group, mtime, user xattr and ACL; foreign-owner copy stripped SUID and committed ownerDenied/specialBitsCleared. FUSE evidence: /var/tmp/dpfm/crossfs2-041437 and crossfs3-041441.",
- "criteria": [
-  {
-   "condition": "Mode/owner/group/mtime/xattr/ACL на btrfs",
-   "route": "copy_metadata.rs; trace",
-   "check": "10 реальных тестов + CLI",
-   "expected": "Независимое совпадение",
-   "observed": "PASS: real syscall order and independent stat/getfacl/getfattr on btrfs; FUSE ext4 adds owner, mode 07750, mtime ns, user.trace and ACL agreement.",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "copy-order"
-   ]
-  },
-  {
-   "condition": "CLI-предупреждение при невозможности сохранить",
-   "route": "CLI policy fix",
-   "check": "test-copy-metadata-order.py",
-   "expected": "ownerDenied/specialBitsCleared",
-   "observed": "PASS: foreign-owner copy records EPERM, strips special bits, and the journal carries owner_denied + special_bits_cleared.",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "copy-order"
-   ]
-  },
-  {
-   "condition": "Матрица разных ФС и политик",
-   "route": "Только btrfs/второй subvolume",
-   "check": "HICS_FM_TEST_SECOND_FS points at a distinct st_dev filesystem; test-copy-metadata-order.py on the same tree plus real fuse2fs ext4 matrix with owned and foreign sources; crossfs Rust test.",
-   "expected": "Разные файловые системы",
-   "observed": "PASS: real rootless ext4 (fuse.ext4) cross-filesystem copy with safe named staging; metadata matrix above; cross-st_dev Rust operation test also runs under HICS_FM_TEST_SECOND_FS.",
-   "verdict": "PASS",
-   "reason": "",
-   "basis": "",
-   "probes": [
-    "copy-order",
-    "rust:hics-fm-qt:operations::move_tests::crossfs_copy_is_journaled_and_keeps_the_source"
-   ]
-  }
- ]
+  "id": "REQ-OPS-137",
+  "version": 1,
+  "spec": "| REQ-OPS-137 | При копировании сохраняются mode, mtime, owner (если можно), xattr, ACL; невозможность сохранить — явное предупреждение, а не тишина | MUST | §4/51 | `getfacl`/`getfattr` до и после |",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
+  "criteria": [
+    {
+      "condition": "Mode/owner/group/mtime/xattr/ACL на btrfs",
+      "route": "copy_metadata.rs; trace",
+      "check": "10 реальных тестов + CLI",
+      "expected": "Независимое совпадение",
+      "observed": "PASS: real syscall order and independent stat/getfacl/getfattr on btrfs; FUSE ext4 adds owner, mode 07750, mtime ns, user.trace and ACL agreement.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "copy-order"
+      ]
+    },
+    {
+      "condition": "CLI-предупреждение при невозможности сохранить",
+      "route": "CLI policy fix",
+      "check": "test-copy-metadata-order.py",
+      "expected": "ownerDenied/specialBitsCleared",
+      "observed": "PASS: foreign-owner copy records EPERM, strips special bits, and the journal carries owner_denied + special_bits_cleared.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "copy-order"
+      ]
+    },
+    {
+      "condition": "Матрица разных ФС и политик",
+      "route": "Только btrfs/второй subvolume",
+      "check": "HICS_FM_TEST_SECOND_FS points at a distinct st_dev filesystem; test-copy-metadata-order.py on the same tree plus real fuse2fs ext4 matrix with owned and foreign sources; crossfs Rust test.",
+      "expected": "Разные файловые системы",
+      "observed": "PASS: real rootless ext4 (fuse.ext4) cross-filesystem copy with safe named staging; metadata matrix above; cross-st_dev Rust operation test also runs under HICS_FM_TEST_SECOND_FS.",
+      "verdict": "PASS",
+      "reason": "",
+      "basis": "",
+      "probes": [
+        "copy-order",
+        "rust:hics-fm-qt:operations::tests::crossfs_copy_is_journaled_and_keeps_the_source"
+      ]
+    }
+  ]
 }

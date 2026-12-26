@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · b9571b00. ENG-100 — осталось 36 тематических модулей и copy_job. [Сверка имён](RUST_INTERFACES.md). 1797 met, 33 partial, 48 unassessed.
+
 26 декабря · 855958a2. ENG-100 — из 81 модуля с нестандартными именами осталось 53. Внешний copy_job остаётся. [Контроль размещения](RUST_INTERFACES.md). 1797 met, 33 partial, 48 unassessed.
 
 26 декабря · f8ebf9fb. ENG-100 — остался copy_job и 81 встроенный модуль с тестами вне mod tests. Проверены 74 пути интеграционных целей Cargo. 1797 met, 33 partial, 48 unassessed. [Модули и тесты](RUST_INTERFACES.md).

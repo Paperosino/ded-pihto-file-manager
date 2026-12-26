@@ -3632,15 +3632,15 @@
         "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
         "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary",
         "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk",
-        "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
-        "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
-        "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion",
+        "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+        "rust:hics-fm-backend-local:tests::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+        "rust:hics-fm-backend-local:tests::cancelled_listing_never_sends_another_batch_or_false_completion",
         "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier",
         "rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity",
         "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
         "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
         "script:long-cancel",
-        "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
+        "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
         "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes"
       ]
     },
@@ -4297,8 +4297,8 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-027.json",
         "script:rust-contracts",
-        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once",
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
         "gui:COPY",
         "docs/implementation/acceptance/REQ-ENG-027.json"
       ]
@@ -4317,7 +4317,7 @@
       "verification_evidence": [
         "crates/hics-fm-core/src/view_state.rs",
         "docs/implementation/audits/criteria/REQ-ENG-028.json",
-        "rust:hics-fm-core:view_state::width_tests::auto_fit_handles_a_silly_measurement_without_wrapping",
+        "rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping",
         "docs/implementation/acceptance/REQ-ENG-028.json"
       ]
     },
@@ -4649,7 +4649,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
         "script:rust-contracts",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
         "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
         "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
         "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
@@ -4706,7 +4706,7 @@
         "docs/implementation/audits/criteria/REQ-ENG-048.json",
         "script:rust-contracts",
         "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
-        "rust:hics-fm-core:view_state::bounded_lru_tests::export_import_preserves_age_and_does_not_visit_every_entry",
+        "rust:hics-fm-core:view_state::tests::export_import_preserves_age_and_does_not_visit_every_entry",
         "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
         "gui:VIEWS",
         "docs/implementation/acceptance/REQ-ENG-048.json"
@@ -4745,7 +4745,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-050.json",
         "script:rust-contracts",
-        "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once"
+        "rust:hics-fm-vfs:copy::tests::evidence_handle_stays_empty_then_publishes_once"
       ]
     },
     {
@@ -4765,7 +4765,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-051.json",
         "script:rust-contracts",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
         "gui:VIEWS",
         "docs/implementation/acceptance/REQ-ENG-051.json"
       ]
@@ -5656,7 +5656,7 @@
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
       ],
-      "remaining": "Внешний copy_job::tests подключает ещё четыре файла. В 53 встроенных модулях с именем, отличным от tests, обнаружено 206 тестовых функций. Перенести их с сохранением фильтров и проверить вложенные модули."
+      "remaining": "Внешний copy_job::tests подключает ещё четыре файла. В 36 встроенных модулях с именем, отличным от tests, обнаружено 160 тестовых функций. Перенести их с сохранением фильтров и проверить вложенные модули."
     },
     {
       "id": "REQ-ENG-101",
@@ -7152,7 +7152,7 @@
       "verification_evidence": [
         "script:task-gate",
         "rust:hics-fm-backend-local:copy::tests::direct_name_replacement_reports_publication_and_keeps_replacement",
-        "rust:hics-fm-backend-local:move_entry::safety_tests::retained_file_survives_replacement_and_late_open_writer",
+        "rust:hics-fm-backend-local:move_entry::tests::retained_file_survives_replacement_and_late_open_writer",
         "scripts/test-task-gate.py",
         "docs/implementation/audits/criteria/REQ-ENG-192.json",
         "docs/implementation/acceptance/REQ-ENG-192.json"
@@ -7174,7 +7174,7 @@
         "rust:hics-fm-backend-local:copy::tests::direct_sparse_copy_preserves_extents_identity_and_exclusive_name",
         "rust:hics-fm-backend-local:copy::tests::changed_xattr_after_snapshot_prevents_publication",
         "rust:hics-fm-backend-local:copy_metadata::tests::directory_attribute_failure_does_not_grant_source_acl_permissions_early",
-        "rust:hics-fm-backend-local:copy::privilege_tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
+        "rust:hics-fm-backend-local:copy::tests::owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
         "scripts/test-task-gate.py",
         "docs/implementation/audits/criteria/REQ-ENG-193.json",
         "docs/implementation/acceptance/REQ-ENG-193.json"
@@ -14065,7 +14065,7 @@
         "docs/implementation/audits/criteria/REQ-META-142.json",
         "docs/implementation/sessions/20261223T065904Z.md",
         "gui:VIEWS",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder",
         "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
         "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
         "script:property-columns",
@@ -14126,7 +14126,7 @@
         "docs/implementation/audits/criteria/REQ-META-242.json",
         "docs/implementation/sessions/20261223T065904Z.md",
         "gui:VIEWS",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder",
         "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
         "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
         "script:property-columns",
@@ -24107,7 +24107,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEL-941.json",
         "script:case-rename",
-        "rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link",
+        "rust:hics-fm-qt:operations::tests::spelling_change_never_replaces_a_second_link",
         "gui:RENAME"
       ]
     },
@@ -26037,7 +26037,7 @@
       ],
       "verification_evidence": [
         "script:quality",
-        "rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space",
+        "rust:hics-fm-core:copy_space::tests::position_and_interval_never_override_current_free_space",
         "scripts/test-quality.py",
         "docs/qa/quality-20261223.json",
         "docs/implementation/audits/criteria/REQ-TEST-029.json",
@@ -26358,7 +26358,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-061.json",
         "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
-        "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+        "rust:hics-fm-backend-local:move_entry::tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
         "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
         "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
         "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
@@ -26366,15 +26366,15 @@
         "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
         "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary",
         "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk",
-        "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
-        "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
-        "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion",
+        "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+        "rust:hics-fm-backend-local:tests::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+        "rust:hics-fm-backend-local:tests::cancelled_listing_never_sends_another_batch_or_false_completion",
         "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier",
         "rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity",
         "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
         "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
         "script:long-cancel",
-        "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint"
+        "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint"
       ]
     },
     {
@@ -26398,7 +26398,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-062.json",
         "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
-        "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+        "rust:hics-fm-backend-local:move_entry::tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
         "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
         "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
         "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
@@ -26406,15 +26406,15 @@
         "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
         "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary",
         "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk",
-        "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
-        "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
-        "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion",
+        "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+        "rust:hics-fm-backend-local:tests::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+        "rust:hics-fm-backend-local:tests::cancelled_listing_never_sends_another_batch_or_false_completion",
         "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier",
         "rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity",
         "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
         "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
         "script:long-cancel",
-        "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint"
+        "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint"
       ]
     },
     {
@@ -27572,7 +27572,7 @@
       ],
       "verification_evidence": [
         "script:quality",
-        "rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space",
+        "rust:hics-fm-core:copy_space::tests::position_and_interval_never_override_current_free_space",
         "scripts/test-quality.py",
         "docs/qa/quality-20261223.json",
         "docs/implementation/audits/criteria/REQ-TEST-155.json",
@@ -30990,8 +30990,8 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-005.json",
-        "rust:hics-fm-vfs:listing_contract::stalled_first_batch_cancels_worker_and_closes_channel",
-        "rust:hics-fm-vfs:listing_contract::first_budget_disarms_after_batch_and_cancel_has_priority",
+        "rust:hics-fm-vfs:tests::stalled_first_batch_cancels_worker_and_closes_channel",
+        "rust:hics-fm-vfs:tests::first_budget_disarms_after_batch_and_cancel_has_priority",
         "rust:hics-fm-backend-local:missing_directory_and_expired_deadline_are_errors",
         "gui:VIEWS"
       ]
@@ -32343,7 +32343,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-079.json",
-        "rust:hics-fm-vfs:listing_contract::override_wins_over_label_and_join_preserves_bytes",
+        "rust:hics-fm-vfs:tests::override_wins_over_label_and_join_preserves_bytes",
         "gui:SEARCH",
         "rust:hics-fm-backend-archive:backend::tests::list_stream_marks_the_final_batch_complete",
         "rust:hics-fm-backend-local:listing_preserves_bytes_symlinks_and_generation",
@@ -33595,7 +33595,7 @@
         "docs/implementation/audits/criteria/REQ-VIEW-081.json",
         "gui:DISPLAY_LIGHT",
         "gui:DISPLAY_DARK",
-        "rust:hics-fm-core:sort::metadata_sort_tests::optional_directory_grouping_is_independent_of_all_primary_fields"
+        "rust:hics-fm-core:sort::tests::optional_directory_grouping_is_independent_of_all_primary_fields"
       ]
     },
     {
@@ -33638,7 +33638,7 @@
         "[Historical] GUI metadata sort assertions preserve persistent model indexes and selected object identity",
         "docs/implementation/audits/criteria/REQ-VIEW-083.json",
         "gui:DISPLAY_LIGHT",
-        "rust:hics-fm-core:sort::metadata_sort_tests::numeric_unknown_and_equal_keys_keep_total_order_in_both_directions"
+        "rust:hics-fm-core:sort::tests::numeric_unknown_and_equal_keys_keep_total_order_in_both_directions"
       ]
     },
     {
@@ -33658,7 +33658,7 @@
         "docs/implementation/audits/criteria/REQ-VIEW-084.json",
         "gui:DISPLAY_LIGHT",
         "script:sort-locales",
-        "rust:hics-fm-core:sort::metadata_sort_tests::secondary_only_breaks_primary_ties_and_id_is_always_ascending"
+        "rust:hics-fm-core:sort::tests::secondary_only_breaks_primary_ties_and_id_is_always_ascending"
       ]
     },
     {
@@ -33839,7 +33839,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-102.json",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder",
         "rust:hics-fm-qt:view_store::tests::a_round_trip_preserves_every_field",
         "rust:hics-fm-qt:view_store::tests::restored_tabs_keep_duplicates_and_reject_invalid_sets",
         "script:folder-state",
@@ -33988,7 +33988,7 @@
         "docs/implementation/audits/criteria/REQ-VIEW-111.json",
         "docs/implementation/sessions/20261223T065904Z.md",
         "gui:VIEWS",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder",
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder",
         "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
         "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
         "rust:hics-fm-meta:image_header::tests::bounded_header_rejects_bad_offsets_and_truncated_frames",

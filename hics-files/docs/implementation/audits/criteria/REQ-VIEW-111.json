@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VIEW-111",
   "spec": "| REQ-VIEW-111 | Колонка может быть построена по любому `PropertyId` из реестра, включая пользовательский атрибут | MUST | G-12 | добавить колонку «Разрешение» для изображений |",
-  "build": "80b04f8c6a765377be684edea5ab1eacd8246691",
-  "review": "Самопроверка §32. Локальные файлы, один столбец, встроенные провайдеры. Читаются заголовки 12 форматов. Сортировка не заявлена.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Пользовательская колонка",
@@ -16,7 +16,7 @@
         "script:property-columns",
         "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
         "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder"
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder"
       ]
     },
     {
@@ -30,7 +30,7 @@
         "script:property-columns",
         "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
         "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder"
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder"
       ]
     },
     {
@@ -44,7 +44,7 @@
         "script:property-columns",
         "rust:hics-fm-meta:columns::tests::provider_extends_registry_without_overriding_native_properties",
         "rust:hics-fm-meta:columns::tests::dimensions_require_a_bounded_recognized_header",
-        "rust:hics-fm-core:view_state::width_tests::column_widths_round_trip_with_the_folder"
+        "rust:hics-fm-core:view_state::tests::column_widths_round_trip_with_the_folder"
       ]
     },
     {

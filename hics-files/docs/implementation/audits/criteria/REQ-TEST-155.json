@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-155",
   "spec": "| REQ-TEST-155 | Покрытие MUST NOT использоваться как единственная метрика качества: рядом публикуется число мутаций, убитых в `-core`. | SHOULD |",
-  "build": "acbdd80865cf2eb0dc493361594b213c1422bc90",
-  "review": "Самопроверка §32. Локальные измерения 957c41e2, 06cd663e и 417409f7 и отрицательные пробы политики. Удалённый запуск не заявлен.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Совместный отчёт о покрытии и обнаруженных мутациях",
@@ -14,7 +14,7 @@
       "verdict": "PASS",
       "probes": [
         "script:quality",
-        "rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space"
+        "rust:hics-fm-core:copy_space::tests::position_and_interval_never_override_current_free_space"
       ]
     }
   ]

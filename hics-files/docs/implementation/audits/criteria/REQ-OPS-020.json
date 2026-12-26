@@ -1,90 +1,90 @@
 {
- "version": 1,
- "id": "REQ-OPS-020",
- "spec": "| REQ-OPS-020 | Копирование MUST выбирать стратегию по матрице §5.2, а не всегда `read`/`write`. | MUST |",
- "build": "236aa0f8a2ac88bb457a8e5aa01c92a3735f22d8 (stream-wayland-04; independent audit report /var/tmp/dpfm/lead-waves/stream-wayland-01/audit-report-236aa0f.md; team verify /var/tmp/dpfm/evidence-6n1rvcl8; product delta base 4f4df2a..22e9a12)",
- "review": "Independent audit audit-stream-wayland-04 re-read collected candidate 236aa0f and returned VERDICT pass for REQ-OPS-020. QA ran strict Clippy, the full 1173-test workspace suite (4 baseline skips), and dedicated archive stream tests; all 11 visual cases passed in team verify. Residual scope: archive streaming is limited to top-level archive->local members (1 MiB chunks, 16 GiB member limit, ratio/input limits); nested archive chains and non-local/archive destinations are typed Unsupported; container changes during streaming surface as Io/ESTALE and the engine conservatively reports Uncertain rather than Abort. No snapshot fallback is used by the stream route.",
- "criteria": [
-  {
-   "condition": "Выбор локальной стратегии по матрице §5.2",
-   "expected": "Локальное копирование выбирает reflink, copy_file_range, sendfile или buffered по возможностям ФС, а не всегда read/write; метод сохраняется в результате.",
-   "route": "crates/hics-fm-backend-local/src/copy.rs: chain at 311-399/675-763; OperationEngine commit copy_method; docs/implementation/COPY_MODE_ACCEPTANCE.md.",
-   "check": "cargo test --offline --locked -p hics-fm-backend-local --lib with capability/fallback tests; COPY_MODE_ACCEPTANCE btrfs/ext4/NFS/sendfile evidence.",
-   "observed": "PASS: fallback_transfers_exact_multichunk_data_and_reports_short_read and capability_fallback_never_masks_storage_failures pass with -D warnings; strategy chain selects reflink/CFR/sendfile/buffer by condition and records the chosen method in the commit receipt.",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-backend-local:copy::tests::fallback_transfers_exact_multichunk_data_and_reports_short_read",
-    "rust:hics-fm-backend-local:copy::tests::capability_fallback_never_masks_storage_failures"
-   ]
-  },
-  {
-   "condition": "Архивный VFS streaming",
-   "expected": "Archive source streams through VFS in bounded <=1 MiB chunks (16 GiB member limit, 1000:1 ratio, 256 KiB compressed input) without whole-member materialization or snapshot fallback; >64 MiB stored TAR and deflated ZIP copy end-to-end.",
-   "route": "crates/hics-fm-vfs/src/copy.rs StreamRead/StreamSource; crates/hics-fm-backend-archive/src/{backend.rs,stream.rs,lib.rs}; crates/hics-fm-backend-local/src/copy_stream.rs; engine Begin/Step/Commit.",
-   "check": "cargo test for archive lib stream tests and both >64 MiB integration tests; real ArchiveBackend+OperationEngine+LocalBackend; independent raw TAR/ZIP fixtures and SHA/CRC oracles.",
-   "observed": "PASS: stored_tar_above_snapshot_limit_copies_with_declared_and_verified_journal and deflated_zip_above_snapshot_limit_copies_with_declared_crc_and_verified_journal copy >64 MiB members with <=1 MiB sequential reads and no snapshot; stream_limits_are_explicit_and_snapshot_limits_remain enforces 16 GiB/1000:1/1 MiB bounds; nested chains and archive targets are typed Unsupported.",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-backend-archive:backend::tests::streaming_tar_and_zip_publish_evidence_only_at_finish",
-    "rust:hics-fm-backend-archive:backend::tests::streaming_refuses_nested_chains_without_snapshot_fallback",
-    "rust:hics-fm-backend-archive:stream_tests::stream_limits_are_explicit_and_snapshot_limits_remain",
-    "rust:hics-fm-backend-archive:stored_tar_above_snapshot_limit_copies_with_declared_and_verified_journal",
-    "rust:hics-fm-backend-archive:deflated_zip_above_snapshot_limit_copies_with_declared_crc_and_verified_journal",
-    "rust:hics-fm-backend-archive:independent_sha256_and_crc32_oracles_match_published_vectors",
-    "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
-   ]
-  },
-  {
-   "condition": "Журналирование выбранного метода и разделение declared/verified",
-   "expected": "Begin хранит archive_declared (member URI/размер/CRC по политике), Commit — archive_verified и copy_method ArchiveStream; TAR объявляет NotDeclared без CRC, ZIP Declared с CRC; legacy archive_source журнал открывается; недопустимые/несовпадающие evidence отклоняются.",
-   "route": "crates/hics-fm-vfs/src/copy.rs ArchiveSourceIdentity/VerifiedSourceIdentity::confirms/StreamEvidence; crates/hics-fm-ops/src/engine.rs Begin/Commit; crates/hics-fm-ops/src/journal.rs and journal/validation.rs.",
-   "check": "cargo test for journal validation and roundtrip tests, engine provider routing, direct archive TAR/ZIP declared-vs-verified tests, and legacy journal fixture.",
-   "observed": "PASS: TAR tests declare size with NotDeclared and publish evidence only at finish; ZIP declares CRC and verifies size/CRC/deflate end; new records roundtrip archive_declared/archive_verified without legacy archive_source; legacy numeric archive_source journal opens; misplaced/missing/mismatched archive fields are rejected; engine refuses Commit without matching verified evidence.",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-backend-archive:stored_tar_declares_size_without_crc_and_publishes_evidence_only_at_finish",
-    "rust:hics-fm-backend-archive:deflated_zip_declares_crc_and_publishes_evidence_only_at_finish",
-    "rust:hics-fm-ops:journal::tests::new_archive_declared_and_verified_records_roundtrip_for_zip_and_tar",
-    "rust:hics-fm-ops:journal::tests::legacy_archive_stream_journal_without_verified_fields_still_opens",
-    "rust:hics-fm-ops:journal::tests::archive_declaration_is_only_valid_on_file_copy_begin",
-    "rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence",
-    "rust:hics-fm-ops:journal::tests::archive_verified_is_only_valid_on_a_matching_commit",
-    "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination"
-   ]
-  },
-  {
-   "condition": "Публикация после finish, отмена, повреждения и границы направлений",
-   "expected": "Direct publication отвергается до создания цели; публикация только после finish+confirms; corrupt/truncated/CRC/size ошибки, замена контейнера по stamp/path, отмена на первом/последнем/сжатом/finish шаге не оставляют цель, temp/canary или Commit; local->archive и archive->archive типизированы Unsupported.",
-   "route": "crates/hics-fm-backend-local/src/copy_stream.rs; crates/hics-fm-backend-archive/src/stream.rs revalidation; crates/hics-fm-ops/src/engine.rs error mapping; integration tests archive_stream.rs/archive_stream_journal.rs.",
-   "check": "cargo test for local stream destination negative tests, archive reader negatives/cancellation/revalidation, journal/engine failure matrix, and typed direction tests.",
-   "observed": "PASS: all listed tests pass; corrupt or truncated members leave no target/temp/canary/Commit and exactly one declared Begin; mid-stream stamp change or pathname replacement fails typed without evidence/publication; cancellation at first/last/compressible/finish blocks poisons the stream and leaves no target/Commit; archive sources copy only to local targets with Unsupported { op: copy, scheme: archive }.",
-   "reason": "",
-   "verdict": "PASS",
-   "basis": "",
-   "probes": [
-    "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_direct_mode_without_creating_a_target",
-    "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_mismatched_verification_before_publication",
-    "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_short_stream_before_finish_and_publication",
-    "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_archive_target_and_unavailable_metadata",
-    "rust:hics-fm-backend-archive:corrupt_or_truncated_zip_fails_without_publishing_evidence",
-    "rust:hics-fm-backend-archive:container_stamp_change_and_path_replacement_mid_stream_fail_typed_without_evidence",
-    "rust:hics-fm-backend-archive:stream_cursor_rejects_invalid_lengths_and_oversized_chunks",
-    "rust:hics-fm-backend-archive:backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons",
-    "rust:hics-fm-backend-archive:backend::tests::streaming_crc_mismatch_fails_at_finish_and_poisons_evidence",
-    "rust:hics-fm-backend-archive:backend::tests::streaming_open_honors_cancellation",
-    "rust:hics-fm-backend-archive:backend::tests::streaming_revalidates_container_and_refuses_path_replacement",
-    "rust:hics-fm-backend-archive:corrupt_or_truncated_members_leave_no_target_temp_canary_or_commit",
-    "rust:hics-fm-backend-archive:container_stamp_change_and_path_replacement_leave_no_target_or_commit",
-    "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
-    "rust:hics-fm-backend-archive:archive_sources_copy_only_to_local_targets_with_typed_unsupported"
-   ]
-  }
- ],
- "criteria_change": "Condition \"Batch-путь и приёмка §5.4\" removed from REQ-OPS-020: docs/spec/07-file-operations.md:334 requires local->local sources/destinations for §5.4, so the local batch is already accepted under REQ-OPS-021; the archive matrix row at 07:259 is a separate 1 MiB VFS->VFS stream, not §5.4. Archive streaming is now verified as bounded top-level stream and the condition passes; safety/typed-direction conditions added."
+  "version": 1,
+  "id": "REQ-OPS-020",
+  "spec": "| REQ-OPS-020 | Копирование MUST выбирать стратегию по матрице §5.2, а не всегда `read`/`write`. | MUST |",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
+  "criteria": [
+    {
+      "condition": "Выбор локальной стратегии по матрице §5.2",
+      "expected": "Локальное копирование выбирает reflink, copy_file_range, sendfile или buffered по возможностям ФС, а не всегда read/write; метод сохраняется в результате.",
+      "route": "crates/hics-fm-backend-local/src/copy.rs: chain at 311-399/675-763; OperationEngine commit copy_method; docs/implementation/COPY_MODE_ACCEPTANCE.md.",
+      "check": "cargo test --offline --locked -p hics-fm-backend-local --lib with capability/fallback tests; COPY_MODE_ACCEPTANCE btrfs/ext4/NFS/sendfile evidence.",
+      "observed": "PASS: fallback_transfers_exact_multichunk_data_and_reports_short_read and capability_fallback_never_masks_storage_failures pass with -D warnings; strategy chain selects reflink/CFR/sendfile/buffer by condition and records the chosen method in the commit receipt.",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-backend-local:copy::tests::fallback_transfers_exact_multichunk_data_and_reports_short_read",
+        "rust:hics-fm-backend-local:copy::tests::capability_fallback_never_masks_storage_failures"
+      ]
+    },
+    {
+      "condition": "Архивный VFS streaming",
+      "expected": "Archive source streams through VFS in bounded <=1 MiB chunks (16 GiB member limit, 1000:1 ratio, 256 KiB compressed input) without whole-member materialization or snapshot fallback; >64 MiB stored TAR and deflated ZIP copy end-to-end.",
+      "route": "crates/hics-fm-vfs/src/copy.rs StreamRead/StreamSource; crates/hics-fm-backend-archive/src/{backend.rs,stream.rs,lib.rs}; crates/hics-fm-backend-local/src/copy_stream.rs; engine Begin/Step/Commit.",
+      "check": "cargo test for archive lib stream tests and both >64 MiB integration tests; real ArchiveBackend+OperationEngine+LocalBackend; independent raw TAR/ZIP fixtures and SHA/CRC oracles.",
+      "observed": "PASS: stored_tar_above_snapshot_limit_copies_with_declared_and_verified_journal and deflated_zip_above_snapshot_limit_copies_with_declared_crc_and_verified_journal copy >64 MiB members with <=1 MiB sequential reads and no snapshot; stream_limits_are_explicit_and_snapshot_limits_remain enforces 16 GiB/1000:1/1 MiB bounds; nested chains and archive targets are typed Unsupported.",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-backend-archive:backend::tests::streaming_tar_and_zip_publish_evidence_only_at_finish",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_refuses_nested_chains_without_snapshot_fallback",
+        "rust:hics-fm-backend-archive:stream_tests::stream_limits_are_explicit_and_snapshot_limits_remain",
+        "rust:hics-fm-backend-archive:stored_tar_above_snapshot_limit_copies_with_declared_and_verified_journal",
+        "rust:hics-fm-backend-archive:deflated_zip_above_snapshot_limit_copies_with_declared_crc_and_verified_journal",
+        "rust:hics-fm-backend-archive:independent_sha256_and_crc32_oracles_match_published_vectors",
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+      ]
+    },
+    {
+      "condition": "Журналирование выбранного метода и разделение declared/verified",
+      "expected": "Begin хранит archive_declared (member URI/размер/CRC по политике), Commit — archive_verified и copy_method ArchiveStream; TAR объявляет NotDeclared без CRC, ZIP Declared с CRC; legacy archive_source журнал открывается; недопустимые/несовпадающие evidence отклоняются.",
+      "route": "crates/hics-fm-vfs/src/copy.rs ArchiveSourceIdentity/VerifiedSourceIdentity::confirms/StreamEvidence; crates/hics-fm-ops/src/engine.rs Begin/Commit; crates/hics-fm-ops/src/journal.rs and journal/validation.rs.",
+      "check": "cargo test for journal validation and roundtrip tests, engine provider routing, direct archive TAR/ZIP declared-vs-verified tests, and legacy journal fixture.",
+      "observed": "PASS: TAR tests declare size with NotDeclared and publish evidence only at finish; ZIP declares CRC and verifies size/CRC/deflate end; new records roundtrip archive_declared/archive_verified without legacy archive_source; legacy numeric archive_source journal opens; misplaced/missing/mismatched archive fields are rejected; engine refuses Commit without matching verified evidence.",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-backend-archive:stored_tar_declares_size_without_crc_and_publishes_evidence_only_at_finish",
+        "rust:hics-fm-backend-archive:deflated_zip_declares_crc_and_publishes_evidence_only_at_finish",
+        "rust:hics-fm-ops:journal::tests::new_archive_declared_and_verified_records_roundtrip_for_zip_and_tar",
+        "rust:hics-fm-ops:journal::tests::legacy_archive_stream_journal_without_verified_fields_still_opens",
+        "rust:hics-fm-ops:journal::tests::archive_declaration_is_only_valid_on_file_copy_begin",
+        "rust:hics-fm-ops:journal::tests::archive_commit_requires_matching_verified_evidence",
+        "rust:hics-fm-ops:journal::tests::archive_verified_is_only_valid_on_a_matching_commit",
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination"
+      ]
+    },
+    {
+      "condition": "Публикация после finish, отмена, повреждения и границы направлений",
+      "expected": "Direct publication отвергается до создания цели; публикация только после finish+confirms; corrupt/truncated/CRC/size ошибки, замена контейнера по stamp/path, отмена на первом/последнем/сжатом/finish шаге не оставляют цель, temp/canary или Commit; local->archive и archive->archive типизированы Unsupported.",
+      "route": "crates/hics-fm-backend-local/src/copy_stream.rs; crates/hics-fm-backend-archive/src/stream.rs revalidation; crates/hics-fm-ops/src/engine.rs error mapping; integration tests archive_stream.rs/archive_stream_journal.rs.",
+      "check": "cargo test for local stream destination negative tests, archive reader negatives/cancellation/revalidation, journal/engine failure matrix, and typed direction tests.",
+      "observed": "PASS: all listed tests pass; corrupt or truncated members leave no target/temp/canary/Commit and exactly one declared Begin; mid-stream stamp change or pathname replacement fails typed without evidence/publication; cancellation at first/last/compressible/finish blocks poisons the stream and leaves no target/Commit; archive sources copy only to local targets with Unsupported { op: copy, scheme: archive }.",
+      "reason": "",
+      "verdict": "PASS",
+      "basis": "",
+      "probes": [
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_direct_mode_without_creating_a_target",
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_mismatched_verification_before_publication",
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_short_stream_before_finish_and_publication",
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::stream_destination_refuses_archive_target_and_unavailable_metadata",
+        "rust:hics-fm-backend-archive:corrupt_or_truncated_zip_fails_without_publishing_evidence",
+        "rust:hics-fm-backend-archive:container_stamp_change_and_path_replacement_mid_stream_fail_typed_without_evidence",
+        "rust:hics-fm-backend-archive:stream_cursor_rejects_invalid_lengths_and_oversized_chunks",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_cancelled_finish_publishes_no_evidence_and_poisons",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_crc_mismatch_fails_at_finish_and_poisons_evidence",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_open_honors_cancellation",
+        "rust:hics-fm-backend-archive:backend::tests::streaming_revalidates_container_and_refuses_path_replacement",
+        "rust:hics-fm-backend-archive:corrupt_or_truncated_members_leave_no_target_temp_canary_or_commit",
+        "rust:hics-fm-backend-archive:container_stamp_change_and_path_replacement_leave_no_target_or_commit",
+        "rust:hics-fm-backend-archive:cancellation_at_first_last_compressible_and_finish_never_publishes",
+        "rust:hics-fm-backend-archive:archive_sources_copy_only_to_local_targets_with_typed_unsupported"
+      ]
+    }
+  ],
+  "criteria_change": "Condition \"Batch-путь и приёмка §5.4\" removed from REQ-OPS-020: docs/spec/07-file-operations.md:334 requires local->local sources/destinations for §5.4, so the local batch is already accepted under REQ-OPS-021; the archive matrix row at 07:259 is a separate 1 MiB VFS->VFS stream, not §5.4. Archive streaming is now verified as bounded top-level stream and the condition passes; safety/typed-direction conditions added."
 }

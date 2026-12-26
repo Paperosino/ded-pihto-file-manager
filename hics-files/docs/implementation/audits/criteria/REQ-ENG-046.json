@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "79903188fd15553ecd4ac876011bd3b1051fa9f2",
-  "review": "Самопроверка §32 вне DSH. Проверки syn, Clippy, граничные пробы движка и бэкендов.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "Проверять границы во всех исходных модулях storage",
@@ -67,13 +67,13 @@
     },
     {
       "condition": "Переход по цепочке архива через итератор",
-      "route": "script:rust-contracts → rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
+      "route": "script:rust-contracts → rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination",
       "expected": "Переход по цепочке архива через итератор",
       "observed": "Прямое индексирование и клонирование элемента заменены обходом с возвратом цепочки.",
       "check": "script:rust-contracts",
       "probes": [
         "script:rust-contracts",
-        "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination"
+        "rust:hics-fm-ops:engine::providers::tests::engine_routes_typed_archive_source_to_local_destination"
       ],
       "verdict": "PASS"
     },

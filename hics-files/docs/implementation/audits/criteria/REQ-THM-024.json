@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-THM-024",
   "spec": "| REQ-THM-024 | Кодек L2 MUST переключаться `thumbs.l2_codec` (`webp`/`avif`), по умолчанию `webp`. | MAY | Тест конфигурации. |",
-  "build": "bc4ff865 (L2 codec switch; helper text/SVG tests; core 362, qt preview 47 PASS)",
-  "review": "Independent audit pending final protocol; engine L2 code reviewed by lead; residual: ffmpeg external encoder, AVIF encode path tested structurally/config, not runtime full render, TMS remains PNG.",
+  "build": "0fe117336c1164dc31f5b03cd033092293e6f278",
+  "review": "Самопроверка §32 вне DSH. Точные фильтры обновлены после переноса в mod tests. Имена сопоставлены по крейтам до и после переноса.",
   "criteria": [
     {
       "condition": "thumbs.l2_codec принимает webp/avif, по умолчанию webp; дубликаты и неверные значения отклоняются",
@@ -13,8 +13,8 @@
       "observed": "PASS: 2 tests passed (defaults/selection and invalid/duplicate rejection)",
       "verdict": "PASS",
       "probes": [
-        "rust:hics-fm-qt:preferences::l2_codec_tests::l2_codec_defaults_to_webp_and_selects_both_spellings",
-        "rust:hics-fm-qt:preferences::l2_codec_tests::l2_codec_rejects_invalid_values_and_duplicate_spellings"
+        "rust:hics-fm-qt:preferences::tests::l2_codec_defaults_to_webp_and_selects_both_spellings",
+        "rust:hics-fm-qt:preferences::tests::l2_codec_rejects_invalid_values_and_duplicate_spellings"
       ]
     },
     {
