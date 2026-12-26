@@ -1,6 +1,7 @@
 """Offline controls. No SSH, build, display, or fixture files required."""
 
 from io import BytesIO
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -8,10 +9,21 @@ import unittest
 from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
 
-from nightly import ROWS, SPEC_ROWS, execute, shard, verify
-from nightly_guest import check_profile, validate_scale, main
+from nightly import LOCALES, ROWS, SPEC_ROWS, check_profile, execute, expected_checks, run_guest, shard, validate_receipt, verify
+from nightly_guest import validate_scale, main
 from nightly_targets import targets
 from nightly_launch import command
+
+
+def receipt(number):
+    profile, kernel, scale, language = ROWS[number - 1].split()
+    distro = ("hics" if profile in ("hyprland", "arm", "flatpak", "btrfs", "xfs")
+              else "ubuntu" if profile.startswith("ubuntu-") else "debian" if profile == "trixie" else profile)
+    system = dict(release=kernel, machine="aarch64" if number == 23 else "x86_64", desktop=profile,
+                  root_fs=profile if number in (21, 22) else "ext4",
+                  distro=dict(ID=distro, VERSION="24.04 LTS", VERSION_ID="25.10"))
+    return dict(number=number, completed=expected_checks(number, language), system=system, qt="6.9", locale=LOCALES[language] + ".UTF-8",
+                dpr=float(scale), launch="flatpak" if number == 24 else "native")
 
 
 class Compatibility(unittest.TestCase):
@@ -36,7 +48,7 @@ class Compatibility(unittest.TestCase):
         calls = []
         for agent in range(1, 5):
             report = Mock(spec=Path)
-            self.assertEqual(execute(agent, report, calls.append), 0)
+            self.assertEqual(execute(agent, report, lambda n: calls.append(n) or receipt(n)), 0)
             self.assertEqual(len(ET.fromstring(report.write_bytes.call_args.args[0])), 6)
         self.assertEqual(sorted(calls), list(range(1, 25)))
         for invalid in (0, 5):
@@ -47,7 +59,7 @@ class Compatibility(unittest.TestCase):
         def fake(number):
             if number == 1:
                 raise subprocess.TimeoutExpired("ssh", 1)
-            return {5: 77, 9: 255}.get(number, 0)
+            return {5: 77, 9: 255}.get(number, receipt(number))
         report = Mock(spec=Path)
         self.assertEqual(execute(1, report, fake), 1)
         suite = ET.fromstring(report.write_bytes.call_args.args[0])
@@ -57,7 +69,7 @@ class Compatibility(unittest.TestCase):
 
     def test_skip_is_incomplete(self):
         report = Mock(spec=Path)
-        self.assertEqual(execute(4, report, lambda n: 77 if n == 24 else 0), 1)
+        self.assertEqual(execute(4, report, lambda n: 77 if n == 24 else receipt(n)), 1)
         suite = ET.fromstring(report.write_bytes.call_args.args[0])
         self.assertEqual(suite.get("skipped"), "1")
         self.assertEqual(suite.get("failures"), "0")
@@ -68,7 +80,7 @@ class Compatibility(unittest.TestCase):
             report = Mock(spec=Path)
             with patch.dict(os.environ, RUNNER_NAME=str(agent), GITHUB_RUN_ID="12",
                             GITHUB_RUN_ATTEMPT="1", GITHUB_SHA="candidate"):
-                self.assertEqual(execute(agent, report, lambda n: 0), 0)
+                self.assertEqual(execute(agent, report, receipt), 0)
             reports.append(ET.fromstring(report.write_bytes.call_args.args[0]))
 
         def check(suites, github_context=False):
@@ -94,9 +106,40 @@ class Compatibility(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check(reports)
             case.remove(item)
+        case = reports[3][-1]
+        for bad in (None, receipt(1), receipt(24) | {"completed": []}, receipt(24) | {"launch": "native"}, receipt(24) | {"dpr": 2},
+                    receipt(24) | {"system": {}}, receipt(24) | {"qt": "6.8"}):
+            with patch.dict(case.attrib, receipt=json.dumps(bad)), self.assertRaises(ValueError):
+                check(reports)
         reports[0][0].set("name", reports[0][1].get("name"))
         with self.assertRaises(ValueError):
             check(reports)
+
+    def test_transport(self):
+        with patch("subprocess.Popen") as archive, patch("subprocess.run") as ssh:
+            process = archive.return_value.__enter__.return_value
+            process.wait.return_value = 0
+            ssh.return_value = subprocess.CompletedProcess([], 0, json.dumps(receipt(4)).encode())
+            self.assertEqual(run_guest(4), receipt(4))
+            self.assertIn("files-04", ssh.call_args.args[0])
+            self.assertIs(ssh.call_args.kwargs["stdin"], process.stdout)
+            self.assertEqual(ssh.call_args.kwargs["stdout"], subprocess.PIPE)
+            for raw in (b"", b"{", b"login banner\n{}"):
+                ssh.return_value.stdout = raw
+                with self.assertRaises(ValueError):
+                    run_guest(4)
+            ssh.return_value.returncode = 77
+            self.assertEqual(run_guest(4), 77)
+            process.wait.return_value = 1
+            with self.assertRaises(RuntimeError):
+                run_guest(4)
+
+    def test_missing_receipt(self):
+        report = Mock(spec=Path)
+        self.assertEqual(execute(1, report, lambda n: 0 if n == 1 else receipt(n)), 1)
+        suite = ET.fromstring(report.write_bytes.call_args.args[0])
+        self.assertEqual(suite.get("failures"), "1")
+        self.assertEqual(len(suite), 6)
 
     def test_scale(self):
         validate_scale("focused border 2 DPR 1.25", "1.25")
@@ -129,10 +172,11 @@ class Compatibility(unittest.TestCase):
                 patch("platform.freedesktop_os_release", return_value={"ID": "hics", "PRETTY_NAME": "HICS"}), \
                 patch("locale.setlocale"), patch("os.access", return_value=True), \
                 patch.object(Path, "is_socket", return_value=True), patch.object(Path, "is_file", return_value=True), \
-                patch.object(Path, "mkdir"), patch.object(Path, "write_bytes"), patch.object(Path, "chmod"), \
+                patch.object(Path, "mkdir"), patch.object(Path, "write_bytes"), patch.object(Path, "chmod"), patch.object(Path, "write_text") as saved, \
                 patch("subprocess.run") as run:
             run.return_value.stdout = "focused border 2 DPR 1"
             self.assertEqual(main(24), 0)
+            validate_receipt(24, json.loads(saved.call_args.args[0]))
             calls = [list(map(str, call.args[0])) for call in run.call_args_list]
             self.assertIn("package-test.sh", calls[1][1])
             self.assertEqual(calls[1][-1], "nightly")
@@ -144,13 +188,34 @@ class Compatibility(unittest.TestCase):
                 self.assertIn("NIGHTLY_FLATPAK", call.kwargs["env"])
                 self.assertEqual(call.kwargs["env"]["HICS_FM_" + flag], "1")
 
+    def test_all_target_routes(self):
+        def answer(argv, **kwargs):
+            if argv[0] == "cli":
+                return Mock(stdout=json.dumps([dict(name=n) for n in names]))
+            return Mock(stdout={"gdbus": "org.freedesktop.portal.FileChooser",
+                                "kioclient6": "KIO fixture"}.get(argv[0], ""))
+
+        with patch("subprocess.run", side_effect=answer), patch.object(Path, "mkdir"), \
+                patch.object(Path, "write_text"), patch.object(Path, "read_text", return_value="KIO fixture"):
+            for number, row in enumerate(ROWS, 1):
+                language = row.split()[-1]
+                names = ["東京.txt", "かな.txt", "カナ.txt"] if language == "ja" else ["i", "İ", "I", "ı"]
+                completed = []
+
+                def smoke(flag, value="1"):
+                    completed.append(flag.removeprefix("HICS_FM_"))
+
+                with self.subTest(number=number):
+                    targets(number, language, "cli", "app", Path("/fixtures"), smoke, completed)
+                    self.assertEqual(completed, expected_checks(number, language)[5:])
+
     def test_target_failures(self):
         with patch("subprocess.run") as run, patch.object(Path, "mkdir"), patch.object(Path, "write_text"), patch.object(Path, "read_text", return_value="KIO fixture"):
             for number, language, response in ((6, "ja", "[]"), (7, "tr", '[{"name":"i"}]'),
                                                (18, "ru", "<node/>"), (19, "en", "wrong bytes")):
                 run.return_value.stdout = response
                 with self.subTest(number=number), self.assertRaises(RuntimeError):
-                    targets(number, language, "cli", "app", Path("/fixtures"), Mock())
+                    targets(number, language, "cli", "app", Path("/fixtures"), Mock(), [])
 
     def test_guest_mismatch(self):
         guest = dict(profile="btrfs", kernel="6.18", release="6.18.1", machine="x86_64",

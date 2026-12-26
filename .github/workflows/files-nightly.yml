@@ -17,11 +17,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Check distribution and run six systems
+        shell: bash
         working-directory: hics-files
         env:
           AGENT: ${{ matrix.agent }}
           REPORT: ${{ runner.temp }}/nightly-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.agent }}.xml
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$RUNNER_NAME"
           python3 -B scripts/test_nightly.py
           python3 -B scripts/nightly.py "$AGENT" "$REPORT"
       - name: Publish per-system results
