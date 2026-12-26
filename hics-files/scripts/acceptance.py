@@ -256,6 +256,9 @@ def audit_script(stage,text):
         exact_lines(text,["PASS file properties shared=1 input=mouse crc=f41583e3",
                           "PASS file properties shared=1 input=keyboard crc=f41583e3",
                           "PASS file properties shared=0 input=mouse crc=f41583e3"])
+    elif stage in ("script:barriers-normal", "script:grouped-normal"):
+        from check_copy_durability import verify_recovery
+        verify_recovery(stage.split(":")[1], text)
     elif stage=="script:copy-barriers":
         exact_lines(text,["PASS 9 replay boundaries including torn Step and Commit", "PASS barrier 1 published=0 pending=1", "PASS barrier 2 published=1 pending=1",
                           "PASS barrier 65 published=64 pending=0", "PASS barrier 408 published=401 pending=0",
@@ -1130,6 +1133,8 @@ def commands(out,binary,cases,selected,base):
         "script:places-narrow":PY+["scripts/places-bookmarks-smoke.py","--binary",binary,"--output",out/"places-narrow","--narrow","--alternate-keys","--reduced"],
         "script:layout":["bash","qa/folder-state/layout.sh",binary,out/"layout"],
         "script:file-inspection":["bash","qa/file-inspection/run.sh",binary,out/"file-inspection"],
+        "script:barriers-normal":["bash","qa/folder-state/layout.sh",binary,out/"barriers-normal","barriers-normal"],
+        "script:grouped-normal":["bash","qa/folder-state/layout.sh",binary,out/"grouped-normal","grouped-normal"],
         "script:copy-barriers":["bash","qa/folder-state/layout.sh",binary,out/"copy-barriers","barriers"],
         "script:preview-textures":PY+["qa/preview-textures/acceptance.py"],
         "script:view-memory":PY+["scripts/test-view-memory.py"],
