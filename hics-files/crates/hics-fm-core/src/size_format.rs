@@ -56,8 +56,9 @@ impl SizeFormat {
     /// Format with caller-provided unit symbols from bytes through peta or pebi.
     #[must_use]
     pub fn format_with_units(self, bytes: u64, units: [&str; 6]) -> String {
+        let [byte_unit, ..] = units;
         if bytes == 0 || self.unit == SizeUnit::Bytes {
-            return format!("{bytes}\u{00A0}{}", units[0]);
+            return format!("{bytes}\u{00A0}{}", byte_unit);
         }
         let divisor = match self.unit {
             SizeUnit::Iec => 1024.0,
@@ -89,7 +90,7 @@ impl SizeFormat {
             text
         };
         let text = if self.decimal_comma { text.replace('.', ",") } else { text };
-        format!("{text}\u{00A0}{}", units.get(index).copied().unwrap_or(units[0]))
+        format!("{text}\u{00A0}{}", units.get(index).copied().unwrap_or(byte_unit))
     }
 
     /// The zero form, which never carries a decimal part.

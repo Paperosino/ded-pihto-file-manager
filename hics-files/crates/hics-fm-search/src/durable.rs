@@ -827,12 +827,9 @@ impl Changes {
         // Bound work per policy tick even for many excluded directories.
         for _ in 0..self.markers.len().min(64) {
             let i = self.cursor.get();
+            let Some(marker) = self.markers.get(i) else { return true };
             self.cursor.set((i + 1) % self.markers.len());
-            if self
-                .scope
-                .metadata(Path::new(std::ffi::OsStr::from_bytes(&self.markers[i])))
-                .is_err()
-            {
+            if self.scope.metadata(Path::new(std::ffi::OsStr::from_bytes(marker))).is_err() {
                 return true;
             }
         }

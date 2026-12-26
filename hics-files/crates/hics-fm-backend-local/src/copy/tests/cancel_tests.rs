@@ -91,7 +91,7 @@ fn interrupt(stage: Checkpoint, direct: bool) -> TestResult {
         };
         assert_eq!(
             std::fs::read(&dst)?,
-            &bytes[..written],
+            bytes.get(..written).ok_or("invalid expected prefix")?,
             "unexpected direct content at {stage:?}"
         );
     } else {

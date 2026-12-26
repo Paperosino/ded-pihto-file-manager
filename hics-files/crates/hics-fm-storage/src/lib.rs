@@ -53,7 +53,7 @@ fn canonical_server(text: &str) -> Result<String> {
         "{}://{}{}",
         scheme.to_ascii_lowercase(),
         authority.to_ascii_lowercase(),
-        &rest[authority.len()..]
+        rest.strip_prefix(authority).ok_or(StorageError::Invalid)?
     ))
 }
 /// Pure admission check before asking for credentials. The backend still
@@ -68,22 +68,23 @@ fn address(text: &str) -> Result<glib::Uri> {
     let canonical = canonical_server(text)?;
     let (scheme, rest) = canonical.split_once("://").ok_or(crate::StorageError::Invalid)?;
     let authority = rest.split('/').next().unwrap_or(rest);
-    let parse_text =
-        if matches!(scheme, "mtp" | "gphoto2" | "afc" | "obex") && authority.starts_with('[') {
-            let Some(inner) = authority.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
-                return Err(crate::StorageError::Invalid);
-            };
-            if inner.is_empty()
-                || !inner
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | ',' | '-' | '_'))
-            {
-                return Err(crate::StorageError::Invalid);
-            }
-            format!("{scheme}://device{}", &rest[authority.len()..])
-        } else {
-            canonical
+    let parse_text = if matches!(scheme, "mtp" | "gphoto2" | "afc" | "obex")
+        && authority.starts_with('[')
+    {
+        let Some(inner) = authority.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
+            return Err(crate::StorageError::Invalid);
         };
+        if inner.is_empty()
+            || !inner
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, ':' | ',' | '-' | '_'))
+        {
+            return Err(crate::StorageError::Invalid);
+        }
+        format!("{scheme}://device{}", rest.strip_prefix(authority).ok_or(StorageError::Invalid)?)
+    } else {
+        canonical
+    };
     let uri = glib::Uri::parse(&parse_text, glib::UriFlags::NONE)
         .map_err(|_| crate::StorageError::Invalid)?;
     if !matches!(

@@ -314,9 +314,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         let rows: Vec<_> = entries.iter().map(|entry| {let mut row=serde_json::json!({
             "name": entry.name.display(), "name_bytes": entry.name.as_bytes(), "kind": format!("{:?}",entry.kind), "id":entry.id.0,
         });
-            if details{
-                row["size"]=serde_json::json!(entry.size.filter(|_|entry.kind==EntryKind::File));
-                row["metadata_available"]=serde_json::json!(entry.local_identity.is_some());
+            if let Some(fields)=row.as_object_mut().filter(|_|details){
+                fields.insert("size".into(),serde_json::json!(entry.size.filter(|_|entry.kind==EntryKind::File)));
+                fields.insert("metadata_available".into(),serde_json::json!(entry.local_identity.is_some()));
             }
             row
         }).collect();

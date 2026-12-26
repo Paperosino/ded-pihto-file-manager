@@ -955,10 +955,12 @@ impl Journal {
             EventKind::Commit { .. } => 2,
             _ => return all,
         };
-        let tail = &all[all.len().saturating_sub(count)..];
+        let Some(tail) = all.get(all.len().saturating_sub(count)..) else { return all };
         if tail.len() == count
             && tail.iter().all(|e| e.op == event.op && e.v == 1)
-            && matches!(tail[0].kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+            && tail.first().is_some_and(|e| {
+                matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+            })
         {
             tail
         } else {

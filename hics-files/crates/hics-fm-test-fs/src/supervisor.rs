@@ -31,7 +31,9 @@ pub fn bounded_child(command: &mut Command, limit: Duration) -> io::Result<ExitS
                 Err(rustix::io::Errno::INTR) => continue,
                 Err(error) => return Err(error.into()),
                 Ok(0) => return Err(io::ErrorKind::TimedOut.into()),
-                Ok(_) if fds[0].revents().contains(PollFlags::IN) => return Ok(()),
+                Ok(_) if fds.first().is_some_and(|fd| fd.revents().contains(PollFlags::IN)) => {
+                    return Ok(());
+                },
                 Ok(_) => return Err(io::Error::other("unexpected pidfd event")),
             }
         }

@@ -128,7 +128,7 @@ where
 pub fn split_extension(name: &str) -> (&str, &str) {
     match name.rfind('.') {
         // A dot at position 0 is a hidden file, not an extension separator.
-        Some(dot) if dot > 0 => (&name[..dot], &name[dot..]),
+        Some(dot) if dot > 0 => name.split_at_checked(dot).unwrap_or((name, "")),
         _ => (name, ""),
     }
 }

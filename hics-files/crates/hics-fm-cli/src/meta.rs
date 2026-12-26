@@ -63,7 +63,12 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
             Ok(mut report) => {
                 edit.commit()
                     .map_err(|e| Error::Written(Box::new(Error::Io(std::io::Error::other(e)))))?;
-                report["op_id"] = json!(operation);
+                report
+                    .as_object_mut()
+                    .ok_or_else(|| {
+                        Error::Written(Box::new(Error::Invalid("invalid metadata report")))
+                    })?
+                    .insert("op_id".into(), json!(operation));
                 Ok(report)
             },
             Err(e) => {
@@ -85,15 +90,17 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
     })();
     match result {
         Ok(report) => {
-            if report["portable"] == false {
+            if report.get("portable").and_then(serde_json::Value::as_bool) == Some(false) {
                 crate::diagnostic(format_args!(
                     "Metadata stored only in local index will not travel with the file."
                 ));
             }
-            if report["warnings"].as_array().is_some_and(|a| !a.is_empty()) {
+            if let Some(warnings) =
+                report.get("warnings").filter(|v| v.as_array().is_some_and(|a| !a.is_empty()))
+            {
                 crate::diagnostic(format_args!(
                     "Invalid external metadata, ratings clamped: {}",
-                    report["warnings"]
+                    warnings
                 ));
             }
             if let Err(error) = super::extract::emit(report) {

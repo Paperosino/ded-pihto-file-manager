@@ -75,12 +75,12 @@ impl Journal {
             && self.image.is_some()
             && self.events.len() == self.states.len() * 3
             && self.events.chunks_exact(3).all(|group| {
-                let first = &group[0];
+                let [first, step, commit] = group else { return false };
                 group.iter().all(|e| e.op == first.op && e.v == 1 && e.retirement.is_none())
                     && matches!(first.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
-                    && matches!(group[1].kind, EventKind::StepDone { unsafe_direct: false, .. })
-                    && matches!(group[2].kind, EventKind::Commit { warnings: None, .. })
-                    && group[2].ts.as_str() >= cutoff
+                    && matches!(step.kind, EventKind::StepDone { unsafe_direct: false, .. })
+                    && matches!(commit.kind, EventKind::Commit { warnings: None, .. })
+                    && commit.ts.as_str() >= cutoff
             })
     }
 

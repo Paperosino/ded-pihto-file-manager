@@ -78,7 +78,7 @@ fn classify(name: &str, query: &str) -> Option<(MatchKind, usize)> {
     }
     for (index, character) in name.char_indices() {
         if matches!(character, ' ' | '-' | '_' | '.')
-            && name[index + character.len_utf8()..].starts_with(query)
+            && name.get(index + character.len_utf8()..).is_some_and(|tail| tail.starts_with(query))
         {
             return Some((MatchKind::WordPrefix, 0));
         }
@@ -117,7 +117,7 @@ pub fn type_ahead_find(
     let mut best = None;
     let mut best_rank = None;
     for row in type_ahead_rows(names.len(), current, reverse, include_current) {
-        if let Some(rank) = type_ahead_rank(names[row], query) {
+        if let Some(rank) = type_ahead_rank(*names.get(row)?, query) {
             if best_rank.is_none_or(|previous| rank > previous) {
                 best = Some(row);
                 best_rank = Some(rank);

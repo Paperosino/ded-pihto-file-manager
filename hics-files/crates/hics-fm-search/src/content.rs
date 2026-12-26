@@ -87,7 +87,7 @@ pub(super) fn read_verified(
             return Ok(None);
         }
         let remaining = chunk.len().min(limit - input.len());
-        let n = match file.read(&mut chunk[..remaining]) {
+        let n = match file.read(chunk.get_mut(..remaining).ok_or("invalid read budget")?) {
             Ok(n) => n,
             Err(e) => {
                 super::recovery::check(&e)?;
@@ -97,10 +97,11 @@ pub(super) fn read_verified(
         if n == 0 {
             break;
         }
-        if !document && chunk[..n].contains(&0) {
+        let data = chunk.get(..n).ok_or("invalid read length")?;
+        if !document && data.contains(&0) {
             return Ok(None);
         }
-        input.extend_from_slice(&chunk[..n]);
+        input.extend_from_slice(data);
     }
     if !match file.metadata() {
         Ok(m) => stamp(&m) == stamp(meta),
@@ -120,7 +121,7 @@ pub(super) fn read_verified(
     let raw = match std::str::from_utf8(&input) {
         Ok(s) => s,
         Err(e) if e.error_len().is_none() && input.len() > OUTPUT => {
-            std::str::from_utf8(&input[..e.valid_up_to()])?
+            std::str::from_utf8(input.get(..e.valid_up_to()).ok_or("invalid utf8 boundary")?)?
         },
         Err(_) => return Ok(None),
     };
@@ -144,8 +145,9 @@ pub(super) fn snippet(text: &str, query: &str) -> String {
         .filter_map(|s| text.find(s))
         .min()
         .unwrap_or(0);
-    let left = text[..start].char_indices().rev().nth(59).map_or(0, |(i, _)| i);
-    text[left..].chars().take(200).collect()
+    let left =
+        text.get(..start).unwrap_or_default().char_indices().rev().nth(59).map_or(0, |(i, _)| i);
+    text.get(left..).unwrap_or_default().chars().take(200).collect()
 }
 
 #[test]

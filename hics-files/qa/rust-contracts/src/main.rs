@@ -57,6 +57,25 @@ fn testing(attrs: &[Attribute]) -> bool {
             || compact(a).starts_with("#[tokio::test")
     })
 }
+// Keep macro sites separate so changes in coverage do not hide regressions.
+// Parse only comma-separated Rust expressions, never expand arbitrary macros.
+struct MacroIndices<'a>(&'a Inventory<'a>);
+impl<'ast> Visit<'ast> for MacroIndices<'_> {
+    fn visit_expr_index(&mut self, e: &'ast ExprIndex) {
+        self.0.record("macro_index", e, "subscript");
+        visit::visit_expr_index(self, e);
+    }
+    fn visit_macro(&mut self, m: &'ast Macro) {
+        if let Ok(args) =
+            m.parse_body_with(punctuated::Punctuated::<Expr, Token![,]>::parse_terminated)
+        {
+            for arg in &args {
+                self.visit_expr(arg);
+            }
+        }
+    }
+}
+
 impl<'ast> Visit<'ast> for Inventory<'_> {
     fn visit_path(&mut self, path: &'ast Path) {
         let mut segments = path.segments.iter();
@@ -84,7 +103,7 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
                 self.record("console", m, &name.ident.to_string());
             }
         }
-        visit::visit_macro(self, m);
+        MacroIndices(self).visit_macro(m);
     }
     fn visit_type_trait_object(&mut self, t: &'ast TypeTraitObject) {
         self.record("dispatch", t, &compact(t));

@@ -234,12 +234,12 @@ impl<I: Clone + Eq> SelectionContext<I> {
                 .anchor
                 .as_ref()
                 .and_then(|anchor| order.iter().position(|(uri, _)| uri == anchor));
+            let anchor = start.unwrap_or(end);
+            let Some(range) = order.get(anchor.min(end)..=anchor.max(end)) else { return };
             if modifiers & 1 == 0 {
                 self.current.items.clear();
             }
-            for (uri, identity) in
-                &order[start.unwrap_or(end).min(end)..=start.unwrap_or(end).max(end)]
-            {
+            for (uri, identity) in range {
                 self.current.items.entry(uri.clone()).or_insert_with(|| identity.clone());
             }
             if start.is_none() {
@@ -335,7 +335,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
                 return None;
             }
             let mut mapped = to.local_bytes().to_vec();
-            mapped.extend_from_slice(&raw[prefix.len()..]);
+            mapped.extend_from_slice(raw.strip_prefix(prefix)?);
             crate::Uri::from_absolute_bytes(&mapped).ok().map(|uri| uri.to_string())
         };
         let migrate = |scope: &mut Scope<I>, captured: &Scope<I>| {

@@ -246,8 +246,10 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
     let len = source.seek(SeekFrom::End(0))?;
     if len >= 512 {
         let header = read_at(source, 0, 512)?;
-        if !matches!(&header[..4], b"PK\x03\x04" | b"PK\x05\x06" | b"PK\x06\x06")
-            && (&header[257..262] == b"ustar" || header.iter().all(|b| *b == 0))
+        if ![b"PK\x03\x04", b"PK\x05\x06", b"PK\x06\x06"]
+            .iter()
+            .any(|magic| header.starts_with(*magic))
+            && (header.get(257..262) == Some(b"ustar") || header.iter().all(|b| *b == 0))
         {
             let (records, _) = super::tar_index::load(source, len, ctx)?;
             return validated(records, len, ctx);

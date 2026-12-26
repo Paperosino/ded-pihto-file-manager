@@ -230,7 +230,7 @@ fn parse_uri(text: &str) -> Result<Uri, FileClipboardError> {
     if !text.as_bytes().get(..7).is_some_and(|prefix| prefix.eq_ignore_ascii_case(b"file://")) {
         return Err(FileClipboardError::Path);
     }
-    let tail = &text[7..];
+    let tail = text.get(7..).ok_or(FileClipboardError::Path)?;
     let normalized;
     let text = if tail.starts_with('/') {
         normalized = format!("file://{tail}");

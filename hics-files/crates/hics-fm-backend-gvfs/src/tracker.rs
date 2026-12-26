@@ -2,7 +2,7 @@
 use super::*;
 
 fn delay(retry: usize) -> Duration {
-    Duration::from_secs([1, 2, 4, 8, 16, 30][retry.min(5)])
+    Duration::from_secs([1, 2, 4, 8, 16].get(retry).copied().unwrap_or(30))
 }
 
 /// Publish a fresh snapshot on connection and registry change. On daemon loss

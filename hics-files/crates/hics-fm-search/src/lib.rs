@@ -72,11 +72,13 @@ fn stamp(m: &fs::Metadata) -> Stamp {
     (m.dev(), m.ino(), m.len(), m.ctime(), m.ctime_nsec())
 }
 fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8] = b"0123456789abcdef";
+    fn digit(n: u8) -> char {
+        char::from(if n < 10 { b'0' + n } else { b'a' + (n - 10) })
+    }
     let mut text = String::with_capacity(bytes.len() * 2);
     for b in bytes {
-        text.push(char::from(DIGITS[usize::from(b >> 4)]));
-        text.push(char::from(DIGITS[usize::from(b & 15)]));
+        text.push(digit(b >> 4));
+        text.push(digit(b & 15));
     }
     text
 }
@@ -96,8 +98,9 @@ fn byte_pattern(text: &str) -> Option<Vec<u8>> {
                 continue;
             }
         }
-        out.push(bytes[0]);
-        bytes = &bytes[1..];
+        let (&byte, tail) = bytes.split_first()?;
+        out.push(byte);
+        bytes = tail;
     }
     escaped.then_some(out)
 }
@@ -709,7 +712,10 @@ fn run(
                 if rows.len() < 20 {
                     if let Some(text) = content::read_verified(cache, file, relative, &m, &cancel)?
                     {
-                        row["snippet"] = Json::String(content::snippet(&text, &needle));
+                        row.as_object_mut().ok_or("invalid search hit")?.insert(
+                            "snippet".into(),
+                            Json::String(content::snippet(&text, &needle)),
+                        );
                     }
                 }
                 rows.push((path, row));
@@ -900,8 +906,10 @@ pub fn branch(paths: &SearchPaths, uri: &str, cancel: impl Fn() -> bool) -> Resu
         let depth = relative.components().count();
         limited_depth |= depth == 32 && m.is_dir();
         let mut row = hit(p, m)?;
-        row["depth"] = json!(depth);
-        row["path"] = Json::String(hics_fm_core::log_name(p.as_os_str().as_bytes()));
+        let fields = row.as_object_mut().ok_or("invalid search hit")?;
+        fields.insert("depth".into(), json!(depth));
+        fields
+            .insert("path".into(), Json::String(hics_fm_core::log_name(p.as_os_str().as_bytes())));
         rows.push(row);
         Ok(true)
     })?;
@@ -965,7 +973,7 @@ fn search_with_strategy(
         if !enabled && clear_index(paths).is_err() {
             // Keep the opt-out effective even when the cache cannot be modified.
             let mut result: Json = serde_json::from_str(&run(root, text, None, respect, cancel)?)?;
-            result["cleanupFailed"] = Json::Bool(true);
+            result.as_object_mut().ok_or("invalid search result")?.insert("cleanupFailed".into(),Json::Bool(true));
             return Ok(result.to_string());
         }
         if !enabled || matches!(strategy, SearchStrategy::Walk) {
@@ -996,7 +1004,10 @@ fn with_fallback(
         Err(e) if recovery::is_io_fault(&e) => Err(e),
         Err(_) if !text.trim().starts_with("content:") => {
             let mut answer: Json = serde_json::from_str(&run(root, text, None, respect, cancel)?)?;
-            answer["indexUnavailable"] = Json::Bool(true);
+            answer
+                .as_object_mut()
+                .ok_or("invalid search result")?
+                .insert("indexUnavailable".into(), Json::Bool(true));
             Ok(answer.to_string())
         },
         other => other,

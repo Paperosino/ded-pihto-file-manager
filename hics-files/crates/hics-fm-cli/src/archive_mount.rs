@@ -75,10 +75,12 @@ impl View {
             let mut parent = 1;
             for part in path.split(|b| *b == b'/') {
                 let name = OsStr::from_bytes(part);
-                if nodes[&parent].member.is_some() {
+                let parent_node =
+                    nodes.get(&parent).ok_or_else(|| io::Error::other("missing mount parent"))?;
+                if parent_node.member.is_some() {
                     return Err(io::Error::other("non-directory parent"));
                 }
-                let child = if let Some(id) = nodes[&parent].children.get(name) {
+                let child = if let Some(id) = parent_node.children.get(name) {
                     *id
                 } else {
                     if next > 200_000 {
@@ -107,16 +109,18 @@ impl View {
         }
         Ok(Self { archive, nodes, cache: HashMap::new(), bytes: 0, clock: 0, root })
     }
-    fn evict(&mut self, incoming: u64) {
+    fn evict(&mut self, incoming: u64) -> Result<(), i32> {
         while self.bytes + incoming > BUDGET || self.cache.len() >= 256 {
             let Some((&ino, _)) =
                 self.cache.iter().filter(|(_, b)| b.pins == 0).min_by_key(|(_, b)| b.used)
             else {
                 break;
             };
+            let bytes = self.nodes.get(&ino).ok_or(libc::EIO)?.size;
+            self.bytes = self.bytes.checked_sub(bytes).ok_or(libc::EIO)?;
             self.cache.remove(&ino);
-            self.bytes -= self.nodes[&ino].size;
         }
+        Ok(())
     }
     fn pin(&mut self, ino: u64) -> Result<(), i32> {
         self.clock += 1;
@@ -131,7 +135,7 @@ impl View {
         if size > BUDGET {
             return Err(libc::EFBIG);
         }
-        self.evict(size);
+        self.evict(size)?;
         if self.bytes + size > BUDGET || self.cache.len() >= 256 {
             return Err(libc::ENOSPC);
         }
@@ -146,7 +150,8 @@ impl View {
 impl Filesystem for View {
     fn lookup(&mut self, _: &Request<'_>, parent: u64, name: &OsStr, reply: ReplyEntry) {
         if let Some(&ino) = self.nodes.get(&parent).and_then(|n| n.children.get(name)) {
-            reply.entry(&self.nodes[&ino].ttl(), &self.nodes[&ino].attr(ino), 0);
+            let Some(child) = self.nodes.get(&ino) else { return reply.error(libc::EIO) };
+            reply.entry(&child.ttl(), &child.attr(ino), 0);
         } else {
             reply.error(libc::ENOENT);
         }
@@ -175,8 +180,8 @@ impl Filesystem for View {
             .into_iter()
             .chain(node.children.iter().map(|(name, id)| (*id, name.as_os_str())));
         for (i, (id, name)) in entries.enumerate().skip(start) {
-            if reply.add(id, i64::try_from(i + 1).unwrap_or(i64::MAX), self.nodes[&id].kind(), name)
-            {
+            let Some(child) = self.nodes.get(&id) else { return reply.error(libc::EIO) };
+            if reply.add(id, i64::try_from(i + 1).unwrap_or(i64::MAX), child.kind(), name) {
                 break;
             }
         }
@@ -208,7 +213,10 @@ impl Filesystem for View {
         b.used = self.clock;
         let mut data = vec![0; size.min(1 << 20) as usize];
         match b.file.read_at(&mut data, at) {
-            Ok(n) => reply.data(&data[..n]),
+            Ok(n) => match data.get(..n) {
+                Some(bytes) => reply.data(bytes),
+                None => reply.error(libc::EIO),
+            },
             Err(_) => reply.error(libc::EIO),
         }
     }

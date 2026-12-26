@@ -10,7 +10,9 @@ fn append(output: &mut String, value: &str) {
     while !value.is_char_boundary(n) {
         n -= 1;
     }
-    output.push_str(&value[..n]);
+    if let Some(part) = value.get(..n) {
+        output.push_str(part);
+    }
 }
 
 fn xml(data: &[u8], odf: bool, out: &mut String, stop: &impl Fn() -> bool) -> Option<()> {

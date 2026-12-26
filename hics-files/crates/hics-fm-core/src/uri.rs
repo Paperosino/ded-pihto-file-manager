@@ -294,7 +294,8 @@ impl Uri {
                 part.is_empty()
                     || part == b".."
                     || part == b"."
-                    || (part.get(1) == Some(&b':') && part[0].is_ascii_alphabetic())
+                    || (part.get(1) == Some(&b':')
+                        && part.first().is_some_and(u8::is_ascii_alphabetic))
             })
         {
             return Err(UriError::Invalid);
@@ -407,14 +408,16 @@ fn reject_credentials(input: &str) -> Result<(), UriError> {
 }
 
 fn encode_bytes(bytes: &[u8], encoded: &mut String, keep_bang: bool) {
-    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    fn hex_digit(n: u8) -> char {
+        char::from(if n < 10 { b'0' + n } else { b'A' + (n - 10) })
+    }
     for &byte in bytes {
         if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) || (keep_bang && byte == b'!') {
             encoded.push(char::from(byte));
         } else {
             encoded.push('%');
-            encoded.push(char::from(HEX[usize::from(byte >> 4)]));
-            encoded.push(char::from(HEX[usize::from(byte & 15)]));
+            encoded.push(hex_digit(byte >> 4));
+            encoded.push(hex_digit(byte & 15));
         }
     }
 }
@@ -493,7 +496,7 @@ pub fn remote_navigation_address(text: &str) -> Option<std::borrow::Cow<'_, str>
         {
             return None;
         }
-        Cow::Owned(format!("{scheme}://{}", &rest[user.len() + 1..]))
+        Cow::Owned(format!("{scheme}://{}", rest.strip_prefix(user)?.strip_prefix('@')?))
     } else {
         Cow::Borrowed(text)
     };
@@ -543,6 +546,20 @@ fn desktop_navigation_rejects_embedded_passwords() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn percent_encoding_covers_every_octet() {
+        for byte in 0..=u8::MAX {
+            let mut actual = String::new();
+            encode_bytes(&[byte], &mut actual, false);
+            let expected = match byte {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => {
+                    char::from(byte).to_string()
+                },
+                _ => format!("%{byte:02X}"),
+            };
+            assert_eq!(actual, expected, "URI byte {byte}");
+        }
+    }
 
     #[test]
     fn uri_roundtrips_every_legal_byte_without_aliasing_separators() -> Result<(), UriError> {

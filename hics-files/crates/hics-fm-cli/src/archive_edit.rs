@@ -14,7 +14,7 @@ Use absolute paths to regular files or empty directories. Output is private (060
 
 pub(super) fn run(args: Vec<OsString>) -> Result<(), Box<dyn Error>> {
     if args.first().is_some_and(|s| s == "mount") {
-        return crate::archive_mount::run(args[1..].to_vec());
+        return crate::archive_mount::run(args.into_iter().skip(1).collect());
     }
     if args == ["--help"] {
         println!("{HELP}");

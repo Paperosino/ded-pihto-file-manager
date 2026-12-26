@@ -356,8 +356,7 @@ impl Parser<'_> {
             let open = self.position;
             self.position += 1;
             let mut text = String::new();
-            while self.position < self.input.len() {
-                let byte = self.bytes()[self.position];
+            while let Some(&byte) = self.bytes().get(self.position) {
                 if byte == b'\\' && self.bytes().get(self.position + 1) == Some(&b'"') {
                     text.push('"');
                     self.position += 2;
@@ -367,21 +366,35 @@ impl Parser<'_> {
                     self.position += 1;
                     return Ok((text, self.position));
                 }
-                let character = self.input[self.position..].chars().next().unwrap_or('"');
+                let character =
+                    self.input.get(self.position..).and_then(|tail| tail.chars().next()).ok_or(
+                        ParseError {
+                            code: ParseErrorCode::UnclosedQuote,
+                            span: open..self.input.len(),
+                        },
+                    )?;
                 text.push(character);
                 self.position += character.len_utf8();
             }
             Err(ParseError { code: ParseErrorCode::UnclosedQuote, span: open..self.input.len() })
         } else {
             let start = self.position;
-            while self.position < self.input.len() {
-                let byte = self.bytes()[self.position];
+            while let Some(&byte) = self.bytes().get(self.position) {
                 if byte.is_ascii_whitespace() || byte == b')' || byte == b'(' || byte == b'|' {
                     break;
                 }
                 self.position += 1;
             }
-            Ok((self.input[start..self.position].to_owned(), self.position))
+            Ok((
+                self.input
+                    .get(start..self.position)
+                    .ok_or(ParseError {
+                        code: ParseErrorCode::EmptyValue,
+                        span: start..self.position,
+                    })?
+                    .to_owned(),
+                self.position,
+            ))
         }
     }
 

@@ -59,14 +59,17 @@ fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
         if walk {
             args.pop();
         }
-        if args.len() != 3 || args[1] != "--path" {
+        let [query, flag, directory] = args.as_slice() else {
+            return Err("expected QUERY --path DIRECTORY [--walk]".into());
+        };
+        if flag != "--path" {
             return Err("expected QUERY --path DIRECTORY [--walk]".into());
         }
-        let query = args[0]
+        let query = query
             .to_str()
             .filter(|s| !s.trim().is_empty())
             .ok_or("expected nonempty UTF-8 query")?;
-        return Ok(Job::Search(absolute(&args[2])?, query.to_owned(), walk));
+        return Ok(Job::Search(absolute(directory)?, query.to_owned(), walk));
     }
     if cmd == "--bench" {
         let n = match args.as_slice() {
@@ -76,10 +79,11 @@ fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
             },
             _ => return Err("expected archive ZIP [--iterations N]".into()),
         };
-        if args[0] != "archive" || !(1..=1000).contains(&n) {
+        let [kind, archive, ..] = args.as_slice() else { return Err("missing archive".into()) };
+        if kind != "archive" || !(1..=1000).contains(&n) {
             return Err("expected archive with 1 to 1000 iterations".into());
         }
-        return Ok(Job::Bench(absolute(&args[1])?, n));
+        return Ok(Job::Bench(absolute(archive)?, n));
     }
     let kind = args.first().and_then(|a| a.to_str()).ok_or("missing operation")?.to_owned();
     let dry = args.iter().any(|a| a == "--dry-run");
@@ -98,7 +102,7 @@ fn parse(cmd: OsString, mut args: Vec<OsString>) -> Result<Job> {
             if name.as_bytes().starts_with(b"--") {
                 return Err("ambiguous option as name".into());
             }
-            let src = absolute(&operands[0])?;
+            let src = absolute(operands.first().ok_or("missing source")?)?;
             Some(absolute(path(&src).parent().ok_or("root")?.as_os_str())?.join(name.as_bytes())?)
         },
         "delete" if !operands.is_empty() => None,
@@ -357,9 +361,9 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
             })
             .await??;
             let report: serde_json::Value = serde_json::from_str(&result)?;
-            let partial = report["partial"] == true
-                || report["needsIndex"] == true
-                || report["cleanupFailed"] == true;
+            let partial = ["partial", "needsIndex", "cleanupFailed"]
+                .iter()
+                .any(|key| report.get(*key).and_then(serde_json::Value::as_bool) == Some(true));
             emit(report)?;
             return Ok(u8::from(partial));
         },
@@ -367,7 +371,7 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
             tokio::task::spawn_blocking(move||->Result<()>{
                 for i in 1..=n{
                     ctx.check()?;
-                    let address=Address::parse(&format!("archive://{}!/",&src.as_str()["file://".len()..]),2)?;
+                    let address=Address::parse(&format!("archive://{}!/",src.as_str().strip_prefix("file://").ok_or("expected a local archive")?),2)?;
                     let start=Instant::now();
                     let archive=Archive::open(address)?;
                     let open=start.elapsed();
@@ -385,7 +389,7 @@ async fn execute(job: Job, ctx: OpContext, changed: &mut bool) -> Result<u8> {
 
 pub(super) fn run(command: OsString, mut args: Vec<OsString>) -> ExitCode {
     if command == "--op" && args.first().is_some_and(|s| s == "undo-extract") {
-        return super::extract::undo(&args[1..]);
+        return super::extract::undo(&args.split_off(1));
     }
     if command == "--op" && args.first().is_some_and(|s| s == "extract") {
         return super::extract::run(args.split_off(1));

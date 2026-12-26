@@ -89,7 +89,7 @@ impl EntryName {
             return None;
         }
         let mut candidate = Vec::with_capacity(end + suffix.len() + extension.len());
-        candidate.extend_from_slice(&stem[..end]);
+        candidate.extend_from_slice(stem.get(..end)?);
         candidate.extend_from_slice(suffix.as_bytes());
         candidate.extend_from_slice(extension);
         Self::new(candidate).ok()

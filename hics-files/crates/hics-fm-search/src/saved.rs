@@ -76,9 +76,9 @@ impl SavedSearch {
             ("scope", &self.scope),
             ("icon", &self.icon),
         ] {
-            t[k] = value(v.as_str());
+            t.insert(k, value(v.as_str()));
         }
-        t["show_in_places"] = value(self.show_in_places);
+        t.insert("show_in_places", value(self.show_in_places));
         t
     }
     /// Export one record as portable TOML.
@@ -86,7 +86,7 @@ impl SavedSearch {
         let mut doc = DocumentMut::new();
         let mut rows = ArrayOfTables::new();
         rows.push(self.table());
-        doc["search"] = Item::ArrayOfTables(rows);
+        doc.as_table_mut().insert("search", Item::ArrayOfTables(rows));
         doc.to_string()
     }
 }

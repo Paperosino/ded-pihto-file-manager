@@ -446,28 +446,24 @@ fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
                 if ihdr || length != 13 {
                     return None;
                 }
-                let width = u32::from_be_bytes(data[0..4].try_into().ok()?);
-                let height = u32::from_be_bytes(data[4..8].try_into().ok()?);
-                if width == 0
-                    || height == 0
-                    || width > 1024
-                    || height > 1024
-                    || data[10] != 0
-                    || data[11] != 0
-                    || data[12] > 1
-                {
+                let [a, b, c, d, e, f, g, h, depth, color_type, 0, 0, interlace] = *data else {
+                    return None;
+                };
+                let width = u32::from_be_bytes([a, b, c, d]);
+                let height = u32::from_be_bytes([e, f, g, h]);
+                if width == 0 || height == 0 || width > 1024 || height > 1024 || interlace > 1 {
                     return None;
                 }
-                let valid = match data[9] {
-                    0 => matches!(data[8], 1 | 2 | 4 | 8 | 16),
-                    2 | 4 | 6 => matches!(data[8], 8 | 16),
-                    3 => matches!(data[8], 1 | 2 | 4 | 8),
+                let valid = match color_type {
+                    0 => matches!(depth, 1 | 2 | 4 | 8 | 16),
+                    2 | 4 | 6 => matches!(depth, 8 | 16),
+                    3 => matches!(depth, 1 | 2 | 4 | 8),
                     _ => false,
                 };
                 if !valid {
                     return None;
                 }
-                color = data[9];
+                color = color_type;
                 ihdr = true;
             },
             b"IDAT" => {

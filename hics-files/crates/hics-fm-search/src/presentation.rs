@@ -15,7 +15,7 @@ fn ranges(name: &str, needle: &str) -> Result<Vec<[usize; 2]>> {
         let length = if ascii {
             end
         } else {
-            let prefix = folded(&name[..end])?;
+            let prefix = folded(name.get(..end).ok_or("invalid name boundary")?)?;
             if !normalized.starts_with(&prefix) {
                 continue;
             }
@@ -36,16 +36,20 @@ fn ranges(name: &str, needle: &str) -> Result<Vec<[usize; 2]>> {
 
 /// # Errors: returns an error when the operation fails.
 pub(super) fn explain(row: &mut Json, needle: &str, content: Option<f32>) -> Result<()> {
-    let name = row["name"].as_str().ok_or("missing name")?;
+    let name = row.get("name").and_then(Json::as_str).ok_or("missing name")?;
     let spans = ranges(name, needle)?;
     // Filename filtering is a predicate with deterministic raw-name order.
     // Only the content query uses the searcher's BM25 ranking.
     let binary = u8::from(content.is_none() && !needle.is_empty());
     let score = content.unwrap_or_else(|| f32::from(binary));
-    row["ranges"] = json!(spans);
-    row["scoreParts"] = json!({"bm25_name":0,"bm25_ngram":0,"bm25_path":0,
+    let fields = row.as_object_mut().ok_or("invalid hit")?;
+    fields.insert("ranges".into(), json!(spans));
+    fields.insert(
+        "scoreParts".into(),
+        json!({"bm25_name":0,"bm25_ngram":0,"bm25_path":0,
         "bm25_content":content.unwrap_or_default(),"nameMatch":binary,
-        "boost_exact_name":0,"boost_recency":0,"boost_scope":0,"boost_tags":0,"total":score});
+        "boost_exact_name":0,"boost_recency":0,"boost_scope":0,"boost_tags":0,"total":score}),
+    );
     Ok(())
 }
 

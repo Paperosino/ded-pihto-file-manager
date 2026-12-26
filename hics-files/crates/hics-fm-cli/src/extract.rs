@@ -111,7 +111,10 @@ pub(super) fn emit(value: serde_json::Value) -> io::Result<()> {
 }
 
 async fn extract(req: Request, ctx: OpContext, remaining: &mut Option<String>) -> Result<()> {
-    let src = format!("archive://{}!/", &req.source.as_str()["file://".len()..]);
+    let src = format!(
+        "archive://{}!/",
+        req.source.as_str().strip_prefix("file://").ok_or("expected a local archive")?
+    );
     let child = ctx.child();
     let plan = tokio::task::spawn_blocking(move || -> Result<_> {
         let mut options = req.options;
@@ -143,8 +146,8 @@ async fn extract(req: Request, ctx: OpContext, remaining: &mut Option<String>) -
                     Some(&Timespec { tv_sec: 0, tv_nsec: 100_000_000 }),
                 )? != 0
                 {
-                    let n = rustix::io::read(&input, &mut answer[..])?;
-                    if !answer[..n].eq_ignore_ascii_case(b"y\n") {
+                    let n = rustix::io::read(&input, answer.as_mut_slice())?;
+                    if !answer.get(..n).is_some_and(|s| s.eq_ignore_ascii_case(b"y\n")) {
                         return Err("extraction declined".into());
                     }
                     break;

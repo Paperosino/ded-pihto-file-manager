@@ -425,19 +425,25 @@ impl NameHighlights {
                 Matcher::All => {},
                 Matcher::Regex(re) | Matcher::Glob(re) => {
                     for m in re.find_iter(&key) {
-                        hit[m.range()].fill(true)
+                        if let Some(span) = hit.get_mut(m.range()) {
+                            span.fill(true)
+                        }
                     }
                 },
                 Matcher::Substring(s) => {
                     for (i, _) in key.match_indices(s) {
-                        hit[i..i + s.len()].fill(true)
+                        if let Some(span) = hit.get_mut(i..i + s.len()) {
+                            span.fill(true)
+                        }
                     }
                 },
                 Matcher::Subsequence(s) => {
                     let mut chars = key.char_indices();
                     for c in s.chars() {
                         if let Some((i, _)) = chars.find(|(_, b)| *b == c) {
-                            hit[i..i + c.len_utf8()].fill(true)
+                            if let Some(span) = hit.get_mut(i..i + c.len_utf8()) {
+                                span.fill(true)
+                            }
                         }
                     }
                 },

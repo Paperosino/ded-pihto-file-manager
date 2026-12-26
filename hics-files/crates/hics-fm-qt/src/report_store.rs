@@ -242,7 +242,9 @@ fn validate(report: &Value) -> io::Result<String> {
             return Err(invalid(&crate::model::message("report_counters", &[]).to_string()));
         }
     }
-    if !matches!(summary["phase"].as_u64(), Some(3..=5)) || !summary["error"].is_string() {
+    if !matches!(summary.get("phase").and_then(|v| v.as_u64()), Some(3..=5))
+        || !summary.get("error").is_some_and(|v| v.is_string())
+    {
         return Err(invalid(&crate::model::message("report_incomplete", &[]).to_string()));
     }
     // Bound GUI transport separately from the preserved diagnostic archive.

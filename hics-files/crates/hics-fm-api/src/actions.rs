@@ -108,7 +108,7 @@ impl Manifest {
         for (i, a) in value.action.iter().enumerate() {
             if !identifier(&a.id)
                 || a.title.trim().is_empty()
-                || value.action[..i].iter().any(|other| other.id == a.id)
+                || value.action.iter().take(i).any(|other| other.id == a.id)
                 || a.mime.is_empty()
                 || !a.mime.iter().all(|m| valid_mime(m, true))
                 || a.schemes.is_empty()

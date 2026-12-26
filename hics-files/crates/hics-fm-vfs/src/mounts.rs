@@ -14,7 +14,7 @@ pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
     while let Some((&byte, rest)) = bytes.split_first() {
         bytes = rest;
         if byte == b'\\' {
-            let octal = bytes.get(..3)?;
+            let (octal, tail) = bytes.split_at_checked(3)?;
             out.push(match octal {
                 b"040" => b' ',
                 b"011" => b'\t',
@@ -22,7 +22,7 @@ pub fn unescape(mut bytes: &[u8]) -> Option<Vec<u8>> {
                 b"134" => b'\\',
                 _ => return None,
             });
-            bytes = &bytes[3..];
+            bytes = tail;
         } else {
             out.push(byte);
         }
@@ -183,11 +183,11 @@ impl Monitor {
         if self.epoch != epoch() {
             return Ok(true);
         }
-        let mut events =
-            [PollFd::new(&self.file, PollFlags::PRI), PollFd::new(&self.file, PollFlags::empty())];
-        if let Some(fd) = &self.watch {
-            events[1] = PollFd::new(fd, PollFlags::IN);
-        }
+        let watch = match &self.watch {
+            Some(fd) => PollFd::new(fd, PollFlags::IN),
+            None => PollFd::new(&self.file, PollFlags::empty()),
+        };
+        let mut events = [PollFd::new(&self.file, PollFlags::PRI), watch];
         Ok(poll(&mut events, Some(&Timespec { tv_sec: 0, tv_nsec: 0 }))? != 0)
     }
 }

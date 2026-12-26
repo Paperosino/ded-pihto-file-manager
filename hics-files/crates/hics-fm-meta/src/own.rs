@@ -104,12 +104,12 @@ fn access(
     let before = confirm(path, &file)?;
     let mut written = false;
     let result = (|| -> Result<Value> {
-        let mut values = json!({});
+        let mut values = serde_json::Map::new();
         let sqlite_count =
             crate::opened::read(&tx, &before)?.and_then(|raw| raw.parse::<u64>().ok());
         let portable_count = crate::opened::read_portable(&file)?;
         if let Some(count) = portable_count.or(sqlite_count) {
-            values["opened"] = json!(count.to_string());
+            values.insert("opened".into(), json!(count.to_string()));
         }
         let mut detached = Vec::new();
         let mut warnings = Vec::new();
@@ -139,8 +139,9 @@ fn access(
                 }
                 if let Some(previous) = snapshot {
                     let displayed = raw.as_deref().map(|text| codec::display(name, text).0);
-                    if previous["revision"] != revision(&before)
-                        || previous["values"].get(name) != displayed.as_ref()
+                    if previous.get("revision") != Some(&revision(&before))
+                        || previous.get("values").and_then(|values| values.get(name))
+                            != displayed.as_ref()
                     {
                         return Err(Error::Conflict);
                     }
@@ -157,7 +158,7 @@ fn access(
                 if bad {
                     warnings.push(name);
                 }
-                values[name] = shown;
+                values.insert(name.into(), shown);
                 if !missing || edit.is_some() {
                     rows.push((name, key, text, portable));
                 }
@@ -221,7 +222,10 @@ fn access(
         let mut report = json!({"values":values,"detached":detached,"warnings":warnings,
             "storage":storage,"local_fields":local_fields,"portable":!local&&detached.is_empty()});
         if expected.is_some() {
-            report["revision"] = revision(&after);
+            report
+                .as_object_mut()
+                .ok_or(Error::Invalid("invalid metadata report"))?
+                .insert("revision".into(), revision(&after));
         }
         Ok(report)
     })();

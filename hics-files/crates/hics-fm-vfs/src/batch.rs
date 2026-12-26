@@ -98,7 +98,11 @@ async fn schedule<T: Send + 'static>(
         let (index, metadata) = finished
             .ok_or_else(|| VfsError::Worker("batch.incomplete".into()))?
             .map_err(|error| VfsError::worker_failure("batch.stat.join", error))??;
-        results[index] = Some(metadata);
+        let slot =
+            results.get_mut(index).ok_or_else(|| VfsError::Worker("batch.invalid_index".into()))?;
+        if slot.replace(metadata).is_some() {
+            return Err(VfsError::Worker("batch.duplicate_result".into()));
+        }
     }
     context.check()?;
     results

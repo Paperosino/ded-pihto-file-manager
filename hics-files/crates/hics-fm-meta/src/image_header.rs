@@ -18,7 +18,7 @@ fn be(b: &[u8], i: usize) -> Option<u32> {
 pub(crate) fn read(file: &File) -> Option<(u32, u32)> {
     let mut prefix = [0; 128];
     let n = file.read_at(&mut prefix, 0).ok()?;
-    let b = &prefix[..n];
+    let b = prefix.get(..n)?;
     let first = parse(b);
     if first.is_some() {
         return first;
@@ -31,9 +31,10 @@ pub(crate) fn read(file: &File) -> Option<(u32, u32)> {
         )
     {
         let mut data = vec![0; 65536];
-        data[..n].copy_from_slice(b);
-        let extra = file.read_at(&mut data[n..], 128).ok()?;
-        return parse(&data[..n + extra]);
+        let (header, tail) = data.split_at_mut_checked(n)?;
+        header.copy_from_slice(b);
+        let extra = file.read_at(tail, 128).ok()?;
+        return parse(data.get(..n.checked_add(extra)?)?);
     }
     None
 }
@@ -65,15 +66,15 @@ fn parse(b: &[u8]) -> Option<(u32, u32)> {
             if b.len() >= 22 && word(b, 4)? > 0 && le(b, 14)? > 0 && le(b, 18)? >= 22 =>
         {
             let side = |n: u8| if n == 0 { 256 } else { u32::from(n) };
-            (side(b[6]), side(b[7]))
+            (side(*b.get(6)?), side(*b.get(7)?))
         },
         [10, 0 | 2 | 3 | 4 | 5, 1, 1 | 2 | 4 | 8, ..]
-            if b.len() >= 128 && b[64] == 0 && (1..=4).contains(&b[65]) =>
+            if b.len() >= 128 && *b.get(64)? == 0 && (1..=4).contains(b.get(65)?) =>
         {
             let span = |i| Some(u32::from(word(b, i + 4)?.checked_sub(word(b, i)?)?) + 1);
             (span(4)?, span(6)?)
         },
-        [b'P', b'6', space, ..] if space.is_ascii_whitespace() => ppm(&b[2..])?,
+        [b'P', b'6', space, ..] if space.is_ascii_whitespace() => ppm(b.get(2..)?)?,
         [b'I', b'I', 42, 0, ..] | [b'M', b'M', 0, 42, ..] => tiff(b)?,
         _ => return None,
     };
@@ -101,7 +102,7 @@ fn jpeg(mut b: &[u8]) -> Option<(u32, u32)> {
     b = b.get(2..)?;
     while b.first() == Some(&0xff) {
         let marker = b.iter().position(|v| *v != 0xff)?;
-        let tag = b[marker];
+        let tag = *b.get(marker)?;
         b = b.get(marker + 1..)?;
         if matches!(tag, 0 | 0xd8..=0xda) {
             return None;
@@ -157,13 +158,14 @@ fn tiff(b: &[u8]) -> Option<(u32, u32)> {
         let at = start + 2 + i * 12;
         let key = u16_at(at)?;
         if matches!(key, 256 | 257) && u32_at(b, at + 4)? == 1 {
-            sides[usize::from(key == 257)] = match u16_at(at + 2)? {
+            *sides.get_mut(usize::from(key == 257))? = match u16_at(at + 2)? {
                 3 => u16_at(at + 8)?,
                 4 => u32_at(b, at + 8)?,
                 _ => return None,
             };
             if !sides.contains(&0) {
-                return Some((sides[0], sides[1]));
+                let [width, height] = sides;
+                return Some((width, height));
             }
         }
     }

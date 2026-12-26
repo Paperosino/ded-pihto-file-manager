@@ -181,6 +181,7 @@ async fn run(seed: u64) -> Result<()> {
         "versions": {"cp":version("cp")?, "rsync":version("rsync")?},
         "mode":action, "unstable":cold
     });
+    let fields = report.as_object_mut().ok_or("invalid benchmark report")?;
     if !verify {
         let meta=Command::new("python3").args(["-B","-c","import json,os,perf_gate; print(json.dumps(perf_gate.environment(os.environ['TMPDIR'])))"])
             .env("TMPDIR",&root)
@@ -188,7 +189,7 @@ async fn run(seed: u64) -> Result<()> {
         if !meta.status.success() {
             return Err(String::from_utf8_lossy(&meta.stderr).into_owned().into());
         }
-        report["environment"] = serde_json::from_slice(&meta.stdout)?;
+        fields.insert("environment".into(), serde_json::from_slice(&meta.stdout)?);
     }
     let source = tempfile::tempdir_in(root)?;
     tree.populate(source.path())?;
@@ -207,9 +208,10 @@ async fn run(seed: u64) -> Result<()> {
     for round in 0..if verify { 1 } else { 30 } {
         for offset in 0..3 {
             let i = (round + offset) % 3;
-            let measurement = sample(tree, source.path(), tools[i], cold).await?;
-            samples[i].push(measurement.ns);
-            if tools[i] == "vfs" {
+            let tool = *tools.get(i).ok_or("invalid benchmark rotation")?;
+            let measurement = sample(tree, source.path(), tool, cold).await?;
+            samples.get_mut(i).ok_or("missing benchmark series")?.push(measurement.ns);
+            if tool == "vfs" {
                 batches.push(json!({
                     "ns": measurement.ns,
                     "windows": measurement.windows,
@@ -221,20 +223,29 @@ async fn run(seed: u64) -> Result<()> {
     }
     tree.check(source.path())?;
     source.close()?;
-    report["vfs_batches"] = json!(batches);
+    fields.insert("vfs_batches".into(), json!(batches));
     if verify {
         for (tool, data) in tools.into_iter().zip(&samples) {
-            report[tool] = json!({"runs": 1, "samples_ns": data});
+            fields.insert(tool.into(), json!({"runs": 1, "samples_ns": data}));
         }
     }
     if !verify {
-        for (tool, mut data) in tools.into_iter().zip(samples) {
-            data.sort_unstable();
-            report[tool] = json!({"runs":30,"median_ns":data[14].midpoint(data[15]),"p95_ns":data[28],"samples_ns":data});
+        for (tool, data) in tools.into_iter().zip(samples) {
+            fields.insert(tool.into(), timing_sample(data)?);
         }
     }
     writeln!(io::stdout().lock(), "{report}")?;
     Ok(())
+}
+
+fn timing_sample(mut data: Vec<u64>) -> Result<serde_json::Value> {
+    data.sort_unstable();
+    let series: &[u64; 30] = data.as_slice().try_into()?;
+    let [.., p95, _] = series;
+    let (lower, upper) = series.split_at_checked(15).ok_or("missing median")?;
+    let median =
+        lower.last().zip(upper.first()).map(|(&a, &b)| a.midpoint(b)).ok_or("missing median")?;
+    Ok(json!({"runs":30,"median_ns":median,"p95_ns":p95,"samples_ns":data}))
 }
 
 #[tokio::main(worker_threads = 2)]
@@ -250,6 +261,21 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sample_contract() -> Result<()> {
+        let sample = timing_sample((1..=30).rev().collect())?;
+        assert_eq!(sample.get("median_ns"), Some(&json!(15)), "rounded down midpoint");
+        assert_eq!(sample.get("p95_ns"), Some(&json!(29)), "nearest rank");
+        assert_eq!(
+            timing_sample(vec![u64::MAX; 30])?.get("median_ns"),
+            Some(&json!(u64::MAX)),
+            "no overflow"
+        );
+        for count in [29, 31] {
+            assert!(timing_sample(vec![0; count]).is_err(), "unexpected count {count}");
+        }
+        Ok(())
+    }
     #[test]
     fn seed_replays_and_detects_same_size_corruption() -> Result<()> {
         let dir = tempfile::tempdir()?;

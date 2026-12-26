@@ -110,26 +110,26 @@ impl Chord {
 
 /// Const-context substring test, so the table can be written as constants.
 const fn contains(text: &str, needle: &str) -> bool {
-    let haystack = text.as_bytes();
-    let needle = needle.as_bytes();
-    if needle.len() > haystack.len() {
-        return false;
+    let mut tail = text.as_bytes();
+    if needle.is_empty() {
+        return true;
     }
-    let mut start = 0;
-    while start + needle.len() <= haystack.len() {
-        let mut index = 0;
-        let mut matched = true;
-        while index < needle.len() {
-            if haystack[start + index] != needle[index] {
-                matched = false;
+    while let Some((_, rest)) = tail.split_first() {
+        let mut candidate = tail;
+        let mut pattern = needle.as_bytes();
+        while let (Some((actual, next)), Some((wanted, remaining))) =
+            (candidate.split_first(), pattern.split_first())
+        {
+            if *actual != *wanted {
                 break;
             }
-            index += 1;
+            candidate = next;
+            pattern = remaining;
         }
-        if matched {
+        if pattern.is_empty() {
             return true;
         }
-        start += 1;
+        tail = rest;
     }
     false
 }

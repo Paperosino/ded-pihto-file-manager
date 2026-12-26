@@ -38,6 +38,13 @@ fn bounded(fetch: impl FnOnce() -> Option<Vec<String>> + Send + 'static) -> Opti
     rx.recv_timeout(Duration::from_secs(2)).ok().flatten()
 }
 
+fn mark_incomplete(report: &mut Json) {
+    if let Some(fields) = report.as_object_mut() {
+        fields.insert("providerIncomplete".into(), Json::Bool(true));
+        fields.insert("partial".into(), Json::Bool(true));
+    }
+}
+
 fn merge(
     root: &Path,
     report: &mut Json,
@@ -45,12 +52,11 @@ fn merge(
     cancel: &impl Fn() -> bool,
 ) -> Result<()> {
     let Some(ids) = ids else {
-        report["providerIncomplete"] = json!(true);
-        report["partial"] = json!(true);
+        mark_incomplete(report);
         return Ok(());
     };
-    let rows = report["rows"].as_array_mut().ok_or("missing rows")?;
-    let seen: HashSet<_> = rows.iter().filter_map(|r| r["uri"].as_str()).collect();
+    let rows = report.get_mut("rows").and_then(Json::as_array_mut).ok_or("missing rows")?;
+    let seen: HashSet<_> = rows.iter().filter_map(|r| r.get("uri")?.as_str()).collect();
     let mut wanted = HashMap::new();
     for (rank, id) in ids.iter().take(1000).enumerate() {
         if !id.starts_with("file://") || id.len() > 16384 || seen.contains(id.as_str()) {
@@ -74,8 +80,9 @@ fn merge(
             if visible(&folder, p.strip_prefix(root)?, &m.into()) {
                 let mut row = hit(p, m)?;
                 presentation::explain(&mut row, "", None)?;
-                row["provider"] = json!("Nautilus");
-                row["providerRank"] = json!(rank + 1);
+                let fields = row.as_object_mut().ok_or("missing provider row")?;
+                fields.insert("provider".into(), json!("Nautilus"));
+                fields.insert("providerRank".into(), json!(rank + 1));
                 extra.push((rank, row));
             }
         }
@@ -86,22 +93,20 @@ fn merge(
     let incomplete = scan.incomplete() || extra.len() > room || ids.len() > 1000;
     rows.extend(extra.into_iter().take(room).map(|e| e.1));
     if incomplete {
-        report["providerIncomplete"] = json!(true);
-        report["partial"] = json!(true);
+        mark_incomplete(report);
     }
     Ok(())
 }
 
 pub(super) fn supplement(root: &Path, text: &str, report: &mut Json, cancel: &impl Fn() -> bool) {
     if std::env::var("HICS_FM_SEARCH_PROVIDER").as_deref() != Ok("nautilus")
-        || report["excluded"] == true
+        || report.get("excluded").and_then(Json::as_bool) == Some(true)
     {
         return;
     }
     let query = text.to_owned();
     if merge(root, report, bounded(move || request(query)), cancel).is_err() {
-        report["providerIncomplete"] = json!(true);
-        report["partial"] = json!(true);
+        mark_incomplete(report);
     }
 }
 #[cfg(test)]

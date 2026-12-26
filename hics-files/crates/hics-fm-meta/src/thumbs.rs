@@ -113,7 +113,7 @@ impl Batch {
 pub fn touch(root: &Path, name: &str) -> Result<()> {
     if name.len() != 36
         || !name.ends_with(".png")
-        || !name.as_bytes()[..32].iter().all(u8::is_ascii_hexdigit)
+        || !name.as_bytes().get(..32).is_some_and(|stem| stem.iter().all(u8::is_ascii_hexdigit))
     {
         return Err(Error::Invalid("invalid thumbnail name"));
     }

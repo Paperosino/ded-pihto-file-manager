@@ -184,7 +184,10 @@ const MAX_OUTPUT: usize = 64 * 1024;
 fn parts(bytes: &[u8], directory: bool) -> (&[u8], &[u8]) {
     let split =
         (!directory).then(|| bytes.iter().rposition(|b| *b == b'.')).flatten().filter(|p| *p > 0);
-    split.map_or((bytes, &[]), |p| (&bytes[..p], &bytes[p + 1..]))
+    split
+        .and_then(|p| bytes.split_at_checked(p))
+        .and_then(|(name, tail)| tail.strip_prefix(b".").map(|ext| (name, ext)))
+        .unwrap_or((bytes, &[]))
 }
 fn number(spec: &Numbering, index: usize, count: usize) -> Result<i64, String> {
     let position = if spec.reverse { count - 1 - index } else { index };
@@ -209,9 +212,9 @@ fn positive_decimal(bytes: &[u8]) -> Option<usize> {
 fn name_range<'a>(input: &'a [u8], range: &[u8]) -> Result<&'a [u8], &'static str> {
     use unicode_segmentation::UnicodeSegmentation;
     const BAD: &str = "rename.invalid_range";
-    let sep = range.iter().position(|b| *b == b'-').ok_or(BAD)?;
-    let start = positive_decimal(&range[..sep]).ok_or(BAD)?;
-    let end = positive_decimal(&range[sep + 1..]).ok_or(BAD)?;
+    let mut bounds = range.splitn(2, |b| *b == b'-');
+    let start = positive_decimal(bounds.next().ok_or(BAD)?).ok_or(BAD)?;
+    let end = positive_decimal(bounds.next().ok_or(BAD)?).ok_or(BAD)?;
     if start > end || end > input.len() {
         return Err(BAD);
     }
@@ -222,7 +225,7 @@ fn name_range<'a>(input: &'a [u8], range: &[u8]) -> Result<&'a [u8], &'static st
             first = offset;
         }
         if i + 1 == end {
-            return Ok(&input[first..offset + cluster.len()]);
+            return input.get(first..offset + cluster.len()).ok_or(BAD);
         }
     }
     Err(BAD)
@@ -233,11 +236,11 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
     let source = spec.pattern.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
-    while i < source.len() {
-        match source[i] {
+    while let Some(&byte) = source.get(i) {
+        match byte {
             b'#' => {
                 let start = i;
-                while i < source.len() && source[i] == b'#' {
+                while source.get(i) == Some(&b'#') {
                     i += 1;
                 }
                 out.extend(padded(n, i - start).bytes());
@@ -255,12 +258,14 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                 i += 2;
             },
             b'{' => {
-                let end = source[i + 1..]
+                let end = source
+                    .get(i + 1..)
+                    .ok_or("rename.unclosed_token")?
                     .iter()
                     .position(|b| *b == b'}')
                     .map(|p| i + 1 + p)
                     .ok_or("rename.unclosed_token")?;
-                match &source[i + 1..end] {
+                match source.get(i + 1..end).ok_or("rename.unclosed_token")? {
                     b"name" => out.extend_from_slice(name),
                     b"ext" => out.extend_from_slice(ext),
                     [b'n', b':', b'0', digits @ ..] => {
@@ -269,11 +274,11 @@ fn pattern(item: &BatchRenameItem, spec: &BatchRenameSpec, n: i64) -> Result<Vec
                             .ok_or("rename.invalid_width")?;
                         out.extend(padded(n, width).bytes());
                     },
-                    token if token.starts_with(b"name:") => {
-                        out.extend_from_slice(name_range(name, &token[5..])?)
+                    [b'n', b'a', b'm', b'e', b':', range @ ..] => {
+                        out.extend_from_slice(name_range(name, range)?)
                     },
-                    token if token.starts_with(b"ext:") => {
-                        out.extend_from_slice(name_range(ext, &token[4..])?)
+                    [b'e', b'x', b't', b':', range @ ..] => {
+                        out.extend_from_slice(name_range(ext, range)?)
                     },
                     b"n" => out.extend(n.to_string().bytes()),
                     b"nn" => out.extend(padded(n, spec.numbering.padding.max(2)).bytes()),
@@ -315,7 +320,10 @@ fn russian(text: &str) -> String {
     for ch in text.chars() {
         let lower = ch.to_lowercase().next().unwrap_or(ch);
         if let Some(index) = LETTERS.chars().position(|c| c == lower) {
-            let replacement = LATIN[index];
+            let Some(&replacement) = LATIN.get(index) else {
+                out.push(ch);
+                continue;
+            };
             if ch.is_uppercase() {
                 let mut chars = replacement.chars();
                 if let Some(first) = chars.next() {
@@ -420,14 +428,14 @@ fn literal_replace(input: &[u8], find: &[u8], replacement: &[u8]) -> Result<Vec<
         return Ok(input.to_vec());
     }
     let mut out = Vec::new();
-    let mut i = 0;
-    while i < input.len() {
-        if input[i..].starts_with(find) {
+    let mut remaining = input;
+    while let Some((&byte, rest)) = remaining.split_first() {
+        if let Some(tail) = remaining.strip_prefix(find) {
             out.extend_from_slice(replacement);
-            i += find.len();
+            remaining = tail;
         } else {
-            out.push(input[i]);
-            i += 1;
+            out.push(byte);
+            remaining = rest;
         }
         if out.len() > MAX_OUTPUT {
             return Err("rename.expansion_limit".into());
@@ -442,14 +450,14 @@ fn regex_replace(re: &Regex, input: &[u8], replacement: &[u8]) -> Result<Vec<u8>
         let Some(found) = captures.get(0) else {
             continue;
         };
-        out.extend_from_slice(&input[end..found.start()]);
+        out.extend_from_slice(input.get(end..found.start()).ok_or("rename.regex_invalid")?);
         captures.expand(replacement, &mut out);
         if out.len() > MAX_OUTPUT {
             return Err("rename.expansion_limit".into());
         }
         end = found.end();
     }
-    out.extend_from_slice(&input[end..]);
+    out.extend_from_slice(input.get(end..).ok_or("rename.regex_invalid")?);
     if out.len() > MAX_OUTPUT {
         return Err("rename.expansion_limit".into());
     }
@@ -474,7 +482,7 @@ fn collisions(
     for (key, indices) in owners {
         if indices.len() > 1 || occupied.contains(&key) {
             for i in indices {
-                if rows[i].verdict == BatchVerdict::Changed {
+                if rows.get(i).is_some_and(|row| row.verdict == BatchVerdict::Changed) {
                     conflicts.push(i);
                 }
             }
@@ -627,15 +635,18 @@ pub fn preview_batch_rename(
     if strategy == ConflictStrategy::Exclude {
         while !conflicts.is_empty() {
             for &i in &conflicts {
-                rows[i].verdict = BatchVerdict::Excluded;
-                rows[i].error = Some("rename.excluded".into());
+                let row =
+                    rows.get_mut(i).ok_or_else(|| BatchRenameError("rename.conflict".into()))?;
+                row.verdict = BatchVerdict::Excluded;
+                row.error = Some("rename.excluded".into());
             }
             conflicts = collisions(items, &rows, &occupied);
         }
     } else {
         for &i in &conflicts {
-            rows[i].verdict = BatchVerdict::Conflict;
-            rows[i].error = Some("rename.conflict".into());
+            let row = rows.get_mut(i).ok_or_else(|| BatchRenameError("rename.conflict".into()))?;
+            row.verdict = BatchVerdict::Conflict;
+            row.error = Some("rename.conflict".into());
         }
     }
     let unchanged = rows.iter().filter(|r| r.verdict == BatchVerdict::Unchanged).count();

@@ -127,14 +127,16 @@ impl Cache {
             let Some(id) = row.local_identity else { continue };
             attempts += 1;
             let Some(a) = self.attributes.get(&key(id)) else { continue };
-            let category = match (remote, background, row.kind) {
-                (true, true, _) => 4,
-                (true, false, _) => 3,
-                (false, true, _) => 2,
-                (_, _, EntryKind::Directory) => 0,
-                _ => 1,
+            let [directory, file, background_local, network, background_network, _] =
+                POLICY.seconds;
+            let ttl = match (remote, background, row.kind) {
+                (true, true, _) => background_network,
+                (true, false, _) => network,
+                (false, true, _) => background_local,
+                (_, _, EntryKind::Directory) => directory,
+                _ => file,
             };
-            if now.saturating_duration_since(a.at) < Duration::from_secs(POLICY.seconds[category])
+            if now.saturating_duration_since(a.at) < Duration::from_secs(ttl)
                 && a.row.local_identity == Some(id)
             {
                 hits += 1;
@@ -185,7 +187,7 @@ pub async fn display_space(
 ) -> Result<crate::FilesystemSpace, crate::VfsError> {
     let ticket = generation();
     let cached = cache().space.as_ref().and_then(|(path, at, value)| {
-        (path == uri.as_str() && at.elapsed() < Duration::from_secs(POLICY.seconds[5]))
+        (path == uri.as_str() && at.elapsed() < Duration::from_secs(*POLICY.seconds.last()?))
             .then_some(*value)
     });
     let cached = cached.filter(|_| ticket == generation());

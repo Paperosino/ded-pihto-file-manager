@@ -155,7 +155,8 @@ pub fn recent(cancel: impl Fn() -> bool) -> Result<String> {
     let mut buf = Vec::new();
     file.take(BYTES + 1).read_to_end(&mut buf)?;
     let n = buf.len().min(usize::try_from(BYTES)?);
-    parse(&buf[..n], &cancel)
+    buf.truncate(n);
+    parse(&buf, &cancel)
 }
 
 /// # Errors: returns an error when the operation fails.

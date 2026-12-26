@@ -15,10 +15,10 @@ pub(super) fn validated_views(
             v.is_null()
                 || (v.as_array().is_some_and(|a| a.len() == 2)
                     && matches!(
-                        v[0].as_str(),
+                        v.get(0).and_then(|x| x.as_str()),
                         Some("list" | "icons" | "gallery" | "tree" | "columns")
                     )
-                    && matches!(v[1].as_u64(), Some(0..=4)))
+                    && matches!(v.get(1).and_then(|x| x.as_u64()), Some(0..=4)))
         })
     {
         return serde_json::Value::Null;

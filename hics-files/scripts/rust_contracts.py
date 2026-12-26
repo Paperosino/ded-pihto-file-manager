@@ -25,11 +25,15 @@ CHECKED_PATHS = {Path("crates/hics-fm-backend-local/src") / name for name in (
 # All production storage modules, including newly added transports.
 STORAGE = Path("crates/hics-fm-storage/src")
 CHECKED_PATHS.update(STORAGE.rglob("*.rs"))
+for name in ("core", "api", "vfs", "backend-gvfs", "testkit", "test-fs", "meta", "search", "cli"):
+    root = Path("crates") / f"hics-fm-{name}" / "src"
+    require(root.is_dir(), f"missing checked crate: {root}")
+    CHECKED_PATHS.update(root.rglob("*.rs"))
 
 
 def check(kind, filename, line):
-    if kind == "index":
-        require(filename not in CHECKED_PATHS, f"{filename}:{line}: use checked path access")
+    if kind in {"index", "macro_index"}:
+        require(kind != "macro_index" and filename not in CHECKED_PATHS, f"{filename}:{line}: use checked path access")
         return
     source = filename.read_text()
     if kind in {"mutex", "construct"}:
@@ -68,6 +72,7 @@ def main():
             pub struct BufferLimits { pub max: usize }
             #[non_exhaustive] pub enum Allowed { Ready }
             #[non_exhaustive] pub struct ValidOptions { pub max: usize }
+            fn nested(path: &[u8]) { write!(out, "{}", format_args!("{}", path[0])); }
             fn leaf(path: &[u8]) -> u8 { path[0] }
             fn open() -> Result<(), ()> { Ok(()) }
             fn example() { let x = Arc::new(Mutex::new(1)); println!("bad"); }
@@ -83,7 +88,7 @@ def main():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
             if Path(path) == sample:
-                if kind == "index":
+                if kind in {"index", "macro_index"}:
                     for module in CHECKED_PATHS:
                         rejects(check, kind, module, int(number))
                 else:
@@ -100,7 +105,7 @@ def main():
                     continue
                 counts[kind] += 1
                 check(kind, Path(path), int(number))
-        require(trapped == {"owned","ignored","construct","mutex","console","index","closed","config"}, "incomplete controls")
+        require(trapped == {"owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")
         # Direct crate:: paths are witnesses only. Reexports and aliases need
         # name resolution before a negative result could certify the graph.

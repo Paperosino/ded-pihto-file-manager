@@ -70,7 +70,13 @@ pub(crate) fn verify(file: &File, key: &str, expected: &str) -> Result<()> {
 pub(crate) fn names(file: &File) -> Result<Vec<Vec<u8>>> {
     let mut buf = vec![0; 65536];
     let n = fs::flistxattr(file, buf.as_mut_slice())?;
-    Ok(buf[..n].split(|b| *b == 0).filter(|k| !k.is_empty()).map(<[u8]>::to_vec).collect())
+    Ok(buf
+        .get(..n)
+        .ok_or(Error::Invalid("invalid xattr buffer length"))?
+        .split(|b| *b == 0)
+        .filter(|k| !k.is_empty())
+        .map(<[u8]>::to_vec)
+        .collect())
 }
 #[cfg(test)]
 mod tests {

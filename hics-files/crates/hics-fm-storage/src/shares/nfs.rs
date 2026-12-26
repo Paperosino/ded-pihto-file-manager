@@ -64,7 +64,7 @@ fn matches_mount(line: &[u8], source: &str) -> bool {
 fn plan(address: &str, source: &str) -> Value {
     let hash = format!("{:x}", Sha256::digest(source.as_bytes()));
     let quoted = source.replace('\'', "'\\''");
-    let args = format!("--source '{quoted}' --target /mnt/hics-nfs-{}", &hash[..16]);
+    let args = format!("--source '{quoted}' --target /mnt/hics-nfs-{hash:.16}");
     json!({"nfs":{"address":address,"plain":format!("mount --mkdir -t nfs {args}"),"recommended":format!("mount --mkdir -t nfs -o {OPTIONS} {args}")}})
 }
 

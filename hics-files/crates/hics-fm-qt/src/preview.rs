@@ -997,21 +997,16 @@ fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {
     Err("invalid_reply")
 }
 fn valid_png_header(png: &[u8]) -> bool {
-    if png.len() < 33
-        || !png.starts_with(PNG)
-        || png[8..12] != [0, 0, 0, 13]
-        || &png[12..16] != b"IHDR"
-    {
+    if png.len() < 33 || !png.starts_with(PNG) {
         return false;
     }
-    let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
-    let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
-    width > 0
-        && width <= 1600
-        && height > 0
-        && height <= 1200
-        && png[24] == 8
-        && matches!(png[25], 2 | 6)
+    let Some([0, 0, 0, 13, b'I', b'H', b'D', b'R', a, b, c, d, e, f, g, h, 8, 2 | 6, ..]) =
+        png.get(8..)
+    else {
+        return false;
+    };
+    (1..=1600).contains(&u32::from_be_bytes([*a, *b, *c, *d]))
+        && (1..=1200).contains(&u32::from_be_bytes([*e, *f, *g, *h]))
 }
 fn base64(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
