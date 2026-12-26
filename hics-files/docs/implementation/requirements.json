@@ -20512,7 +20512,9 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-local/src/thumbnail_io.rs",
+        "crates/hics-fm-backend-local/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -20529,9 +20531,15 @@
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
         "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
         "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
       ],
-      "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
+      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
     {
       "id": "REQ-SEC-021",
@@ -20558,7 +20566,9 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-local/src/thumbnail_io.rs",
+        "crates/hics-fm-backend-local/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20575,9 +20585,15 @@
         "rust:hics-fm-app:crash::tests::report_stays_in_original_directory_after_swap",
         "rust:hics-fm-app:crash::tests::linked_ancestor_cannot_receive_crash_state",
         "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
       ],
-      "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
+      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
     {
       "id": "REQ-SEC-022",
@@ -26052,7 +26068,11 @@
         "crates/hics-fm-qt/src/copy_batch.rs",
         "crates/hics-fm-qt/src/copy_job_tests.rs",
         "crates/hics-fm-backend-local/src/watch.rs",
-        "crates/hics-fm-qt/src/copy_job.rs"
+        "crates/hics-fm-qt/src/copy_job.rs",
+        "crates/hics-fm-test-fs/src/lib.rs",
+        "crates/hics-fm-ops/tests/copy.rs",
+        "docs/implementation/RUNTIME_MODEL.md",
+        "crates/hics-fm-qt/src/copy_transfer_test.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-060.json",
@@ -26066,9 +26086,12 @@
         "rust:hics-fm-qt:copy_job::tests::active_transfer_reports_data_and_finalization_before_commit",
         "rust:hics-fm-qt:copy_job::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel",
         "rust:hics-fm-qt:copy_job::tests::preflight_pause_finishes_inflight_stat_but_does_not_construct_next_request",
-        "rust:hics-fm-backend-local:watch::tests::deletion_releases_the_only_native_slot_before_polling_is_dropped"
+        "rust:hics-fm-backend-local:watch::tests::deletion_releases_the_only_native_slot_before_polling_is_dropped",
+        "rust:hics-fm-ops:copy::disk_guard_ignores_virtual_jumps_and_expires_on_stalled_work",
+        "rust:hics-fm-ops:copy::explicit_cancel_after_publication_keeps_one_durable_commit",
+        "rust:hics-fm-ops:copy::paused_copy_allows_unrelated_work_and_cancels_within_one_second"
       ],
-      "remaining": "14 кандидатов в tooling/real-test-waits.txt. Четыре disk_guard остаются реальными ограничителями по 3 с. Остались процессы, D-Bus, синхронные каналы, FIFO, остановка runtime и восстановление индекса. Проверить косвенные вызовы таймеров."
+      "remaining": "21 кандидат реального ожидания, включая четыре перехода inotify, два сценария ops и проверку самого ограничителя. См. tooling/real-test-waits.txt. Реальные таймеры процессов, каналов, FIFO, восстановления и дисковых операций требуют дальнейшей проверки."
     },
     {
       "id": "REQ-TEST-061",
@@ -31114,7 +31137,9 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-local/src/thumbnail_io.rs",
+        "crates/hics-fm-backend-local/src/lib.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -31128,9 +31153,15 @@
         "rust:hics-fm-search:durable::boundaries::replacement_is_a_rebuild_even_with_same_children",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
         "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
       ],
-      "remaining": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
+      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
     {
       "id": "REQ-VFS-033",
@@ -31154,7 +31185,8 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
-        "crates/hics-fm-backend-local/src/sys/removal.rs"
+        "crates/hics-fm-backend-local/src/sys/removal.rs",
+        "crates/hics-fm-backend-local/src/thumbnail_io.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -31167,9 +31199,14 @@
         "rust:hics-fm-search:durable::boundaries::intermediate_redirect_cannot_authorize_refresh",
         "rust:hics-fm-search:scope::tests::stamps_use_pinned_parent_and_reject_redirects",
         "rust:hics-fm-backend-archive:edit::safeguards::confined_create",
-        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget"
+        "rust:hics-fm-backend-archive:edit::safeguards::resolution_budget",
+        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
       ],
-      "remaining": "Не проверены все открытия вне namespace и реальная гонка с EAGAIN."
+      "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
     {
       "id": "REQ-VFS-034",

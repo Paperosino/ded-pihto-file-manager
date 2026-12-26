@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "261247c925a5daffea090301f5773e22661824d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ARCHIVE_OPERATIONS.md.",
+  "build": "60f8405184f82df23f404b3a5cc60c6c62d2a4a2",
+  "review": "Самопроверка §32 вне DSH. Проверки кэша миниатюр и конкурентной смены каталогов, strace. Ранее собранные доказательства для других путей не переиздавались.",
   "criteria": [
     {
       "condition": "Запрет перехода к перенаправленному родителю индекса",
@@ -100,10 +100,26 @@
       "verdict": "PASS"
     },
     {
-      "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\",
+      "condition": "Кэш миниатюр и общий механизм разрешения при перемещении каталога",
+      "expected": "Открытие кэша не проходит через симлинк, разрешение относительно дескриптора не читает маркер соседнего каталога",
+      "observed": "Проверены пять открытий кэша через общий openat2, отказ при симлинке вместо блокировки, точный компонент и сырое имя. В strace гонки RENAME_EXCHANGE два реальных EAGAIN на slot/../marker. Оба повтора сохранили BENEATH и NO_MAGICLINKS и прочли свой маркер. Ещё 20 прогонов без выхода за границу.",
+      "route": "CacheDir → cache_open → namespace::confined → retry_resolution",
+      "check": "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup + rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times + rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal + rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive + rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution + rust:hics-fm-backend-local:listing::broken_target_is_a_flag",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
+        "rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
+        "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
+      ]
+    },
+    {
+      "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
-      "reason": "Не проверены все пути открытия вне общего механизма, включая абсолютные корни и другие бэкенды."
+      "reason": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     }
   ],
-  "criteria_change": "Проверка безопасного редактирования архивов, прежние ограничения сохранены."
+  "criteria_change": "Уточнена граница проверки кэша и общего открывателя. Глобальное условие сохранено полностью."
 }
