@@ -90,8 +90,8 @@ impl qobject::FolderModel {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .begin_observation(uri.as_str());
         self.as_mut().rust_mut().selection_observation = Some(observation);
-        let changed_folder = !self.rust().loading_projection
-            && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
+        let projection = self.rust().loading_projection;
+        let changed_folder = !projection && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
         self.as_mut().rust_mut().uri = Some(uri.clone());
         // Avoid walking the previous folder's entire index on the UI thread
         // before beginResetModel. Keep it owned until the listing task runs.
@@ -308,11 +308,14 @@ impl qobject::FolderModel {
                                         .unwrap_or(0)
                                         .max(model.rust().entry_serial);
                                     model.as_mut().rust_mut().entry_serial = serial;
-                                    let mut projected = Vec::with_capacity(batch.len());
+                                    // An inherited filter applies to the complete listing. Never
+                                    // publish hidden rows as transient operation targets.
+                                    let filtered = !model.rust().filter.needle().is_empty();
+                                    let mut projected = Vec::with_capacity(if filtered { 0 } else { batch.len() });
                                     for ((index, entry), (row, folded)) in
                                         batch.iter().enumerate().zip(rows)
                                     {
-                                        if folded
+                                        if filtered || folded
                                             || (!model.rust().show_hidden && entry.name.is_hidden())
                                         {
                                             continue;
@@ -372,9 +375,9 @@ impl qobject::FolderModel {
                             }
                             model.as_mut().publish_total_count();
                             model.as_mut().observe_selection_parent();
-                            if !model.rust().loading_projection
-                                && model.rust().filter.needle().is_empty()
-                            {
+                            if !model.rust().filter.needle().is_empty() {
+                                model.as_mut().apply_filter();
+                            } else if !projection {
                                 let saved = if let Some(view) = model.rust().tabs.incoming.as_ref()
                                 {
                                     view.saved_filter.clone()
@@ -396,6 +399,7 @@ impl qobject::FolderModel {
                                     );
                                 }
                             }
+                            if model.rust().generation != generation { return; }
                             model.as_mut().set_busy(false);
                             if model.rust().generation != generation {
                                 return;
