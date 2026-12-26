@@ -24,7 +24,7 @@ class Oracles(unittest.TestCase):
         spec = view_budgets.SPEC.read_text()
         rows = view_budgets.inventory(spec)
         self.assertEqual(len(rows), 59)
-        for name in view_budgets.BUDGETS | view_budgets.COPY | view_budgets.CPU:
+        for name in {view_budgets.SCROLL: None} | view_budgets.BUDGETS | view_budgets.COPY | view_budgets.CPU:
             token = f"| {name} | {rows[name]} |"
             self.assertIn(token, spec)
             for replacement in (f"| {name} | other |", f"| missing | {rows[name]} |",
@@ -77,7 +77,20 @@ class Oracles(unittest.TestCase):
         nav.update(first_content_ms=85, tab_ms=320)
         thousand = [rows[0] | dict(rows=1000,startup_content_ms=105),
                     nav | dict(rows=1000,first_content_ms=80)]
-        report.update(thousand=thousand, chapter_four=view_budgets.chapter_four(rows,thousand,quick=True))
+        huge = [nav | dict(rows=100000, tab_ms=701)]
+        report.update(thousand=thousand, large_nav=huge,
+                      chapter_four=view_budgets.chapter_four(rows,thousand,huge,quick=True))
+        for bad in ([], [nav], [huge[0] | dict(navigation=False)], [huge[0] | dict(tab_ms=700)]):
+            with self.assertRaises(ValueError):
+                cli.view_perf_oracle.validate(report | dict(large_nav=bad), quick=True)
+        for gap, missed in [(50100000, 2), (50100001, 3)]:
+            data = rows[:-1] + [rows[-1] | dict(p99_ms=16.7, longest_gap_ns=gap, scroll_ms=16000)]
+            measured = view_budgets.chapter_four(data, thousand, huge, quick=True)
+            self.assertEqual(measured[view_budgets.SCROLL]["missed"], missed)
+            self.assertEqual(measured[view_budgets.SCROLL]["exceeded"], missed > 2)
+        with self.assertRaises(ValueError):
+            cli.view_perf_oracle.validate(report | dict(samples=rows[:-1] + [
+                rows[-1] | dict(longest_gap_ns=50100001)]), quick=True)
         for name, measurement in report["chapter_four"].items():
             for field, bad in [("value", float("nan")), ("value",measurement["value"]+1),
                                ("limit",99999), ("unit","?"), ("exceeded",not measurement["exceeded"])]:
@@ -88,9 +101,9 @@ class Oracles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cli.view_perf_oracle.validate(report | dict(thousand=bad), quick=True)
         cli.audit_script("script:view-perf",json.dumps(report))
-        full = report | dict(quick=False, thousand=thousand*30, samples=[rows[0]]*30 + rows[1:3]*30
+        full = report | dict(quick=False, large_nav=huge*30, thousand=thousand*30, samples=[rows[0]]*30 + rows[1:3]*30
                              + [rows[-1] | dict(scroll_ms=600000)])
-        full["chapter_four"] = view_budgets.chapter_four(full["samples"],full["thousand"],quick=False)
+        full["chapter_four"] = view_budgets.chapter_four(full["samples"],full["thousand"],full["large_nav"],quick=False)
         cli.view_perf_oracle.validate(full, quick=False)
         full["samples"][30] = rows[1] | dict(tab_ms=900)
         cli.view_perf_oracle.validate(full, quick=False)

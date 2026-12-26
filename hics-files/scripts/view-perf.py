@@ -38,7 +38,7 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
         if (row["rows"] != count or row["rss_kib"] <= 0 or row["final_kib"] <= 0
                 or not 0 < row["swap_ms"] <= row["ready_ms"]):
             raise ValueError(row)
-        if grid or count == 100000:
+        if grid or (count == 100000 and not target):
             if (not row["recycled"] or row["frames"] < 30 or row["p99_ms"] <= 0
                     or row["scroll_ms"] < seconds*1000 or row["high"] - row["low"] < 1000):
                 raise ValueError(row)
@@ -93,6 +93,8 @@ def main():
                 series.append(run(binary, probe, home, count, 5 if args.quick else 600))
                 if count in (1000, 10000):
                     series.append(run(binary, probe, empty, count, 0, target=home))
+        large_nav = [run(binary, probe, empty, 100000, 0, target=home)
+                     for _ in range(1 if args.quick else 30)]
         def median(count, field):
             return statistics.median(r[field] for r in samples if r["rows"] == count and not r["navigation"])
         scroll = samples[-1]
@@ -104,8 +106,8 @@ def main():
         limits = dict(navigation_ms=100, startup_ms=400, interactive_ms=400, empty_tab_ms=120,
                       large_tab_ms=120, rss_delta_kib=61440, scroll_p99_ms=16.7)
         from view_budgets import chapter_four
-        metrics = chapter_four(samples, thousand, quick=args.quick)
-        print(json.dumps(dict(thousand=thousand, chapter_four=metrics, profile="offscreen-software", quick=args.quick, samples=samples,
+        metrics = chapter_four(samples, thousand, large_nav, quick=args.quick)
+        print(json.dumps(dict(large_nav=large_nav, thousand=thousand, chapter_four=metrics, profile="offscreen-software", quick=args.quick, samples=samples,
                               values=values, limits=limits, exceeded=[k for k in limits if values[k]>limits[k]])))
 
 

@@ -62,7 +62,16 @@ def validate_chapter(report, count, empty, large, nav, scroll):
         elif not (positive(row["startup_content_ms"]) and
                   row["swap_ms"] <= row["startup_content_ms"] <= row["ready_ms"]):
             raise ValueError("invalid 1k startup")
-    for row in report["samples"] + small:
+    huge = report["large_nav"]
+    if len(huge) != count:
+        raise ValueError("missing 100k navigation")
+    for row in huge:
+        if (type(row["rows"]) is not int or row["rows"] != 100000 or row["navigation"] is not True
+                or not all(positive(row[k]) for k in ("swap_ms","ready_ms","rss_kib","final_kib",
+                                                      "tab_ms","first_content_ms"))
+                or row["swap_ms"] > row["ready_ms"] or row["first_content_ms"] > row["tab_ms"]):
+            raise ValueError("invalid 100k navigation")
+    for row in report["samples"] + small + huge:
         if (type(row["quit_requested_ns"]) is not int or type(row["exit_observed_ns"]) is not int
                 or not 0 < row["quit_requested_ns"] < row["exit_observed_ns"]):
             raise ValueError("invalid process exit")
@@ -83,6 +92,8 @@ def validate_chapter(report, count, empty, large, nav, scroll):
         "1 000 записей, до первого кадра с содержимым": (mid(moves,"first_content_ms"),100,"мс"),
         "10 000 записей, до первого кадра с содержимым": (mid(nav,"first_content_ms"),100,"мс"),
         "10 000 записей, полный листинг в модель": (mid(nav,"tab_ms"),250,"мс"),
+        "100 000 записей, полный листинг": (mid(huge,"tab_ms"),700,"мс"),
+        "Скролл 100 000 строк": (scroll["p99_ms"],16.7,"мс"),
         "Базовый RSS (пустое окно)": (mid(empty,"rss_kib")/1024,90,"МиБ"),
         "RSS на 100 000 записей (list view)": (scroll["rss_kib"]/1024,150,"МиБ"),
         "Прокрутка списка": (100*scroll["scroll_cpu_ns"]/(scroll["scroll_ms"]*1e6),15,"% CPU одного ядра"),
@@ -91,9 +102,15 @@ def validate_chapter(report, count, empty, large, nav, scroll):
         raise ValueError("wrong §4 benchmark names")
     for key, (value, limit, unit) in expected.items():
         row = report["chapter_four"][key]
+        over = value > limit
+        if key == "Скролл 100 000 строк":
+            periods, remainder = divmod(scroll["longest_gap_ns"], 16700000)
+            if type(row["missed"]) is not int or row["missed"] != periods - int(not remainder):
+                raise ValueError("incorrect missed deadlines")
+            over |= scroll["longest_gap_ns"] > 50100000
         if (not positive(row["value"]) or not math.isclose(value, row["value"], rel_tol=1e-12)
                 or row["limit"] != limit or row["unit"] != unit
-                or row["exceeded"] is not (value > limit)):
+                or row["exceeded"] is not over):
             raise ValueError(f"inconsistent §4 measurement: {key}")
 
 
@@ -104,4 +121,6 @@ if __name__ == "__main__":
     print("| Benchmark | Value | Limit | Unit | Over budget |")
     print("|---|---:|---:|---|---|")
     for name, row in report["chapter_four"].items():
+        if "missed" in row:
+            name += f" (estimated missed deadlines: {row['missed']})"
         print(f'| {name} | {row["value"]:.3f} | {row["limit"]} | {row["unit"]} | {row["exceeded"]} |')

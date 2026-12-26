@@ -13,12 +13,14 @@ BUDGETS = {
     "1 000 записей, до первого кадра с содержимым": (100, "мс"),
     "10 000 записей, до первого кадра с содержимым": (100, "мс"),
     "10 000 записей, полный листинг в модель": (250, "мс"),
+    "100 000 записей, полный листинг": (700, "мс"),
     "Базовый RSS (пустое окно)": (90, "МиБ"),
     "RSS на 100 000 записей (list view)": (150, "МиБ"),
     "Прокрутка списка": (15, "% CPU одного ядра"),
 }
 
 
+SCROLL = "Скролл 100 000 строк"
 BATCH = "5 000 × 4 КиБ, батч, без UI"
 F5 = "5 000 × 4 КиБ, полный пайплайн с прогрессом"
 SORT = "Сортировка 100 000 записей"
@@ -73,17 +75,20 @@ def inventory(text):
     for name, (limit, unit) in (BUDGETS | COPY | CPU).items():
         if rows.get(name) != f"≤ {limit} {unit}":
             raise ValueError(f"§4 budget missing or changed: {name}")
+    if rows.get(SCROLL) != "p99 кадра ≤ 16.7 мс, 0 пропущенных кадров подряд > 2":
+        raise ValueError("§4 scroll budget changed")
     return rows
 
 
-def chapter_four(samples, thousand, *, quick):
+def chapter_four(samples, thousand, hundred, *, quick):
     inventory(SPEC.read_text())
     n = 1 if quick else 30
-    if len(thousand) != 2*n or len(samples) != 3*n+1:
+    if len(hundred) != n or len(thousand) != 2*n or len(samples) != 3*n+1:
         raise ValueError("incomplete directory series")
     groups = [(samples[:n], 0, False), (thousand[::2], 1000, False),
               (thousand[1::2], 1000, True), (samples[n:-1:2], 10000, False),
-              (samples[n+1:-1:2], 10000, True), ([samples[-1]], 100000, False)]
+              (samples[n+1:-1:2], 10000, True), ([samples[-1]], 100000, False),
+              (hundred, 100000, True)]
 
     def valid(value):
         return type(value) in (float, int) and math.isfinite(value) and value > 0
@@ -94,7 +99,7 @@ def chapter_four(samples, thousand, *, quick):
                     or row["navigation"] is not navigation
                     or not all(valid(row[k]) for k in ("swap_ms","ready_ms","rss_kib","final_kib"))
                     or row["swap_ms"] > row["ready_ms"]
-                    or (count < 100000 and not valid(row["tab_ms"]))):
+                    or ((count < 100000 or navigation) and not valid(row["tab_ms"]))):
                 raise ValueError("wrong directory sample")
             if navigation and not (valid(row["first_content_ms"]) and row["first_content_ms"] <= row["tab_ms"]):
                 raise ValueError("invalid first navigation frame")
@@ -104,7 +109,7 @@ def chapter_four(samples, thousand, *, quick):
             start, end = row["quit_requested_ns"], row["exit_observed_ns"]
             if type(start) is not int or type(end) is not int or not 0 < start < end:
                 raise ValueError("invalid shutdown interval")
-    empty, small, small_nav, large, large_nav, _ = [s for s, _, _ in groups]
+    empty, small, small_nav, large, large_nav, _, huge_nav = [s for s, _, _ in groups]
     scroll = samples[-1]
     if not all(valid(scroll[k]) for k in ("scroll_ms","scroll_cpu_ns","longest_gap_ns")):
         raise ValueError("invalid scroll counters")
@@ -118,14 +123,21 @@ def chapter_four(samples, thousand, *, quick):
               max(mid(series,"tab_ms") for series in (empty,small,large)),
               median((r["exit_observed_ns"]-r["quit_requested_ns"])/1e9 for r in empty),
               mid(small_nav,"first_content_ms"), mid(large_nav,"first_content_ms"),
-              mid(large_nav,"tab_ms"), mid(empty,"rss_kib")/1024,
+              mid(large_nav,"tab_ms"), mid(huge_nav,"tab_ms"), mid(empty,"rss_kib")/1024,
               scroll["rss_kib"]/1024, scroll["scroll_cpu_ns"]/scroll["scroll_ms"]/10000]
-    return {name: dict(value=value, limit=limit, unit=unit, exceeded=value > limit)
+    result = {name: dict(value=value, limit=limit, unit=unit, exceeded=value > limit)
             for (name,(limit,unit)),value in zip(BUDGETS.items(), values, strict=True)}
+    # Offscreen estimate only. A swap exactly on a deadline is on time.
+    missed = (scroll["longest_gap_ns"] - 1) // 16_700_000
+    if not valid(scroll["p99_ms"]) or scroll["p99_saturated"] is not False:
+        raise ValueError("invalid p99")
+    result[SCROLL] = dict(value=scroll["p99_ms"], limit=16.7, unit="мс",
+                          missed=missed, exceeded=scroll["p99_ms"] > 16.7 or missed > 2)
+    return result
 
 
 if __name__ == "__main__":
     rows = inventory(SPEC.read_text())
-    print(f"§4: {len(BUDGETS)} named Qt diagnostics / {len(rows)} budgets")
+    print(f"§4: {len(BUDGETS)+1} named Qt diagnostics / {len(rows)} budgets")
     for name, budget in rows.items():
-        print("Qt" if name in BUDGETS else "copy" if name in COPY else "CPU" if name in CPU else "outside diagnostics", name, budget)
+        print("Qt" if name in BUDGETS or name == SCROLL else "copy" if name in COPY else "CPU" if name in CPU else "outside diagnostics", name, budget)

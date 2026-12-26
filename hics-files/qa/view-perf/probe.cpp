@@ -145,7 +145,7 @@ class Observer final : public QObject {
         if (!ready) {
             ready = t;
             initial = rss();
-            if (!grid && rows < 100000) {
+            if (!grid && (rows < 100000 || !target.isEmpty())) {
                 tab = now();
                 if (target.isEmpty()) {
                     QTest::keyClick(window.data(), Qt::Key_T, Qt::ControlModifier);
