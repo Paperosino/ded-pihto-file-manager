@@ -134,6 +134,11 @@ def audit_script(stage,text):
         exact_lines(text, ["PASS "+key for key in ("ENG-045","ENG-096","ENG-076","ENG-080","ENG-082",
                           "UX-021","KBD-071","I18N-009","TEST-075","ENG-074","QtTest ru Fusion","QtTest en Material")])
         require("Traceback" not in text and "FAILED" not in text,"Qt contract failure")
+    elif stage=="script:nightly-receipts":
+        require(re.search(r"^Ran [1-9][0-9]+ tests in ",text,re.M) and text.rstrip().endswith("\nOK"),
+                "nightly receipt suite missing, skipped or failed")
+    elif stage=="script:archive-budgets":
+        exact_lines(text, ["PASS ARCV-076 13 spec budgets, CLI overruns and CI verdict"])
     elif stage=="script:vfs-budgets":
         exact_lines(text, ["PASS VFS 13 spec budgets and 26 CLI rejection cases"])
     elif stage=="script:vfs-listing":
@@ -658,7 +663,11 @@ def audit_script(stage,text):
                           "PASS open expand","PASS open click",
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
                             for check in ("AT-SPI order","AT-SPI names","offscreen focus","menu selection","AT-SPI properties","AT-SPI discard rename","AT-SPI rename","AT-SPI trash restore",
-                                          "AT-SPI discard folder","AT-SPI create folder","AT-SPI copy into folder"))])
+                                          "AT-SPI discard folder","AT-SPI create folder","AT-SPI copy into folder",
+                                          "AT-SPI back forward","AT-SPI discard file","AT-SPI create file",
+                                          "AT-SPI trash draft","AT-SPI cut and up","AT-SPI paste move",
+                                          "AT-SPI undo move","AT-SPI empty search","AT-SPI recursive name search",
+                                          "AT-SPI reveal search result","AT-SPI return after search"))])
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
@@ -1144,6 +1153,8 @@ def commands(out,binary,cases,selected,base):
         "script:sway-views":PY+["scripts/sway-views.py",binary,out/"sway-views"],
         "script:delegate-reuse":PY+["scripts/inline-rename-smoke.py","--binary",binary,"--output",out/"delegate-reuse"],
         "script:presentation":PY+["scripts/presentation_contracts.py"],
+        "script:nightly-receipts":PY+["scripts/test_nightly.py"],
+        "script:archive-budgets":PY+["scripts/test-archive-budgets.py"],
         "script:vfs-budgets":PY+["scripts/test-vfs-budgets.py"],
         "script:vfs-listing":PY+["scripts/check-vfs-listing.py"],
         "script:listing-nightly":PY+["scripts/check-listing-nightly.py"],

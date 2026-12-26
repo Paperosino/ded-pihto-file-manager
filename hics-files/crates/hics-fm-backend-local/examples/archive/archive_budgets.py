@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import select
 import shutil
 import subprocess
@@ -196,20 +197,27 @@ def fuse(cli, root, samples):
 
 
 def report(fs, device, samples, errors):
-    reference = fs == "ext4" and device.startswith("/dev/nvme")
+    reference = fs == "ext4" and bool(re.fullmatch(r"/dev/nvme[0-9]+n[0-9]+(?:p[0-9]+)?", device))
     results = evaluate(samples, incomplete=bool(errors))
     passed = reference and not errors and all(row["pass"] for row in results.values())
-    return dict(filesystem=fs, reference=reference, samples_ns=samples,
+    return dict(filesystem=fs, nvme_node=Path(device).name if reference else None,
+                reference=reference, samples_ns=samples,
                 results=results, errors=errors, passed=passed,
                 fuse_bytes_per_second=READ_SIZE * 10**9 // samples["fuse"]
                 if samples.get("fuse") else None)
 
 
 def main(bench, cli):
-    tmp = Path(os.environ["TMPDIR"]).resolve(strict=True)
-    fs, device = command("findmnt", "-n", "-o", "FSTYPE,SOURCE", "-T", tmp).decode().split()
-    require(fs not in {"tmpfs", "ramfs"}, "disk required")
-    require(shutil.disk_usage(tmp).free >= 16 * 1024 * MIB, "16 GiB free required")
+    fs = device = ""
+    try:
+        tmp = Path(os.environ["TMPDIR"]).resolve(strict=True)
+        fs, device = command("findmnt", "-n", "-o", "FSTYPE,SOURCE", "-T", tmp).decode().split()
+        require(fs not in {"tmpfs", "ramfs"}, "disk required")
+        require(shutil.disk_usage(tmp).free >= 16 * 1024 * MIB, "16 GiB free required")
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:
+        print("preflight", error, file=sys.stderr)
+        print(json.dumps(report(fs, device, {}, {"preflight": type(error).__name__}), indent=2))
+        return 1
     samples, errors = {}, {}
     for case, args in ((index_cases, [bench]), (extraction_cases, [bench]),
                        (deletion, [cli]), (fuse, [cli]), (large_cases, [bench, cli])):

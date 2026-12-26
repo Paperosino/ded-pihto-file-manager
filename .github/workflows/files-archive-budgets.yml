@@ -8,7 +8,9 @@ on:
       - 'hics-files/Cargo.*'
       - 'hics-files/rust-toolchain.toml'
       - 'hics-files/docs/spec/16-archives.md'
-      - 'hics-files/scripts/test-archive-budgets.py'
+      - 'hics-files/scripts/*-archive-budgets.py'
+      - 'hics-files/ci/check-artifacts.sh'
+      - 'hics-files/ci/check_artifacts.py'
       - '.github/workflows/files-archive-budgets.yml'
 permissions:
   contents: read
@@ -44,6 +46,10 @@ jobs:
         env:
           CHECK_ROOT: ${{ runner.temp }}/archive.json
         run: bash ci/check-artifacts.sh "$CHECK_ROOT"
+      - name: Recompute archive budgets from raw durations
+        if: always() && steps.privacy1.outcome == 'success'
+        working-directory: hics-files
+        run: python3 -B scripts/check-archive-budgets.py "$RUNNER_TEMP/archive.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && steps.privacy1.outcome == 'success'
         with:

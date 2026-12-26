@@ -1,0 +1,65 @@
+"""Recompute chapter 16 §12.1 from the published measurements, independently of Rust."""
+import json
+import re
+import sys
+from pathlib import Path
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate key")
+    return obj
+
+
+def check(report):
+    samples = report["samples_ns"]
+    results = report["results"]
+    if not isinstance(samples, dict) or not isinstance(results, dict):
+        raise ValueError("invalid measurements")
+    if any(type(n) is not int or n <= 0 for n in samples.values()):
+        raise ValueError("invalid duration")
+
+    cp = samples.get("cp")
+    limits = dict(
+        open_10k_cold=120_000_000, open_10k_warm=40_000_000, open_100k_cold=900_000_000,
+        list_root=16_000_000, list_subdir=4_000_000, store=25_000_000,
+        deflate=60_000_000, lzma=180_000_000, extract_small=1_200_000_000,
+        extract_large=3 * cp if cp else None, create=4 * cp if cp else None,
+        delete=3_000_000_000, fuse=524_288_000,
+    )
+    reference = (report["reference"] is True and report["filesystem"] == "ext4"
+                 and bool(re.fullmatch(r"nvme[0-9]+n[0-9]+(?:p[0-9]+)?", report.get("nvme_node") or "")))
+    print("### Archive budgets (§12.1)")
+    print(f"\nReference storage: {reference}. cp (ns): {cp or 'missing'}.\n")
+    print("| Case | Time (ns) | Budget (ns) | Verdict |")
+    print("|---|---:|---:|---|")
+    valid = (samples.keys() == limits.keys() | {"cp"} and results.keys() == limits.keys())
+    for name, limit in limits.items():
+        ns = samples.get(name)
+        row = results.get(name)
+        if not ns or not limit:
+            verdict = "MISSING"
+        elif ns > limit:
+            verdict = "FAIL"
+        elif (not isinstance(row, dict) or type(row.get("ns")) is not int
+              or type(row.get("limit_ns")) is not int or row["ns"] != ns
+              or row["limit_ns"] != limit or row.get("pass") is not True):
+            verdict = "INVALID"
+        else:
+            verdict = "PASS"
+        print(f"| {name} | {ns or '—'} | {limit or '—'} | {verdict} |")
+        valid &= verdict == "PASS"
+
+    rate = report["fuse_bytes_per_second"]
+    return (valid and type(rate) is int and rate == 104_857_600_000_000_000 // samples["fuse"]
+            and reference and report["errors"] == {} and report["passed"] is True)
+
+
+if __name__ == "__main__":
+    try:
+        ok = check(json.loads(Path(sys.argv[1]).read_bytes(), object_pairs_hook=unique))
+    except (ValueError, KeyError, TypeError, OSError, RecursionError):
+        sys.exit("Invalid or missing archive benchmark report")
+    print("\nArchive gate:", "PASS" if ok else "FAIL")
+    sys.exit(0 if ok else 1)
