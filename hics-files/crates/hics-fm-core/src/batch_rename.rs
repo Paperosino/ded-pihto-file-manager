@@ -21,6 +21,7 @@ pub struct BatchRenameItem {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 /// Primary filename transformation.
+#[non_exhaustive]
 pub enum BatchMode {
     #[default]
     /// Expand filename tokens.
@@ -34,6 +35,7 @@ pub enum BatchMode {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 /// Portion of the filename transformed; directories have no extension.
+#[non_exhaustive]
 pub enum RenameScope {
     #[default]
     /// Transform the stem and preserve the raw extension separator.
@@ -45,6 +47,7 @@ pub enum RenameScope {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 /// Locale-aware ICU case mapping.
+#[non_exhaustive]
 pub enum CaseTransform {
     #[default]
     /// Preserve case.
@@ -60,6 +63,7 @@ pub enum CaseTransform {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 /// How conflicting targets are handled.
+#[non_exhaustive]
 pub enum ConflictStrategy {
     #[default]
     /// Leave collisions unresolved and disable Apply.
@@ -71,6 +75,7 @@ pub enum ConflictStrategy {
 }
 #[derive(Clone, Debug)]
 /// Checked signed arithmetic progression in display order.
+#[non_exhaustive]
 pub struct Numbering {
     /// First sequence value.
     pub start: i64,
@@ -88,6 +93,7 @@ impl Default for Numbering {
 }
 #[derive(Clone, Debug)]
 /// Pure batch rename instructions.
+#[non_exhaustive]
 pub struct BatchRenameSpec {
     /// Primary transformation.
     pub mode: BatchMode,
@@ -131,6 +137,7 @@ impl Default for BatchRenameSpec {
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// Outcome for one preview row.
+#[non_exhaustive]
 pub enum BatchVerdict {
     /// Proposed name differs from the source.
     Changed,

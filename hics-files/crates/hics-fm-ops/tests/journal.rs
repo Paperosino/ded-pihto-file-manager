@@ -87,7 +87,11 @@ fn boundaries_roundtrip_and_preserve_pending_and_aborted_operations()
     drop(loaded);
     assert!(
         matches!(
-            Journal::open(&path, Limits { operations: 2, ..Limits::default() }),
+            Journal::open(&path, {
+                let mut limits = Limits::default();
+                limits.operations = 2;
+                limits
+            }),
             Err(JournalError::Capacity)
         ),
         "journal capacity limit ignored"
@@ -135,7 +139,11 @@ fn invalid_transitions_and_caps_never_write_partial_records()
     let root = tempfile::tempdir()?;
     let path = root.path().join("undo.jsonl");
     let id = OpId::new()?;
-    let mut journal = Journal::open(&path, Limits { operations: 1, ..Limits::default() })?;
+    let mut journal = Journal::open(&path, {
+        let mut limits = Limits::default();
+        limits.operations = 1;
+        limits
+    })?;
     assert!(
         matches!(journal.append(commit(id)?), Err(JournalError::Invalid(_))),
         "invalid transition allowed before begin"
@@ -207,7 +215,11 @@ fn invalid_transitions_and_caps_never_write_partial_records()
     assert_eq!(fs::read(&path)?, before);
     drop(journal);
     let small = root.path().join("small.jsonl");
-    let mut journal = Journal::open(&small, Limits { record_bytes: 64, ..Limits::default() })?;
+    let mut journal = Journal::open(&small, {
+        let mut limits = Limits::default();
+        limits.record_bytes = 64;
+        limits
+    })?;
     assert!(
         matches!(journal.append(begin(id)?), Err(JournalError::Capacity)),
         "byte budget did not report Capacity"
@@ -299,7 +311,7 @@ fn reserved_terminal_budget_cannot_be_consumed_by_other_operations()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("undo.jsonl");
-    let limits = Limits { bytes: 8192, record_bytes: 4096, events: 3, operations: 2 };
+    let limits = Limits::new(8192, 4096, 3, 2);
     let mut journal = Journal::open(&path, limits)?;
     let owner = OpId::new()?;
     journal.reserve(owner, 3, 4096)?;
@@ -414,7 +426,11 @@ fn retention_keeps_pending_and_newest_locked_across_reopen()
 -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("undo.jsonl");
-    let limits = Limits { operations: 3, ..Limits::default() };
+    let limits = {
+        let mut limits = Limits::default();
+        limits.operations = 3;
+        limits
+    };
     let mut journal = Journal::open(&path, limits)?;
     let pending = OpId::new()?;
     journal.append(begin(pending)?)?;
@@ -454,7 +470,11 @@ fn retention_expires_completed_history_but_rejects_replaced_file()
     journal.append(begin(next)?)?;
     journal.append(commit(next)?)?;
     drop(journal);
-    let mut journal = Journal::open_existing(&path, Limits { operations: 1, ..Limits::default() })?;
+    let mut journal = Journal::open_existing(&path, {
+        let mut limits = Limits::default();
+        limits.operations = 1;
+        limits
+    })?;
     let original = fs::read(&path)?;
     fs::rename(&path, dir.path().join("moved"))?;
     fs::write(&path, b"foreign")?;
@@ -471,7 +491,11 @@ fn retention_expires_completed_history_but_rejects_replaced_file()
 fn retention_refuses_same_length_external_edit() -> Result<(), Box<dyn std::error::Error>> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("undo.jsonl");
-    let mut journal = Journal::open(&path, Limits { operations: 1, ..Limits::default() })?;
+    let mut journal = Journal::open(&path, {
+        let mut limits = Limits::default();
+        limits.operations = 1;
+        limits
+    })?;
     let op = OpId::new()?;
     journal.append(begin(op)?)?;
     journal.append(commit(op)?)?;

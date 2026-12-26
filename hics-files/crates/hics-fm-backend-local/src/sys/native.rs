@@ -110,6 +110,7 @@ fn stat_with_mask(
         | match sync {
             StatSync::Cached => libc::AT_STATX_DONT_SYNC,
             StatSync::Refresh => libc::AT_STATX_FORCE_SYNC,
+            _ => libc::AT_STATX_SYNC_AS_STAT,
         };
     // SAFETY: dirfd is held open by the listing owner; name is a terminated relative component.
     // statx writes the complete output on success; the uninitialized output is never read on failure.

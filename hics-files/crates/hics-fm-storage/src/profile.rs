@@ -10,6 +10,7 @@ static PROFILE: OnceLock<StoragePaths> = OnceLock::new();
 
 /// Absolute, trusted base directories selected before starting storage workers.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct StoragePaths {
     pub(crate) config: PathBuf,
     pub(crate) cache: PathBuf,

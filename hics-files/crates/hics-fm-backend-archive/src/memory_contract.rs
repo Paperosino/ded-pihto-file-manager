@@ -7,6 +7,7 @@ const MAX_BYTES: usize = 1 << 20;
 
 /// The three archive parser targets specified by F-02 through F-04.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum ArchiveFormat {
     /// F-02: ZIP central directory and member data.
     Zip,

@@ -41,7 +41,7 @@ def check(kind, filename, line):
         require("hics-fm-cli" in filename.parts or
                 filename == Path("crates/hics-fm-core/src/test_support.rs"),
                 f"{filename}:{line}: console macro in application")
-    require(kind not in {"owned", "ignored"}, f"{filename}:{line}: {kind}")
+    require(kind not in {"owned", "ignored", "config", "closed"}, f"{filename}:{line}: {kind}")
 
 
 def main():
@@ -64,6 +64,10 @@ def main():
         sample = Path(work) / "negative.rs"
         sample.write_text('''pub trait Example { fn parse(
             path: std::path::PathBuf); }
+            pub enum Status { Active }
+            pub struct BufferLimits { pub max: usize }
+            #[non_exhaustive] pub enum Allowed { Ready }
+            #[non_exhaustive] pub struct ValidOptions { pub max: usize }
             fn leaf(path: &[u8]) -> u8 { path[0] }
             fn open() -> Result<(), ()> { Ok(()) }
             fn example() { let x = Arc::new(Mutex::new(1)); println!("bad"); }
@@ -84,6 +88,8 @@ def main():
                         rejects(check, kind, module, int(number))
                 else:
                     rejects(check, kind, sample, int(number))
+                if kind in {"closed", "config"}:
+                    require(detail in {"Status", "BufferLimits"}, "non_exhaustive rejected")
                 trapped.add(kind)
             else:
                 if kind == "edge":
@@ -94,7 +100,7 @@ def main():
                     continue
                 counts[kind] += 1
                 check(kind, Path(path), int(number))
-        require(trapped == {"owned","ignored","construct","mutex","console","index"}, "incomplete controls")
+        require(trapped == {"owned","ignored","construct","mutex","console","index","closed","config"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")
         # Direct crate:: paths are witnesses only. Reexports and aliases need
         # name resolution before a negative result could certify the graph.

@@ -23,7 +23,19 @@ mod predicates;
 use predicates::{bounds_match, matching_text, requires_path, row_text, term_matches};
 
 /// How the needle is matched against a name.
+///
+/// Downstream matchers must allow new modes.
+/// ```compile_fail,E0004
+/// use hics_fm_core::MatchMode;
+/// fn describe(mode: MatchMode) -> bool {
+///     match mode {
+///         MatchMode::Plain | MatchMode::Glob => false,
+///         MatchMode::Regex | MatchMode::Fuzzy => true,
+///     }
+/// }
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
+#[non_exhaustive]
 pub enum MatchMode {
     /// Case-folded substring.
     #[default]
@@ -92,6 +104,7 @@ pub struct FilterEntry<'a> {
 /// Mirrors the three values the spec lists for `type:` (`file`, `dir`, `link`) without
 /// pulling the VFS crate into the core, which the dependency direction forbids.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
+#[non_exhaustive]
 pub enum EntryClass {
     /// A regular file.
     #[default]

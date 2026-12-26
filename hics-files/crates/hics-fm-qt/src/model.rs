@@ -1439,10 +1439,6 @@ pub(crate) fn internal_state(key: &str) -> QString {
 mod location_tests;
 
 #[cfg(test)]
-#[path = "model/folder_key_bytes_tests.rs"]
-mod folder_key_bytes_tests;
-
-#[cfg(test)]
 #[path = "model/tree_delete_selection_tests.rs"]
 mod tree_delete_selection_tests;
 
@@ -1458,3 +1454,31 @@ mod tree_rename_tests;
 mod publication_receipt_tests;
 
 pub(crate) use ordering::secondary_key;
+
+fn filter_mode_id(mode: hics_fm_core::MatchMode) -> i32 {
+    use hics_fm_core::MatchMode;
+    match mode {
+        MatchMode::Glob => 1,
+        MatchMode::Regex => 2,
+        MatchMode::Fuzzy => 3,
+        _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod folder_key_bytes_tests {
+    //! folder key bytes tests module (tests).
+    use super::*;
+    #[test]
+    fn raw_names_and_display_replacement_have_distinct_preference_keys()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let raw = Uri::from_absolute_bytes(b"/tmp/name-\xff")?;
+        let unicode = Uri::from_absolute_bytes("/tmp/name-�".as_bytes())?;
+        let literal_escape = Uri::from_absolute_bytes(b"/tmp/name-%FF")?;
+        let raw_key = folder_state_key(&raw).0;
+        assert_ne!(raw_key, folder_state_key(&unicode).0);
+        assert_ne!(raw_key, folder_state_key(&literal_escape).0);
+        assert_eq!(Uri::parse(&raw_key)?.local_bytes(), b"/tmp/name-\xff");
+        Ok(())
+    }
+}

@@ -17,6 +17,7 @@ use std::fmt;
 
 /// One command the application exposes.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
 pub enum Command {
     /// Copy the selection to the clipboard.
     Copy,
@@ -265,6 +266,7 @@ pub const DEFAULT_BINDINGS: &[Binding] = &[
 
 /// A rule violation found by [`validate`].
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Violation {
     /// A default binding uses Meta/Super (REQ-KBD-006).
     MetaUsed(Command, &'static str),
@@ -473,6 +475,7 @@ mod tests {
 /// Escape while a copy is in progress is dismissing the panel they were looking at, not
 /// abandoning their data transfer.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum EscapeLayer {
     /// A find/filter field has text.
     Filter,

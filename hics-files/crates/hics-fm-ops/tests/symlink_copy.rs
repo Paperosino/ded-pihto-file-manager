@@ -306,7 +306,11 @@ async fn symlink_intent_requires_link_observation_matching_kind_and_valid_times(
         (
             MutationKind::CopySymlink,
             captured.local_identity.map(Into::into),
-            Some(SymlinkCopyPolicy { atime: Some((0, 1_000_000_000)), ..base }),
+            Some({
+                let mut invalid = base;
+                invalid.atime = Some((0, 1_000_000_000));
+                invalid
+            }),
         ),
     ] {
         let event = Event::new(

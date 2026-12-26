@@ -259,12 +259,7 @@ async fn crash_windows_require_review_and_never_replay_or_remove_a_replacement()
         let journal_path = root.path().join("undo.jsonl");
         let mut journal = Journal::open(&journal_path, Limits::default())?;
         let op = hics_fm_ops::OpId::new()?;
-        let policy = CreateFilePolicy {
-            mode: 0o666,
-            expected_parent: expected.into(),
-            expected_mount: expected.mount_id,
-            strict_durability: true,
-        };
+        let policy = CreateFilePolicy::strict(expected, 0o666);
         journal.append(Event::new(
             op,
             EventKind::Begin {
@@ -327,29 +322,34 @@ async fn create_file_journal_requires_exact_valid_policy_and_no_source()
     let root = tempfile::tempdir()?;
     let expected = identity(root.path()).await?;
     let mut journal = Journal::open(&root.path().join("undo.jsonl"), Limits::default())?;
-    let base = CreateFilePolicy {
-        mode: 0o666,
-        expected_parent: expected.into(),
-        expected_mount: expected.mount_id,
-        strict_durability: true,
-    };
+    let base = CreateFilePolicy::strict(expected, 0o666);
     for (kind, policy, source) in [
         (MutationKind::CreateFile, None, None),
         (MutationKind::Mkdir, Some(base), None),
-        (MutationKind::CreateFile, Some(CreateFilePolicy { mode: 0o4666, ..base }), None),
         (
             MutationKind::CreateFile,
-            Some(CreateFilePolicy { strict_durability: false, ..base }),
+            Some({
+                let mut invalid = base;
+                invalid.mode = 0o4666;
+                invalid
+            }),
             None,
         ),
         (
             MutationKind::CreateFile,
-            Some(CreateFilePolicy {
-                expected_parent: hics_fm_ops::ObjectIdentity {
-                    birth: Some((0, 1_000_000_000)),
-                    ..base.expected_parent
-                },
-                ..base
+            Some({
+                let mut invalid = base;
+                invalid.strict_durability = false;
+                invalid
+            }),
+            None,
+        ),
+        (
+            MutationKind::CreateFile,
+            Some({
+                let mut invalid = base;
+                invalid.expected_parent.birth = Some((0, 1_000_000_000));
+                invalid
             }),
             None,
         ),

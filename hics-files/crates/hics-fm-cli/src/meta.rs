@@ -73,7 +73,7 @@ pub(super) fn run(mut args: Vec<OsString>) -> ExitCode {
                     Error::Invalid(_) => MetadataRefusal::Invalid,
                     Error::Io(error) => MetadataRefusal::from(error),
                     Error::Written(_) => return Err(e),
-                    Error::Database(_) => {
+                    _ => {
                         status = 1;
                         return Err(e);
                     },

@@ -19,6 +19,7 @@ pub const DEFAULT_LIMIT: usize = 5_000;
 
 /// Which list layout a folder uses.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
+#[non_exhaustive]
 pub enum ViewMode {
     /// A grid of icons.
     #[default]
@@ -34,7 +35,15 @@ pub enum ViewMode {
 }
 
 /// One folder's remembered state.
+///
+/// Start from the current defaults and change selected fields in place.
+/// External callers cannot depend on the complete list of fields.
+/// ```compile_fail,E0639
+/// use hics_fm_core::ViewState;
+/// let view = ViewState { zoom: 48, ..ViewState::default() };
+/// ```
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct ViewState {
     /// Layout mode.
     pub mode: ViewMode,

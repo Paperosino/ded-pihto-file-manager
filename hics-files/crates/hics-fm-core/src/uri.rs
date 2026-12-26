@@ -25,6 +25,7 @@ pub enum UriError {
 /// callers treat a network address as a local path. They remain `NotLocal` until a backend
 /// and its routing are explicitly introduced.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[non_exhaustive]
 pub enum UriScheme {
     /// Local absolute `file://` path.
     File,

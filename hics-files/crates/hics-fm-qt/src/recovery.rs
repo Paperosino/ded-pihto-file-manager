@@ -181,8 +181,8 @@ impl qobject::RecoveryModel {
                             )
                             .to_string(),
                         ),
-                        Ok(hics_fm_ops::RetainedSourceRestore::Purged { .. }) => errors.push(
-                            "restore returned an unexpected purge result; review retained history"
+                        Ok(_) => errors.push(
+                            "restore returned an unexpected result; review retained history"
                                 .to_string(),
                         ),
                         Err(error) => errors.push(

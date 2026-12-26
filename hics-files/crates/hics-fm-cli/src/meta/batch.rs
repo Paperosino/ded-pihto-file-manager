@@ -100,7 +100,7 @@ fn execute(args: &[OsString], cancel: &AtomicBool) -> io::Result<u8> {
                     Error::Conflict => MetadataRefusal::Conflict,
                     Error::Invalid(_) => MetadataRefusal::Invalid,
                     Error::Io(e) => MetadataRefusal::from(e),
-                    Error::Database(_) | Error::Written(_) => return failure(error, index, op),
+                    _ => return failure(error, index, op),
                 };
                 if let Err(e) = intent.refused(reason) {
                     return failure(Error::Io(io::Error::other(e)), index, op);

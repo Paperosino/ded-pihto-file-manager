@@ -20,6 +20,7 @@ const YEAR: i64 = 365 * DAY;
 /// Every variant carries exactly what its sentence needs; the Qt layer turns it into a
 /// localized string and never recomputes a threshold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Bucket {
     /// Less than a minute ago, or less than a minute in the future.
     JustNow,

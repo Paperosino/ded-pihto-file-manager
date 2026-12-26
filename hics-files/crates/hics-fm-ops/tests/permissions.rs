@@ -91,11 +91,11 @@ async fn reject_replaced_name_link_changed_bits_cancel_and_full_journal() -> Tes
         assert!(r.is_err(), "unsafe chmod {mutation:?} accepted: {r:?}");
         assert_eq!(file.metadata()?.permissions().mode() & 0o7777, 0o600);
     }
-    let small = OperationEngine::open(
-        dir.path().join("state/small"),
-        Arc::new(LocalBackend),
-        Limits { record_bytes: 64, ..Limits::default() },
-    )
+    let small = OperationEngine::open(dir.path().join("state/small"), Arc::new(LocalBackend), {
+        let mut limits = Limits::default();
+        limits.record_bytes = 64;
+        limits
+    })
     .await?;
     let r = small.execute(capture(&file).await?, cx()).await;
     assert!(r.is_err(), "chmod without durable Begin at {file:?}: {r:?}");

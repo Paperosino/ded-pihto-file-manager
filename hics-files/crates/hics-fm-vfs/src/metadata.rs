@@ -17,6 +17,7 @@ pub struct AclEntry {
 
 /// Which POSIX ACL an edit addresses.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum AclKind {
     /// The access ACL (`system.posix_acl_access`).
     Access,
@@ -94,6 +95,7 @@ pub struct Timestamp {
 
 /// Whether metadata describes the directory entry or its symbolic-link target.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Follow {
     /// Describe the link itself; safe default for directory listings.
     #[default]
@@ -104,6 +106,7 @@ pub enum Follow {
 
 /// Revalidation policy for metadata queries.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum StatSync {
     /// Prefer available kernel metadata without forcing a remote server round trip.
     #[default]

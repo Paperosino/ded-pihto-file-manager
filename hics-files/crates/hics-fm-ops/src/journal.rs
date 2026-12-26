@@ -81,6 +81,7 @@ impl OpId {
 /// Currently supported mutation intents. More kinds require explicit recovery policy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum MutationKind {
     /// The trash selects a payload name after admission. StepDone stores its actual URI.
     Trash,
@@ -171,6 +172,7 @@ impl MutationKind {
 /// Version-one journal event payload.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "k")]
+#[non_exhaustive]
 pub enum EventKind {
     /// Bounded group header. Individual plan records follow before Ready.
     #[serde(rename = "batch.begin")]
@@ -288,6 +290,7 @@ pub enum EventKind {
 /// Explicit intent, never an ownership, restore or deletion capability.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum RetirementIntent {
     /// Source retirement requiring human review, regardless of its eventual outcome.
     RetainedSource,
@@ -387,6 +390,7 @@ impl Event {
 /// Persisted operation status, reconstructed without touching user files.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum State {
     /// Fully verified group rollback, never an undo entry.
     RolledBack,
@@ -399,23 +403,8 @@ pub enum State {
     /// Outcome was explicitly reviewed, without claiming a reversible successful operation.
     Reviewed,
 }
-/// Hard resource ceilings. Reservation can evict settled independent history.
-#[derive(Clone, Copy, Debug)]
-pub struct Limits {
-    /// Maximum on-disk segment size.
-    pub bytes: usize,
-    /// Maximum single JSONL record size including newline.
-    pub record_bytes: usize,
-    /// Maximum events retained in memory.
-    pub events: usize,
-    /// Maximum operation IDs retained in one segment.
-    pub operations: usize,
-}
-impl Default for Limits {
-    fn default() -> Self {
-        Self { bytes: 64 * 1024 * 1024, record_bytes: 64 * 1024, events: 100_000, operations: 500 }
-    }
-}
+mod limits;
+pub use limits::Limits;
 /// Journal failure. Failure to record a boundary must prevent starting a new mutation.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]

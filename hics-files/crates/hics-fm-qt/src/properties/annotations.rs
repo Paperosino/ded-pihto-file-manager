@@ -92,7 +92,7 @@ impl qobject::PropertiesModel {
                             Error::Database(_) => {
                                 Some(MetadataRefusal::Io(std::io::ErrorKind::Other))
                             },
-                            Error::Written(_) => None,
+                            _ => None,
                         })
                     })
                     .await

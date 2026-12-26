@@ -12,6 +12,7 @@
 
 /// How an operation will run.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum CopyMode {
     /// Staging, verification, atomic publish, journal. The only mode that cannot leave a
     /// half-written file under its final name.
@@ -25,6 +26,7 @@ pub enum CopyMode {
 
 /// Why the mode was chosen, so the interface can explain it (REQ-OPS-948).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum ModeReason {
     /// The measured need fits in what is free.
     Roomy,
@@ -248,6 +250,7 @@ mod tests {
 /// The initial forecast may already be stale. The caller supplies a fresh measurement
 /// before each element, including small files and positions between old checkpoints.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum BatchSpace {
     /// There is room; carry on.
     Room,

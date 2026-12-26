@@ -150,7 +150,7 @@ impl qobject::FolderModel {
             hics_fm_core::EscapeLayer::NewFolder => 6,
             hics_fm_core::EscapeLayer::TypeAhead => 7,
             hics_fm_core::EscapeLayer::Selection => 8,
-            hics_fm_core::EscapeLayer::Nothing => 0,
+            _ => 0,
         }
     }
 
@@ -551,12 +551,7 @@ impl qobject::FolderModel {
             .select_all(&receipts);
     }
     pub fn filter_state_json(&self) -> QString {
-        let mode = match self.rust().filter.mode() {
-            hics_fm_core::MatchMode::Plain => 0,
-            hics_fm_core::MatchMode::Glob => 1,
-            hics_fm_core::MatchMode::Regex => 2,
-            hics_fm_core::MatchMode::Fuzzy => 3,
-        };
+        let mode = super::filter_mode_id(self.rust().filter.mode());
         QString::from(
             &serde_json::json!({
                 "text": self.rust().filter.needle(),
@@ -567,12 +562,7 @@ impl qobject::FolderModel {
         )
     }
     pub fn copy_filter(mut self: Pin<&mut Self>, owner: &Self) {
-        let mode = match owner.rust().filter.mode() {
-            hics_fm_core::MatchMode::Plain => 0,
-            hics_fm_core::MatchMode::Glob => 1,
-            hics_fm_core::MatchMode::Regex => 2,
-            hics_fm_core::MatchMode::Fuzzy => 3,
-        };
+        let mode = super::filter_mode_id(owner.rust().filter.mode());
         let needle = QString::from(owner.rust().filter.needle());
         self.as_mut().set_filter(&needle, mode, owner.rust().filter_case_sensitive);
     }

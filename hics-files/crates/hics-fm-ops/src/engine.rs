@@ -38,6 +38,7 @@ const RUNNING: u32 = 4;
 
 /// Single-object namespace intent. No replacement, recursive mkdir, or implicit shell.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum Mutation {
     /// Change mode from a properties snapshot.
     Permissions {

@@ -335,17 +335,30 @@ async fn directory_policy_validates_kind_observation_modes_acls_and_timestamps()
         (
             MutationKind::DirectoryMetadata,
             Some(target.into()),
-            Some(DirectoryMetadataPolicy { mode: Some(0o10000), ..base }),
+            Some({
+                let mut invalid = base;
+                invalid.mode = Some(0o10000);
+                invalid
+            }),
         ),
         (
             MutationKind::DirectoryMetadata,
             Some(target.into()),
-            Some(DirectoryMetadataPolicy { mode: None, preserve_acl: true, ..base }),
+            Some({
+                let mut invalid = base;
+                invalid.mode = None;
+                invalid.preserve_acl = true;
+                invalid
+            }),
         ),
         (
             MutationKind::DirectoryMetadata,
             Some(target.into()),
-            Some(DirectoryMetadataPolicy { mtime: Some((0, 1_000_000_000)), ..base }),
+            Some({
+                let mut invalid = base;
+                invalid.mtime = Some((0, 1_000_000_000));
+                invalid
+            }),
         ),
     ] {
         let event = Event::new(

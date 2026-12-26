@@ -28,10 +28,12 @@ fn folder_zoom_preserves_fields_and_respects_inheritance_and_capacity() {
     let a = FolderKey { path: "file:///a", important: false };
     let b = FolderKey { path: "file:///b", important: false };
     let child = FolderKey { path: "file:///a/%FF", important: false };
-    store.remember(
-        &a,
-        &ViewState { column_widths: [300, 0, 0, 0], sort_descending: true, ..ViewState::default() },
-    );
+    store.remember(&a, &{
+        let mut settings = ViewState::default();
+        settings.column_widths = [300, 0, 0, 0];
+        settings.sort_descending = true;
+        settings
+    });
     assert!(remember_zoom(&mut store, &a, 48), "zoom 48 not recorded for first folder");
     assert!(!remember_zoom(&mut store, &a, 48), "identical zoom caused redundant write");
     let restored = store.resolve(&a);

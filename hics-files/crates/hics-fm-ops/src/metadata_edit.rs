@@ -9,6 +9,7 @@ use std::{
 
 /// Closed set of pre-publication failures. Free-form errors may contain private values.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub enum MetadataRefusal {
     /// Concurrent change to the object or attribute.
     Conflict,

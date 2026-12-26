@@ -684,43 +684,47 @@ fn parse_spec(text: &str) -> Result<BatchRenameSpec, String> {
     }
     let value: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
     let string = |key: &str| value[key].as_str().unwrap_or("").to_owned();
-    Ok(BatchRenameSpec {
-        mode: match string("mode").as_str() {
+    Ok({
+        let mut settings = BatchRenameSpec::default();
+        settings.mode = match string("mode").as_str() {
             "FindReplace" => BatchMode::FindReplace,
             "Numbering" => BatchMode::Numbering,
             "Case" => BatchMode::Case,
             _ => BatchMode::Pattern,
-        },
-        pattern: string("pattern"),
-        find: string("find"),
-        replacement: string("replacement"),
-        regex: value["regex"].as_bool().unwrap_or(false),
-        numbering: Numbering {
-            start: value["start"].as_i64().unwrap_or(1),
-            step: value["step"].as_i64().unwrap_or(1),
-            padding: usize::try_from(value["padding"].as_u64().unwrap_or(0))
-                .map_err(|e| e.to_string())?,
-            reverse: value["reverse"].as_bool().unwrap_or(false),
-        },
-        case: match string("case").as_str() {
+        };
+        settings.pattern = string("pattern");
+        settings.find = string("find");
+        settings.replacement = string("replacement");
+        settings.regex = value["regex"].as_bool().unwrap_or(false);
+        settings.numbering = {
+            let mut settings = Numbering::default();
+            settings.start = value["start"].as_i64().unwrap_or(1);
+            settings.step = value["step"].as_i64().unwrap_or(1);
+            settings.padding = usize::try_from(value["padding"].as_u64().unwrap_or(0))
+                .map_err(|e| e.to_string())?;
+            settings.reverse = value["reverse"].as_bool().unwrap_or(false);
+            settings
+        };
+        settings.case = match string("case").as_str() {
             "Upper" => CaseTransform::Upper,
             "Lower" => CaseTransform::Lower,
             "Title" => CaseTransform::Title,
             "Sentence" => CaseTransform::Sentence,
             _ => CaseTransform::None,
-        },
-        translit: value["translit"].as_bool().unwrap_or(false),
-        apply_to: match string("scope").as_str() {
+        };
+        settings.translit = value["translit"].as_bool().unwrap_or(false);
+        settings.apply_to = match string("scope").as_str() {
             "Ext" => RenameScope::Ext,
             "Both" => RenameScope::Both,
             _ => RenameScope::Name,
-        },
-        locale: string("locale"),
-        conflict_strategy: match string("conflict").as_str() {
+        };
+        settings.locale = string("locale");
+        settings.conflict_strategy = match string("conflict").as_str() {
             "Suffix" => ConflictStrategy::Suffix,
             "Exclude" => ConflictStrategy::Exclude,
             _ => ConflictStrategy::Block,
-        },
+        };
+        settings
     })
 }
 

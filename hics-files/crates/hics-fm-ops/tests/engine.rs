@@ -365,11 +365,11 @@ async fn capacity_and_precancel_prevent_mutation_before_begin()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let path = root.path().join("undo.jsonl");
-    let engine = OperationEngine::open(
-        path.clone(),
-        Arc::new(LocalBackend),
-        Limits { events: 2, ..Limits::default() },
-    )
+    let engine = OperationEngine::open(path.clone(), Arc::new(LocalBackend), {
+        let mut limits = Limits::default();
+        limits.events = 2;
+        limits
+    })
     .await?;
     let target = root.path().join("not-created");
     let cancelled = context();

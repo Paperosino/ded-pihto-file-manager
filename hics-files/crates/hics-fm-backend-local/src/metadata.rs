@@ -203,6 +203,7 @@ impl EntryPath {
                     )
                 })?)
             },
+            _ => return Err(io::ErrorKind::Unsupported.into()),
         };
         super::sys::stat_at(entry.as_raw_fd(), b"", Follow::NoFollow, sync)
     }

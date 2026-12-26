@@ -6,6 +6,7 @@ use tokio::sync::OwnedSemaphorePermit;
 /// Terminal observation at the storage adapter boundary. An unconfirmed request
 /// must not be interpreted as proof that a server rolled back a mutation.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub enum StorageOutcome {
     /// Adapter confirmed successful completion.
     Confirmed,

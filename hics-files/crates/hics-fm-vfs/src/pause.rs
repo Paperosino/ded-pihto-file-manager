@@ -4,6 +4,7 @@ use tokio::sync::watch;
 
 /// Whether a pause is requested or actually acknowledged at a safe boundary.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum PauseStatus {
     /// Work may advance.
     #[default]

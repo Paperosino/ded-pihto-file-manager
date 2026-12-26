@@ -5,6 +5,7 @@ use std::{future::Future, pin::Pin};
 
 /// Requested observation depth; unsupported modes must fail explicitly.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum WatchMode {
     /// Observe immediate children and the directory itself.
     Shallow,
@@ -26,6 +27,7 @@ impl WatchMode {
 }
 /// Why exact events are unavailable and a fresh listing is needed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum RescanReason {
     /// One or more immediate directory entries or their attributes changed.
     Changed,
@@ -34,6 +36,7 @@ pub enum RescanReason {
 }
 /// Bounded observation hint. Consumers must reconcile against a new authoritative listing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum WatchEvent {
     /// Refresh the subscribed directory.
     Rescan {
@@ -47,6 +50,7 @@ pub enum WatchEvent {
 }
 /// Actual mechanism, rather than a requested capability.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum WatchMechanism {
     /// Native Linux directory events.
     Inotify,

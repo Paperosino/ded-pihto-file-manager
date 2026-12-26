@@ -102,6 +102,12 @@ pub(crate) async fn restore_retained(
                         confirmed: confirmed.map(|uri| uri.to_string()),
                         detail,
                     },
+                    _ => {
+                        return Err(hics_fm_vfs::VfsError::Unsupported {
+                            op: "restore",
+                            scheme: "file",
+                        });
+                    },
                 })
             },
         )
@@ -152,6 +158,12 @@ pub(crate) async fn purge_retained(
                             confirmed: None,
                             detail,
                         }
+                    },
+                    _ => {
+                        return Err(hics_fm_vfs::VfsError::Unsupported {
+                            op: "purge",
+                            scheme: "file",
+                        });
                     },
                 })
             },

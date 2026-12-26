@@ -92,6 +92,7 @@ fn names(mut bits: u64, long: bool) -> io::Result<Vec<&'static str>> {
 /// read, an unsupported filesystem and malformed data are different properties that
 /// must not be presented as "there are no capabilities".
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum CapabilityInspection {
     /// The attribute is absent (`ENODATA`).
     Absent,

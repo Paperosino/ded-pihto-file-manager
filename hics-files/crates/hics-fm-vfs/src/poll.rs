@@ -2,6 +2,7 @@
 use std::time::{Duration, Instant};
 /// Activity of the consumer of a polling subscription.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum PollState {
     /// Focused and visible: one-second checks.
     #[default]
@@ -15,6 +16,7 @@ pub enum PollState {
 }
 /// Poll timing and idle suspension. Input touches must not postpone the next check.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct PollPolicy {
     state: PollState,
     network: bool,

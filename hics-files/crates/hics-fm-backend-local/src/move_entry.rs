@@ -22,6 +22,7 @@ use crate::LocalBackend;
 
 /// How a move was performed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MoveKind {
     /// A single atomic rename inside one filesystem.
     Rename,

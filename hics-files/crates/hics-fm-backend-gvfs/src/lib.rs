@@ -73,6 +73,7 @@ async fn bounded<T>(
 
 /// Selected metadata policy for a read-only enumeration.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum StatPolicy {
     /// Standard listing columns, access hints and provider IDs.
     CheapOnly,

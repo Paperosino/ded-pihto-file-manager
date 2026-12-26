@@ -6,6 +6,7 @@ use std::{future::Future, pin::Pin};
 
 /// Only protocol names can reach the recorder, never a path or authority.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum ListingScheme {
     /// Local directory.
     File,
@@ -36,6 +37,7 @@ impl Span {
 
 /// Stable operation names; input paths and remote authorities are never labels.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub enum RequestOperation {
     /// Inspect a file or directory.
     Stat,

@@ -13,6 +13,7 @@
 
 /// Which unit system sizes are shown in (§13.1 `view.size_units`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum SizeUnit {
     /// Powers of 1024, explicitly selected IEC units.
     Iec,

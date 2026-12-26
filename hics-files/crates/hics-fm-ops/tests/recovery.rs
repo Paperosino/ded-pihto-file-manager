@@ -131,10 +131,7 @@ fn abort_with_steps_can_be_reviewed_and_releases_unused_terminal_reservation()
     let path = root.path().join("undo.jsonl");
     let id = OpId::new()?;
     let other = OpId::new()?;
-    let mut journal = Journal::open(
-        &path,
-        Limits { bytes: 32768, record_bytes: 4096, events: 6, operations: 3 },
-    )?;
+    let mut journal = Journal::open(&path, Limits::new(32768, 4096, 6, 3))?;
     journal.reserve(id, 3, 4096)?;
     journal.reserve(other, 3, 4096)?;
     journal.append(begin(id, "file:///tmp/not-accessed".into())?)?;

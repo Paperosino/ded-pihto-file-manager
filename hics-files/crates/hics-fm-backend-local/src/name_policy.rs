@@ -6,6 +6,7 @@ use std::{fs::File, io, os::fd::AsRawFd};
 
 /// Rules determined from a pinned directory, not its mount path or extension.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct NamePolicy {
     fat: bool,
     restricted: bool,

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 /// Recorded target parent and explicit link-inode metadata choices.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SymlinkCopyPolicy {
     /// Expected destination parent inode/device/birth.
     pub expected_parent: ObjectIdentity,

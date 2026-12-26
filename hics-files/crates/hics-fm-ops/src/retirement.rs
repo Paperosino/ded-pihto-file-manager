@@ -31,6 +31,7 @@ impl RetainedSourceAnchor {
 /// Explicit anchored restore outcome. Unknown requires review and never claims rollback.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum RetainedSourceRestore {
     /// Backend observed the selected inode at its original URI after directory sync.
     Restored {

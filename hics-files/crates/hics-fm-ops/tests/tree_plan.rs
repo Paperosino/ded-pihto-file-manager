@@ -190,9 +190,21 @@ async fn iterative_depth_budgets_pause_and_cancellation_return_no_partial_plan()
     assert_eq!(plan.entries.len(), 201);
     assert_eq!(plan.steps.len(), 402);
     for limits in [
-        TreeLimits { entries: 1, ..TreeLimits::default() },
-        TreeLimits { depth: 10, ..TreeLimits::default() },
-        TreeLimits { uri_bytes: 1, ..TreeLimits::default() },
+        {
+            let mut limits = TreeLimits::default();
+            limits.entries = 1;
+            limits
+        },
+        {
+            let mut limits = TreeLimits::default();
+            limits.depth = 10;
+            limits
+        },
+        {
+            let mut limits = TreeLimits::default();
+            limits.uri_bytes = 1;
+            limits
+        },
     ] {
         assert!(
             plan_tree(Arc::new(LocalBackend), source_uri.clone(), expected, limits, context())

@@ -513,6 +513,10 @@ impl qobject::FileActivation {
                             model.start_portal(file.file.as_raw_fd(), ask, file.writable, false);
                         }
                     },
+                    Ok(_) => model.set_preparation_error(crate::model::message(
+                        "action_open",
+                        &[&std::io::Error::from(std::io::ErrorKind::Unsupported).to_string()],
+                    )),
                     Err(hics_fm_vfs::VfsError::Io { source, .. })
                         if source.raw_os_error() == Some(libc::ELOOP) =>
                     {

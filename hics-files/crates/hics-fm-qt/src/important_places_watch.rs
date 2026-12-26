@@ -403,10 +403,11 @@ mod tests {
         let default_uri = super::super::path_uri(home.join("Documents").as_os_str().as_bytes())
             .ok_or("default URI")?;
         let mut views = ViewStore::default();
-        views.remember(
-            &FolderKey { path: &old_uri, important: false },
-            &ViewState { zoom: 77, ..ViewState::default() },
-        );
+        views.remember(&FolderKey { path: &old_uri, important: false }, &{
+            let mut settings = ViewState::default();
+            settings.zoom = 77;
+            settings
+        });
         let snapshot = views.snapshot();
         // LOCK: Test owner and observer mutate the same live policy snapshot.
         let state = Arc::new(Mutex::new(super::super::RuntimeStore {

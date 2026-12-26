@@ -21,30 +21,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let occupied: Vec<_> =
         items.iter().map(|i| (i.parent_key.clone(), i.name.as_bytes().to_vec())).collect();
     for (label, spec) in [
-        ("pattern", BatchRenameSpec { pattern: "{name}-{nn}".into(), ..Default::default() }),
-        (
-            "regex",
-            BatchRenameSpec {
-                mode: BatchMode::FindReplace,
-                find: "([0-9]+)".into(),
-                replacement: "item-${1}".into(),
-                regex: true,
-                ..Default::default()
-            },
-        ),
-        (
-            "uppercase",
-            BatchRenameSpec {
-                mode: BatchMode::Case,
-                case: CaseTransform::Upper,
-                locale: "ru_RU".into(),
-                ..Default::default()
-            },
-        ),
-        (
-            "transliteration",
-            BatchRenameSpec { mode: BatchMode::Case, translit: true, ..Default::default() },
-        ),
+        ("pattern", {
+            let mut settings = BatchRenameSpec::default();
+            settings.pattern = "{name}-{nn}".into();
+            settings
+        }),
+        ("regex", {
+            let mut settings = BatchRenameSpec::default();
+            settings.mode = BatchMode::FindReplace;
+            settings.find = "([0-9]+)".into();
+            settings.replacement = "item-${1}".into();
+            settings.regex = true;
+            settings
+        }),
+        ("uppercase", {
+            let mut settings = BatchRenameSpec::default();
+            settings.mode = BatchMode::Case;
+            settings.case = CaseTransform::Upper;
+            settings.locale = "ru_RU".into();
+            settings
+        }),
+        ("transliteration", {
+            let mut settings = BatchRenameSpec::default();
+            settings.mode = BatchMode::Case;
+            settings.translit = true;
+            settings
+        }),
     ] {
         let check = preview_batch_rename(&items, &spec, &occupied)?;
         assert!(check.can_apply && check.conflicts.is_empty());

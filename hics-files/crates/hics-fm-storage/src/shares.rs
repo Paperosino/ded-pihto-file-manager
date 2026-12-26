@@ -56,6 +56,7 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
                     json!(match issue {
                         MountIssue::Stale => "staleMount",
                         MountIssue::Disconnected => "disconnectedMount",
+                        _ => "disconnectedMount",
                     }),
                 );
             }

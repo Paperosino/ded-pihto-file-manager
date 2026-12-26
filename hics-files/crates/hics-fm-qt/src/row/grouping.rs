@@ -92,13 +92,12 @@ impl EntrySort {
     }
     pub(super) fn compare(self, a: SortEntry<'_>, b: SortEntry<'_>) -> Ordering {
         self.group_cmp(a, b).then_with(|| {
-            hics_fm_core::EntrySort {
-                field: self.field,
-                secondary: self.secondary,
-                descending: self.descending,
-                directories_first: self.directories_first,
-            }
-            .compare_with(a, b, compare_names)
+            let mut order = hics_fm_core::EntrySort::default();
+            order.field = self.field;
+            order.secondary = self.secondary;
+            order.descending = self.descending;
+            order.directories_first = self.directories_first;
+            order.compare_with(a, b, compare_names)
         })
     }
 }

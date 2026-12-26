@@ -6,11 +6,12 @@ use hics_fm_core::{
 #[test]
 fn turkish_uppercase_expansion_uses_final_utf8_byte_count() -> Result<(), Box<dyn std::error::Error>>
 {
-    let spec = BatchRenameSpec {
-        mode: BatchMode::Case,
-        case: CaseTransform::Upper,
-        locale: "tr".into(),
-        ..Default::default()
+    let spec = {
+        let mut settings = BatchRenameSpec::default();
+        settings.mode = BatchMode::Case;
+        settings.case = CaseTransform::Upper;
+        settings.locale = "tr".into();
+        settings
     };
     let mut item = BatchRenameItem {
         max_name_bytes: 1,

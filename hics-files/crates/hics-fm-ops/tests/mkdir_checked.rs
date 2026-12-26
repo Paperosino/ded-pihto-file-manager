@@ -295,26 +295,24 @@ async fn journal_mkdir_policy_validates_kind_mode_durability_and_birth()
     let path = root.path().join("state/undo.jsonl");
     std::fs::create_dir_all(root.path().join("state"))?;
     let mut journal = Journal::open(&path, Limits::default())?;
-    let base = MkdirPolicy {
-        mode: 0o700,
-        expected_parent: expected.into(),
-        expected_mount: expected.mount_id,
-        strict_durability: true,
-    };
+    let base = MkdirPolicy::strict(expected, 0o700);
     for (kind, policy) in [
         (MutationKind::Rename, base),
-        (MutationKind::Mkdir, MkdirPolicy { mode: 0o4777, ..base }),
-        (MutationKind::Mkdir, MkdirPolicy { strict_durability: false, ..base }),
-        (
-            MutationKind::Mkdir,
-            MkdirPolicy {
-                expected_parent: hics_fm_ops::ObjectIdentity {
-                    birth: Some((0, 1_000_000_000)),
-                    ..base.expected_parent
-                },
-                ..base
-            },
-        ),
+        (MutationKind::Mkdir, {
+            let mut invalid = base;
+            invalid.mode = 0o4777;
+            invalid
+        }),
+        (MutationKind::Mkdir, {
+            let mut invalid = base;
+            invalid.strict_durability = false;
+            invalid
+        }),
+        (MutationKind::Mkdir, {
+            let mut invalid = base;
+            invalid.expected_parent.birth = Some((0, 1_000_000_000));
+            invalid
+        }),
     ] {
         let event = Event::new(
             hics_fm_ops::OpId::new()?,

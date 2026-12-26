@@ -50,6 +50,7 @@ fn score(text: &str) -> i64 {
 }
 /// Decoder for legacy names without a reliable Unicode spelling.
 #[derive(Clone, Copy, Default)]
+#[non_exhaustive]
 pub enum Legacy {
     /// Score evidence across all entries.
     #[default]

@@ -21,6 +21,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
 /// The four thumbnail classes the specification defines, with their pixel sizes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum SizeClass {
     /// 128 px.
     Normal,
@@ -668,6 +669,7 @@ mod write_guard_tests {
 /// every time it is opened: a PDF thumbnailer that gave up on a damaged file should not be
 /// asked again by a second program.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct FailPolicy {
     /// Days a *our own* fail file lives before it is retried (REQ-THM-011).
     pub ttl_days: u32,
@@ -701,6 +703,7 @@ impl FailPolicy {
 
 /// Why generation should not start.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Skip {
     /// A fail file from any application matches this source's mtime (REQ-THM-010).
     FailedElsewhere {
@@ -1068,6 +1071,7 @@ mod fail_tests {
 
 /// What happened when a thumbnail was requested (REQ-THM-014).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum WriteOutcome {
     /// The thumbnail was stored.
     Stored,

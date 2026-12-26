@@ -7,6 +7,7 @@ pub const FILE_CLIPBOARD_BYTES: usize = 4 * 1024 * 1024;
 pub const FILE_CLIPBOARD_ITEMS: usize = 10_000;
 /// Transfer intent. Cut is not permission to delete a source.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum ClipboardEffect {
     /// Copy without removing the source.
     Copy,

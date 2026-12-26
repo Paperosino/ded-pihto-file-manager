@@ -21,6 +21,7 @@ pub use thumbs::{
 
 /// Failure of a metadata request.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// Invalid input, unsafe storage or unsupported object.
     #[error("{0}")]

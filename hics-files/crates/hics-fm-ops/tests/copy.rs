@@ -459,7 +459,11 @@ async fn copy_preconditions_capacity_and_cancel_do_not_publish() -> TestResult {
     assert!(events(&path)?.is_empty(), "a refused copy must journal nothing");
     hics_fm_test_fs::assert_absent!(target, "a refused copy must not publish");
     drop(engine);
-    let limits = Limits { events: 2, ..Limits::default() };
+    let limits = {
+        let mut limits = Limits::default();
+        limits.events = 2;
+        limits
+    };
     let engine = OperationEngine::open(path.clone(), Arc::new(LocalBackend), limits).await?;
     assert!(
         matches!(

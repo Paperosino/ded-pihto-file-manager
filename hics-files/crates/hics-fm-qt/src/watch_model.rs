@@ -136,6 +136,7 @@ impl qobject::FolderModel {
                         model.as_mut().set_watch_mechanism(QString::from(match mechanism {
                             WatchMechanism::Inotify => "inotify",
                             WatchMechanism::Polling => "polling",
+ _ => "unknown",
                         }));
                         model.as_mut().set_watching(true);
                         if current(started.is_cancelled(), model.rust().watch_serial, serial) {
@@ -203,6 +204,7 @@ impl qobject::FolderModel {
                                 match current_mechanism {
                                     WatchMechanism::Inotify => "inotify",
                                     WatchMechanism::Polling => "polling",
+ _ => "unknown",
                                 },
                             ));
                             if matches!(event, Ok(WatchEvent::Unmounted)) {

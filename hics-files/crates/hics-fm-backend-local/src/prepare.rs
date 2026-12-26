@@ -30,6 +30,7 @@ pub struct PreparedFile {
 
 /// Result of resolving a local activation target.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum PreparedOpen {
     /// Read-only directory handle: navigate internally or explicitly choose another application.
     Directory(File),

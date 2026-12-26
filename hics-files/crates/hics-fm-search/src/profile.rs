@@ -3,6 +3,7 @@ use super::{Path, PathBuf, Result, env};
 
 /// Absolute configuration and cache roots (parents of the hics-fm directories).
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct SearchPaths {
     pub(super) config: PathBuf,
     pub(super) cache: PathBuf,

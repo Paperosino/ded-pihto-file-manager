@@ -129,7 +129,11 @@ impl qobject::FolderModel {
         let (path, important) = folder_state_key(&uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let changed = crate::view_store::store(|store| {
-            let state = hics_fm_core::ViewState { column_widths: widths, ..store.resolve(&key) };
+            let state = {
+                let mut settings = store.resolve(&key);
+                settings.column_widths = widths;
+                settings
+            };
             store.remember_if_changed(&key, &state)
         });
         if changed {
@@ -169,15 +173,16 @@ impl qobject::FolderModel {
     /// Folders that chose their own value keep it; the caller re-opens a folder to see the
     /// new default take effect.
     pub fn set_global_view(&self, mode: i32, zoom: u16, show_hidden: bool) {
-        let global = hics_fm_core::ViewState {
-            mode: match mode {
+        let global = {
+            let mut settings = hics_fm_core::ViewState::default();
+            settings.mode = match mode {
                 1 => hics_fm_core::ViewMode::Details,
                 2 => hics_fm_core::ViewMode::Tree,
                 _ => hics_fm_core::ViewMode::Icons,
-            },
-            zoom,
-            show_hidden,
-            ..hics_fm_core::ViewState::default()
+            };
+            settings.zoom = zoom;
+            settings.show_hidden = show_hidden;
+            settings
         };
         crate::view_store::store(|store| store.set_global(&global));
         crate::view_store::request_save();
@@ -188,14 +193,15 @@ impl qobject::FolderModel {
         let (path, important) = folder_state_key(&uri);
         let key = hics_fm_core::FolderKey { path: &path, important };
         let changed = crate::view_store::store(|store| {
-            let state = hics_fm_core::ViewState {
-                sort_field: self.rust().sort_field,
-                secondary_sort: self.rust().secondary_sort,
-                group_field: self.rust().group_field,
-                collapsed_groups: self.rust().collapsed_groups.clone(),
-                sort_descending: self.rust().sort_descending,
-                show_hidden: self.rust().show_hidden,
-                ..store.resolve(&key)
+            let state = {
+                let mut settings = store.resolve(&key);
+                settings.sort_field = self.rust().sort_field;
+                settings.secondary_sort = self.rust().secondary_sort;
+                settings.group_field = self.rust().group_field;
+                settings.collapsed_groups = self.rust().collapsed_groups.clone();
+                settings.sort_descending = self.rust().sort_descending;
+                settings.show_hidden = self.rust().show_hidden;
+                settings
             };
             store.remember_if_changed(&key, &state)
         });

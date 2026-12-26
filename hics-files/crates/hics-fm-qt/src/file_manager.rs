@@ -86,6 +86,7 @@ impl Endpoint {
 
 /// Keep the primary connection alive through the event loop, even if a different
 /// file manager already owns the optional standard alias.
+#[non_exhaustive]
 pub enum DesktopOwner {
     /// This process owns the application name.
     Primary(Connection),

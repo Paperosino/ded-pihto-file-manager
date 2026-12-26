@@ -72,25 +72,24 @@ fn startup_folder_uri_preserves_non_unicode_and_reserved_path_bytes() {
 
 fn sample() -> Vec<(String, ViewState)> {
     vec![
-        (
-            "/home/anna/work".to_owned(),
-            ViewState {
-                mode: ViewMode::Details,
-                zoom: 48,
-                sort_field: 2,
-                secondary_sort: -2,
-                group_field: 2,
-                collapsed_groups: Vec::new(),
-                saved_filter: Some(("*.txt".to_owned(), 1, true)),
-                property_column: "field:year".into(),
-                detail_columns: [true, false],
-                sort_descending: true,
-                show_hidden: true,
-                scroll: Some((EntryId(11), -64)),
-                column_widths: [320, 90, 140, 60],
-                used: 0,
-            },
-        ),
+        ("/home/anna/work".to_owned(), {
+            let mut settings = ViewState::default();
+            settings.mode = ViewMode::Details;
+            settings.zoom = 48;
+            settings.sort_field = 2;
+            settings.secondary_sort = -2;
+            settings.group_field = 2;
+            settings.collapsed_groups = Vec::new();
+            settings.saved_filter = Some(("*.txt".to_owned(), 1, true));
+            settings.property_column = "field:year".into();
+            settings.detail_columns = [true, false];
+            settings.sort_descending = true;
+            settings.show_hidden = true;
+            settings.scroll = Some((EntryId(11), -64));
+            settings.column_widths = [320, 90, 140, 60];
+            settings.used = 0;
+            settings
+        }),
         ("/srv/data".to_owned(), ViewState::default()),
     ]
 }

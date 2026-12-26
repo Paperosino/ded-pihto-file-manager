@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 /// Explicit final mode/times/ACL policy for an existing directory.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct DirectoryMetadataPolicy {
     /// Expected target device/inode/birth.
     pub expected_target: ObjectIdentity,

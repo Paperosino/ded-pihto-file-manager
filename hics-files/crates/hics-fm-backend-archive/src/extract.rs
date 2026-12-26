@@ -12,6 +12,7 @@ use std::{
 
 /// Extraction limits are independent of the ability to list large ZIP64 directories.
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct ExtractionOptions {
     /// Maximum total uncompressed file bytes.
     pub max_total_bytes: u64,

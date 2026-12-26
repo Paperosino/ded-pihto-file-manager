@@ -854,6 +854,12 @@ async fn explicit_recovery_open_restores_real_retained_tree_after_restart_and_bl
                             detail,
                         }
                     },
+                    _ => {
+                        return Err(hics_fm_vfs::VfsError::Unsupported {
+                            op: "restore",
+                            scheme: "file",
+                        });
+                    },
                 },
             )
         })

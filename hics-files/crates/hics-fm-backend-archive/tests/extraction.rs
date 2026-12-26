@@ -125,7 +125,8 @@ fn archive_extraction_strips_suid_by_default_and_preserves_when_requested() -> T
     assert_eq!(default_mode & 0o6000, 0, "default extraction kept SUID/SGID: {default_mode:o}");
     let output = tempfile::tempdir_in(dir.path())?;
     fs::set_permissions(output.path(), fs::Permissions::from_mode(0o700))?;
-    let options = ExtractionOptions { preserve_suid: true, ..ExtractionOptions::default() };
+    let mut options = ExtractionOptions::default();
+    options.preserve_suid = true;
     let plan = Archive::open(address)?.plan(options, &ctx)?;
     plan.write(&File::open(output.path())?, &ctx, |_| Ok(()))?;
     let preserved = fs::metadata(output.path().join("suid"))?.mode() & 0o7777;

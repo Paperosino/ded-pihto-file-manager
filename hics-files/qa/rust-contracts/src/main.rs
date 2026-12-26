@@ -97,9 +97,23 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
     fn visit_item_struct(&mut self, s: &'ast ItemStruct) {
         let name = s.ident.to_string();
         if matches!(s.vis, Visibility::Public(_))
-            && ["Options", "Config", "Policy", "Settings"]
-                .iter()
-                .any(|suffix| name.ends_with(suffix))
+            && [
+                "Options",
+                "Config",
+                "Policy",
+                "Settings",
+                "Limits",
+                "QtProfile",
+                "SearchPaths",
+                "StoragePaths",
+                "NameSort",
+                "EntrySort",
+                "BatchRenameSpec",
+                "Numbering",
+                "ViewState",
+            ]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
             && !s.attrs.iter().any(|a| a.path().is_ident("non_exhaustive"))
         {
             self.record("config", s, &name);

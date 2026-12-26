@@ -60,22 +60,18 @@ impl qobject::FolderModel {
         };
         let Ok(uri) = uri else { return false };
         let model = self.rust();
-        let kind = match model.filter.mode() {
-            hics_fm_core::MatchMode::Plain => 0,
-            hics_fm_core::MatchMode::Glob => 1,
-            hics_fm_core::MatchMode::Regex => 2,
-            hics_fm_core::MatchMode::Fuzzy => 3,
-        };
-        let view = hics_fm_core::ViewState {
-            sort_field: model.sort_field,
-            secondary_sort: model.secondary_sort,
-            group_field: model.group_field,
-            collapsed_groups: model.collapsed_groups.clone(),
-            sort_descending: model.sort_descending,
-            show_hidden: model.show_hidden,
-            saved_filter: (!model.filter.needle().is_empty())
-                .then(|| (model.filter.needle().to_owned(), kind, model.filter_case_sensitive)),
-            ..Default::default()
+        let kind = super::filter_mode_id(model.filter.mode());
+        let view = {
+            let mut settings = hics_fm_core::ViewState::default();
+            settings.sort_field = model.sort_field;
+            settings.secondary_sort = model.secondary_sort;
+            settings.group_field = model.group_field;
+            settings.collapsed_groups = model.collapsed_groups.clone();
+            settings.sort_descending = model.sort_descending;
+            settings.show_hidden = model.show_hidden;
+            settings.saved_filter = (!model.filter.needle().is_empty())
+                .then(|| (model.filter.needle().to_owned(), kind, model.filter_case_sensitive));
+            settings
         };
         {
             let mut model = self.as_mut().rust_mut();

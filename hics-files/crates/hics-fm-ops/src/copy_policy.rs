@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 /// Serializable intent, not a claim that a backend honored the requested capabilities.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CopyPolicy {
     /// Permit whole-file reflink.
     pub reflink: bool,

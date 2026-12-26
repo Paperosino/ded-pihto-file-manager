@@ -1123,14 +1123,6 @@ pub fn open_dir(path: &Path) -> Result<File, VfsError> {
 }
 
 #[cfg(test)]
-#[path = "trash/tests.rs"]
-mod tests;
-
-#[cfg(test)]
-#[path = "trash/copy_fallback_tests.rs"]
-mod copy_fallback_tests;
-
-#[cfg(test)]
 #[path = "trash/fallback_copy_tests.rs"]
 mod fallback_copy_tests;
 
@@ -1211,4 +1203,208 @@ pub async fn portal_candidate(
         Ok(Some(file))
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    //! The Trash specification treats an object without a corresponding info file
+    //! as an emergency. Conversely, a crash may leave metadata with no object to
+    //! restore. Report both cases without guessing destinations or deleting records.
+    //!
+    use super::*;
+
+    /// The spec fragment quoted for each rule the tests pin, so a failing assertion
+    /// points at the requirement rather than at an implementation detail.
+    #[test]
+    fn percent_encoding_round_trips_raw_bytes_and_rejects_bad_escapes() {
+        // “it SHOULD store the file name as the sequence of bytes produced by the file
+        // system, with characters escaped as in URLs”
+        let raw: &[u8] = b"/tmp/\xff\xfe name%20#1\n";
+        let path = PathBuf::from(OsString::from_vec(raw.to_vec()));
+        let encoded = percent_encode(&path);
+        assert!(!encoded.contains('\n') && !encoded.contains(' '), "{encoded}");
+        assert_eq!(percent_decode(&encoded).ok(), Some(raw.to_vec()));
+        assert!(percent_decode("bad%2").is_err(), "a truncated escape must be refused");
+        assert!(percent_decode("%zz").is_err(), "non-hexadecimal digits must be refused");
+        assert!(percent_decode("%4").is_err(), "a one-digit escape must be refused");
+    }
+
+    #[test]
+    fn recorded_paths_must_be_absolute_and_free_of_parent_components() {
+        // “it MUST not include a “..” directory, and for files not “under” that
+        // directory, absolute pathnames must be used.”
+        assert!(recorded_path(b"/home/u/x".to_vec()).is_ok(), "an absolute path is recorded");
+        assert!(
+            recorded_path(b"relative/x".to_vec()).is_err(),
+            "a relative path outside the trash directory must be refused"
+        );
+        assert!(
+            recorded_path(b"/a/../etc/passwd".to_vec()).is_err(),
+            "a parent component must be refused, not resolved"
+        );
+        assert!(recorded_path(Vec::new()).is_err(), "an empty path must be refused");
+    }
+
+    #[test]
+    fn the_shared_trash_permission_rule_needs_the_sticky_bit() {
+        // “the implementation MUST, by default, check for the “sticky bit””.
+        assert!(usable_shared_directory(0o1777), "the sticky shared trash is usable");
+        assert!(!usable_shared_directory(0o755), "sticky required even for private modes");
+        assert!(!usable_shared_directory(0o777), "a world-writable root without sticky is refused");
+        assert!(!usable_shared_directory(0o775), "a group-writable root is refused");
+    }
+
+    #[test]
+    fn unescaping_proc_mounts_fields_preserves_raw_bytes() {
+        assert_eq!(unescape_mount_path(b"/mnt/a\\040b"), b"/mnt/a b".to_vec());
+        assert_eq!(unescape_mount_path(b"/mnt/tab\\011x"), b"/mnt/tab\tx".to_vec());
+        assert_eq!(unescape_mount_path(b"/mnt/\\377raw"), b"/mnt/\xffraw".to_vec());
+        assert_eq!(unescape_mount_path(b"/mnt/plain"), b"/mnt/plain".to_vec());
+    }
+
+    #[test]
+    fn stale_trashinfo_entries_are_reported_not_listed() -> Result<(), Box<dyn std::error::Error>> {
+        // “If an info file corresponding to a file/directory in $trash/files is not
+        // available, this is an emergency case, and MUST be clearly presented as such.”
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::create_dir_all(root.join("files"))?;
+        fs::create_dir_all(root.join("info"))?;
+        fs::write(
+            root.join("info/ghost.trashinfo"),
+            b"[Trash Info]\nPath=/tmp/ghost\nDeletionDate=2026-01-01T00:00:00\n",
+        )?;
+        let location = TrashLocation { root: root.to_path_buf(), mount_scoped: false };
+        let (entries, problems) = list(&location)?;
+        assert!(entries.is_empty(), "an info file without an object is not listed");
+        assert_eq!(problems.len(), 1, "an orphan trashinfo must be reported: {problems:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn claim_removal_requires_the_original_open_identity() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempfile::tempdir()?;
+        let parent = File::open(dir.path())?;
+        let path = dir.path().join("entry.trashinfo");
+        let file = File::create_new(&path)?;
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let identity = observe_source(&file, b"", &uri)?;
+        let saved = dir.path().join("saved");
+        fs::rename(&path, &saved)?;
+        fs::write(&path, b"foreign")?;
+        assert!(
+            matches!(remove_claim(&parent, &path, identity), Err(VfsError::SourceChanged { .. })),
+            "claim substitution must report SourceChanged"
+        );
+        assert_eq!(fs::read(&path)?, b"foreign");
+        fs::rename(&saved, &path)?;
+        remove_claim(&parent, &path, identity)?;
+        hics_fm_test_fs::assert_absent!(path);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod copy_fallback_tests {
+    //! copy fallback tests module (tests).
+    use super::*;
+
+    /// Fallback copying retains the source and reports an explicit partial outcome.
+    /// A deterministic helper test exercises this without requiring two mounts.
+    #[test]
+    fn copy_into_trash_retains_file_and_reports_partial() -> Result<(), VfsError> {
+        let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
+        let info_dir = root.path().join("info");
+        fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
+        let source = root.path().join("source.bin");
+        let body = vec![7_u8; 40_000];
+        fs::write(&source, &body).map_err(|error| io_error(error, &source))?;
+        let target = root.path().join("trashed.bin");
+        let info_path = info_dir.join("trashed.bin.trashinfo");
+        fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
+
+        let result = copy_into_trash(&source, &target, &info_path, &info_dir);
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "retained file needs Published, got {result:?}"
+        );
+        assert_eq!(fs::read(&source).map_err(|error| io_error(error, &source))?, body);
+        assert!(info_path.is_file(), "retained file missing its description {info_path:?}");
+        let copied = fs::read(&target).map_err(|error| io_error(error, &target))?;
+        assert_eq!(copied, body, "the copy must be byte-identical");
+        Ok(())
+    }
+
+    #[test]
+    fn copy_into_trash_retains_tree_and_reports_partial() -> Result<(), VfsError> {
+        let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
+        let info_dir = root.path().join("info");
+        fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
+        let source = root.path().join("tree");
+        fs::create_dir_all(source.join("nested/deeper"))
+            .map_err(|error| io_error(error, &source))?;
+        fs::write(source.join("a.txt"), b"alpha").map_err(|error| io_error(error, &source))?;
+        fs::write(source.join("nested/b.txt"), b"beta")
+            .map_err(|error| io_error(error, &source))?;
+        // A link inside the tree must stay a link, never be followed into the copy.
+        std::os::unix::fs::symlink("a.txt", source.join("nested/link"))
+            .map_err(|error| io_error(error, &source))?;
+        let target = root.path().join("trashed");
+        let info_path = info_dir.join("tree.trashinfo");
+        fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
+
+        let result = copy_into_trash(&source, &target, &info_path, &info_dir);
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "retained tree needs Published, got {result:?}"
+        );
+        assert_eq!(fs::read(source.join("a.txt")).map_err(|e| io_error(e, &source))?, b"alpha");
+        assert_eq!(
+            fs::read(source.join("nested/b.txt")).map_err(|e| io_error(e, &source))?,
+            b"beta"
+        );
+        assert_eq!(fs::read_link(source.join("nested/link")).ok(), Some(PathBuf::from("a.txt")));
+        assert!(
+            source.join("nested/deeper").is_dir(),
+            "retirement removed a nested source directory at {source:?}"
+        );
+        assert!(info_path.is_file(), "retained tree missing its description {info_path:?}");
+        assert_eq!(fs::read(target.join("a.txt")).map_err(|e| io_error(e, &target))?, b"alpha");
+        assert_eq!(
+            fs::read(target.join("nested/b.txt")).map_err(|e| io_error(e, &target))?,
+            b"beta"
+        );
+        let link =
+            fs::symlink_metadata(target.join("nested/link")).map_err(|e| io_error(e, &target))?;
+        assert!(link.file_type().is_symlink(), "a symlink must be recreated, not followed");
+        assert_eq!(
+            fs::read_link(target.join("nested/link")).ok(),
+            Some(std::path::PathBuf::from("a.txt")),
+            "the link target is preserved verbatim"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_copy_rolls_back_the_claim_and_the_destination() -> Result<(), VfsError> {
+        let root = tempfile::tempdir().map_err(|error| invalid(error.to_string()))?;
+        let info_dir = root.path().join("info");
+        fs::create_dir_all(&info_dir).map_err(|error| io_error(error, &info_dir))?;
+        let source = root.path().join("tree");
+        fs::create_dir(&source).map_err(|error| io_error(error, &source))?;
+        // `target`'s parent does not exist, so `create_dir` fails after the claim.
+        let target = root.path().join("missing/trashed");
+        let info_path = info_dir.join("tree.trashinfo");
+        fs::write(&info_path, b"[Trash Info]\n").map_err(|error| io_error(error, &info_path))?;
+
+        let error = copy_into_trash(&source, &target, &info_path, &info_dir)
+            .err()
+            .ok_or_else(|| invalid("a copy into a missing parent must fail"))?;
+        assert!(!error.to_string().is_empty(), "a refused copy must explain itself to the user");
+        assert!(source.is_dir(), "the source directory must be untouched");
+        hics_fm_test_fs::assert_absent!(info_path, "the claimed trashinfo must be rolled back");
+        hics_fm_test_fs::assert_absent!(target, "nothing may be created at the destination");
+        Ok(())
+    }
 }

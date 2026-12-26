@@ -61,6 +61,7 @@ pub struct RetirementClaim {
 }
 /// Explicit source-retirement result, distinct from successful permanent deletion.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum RetirementDisposition {
     /// Complete readback/entry-set verification; source retained for explicit review.
     RetainedVerified,
@@ -631,6 +632,7 @@ pub struct RetainedSourceAnchor {
 }
 /// Explicit restore result. Unknown never means rollback or verified restoration.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum RetainedSourceRestore {
     /// Selected inode was observed at its original name after durable directory sync.
     Restored {
@@ -652,6 +654,7 @@ pub enum RetainedSourceRestore {
 /// Explicit terminal removal of a verified retained payload. Unknown requires review;
 /// this is never an automatic purge and never means the destination was verified here.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum RetainedSourcePurge {
     /// Retained payload was durably removed after anchor validation.
     Purged {

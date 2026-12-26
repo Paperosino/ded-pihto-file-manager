@@ -51,6 +51,7 @@ fn mount_record(line: &[u8]) -> Option<(std::path::PathBuf, Option<MountedKind>)
 
 /// Mounted paths with blocking remote directory operations.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MountedKind {
     /// Kernel SMB client.
     Smb,
@@ -71,6 +72,7 @@ pub const BACKGROUND_TTL: std::time::Duration = std::time::Duration::from_secs(3
 
 /// Observed volume state, keyed by Linux mount ID, never by server address.
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
+#[non_exhaustive]
 pub enum MountIssue {
     /// The exported object no longer has a valid file handle.
     Stale,

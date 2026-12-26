@@ -94,6 +94,7 @@ mod tests {
 
 /// Natural name ordering policy, independent of filesystem access and view rows.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub struct NameSort {
     /// Reverse name ordering, leaving directory grouping independent.
     pub descending: bool,
@@ -154,6 +155,7 @@ mod policy_tests {
 
 /// A primary field for directory ordering. Unknown metadata is always last.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum SortField {
     /// Natural byte-name order.
     #[default]
@@ -185,6 +187,7 @@ pub struct SortEntry<'a> {
 
 /// Ordering independent from Qt and filesystem access.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct EntrySort {
     /// Optional secondary key and its independent direction.
     pub secondary: Option<(SortField, bool)>,

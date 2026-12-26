@@ -49,6 +49,7 @@ pub fn octal_mode(mode: u32) -> String {
 
 /// One side of the ownership pair, resolved against whatever the system can tell us.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Owner {
     /// A name was found.
     Named(String),
@@ -171,6 +172,7 @@ mod tests {
 /// without touching its target, and a socket is not copied like a file. Each kind gets its
 /// own label and its own icon.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum EntryType {
     /// A directory.
     Directory,
@@ -528,6 +530,7 @@ mod device_tests {
 /// would otherwise claim to hold three things. Filesystems such as btrfs report directory
 /// link counts below two; there the heuristic is unavailable and entries must be counted.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum EntryCount {
     /// A counted total.
     Exact(u64),

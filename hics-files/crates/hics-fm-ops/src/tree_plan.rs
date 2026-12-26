@@ -11,6 +11,7 @@ use std::{
 
 /// Explicit preparation budgets; exceeding one returns no executable partial plan.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub struct TreeLimits {
     /// Maximum number of source entries including the selected root.
     pub entries: usize,
@@ -38,6 +39,7 @@ pub struct PlannedEntry {
 }
 /// Required execution ordering. No step is executed by the planner.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum TreeStep {
     /// Create this directory before any of its children.
     CreateDirectory(usize),

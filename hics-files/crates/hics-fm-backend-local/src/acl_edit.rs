@@ -212,6 +212,7 @@ fn set_checked(
             .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?,
         AclKind::Default => default_entries(&file, uri, context)?
             .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?,
+        _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
     };
     if current != previous {
         return Err(VfsError::SourceChanged { uri: uri.clone() });
@@ -219,6 +220,7 @@ fn set_checked(
     let name = std::ffi::CString::new(match kind {
         AclKind::Access => ACCESS_ACL,
         AclKind::Default => DEFAULT_ACL,
+        _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
     })
     .map_err(io::Error::other)
     .map_err(|e| acl_error(e, uri))?;
@@ -236,6 +238,7 @@ fn set_checked(
     let result = match kind {
         AclKind::Access => access_entries(&file, uri, context)?,
         AclKind::Default => default_entries(&file, uri, context)?,
+        _ => return Err(VfsError::Unsupported { op: "acl", scheme: "file" }),
     }
     .ok_or(VfsError::Unsupported { op: "acl", scheme: "file" })?;
     Ok(crate::acl::snapshot(&result))

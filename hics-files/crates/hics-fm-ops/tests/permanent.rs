@@ -91,11 +91,12 @@ async fn replacement_directory_cancellation_and_journal_capacity_prevent_unlink(
         "pre-cancelled unlink at {leaf:?} unexpectedly completed"
     );
     drop(engine);
-    let engine = OperationEngine::open(
-        path,
-        Arc::new(LocalBackend),
-        Limits { bytes: 64, record_bytes: 64, ..Limits::default() },
-    )
+    let engine = OperationEngine::open(path, Arc::new(LocalBackend), {
+        let mut limits = Limits::default();
+        limits.bytes = 64;
+        limits.record_bytes = 64;
+        limits
+    })
     .await?;
     assert!(
         engine.execute(capture(&leaf).await?, cx()).await.is_err(),

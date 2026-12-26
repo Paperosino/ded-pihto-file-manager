@@ -242,7 +242,11 @@ fn remember_zoom(
     key: &hics_fm_core::FolderKey<'_>,
     zoom: u16,
 ) -> bool {
-    let state = hics_fm_core::ViewState { zoom, ..store.resolve(key) };
+    let state = {
+        let mut settings = store.resolve(key);
+        settings.zoom = zoom;
+        settings
+    };
     store.remember_if_changed(key, &state)
 }
 

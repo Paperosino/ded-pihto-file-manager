@@ -99,7 +99,11 @@ async fn real_three_cycle_mixed_parents_raw_names_and_one_grouped_undo() -> Test
     assert!(replay.unresolved().next().is_none(), "replayed batch unexpectedly pending");
     drop(replay);
     assert_eq!(Journal::latest_batch(&journal)?, None);
-    let mut limited = Journal::open(&journal, Limits { operations: 2, ..Limits::default() })?;
+    let mut limited = Journal::open(&journal, {
+        let mut limits = Limits::default();
+        limits.operations = 2;
+        limits
+    })?;
     limited.reserve(OpId::new()?, 2, 4096)?;
     drop(limited);
     let compact = Journal::open(&journal, Limits::default())?;

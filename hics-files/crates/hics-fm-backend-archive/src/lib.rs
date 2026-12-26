@@ -40,6 +40,7 @@ use std::{
 
 /// Archive errors never include member payloads.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// Index of the rejected member, counted from one.
     #[error("archive member {index}: {source}")]

@@ -139,6 +139,7 @@ pub enum SourceIdentity {
 /// Which verification policy a streamed member used at verified EOF.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum StreamCrcPolicy {
     /// ZIP: the declared CRC-32 was checked against the verified decoded bytes.
     Declared,
@@ -366,6 +367,7 @@ pub struct CopyReceipt {
 
 /// How safe the publication of a copy was.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum CopySafety {
     /// Staged, verified and published atomically. An interruption cannot leave a partial
     /// file under the final name.
@@ -419,6 +421,7 @@ impl CopyReceipt {
 
 /// Current data-transfer stage. Data completion does not authorize success or Undo.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum CopyStage {
     /// Admission, source validation or destination preparation has not finished.
     #[default]

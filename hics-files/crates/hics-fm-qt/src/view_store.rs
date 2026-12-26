@@ -365,10 +365,10 @@ fn parse(body: &str) -> io::Result<Vec<(String, ViewState)>> {
 fn mode_name(mode: ViewMode) -> &'static str {
     match mode {
         ViewMode::Icons => "icons",
-        ViewMode::Details => "details",
         ViewMode::Tree => "tree",
         ViewMode::Gallery => "gallery",
         ViewMode::Columns => "columns",
+        _ => "details",
     }
 }
 
@@ -1095,7 +1095,11 @@ mod protected_places_tests {
             decoded.iter().any(|(path, state)| path == "file:///raw-%EF%BF%BD" && state.used == 0),
             "replacement character URI aliased raw byte identity"
         );
-        let max = ViewState { used: u64::MAX, ..ViewState::default() };
+        let max = {
+            let mut settings = ViewState::default();
+            settings.used = u64::MAX;
+            settings
+        };
         assert_eq!(parse(&encode(&[("file:///max".into(), max)])?)?[0].1.used, u64::MAX);
         Ok(())
     }
@@ -1185,7 +1189,11 @@ mod document_integrity_tests {
     }
 
     fn sample_entries() -> Vec<(String, ViewState)> {
-        vec![("file:///kept".into(), ViewState { zoom: 48, ..ViewState::default() })]
+        vec![("file:///kept".into(), {
+            let mut settings = ViewState::default();
+            settings.zoom = 48;
+            settings
+        })]
     }
 
     #[test]
@@ -1284,10 +1292,11 @@ mod document_integrity_tests {
         fs::write(&path, source)?;
         let loaded = read_store_at(Some(path.clone()), Default::default())?;
         let before = decode_document(source)?;
-        let entries = vec![(
-            "file:///kept".into(),
-            ViewState { column_widths: [0, 184, 0, 0], ..ViewState::default() },
-        )];
+        let entries = vec![("file:///kept".into(), {
+            let mut settings = ViewState::default();
+            settings.column_widths = [0, 184, 0, 0];
+            settings
+        })];
         save_at(&path, &entries, loaded.views.global(), &[("file:///kept".into(), 16)])?;
         let after = decode_document(&fs::read(&path)?)?;
         assert_eq!(
@@ -1350,7 +1359,11 @@ mod document_integrity_tests {
         fs::write(&path, &source)?;
         save_at(&path, &[], &ViewState::default(), &[])?;
         assert_eq!(fs::metadata(&path)?.len(), VIEWS_BUDGET as u64);
-        let changed = ViewState { used: 10, ..ViewState::default() };
+        let changed = {
+            let mut settings = ViewState::default();
+            settings.used = 10;
+            settings
+        };
         assert!(
             save_at(&path, &[], &changed, &[]).is_err(),
             "conflicting view merge silently saved"

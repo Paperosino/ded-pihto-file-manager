@@ -21,10 +21,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .collect();
     for field in [SortField::Name, SortField::Size, SortField::Modified] {
-        let sort = EntrySort {
-            field,
-            secondary: (field != SortField::Name).then_some((SortField::Name, false)),
-            ..EntrySort::default()
+        let sort = {
+            let mut settings = EntrySort::default();
+            settings.field = field;
+            settings.secondary = (field != SortField::Name).then_some((SortField::Name, false));
+            settings
         };
         let mut indices: Vec<_> = (0..rows.len()).collect();
         let start = Instant::now();
@@ -49,7 +50,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let spec = BatchRenameSpec { pattern: "{name}-{n}".into(), ..BatchRenameSpec::default() };
+    let spec = {
+        let mut settings = BatchRenameSpec::default();
+        settings.pattern = "{name}-{n}".into();
+        settings
+    };
     let start = Instant::now();
     let preview = std::hint::black_box(preview_batch_rename(&items, &spec, &[])?);
     let elapsed = start.elapsed();

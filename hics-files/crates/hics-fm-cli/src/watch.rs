@@ -44,7 +44,7 @@ pub(super) fn run(
                 None => return Ok(()),
                 Some(WatchEvent::Overflow) => "overflow",
                 Some(WatchEvent::Unmounted) => "unmounted",
-                Some(WatchEvent::Rescan { .. }) => "rescan",
+                Some(_) => "rescan",
             };
         }
     })

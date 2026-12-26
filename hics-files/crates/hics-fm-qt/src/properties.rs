@@ -1359,6 +1359,7 @@ fn encode_capabilities(
             (serde_json::Value::Null, serde_json::json!("unreadable"))
         },
         CapabilityInspection::Invalid => (serde_json::Value::Null, serde_json::json!("invalid")),
+        _ => (serde_json::Value::Null, serde_json::json!("unreadable")),
     }
 }
 fn encode_inspection(

@@ -803,6 +803,7 @@ mod tests {
 
 /// What the interface can tell about an object before any content is read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum ObjectKind {
     /// A directory.
     Directory,

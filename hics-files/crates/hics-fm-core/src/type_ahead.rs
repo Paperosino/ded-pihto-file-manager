@@ -14,6 +14,7 @@ pub struct MatchText<'a> {
 
 /// Match class in increasing relevance order. No glob or regex syntax is interpreted.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+#[non_exhaustive]
 pub enum MatchKind {
     /// Ordered characters with gaps.
     Subsequence,

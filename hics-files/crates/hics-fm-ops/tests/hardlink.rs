@@ -291,12 +291,7 @@ async fn hardlink_journal_policy_requires_source_observation_and_matching_kind()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = tempfile::tempdir()?;
     let expected = identity(root.path()).await?;
-    let policy = HardlinkPolicy {
-        expected_parent: expected.into(),
-        expected_parent_mount: expected.mount_id,
-        expected_source_mount: expected.mount_id,
-        strict_durability: true,
-    };
+    let policy = HardlinkPolicy::strict(expected, expected.mount_id);
     let mut journal = Journal::open(&root.path().join("undo.jsonl"), Limits::default())?;
     for (kind, observed, hardlink) in [
         (MutationKind::Hardlink, Some(expected.into()), None),
@@ -305,7 +300,11 @@ async fn hardlink_journal_policy_requires_source_observation_and_matching_kind()
         (
             MutationKind::Hardlink,
             Some(expected.into()),
-            Some(HardlinkPolicy { strict_durability: false, ..policy }),
+            Some({
+                let mut invalid = policy;
+                invalid.strict_durability = false;
+                invalid
+            }),
         ),
     ] {
         let event = Event::new(

@@ -9,6 +9,7 @@ use std::{
 
 /// Host-selected persistent directories for one Qt process.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct QtProfile {
     pub(crate) search: SearchPaths,
     state: PathBuf,

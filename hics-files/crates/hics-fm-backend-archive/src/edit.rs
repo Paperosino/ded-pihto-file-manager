@@ -16,6 +16,7 @@ use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 /// One edit to a local archive. Creation never replaces an existing path.
+#[non_exhaustive]
 pub enum Edit<'a> {
     /// Each source contributes its basename.
     Create(&'a [std::path::PathBuf]),

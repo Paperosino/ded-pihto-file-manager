@@ -91,6 +91,7 @@ pub struct TextTerm {
 
 /// A recognised field prefix.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Field {
     /// `name:` — the file name.
     Name,
@@ -129,6 +130,7 @@ impl Field {
 
 /// A comparison operator in a range expression.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Comparison {
     /// `>`
     Greater,
