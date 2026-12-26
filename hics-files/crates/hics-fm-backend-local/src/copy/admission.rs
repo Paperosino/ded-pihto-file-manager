@@ -81,41 +81,23 @@ impl crate::LocalBackend {
             || context.portal_sources.is_some()
             || context.direct_copy_confirmed
             || context.copy_progress.is_some()
-            || !requests.iter().all(|(from, to)| {
-                from.is_local()
-                    && to.is_local()
-                    && from != to
-                    && crate::namespace::split(to)
-                        .is_ok_and(|(path, _)| path == directory.local_bytes())
-            })
         {
             return Ok(Vec::new());
         }
-        let files = requests.to_vec();
-        crate::blocking::run_mutation(context, move |cx| {
-            let Some((parent, fd)) = &cx.batch_directory else { return Ok(Vec::new()) };
-            if !crate::sys::batch_filesystem(fd.as_raw_fd()) {
+        let mut files = Vec::with_capacity(requests.len());
+        for (from, to) in requests {
+            if !from.is_local() || !to.is_local() || from == to {
                 return Ok(Vec::new());
             }
-            let mut options = CopyFileOptions::private_data();
-            options.expected_target_parent =
-                crate::sys::stat_at(fd.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-                    .map_err(|e| VfsError::from_io(e, parent))?
-                    .local_identity;
-            if options.expected_target_parent.is_none() {
+            let Ok((parent, name)) = crate::namespace::split(to) else {
+                return Ok(Vec::new());
+            };
+            if parent != directory.local_bytes() {
                 return Ok(Vec::new());
             }
-            let mut results = Vec::with_capacity(files.len());
-            for (from, to) in files {
-                let result = copy_inner(&from, &to, options, None, cx, |_| {});
-                let stop = result.is_err();
-                results.push(result);
-                if stop {
-                    break;
-                }
-            }
-            Ok(results)
-        })
-        .await
+            files.push((from.clone(), to.clone(), name));
+        }
+        crate::blocking::run_mutation(context, move |cx| execute::private_window(files, cx, |_| {}))
+            .await
     }
 }

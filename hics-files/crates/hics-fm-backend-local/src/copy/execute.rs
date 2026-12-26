@@ -6,13 +6,77 @@ pub(super) fn copy_inner(
     options: CopyFileOptions,
     decision: impl Into<Option<hics_fm_core::ModeDecision>>,
     context: &OpContext,
+    checkpoint: impl FnMut(Checkpoint),
+) -> Result<CopyReceipt, VfsError> {
+    execute(from, to, options, decision.into(), context, None, checkpoint)
+}
+
+struct WindowTarget<'a> {
+    parent: &'a [u8],
+    name: CString,
+    fd: &'a std::sync::Arc<File>,
+    identity: hics_fm_vfs::LocalIdentity,
+}
+
+pub(super) fn private_window(
+    files: Vec<(Uri, Uri, CString)>,
+    context: &OpContext,
+    mut checkpoint: impl FnMut(Checkpoint),
+) -> Result<Vec<Result<CopyReceipt, VfsError>>, VfsError> {
+    let Some((parent, fd)) = &context.batch_directory else { return Ok(Vec::new()) };
+    if !crate::sys::batch_filesystem(fd.as_raw_fd()) {
+        return Ok(Vec::new());
+    }
+    let Some(identity) =
+        crate::sys::stat_at(fd.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+            .map_err(|e| VfsError::from_io(e, parent))?
+            .local_identity
+    else {
+        return Ok(Vec::new());
+    };
+    let mut results = Vec::with_capacity(files.len());
+    for (from, to, name) in files {
+        // Only this window derives its expectation from this same live handle.
+        // Its inode and mount stay pinned across renames. The path does not.
+        let target = WindowTarget { parent: parent.local_bytes(), name, fd, identity };
+        let result = execute(
+            &from,
+            &to,
+            CopyFileOptions::private_data(),
+            None,
+            context,
+            Some(target),
+            &mut checkpoint,
+        );
+        let stop = result.is_err();
+        results.push(result);
+        if stop {
+            break;
+        }
+    }
+    Ok(results)
+}
+
+fn execute(
+    from: &Uri,
+    to: &Uri,
+    options: CopyFileOptions,
+    decision: Option<hics_fm_core::ModeDecision>,
+    context: &OpContext,
+    window: Option<WindowTarget<'_>>,
     mut checkpoint: impl FnMut(Checkpoint),
 ) -> Result<CopyReceipt, VfsError> {
     context.blocking_copy_step()?;
     if options.preserve_acl && !options.preserve_mode {
         return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
     }
-    let (target_parent, target_name) = crate::namespace::split(to)?;
+    let (target_parent, target_name, verified) = match window {
+        Some(target) => (target.parent, target.name, Some((target.fd, target.identity))),
+        None => {
+            let (parent, name) = crate::namespace::split(to)?;
+            (parent, name, None)
+        },
+    };
     let pinned = crate::prepare::pin_copy_source(from, context)?;
     if let Some(expected) = options.expected_source {
         let observed = crate::sys::stat_at(
@@ -80,12 +144,15 @@ pub(super) fn copy_inner(
         return Err(VfsError::SourceChanged { uri: from.clone() });
     }
     let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
-    let shared = context
-        .batch_directory
-        .as_ref()
-        .filter(|(dir, _)| dir.local_bytes() == target_parent)
-        .zip(options.expected_target_parent);
-    let target = if let Some(((_, fd), expected)) = shared {
+    let shared = verified.or_else(|| {
+        context
+            .batch_directory
+            .as_ref()
+            .filter(|(dir, _)| dir.local_bytes() == target_parent)
+            .map(|(_, fd)| fd)
+            .zip(options.expected_target_parent)
+    });
+    let target = if let Some((fd, expected)) = shared {
         check_directory(target_parent, expected, to)?;
         fd.clone()
     } else {
@@ -104,7 +171,7 @@ pub(super) fn copy_inner(
             return Err(VfsError::DestinationChanged { uri: to.clone() });
         }
     }
-    let decision = match decision.into() {
+    let decision = match decision {
         Some(decision) => decision,
         None => {
             context.blocking_copy_step()?;
@@ -465,4 +532,56 @@ pub(super) fn copy_inner(
     receipt.published_identity = published_identity;
     receipt.warnings = warnings;
     Ok(receipt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, sync::Arc};
+
+    fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
+        Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())
+    }
+
+    #[test]
+    fn private_window_rechecks_parent_between_files_and_before_link()
+    -> Result<(), Box<dyn std::error::Error>> {
+        for swap in [Checkpoint::Published, Checkpoint::BeforePublish] {
+            let root = tempfile::tempdir()?;
+            let dst = root.path().join("dst");
+            let old = root.path().join("old");
+            fs::create_dir(&dst)?;
+            let mut context = OpContext::new(hics_fm_core::DirGeneration(1));
+            context.batch_directory = Some((uri(&dst)?, Arc::new(File::open(&dst)?)));
+            let mut files = Vec::new();
+            for name in ["first", "second", "third"] {
+                let src = root.path().join(name);
+                fs::write(&src, name)?;
+                let to = uri(&dst.join(name))?;
+                let (_, leaf) = crate::namespace::split(&to)?;
+                files.push((uri(&src)?, to, leaf));
+            }
+            let mut stages = 0;
+            let mut replaced = Ok(());
+            let expected_stages = if swap == Checkpoint::Published { 1 } else { 2 };
+            let results = private_window(files, &context, |point| {
+                if point == Checkpoint::StageOpened {
+                    stages += 1;
+                }
+                if point == swap && stages == expected_stages {
+                    replaced = fs::rename(&dst, &old).and_then(|()| fs::create_dir(&dst));
+                }
+            })?;
+            replaced?;
+            assert!(
+                matches!(results.as_slice(), [Ok(_), Err(VfsError::DestinationChanged { .. })]),
+                "unexpected prefix after swap at {swap:?}: {results:?}"
+            );
+            assert_eq!(stages, expected_stages, "staging after swap at {swap:?}");
+            assert_eq!(fs::read(old.join("first"))?, b"first", "prefix at {swap:?}");
+            assert_eq!(fs::read_dir(&old)?.count(), 1, "old directory at {swap:?}");
+            assert_eq!(fs::read_dir(&dst)?.count(), 0, "replacement at {swap:?}");
+        }
+        Ok(())
+    }
 }
