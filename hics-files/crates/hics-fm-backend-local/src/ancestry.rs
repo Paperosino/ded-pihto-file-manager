@@ -130,7 +130,7 @@ fn trace_ancestry(
 }
 
 #[cfg(test)]
-mod ancestry_change_tests {
+mod tests {
     use super::*;
 
     #[test]
