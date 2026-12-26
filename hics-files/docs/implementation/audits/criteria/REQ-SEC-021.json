@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-SEC-021",
   "spec": "| REQ-SEC-021 | Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`. | MUST |",
-  "build": "d62610f437673992579cfcf17977a345fca32271",
-  "review": "Самопроверка §32 вне DSH. Трасса системных вызовов и границы в TRASH_DESCRIPTOR.md.",
+  "build": "12d27cf40d0c405256a68bee218dee69322c7ca1",
+  "review": "Самопроверка §32 вне DSH. Три адресных теста под strace.",
   "criteria": [
+    {
+      "condition": "Публиковать копию относительно каталога назначения и проверенного каталога дескрипторов",
+      "expected": "Сохранить inode при замене имени и байты имени после rename. Занятую цель не менять.",
+      "observed": "readlinkat(11, \"5\", …), linkat(11, \"5\", 7, \"source\", AT_SYMLINK_FOLLOW) → EEXIST, затем copy → 0. Потоковый target → 0.",
+      "route": "docs/implementation/TRASH_DESCRIPTOR.md",
+      "check": "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement + rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
+        "rust:hics-fm-backend-local:copy_stream::stream_tests::archive_stream_copies_to_local_only_after_finish_verification"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Запретить выход через вложенное монтирование и подмену каталога при очистке",
       "expected": "Отказ EXDEV на границе тома, отказ ESTALE при замене, внешняя цель ссылки цела.",
@@ -171,5 +183,5 @@
       "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Проверка допуска и именованных операций очистки по дескрипторам. Общие критерии остаются открыты."
+  "criteria_change": "Публикация и чтение пути через общий ProcPin. Глобальная проверка других бэкендов остаётся открытой."
 }

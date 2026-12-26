@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · 12d27cf4. ProcPin для linkat и readlinkat, 82 этапа диагностики PASS. [Границы](TRASH_DESCRIPTOR.md).
+
 26 декабря · ec1b19af. Срабатывания cargo-deny 23 → 18. Rust 1.85 сохранён. Локальная база, новых met нет. [Сводка](SUPPLY_CHAIN.md).
 
 26 декабря · 8c44bc15. Срабатывания cargo-deny 28 → 23. Rust 1.85 сохранён. Локальная база, новых met нет. [Сводка](SUPPLY_CHAIN.md).
