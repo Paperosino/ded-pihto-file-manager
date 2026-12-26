@@ -54,6 +54,7 @@ FTP = "crates/hics-fm-storage/src/native/ftp.rs"
 S3 = "crates/hics-fm-storage/src/native/s3.rs"
 STORAGE_CARGO = "crates/hics-fm-storage/Cargo.toml"
 METRICS = "crates/hics-fm-storage/src/metrics.rs"
+CLI_USAGE = "crates/hics-fm-cli/src/usage.rs"
 CLI_MAIN = "crates/hics-fm-cli/src/lib.rs"
 CLI_TEST = "crates/hics-fm-cli/tests/journal.rs"
 PROTOCOL_FIXTURE = "scripts/protocol_fixture.py"
@@ -671,6 +672,13 @@ def smb_transport_problems(smb: str, worker_raw: str) -> list[str]:
     return problems
 
 
+def cli_usage_problems(main: str, usage: str) -> list[str]:
+    if ("mod usage;" not in main or "use usage::Usage;" not in main
+            or "struct Usage(pub(crate) &'static str);" not in usage):
+        return ["CLI Usage must import the static diagnostic type from usage.rs"]
+    return []
+
+
 def environment_problems(root: Path) -> list[str]:
     problems: list[str] = []
     env_re = re.compile(
@@ -703,10 +711,7 @@ def environment_problems(root: Path) -> list[str]:
                     )
 
     main = production_rust(read_text(root / CLI_MAIN))
-    if "struct Usage(&'static str);" not in main:
-        problems.append(
-            "CLI Usage error is not a static string; raw argv may reach diagnostics"
-        )
+    problems.extend(cli_usage_problems(main, production_rust(read_text(root / CLI_USAGE))))
     if "env::args_os().skip(1)" not in main:
         problems.append("CLI argument entry point changed; re-audit credential echo")
 
@@ -879,6 +884,12 @@ def self_tests(root: Path, report: Report) -> None:
         "making SessionSecret Debug print self.0 is rejected",
         f"mutation={bad != native_raw}; problems={found[:4]}",
     )
+
+    usage = production_rust(read_text(root / CLI_USAGE))
+    bad = usage.replace("&'static str", "String")
+    found = cli_usage_problems(production_rust(read_text(root / CLI_MAIN)), bad)
+    report.check("REQ-SEC-081", "negative-control-cli-usage-string",
+                 bad != usage and bool(found), "owned Usage diagnostics rejected", str(found))
 
     bad = smb_raw.replace(
         '.args(["-I", "-B", "-c", include_str!("smb_worker.py")])',

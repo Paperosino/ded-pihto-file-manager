@@ -970,11 +970,8 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != mount_prompt_raw}; problems={found[:4]}",
     )
 
-    bad = read_text(root / PREFERENCES).replace(
-        "pub(crate) fn allow_reflink() -> bool {",
-        'pub(crate) fn allow_reflink() -> bool { let password = "x";',
-        1,
-    )
+    # Inject a field in the production section, independent of unrelated function names.
+    bad = "struct SavedPreferences { password: String }\n" + read_text(root / PREFERENCES)
     mutated_modules = dict(config_modules)
     mutated_modules[PREFERENCES] = production_rust(bad)
     found = config_secret_problems(

@@ -22,7 +22,10 @@ BACKEND_SRC = "crates/hics-fm-backend-local/src"
 # lists the exact flag/primitive evidence that must exist in the real source.
 MUTATION_GUARDS = (
     ("crates/hics-fm-backend-local/src/namespace.rs", (
-        "libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC",
+        "entry(parent, libc::O_PATH | libc::O_DIRECTORY)",
+        "absolute(path, flags, 0).map(File::from)",
+        "OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC",
+        "ResolveFlags::NO_MAGICLINKS",
         "openat2(", "flags | OFlags::CLOEXEC", "ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS",
     )),
     ("crates/hics-fm-backend-local/src/sys.rs", ("open_at",)),
@@ -75,11 +78,11 @@ MUTATION_GUARDS = (
     ("crates/hics-fm-backend-local/src/trash.rs", (
         "libc::O_PATH | libc::O_NOFOLLOW",
         "rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK",
-        "libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC",
+        "crate::namespace::entry(", "libc::O_DIRECTORY | libc::O_NOFOLLOW",
     )),
     ("crates/hics-fm-backend-local/src/trash/location.rs", (
-        "libc::O_NOFOLLOW | libc::O_NONBLOCK",
-        "libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC",
+        "crate::namespace::entry(original.as_os_str().as_bytes(), libc::O_PATH | libc::O_NOFOLLOW)",
+        "crate::namespace::entry(", "libc::O_DIRECTORY | libc::O_NOFOLLOW",
     )),
     ("crates/hics-fm-backend-local/src/permission_edit.rs", (
         "PermissionFailure::Symlink",

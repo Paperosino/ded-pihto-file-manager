@@ -36,6 +36,7 @@ CREATE_FILE = "crates/hics-fm-backend-local/src/create_file.rs"
 RENAME = "crates/hics-fm-backend-local/src/rename.rs"
 COPY = "crates/hics-fm-backend-local/src/copy.rs"
 TRASH = "crates/hics-fm-backend-local/src/trash.rs"
+NAMESPACE = "crates/hics-fm-backend-local/src/namespace.rs"
 TRASH_LOCATION = "crates/hics-fm-backend-local/src/trash/location.rs"
 TRASH_SIZES = "crates/hics-fm-backend-local/src/trash_sizes.rs"
 SEARCH_DURABLE = "crates/hics-fm-search/src/durable.rs"
@@ -401,12 +402,26 @@ def catalog_problems(durable: str, durable_raw: str) -> list[str]:
     return problems
 
 
+def namespace_problems(namespace: str) -> list[str]:
+    problems: list[str] = []
+    need_body(problems, "namespace::entry", squash(fn_body(namespace, "entry")), (
+        "absolute(path, flags, 0).map(File::from)",
+    ))
+    need_body(problems, "namespace::absolute", squash(fn_body(namespace, "absolute")), (
+        "openat2(", "CWD,", "path,",
+        "OFlags::from_bits_retain(u32::from_ne_bytes(flags.to_ne_bytes())) | OFlags::CLOEXEC",
+        "ResolveFlags::NO_MAGICLINKS",
+    ))
+    return problems
+
+
 def trash_root_problems(location: str, trash: str, safety_raw: str,
                         trash_test_raw: str) -> list[str]:
     problems: list[str] = []
     need_body(problems, "trash open_private_dir()",
               squash(fn_body(location, "open_private_dir")), (
-        "libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC",
+        "crate::namespace::entry(", "path.as_os_str().as_encoded_bytes(),",
+        "libc::O_DIRECTORY | libc::O_NOFOLLOW",
     ))
     need_body(problems, "trash private_dir_meta()",
               squash(fn_body(location, "private_dir_meta")), (
@@ -452,11 +467,12 @@ def trash_root_problems(location: str, trash: str, safety_raw: str,
     ))
     need_body(problems, "trash open_directory()",
               squash(fn_body(trash, "open_directory")), (
-        "libc::O_PATH | libc::O_DIRECTORY | libc::O_CLOEXEC",
+        "crate::namespace::entry(path.as_os_str().as_encoded_bytes(), libc::O_PATH | libc::O_DIRECTORY)",
     ))
     need_body(problems, "trash trash_impl() descriptors",
               squash(fn_body(trash, "trash_impl")), (
-        ".custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)",
+        "let claim_dir = crate::namespace::entry(", "info_dir.as_os_str().as_encoded_bytes(),",
+        "libc::O_DIRECTORY | libc::O_NOFOLLOW",
         "let target_dir = trash_directory(&files_dir)?;",
         "let current_info = trash_directory(&info_dir)?;",
         "let parent = crate::namespace::open(parent_bytes, &uri).map_err(source_error)?;",
@@ -562,8 +578,18 @@ def known_hosts_problems(auth: str, sftp_raw: str) -> list[str]:
 
 def trash_sizes_problems(sizes: str, sizes_test_raw: str) -> list[str]:
     problems: list[str] = []
-    write = squash(fn_body(sizes, "write"))
-    need_body(problems, "trash_sizes::write()", write, (
+    need_body(problems, "trash_sizes::root()", squash(fn_body(sizes, "root")), (
+        "crate::namespace::entry(", "location.root.as_os_str().as_bytes(),",
+        "libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW",
+    ))
+    need_body(problems, "trash_sizes::write()", squash(fn_body(sizes, "write")), (
+        "let dir = root(location)", "write_at(location, &dir, entries)",
+    ))
+    write = squash(fn_body(sizes, "write_at"))
+    need_body(problems, "trash_sizes::write_at()", write, (
+        "AtFlags::SYMLINK_NOFOLLOW", "named.st_dev != held.dev()", "named.st_ino != held.ino()",
+        "named.st_nlink != 1", "verify(&file).and_then(",
+
         "let target = location.root.join(FILE_NAME);",
         'format!(".directorysizes.{}.tmp", std::process::id())',
         "crate::namespace::beneath(",
@@ -571,8 +597,8 @@ def trash_sizes_problems(sizes: str, sizes_test_raw: str) -> list[str]:
         "file.write_all(body.as_bytes())",
         "file.sync_all()",
         "verify(&file)?;",
-        "rustix::fs::renameat(&dir, temporary.as_str(), &dir, FILE_NAME)",
-        "rustix::fs::unlinkat(&dir, temporary.as_str(), AtFlags::empty())",
+        "rustix::fs::renameat(dir, temporary.as_str(), dir, FILE_NAME)",
+        "rustix::fs::unlinkat(dir, temporary.as_str(), AtFlags::empty())",
     ))
     guard = EXISTS_GUARD_RE.search(sizes)
     if guard:
@@ -687,6 +713,13 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != durable_raw}; problems={found[:4]}",
     )
 
+    namespace = production_rust(read_text(root / NAMESPACE))
+    for flag in ("OFlags::CLOEXEC", "ResolveFlags::NO_MAGICLINKS"):
+        bad = namespace.replace(flag, "Default::default()")
+        found = namespace_problems(bad)
+        report.check("REQ-SEC-023", "negative-control-" + flag.split("::")[-1].lower(),
+                     bad != namespace and bool(found), "missing namespace flag rejected", str(found))
+
     bad = location_raw.replace(
         "let parent_dir = open_private_dir(parent)?;",
         "let parent_dir = OpenOptions::new().read(true)"
@@ -793,7 +826,8 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
         "; ".join(problems[:10]),
     )
 
-    problems = trash_root_problems(location, trash, safety_raw, trash_test_raw)
+    problems = namespace_problems(production_rust(read_text(root / NAMESPACE)))
+    problems.extend(trash_root_problems(location, trash, safety_raw, trash_test_raw))
     report.check(
         "REQ-SEC-023", "trash-root-created-through-descriptor",
         not problems,
