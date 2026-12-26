@@ -1413,11 +1413,6 @@ mod tests {
         assert_eq!(invalid.to_string(), before, "rejected path mutated document");
         Ok(())
     }
-}
-
-#[cfg(test)]
-mod l2_codec_tests {
-    use super::*;
 
     #[test]
     fn l2_codec_defaults_to_webp_and_selects_both_spellings()

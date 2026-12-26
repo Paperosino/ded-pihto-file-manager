@@ -70,92 +70,6 @@ mod transfer;
 use transfer::TransferPaths;
 
 #[cfg(test)]
-mod privilege_tests {
-    //! Privilege-bit ordering checks.
-    use super::*;
-    use hics_fm_core::DirGeneration;
-    use std::{os::unix::ffi::OsStrExt, path::Path};
-
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
-    fn roomy() -> hics_fm_core::ModeDecision {
-        hics_fm_core::choose_mode(0, Some(u128::MAX / 2), 1 << 40)
-    }
-    fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
-        Uri::from_absolute_bytes(path.as_os_str().as_bytes())
-    }
-    fn context() -> OpContext {
-        OpContext::new(DirGeneration(1))
-    }
-    fn options() -> CopyFileOptions {
-        let mut options = CopyFileOptions::private_data();
-        options.reflink = false;
-        options
-    }
-
-    fn supplementary_group(exclude: u32) -> Option<u32> {
-        let status = std::fs::read_to_string("/proc/self/status").ok()?;
-        let line = status.lines().find(|line| line.starts_with("Groups:"))?;
-        line.strip_prefix("Groups:")?
-            .split_whitespace()
-            .filter_map(|value| value.parse::<u32>().ok())
-            .find(|gid| *gid != exclude)
-    }
-
-    #[test]
-    fn owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order() -> TestResult {
-        let root = tempfile::tempdir()?;
-        let src = root.path().join("sgid-source");
-        let dst = root.path().join("sgid-target");
-        std::fs::write(&src, b"owner and mode payload")?;
-        let primary_gid = std::fs::metadata(&src)?.gid();
-        let Some(group) = supplementary_group(primary_gid) else {
-            hics_fm_core::test_support::skipped(
-                "owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
-                "the process has no supplementary group for a successful fchown fixture",
-            );
-            return Ok(());
-        };
-        // chown clears SUID/SGID, so set the source group before applying the
-        // privileged and sticky bits that the copy is expected to reproduce.
-        std::os::unix::fs::chown(&src, None, Some(group))?;
-        std::fs::set_permissions(&src, Permissions::from_mode(0o7750))?;
-        let mut policy = options();
-        policy.preserve_mode = true;
-        policy.preserve_owner = true;
-        policy.preserve_times = true;
-        let mut stages = Vec::new();
-        let receipt = copy_inner(&uri(&src)?, &uri(&dst)?, policy, roomy(), &context(), |step| {
-            stages.push(step)
-        })?;
-        assert_eq!(
-            stages,
-            [
-                Checkpoint::SourcePinned,
-                Checkpoint::SourceOpened,
-                Checkpoint::StageOpened,
-                Checkpoint::Chunk(CopyMethod::Buffered),
-                Checkpoint::DataComplete,
-                Checkpoint::OwnerResolved,
-                Checkpoint::MetadataApplied,
-                Checkpoint::ModeApplied,
-                Checkpoint::PrivilegeBitsApplied,
-                Checkpoint::TimesApplied,
-                Checkpoint::BeforePublish,
-                Checkpoint::SourceRevalidated,
-                Checkpoint::Published,
-            ],
-            "metadata stage order for owner+SGID+sticky copy"
-        );
-        let meta = std::fs::metadata(&dst)?;
-        assert_eq!(meta.uid(), std::fs::metadata(&src)?.uid(), "source uid after copy");
-        assert_eq!(meta.gid(), group, "source gid after copy");
-        assert_eq!(meta.mode() & 0o7777, 0o7750, "SUID, SGID and sticky bits after copy");
-        assert!(receipt.warnings.is_empty(), "a permitted owner change is not a warning");
-        Ok(())
-    }
-}
-
-#[cfg(test)]
 mod tests {
     /// A decision that selects the safe path, so tests that predate the mode choice keep
     /// exercising staging and atomic publication.
@@ -1208,72 +1122,70 @@ mod tests {
         assert_eq!(std::fs::read_dir(root.path())?.count(), 1);
         Ok(())
     }
-}
 
-#[cfg(test)]
-mod sync_tests {
-    use super::*;
-    use std::os::unix::fs::MetadataExt;
+    fn supplementary_group(exclude: u32) -> Option<u32> {
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let line = status.lines().find(|line| line.starts_with("Groups:"))?;
+        line.strip_prefix("Groups:")?
+            .split_whitespace()
+            .filter_map(|value| value.parse::<u32>().ok())
+            .find(|gid| *gid != exclude)
+    }
 
-    /// REQ-META-042: the check before publishing sees an in-place edit.
-    ///
-    /// The file keeps its inode and its device; only its size and mtime move. An identity
-    /// comparison alone would pass and the copy would publish stale bytes, so this test
-    /// changes the content without replacing the file.
     #[test]
-    fn an_in_place_edit_is_visible_to_the_forced_check() -> Result<(), Box<dyn std::error::Error>> {
+    fn owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order() -> TestResult {
         let root = tempfile::tempdir()?;
-        let path = root.path().join("source");
-        std::fs::write(&path, vec![0x41u8; 64 * 1024])?;
-        let from = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
-        let file = std::fs::File::open(&path)?;
-        let pinned = file.metadata()?;
-
-        // Unchanged: the check passes.
-        assert!(
-            unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
-            "an untouched file must pass"
-        );
-
-        // Edited in place: same inode, different bytes and size. The check compares size
-        // as well as mtime precisely so it does not depend on the clock advancing.
-        std::fs::write(&path, vec![0x42u8; 1024])?;
-        let after = std::fs::metadata(&path)?;
+        let src = root.path().join("sgid-source");
+        let dst = root.path().join("sgid-target");
+        std::fs::write(&src, b"owner and mode payload")?;
+        let primary_gid = std::fs::metadata(&src)?.gid();
+        let Some(group) = supplementary_group(primary_gid) else {
+            hics_fm_core::test_support::skipped(
+                "owner_sgid_sticky_and_privilege_bits_follow_the_required_stage_order",
+                "the process has no supplementary group for a successful fchown fixture",
+            );
+            return Ok(());
+        };
+        // chown clears SUID/SGID, so set the source group before applying the
+        // privileged and sticky bits that the copy is expected to reproduce.
+        std::os::unix::fs::chown(&src, None, Some(group))?;
+        std::fs::set_permissions(&src, Permissions::from_mode(0o7750))?;
+        let mut policy = options();
+        policy.preserve_mode = true;
+        policy.preserve_owner = true;
+        policy.preserve_times = true;
+        let mut stages = Vec::new();
+        let receipt = copy_inner(&uri(&src)?, &uri(&dst)?, policy, roomy(), &context(), |step| {
+            stages.push(step)
+        })?;
         assert_eq!(
-            after.ino(),
-            pinned.ino(),
-            "the inode must not change for this test to mean anything"
+            stages,
+            [
+                Checkpoint::SourcePinned,
+                Checkpoint::SourceOpened,
+                Checkpoint::StageOpened,
+                Checkpoint::Chunk(CopyMethod::Buffered),
+                Checkpoint::DataComplete,
+                Checkpoint::OwnerResolved,
+                Checkpoint::MetadataApplied,
+                Checkpoint::ModeApplied,
+                Checkpoint::PrivilegeBitsApplied,
+                Checkpoint::TimesApplied,
+                Checkpoint::BeforePublish,
+                Checkpoint::SourceRevalidated,
+                Checkpoint::Published,
+            ],
+            "metadata stage order for owner+SGID+sticky copy"
         );
-        assert!(
-            !unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
-            "an in-place edit must be detected through the pinned descriptor"
-        );
+        let meta = std::fs::metadata(&dst)?;
+        assert_eq!(meta.uid(), std::fs::metadata(&src)?.uid(), "source uid after copy");
+        assert_eq!(meta.gid(), group, "source gid after copy");
+        assert_eq!(meta.mode() & 0o7777, 0o7750, "SUID, SGID and sticky bits after copy");
+        assert!(receipt.warnings.is_empty(), "a permitted owner change is not a warning");
         Ok(())
     }
-}
 
-#[cfg(test)]
-mod timing_tests {
-    //! copy timing tests module (tests).
-    use super::*;
-    use std::path::Path;
     use std::time::{Duration, Instant};
-    type TestResult = Result<(), Box<dyn std::error::Error>>;
-    fn roomy() -> hics_fm_core::ModeDecision {
-        hics_fm_core::choose_mode(0, Some(u128::MAX / 2), 1 << 40)
-    }
-    fn uri(path: &Path) -> Result<Uri, hics_fm_core::UriError> {
-        use std::os::unix::ffi::OsStrExt;
-        Uri::from_absolute_bytes(path.as_os_str().as_bytes())
-    }
-    fn context() -> OpContext {
-        OpContext::new(hics_fm_core::DirGeneration(1))
-    }
-    fn options() -> CopyFileOptions {
-        let mut options = CopyFileOptions::private_data();
-        options.reflink = false;
-        options
-    }
     #[test]
     fn rename_of_pinned_source_continues_operation() -> TestResult {
         let root = tempfile::tempdir()?;
@@ -1422,6 +1334,48 @@ mod timing_tests {
             "blocked pause cancellation must return Cancelled, got {result:?}"
         );
         hics_fm_test_fs::assert_absent!(target, "a cancelled blocked copy must not publish");
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::*;
+    use std::os::unix::fs::MetadataExt;
+
+    /// REQ-META-042: the check before publishing sees an in-place edit.
+    ///
+    /// The file keeps its inode and its device; only its size and mtime move. An identity
+    /// comparison alone would pass and the copy would publish stale bytes, so this test
+    /// changes the content without replacing the file.
+    #[test]
+    fn an_in_place_edit_is_visible_to_the_forced_check() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("source");
+        std::fs::write(&path, vec![0x41u8; 64 * 1024])?;
+        let from = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
+        let file = std::fs::File::open(&path)?;
+        let pinned = file.metadata()?;
+
+        // Unchanged: the check passes.
+        assert!(
+            unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
+            "an untouched file must pass"
+        );
+
+        // Edited in place: same inode, different bytes and size. The check compares size
+        // as well as mtime precisely so it does not depend on the clock advancing.
+        std::fs::write(&path, vec![0x42u8; 1024])?;
+        let after = std::fs::metadata(&path)?;
+        assert_eq!(
+            after.ino(),
+            pinned.ino(),
+            "the inode must not change for this test to mean anything"
+        );
+        assert!(
+            !unchanged_strictly(file.as_raw_fd(), &file, &from, &pinned)?,
+            "an in-place edit must be detected through the pinned descriptor"
+        );
         Ok(())
     }
 }

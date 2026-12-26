@@ -789,105 +789,7 @@ mod tests {
             64
         );
     }
-}
 
-#[cfg(test)]
-mod width_tests {
-    use super::*;
-
-    fn key(path: &str) -> FolderKey<'_> {
-        FolderKey { path, important: false }
-    }
-
-    /// REQ-VIEW-031: widths are stored with the folder, so reopening it restores them.
-    #[test]
-    fn column_widths_round_trip_with_the_folder() {
-        let mut choices = ViewStore::new(10);
-        let a = key("file:///a");
-        let b = key("file:///b");
-        let mut state = choices.resolve(&a);
-        state.detail_columns = [true, false];
-        state.property_column = "field:year".into();
-        choices.remember_if_changed(&a, &state);
-        assert_eq!(choices.resolve(&b).detail_columns, [false, false]);
-        assert!(choices.resolve(&b).property_column.is_empty(), "property escaped folder");
-        state.property_column = "uid".into();
-        state.detail_columns = [false, true];
-        choices.remember_if_changed(&b, &state);
-        assert_eq!(choices.resolve(&a).detail_columns, [true, false]);
-        assert_eq!(choices.resolve(&b).detail_columns, [false, true]);
-        assert_eq!(choices.resolve(&a).property_column, "field:year");
-        assert_eq!(choices.resolve(&b).property_column, "uid");
-
-        let mut store = ViewStore::new(10);
-        let state = ViewState { column_widths: [320, 90, 140, 60], ..ViewState::default() };
-        store.remember(&key("/a"), &state);
-        assert_eq!(store.resolve(&key("/a")).column_widths, [320, 90, 140, 60]);
-    }
-
-    /// Widths take part in the override scheme, so a folder that only changed them still
-    /// follows the global for everything else.
-    #[test]
-    fn widths_are_an_override_like_any_other_field() {
-        let mut store = ViewStore::new(10);
-        store.set_global(&ViewState { zoom: 48, ..ViewState::default() });
-        let own = ViewState { zoom: 48, column_widths: [400, 0, 0, 0], ..ViewState::default() };
-        store.remember(&key("/a"), &own);
-        assert_eq!(store.overrides_of("/a"), Overrides::WIDTHS);
-        let resolved = store.resolve(&key("/a"));
-        assert_eq!(resolved.column_widths, [400, 0, 0, 0]);
-        assert_eq!(resolved.zoom, 48, "the global zoom still applies");
-    }
-
-    /// A descendant inherits the ancestor's widths, because they are overrides.
-    #[test]
-    fn a_subfolder_inherits_the_ancestors_widths() {
-        let mut store = ViewStore::new(10);
-        let parent = ViewState { column_widths: [300, 80, 0, 0], ..ViewState::default() };
-        store.remember(&key("/a"), &parent);
-        assert_eq!(store.resolve(&key("/a/b/c")).column_widths, [300, 80, 0, 0]);
-    }
-
-    /// The stored width must come back after the folder is closed and reopened, which is
-    /// the whole point of remembering it.
-    #[test]
-    fn a_width_survives_navigation_away_and_back() {
-        let mut store = ViewStore::new(10);
-        let state = ViewState { column_widths: [512, 120, 180, 64], ..ViewState::default() };
-        store.remember(&key("/a"), &state);
-        // Navigate elsewhere, then back.
-        let _ = store.resolve(&key("/b"));
-        assert_eq!(store.resolve(&key("/a")).column_widths, [512, 120, 180, 64]);
-    }
-
-    #[test]
-    fn auto_fit_never_returns_less_than_the_minimum() {
-        assert_eq!(auto_fit_width(10.0, 8.0), MIN_COLUMN_WIDTH);
-        assert_eq!(auto_fit_width(0.0, 0.0), MIN_COLUMN_WIDTH);
-        // A normal measurement plus padding becomes the width.
-        assert_eq!(auto_fit_width(100.0, 16.0), 116);
-    }
-
-    #[test]
-    fn auto_fit_handles_a_silly_measurement_without_wrapping() {
-        assert_eq!(auto_fit_width(100.01, 0.0), 101);
-        assert_eq!(auto_fit_width(65536.0, 0.0), 16384);
-        // A NaN or an enormous value must not produce a tiny column through an overflow.
-        assert_eq!(auto_fit_width(f64::NAN, 8.0), MIN_COLUMN_WIDTH);
-        assert!(
-            auto_fit_width(1.0e9, 8.0) >= MIN_COLUMN_WIDTH,
-            "an enormous measurement must clamp to at least the minimum width"
-        );
-        assert_eq!(auto_fit_width(-50.0, 8.0), MIN_COLUMN_WIDTH);
-    }
-}
-
-#[cfg(test)]
-mod bounded_lru_tests {
-    use super::*;
-    fn key(path: &str) -> FolderKey<'_> {
-        FolderKey { path, important: false }
-    }
     #[test]
     fn exact_places_survive_6000_home_descendants_under_the_hard_limit() {
         let mut store = ViewStore::default();
@@ -988,5 +890,87 @@ mod bounded_lru_tests {
             "the oldest folder is still evicted after the rebase: {:?}",
             store.paths()
         );
+    }
+
+    /// REQ-VIEW-031: widths are stored with the folder, so reopening it restores them.
+    #[test]
+    fn column_widths_round_trip_with_the_folder() {
+        let mut choices = ViewStore::new(10);
+        let a = key("file:///a");
+        let b = key("file:///b");
+        let mut state = choices.resolve(&a);
+        state.detail_columns = [true, false];
+        state.property_column = "field:year".into();
+        choices.remember_if_changed(&a, &state);
+        assert_eq!(choices.resolve(&b).detail_columns, [false, false]);
+        assert!(choices.resolve(&b).property_column.is_empty(), "property escaped folder");
+        state.property_column = "uid".into();
+        state.detail_columns = [false, true];
+        choices.remember_if_changed(&b, &state);
+        assert_eq!(choices.resolve(&a).detail_columns, [true, false]);
+        assert_eq!(choices.resolve(&b).detail_columns, [false, true]);
+        assert_eq!(choices.resolve(&a).property_column, "field:year");
+        assert_eq!(choices.resolve(&b).property_column, "uid");
+
+        let mut store = ViewStore::new(10);
+        let state = ViewState { column_widths: [320, 90, 140, 60], ..ViewState::default() };
+        store.remember(&key("/a"), &state);
+        assert_eq!(store.resolve(&key("/a")).column_widths, [320, 90, 140, 60]);
+    }
+
+    /// Widths take part in the override scheme, so a folder that only changed them still
+    /// follows the global for everything else.
+    #[test]
+    fn widths_are_an_override_like_any_other_field() {
+        let mut store = ViewStore::new(10);
+        store.set_global(&ViewState { zoom: 48, ..ViewState::default() });
+        let own = ViewState { zoom: 48, column_widths: [400, 0, 0, 0], ..ViewState::default() };
+        store.remember(&key("/a"), &own);
+        assert_eq!(store.overrides_of("/a"), Overrides::WIDTHS);
+        let resolved = store.resolve(&key("/a"));
+        assert_eq!(resolved.column_widths, [400, 0, 0, 0]);
+        assert_eq!(resolved.zoom, 48, "the global zoom still applies");
+    }
+
+    /// A descendant inherits the ancestor's widths, because they are overrides.
+    #[test]
+    fn a_subfolder_inherits_the_ancestors_widths() {
+        let mut store = ViewStore::new(10);
+        let parent = ViewState { column_widths: [300, 80, 0, 0], ..ViewState::default() };
+        store.remember(&key("/a"), &parent);
+        assert_eq!(store.resolve(&key("/a/b/c")).column_widths, [300, 80, 0, 0]);
+    }
+
+    /// The stored width must come back after the folder is closed and reopened, which is
+    /// the whole point of remembering it.
+    #[test]
+    fn a_width_survives_navigation_away_and_back() {
+        let mut store = ViewStore::new(10);
+        let state = ViewState { column_widths: [512, 120, 180, 64], ..ViewState::default() };
+        store.remember(&key("/a"), &state);
+        // Navigate elsewhere, then back.
+        let _ = store.resolve(&key("/b"));
+        assert_eq!(store.resolve(&key("/a")).column_widths, [512, 120, 180, 64]);
+    }
+
+    #[test]
+    fn auto_fit_never_returns_less_than_the_minimum() {
+        assert_eq!(auto_fit_width(10.0, 8.0), MIN_COLUMN_WIDTH);
+        assert_eq!(auto_fit_width(0.0, 0.0), MIN_COLUMN_WIDTH);
+        // A normal measurement plus padding becomes the width.
+        assert_eq!(auto_fit_width(100.0, 16.0), 116);
+    }
+
+    #[test]
+    fn auto_fit_handles_a_silly_measurement_without_wrapping() {
+        assert_eq!(auto_fit_width(100.01, 0.0), 101);
+        assert_eq!(auto_fit_width(65536.0, 0.0), 16384);
+        // A NaN or an enormous value must not produce a tiny column through an overflow.
+        assert_eq!(auto_fit_width(f64::NAN, 8.0), MIN_COLUMN_WIDTH);
+        assert!(
+            auto_fit_width(1.0e9, 8.0) >= MIN_COLUMN_WIDTH,
+            "an enormous measurement must clamp to at least the minimum width"
+        );
+        assert_eq!(auto_fit_width(-50.0, 8.0), MIN_COLUMN_WIDTH);
     }
 }

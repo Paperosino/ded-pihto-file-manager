@@ -266,7 +266,7 @@ impl LocalBackend {
 }
 
 #[cfg(test)]
-mod safety_tests {
+mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use std::fs;

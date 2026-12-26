@@ -599,13 +599,7 @@ mod tests {
             );
         }
     }
-}
 
-#[cfg(test)]
-mod transition_tests {
-    use super::*;
-    use hics_fm_core::DirGeneration;
-    use std::os::unix::ffi::OsStrExt;
     struct Invalidated;
     impl WatchSubscription for Invalidated {
         fn mechanism(&self) -> hics_fm_vfs::WatchMechanism {

@@ -112,6 +112,134 @@ mod tests {
             "disabled grouping still promoted directory a"
         );
     }
+
+    use crate::EntryId;
+    #[test]
+    fn secondary_only_breaks_primary_ties_and_id_is_always_ascending() {
+        let a = SortEntry {
+            name: b"a",
+            directory: false,
+            allocated: None,
+            size: Some(4),
+            modified: Some((1, 2)),
+            id: EntryId(1),
+        };
+        for descending in [false, true] {
+            for reverse in [false, true] {
+                let order = EntrySort {
+                    field: SortField::Size,
+                    descending,
+                    secondary: Some((SortField::Modified, reverse)),
+                    directories_first: true,
+                };
+                let b = SortEntry { name: b"b", id: EntryId(2), ..a };
+                assert!(
+                    order.compare(a, b).is_lt(),
+                    "secondary key overrode primary or ID tie break"
+                );
+                assert_eq!(
+                    order.compare(a, SortEntry { modified: Some((1, 3)), ..b }).is_gt(),
+                    reverse
+                );
+                assert_eq!(
+                    order
+                        .compare(a, SortEntry { size: Some(5), modified: Some((1, 1)), ..b })
+                        .is_gt(),
+                    descending
+                );
+                assert!(
+                    order.compare(a, SortEntry { modified: None, ..b }).is_lt(),
+                    "missing modified time promoted over known value"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn numeric_unknown_and_equal_keys_keep_total_order_in_both_directions() {
+        let base = SortEntry {
+            name: b"z",
+            directory: false,
+            allocated: None,
+            size: Some(10),
+            modified: Some((-1, 2)),
+            id: EntryId(1),
+        };
+        for descending in [false, true] {
+            for field in [SortField::Size, SortField::Modified] {
+                let sort = EntrySort { field, descending, ..EntrySort::default() };
+                let unknown = SortEntry { size: None, modified: None, id: EntryId(2), ..base };
+                assert!(
+                    sort.compare(base, unknown).is_lt(),
+                    "unknown numeric field sorted before known for {field:?}, descending={descending}"
+                );
+                assert!(
+                    sort.compare(unknown, base).is_gt(),
+                    "known numeric field sorted after unknown for {field:?}, descending={descending}"
+                );
+                assert!(
+                    sort.compare(base, SortEntry { name: b"a", id: EntryId(2), ..base }).is_lt(),
+                    "stable ID 2 promoted on primary tie for {field:?}, descending={descending}"
+                );
+                assert!(
+                    sort.compare(SortEntry { directory: true, ..unknown }, base).is_lt(),
+                    "unknown sort value violated directory policy for {field:?}, descending={descending}"
+                );
+            }
+        }
+        let newer = SortEntry { modified: Some((-1, 3)), ..base };
+        assert!(
+            EntrySort { field: SortField::Modified, descending: false, ..EntrySort::default() }
+                .compare(base, newer)
+                .is_lt(),
+            "timestamp comparison lost precision"
+        );
+        assert!(
+            EntrySort { field: SortField::Size, descending: true, ..EntrySort::default() }
+                .compare(base, SortEntry { size: Some(u64::MAX), ..base })
+                .is_gt(),
+            "maximum unsigned size ranked incorrectly"
+        );
+    }
+    #[test]
+    fn optional_directory_grouping_is_independent_of_all_primary_fields() {
+        let file = SortEntry {
+            name: b"a",
+            directory: false,
+            allocated: None,
+            size: Some(1),
+            modified: Some((1, 0)),
+            id: EntryId(1),
+        };
+        let directory = SortEntry {
+            name: b"z",
+            directory: true,
+            allocated: None,
+            size: Some(9),
+            modified: Some((9, 0)),
+            id: EntryId(2),
+        };
+        for field in [SortField::Name, SortField::Size, SortField::Modified] {
+            for descending in [false, true] {
+                let grouped =
+                    EntrySort { secondary: None, field, descending, directories_first: true };
+                let mixed = EntrySort { directories_first: false, ..grouped };
+                assert!(
+                    grouped.compare(directory, file).is_lt(),
+                    "primary key overrode directory grouping"
+                );
+                assert_eq!(mixed.compare(directory, file).is_lt(), descending);
+                assert_eq!(
+                    mixed.compare(file, directory),
+                    mixed.compare(directory, file).reverse()
+                );
+            }
+        }
+        assert!(
+            EntrySort::default().directories_first,
+            "default order lost directories-first policy"
+        );
+    }
 }
 
 /// Natural name ordering policy, independent of filesystem access and view rows.
@@ -249,137 +377,5 @@ fn compare_optional<T: Ord>(left: Option<T>, right: Option<T>, descending: bool)
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
         (None, None) => Ordering::Equal,
-    }
-}
-
-#[cfg(test)]
-mod metadata_sort_tests {
-    use super::*;
-    use crate::EntryId;
-    #[test]
-    fn secondary_only_breaks_primary_ties_and_id_is_always_ascending() {
-        let a = SortEntry {
-            name: b"a",
-            directory: false,
-            allocated: None,
-            size: Some(4),
-            modified: Some((1, 2)),
-            id: EntryId(1),
-        };
-        for descending in [false, true] {
-            for reverse in [false, true] {
-                let order = EntrySort {
-                    field: SortField::Size,
-                    descending,
-                    secondary: Some((SortField::Modified, reverse)),
-                    directories_first: true,
-                };
-                let b = SortEntry { name: b"b", id: EntryId(2), ..a };
-                assert!(
-                    order.compare(a, b).is_lt(),
-                    "secondary key overrode primary or ID tie break"
-                );
-                assert_eq!(
-                    order.compare(a, SortEntry { modified: Some((1, 3)), ..b }).is_gt(),
-                    reverse
-                );
-                assert_eq!(
-                    order
-                        .compare(a, SortEntry { size: Some(5), modified: Some((1, 1)), ..b })
-                        .is_gt(),
-                    descending
-                );
-                assert!(
-                    order.compare(a, SortEntry { modified: None, ..b }).is_lt(),
-                    "missing modified time promoted over known value"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn numeric_unknown_and_equal_keys_keep_total_order_in_both_directions() {
-        let base = SortEntry {
-            name: b"z",
-            directory: false,
-            allocated: None,
-            size: Some(10),
-            modified: Some((-1, 2)),
-            id: EntryId(1),
-        };
-        for descending in [false, true] {
-            for field in [SortField::Size, SortField::Modified] {
-                let sort = EntrySort { field, descending, ..EntrySort::default() };
-                let unknown = SortEntry { size: None, modified: None, id: EntryId(2), ..base };
-                assert!(
-                    sort.compare(base, unknown).is_lt(),
-                    "unknown numeric field sorted before known for {field:?}, descending={descending}"
-                );
-                assert!(
-                    sort.compare(unknown, base).is_gt(),
-                    "known numeric field sorted after unknown for {field:?}, descending={descending}"
-                );
-                assert!(
-                    sort.compare(base, SortEntry { name: b"a", id: EntryId(2), ..base }).is_lt(),
-                    "stable ID 2 promoted on primary tie for {field:?}, descending={descending}"
-                );
-                assert!(
-                    sort.compare(SortEntry { directory: true, ..unknown }, base).is_lt(),
-                    "unknown sort value violated directory policy for {field:?}, descending={descending}"
-                );
-            }
-        }
-        let newer = SortEntry { modified: Some((-1, 3)), ..base };
-        assert!(
-            EntrySort { field: SortField::Modified, descending: false, ..EntrySort::default() }
-                .compare(base, newer)
-                .is_lt(),
-            "timestamp comparison lost precision"
-        );
-        assert!(
-            EntrySort { field: SortField::Size, descending: true, ..EntrySort::default() }
-                .compare(base, SortEntry { size: Some(u64::MAX), ..base })
-                .is_gt(),
-            "maximum unsigned size ranked incorrectly"
-        );
-    }
-    #[test]
-    fn optional_directory_grouping_is_independent_of_all_primary_fields() {
-        let file = SortEntry {
-            name: b"a",
-            directory: false,
-            allocated: None,
-            size: Some(1),
-            modified: Some((1, 0)),
-            id: EntryId(1),
-        };
-        let directory = SortEntry {
-            name: b"z",
-            directory: true,
-            allocated: None,
-            size: Some(9),
-            modified: Some((9, 0)),
-            id: EntryId(2),
-        };
-        for field in [SortField::Name, SortField::Size, SortField::Modified] {
-            for descending in [false, true] {
-                let grouped =
-                    EntrySort { secondary: None, field, descending, directories_first: true };
-                let mixed = EntrySort { directories_first: false, ..grouped };
-                assert!(
-                    grouped.compare(directory, file).is_lt(),
-                    "primary key overrode directory grouping"
-                );
-                assert_eq!(mixed.compare(directory, file).is_lt(), descending);
-                assert_eq!(
-                    mixed.compare(file, directory),
-                    mixed.compare(directory, file).reverse()
-                );
-            }
-        }
-        assert!(
-            EntrySort::default().directories_first,
-            "default order lost directories-first policy"
-        );
     }
 }

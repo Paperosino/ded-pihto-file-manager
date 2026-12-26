@@ -821,11 +821,6 @@ mod tests {
         );
         Ok(())
     }
-}
-
-#[cfg(test)]
-mod l2_lossless_tests {
-    use super::*;
 
     /// REQ-THM-016: canonical percent-encoded screenshot URIs classify lossless.
     #[test]

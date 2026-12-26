@@ -154,15 +154,15 @@ CANCELLATION = (
     "rust:hics-fm-backend-local:copy::tests::cancel_tests::staged_cancellation_stops_at_each_boundary_without_leaks",
     "rust:hics-fm-backend-local:copy::tests::cancel_tests::direct_cancellation_reports_visible_prefix_at_each_boundary",
     "rust:hics-fm-backend-local:copy::tests::transfer_tests::cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk",
-    "rust:hics-fm-backend-local:cancellation_matrix::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
-    "rust:hics-fm-backend-local:cancellation_matrix::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
-    "rust:hics-fm-backend-local:cancellation_matrix::cancelled_listing_never_sends_another_batch_or_false_completion",
+    "rust:hics-fm-backend-local:tests::guarded_directory_move_cancels_before_rename_and_reports_committed_name_afterwards",
+    "rust:hics-fm-backend-local:tests::guarded_unlink_and_rmdir_honour_cancellation_without_touching_referents",
+    "rust:hics-fm-backend-local:tests::cancelled_listing_never_sends_another_batch_or_false_completion",
     "rust:hics-fm-backend-local:copy_stream::stream_tests::cancelled_finish_never_starts_the_verifier",
     "rust:hics-fm-backend-local:copy_stream::stream_tests::cancellation_inside_finish_rejects_late_verified_identity",
     "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
     "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
     "script:long-cancel",
-    "rust:hics-fm-backend-local:copy::timing_tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
+    "rust:hics-fm-backend-local:copy::tests::cancellation_is_acknowledged_within_one_second_at_every_copy_checkpoint",
 )
 
 def security_inventory():
@@ -391,7 +391,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-TEST-172": ("script:privacy","gui:VIEWS"),
         "REQ-KBD-031": ("script:arrow-repeat","gui:VIEWS","gui:COLUMNS","gui:TREE","gui:GALLERY"),
         "REQ-SEL-917": ("script:preview-clipboard","gui:QUICKVIEW","gui:QUICKVIEW_NARROW"),
-        "REQ-SEL-941": ("script:case-rename","rust:hics-fm-qt:operations::move_tests::spelling_change_never_replaces_a_second_link","gui:RENAME"),
+        "REQ-SEL-941": ("script:case-rename","rust:hics-fm-qt:operations::tests::spelling_change_never_replaces_a_second_link","gui:RENAME"),
         "REQ-SEL-989": ("script:interaction-map","script:interaction-lifecycle","gui:PROPERTIES","gui:TRASH"),
         "REQ-SEL-990": ("script:interaction-map","script:interaction-lifecycle","gui:RENAME"),
         "REQ-SEL-991": ("script:interaction-map","gui:PALETTE"),
@@ -512,7 +512,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-TEST-061": (
             *CANCELLATION,
             "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
-            "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+            "rust:hics-fm-backend-local:move_entry::tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
             "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
             "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
             "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
@@ -521,7 +521,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-TEST-062": (
             *CANCELLATION,
             "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
-            "rust:hics-fm-backend-local:move_entry::safety_tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
+            "rust:hics-fm-backend-local:move_entry::tests::cancelled_cross_device_copy_preserves_source_and_publishes_nothing",
             "rust:hics-fm-backend-local:invalid_cancelled_expired_and_missing_sources_do_not_mutate",
             "rust:hics-fm-ops:replacement_directory_cancellation_and_journal_capacity_prevent_unlink",
             "rust:hics-fm-backend-local:cancellation_releases_a_backpressured_producer",
@@ -634,7 +634,7 @@ def plan(key, matrix, paths, strict=True):
         names.update({"script:privacy", "rust:hics-fm-app:crash::tests::panic_is_recorded_without_payload",
                       "rust:hics-fm-backend-local:sys::fatal::tests::native_failure_retains_signal_and_private_report"})
     if key == "REQ-ENG-028":
-        names.add("rust:hics-fm-core:view_state::width_tests::auto_fit_handles_a_silly_measurement_without_wrapping")
+        names.add("rust:hics-fm-core:view_state::tests::auto_fit_handles_a_silly_measurement_without_wrapping")
     if key == "REQ-ENG-059":
         names.add("rust:hics-fm-meta:tests::root_facade_preserves_the_public_contract")
     if key == "REQ-ENG-064":
@@ -648,7 +648,7 @@ def plan(key, matrix, paths, strict=True):
                "REQ-TEST-151", "REQ-TEST-152", "REQ-TEST-153", "REQ-TEST-154", "REQ-TEST-155"}:
         names.add("script:quality")
         if key in {"REQ-TEST-029", "REQ-TEST-155"}:
-            names.add("rust:hics-fm-core:copy_space::batch_tests::position_and_interval_never_override_current_free_space")
+            names.add("rust:hics-fm-core:copy_space::tests::position_and_interval_never_override_current_free_space")
     if key in {"REQ-ENG-120", "REQ-ENG-123", "REQ-ENG-125", "REQ-ENG-128", "REQ-ENG-130",
                "REQ-ENG-131", "REQ-ENG-132", "REQ-ENG-142", "REQ-ENG-187", "REQ-SEC-124"}:
         names.add("script:integration-policy")

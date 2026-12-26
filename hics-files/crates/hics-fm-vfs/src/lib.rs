@@ -1236,51 +1236,7 @@ mod tests {
             );
         }
     }
-}
 
-/// Actual payload location and descriptor observations for an optional checked inverse.
-#[derive(Debug)]
-pub struct TrashReceipt {
-    /// Actual, conflict-free payload URI.
-    pub payload: Uri,
-    /// Original parent, trash files directory and sidecar, respectively.
-    pub anchors: Option<[LocalIdentity; 3]>,
-}
-
-/// One entry of `<trash>/info/<name>.trashinfo`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TrashEntry {
-    /// File name shared by `files/<name>` and `info/<name>.trashinfo`, exact bytes.
-    pub name: std::ffi::OsString,
-    /// Absolute original path, decoded bytes resolved against a known base if relative.
-    pub original: std::path::PathBuf,
-    /// Local-time deletion stamp exactly as recorded.
-    pub deletion_date: String,
-    /// Absolute path of the `.trashinfo` file backing this entry.
-    pub info_path: std::path::PathBuf,
-    /// Absolute path of the object inside `files/`.
-    pub object_path: std::path::PathBuf,
-    /// `(device, inode)` of the `.trashinfo` that was read. Removal goes through this
-    /// identity: unlinking by pathname after another instance re-created the entry would
-    /// delete that newer entry's description and orphan its object.
-    pub info_identity: (u64, u64),
-}
-
-/// Verified ACL after a descriptor-anchored ACL edit.
-pub type AclRequest = Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send + Sync>>;
-
-/// Verified mode and refreshed ACL on the same descriptor.
-pub type PermissionRequest = Pin<
-    Box<
-        dyn Future<Output = Result<(PermissionChange, Option<AclSnapshot>), VfsError>>
-            + Send
-            + Sync,
-    >,
->;
-
-#[cfg(test)]
-mod listing_contract {
-    use super::*;
     use std::time::Duration;
 
     #[test]
@@ -1353,6 +1309,46 @@ mod listing_contract {
         stream.close().await
     }
 }
+
+/// Actual payload location and descriptor observations for an optional checked inverse.
+#[derive(Debug)]
+pub struct TrashReceipt {
+    /// Actual, conflict-free payload URI.
+    pub payload: Uri,
+    /// Original parent, trash files directory and sidecar, respectively.
+    pub anchors: Option<[LocalIdentity; 3]>,
+}
+
+/// One entry of `<trash>/info/<name>.trashinfo`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrashEntry {
+    /// File name shared by `files/<name>` and `info/<name>.trashinfo`, exact bytes.
+    pub name: std::ffi::OsString,
+    /// Absolute original path, decoded bytes resolved against a known base if relative.
+    pub original: std::path::PathBuf,
+    /// Local-time deletion stamp exactly as recorded.
+    pub deletion_date: String,
+    /// Absolute path of the `.trashinfo` file backing this entry.
+    pub info_path: std::path::PathBuf,
+    /// Absolute path of the object inside `files/`.
+    pub object_path: std::path::PathBuf,
+    /// `(device, inode)` of the `.trashinfo` that was read. Removal goes through this
+    /// identity: unlinking by pathname after another instance re-created the entry would
+    /// delete that newer entry's description and orphan its object.
+    pub info_identity: (u64, u64),
+}
+
+/// Verified ACL after a descriptor-anchored ACL edit.
+pub type AclRequest = Pin<Box<dyn Future<Output = Result<AclSnapshot, VfsError>> + Send + Sync>>;
+
+/// Verified mode and refreshed ACL on the same descriptor.
+pub type PermissionRequest = Pin<
+    Box<
+        dyn Future<Output = Result<(PermissionChange, Option<AclSnapshot>), VfsError>>
+            + Send
+            + Sync,
+    >,
+>;
 
 /// # Errors: returns an error when the operation fails.
 /// Reject supported statx protection bits before destructive mutation.

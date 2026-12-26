@@ -1168,7 +1168,7 @@ fn copy_text(code: &str, args: &[&str]) -> String {
 }
 
 #[cfg(test)]
-mod timing_tests {
+mod tests {
     use super::*;
 
     #[tokio::test(start_paused = true)]

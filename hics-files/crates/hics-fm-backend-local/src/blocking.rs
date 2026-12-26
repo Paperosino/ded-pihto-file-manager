@@ -226,7 +226,7 @@ mod mutation_tests {
 }
 
 #[cfg(test)]
-mod lifetime_tests {
+mod tests {
     use super::*;
     use std::time::Duration;
 

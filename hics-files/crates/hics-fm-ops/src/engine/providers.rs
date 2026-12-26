@@ -186,7 +186,7 @@ impl OperationEngine {
 }
 
 #[cfg(test)]
-mod archive_copy_tests {
+mod tests {
     use super::*;
     use hics_fm_backend_local::LocalBackend;
     use hics_fm_core::DirGeneration;

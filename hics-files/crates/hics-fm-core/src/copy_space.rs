@@ -243,46 +243,6 @@ mod tests {
             "without staging there is no way back from a half-written replacement"
         );
     }
-}
-
-/// Whether the batch must stop before starting another element (REQ-OPS-952).
-///
-/// The initial forecast may already be stale. The caller supplies a fresh measurement
-/// before each element, including small files and positions between old checkpoints.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum BatchSpace {
-    /// There is room; carry on.
-    Room,
-    /// Stop before starting this element: it cannot fit.
-    Stop,
-    /// Space could not be measured; the caller decides, and must not claim safety.
-    Unknown,
-}
-
-/// Decide whether one more element may start.
-///
-/// Position and interval remain for API compatibility. Neither can override the
-/// current measurement or turn an unknown result into permission to proceed.
-#[must_use]
-pub fn batch_space(
-    _index: usize,
-    _interval: usize,
-    next_needed: u128,
-    available: Option<u128>,
-) -> BatchSpace {
-    let Some(free) = available else { return BatchSpace::Unknown };
-    if next_needed > free {
-        return BatchSpace::Stop;
-    }
-    BatchSpace::Room
-}
-
-#[cfg(test)]
-mod batch_tests {
-    use super::*;
-
-    const MIB: u128 = 1024 * 1024;
 
     /// A forecast that no longer holds stops the batch before it starts another element.
     #[test]
@@ -333,4 +293,37 @@ mod batch_tests {
         assert_eq!(batch_space(7, 0, 2 * MIB, Some(MIB)), BatchSpace::Stop);
         assert_eq!(batch_space(7, 0, MIB, Some(2 * MIB)), BatchSpace::Room);
     }
+}
+
+/// Whether the batch must stop before starting another element (REQ-OPS-952).
+///
+/// The initial forecast may already be stale. The caller supplies a fresh measurement
+/// before each element, including small files and positions between old checkpoints.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
+pub enum BatchSpace {
+    /// There is room; carry on.
+    Room,
+    /// Stop before starting this element: it cannot fit.
+    Stop,
+    /// Space could not be measured; the caller decides, and must not claim safety.
+    Unknown,
+}
+
+/// Decide whether one more element may start.
+///
+/// Position and interval remain for API compatibility. Neither can override the
+/// current measurement or turn an unknown result into permission to proceed.
+#[must_use]
+pub fn batch_space(
+    _index: usize,
+    _interval: usize,
+    next_needed: u128,
+    available: Option<u128>,
+) -> BatchSpace {
+    let Some(free) = available else { return BatchSpace::Unknown };
+    if next_needed > free {
+        return BatchSpace::Stop;
+    }
+    BatchSpace::Room
 }

@@ -519,7 +519,7 @@ pub(crate) async fn retained_history(
 }
 
 #[cfg(test)]
-mod move_tests {
+mod tests {
     use super::*;
     use hics_fm_core::DirGeneration;
     use hics_fm_vfs::{Follow, StatSync, VfsBackend as _};

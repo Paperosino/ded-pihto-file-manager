@@ -47,7 +47,7 @@ mod namespace;
 mod permission_edit;
 pub use permission_edit::set_selected_mode;
 #[cfg(test)]
-mod cancellation_matrix {
+mod tests {
     //! Interrupt real descriptor-relative operations at their syscall and validation boundaries.
     use super::{ListStep, list_directory, rename, sys};
     use hics_fm_core::{DirGeneration, Uri};

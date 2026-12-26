@@ -522,9 +522,65 @@ impl CopyProgress {
         }
     }
 }
+
 #[cfg(test)]
-mod stream_evidence_tests {
+mod tests {
     use super::*;
+    #[test]
+    fn retry_epoch_advances_and_exhaustion_disables_telemetry_without_wrapping() {
+        let progress = CopyProgress::default();
+        progress.begin(100);
+        progress.advance_to(90);
+        let first = progress.snapshot().attempt;
+        progress.begin(100);
+        progress.advance_to(95);
+        assert_eq!(progress.snapshot().attempt, first + 1);
+        let exhausted = CopyProgress::default();
+        exhausted.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).attempt = u64::MAX;
+        for _ in 0..2 {
+            exhausted.begin(100);
+            exhausted.advance_to(100);
+            exhausted.finalizing();
+            assert_eq!(exhausted.snapshot().attempt, u64::MAX);
+            assert_eq!(exhausted.snapshot().total_bytes, None);
+            assert_eq!(exhausted.snapshot().stage, CopyStage::Preparing);
+        }
+    }
+    #[test]
+    fn sparse_progress_excludes_skipped_bytes_and_deduplicates_offsets() {
+        let progress = CopyProgress::default();
+        progress.begin(1000);
+        progress.advance_extent(950, 50);
+        progress.advance_extent(950, 50);
+        progress.advance_extent(800, 700);
+        assert_eq!(progress.snapshot().data_bytes, Some(50));
+        progress.advance_extent(u64::MAX, u64::MAX);
+        progress.finalizing();
+        assert_eq!(progress.snapshot().data_bytes, Some(100));
+        assert_eq!(progress.snapshot().logical_bytes, 1000);
+        progress.begin(100);
+        assert_eq!(progress.snapshot().data_bytes, None);
+    }
+    #[test]
+    fn attempt_progress_is_bounded_monotonic_and_never_a_success_receipt() {
+        let progress = CopyProgress::default();
+        progress.advance_to(100);
+        progress.finalizing();
+        assert_eq!(progress.snapshot(), CopyProgressSnapshot::default());
+        progress.begin(u64::MAX);
+        progress.advance_to(u64::MAX - 1);
+        progress.advance_to(1);
+        assert_eq!(progress.snapshot().logical_bytes, u64::MAX - 1);
+        progress.finalizing();
+        progress.advance_to(0);
+        assert_eq!(progress.snapshot().stage, CopyStage::Finalizing);
+        assert_eq!(progress.snapshot().logical_bytes, u64::MAX);
+        progress.begin(0);
+        assert_eq!(progress.snapshot().total_bytes, Some(0));
+        assert_eq!(progress.snapshot().stage, CopyStage::Data);
+        progress.advance_to(u64::MAX);
+        assert_eq!(progress.snapshot().logical_bytes, 0);
+    }
 
     fn declaration(crc: Option<u32>) -> ArchiveSourceIdentity {
         ArchiveSourceIdentity {
@@ -625,65 +681,5 @@ mod stream_evidence_tests {
             Some(&first),
             "refused publication must not replace evidence"
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn retry_epoch_advances_and_exhaustion_disables_telemetry_without_wrapping() {
-        let progress = CopyProgress::default();
-        progress.begin(100);
-        progress.advance_to(90);
-        let first = progress.snapshot().attempt;
-        progress.begin(100);
-        progress.advance_to(95);
-        assert_eq!(progress.snapshot().attempt, first + 1);
-        let exhausted = CopyProgress::default();
-        exhausted.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).attempt = u64::MAX;
-        for _ in 0..2 {
-            exhausted.begin(100);
-            exhausted.advance_to(100);
-            exhausted.finalizing();
-            assert_eq!(exhausted.snapshot().attempt, u64::MAX);
-            assert_eq!(exhausted.snapshot().total_bytes, None);
-            assert_eq!(exhausted.snapshot().stage, CopyStage::Preparing);
-        }
-    }
-    #[test]
-    fn sparse_progress_excludes_skipped_bytes_and_deduplicates_offsets() {
-        let progress = CopyProgress::default();
-        progress.begin(1000);
-        progress.advance_extent(950, 50);
-        progress.advance_extent(950, 50);
-        progress.advance_extent(800, 700);
-        assert_eq!(progress.snapshot().data_bytes, Some(50));
-        progress.advance_extent(u64::MAX, u64::MAX);
-        progress.finalizing();
-        assert_eq!(progress.snapshot().data_bytes, Some(100));
-        assert_eq!(progress.snapshot().logical_bytes, 1000);
-        progress.begin(100);
-        assert_eq!(progress.snapshot().data_bytes, None);
-    }
-    #[test]
-    fn attempt_progress_is_bounded_monotonic_and_never_a_success_receipt() {
-        let progress = CopyProgress::default();
-        progress.advance_to(100);
-        progress.finalizing();
-        assert_eq!(progress.snapshot(), CopyProgressSnapshot::default());
-        progress.begin(u64::MAX);
-        progress.advance_to(u64::MAX - 1);
-        progress.advance_to(1);
-        assert_eq!(progress.snapshot().logical_bytes, u64::MAX - 1);
-        progress.finalizing();
-        progress.advance_to(0);
-        assert_eq!(progress.snapshot().stage, CopyStage::Finalizing);
-        assert_eq!(progress.snapshot().logical_bytes, u64::MAX);
-        progress.begin(0);
-        assert_eq!(progress.snapshot().total_bytes, Some(0));
-        assert_eq!(progress.snapshot().stage, CopyStage::Data);
-        progress.advance_to(u64::MAX);
-        assert_eq!(progress.snapshot().logical_bytes, 0);
     }
 }
