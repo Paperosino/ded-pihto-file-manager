@@ -562,6 +562,7 @@ Dialog {
                                                                                        modelData.folder)
                     //: %1 is the result label preceding the reveal action.
                     Accessible.description: qsTr("%1 · Show in folder").arg(origin)
+                    Accessible.onPressAction: dialog.pick(hit.modelData)
                     background: Rectangle {
                         radius: hit.down ? Theme.radiusSmall : Theme.radiusMedium
                         color: hit.ListView.isCurrentItem ? Theme.primaryContainer : hit.hovered

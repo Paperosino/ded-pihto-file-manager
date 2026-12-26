@@ -271,13 +271,16 @@ def run(root, rtl, check_activation=False):
             activate_named(desktop, Atspi.Role.MENU_ITEM, name)
 
         button = Atspi.Role.PUSH_BUTTON
-        def edit_name(label, initial, target, confirm, cancel_name, discard):
+        def enter_text(label, initial, target):
             field = until(lambda: visible_named(desktop, Atspi.Role.TEXT, label)
                           or visible_named(desktop, Atspi.Role.ENTRY, label))
             until(lambda: Atspi.Text.get_text(field, 0, -1) == initial)
             if not field.set_text_contents(target):
                 raise RuntimeError(('AT-SPI EditableText rejected input', label))
             until(lambda: Atspi.Text.get_text(field, 0, -1) == target)
+
+        def edit_name(label, initial, target, confirm, cancel_name, discard):
+            enter_text(label, initial, target)
             # The main toolbar duplicates the inline confirmation label.
             cancel = until(lambda: visible_named(desktop, button, cancel_name))
             if discard:
@@ -354,6 +357,99 @@ def run(root, rtl, check_activation=False):
             raise RuntimeError('opening paste destination failed')
         until(lambda: single_row(copied))
         print('PASS AT-SPI copy into folder', rtl, flush=True)
+
+        def press(name):
+            activate_named(desktop, button, name)
+
+        def rows(*paths):
+            return table.get_child_count() == len(paths) and all(named_row(path) for path in paths)
+
+        def parent_rows():
+            return rows(destination, renamed)
+
+        press("Back")
+        until(parent_rows)
+        press("Forward")
+        until(lambda: single_row(copied))
+        print("PASS AT-SPI back forward", rtl, flush=True)
+
+        draft = destination/"Draft 42.txt"
+        for discard in (True, False):
+            press("Create file")
+            edit_name("New file name", "New file.txt", draft.name,
+                      "Create file", "Discard file creation", discard)
+            if discard:
+                until(lambda: single_row(copied))
+                if set(destination.iterdir()) != {copied}:
+                    raise RuntimeError("discarded file was created")
+                print("PASS AT-SPI discard file", rtl, flush=True)
+            else:
+                until(lambda: draft.is_file() and rows(draft, copied))
+                if draft.is_symlink() or draft.stat().st_size or set(destination.iterdir()) != {draft, copied}:
+                    raise RuntimeError("unexpected new file")
+                print("PASS AT-SPI create file", rtl, flush=True)
+
+        menu_action(draft, "Move to trash")
+        until(lambda: not draft.exists() and (trashed.parent/draft.name).is_file() and single_row(copied))
+        if set(destination.iterdir()) != {copied} or copied.read_bytes() != b"AT-SPI file":
+            raise RuntimeError("trashing draft affected another file")
+        print("PASS AT-SPI trash draft", rtl, flush=True)
+
+        # Distinguish the copy from its namesake in the parent directory.
+        cut = destination/"Relocated.txt"
+        moved = destination.parent/cut.name
+        menu_action(copied, "Rename")
+        edit_name("Object name", copied.name, cut.name, "Rename", "Discard rename", False)
+        until(lambda: cut.is_file() and single_row(cut))
+        identity = cut.stat().st_ino
+        menu_action(cut, "Cut")
+        until(lambda: not visible_menu(desktop))
+        press("Up")
+        until(parent_rows)
+        if set(destination.iterdir()) != {cut} or moved.exists():
+            raise RuntimeError("cut moved the file before paste")
+        print("PASS AT-SPI cut and up", rtl, flush=True)
+
+        def verify_transfer(current, in_parent):
+            expected = {destination, renamed}
+            if in_parent:
+                expected.add(current)
+            if (set(destination.parent.iterdir()) != expected
+                    or set(destination.iterdir()) != (set() if in_parent else {current})
+                    or current.is_symlink() or current.stat().st_ino != identity
+                    or current.read_bytes() != b"AT-SPI file"
+                    or renamed.samefile(current) or renamed.read_bytes() != b"AT-SPI file"):
+                raise RuntimeError(("unexpected move result", current.name, in_parent))
+
+        press("Paste")
+        until(lambda: moved.is_file() and not cut.exists() and rows(renamed, destination, moved))
+        verify_transfer(moved, True)
+        print("PASS AT-SPI paste move", rtl, flush=True)
+        press("Undo move")
+        until(lambda: cut.is_file() and not moved.exists() and parent_rows())
+        verify_transfer(cut, False)
+        print("PASS AT-SPI undo move", rtl, flush=True)
+
+        press("Find files")
+        press("Without index")
+        missing = "Absent-42.txt"
+        enter_text("Search by name", "", missing)
+        until(lambda: visible_named(desktop, button, "Try again"))
+        print("PASS AT-SPI empty search", rtl, flush=True)
+        enter_text("Search by name", missing, cut.name)
+        hit = f"{cut.name} — {destination}"
+        until(lambda: visible_named(desktop, Atspi.Role.LIST_ITEM, hit))
+        until(lambda: not visible_named(desktop, button, "Try again"))
+        print("PASS AT-SPI recursive name search", rtl, flush=True)
+        activate_named(desktop, Atspi.Role.LIST_ITEM, hit)
+        until(lambda: not visible_named(desktop, Atspi.Role.LIST_ITEM, hit))
+        result = until(lambda: single_row(cut))
+        until(lambda: result.get_state_set().contains(Atspi.StateType.SELECTED))
+        print("PASS AT-SPI reveal search result", rtl, flush=True)
+        press("Back")
+        until(parent_rows)
+        verify_transfer(cut, False)
+        print("PASS AT-SPI return after search", rtl, flush=True)
 
 
 for direction in (0,1):
