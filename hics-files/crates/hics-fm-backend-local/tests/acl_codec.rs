@@ -151,31 +151,55 @@ async fn foreign_owner_acl_change_is_permission_denied() -> Result<(), Box<dyn s
         );
         return Ok(());
     }
-    let root = tempfile::tempdir()?;
-    let path = root.path().join("foreign-owned.txt");
     let uid = own.uid();
-    let gid = own.gid();
-    let status = std::process::Command::new("unshare")
-        .args([
-            "--user",
-            &format!("--map-users=0:{uid}:1"),
-            "--map-users=1:100000:1",
-            &format!("--map-groups=0:{gid}:1"),
-            "--map-groups=1:100000:1",
-            "sh",
-            "-c",
-            "touch \"$1\"; chown 1:1 \"$1\"; chmod 0644 \"$1\"",
-            "_",
-        ])
-        .arg(&path)
-        .status();
-    if !status.is_ok_and(|status| status.success()) {
-        hics_fm_core::test_support::skipped(
-            "foreign_owner_acl_change_is_permission_denied",
-            "unprivileged subordinate-UID map is not available",
-        );
-        return Ok(());
-    }
+    // Only the disposable guest has this executable and kernel command line.
+    let root;
+    let path = if std::env::current_exe()? == Path::new("/usr/bin/acl-test")
+        && fs::read_to_string("/proc/cmdline")?
+            .split_whitespace()
+            .any(|arg| arg == "hics.acl_guest=1")
+    {
+        assert_eq!(uid, 1000, "unexpected guest user");
+        let fixture = std::path::PathBuf::from("/foreign-acl-fixture");
+        assert_eq!(fs::symlink_metadata(&fixture)?.uid(), 0, "unexpected guest owner");
+        fixture
+    } else {
+        root = tempfile::tempdir()?;
+        let path = root.path().join("foreign-owned.txt");
+        File::create_new(&path)?.set_permissions(fs::Permissions::from_mode(0o644))?;
+        let gid = own.gid();
+        let status = std::process::Command::new("unshare")
+            .args([
+                "--user",
+                &format!("--map-users=0:{uid}:1"),
+                "--map-users=1:100000:1",
+                &format!("--map-groups=0:{gid}:1"),
+                "--map-groups=1:100000:1",
+                "chown",
+                "--",
+                "1:1",
+            ])
+            .arg(&path)
+            .status();
+        if !status.is_ok_and(|status| status.success()) {
+            if std::env::var_os("HICS_FM_TEST_ACL_KERNEL").is_some() {
+                let status = std::process::Command::new(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../../scripts/test-acl-guest.sh"
+                ))
+                .arg(std::env::current_exe()?)
+                .status()?;
+                assert!(status.success(), "isolated ACL fixture failed: {status}");
+                return Ok(());
+            }
+            hics_fm_core::test_support::skipped(
+                "foreign_owner_acl_change_is_permission_denied",
+                "unprivileged subordinate-UID map is not available",
+            );
+            return Ok(());
+        }
+        path
+    };
     assert_ne!(fs::metadata(&path)?.uid(), uid, "fixture file is still owned by the caller");
     let uri = Uri::from_absolute_bytes(path.as_os_str().as_encoded_bytes())?;
     let backend = LocalBackend;

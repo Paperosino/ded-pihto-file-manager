@@ -30,6 +30,12 @@ def environment(env,out):
     settings={k:v for k,v in env.items() if k.startswith(
         ("CARGO","RUST","QT","QML","HICS","LC_","LD_","XDG_","FONTCONFIG","PKG_CONFIG")) or
         k in ("PATH","LANG","DISPLAY","WAYLAND_DISPLAY","TZ","CC","CXX","CFLAGS","CXXFLAGS","HOME")}
+    if env.get("HICS_FM_TEST_ACL_KERNEL"):
+        kernel = Path(env["HICS_FM_TEST_ACL_KERNEL"])
+        if not kernel.is_absolute() or not kernel.is_file():
+            raise ValueError("ACL guest kernel must be an absolute regular file")
+        versions["acl-kernel-sha256"] = sha(kernel)
+        versions["acl-runner-sha256"] = sha(Path(__file__).with_name("test-acl-guest.sh"))
     return digest([versions,settings,platform.platform(),sys.version,os.getuid(),out.stat().st_dev,
                    Path(env["HICS_FM_TEST_SECOND_FS"]).stat().st_dev])
 

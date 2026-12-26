@@ -124,6 +124,20 @@ class Acceptance(unittest.TestCase):
         self.assertFalse((self.root/"result.json").exists())
 
 
+    def test_acl_guest_replacement_invalidates_evidence(self):
+        image = self.root / "guest-kernel"
+        env = {"HICS_FM_TEST_SECOND_FS": str(self.root)}
+        with patch.object(cli.cachelib.subprocess, "check_output", return_value="version"):
+            native = cli.cachelib.environment(env, self.root)
+            env["HICS_FM_TEST_ACL_KERNEL"] = str(image)
+            with self.assertRaises(ValueError):
+                cli.cachelib.environment(env, self.root)
+            image.write_bytes(b"first")
+            first = cli.cachelib.environment(env, self.root)
+            image.write_bytes(b"other")
+            second = cli.cachelib.environment(env, self.root)
+            self.assertEqual(len({native, first, second}), 3)
+
     def test_sibling_screen_is_not_a_probe(self):
         paths=["qml/Hics/Files/PropertiesDialog.qml","qml/Hics/Files/AclEditorDialog.qml"]
         backend={"criteria":[dict(probes=["copy-order"],verdict="PASS")]}
