@@ -1004,7 +1004,9 @@
         "crates/hics-fm-storage/src/native/picker.rs",
         "crates/hics-fm-storage/src/native/camera.rs; crates/hics-fm-qt/src/gvfs.rs; crates/hics-fm-backend-gvfs/src/lib.rs",
         "qml/Hics/Files/FilePicker.qml — displayPath для MTP",
-        "crates/hics-fm-backend-gvfs/src/lib.rs — server_origin для FTP и режимов TLS"
+        "crates/hics-fm-backend-gvfs/src/lib.rs — server_origin для FTP и режимов TLS",
+        "crates/hics-fm-qt/src/gvfs.rs",
+        "crates/hics-fm-qt/src/storage.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-021.json",
@@ -1012,9 +1014,12 @@
         "crates/hics-fm-qt/cpp/smoke_batch_rename.inc; scripts/fixture_checks.py; scripts/test-net.sh",
         "scripts/gvfs_fixture.py; scripts/test-mounted-network.sh; crates/hics-fm-storage/examples/mount_acceptance.rs",
         "scripts/test-mounted-network.sh HICS_NATIVE_ONLY=6, crates/hics-fm-qt/cpp/smoke_batch_rename.inc — MTP через QEMU",
-        "scripts/batch-rename-smoke.py --flow gvfs-ftp, scripts/gvfs_fixture.py, scripts/protocol_fixture.py"
+        "scripts/batch-rename-smoke.py --flow gvfs-ftp, scripts/gvfs_fixture.py, scripts/protocol_fixture.py",
+        "rust:hics-fm-qt:storage::gvfs::tests::picker_step_requires_unique_descendant_on_same_mount",
+        "gui:STORAGE",
+        "gui:PICKER"
       ],
-      "remaining": "Прямой GVfs без FUSE проверен для SFTP и FTP. Для FTPS проверено преобразование адреса без сквозного теста GVfs. Остальные провайдеры требуют проверки схем и адресов. Хост предоставляет авторизованную модель."
+      "remaining": "Прямой GVfs без FUSE проверен для SFTP, FTP и явного FTPS. Требуются проверка ftpis в реальном подключении и сопоставление URI остальных провайдеров. Хост предоставляет авторизованную модель."
     },
     {
       "id": "REQ-API-022",
@@ -4622,7 +4627,8 @@
         "crates/hics-fm-qt/src/type_ahead.rs",
         "crates/hics-fm-core/src/filter.rs",
         "qa/view-perf/actions.cpp",
-        "crates/hics-fm-qt/src/refresh.rs"
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-storage/src/native/transfer/recovery.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
@@ -4633,9 +4639,10 @@
         "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
         "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
-        "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices"
+        "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices",
+        "rust:hics-fm-storage:native::transfer::recovery::tests::resume_checks_prefix_before_extending"
       ],
-      "remaining": "Осталось 848 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "remaining": "В остальных модулях осталось 745 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     },
     {
       "id": "REQ-ENG-047",

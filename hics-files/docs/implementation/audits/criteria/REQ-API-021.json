@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-API-021",
   "spec": "| REQ-API-021 | `FilePicker` MUST поддерживать все схемы URI, доступные приложению (включая архивы и сеть). | MUST |",
-  "build": "273cdb8cc4146f3ccae72a937fa3a8d3559e77e7",
-  "review": "Самопроверка без team_guard. GVfs FTP через отдельную шину D-Bus и loopback.",
+  "build": "bee779d23c164ede3258ae7a76b2bebc93d1800b",
+  "review": "Самопроверка §32 вне DSH. Проверена указанная часть, общая приёмка остаётся открытой.",
   "criteria": [
+    {
+      "condition": "Открыть дочерний startDirectory прямого GVfs по FTPS",
+      "expected": "Выбрать файл в docs по URI без учётных данных. При потере трекера сбросить выбор.",
+      "observed": "В ru и en проверены адрес с read%20me.txt, AUTH TLS, PROT P и защищённые листинги. Отдельно проверены неоднозначности и выход за пределы подключения.",
+      "route": "docs/implementation/FILE_PICKER.md",
+      "check": "rust:hics-fm-qt:storage::gvfs::tests::picker_step_requires_unique_descendant_on_same_mount",
+      "probes": [
+        "rust:hics-fm-qt:storage::gvfs::tests::picker_step_requires_unique_descendant_on_same_mount",
+        "gui:STORAGE",
+        "gui:PICKER"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Общая локальная модель и путь чтения каталога",
       "expected": "Файлы и папка из штатного FolderModel, исходная панель неизменна",
@@ -81,8 +94,9 @@
     },
     {
       "condition": "Выбор URI всех схем приложения, включая сеть и архивы",
-      "reason": "Прямой GVfs без FUSE проверен для SFTP и FTP. Для FTPS проверено преобразование адреса без сквозного теста GVfs. Остальные провайдеры требуют проверки схем и адресов. Хост предоставляет авторизованную модель.",
+      "reason": "Прямой GVfs без FUSE проверен для SFTP, FTP и явного FTPS. Требуются проверка ftpis в реальном подключении и сопоставление URI остальных провайдеров. Хост предоставляет авторизованную модель.",
       "verdict": "BLOCKED"
     }
-  ]
+  ],
+  "criteria_change": "Открыть дочерний startDirectory прямого GVfs по FTPS"
 }
