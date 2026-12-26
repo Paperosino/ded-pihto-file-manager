@@ -292,6 +292,9 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
             drop_bookmarks.write_text(drop_data)
     if os.environ.get("HICS_FM_SMOKE_PICKER") == "1":
         import zipfile
+        (home.parent / "picker.hicsquery").write_text(
+            '[[search]]\nid="picker"\nname="Picker"\nquery="sample"\n'
+            f'scope="subtree:{home / folder_name}"\nicon="search"\nshow_in_places=false\n')
         with zipfile.ZipFile(home / folder_name / "sample.zip", "w") as archive:
             archive.writestr("docs/a !.txt", b"first")
             archive.writestr("docs/b.txt", b"second")

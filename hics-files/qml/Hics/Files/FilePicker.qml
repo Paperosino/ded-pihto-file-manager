@@ -22,9 +22,10 @@ Dialog {
     property int startSteps: 0
     readonly property int selectionCount: network ? remoteRows.length : picker.selectedCount
     readonly property bool inArchive: picker.location.startsWith("archive://")
+    readonly property bool inVirtualFolder: inArchive || picker.location.startsWith("search://")
     readonly property string currentUri: network ? (settled && !startFailed && listing
-                                                    ? remoteModel.pickerUri(-1) : "") : inArchive
-                                                   && !localOnly ? picker.location :
+                                                    ? remoteModel.pickerUri(-1) : "") : inVirtualFolder
+                                                   ? (localOnly ? "" : picker.location) :
                                                                    picker.canonicalLocation(
                                                                        picker.location)
     property string category: ""
@@ -65,6 +66,11 @@ Dialog {
         if (destinationInput.inputMethodComposing || destinationPaste.confirmationBlocked)
             return;
         picker.clearSelection();
+        if (localOnly && (enterContainer || path.startsWith("archive://") || path.startsWith("search://"))) {
+            pathEdited = true;
+            destinationInput.text = path;
+            return;
+        }
         pathEdited = !((enterContainer || path.startsWith("archive://")) && !localOnly ? picker.openPickerArchive(
                                                                                              path, enterContainer) :
                                                                                          picker.openDirectory(
@@ -128,7 +134,7 @@ Dialog {
             return;
         if (!foldersOnly && !inArchive && JSON.parse(sources).length !== uris.length)
             return;
-        if (!inArchive)
+        if (!inVirtualFolder)
             picker.rememberPickerFolder(category);
         picked(uris, sources);
         close();
@@ -155,7 +161,8 @@ Dialog {
             picker.restoreDirectory(previousFolder);
         else
             picker.goHome();
-        destinationInput.text = picker.location;
+        if (!pathEdited)
+            destinationInput.text = picker.location;
         cancelButton.forceActiveFocus();
     }
     onAboutToHide: {

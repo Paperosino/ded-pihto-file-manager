@@ -67,8 +67,20 @@ Item {
         if (expect(4, {archive+"docs/a%20%21.txt", archive+"docs/b.txt"})) openPicker(1, "", home+"/folder");
         return;
     }
+    const auto query = QString("search://") + QFileInfo(home).absolutePath() + "/picker.hicsquery";
     if (stage == 29) {
-        if (!popup->property("visible").toBool() && expect(5, {uri+"/folder/sample.zip"})) {
+        if (expect(5, {uri+"/folder/sample.zip"})) openPicker(1, "images", query);
+        return;
+    }
+    if (stage == 32 || stage == 34) {
+        if (popup->property("visible").toBool()) return;
+        popup->setProperty("localOnly", true);
+        if (expect(6, {uri+"/folder/sample.zip"}))
+            openPicker(0, "", stage == 32 ? archive : query);
+        return;
+    }
+    if (stage == 36) {
+        if (!popup->property("visible").toBool() && expect(6, {uri+"/folder/sample.zip"})) {
             qInfo("PICKER verified");
             finishSmoke(0);
         }
@@ -132,6 +144,20 @@ Item {
         if (location == home+"/folder" && directory->property("selectedCount").toInt()==0)
             click("pickerRow0");
         break;
+    case 30:
+        if (location == query && directory->property("count").toInt() == 1) click("pickerRow0");
+        break;
+    case 31:
+        click("pickerConfirm");
+        break;
+    case 33: case 35: {
+        auto* confirm = find(window->contentItem(), "pickerConfirm");
+        if (!confirm || confirm->isEnabled() || !popup->property("pathEdited").toBool()) {
+            fail("localOnly accepted a virtual address"); return;
+        }
+        key(Qt::Key_Escape);
+        break;
+    }
     case 28:
         click("pickerConfirm");
         break;

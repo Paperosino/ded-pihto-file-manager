@@ -28,8 +28,14 @@ pub(super) fn start(mut model: Pin<&mut qobject::StorageModel>) {
                         )
                 })
                 .map(|m| {
+                    // ftpis is GVfs' internal name for implicit FTPS, not a URI
+                    // scheme understood by the native transfer client.
+                    let protocol = match m.kind() {
+                        "ftpis" => "FTPS".to_owned(),
+                        kind => kind.to_uppercase(),
+                    };
                     json!({"gvfs":true,"network":true,"id":m.key(),
-                    "label":format!("{} · {}",m.kind().to_uppercase(),m.label())})
+                    "label":format!("{} · {}",protocol,m.label())})
                 })
                 .collect::<Vec<_>>();
             let ids = rows.iter().filter_map(|r| r.get("id").and_then(|v| v.as_str()).map(str::to_owned)).collect();

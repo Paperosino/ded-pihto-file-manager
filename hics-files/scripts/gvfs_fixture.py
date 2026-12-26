@@ -1,4 +1,4 @@
-"""Isolated GVfs SFTP, FTP and explicit FTPS fixtures. Pin exactly the generated loopback host key."""
+"""Isolated GVfs SFTP, FTP and explicit/implicit FTPS fixtures. Pin exactly the generated loopback host key."""
 
 from fixture_checks import fixture_check, verify_network_picker
 import os
@@ -50,10 +50,11 @@ def exercise(env, binary, private, case):
                 fixture_check(env["HICS_SFTP_PASSWORD"].encode(), 'not in', file.read_bytes())
 
 
-def ftp_picker(env, binary, case, port, ca=None):
+def ftp_picker(env, binary, case, port, ca=None, *, implicit=False):
     command = ["dbus-run-session", "--", sys.executable, "-B", __file__, binary]
     env = env.copy()
     env.pop("HICS_GVFS_FTPS", None)
+    env.pop("HICS_GVFS_FTPIS", None)
     with tempfile.TemporaryDirectory(prefix="g-", dir="/var/tmp/dpfm") as runtime:
         if ca:
             # Trust only the disposable CA inside the private mount namespace.
@@ -70,6 +71,10 @@ def ftp_picker(env, binary, case, port, ca=None):
                 "--", *command,
             ]
             env["HICS_GVFS_FTPS"] = "1"
+            if implicit:
+                fixture_check(port, "==", 990)
+                env["HICS_GVFS_FTPIS"] = "1"
+                command = ["setpriv", "--ambient-caps=-all", "--inh-caps=-all", *command]
         run = subprocess.run(
             command,
             env=dict(env, XDG_RUNTIME_DIR=runtime, GIO_USE_VFS="gvfs",
@@ -93,6 +98,8 @@ def session():
             )
             if port := os.environ.get("HICS_GVFS_FTP_PORT"):
                 scheme = "ftps" if os.environ.get("HICS_GVFS_FTPS") else "ftp"
+                if os.environ.get("HICS_GVFS_FTPIS"):
+                    scheme = "ftpis"
                 subprocess.run(["gio", "mount", f"{scheme}://anonymous@127.0.0.1:{int(port)}/"],
                                stdin=subprocess.DEVNULL, check=True, timeout=8)
             with subprocess.Popen(

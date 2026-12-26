@@ -553,14 +553,14 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
         samba(env.copy(), binary, case, legacy=True)
         return samba(env, binary, case)
     tls = None
-    if protocol in ("ftps", "gvfs-ftps"):
+    if protocol in ("ftps", "gvfs-ftps", "gvfs-ftpis"):
         import ssl
 
         from dav_fixture import check_tls, test_tls
 
         tls, ca = test_tls(env, case)
         env.update(HICS_TEST_FTPS="1", HICS_FM_TEST_FLOW="ftp")
-    gvfs = protocol in ("gvfs-ftp", "gvfs-ftps")
+    gvfs = protocol in ("gvfs-ftp", "gvfs-ftps", "gvfs-ftpis")
     protected_lists = []
     uploads = []
     partial = {}
@@ -571,7 +571,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
     commands = []
     legacy = env["LANGUAGE"] == "en"
 
-    implicit = tls and legacy and not gvfs
+    implicit = protocol == "gvfs-ftpis" or (tls and legacy and not gvfs)
     if implicit:
         env["HICS_TEST_IMPLICIT"] = "1"
 
@@ -713,17 +713,22 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
             else:
                 super().handle_error(request, client_address)
 
-    with Server(("127.0.0.1", 0), Peer) as server:
+    with Server(("127.0.0.1", 990 if gvfs and implicit else 0), Peer) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             if gvfs:
                 from gvfs_fixture import ftp_picker
-                ftp_picker(env, binary, case, server.server_address[1], ca if tls else None)
+                ftp_picker(env, binary, case, server.server_address[1], ca if tls else None, implicit=implicit)
                 fixture_check(commands.count("LIST") >= 2)
                 fixture_check(not set(commands).intersection({"STOR", "DELE", "PORT", "EPRT"}))
                 if tls:
-                    fixture_check(commands.index("AUTH") < commands.index("USER"))
+                    if implicit:
+                        fixture_check("AUTH", "not in", commands)
+                        fixture_check("USER", "in", commands)
+                        print("PASS implicit TLS before greeting on 990")
+                    else:
+                        fixture_check(commands.index("AUTH") < commands.index("USER"))
                     fixture_check(commands.index("PROT") < commands.index("LIST"))
                     fixture_check(len(protected_lists), "==", commands.count("LIST"))
                     print("PASS encrypted GVfs listings", protected_lists)

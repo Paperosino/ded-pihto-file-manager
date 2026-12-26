@@ -22,12 +22,29 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'gvfs-ftp', 'gvfs-ftps', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'branch', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'gvfs-ftp', 'gvfs-ftps', 'gvfs-ftpis', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'branch', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 parser.add_argument('--search-cold-only', action='store_true', help='Stop after the first search/index session; do not exercise catalogue reopen')
 parser.add_argument('--range', action='store_true', help='Exercise grapheme ranges and explicit counter width')
 a = parser.parse_args()
+if a.flow == 'gvfs-ftpis':
+    # The real native URI must use port 990. Never listen on that port in
+    # the caller's network namespace or grant host capabilities to the GUI.
+    parent = os.environ.pop('HICS_PRIVATE_FTPIS_NET', None)
+    if not parent:
+        net = os.open('/proc/self/ns/net', os.O_RDONLY)
+        subprocess.run(['unshare', '--user', '--map-current-user', '--net', '--keep-caps',
+                   sys.executable, '-B', *sys.argv],
+                   pass_fds=(net,), env=dict(os.environ, HICS_PRIVATE_FTPIS_NET=str(net)), check=True)
+        raise SystemExit(0)
+    if os.path.samestat(os.stat('/proc/self/ns/net'), os.fstat(int(parent))):
+        raise SystemExit('FTPS fixture must run in a separate network namespace')
+    os.close(int(parent))
+    import socket
+    if socket.if_nameindex() != [(1, 'lo')] or os.geteuid() == 0:
+        raise SystemExit('isolated unprivileged FTPS fixture required')
+    subprocess.run(['ip', 'link', 'set', 'lo', 'up'], check=True)
 if a.range and a.flow:
     parser.error('--range requires the default rename and undo flow')
 if a.flow == 'empty' and not a.weston_prefix:
@@ -223,12 +240,12 @@ try:
         fixture_check(env['HICS_SFTP_PUBLIC'], 'in', trusted.read_text())
         result['status'] = 'passed'
         print(marker.decode())
-    elif a.flow in ('gvfs-ftp', 'gvfs-ftps'):
+    elif a.flow in ('gvfs-ftp', 'gvfs-ftps', 'gvfs-ftpis'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)
         fixture_check(inventory(home) == before)
         result['status'] = 'passed'
-        print('PASS: GVfs FTPS picker' if a.flow == 'gvfs-ftps' else 'PASS: GVfs FTP picker')
+        print('PASS: GVfs ' + a.flow.removeprefix('gvfs-').upper() + ' picker')
     elif a.flow in ('ftp', 'ftps', 'smb'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)
