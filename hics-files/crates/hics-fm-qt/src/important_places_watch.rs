@@ -1,13 +1,12 @@
 //! One application-owned, event-driven XDG policy observer; never refreshes a page.
+use hics_fm_backend_local::ReactorFd;
 use hics_fm_backend_local::inotify as sys;
 use std::os::unix::ffi::OsStrExt;
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
-    os::fd::OwnedFd,
     path::{Path, PathBuf},
 };
-use tokio::io::unix::AsyncFd;
 use tokio_util::sync::CancellationToken;
 
 #[derive(Clone)]
@@ -42,7 +41,7 @@ impl Source {
     }
 }
 pub(crate) struct Observation {
-    fd: AsyncFd<OwnedFd>,
+    fd: ReactorFd,
     names: BTreeMap<i32, Vec<Vec<u8>>>,
 }
 impl Observation {
@@ -83,7 +82,7 @@ impl Observation {
         if names.is_empty() {
             return Err(io::Error::new(io::ErrorKind::NotFound, "no XDG watch ancestor"));
         }
-        Ok(Self { fd: AsyncFd::new(fd)?, names })
+        Ok(Self { fd: ReactorFd::new(fd)?, names })
     }
     fn drain(&self) -> io::Result<bool> {
         let mut dirty = false;

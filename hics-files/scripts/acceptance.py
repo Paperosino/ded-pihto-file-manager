@@ -526,7 +526,7 @@ def audit_script(stage,text):
     elif stage=="script:doc-errors":
         require(re.search(r"^PASS doc errors public_result_functions=[0-9]+$", text, re.M), "public Result documentation audit incomplete")
     elif stage=="script:unsafe-rationale":
-        require(re.search(r"^PASS unsafe rationale sites=102 allowed_boundaries=2$", text, re.M),
+        require(re.search(r"^PASS unsafe rationale sites=103 allowed_boundaries=2$", text, re.M),
                 "unsafe rationale audit incomplete")
     elif stage=="script:naming-tables":
         require("PASS naming tables rust modules/types/functions/constants/tests and QML types/signals" in text,

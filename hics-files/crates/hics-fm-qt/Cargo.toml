@@ -34,7 +34,7 @@ tokio-util.workspace = true
 serde_json.workspace = true
 serde.workspace = true
 toml_edit = "~0.22.27"
-quick-xml = "~0.37.5"
+quick-xml = "~0.41.0"
 tempfile.workspace = true
 libc.workspace = true
 nix = { version = "~0.31.1", features = ["user"] }

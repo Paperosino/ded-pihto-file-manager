@@ -64,8 +64,11 @@ impl Import {
                                 .try_get_attribute("href")
                                 .map_err(|_| malformed())?
                                 .ok_or_else(malformed)?;
-                            pending =
-                                Some(href.unescape_value().map_err(|_| malformed())?.into_owned());
+                            pending = Some(
+                                href.normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                                    .map_err(|_| malformed())?
+                                    .into_owned(),
+                            );
                             title.clear();
                         },
                         (3, b"title") if pending.is_some() => in_title = true,
@@ -84,7 +87,17 @@ impl Import {
                     depth = depth.checked_sub(1).ok_or_else(malformed)?;
                 },
                 Event::Text(text) if in_title => {
-                    title.push_str(&text.unescape().map_err(|_| malformed())?)
+                    title.push_str(&text.decode().map_err(|_| malformed())?)
+                },
+                Event::GeneralRef(reference) if in_title => {
+                    let name = reference.decode().map_err(|_| malformed())?;
+                    title.push_str(
+                        &quick_xml::escape::unescape(&format!("&{name};"))
+                            .map_err(|_| malformed())?,
+                    )
+                },
+                Event::GeneralRef(_) if depth == 0 => {
+                    return Err(malformed());
                 },
                 Event::CData(text) if in_title => {
                     title.push_str(std::str::from_utf8(&text).map_err(|_| malformed())?)

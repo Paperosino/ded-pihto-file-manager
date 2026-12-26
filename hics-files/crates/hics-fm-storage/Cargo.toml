@@ -20,7 +20,7 @@ suppaftp = { version = "~6.3.0", features = ["rustls"] }
 rustls-native-certs = "~0.8.5"
 rustls = { version = "~0.23.49", default-features = false, features = ["ring","std","tls12"] }
 reqwest = { version = "~0.12.23", default-features = false, features = ["rustls-tls-native-roots","stream"] }
-quick-xml = "~0.37.5"
+quick-xml = "~0.41.0"
 russh = { optional = true, version = "~0.59.0", default-features = false, features = ["ring"] }
 russh-sftp = { version = "~2.1.1", optional = true }
 zeroize = "~1.8.2"

@@ -21,7 +21,8 @@ pub(super) fn update(bytes: &[u8], uri: &Uri, now: &str) -> Result<Option<Vec<u8
                 seen = true;
                 if depth == 2 && tag.name().as_ref() == b"bookmark" {
                     let href = tag.try_get_attribute("href")?.ok_or("missing href")?;
-                    target = href.unescape_value()?.as_ref() == uri.as_str();
+                    target = href.normalized_value(quick_xml::XmlVersion::Implicit1_0)?.as_ref()
+                        == uri.as_str();
                     if target {
                         if found {
                             return Err("duplicate bookmark".into());

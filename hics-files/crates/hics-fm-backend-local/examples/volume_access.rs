@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut host =
         mounts::VolumeWatch::subscribe(&Uri::parse("file:///")?).await.ok_or("no root")?;
     let (send, ready) = tokio::sync::oneshot::channel();
-    let monitor = tokio::spawn(mounts::monitor_namespace(Some(send)));
+    let monitor = tokio::spawn(hics_fm_backend_local::monitor_namespace(Some(send)));
     tokio::time::timeout(Duration::from_secs(5), ready).await??;
     // The listener reloads the table on initial registration and after kernel notification.
     let status = std::process::Command::new("umount").arg(path).status()?;

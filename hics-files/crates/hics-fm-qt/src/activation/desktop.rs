@@ -48,7 +48,7 @@ use launch_environment::environment;
 async fn reap(pid: rustix::process::Pid) {
     use rustix::process::{PidfdFlags, WaitOptions, pidfd_open, waitpid};
     if let Ok(fd) = pidfd_open(pid, PidfdFlags::empty()) {
-        if let Ok(signal) = tokio::io::unix::AsyncFd::new(fd) {
+        if let Ok(signal) = hics_fm_backend_local::ReactorFd::new(fd) {
             let _ready = signal.readable().await;
         }
     }

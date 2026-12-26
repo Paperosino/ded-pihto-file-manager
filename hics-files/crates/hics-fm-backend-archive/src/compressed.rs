@@ -73,18 +73,56 @@ pub(super) fn expand(source: std::fs::File, magic: &[u8], out: &mut impl Write) 
             return invalid("trailing data after gzip frame");
         }
     } else {
-        let mut reader = ruzstd::StreamingDecoder::new(input)
-            .map_err(|_| Error::Invalid("invalid zstd frame"))?;
-        let data = std::io::copy(&mut reader, out)?;
-        let (mut source, decoder) = reader.into_parts();
-        if source.stream_position()? != length
-            || decoder
-                .get_checksum_from_data()
-                .is_some_and(|sum| Some(sum) != decoder.get_calculated_checksum())
-            || (decoder.content_size() != 0 && decoder.content_size() != data)
-        {
-            return invalid("inconsistent zstd frame");
-        }
+        expand_zstd(input, out)?;
     };
     Ok(())
+}
+
+fn expand_zstd(input: impl std::io::BufRead, out: &mut impl Write) -> Result<()> {
+    // libzstd validates the declared size and optional checksum. Cap its
+    // history independently of the worker's output and address-space limits.
+    let mut reader = zstd::stream::read::Decoder::with_buffer(input)?.single_frame();
+    reader.window_log_max(27)?;
+    std::io::copy(&mut reader, out)?;
+    if reader.finish().read(&mut [0])? != 0 {
+        return invalid("inconsistent zstd frame");
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn zstd_requires_one_complete_checked_frame() -> std::io::Result<()> {
+        let data = b"bounded snapshot";
+        let mut encoder = zstd::stream::Encoder::new(Vec::new(), 1)?;
+        encoder.include_checksum(true)?;
+        encoder.write_all(data)?;
+        let frame = encoder.finish()?;
+        let mut decoded = Vec::new();
+        assert!(expand_zstd(frame.as_slice(), &mut decoded).is_ok(), "valid frame rejected");
+        assert_eq!(decoded, data);
+        let mut damaged = frame.clone();
+        let tail = damaged.last_mut().ok_or_else(|| std::io::Error::other("missing checksum"))?;
+        *tail ^= 1;
+        let mut short = frame.clone();
+        short.pop();
+        let mut trailing = frame.clone();
+        trailing.push(0);
+        let mut pair = frame.clone();
+        pair.extend_from_slice(&frame);
+        for (case, input) in [
+            ("checksum", damaged),
+            ("truncation", short),
+            ("suffix", trailing),
+            ("two frames", pair),
+        ] {
+            assert!(
+                expand_zstd(input.as_slice(), &mut Vec::new()).is_err(),
+                "accepted invalid frame: {case}"
+            );
+        }
+        Ok(())
+    }
 }

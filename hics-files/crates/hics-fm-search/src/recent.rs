@@ -22,9 +22,14 @@ fn bookmark(start: &BytesStart<'_>) -> Result<Option<Candidate>> {
     for attr in start.attributes() {
         let attr = attr?;
         match attr.key.as_ref() {
-            b"href" => href = Some(attr.unescape_value()?.into_owned()),
+            b"href" => {
+                href = Some(attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)?.into_owned())
+            },
             b"modified" => {
-                let time = gio::glib::DateTime::from_iso8601(&attr.unescape_value()?, None)?;
+                let time = gio::glib::DateTime::from_iso8601(
+                    &attr.normalized_value(quick_xml::XmlVersion::Implicit1_0)?,
+                    None,
+                )?;
                 modified = Some(time.to_unix() * 1_000_000 + i64::from(time.microsecond()));
             },
             _ => (),

@@ -2,6 +2,7 @@
 pub(crate) mod acl_wire;
 pub(crate) mod mount_table;
 mod native;
+pub(crate) mod reactor;
 pub(crate) mod removal;
 pub(crate) mod stat_batch;
 #[cfg(test)]

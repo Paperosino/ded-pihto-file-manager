@@ -56,7 +56,11 @@ fn xml(data: &[u8], odf: bool, out: &mut String, stop: &impl Fn() -> bool) -> Op
             {
                 append(out, " ")
             },
-            Event::Text(t) if capture.is_some() => append(out, &t.unescape().ok()?),
+            Event::Text(t) if capture.is_some() => append(out, &t.decode().ok()?),
+            Event::GeneralRef(reference) if capture.is_some() => {
+                let name = reference.decode().ok()?;
+                append(out, &quick_xml::escape::unescape(&format!("&{name};")).ok()?);
+            },
             Event::CData(t) if capture.is_some() => {
                 append(out, std::str::from_utf8(t.as_ref()).ok()?)
             },
@@ -153,6 +157,19 @@ mod tests {
     use std::io::Write;
     fn pdf() -> Result<Vec<u8>> {
         pdf_pages(1)
+    }
+
+    #[test]
+    fn xml_text_preserves_numeric_and_named_references() {
+        for (odf, input) in [(true, "<p>a&amp;&#x42;</p>"), (false, "<t>a&amp;&#66;</t>")] {
+            let mut out = String::new();
+            assert_eq!(super::xml(input.as_bytes(), odf, &mut out, &|| false), Some(()));
+            assert_eq!(out.trim(), "a&B");
+            assert_eq!(
+                super::xml(b"<p><t>&unknown;</t></p>", odf, &mut String::new(), &|| false),
+                None
+            );
+        }
     }
 
     #[test]

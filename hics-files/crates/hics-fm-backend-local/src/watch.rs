@@ -15,7 +15,6 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::unix::AsyncFd,
     sync::{OwnedSemaphorePermit, Semaphore},
     time::Instant,
 };
@@ -71,14 +70,14 @@ const MASK: u32 = libc::IN_CREATE
     | libc::IN_ONLYDIR
     | libc::IN_EXCL_UNLINK;
 const WINDOW: Duration = Duration::from_millis(200);
-struct Native {
-    fd: OwnedFd,
+struct Native<F = OwnedFd> {
+    fd: F,
     wd: i32,
     _permit: OwnedSemaphorePermit,
     marks: Vec<OwnedSemaphorePermit>,
 }
 struct Subscription {
-    native: AsyncFd<Native>,
+    native: Native<crate::ReactorFd>,
     context: OpContext,
     pending: Option<Instant>,
     terminal: bool,
@@ -86,9 +85,11 @@ struct Subscription {
     after_overflow: Option<WatchEvent>,
     buffer: Box<[u8; 65536]>,
 }
-impl AsRawFd for Native {
-    fn as_raw_fd(&self) -> i32 {
-        self.fd.as_raw_fd()
+impl Native {
+    fn register(self) -> Result<Native<crate::ReactorFd>, VfsError> {
+        let fd =
+            crate::ReactorFd::new(self.fd).map_err(|source| VfsError::Io { source, uri: None })?;
+        Ok(Native { fd, wd: self.wd, _permit: self._permit, marks: self.marks })
     }
 }
 impl Watcher for LocalBackend {
@@ -156,7 +157,7 @@ fn watch_with_budget(
             Err(error) => return Err(error),
         };
         context.check()?;
-        let native = AsyncFd::new(native).map_err(|source| VfsError::Io { source, uri: None })?;
+        let native = native.register()?;
         let subscription = Box::new(Subscription {
             native,
             context: context.clone(),
@@ -342,13 +343,13 @@ impl WatchSubscription for Subscription {
                     _=self.context.cancellation.cancelled()=>return Err(VfsError::Cancelled),
                     _=wait(deadline)=>return Err(VfsError::Timeout),
                     _=wait(window)=>{self.pending=None;return Ok(Some(WatchEvent::Rescan{reason:RescanReason::Changed}));},
-                    ready=self.native.readable()=>{
+                    ready=self.native.fd.readable()=>{
                         let mut ready=ready.map_err(|source|VfsError::Io{source,uri:None})?;
                         let buffer=&mut *self.buffer;
-                        let result=ready.try_io(|native|crate::inotify::read(&native.get_ref().fd,buffer));
+                        let result=ready.try_io(|native|crate::inotify::read(native.get_ref(),buffer));
                         let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
                         if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
-                        let decoded=decode(&self.buffer[..size],self.native.get_ref().wd)?;
+                        let decoded=decode(&self.buffer[..size],self.native.wd)?;
                         self.topology_changed |= decoded.topology_changed;
                         self.after_overflow=decoded.after_overflow;
                         match decoded.event {

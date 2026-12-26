@@ -50,6 +50,7 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
     let mut entries = Vec::new();
     let mut path = Vec::new();
     let mut href = String::new();
+    let mut scalar = String::new();
     let mut directory = false;
     let mut etag = None;
     let mut prop_etag = None;
@@ -119,32 +120,55 @@ pub(super) fn parse_stream(base: &Url, data: impl Read) -> Result<(Vec<Entry>, Q
                     _ => {},
                 }
             },
-            Event::Text(t) if path == ["multi", "response", "href"] => {
-                href.push_str(&t.unescape().map_err(|_| crate::StorageError::Connection)?);
-                if href.len() > 16384 {
+            Event::Text(_) | Event::GeneralRef(_) | Event::CData(_) => {
+                // A reference is a separate event in quick-xml 0.41. Parse the
+                // complete scalar at End, including split status codes and ETags.
+                let target = match path.as_slice() {
+                    ["multi", "response", "href"] => &mut href,
+                    ["multi", "response", "propstat", "status"]
+                    | ["multi", "response", "propstat", "prop", "etag" | "available" | "used"] => {
+                        &mut scalar
+                    },
+                    _ => continue,
+                };
+                let value = match evt {
+                    Event::Text(t) => {
+                        t.decode().map_err(|_| crate::StorageError::Connection)?.into_owned()
+                    },
+                    Event::CData(t) => {
+                        t.decode().map_err(|_| crate::StorageError::Connection)?.into_owned()
+                    },
+                    Event::GeneralRef(reference) => {
+                        let name =
+                            reference.decode().map_err(|_| crate::StorageError::Connection)?;
+                        quick_xml::escape::unescape(&format!("&{name};"))
+                            .map_err(|_| crate::StorageError::Connection)?
+                            .into_owned()
+                    },
+                    _ => return Err(crate::StorageError::Connection),
+                };
+                if target.len().saturating_add(value.len()) > 16384 {
                     return Err(crate::StorageError::Limit);
                 }
-            },
-            Event::Text(t) if path == ["multi", "response", "propstat", "prop", "etag"] => {
-                prop_etag = strong_tag(&t.unescape().map_err(|_| crate::StorageError::Connection)?);
-            },
-            Event::Text(t) if path == ["multi", "response", "propstat", "status"] => {
-                ok = t
-                    .unescape()
-                    .map_err(|_| crate::StorageError::Connection)?
-                    .split_whitespace()
-                    .nth(1)
-                    == Some("200");
-            },
-            Event::Text(t) if path == ["multi", "response", "propstat", "prop", "available"] => {
-                props.available =
-                    t.unescape().map_err(|_| crate::StorageError::Connection)?.trim().parse().ok();
-            },
-            Event::Text(t) if path == ["multi", "response", "propstat", "prop", "used"] => {
-                props.used =
-                    t.unescape().map_err(|_| crate::StorageError::Connection)?.trim().parse().ok();
+                target.push_str(&value);
             },
             Event::End(_) => {
+                match path.as_slice() {
+                    ["multi", "response", "propstat", "status"] => {
+                        ok = scalar.split_whitespace().nth(1) == Some("200")
+                    },
+                    ["multi", "response", "propstat", "prop", "etag"] => {
+                        prop_etag = strong_tag(&scalar)
+                    },
+                    ["multi", "response", "propstat", "prop", "available"] => {
+                        props.available = scalar.trim().parse().ok()
+                    },
+                    ["multi", "response", "propstat", "prop", "used"] => {
+                        props.used = scalar.trim().parse().ok()
+                    },
+                    _ => {},
+                }
+                scalar.clear();
                 if path == ["multi", "response", "propstat"] && ok {
                     directory |= prop_directory;
                     confirmed_file |= prop_file;
@@ -311,6 +335,26 @@ mod tests {
         assert_eq!(rows[count - 1].label, format!("item-{}", count - 1));
         Ok(())
     }
+    #[test]
+    fn split_references_preserve_href_etag_status_and_quota() -> Result<()> {
+        let base = endpoint("davs://example.invalid/docs/")?;
+        let data = br#"<multistatus xmlns="DAV:">
+            <response><href>/docs/</href><propstat><prop>
+            <quota-used-bytes>1&#50;3</quota-used-bytes></prop>
+            <status>HTTP/1.1 2&#48;0 OK</status></propstat></response>
+            <response><href>/docs/a&amp;b</href><propstat><prop>
+            <getetag>&quot;v&#49;&quot;</getetag></prop>
+            <status>HTTP/1.1 200 OK</status></propstat></response>
+            </multistatus>"#;
+        let (rows, quota) = parse_dav(&base, data)?;
+        assert_eq!(quota.used, Some(123));
+        assert_eq!(rows.len(), 1);
+        let row = rows.first().ok_or(crate::StorageError::Connection)?;
+        assert_eq!(row.label, "a&b");
+        assert_eq!(row.etag.as_deref(), Some(r#""v1""#));
+        Ok(())
+    }
+
     #[test]
     fn quota_is_scoped_to_successful_properties_of_the_open_folder() -> Result<()> {
         let base = endpoint("davs://example.invalid/docs/")?;

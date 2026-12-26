@@ -521,30 +521,6 @@ fn mount_cache_stable_lookup_loop() -> std::io::Result<()> {
     Ok(())
 }
 
-/// # Errors: returns an error when the operation fails.
-/// Dedicated kernel wakeup. Reopen after notification to consume the old poll generation.
-/// Caller owns the listener future, dropping it closes the fd.
-pub async fn monitor_namespace(
-    mut ready: Option<tokio::sync::oneshot::Sender<()>>,
-) -> std::io::Result<()> {
-    use tokio::io::{Interest, unix::AsyncFd};
-    loop {
-        let file = tokio::time::timeout(
-            std::time::Duration::from_secs(2),
-            tokio::task::spawn_blocking(|| File::open("/proc/self/mounts")),
-        )
-        .await
-        .map_err(|_| std::io::Error::other("mounts timeout"))???;
-        let fd = AsyncFd::with_interest(file, Interest::PRIORITY | Interest::ERROR)?;
-        let _snapshot = MountPlan::load().await;
-        if let Some(tx) = ready.take() {
-            let _sent = tx.send(());
-        }
-        let _ready = fd.ready(Interest::PRIORITY | Interest::ERROR).await?;
-        invalidate();
-    }
-}
-
 /// A subscription belongs to a single tab and a single mount generation.
 pub struct VolumeWatch {
     key: VolumeKey,

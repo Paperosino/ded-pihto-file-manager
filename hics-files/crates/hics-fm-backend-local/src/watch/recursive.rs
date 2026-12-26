@@ -267,7 +267,7 @@ impl Tree {
         self.probes = Arc::new(scan.probes);
         self.native = match scan.native.filter(|n| !n.marks.is_empty()) {
             Some(n) => Some(Subscription {
-                native: AsyncFd::new(n).map_err(|source| VfsError::Io { source, uri: None })?,
+                native: n.register()?,
                 context: self.context.clone(),
                 pending: None,
                 terminal: false,
@@ -284,7 +284,7 @@ impl Tree {
         self.due = Instant::now() + self.policy.interval(Clock::now()).unwrap_or_default();
     }
     fn counts(&self) -> (usize, usize) {
-        let native = self.native.as_ref().map_or(0, |n| n.native.get_ref().marks.len());
+        let native = self.native.as_ref().map_or(0, |n| n.native.marks.len());
         (native, self.polled)
     }
     async fn receive(&mut self) -> Result<Option<WatchEvent>, VfsError> {
