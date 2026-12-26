@@ -231,3 +231,33 @@ features. Старый путь к CHANGELOG.md не проявлялся без
 Внешних объявлений осталось 9 прямых и 3 внутри copy::tests. Нужен отдельный
 разбор retirement двух крейтов, preview, preferences, copy_job, view_store,
 journal и search::acceptance. Лимит размера модуля сохраняется.
+
+## 26 декабря · 498eb69f · копирование, журнал, восстановление и Qt
+
+Сравнение полных списков модульных тестов до и после переноса охватывает
+302 теста hics-fm-backend-local, 42 теста hics-fm-ops и 297 тестов
+hics-fm-qt. Только два теста журнала сменили префикс с
+journal::unsafe_direct_tests:: на journal::tests::. В остальных случаях
+имена тестов, включая вложенные пути copy::tests, сохранены.
+
+| Старое место | Текущее место и связанные изменения |
+|---|---|
+| copy/tests/{cancel_tests,operation_contract,transfer_tests}.rs | copy.rs, логика каталогов, проверки источника и передачи разделена по файлам directory.rs, source_check.rs и transfer.rs |
+| backend-local/src/retirement_tests.rs | retirement.rs, проверка и захват вынесены в verification.rs и claim.rs |
+| ops/src/retirement_tests.rs | retirement.rs, работа с удержанными источниками в retained.rs, жизненный цикл проверки в review.rs |
+| journal/{tests,unsafe_direct_tests}.rs | journal.rs, открытие, история, резервирование и проверка событий в отдельных реализациях Journal |
+| preferences/tests.rs и preferences_display_tests.rs | preferences.rs, чтение и запись в decode.rs и persistence.rs. Общая блокировка CONFIG_WRITES используется также клавиатурными настройками |
+| preview/tests.rs | preview.rs, запуск и завершение дочернего процесса в worker.rs. Для внешнего SVG путь include_str! отсчитывается от src |
+| view_store/tests.rs | view_store.rs, разбор документа и пути вынесены в document.rs и locations.rs |
+
+Аудит SEC-080 читает также новые модули настроек и видов. THM-152 берёт
+реализацию рабочего процесса из worker.rs, разбирает проверку заголовка PNG
+с ограничениями 1…1600 и 1…1200. Отрицательные пробы подменяют верхнюю
+границу ширины, нижнюю границу высоты и порядок чтения полей.
+
+Оставшиеся прямые объявления — copy_job::tests и search::acceptance.
+Инвентаризация вложенных объявлений не раскрывает файлы за внешним
+объявлением. В copy_job_tests.rs через path подключены ещё transfer, groups,
+links и decisions. У 82 из 261 обнаруженного встроенного модуля имя
+отличается от tests. Назначение и доступ к приватному API надо сверить до
+переноса, особенно если в файле уже есть tests.
