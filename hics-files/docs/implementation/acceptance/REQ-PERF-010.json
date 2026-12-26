@@ -1,0 +1,90 @@
+{
+  "id": "REQ-PERF-010",
+  "schema": 2,
+  "sources": "54a27f268a3712fe705d4c4fa3cc6ae3f08e6a512f09f7a1089a14978c2f7fc9",
+  "requirement": "a9770c89b9d786da13ed9dc8bfb80faa7a93e21b1d1079cb331fd9cd8815a0db",
+  "matrix": "4118703dbff0576c64911102cd27dce2079468482faf7888f5afd405d4c16bf8",
+  "spec": "81ba995c4365b3199f25385d50065236bbc30b7c2e9aecab499acb5df6c7477a",
+  "status": "PASS",
+  "mode": "development",
+  "base": "fc88021103d8a947edeb794d4240906473368b54",
+  "binary": "eabeb9a5a9e35e927eb8a0ce7cd70d9f7881857fd6d11a4c73b4f0af876f6499",
+  "cli": "82f19f410fabc3f1c886356d42a074e12ec1dce89a9fdf7d6434d947178fb347",
+  "environment": "52af0623348187600526ec640c6545133e8c8a9101543e8606c872c1c2909400",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "da2fad8e41512fdfc3eae6e75e239863a9485988755f33cee50403d5cd60d862"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "c7b9bf2dbc909ead886b41c7f8bcd8fac8bf2e3af472ddc245830d4a87ebff66",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "54d580c355d63be4a2100e0798fe7bfdafe015b582fa5ae109a628ef1cc6d8fa",
+      "cacheKey": "769d0f1c985f05c586df5fcaa92250568626ff850e7ce9f4a7793f545c72cc7d",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "de1cbce177b9eb0e0a064a0f18f43837deab8deb60c26aaa158016b3b77d881c",
+      "cacheKey": "e76b4f936af35125158248488ddc99ab07e516d5e819ba38bda5a975bae9faf8",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bfb9077ec7f4cefd72ec48fb54310e63103ce33c4a79f20f9411004d23053a1a",
+      "cacheKey": "a4b2921e9b4a043e9c7797a6c72a30b92386560bc82485a1b0dd0e0f31f09552",
+      "reused": false
+    },
+    "script:chapter-ci": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "02bbd71f9f11f2d2805a889d6ef13ae2f98dac9d5258d58218cce362414a216a"
+    },
+    "script:ci-reports": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e84abfce5e84a5e0b86acc1d6fd963783fa92afdacdfc8f4288528893885ddad"
+    },
+    "script:copy-perf": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "51a4043a1ab0cb2c336b732877b2b4f9667e390f9c299bca5ab765dbda357bcc"
+    },
+    "script:metadata-window": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dcfe98ee375a4eba204dc493fd4e8ca978d5c7928d319342d6a18f886af2f69e"
+    },
+    "script:operation-inventory": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ca51e5db3f623d40cb9c9a224f3f44dd682bd4f15583d4c9725845be77e11c67"
+    },
+    "script:vfs-listing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5ad45b7b11091a7cab9e2d2dc993e7a9af1f98b01dc201cf0654f6b817305905"
+    },
+    "script:view-actions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c898ea0598ef4145ed252094640a121fc0c0b599cd2cd63f103d0396a3cd1f87"
+    },
+    "script:view-perf": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8135efb3d3cce6653d51d73ddd138fc5ca2c70269795ecbf524db92b4550bf96"
+    }
+  },
+  "frames": {}
+}

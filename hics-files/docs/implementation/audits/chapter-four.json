@@ -1,0 +1,580 @@
+{
+  "profile": {
+    "sha": "fab5dd840c314ae434edeeef946fe5ecd7c0b70a",
+    "kernel": "7.3.8-1-cachyos",
+    "fs": "btrfs",
+    "disk": "Netac\\x20NVMe\\x20SSD\\x20500GB",
+    "rust": "rustc 1.85.0 (4d91de4e4 2025-02-17)",
+    "qt": "6.12.1",
+    "cpu": "AMD Ryzen 5 5600 6-Core Processor",
+    "dirty": false
+  },
+  "listing_fs": "ext4",
+  "samples": [
+    {
+      "name": "Старт до первого кадра",
+      "budget": "≤ 400 мс",
+      "route": "view",
+      "value": 2641.570004,
+      "limit": 400,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Старт до первого содержимого каталога (1 000 записей)",
+      "budget": "≤ 500 мс",
+      "route": "view",
+      "value": 1691.599525,
+      "limit": 500,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Новая вкладка",
+      "budget": "≤ 120 мс",
+      "route": "view",
+      "value": 248.12359,
+      "limit": 120,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Завершение процесса",
+      "budget": "≤ 2 с",
+      "route": "view",
+      "value": 0.142818518,
+      "limit": 2,
+      "unit": "с",
+      "exceeded": false
+    },
+    {
+      "name": "1 000 записей, до первого кадра с содержимым",
+      "budget": "≤ 100 мс",
+      "route": "view",
+      "value": 81.260544,
+      "limit": 100,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "10 000 записей, до первого кадра с содержимым",
+      "budget": "≤ 100 мс",
+      "route": "view",
+      "value": 86.839598,
+      "limit": 100,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "10 000 записей, полный листинг в модель",
+      "budget": "≤ 250 мс",
+      "route": "view",
+      "value": 251.776046,
+      "limit": 250,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "100 000 записей, полный листинг",
+      "budget": "≤ 700 мс",
+      "route": "view",
+      "value": 2185.711843,
+      "limit": 700,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Скролл 100 000 строк",
+      "budget": "p99 кадра ≤ 16.7 мс, 0 пропущенных кадров подряд > 2",
+      "route": "view",
+      "value": 17.57,
+      "limit": 16.7,
+      "unit": "мс",
+      "missed": 17,
+      "exceeded": true
+    },
+    {
+      "name": "Базовый RSS (пустое окно)",
+      "budget": "≤ 90 МиБ",
+      "route": "view",
+      "value": 494.3984375,
+      "limit": 90,
+      "unit": "МиБ",
+      "exceeded": true
+    },
+    {
+      "name": "RSS на 100 000 записей (list view)",
+      "budget": "≤ 150 МиБ",
+      "route": "view",
+      "value": 613.671875,
+      "limit": 150,
+      "unit": "МиБ",
+      "exceeded": true
+    },
+    {
+      "name": "Прокрутка списка",
+      "budget": "≤ 15 % CPU одного ядра",
+      "route": "view",
+      "value": 102.79621558735744,
+      "limit": 15,
+      "unit": "% CPU одного ядра",
+      "exceeded": true
+    },
+    {
+      "name": "Новое окно",
+      "budget": "≤ 120 мс",
+      "route": "window",
+      "value": 1540.859612,
+      "unit": "мс",
+      "limit": 120,
+      "exceeded": true
+    },
+    {
+      "name": "Закрытие окна",
+      "budget": "≤ 50 мс",
+      "route": "actions",
+      "value": 1.190835,
+      "limit": 50,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "Фильтрация 100 000 (type-ahead)",
+      "budget": "≤ 50 мс на нажатие",
+      "route": "actions",
+      "value": 47.312362,
+      "limit": 50,
+      "unit": "мс на нажатие",
+      "exceeded": false
+    },
+    {
+      "name": "Смена режима вида (list ↔ icons) на 10 000",
+      "budget": "≤ 200 мс",
+      "route": "actions",
+      "value": 102.599699,
+      "limit": 200,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "Открытие контекстного меню",
+      "budget": "≤ 50 мс",
+      "route": "actions",
+      "value": 365.566086,
+      "limit": 50,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Начало inline-переименования",
+      "budget": "≤ 30 мс",
+      "route": "actions",
+      "value": 9.877871,
+      "limit": 30,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "Открытие диалога свойств",
+      "budget": "≤ 80 мс",
+      "route": "actions",
+      "value": 158.815133,
+      "limit": 80,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Время вызова `data()`",
+      "budget": "≤ 1 мкс (медиана)",
+      "route": "actions",
+      "value": 0.23,
+      "limit": 1,
+      "unit": "мкс (медиана)",
+      "exceeded": false
+    },
+    {
+      "name": "Фильтр текущего каталога (100k)",
+      "budget": "≤ 50 мс",
+      "route": "actions",
+      "value": 215.073907,
+      "limit": 50,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "Type-ahead (100k)",
+      "budget": "≤ 50 мс",
+      "route": "actions",
+      "value": 47.312362,
+      "limit": 50,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "1 000 000 записей, полный листинг",
+      "budget": "≤ 8 с",
+      "route": "million-view",
+      "value": 21.576158848,
+      "limit": 8,
+      "unit": "с",
+      "exceeded": true
+    },
+    {
+      "name": "RSS на 1 000 000 записей",
+      "budget": "≤ 900 МиБ `[ТРЕБУЕТ ЗАМЕРА]`",
+      "route": "million-view",
+      "value": 1409.41796875,
+      "limit": 900,
+      "unit": "МиБ",
+      "exceeded": true
+    },
+    {
+      "name": "Стоимость на запись (100k, ext4, тёплый)",
+      "budget": "≤ 6 мкс",
+      "route": "listing",
+      "value": 1.23243916,
+      "limit": 6,
+      "unit": "мкс",
+      "samples_ns": [
+        123063671,
+        123958688,
+        128833211,
+        123243916,
+        123060911
+      ],
+      "exceeded": false
+    },
+    {
+      "name": "Syscall на запись",
+      "budget": "≤ 2",
+      "route": "listing",
+      "value": 0.01805,
+      "limit": 2,
+      "unit": "syscalls",
+      "calls": 1805,
+      "per_syscall": {
+        "io_uring_enter": 1743,
+        "getdents64": 50,
+        "io_uring_setup": 1,
+        "openat": 5,
+        "openat2": 2,
+        "newfstatat": 4
+      },
+      "exceeded": false
+    },
+    {
+      "name": "Скролл 1 000 строк с миниатюрами 256 px",
+      "budget": "p99 ≤ 16.7 мс",
+      "route": "grid",
+      "value": 10.51,
+      "limit": 16.7,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "Сортировка 100 000 записей",
+      "budget": "≤ 120 мс",
+      "route": "sort",
+      "value": 67.6563285,
+      "limit": 120,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "Открытие Miller columns, 3 уровня",
+      "budget": "≤ 150 мс",
+      "route": "columns",
+      "value": 103.258119,
+      "unit": "мс",
+      "limit": 150,
+      "exceeded": false
+    },
+    {
+      "name": "Создание делегата строки",
+      "budget": "≤ 100 мкс",
+      "route": "delegate",
+      "value": 1936.6539189189189,
+      "unit": "мкс",
+      "limit": 100,
+      "exceeded": true,
+      "count": 37
+    },
+    {
+      "name": "5 000 × 4 КиБ, батч, без UI",
+      "budget": "≤ 120 мс",
+      "route": "many-small",
+      "value": 319.50236,
+      "limit": 120,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "5 000 × 4 КиБ, полный пайплайн с прогрессом",
+      "budget": "≤ 250 мс",
+      "route": "f5",
+      "value": 57235,
+      "limit": 250,
+      "unit": "мс",
+      "exceeded": true
+    },
+    {
+      "name": "1 000 × 5 МиБ",
+      "budget": "≤ 1.5× `cp`",
+      "route": "many-large",
+      "value": 2.5712329851039826,
+      "limit": 1.5,
+      "unit": "× cp",
+      "exceeded": true,
+      "vfs_ns": 73927178,
+      "cp_ns": 28751645
+    },
+    {
+      "name": "1 × 10 ГиБ на NVMe",
+      "budget": "≥ 85 % от `cp`",
+      "route": "single-nvme",
+      "value": 120.76423944836714,
+      "limit": 85,
+      "unit": "% от cp",
+      "exceeded": false,
+      "vfs_ns": 6963472,
+      "cp_ns": 8409384
+    },
+    {
+      "name": "100 000 × 1 КиБ",
+      "budget": "≤ 2× `cp`",
+      "route": "many-tiny",
+      "value": 2.2886498050133457,
+      "limit": 2,
+      "unit": "× cp",
+      "exceeded": true,
+      "vfs_ns": 6375222699,
+      "cp_ns": 2785582436
+    },
+    {
+      "name": "Копирование на btrfs с reflink",
+      "budget": "≤ 1 с на 1 000 файлов",
+      "route": "reflink",
+      "value": 178.729882,
+      "unit": "мс",
+      "limit": 1000,
+      "exceeded": false
+    },
+    {
+      "name": "Отмена",
+      "budget": "≤ 1 с",
+      "route": "cancel",
+      "value": 0.163725,
+      "unit": "мс",
+      "limit": 1000,
+      "exceeded": false
+    },
+    {
+      "name": "Undo rename",
+      "budget": "≤ 100 мс",
+      "route": "undo",
+      "value": 29.081414,
+      "unit": "мс",
+      "limit": 100,
+      "exceeded": false
+    },
+    {
+      "name": "Миниатюра из L2-кэша",
+      "budget": "≤ 2 мс",
+      "route": "caches",
+      "value": 1.403081,
+      "unit": "мс",
+      "limit": 2,
+      "exceeded": false,
+      "percentile": 99
+    },
+    {
+      "name": "Миниатюра из freedesktop-кэша (PNG)",
+      "budget": "≤ 8 мс",
+      "route": "caches",
+      "value": 7.420645,
+      "unit": "мс",
+      "limit": 8,
+      "exceeded": false,
+      "percentile": 99
+    },
+    {
+      "name": "Генерация: JPEG 12 Мп",
+      "budget": "≤ 80 мс",
+      "route": "jpg",
+      "value": 62.40796,
+      "unit": "мс",
+      "limit": 80,
+      "exceeded": false
+    },
+    {
+      "name": "Генерация: RAW 24 Мп",
+      "budget": "≤ 400 мс",
+      "route": "dng",
+      "value": 336.936768,
+      "unit": "мс",
+      "limit": 400,
+      "exceeded": false
+    },
+    {
+      "name": "Генерация: видео (первый кадр)",
+      "budget": "≤ 300 мс",
+      "route": "mp4",
+      "value": 52.706028,
+      "unit": "мс",
+      "limit": 300,
+      "exceeded": false
+    },
+    {
+      "name": "Генерация: PDF 1 страница",
+      "budget": "≤ 200 мс",
+      "route": "pdf",
+      "value": 127.902358,
+      "unit": "мс",
+      "limit": 200,
+      "exceeded": false
+    },
+    {
+      "name": "Генерация: SVG",
+      "budget": "≤ 50 мс",
+      "route": "svg",
+      "value": 12.353208,
+      "unit": "мс",
+      "limit": 50,
+      "exceeded": false
+    },
+    {
+      "name": "Пропускная способность генерации (4 потока)",
+      "budget": "≥ 15 миниатюр/с для JPEG 12 Мп",
+      "route": "throughput",
+      "value": 72.52224706048749,
+      "unit": "миниатюр/с",
+      "limit": 15,
+      "exceeded": false
+    },
+    {
+      "name": "Глобальный поиск без индекса, 1 млн файлов",
+      "budget": "≤ 8 с (с прогрессом)",
+      "route": "million-search",
+      "value": 16.251616,
+      "limit": 8,
+      "unit": "с",
+      "exceeded": true
+    },
+    {
+      "name": "Глобальный поиск с индексом, 1 млн",
+      "budget": "≤ 80 мс",
+      "route": "million-search",
+      "value": 10.834,
+      "limit": 80,
+      "unit": "мс",
+      "exceeded": false
+    },
+    {
+      "name": "Размер индекса на 1 млн файлов",
+      "budget": "≤ 200 МиБ",
+      "route": "million-search",
+      "value": 85.38060665130615,
+      "limit": 200,
+      "unit": "МиБ",
+      "exceeded": false
+    },
+    {
+      "name": "Первичная индексация 100 000 файлов",
+      "budget": "≤ 3 мин, не более 25 % CPU",
+      "route": "index",
+      "value": 10.881452817,
+      "unit": "с",
+      "limit": 180,
+      "exceeded": true,
+      "cpu_percent": 120.20453720632992
+    },
+    {
+      "name": "Инкрементальное обновление (1 файл)",
+      "budget": "≤ 5 мс",
+      "route": "index",
+      "value": 12261.340041,
+      "unit": "мс",
+      "limit": 5,
+      "exceeded": true,
+      "visited": 100002
+    },
+    {
+      "name": "Кэш миниатюр в памяти",
+      "budget": "≤ 192 МиБ (дефолт `thumbs.memory_budget_mib`, см. [10](10-thumbnails-and-preview.md) §7)",
+      "route": "thumb-memory",
+      "value": 192,
+      "unit": "МиБ",
+      "limit": 192,
+      "exceeded": false
+    },
+    {
+      "name": "Кэш атрибутов",
+      "budget": "≤ 32 МиБ",
+      "route": "attributes",
+      "value": 10.41015625,
+      "unit": "МиБ",
+      "limit": 32,
+      "exceeded": false
+    },
+    {
+      "name": "Кэш иконок",
+      "budget": "≤ 16 МиБ",
+      "route": "icons",
+      "value": 10.0,
+      "unit": "МиБ",
+      "limit": 16,
+      "exceeded": false,
+      "capacity": 10485760
+    },
+    {
+      "name": "Память на операцию копирования",
+      "budget": "≤ 4 МиБ + 256 КиБ × in-flight",
+      "route": "memory",
+      "value": 1.78515625,
+      "unit": "МиБ",
+      "limit": 4.25,
+      "exceeded": false,
+      "inflight": 1
+    },
+    {
+      "name": "Дисковый кэш миниатюр",
+      "budget": "≤ 512 МиБ (настраивается)",
+      "route": "disk",
+      "value": 32.212890625,
+      "unit": "МиБ",
+      "limit": 512,
+      "exceeded": false,
+      "capacity": 536870912
+    },
+    {
+      "name": "Простой в покое (нет фоновых задач)",
+      "budget": "≤ 0.3 % CPU, 0 wakeup/с",
+      "route": "rest",
+      "value": 0.14335065588978252,
+      "unit": "% CPU",
+      "limit": 0.3,
+      "exceeded": true,
+      "wakeups": 61,
+      "duration_ns": 10001349426
+    },
+    {
+      "name": "Открытое окно с листингом, простой",
+      "budget": "≤ 1 % CPU",
+      "route": "idle",
+      "value": 0.1267528933455288,
+      "unit": "% CPU",
+      "limit": 1,
+      "exceeded": false,
+      "wakeups": 61,
+      "duration_ns": 10000560670
+    },
+    {
+      "name": "Индексация на батарее",
+      "budget": "приостановлена (по умолчанию)",
+      "route": "battery",
+      "value": "paused",
+      "exceeded": false
+    }
+  ],
+  "failures": []
+}

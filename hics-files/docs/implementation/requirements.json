@@ -17910,7 +17910,7 @@
       "source": "docs/spec/19-performance.md",
       "line": 234,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/ci_reports.py",
         "scripts/test-ci-reports.py",
@@ -17943,7 +17943,13 @@
         "scripts/test-copy-perf.py",
         "docs/implementation/COPY_DURABILITY.md",
         "qa/view-perf/actions.cpp",
-        "scripts/view_actions.py"
+        "scripts/view_actions.py",
+        "scripts/chapter_ci.py",
+        "scripts/chapter_bench.py",
+        "scripts/run-chapter-ci.sh",
+        "crates/hics-fm-search/examples/million.rs",
+        "docs/implementation/audits/chapter-four.json",
+        "docs/implementation/CHAPTER_BENCH.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
@@ -17953,9 +17959,9 @@
         "script:vfs-listing",
         "script:metadata-window",
         "script:copy-perf",
-        "script:view-actions"
-      ],
-      "remaining": "Остальные бюджеты за пределами листинга не покрыты полностью."
+        "script:view-actions",
+        "script:chapter-ci"
+      ]
     },
     {
       "id": "REQ-PERF-002",
@@ -18025,7 +18031,7 @@
       "source": "docs/spec/19-performance.md",
       "line": 375,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/view-perf.py",
         "qa/view-perf/probe.cpp",
@@ -18052,7 +18058,13 @@
         "scripts/test-copy-perf.py",
         "docs/implementation/COPY_DURABILITY.md",
         "qa/view-perf/actions.cpp",
-        "scripts/view_actions.py"
+        "scripts/view_actions.py",
+        "scripts/chapter_ci.py",
+        "scripts/chapter_bench.py",
+        "scripts/run-chapter-ci.sh",
+        "crates/hics-fm-search/examples/million.rs",
+        "docs/implementation/audits/chapter-four.json",
+        "docs/implementation/CHAPTER_BENCH.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
@@ -18061,9 +18073,10 @@
         "script:vfs-listing",
         "qa/listing/window.sh",
         "script:copy-perf",
-        "script:view-actions"
-      ],
-      "remaining": "Полный набор бюджетов §4 для релиза не проверен."
+        "script:view-actions",
+        "script:chapter-ci",
+        "script:ci-reports"
+      ]
     },
     {
       "id": "REQ-PERF-011",
