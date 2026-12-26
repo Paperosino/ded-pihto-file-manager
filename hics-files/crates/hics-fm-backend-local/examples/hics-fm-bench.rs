@@ -1,10 +1,20 @@
-//! Reproducible warm TMS lookup benchmark. Excludes decoding and scene graph upload.
+//! Archive budgets and reproducible warm TMS lookup benchmark. Excludes decoding and scene graph upload.
+mod archive;
 use hics_fm_backend_local::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
 use std::time::{Duration, Instant};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args().skip(1).eq(["archive"]) {
+        return archive::run();
+    }
+    if matches!(
+        std::env::args().nth(1).as_deref(),
+        Some("--archive-probe" | "--internal-hics-archive-snapshot")
+    ) {
+        return archive::probe();
+    }
     let json = std::env::args().skip(1).eq(["thumbs", "--from-cache", "--message-format", "json"]);
     if !json && !std::env::args().skip(1).eq(["thumbs", "--from-cache"]) {
-        return Err("expected thumbs --from-cache".into());
+        return Err("expected archive or thumbs --from-cache".into());
     }
     let base = tempfile::tempdir()?;
     let cache = ThumbnailCache::new(base.path());
