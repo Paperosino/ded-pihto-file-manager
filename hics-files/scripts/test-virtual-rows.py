@@ -251,15 +251,19 @@ def run(root, rtl, check_activation=False):
         source = home/'folder/inside.txt'
         renamed = source.with_name('renamed.txt')
 
-        def single_row(path):
-            if table.get_child_count() == 1:
-                item = table.get_child_at_index(0)
+        def named_row(path):
+            for index in range(table.get_child_count()):
+                item = table.get_child_at_index(index)
                 if (item and item.get_role() == Atspi.Role.LIST_ITEM
                         and item.get_name().strip('\u2068\u2069') == path.name):
                     return item
 
+        def single_row(path):
+            if table.get_child_count() == 1:
+                return named_row(path)
+
         def menu_action(path, name):
-            item = until(lambda: single_row(path))
+            item = until(lambda: named_row(path))
             commands = [item.get_action_name(j) for j in range(item.get_n_actions())]
             if not item.do_action(commands.index('showMenu')):
                 raise RuntimeError(('menu dispatch', name))
@@ -267,29 +271,32 @@ def run(root, rtl, check_activation=False):
             activate_named(desktop, Atspi.Role.MENU_ITEM, name)
 
         button = Atspi.Role.PUSH_BUTTON
-        for discard in (True, False):
-            menu_action(source, 'Rename')
-            field = until(lambda: visible_named(desktop, Atspi.Role.TEXT, 'Object name')
-                          or visible_named(desktop, Atspi.Role.ENTRY, 'Object name'))
-            until(lambda: Atspi.Text.get_text(field, 0, -1) == source.name)
-            target = 'discarded.txt' if discard else renamed.name
+        def edit_name(label, initial, target, confirm, cancel_name, discard):
+            field = until(lambda: visible_named(desktop, Atspi.Role.TEXT, label)
+                          or visible_named(desktop, Atspi.Role.ENTRY, label))
+            until(lambda: Atspi.Text.get_text(field, 0, -1) == initial)
             if not field.set_text_contents(target):
-                raise RuntimeError('AT-SPI EditableText rejected rename')
+                raise RuntimeError(('AT-SPI EditableText rejected input', label))
             until(lambda: Atspi.Text.get_text(field, 0, -1) == target)
-            # The main toolbar also contains a Rename button.
-            cancel = until(lambda: visible_named(desktop, button, 'Discard rename'))
+            # The main toolbar duplicates the inline confirmation label.
+            cancel = until(lambda: visible_named(desktop, button, cancel_name))
             if discard:
-                activate_named(cancel, button, 'Discard rename')
+                activate_named(cancel, button, cancel_name)
             else:
                 parent = cancel.get_parent()
                 for index in reversed(range(cancel.get_index_in_parent())):
                     sibling = parent.get_child_at_index(index)
-                    if visible_named(sibling, button, 'Rename'):
-                        activate_named(sibling, button, 'Rename')
+                    if visible_named(sibling, button, confirm):
+                        activate_named(sibling, button, confirm)
                         break
                 else:
-                    raise RuntimeError('missing inline rename confirmation')
-            until(lambda: not visible_named(desktop, button, 'Discard rename'))
+                    raise RuntimeError(('missing inline confirmation', confirm))
+            until(lambda: not visible_named(desktop, button, cancel_name))
+
+        for discard in (True, False):
+            menu_action(source, 'Rename')
+            edit_name('Object name', source.name, 'discarded.txt' if discard else renamed.name,
+                      'Rename', 'Discard rename', discard)
             expected = source if discard else renamed
             until(lambda: expected.is_file() and single_row(expected))
             if set(source.parent.iterdir()) != {expected} or expected.read_bytes() != b'AT-SPI file':
@@ -312,6 +319,41 @@ def run(root, rtl, check_activation=False):
         if set(renamed.parent.iterdir()) != {renamed} or renamed.read_bytes() != b'AT-SPI file':
             raise RuntimeError('unexpected restored contents')
         print('PASS AT-SPI trash restore',rtl,flush=True)
+
+        destination = renamed.parent/'Copied files'
+        for discard in (True, False):
+            activate_named(desktop, button, 'Create folder')
+            edit_name('New folder name', 'New folder', 'Discarded' if discard else destination.name,
+                      'Create folder', 'Discard folder creation', discard)
+            if discard:
+                until(lambda: single_row(renamed))
+                if set(renamed.parent.iterdir()) != {renamed}:
+                    raise RuntimeError('discarded folder was created')
+                print('PASS AT-SPI discard folder', rtl, flush=True)
+            else:
+                until(lambda: destination.is_dir() and table.get_child_count() == 2
+                      and named_row(destination) and named_row(renamed))
+                if any(destination.iterdir()) or set(renamed.parent.iterdir()) != {renamed, destination}:
+                    raise RuntimeError('unexpected contents after folder creation')
+                print('PASS AT-SPI create folder', rtl, flush=True)
+
+        menu_action(renamed, 'Copy')
+        until(lambda: not visible_menu(desktop))
+        menu_action(destination, 'Paste into folder')
+        copied = destination/renamed.name
+        until(lambda: copied.is_file() and copied.read_bytes() == b'AT-SPI file')
+        if (copied.is_symlink() or renamed.samefile(copied) or renamed.read_bytes() != b'AT-SPI file'
+                or set(destination.iterdir()) != {copied}
+                or set(renamed.parent.iterdir()) != {renamed, destination}):
+            raise RuntimeError('paste did not create an independent copy')
+        activate_named(desktop, button, "Close")
+        until(lambda: not visible_named(desktop, button, "Close"))
+        folder = until(lambda: named_row(destination))
+        actions = [folder.get_action_name(i) for i in range(folder.get_n_actions())]
+        if not folder.do_action(actions.index('expand')):
+            raise RuntimeError('opening paste destination failed')
+        until(lambda: single_row(copied))
+        print('PASS AT-SPI copy into folder', rtl, flush=True)
 
 
 for direction in (0,1):
