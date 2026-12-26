@@ -1,0 +1,128 @@
+{
+  "id": "REQ-API-005",
+  "schema": 2,
+  "sources": "5d2b6c83cb8e173790760a723a742dd58ee5f8d4a1498c1586b14dc398568af8",
+  "requirement": "1e4d6aab6391bcc79ca48c806a30fdf3e12d3f770fa7f17a7aec445e50e85da7",
+  "matrix": "8cecb17bc7b27b7ec767342a05b95cd9f6047f2ca9399d161b24a83e4d0d617a",
+  "spec": "6768f5c1020b44d8031b20ddc3ee5159989c772586b9693689823ca8a4f7099d",
+  "status": "PASS",
+  "mode": "development",
+  "base": "ad86396b7ba36a35afa2a209235f029f62b5b703",
+  "binary": "aab24870293e0a702ab15c0069a45b6dda7c61128f4df7f8e2b5d8bd1c9fb8c1",
+  "cli": "9396f21e9d5f34ca1dc474ecf4e07dc7b5b32f1f77682219f560d4b23c9f1092",
+  "environment": "52af0623348187600526ec640c6545133e8c8a9101543e8606c872c1c2909400",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "53b899ae63c20942cd0d444dda1e66a50a384544631f4c5e726e90212c217c24"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "72a451dc381e67af0bf072faed43ecea6913d2e11810db0749bbc25e97cbd993",
+      "reused": true
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "bc84597c5432053c17e8b0d4ebc233aea49152a0179da823685b4f4b17e58071",
+      "cacheKey": "177dabc04ae1fee02904bf49c935db3c5e0c323aa19d5887e19bbae3b3503467",
+      "reused": true
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "68dba3afdeb1f76d56d28903270f62bf94b50b8bc05b0dab56744467c7946cad",
+      "cacheKey": "1aa25f2a887ae06a0bf14a79e9e9cf95caff0c2c7d2c9e8b07814a8b1484dd72",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8d0d02d2fcf03a9c143f1c2dd394dcb2751164ade347cf2703ca37b41857dc3f",
+      "cacheKey": "bcd318feb7820494f214e21b6cc46aa89f01e79f0d01623e2e4d8fc8c4a02afa",
+      "reused": false
+    },
+    "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "a08bb021ea373ea861223a558fb6461adc35f168ca7b058a05b71086b4625217",
+      "cacheKey": "1e33cf0c23b956e59e61831dcc29dfa4134e9a97f53cafd5b684d910d8f1c326",
+      "reused": true
+    },
+    "script:action-permissions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4fcbe40bcf2a9b1fde95e6029914acd90c4592aacaa8b458e06ba799b81d128b"
+    },
+    "script:actions": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8292663362d3928ce97f2ebf00f9c33fcbec933c2b71335b656528bf55f2ad98"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0c0381aab0c9f219891ffc7c3598bf0b615a7468b44719261f5fd2229704345",
+      "cacheKey": "ff99e463b03a9e5e69d9ba5002dbac90712e200cb51033eb1a2b07d805210894",
+      "reused": true
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "f42bc062b54038513707a03104ff63c9bd9796ad9b0875637d2ad43ba51d7aa2",
+      "reused": true
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "692efcc66c9f5fea087a8c89fa766a17f131fd7333f60781dc2481d21a586e45",
+      "cacheKey": "5749f1d2e018cbc558b5dbff487f0a8049bdf56d4bf79bb5a40d4b15b1644112",
+      "reused": true
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1ba3772b70746d719f560149c039be2a8f4cffd3238ed59979b1a654498e60b",
+      "cacheKey": "358176e183d09159a2c7d07cb66d7a62e7fa208e648a77390b8fa878f0d8e60a",
+      "reused": true
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "29405ccb5deee5da8685a1038e200d85fb51b755610baeb3a556cfd195f9a07e",
+      "cacheKey": "923a6a40cdb8454b3d84241f6458219af5c38e41f7858fc311c4412ab64dc69c",
+      "reused": true
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "aac7a0db46691ed6775d82608f989501c2ffd2fb270e2a13708d9fc655803d60"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8d2504376698eed5099989d4e0c3b34007c85727d5484f42f13f716ce99d9d5f"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "26f5948ae990680ecfa295811edf00e6e14fc5a2ffce101adc6f9ca992d50b83"
+    }
+  },
+  "frames": {
+    "EXTENSIONS": {
+      "path": "EXTENSIONS/frames/1912947-10.png",
+      "png": "7c5dfbecdc117cd66e2022220dd3aff49867b69987eef9eaeac006c8b951f8ea",
+      "observation": "В светлом диалоге видны обе карточки, рамка таймаута, пояснение о несовместимом API и кнопка закрытия. Подпись библиотеки проверяется отдельно в CLI."
+    }
+  }
+}

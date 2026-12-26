@@ -853,18 +853,21 @@
       "source": "docs/spec/04-architecture.md",
       "line": 330,
       "level": "SHOULD",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
         "qa/actions/permissions.py",
-        "docs/implementation/ACTIONS.md"
+        "docs/implementation/ACTIONS.md",
+        "crates/hics-fm-api/src/actions/signed.rs",
+        "examples/signed-action/provider.rs",
+        "examples/signed-action/plugin.toml",
+        "examples/signed-action/sign.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-005.json",
         "script:action-permissions",
         "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
-      ],
-      "remaining": "Нет поставки внешних cdylib и проверки подписи."
+      ]
     },
     {
       "id": "REQ-API-010",
@@ -20732,7 +20735,8 @@
         "crates/hics-fm-backend-local/src/copy.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
-        "crates/hics-fm-backend-local/src/prepare.rs"
+        "crates/hics-fm-backend-local/src/prepare.rs",
+        "docs/implementation/ANCESTRY_RECHECK.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -20768,9 +20772,10 @@
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-SEC-021",
@@ -20812,7 +20817,8 @@
         "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
         "crates/hics-fm-backend-local/src/retirement.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
-        "crates/hics-fm-backend-local/src/hardlink.rs"
+        "crates/hics-fm-backend-local/src/hardlink.rs",
+        "docs/implementation/ANCESTRY_RECHECK.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20846,9 +20852,10 @@
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-SEC-022",
@@ -26792,16 +26799,20 @@
         "scripts/test-copy-perf.py",
         "qa/view-perf/actions.cpp",
         "scripts/view_actions.py",
-        "crates/hics-fm-qt/src/refresh.rs"
+        "crates/hics-fm-qt/src/refresh.rs",
+        "scripts/chapter_bench.py",
+        "scripts/listing_cost.py",
+        "docs/implementation/CHAPTER_BENCH.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-090.json",
         "script:operation-inventory",
         "script:view-perf",
         "script:copy-perf",
-        "script:view-actions"
+        "script:view-actions",
+        "scripts/test-chapter-bench.py"
       ],
-      "remaining": "Не построено полное взаимно однозначное сопоставление имён §4 и бенчмарков."
+      "remaining": "Для 36 из 59 бюджетов §4 есть маршруты запуска. Добавить оставшиеся 23 и проверить соответствие каждого измерения эталонной конфигурации."
     },
     {
       "id": "REQ-TEST-091",
@@ -31415,7 +31426,8 @@
         "crates/hics-fm-backend-local/src/copy.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/hardlink.rs",
-        "crates/hics-fm-backend-local/src/prepare.rs"
+        "crates/hics-fm-backend-local/src/prepare.rs",
+        "docs/implementation/ANCESTRY_RECHECK.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -31448,9 +31460,10 @@
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-VFS-033",
@@ -31489,7 +31502,8 @@
         "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
         "crates/hics-fm-backend-local/src/retirement.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
-        "crates/hics-fm-backend-local/src/hardlink.rs"
+        "crates/hics-fm-backend-local/src/hardlink.rs",
+        "docs/implementation/ANCESTRY_RECHECK.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -31518,9 +31532,10 @@
         "rust:hics-fm-backend-local:namespace::tests::reopening_refuses_links_devices_and_writable_directories",
         "rust:hics-fm-backend-local:copy::nfs_stage::tests::moved_stage_does_not_remove_replacement_directory",
         "rust:hics-fm-backend-local:namespace::tests::published_inode_and_raw_name_survive_replacement",
-        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification"
+        "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "remaining": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     },
     {
       "id": "REQ-VFS-034",

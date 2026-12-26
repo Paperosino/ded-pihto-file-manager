@@ -45,6 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             return Err(format!("wrong metadata or natural order at {i}").into());
         }
     }
-    println!("ORDERED {} {elapsed}", entries.len());
+    let count = entries.len();
+    println!("ORDERED {count} {elapsed}");
     Ok(())
 }

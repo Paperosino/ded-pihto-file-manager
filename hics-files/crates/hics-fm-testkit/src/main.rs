@@ -316,7 +316,7 @@ mod tests {
         let mut bytes = fs::read(&path)?;
         *bytes.last_mut().ok_or("short fixture")? ^= 1;
         fs::write(&path, bytes)?;
-        assert!(small.check(dir.path()).is_err());
+        assert!(small.check(dir.path()).is_err(), "last-byte corruption must fail verification");
         Ok(())
     }
 

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-005",
   "spec": "| REQ-API-005 | Внешние плагины MUST быть отдельными cdylib с явным манифестом (`plugin.toml`), подписанными/проверяемыми по политике. | SHOULD |",
-  "build": "ba13f6eab31e95329bc72fce885df48c0ecbdc85",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в ACTIONS.md.",
+  "build": "02a30f28e52530e6377159d1e750f52726e20e13",
+  "review": "Самопроверка §32 вне DSH. Реальный rustc cdylib и независимый OpenSSL. Контроль exec через strace в новом XDG-профиле. Формат и ограничения в ACTIONS.md.",
   "criteria": [
     {
       "condition": "Валидация ABI и разрешений манифеста",
@@ -19,8 +19,37 @@
     },
     {
       "condition": "Внешние плагины MUST быть отдельными cdylib с явным манифестом (`plugin.toml`), подписанными/проверяемыми по политике.",
-      "verdict": "NOT RUN",
-      "reason": "Нет поставки внешних cdylib и проверки подписи."
+      "expected": "Действие извлекается из секции библиотеки после проверки пары.",
+      "observed": "Пример собран rustc --crate-type=cdylib. С действительной парой CLI запускает basename и возвращает точное имя, без секции и при усечении ELF отказывает.",
+      "check": "qa/actions/permissions.py",
+      "route": "script:action-permissions",
+      "verdict": "PASS",
+      "probes": [
+        "script:action-permissions"
+      ]
+    },
+    {
+      "condition": "Подпись связывает точное содержимое манифеста и библиотеки с ключом издателя.",
+      "expected": "Менять любой компонент без подписи запрещено.",
+      "observed": "OpenSSL подписал комплект. Подмена манифеста, библиотеки, ключа, небезопасные права, пропуск подписи и симлинк заблокированы. Восстановление комплекта возвращает действие.",
+      "check": "qa/actions/permissions.py",
+      "route": "script:action-permissions",
+      "verdict": "PASS",
+      "probes": [
+        "script:action-permissions"
+      ]
+    },
+    {
+      "condition": "Политика разрешений применяется и к подписанному поставщику.",
+      "expected": "Подпись не расширяет разрешения.",
+      "observed": "Без spawn:basename, с подменой на одиночное описание или с подписанным /bin/env запуск исключён. strace проверил цепочку exec и неизменность выбранного файла.",
+      "check": "qa/actions/permissions.py",
+      "route": "script:action-permissions",
+      "verdict": "PASS",
+      "probes": [
+        "script:action-permissions"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Сохранена общая норма о поставке cdylib и манифеста. В отдельные проверяемые условия выделены подлинность пары и применение разрешений после проверки подписи."
 }

@@ -149,10 +149,13 @@ mod tests {
         let chain = trace_ancestry(pinned.try_clone()?, &uri, &forbidden, &context)?;
         verify_ancestry(pinned.try_clone()?, &uri, &forbidden, &context, &chain)?;
         std::fs::rename(left.join("parent"), right.join("parent"))?;
-        assert!(matches!(
-            verify_ancestry(pinned, &uri, &forbidden, &context, &chain),
-            Err(VfsError::DestinationChanged { .. })
-        ));
+        assert!(
+            matches!(
+                verify_ancestry(pinned, &uri, &forbidden, &context, &chain),
+                Err(VfsError::DestinationChanged { .. })
+            ),
+            "moving the parent at equal depth must invalidate the chain"
+        );
         Ok(())
     }
 }

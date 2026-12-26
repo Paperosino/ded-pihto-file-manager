@@ -166,10 +166,21 @@
       ]
     },
     {
+      "condition": "Обнаружить перенос предка назначения при сохранении глубины и конечного inode.",
+      "expected": "Изменённая цепочка отклоняется до использования назначения.",
+      "observed": "Два прохода с переносом родителя в соседнюю ветвь между обходами дают DestinationChanged. Неизменная цепочка принята. Детерминированная подстановка не доказывает атомарности.",
+      "check": "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth",
+      "route": "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
+      ]
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
-      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, подъём ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
+      "reason": "Для обычного O_PATH-файла последняя числовая ссылка procfs требует исключения. Проверить остальные входы в том и другие бэкенды, ограничения openat2 при подъёме ancestry через .. и политику соседнего каталога при навигации. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."
+  "criteria_change": "Уточнён остаток после интеграции измерений и проверки цепочки назначения. Исходная норма сохранена."
 }
