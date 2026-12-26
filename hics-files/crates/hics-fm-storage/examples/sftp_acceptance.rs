@@ -452,12 +452,11 @@ async fn relay(
     }
 }
 async fn exercise() -> TestResult {
-    use keys::ssh_key::rand_core::OsRng;
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
     let port = listener.local_addr()?.port();
     let url = format!("sftp://127.0.0.1:{port}/docs/");
-    let key = keys::PrivateKey::random(&mut OsRng, keys::Algorithm::Ed25519)?;
-    let other = keys::PrivateKey::random(&mut OsRng, keys::Algorithm::Ed25519)?;
+    let key = keys::PrivateKey::random(&mut rand::rng(), keys::Algorithm::Ed25519)?;
+    let other = keys::PrivateKey::random(&mut rand::rng(), keys::Algorithm::Ed25519)?;
     let write_key = |k: &keys::PrivateKey| -> TestResult {
         let path = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("test home")?)
             .join(".ssh/known_hosts");
@@ -469,7 +468,7 @@ async fn exercise() -> TestResult {
         auth_rejection_time: Duration::from_millis(10),
         ..Default::default()
     });
-    let identity = keys::PrivateKey::random(&mut OsRng, keys::Algorithm::Ed25519)?;
+    let identity = keys::PrivateKey::random(&mut rand::rng(), keys::Algorithm::Ed25519)?;
     let approved = identity.public_key().clone();
     let home = std::path::PathBuf::from(std::env::var_os("HOME").ok_or("HOME")?);
     let rotated = Arc::new(server::Config { keys: vec![other.clone()], ..Default::default() });

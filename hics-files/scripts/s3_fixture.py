@@ -32,6 +32,17 @@ def exercise(env, binary, case):
             '<ETag>"test"</ETag><LastModified>2026-01-02T00:00:00Z</LastModified></Contents>'
         )
 
+    failures = []
+
+    class Server(ThreadingHTTPServer):
+        daemon_threads = False
+
+        def handle_error(self, request, client_address):
+            # A request failure can be hidden by a successful SDK retry.
+            # Propagate it after joining handlers, without dumping headers.
+            import sys
+            failures.append(type(sys.exception()).__name__)
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -94,6 +105,15 @@ def exercise(env, binary, case):
 
         def do_GET(self):
             check_tls(self.connection, env)
+            if "Authorization" not in self.headers:
+                # The connection picker may try the bucket without credentials.
+                target = urlsplit(self.path)
+                fixture_check(target.path.rstrip("/"), '==', "/fixture")
+                fixture_check(parse_qs(target.query).get("list-type"), '==', ["2"])
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             fixture_check(self.headers.get("Authorization", "").startswith(
                 "AWS4-HMAC-SHA256 Credential=fixture/"
             ))
@@ -139,7 +159,7 @@ def exercise(env, binary, case):
             self.end_headers()
             self.wfile.write(body)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+    with Server(("127.0.0.1", 0), Handler) as server:
         server.socket = tls.wrap_socket(server.socket, server_side=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
@@ -162,6 +182,7 @@ def exercise(env, binary, case):
         finally:
             server.shutdown()
             thread.join()
+    fixture_check(failures, "==", [])
     verify(run, secret, case)
     fixture_check(len(pages) == 20 and len(reads) == 3)
     fixture_check(events == ["start", "complete", "head"] and parts == [1, 2, 2, 3])

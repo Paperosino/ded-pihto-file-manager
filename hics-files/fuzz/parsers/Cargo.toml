@@ -81,5 +81,6 @@ doc = false
 bench = false
 
 [patch.crates-io]
+lopdf = { path = "../../vendor/lopdf" }
 suppaftp = { path = "../../vendor/suppaftp" }
 qt-build-utils = { path = "../../vendor/qt-build-utils" }

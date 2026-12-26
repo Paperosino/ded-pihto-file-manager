@@ -6,8 +6,7 @@ async fn leave_ftp_while_waiting_for_greeting()
     use tokio::io::AsyncReadExt;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("ftp://{}/", listener.local_addr()?);
-    let mut pending =
-        Box::pin(Browser::connect(&url, "anonymous".into(), Zeroizing::new(String::new())));
+    let mut pending = Box::pin(Browser::connect(&url, "anonymous", Zeroizing::new(String::new())));
     let (mut peer, _) = tokio::select! {
         _ = &mut pending => panic!("completed without greeting"),
         result = tokio::time::timeout(Duration::from_secs(5),listener.accept()) => result??,
@@ -28,8 +27,7 @@ async fn leave_ftp_during_list_closes_both_channels()
     let control = TcpListener::bind("127.0.0.1:0").await?;
     let data = TcpListener::bind("127.0.0.1:0").await?;
     let url = format!("ftp://{}/", control.local_addr()?);
-    let mut pending =
-        Box::pin(Browser::connect(&url, "anonymous".into(), Zeroizing::new(String::new())));
+    let mut pending = Box::pin(Browser::connect(&url, "anonymous", Zeroizing::new(String::new())));
     let serve = async {
         let mut commands = BufReader::new(control.accept().await?.0);
         commands.get_mut().write_all(b"220 Ready\r\n").await?;

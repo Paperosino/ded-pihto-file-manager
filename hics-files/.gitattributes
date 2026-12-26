@@ -1,2 +1,4 @@
 # Unified patches require a single space on empty context lines.
 /tooling/qt-wayland-runtime/*.patch whitespace=-blank-at-eol
+# Upstream PDF fixtures contain fixed-width, 20-byte xref records.
+/vendor/lopdf/src/reader.rs whitespace=-blank-at-eol

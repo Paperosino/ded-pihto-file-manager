@@ -190,10 +190,11 @@ async fn webdav_client(url: &Url, link: link::Link) -> Result<Client> {
     .await
     .map_err(|_| crate::StorageError::Connection)?
     .map_err(|_| crate::StorageError::Connection)??;
+    ensure_tls_provider();
     Client::builder()
         .https_only(true)
         .pool_max_idle_per_host(0)
-        .use_preconfigured_tls(config)
+        .tls_backend_preconfigured(config)
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(link.seconds(8)))
         .timeout(Duration::from_secs(link.seconds(20)))
@@ -1001,5 +1002,17 @@ impl SftpLogin {
 
         session.set_timeout(link.seconds(10)).await;
         Ok((handle, Arc::new(session)))
+    }
+}
+
+// reqwest with rustls-no-provider needs a process default before client creation.
+// A host application or another worker may have installed one first.
+/// Install the shared transport policy unless the host already provided one.
+pub fn ensure_tls_provider() {
+    use rustls::crypto::CryptoProvider;
+    if CryptoProvider::get_default().is_none()
+        && tls::provider().as_ref().clone().install_default().is_err()
+    {
+        debug_assert!(CryptoProvider::get_default().is_some());
     }
 }

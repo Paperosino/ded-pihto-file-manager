@@ -5,7 +5,7 @@ mod status;
 use futures::TryStreamExt;
 pub(super) use multipart::upload;
 use object_store::{
-    GetOptions, ObjectStore,
+    GetOptions, ObjectStore, ObjectStoreExt,
     aws::{AmazonS3, AmazonS3Builder},
     list::{PaginatedListOptions, PaginatedListStore},
     path::Path,
@@ -67,6 +67,7 @@ pub(super) async fn retime(
 }
 
 fn builder(url: &Url, link: link::Link) -> Result<AmazonS3Builder> {
+    super::ensure_tls_provider();
     let (bucket, _) = parts(url)?;
     let endpoint = url.as_str().replacen("s3://", "https://", 1);
     let endpoint = endpoint.strip_suffix(url.path()).ok_or(crate::StorageError::Invalid)?;
@@ -323,7 +324,9 @@ pub(super) async fn rename(store: &AmazonS3, row: &Entry, dest: &Url) -> Result<
     {
         return Err(crate::StorageError::S3Kept);
     }
-    AwsAuthorizer::new(&credentials, "s3", "us-east-1").authorize(&mut request, None);
+    AwsAuthorizer::new(&credentials, "s3", "us-east-1")
+        .try_authorize(&mut request, None)
+        .map_err(|_| crate::StorageError::S3Kept)?;
     let reply = client
         .delete(url)
         .headers(request.headers().clone())

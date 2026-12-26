@@ -36,7 +36,7 @@ async fn leave_stalled_connections() -> std::result::Result<(), Box<dyn std::err
         let index = scheme(protocol);
         let token = CancellationToken::new();
         let work = Scope(Some((index, "list", None))).observe(async {
-            Browser::connect(&url, "fixture".into(), zeroize::Zeroizing::new("fixture".into()))
+            Browser::connect(&url, "fixture", zeroize::Zeroizing::new("fixture".into()))
                 .await
                 .map(|(_, view)| view)
         });

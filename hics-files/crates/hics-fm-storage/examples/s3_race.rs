@@ -1,6 +1,6 @@
 //! Companion to the disposable MinIO fixture. No external endpoint is accepted.
 use hics_fm_storage::native::Browser;
-use object_store::{ObjectStore, aws::AmazonS3Builder, path::Path};
+use object_store::{ObjectStoreExt, aws::AmazonS3Builder, path::Path};
 use zeroize::Zeroizing;
 
 #[tokio::main(flavor = "current_thread")]
@@ -9,6 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = std::env::var("HICS_S3_PORT")?.parse::<u16>()?;
     let secret = Zeroizing::new(std::env::var("HICS_S3_FIXTURE")?);
     let endpoint = format!("127.0.0.1:{port}");
+    hics_fm_storage::native::ensure_tls_provider();
     let bucket = AmazonS3Builder::new()
         .with_endpoint(format!("https://{endpoint}"))
         .with_bucket_name("fixture")

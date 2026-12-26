@@ -42,6 +42,7 @@ async fn concurrent_ranges_preserve_order_and_validator()
             etag: Some("\"v1\"".into()),
             listed_size: None,
         };
+        crate::native::ensure_tls_provider();
         let client = Client::builder().no_proxy().build()?;
         let mut file = tokio::fs::File::from_std(tempfile::tempfile()?);
         let serve = async {
@@ -109,6 +110,7 @@ async fn leave_drops_all_four_stalled_ranges() -> std::result::Result<(), Box<dy
         etag: Some("\"v1\"".into()),
         listed_size: None,
     };
+    crate::native::ensure_tls_provider();
     let client = Client::builder().no_proxy().build()?;
     let mut file = tokio::fs::File::from_std(tempfile::tempfile()?);
     let flow = flow::Flow::new(4, 8);

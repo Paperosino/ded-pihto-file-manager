@@ -8,6 +8,7 @@ async fn dav_denial_is_terminal() -> std::result::Result<(), Box<dyn std::error:
         for upload in [false, true] {
             let server = TcpListener::bind("127.0.0.1:0").await?;
             let url = Url::parse(&format!("http://{}/file", server.local_addr()?))?;
+            crate::native::ensure_tls_provider();
             let client = Client::builder().no_proxy().build()?;
             let mut file = tokio::fs::File::from_std(tempfile::tempfile()?);
             let stamp = identity(&file.metadata().await?);
