@@ -1,7 +1,7 @@
 {
   "id": "REQ-PERF-017",
   "schema": 2,
-  "sources": "db5d370cb7d3604f8a81ed82c95c4fe5b08c7c7ed9f8469ce8e999e2f2f56148",
+  "sources": "058dd1b9993fc83bd0df92f5a76aa174bbe1c83719a7b8d68da34dbfc7fcc198",
   "requirement": "0c751cdaf50b7b2b52ed526419a4fc6dddc0a14666a3aca8da48d711f8385f7b",
   "matrix": "46fc17a8968fc0e9e3826343ccfe1c110eb904b4d7b1a9a9dba084d4e1359030",
   "spec": "7f8c5d93e3e08049d8e59aeb9064188bd1f981283f574a2e300a8257bc4115fb",
@@ -21,60 +21,60 @@
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "3d69d3b816e8dd932cfb2f4ba40e44fd6daffcc839bdf16061d8c6e259345c1a",
+      "cacheKey": "0d2fc772a069e7c8b0f7e065512f3512efa3dd79d4e58714730fe3c383e5c3d7",
       "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "fc53f4d8dc3d9832fbbb8235207c7c6147ae7741606dba30689c1940e1c13e97",
-      "cacheKey": "59bf51b6f41ed218f8c14d8653d91a650ec8bb36f9df7e89722657ebb8f837b9",
+      "log": "db706edfc5973bce4fcdca9ed3fee5fcbd8c569b58d85b34d563b178f01230cd",
+      "cacheKey": "1df674de13707cbd9d332dcdeb6616923e884e89894234123ac300db43fe4ab0",
       "reused": true
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "efb4b150d35387c2e1c596351d0a06f17b3eb6abbe2075d3584ca4ee3a7a8870",
-      "cacheKey": "acafc04047e5e0ab0b995e87d14c3ed867ef61adbc430083a0b3008282b69638",
+      "log": "bcdca4146218aa2af7a9dc273a530b80fe899be28e935b6d5a0a7b20892e605d",
+      "cacheKey": "c181b7ee70adfac97313eabb3f84ba52540a8d1ad9bffb41953beeb9e3a8c6b3",
       "reused": true
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "a213a8c07b250537edef6b3a209b44666d81560de5f9ca95c708cb25d0261dc5",
-      "cacheKey": "35a4ac79bd7580f57d886183c5b215cdc361f67c1c0ce3439bdd00fc0fa522b2",
+      "log": "bb867da5cb79277842919ddd5b02a37e56114a92e9eec49d1fa82dbb497aa327",
+      "cacheKey": "b20023fa7a8cf45d95dc6aad51b8bb9be074571e8a009b00394d16455f10866b",
       "reused": true
     },
     "rust:hics-fm-backend-local:copy::tests::operation_contract::measured_copy_syncs_only_in_strict_mode": {
       "exit": 0,
       "status": "PASS",
-      "log": "0ab927da2fc272844adf171eddd8b0e7d61299663f61ead35c7931f4d9000176",
-      "cacheKey": "b4e5f94e7bda913bb45a2fd0cde6a51ab89f560c10c6ac05830703ad09c8cf56",
-      "reused": true
+      "log": "5e688d3c0fca801f74a41e9550abe4948efc454ada9a0d3ce3730ff3efb45c70",
+      "cacheKey": "8c9f5e34a502e216696f313aaf9dbeb301d044bf29a1c75a4fc1438db58f18bd",
+      "reused": false
     },
     "rust:hics-fm-ops:journal::tests::interleaved_rotation_keeps_every_record_of_surviving_copies": {
       "exit": 0,
       "status": "PASS",
-      "log": "ff1f1c40a7b8443998e161c3a708964bdc2f5683923507b95150cb07844b5c4f",
-      "cacheKey": "42238ce1b1e3011835afffafceb3f9f8611d6c78424b55896efc18c177b31e88",
-      "reused": true
+      "log": "2be658c61634f44c6fd8e6a00f568c4820093821e90b0425b232d471910fd9a8",
+      "cacheKey": "9c5429fff2d9dff2abadc25e106888fac6fb70c95f9ae5fe456a72a5de896360",
+      "reused": false
     },
     "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay": {
       "exit": 0,
       "status": "PASS",
-      "log": "6a771e4e24da5e59d038b2c7dce87e853c007a235b1080b700815b9ba9fb2aae",
-      "cacheKey": "c659e45172036458b6de61728ad0afac7f0ef4db79b0cd4f8704c5f452b35775",
-      "reused": true
+      "log": "2c1b22a52fc2d2d7a0b224d5ed60eaf83902aaeb2fa2f7bb576be55cadd6ecd8",
+      "cacheKey": "f63d595770faa2a6ebd388cf11ff21ee6f2e65b0ffc9ec6160ffd9b89421cd65",
+      "reused": false
     },
     "script:barriers-normal": {
       "exit": 0,
       "status": "PASS",
-      "log": "99102e578e876ecc7272f1c280df468d5ee5613f0b42a8dfe4a118abf605e60d"
+      "log": "35134b634f6f685df146fc428bdfdd89b2bebedea9ee5670c78345acd149cc0c"
     },
     "script:copy-barriers": {
       "exit": 0,
       "status": "PASS",
-      "log": "a5c11c232d5782cd8337df1f60e239eaf7d99db11d16552c54cb61f14ae62070"
+      "log": "4ea43ac8093c197ed505cbca1ac4f82d886d28ed7fd01272c2d26b7dfc427c80"
     },
     "script:copy-perf": {
       "exit": 0,
@@ -94,7 +94,7 @@
     "script:operation-inventory": {
       "exit": 0,
       "status": "PASS",
-      "log": "8e83eb4872f982c3eeb45af4ad83480ce7120856de6283502615caf94a296b9a"
+      "log": "c111bd0967a3557598e1e8d3da82bdebd2049ff3a6c800ebe5de2d4b8e3e59a7"
     }
   },
   "frames": {}
