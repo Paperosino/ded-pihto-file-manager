@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-094",
   "spec": "| REQ-VFS-094 | Бенчмарк-пороги из §13.1 MUST быть в CI с допуском 15 %. | MUST | CI-конфиг |",
-  "build": "939b8b09c90d4ae7caa245b4f5ef6ee539570be2",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в VFS_TELEMETRY.md. Дополнение 05e2aee5. Локальные проверки, внешние стенды не подтверждены. docs/implementation/VFS_TELEMETRY.md",
+  "build": "d533c7b41376052d17004472acd0d70d7b0b3e14",
+  "review": "Проверка CI-конфигурации из REQ-VFS-094. Сопоставление таблицы, проверка маршрутов, точных границ и отказов, локальные измерения. Внешний GitHub Actions и достижение всех целевых чисел не заявлены.",
   "criteria": [
     {
       "condition": "Полное и ленивое чтение одного каталога, с проверкой состава.",
@@ -18,8 +18,16 @@
     },
     {
       "condition": "Бенчмарк-пороги из §13.1 MUST быть в CI с допуском 15 %.",
-      "verdict": "NOT RUN",
-      "reason": "В CI заданы 13 порогов с допуском 15 %. Нужен отчёт эталонных ФС. Mountinfo 1001 мс на Btrfs при лимите 5,75 мс. Разрешить конфликт §13.1 с VFS-046 и PERF-016."
+      "verdict": "PASS",
+      "expected": "Все 13 сценариев §13.1 связаны с заданием CI. Допуск 15% включительно. Незамеченные пропуски и превышения недопустимы.",
+      "observed": "Имена, единицы и пороги получены из ТЗ и сверены с независимыми значениями. 13 проверок следующей единицы за границей и 13 пропусков отклонены на входе CLI. Внешние XFS и tmpfs не подменялись. Локальные результаты и границы в VFS_TELEMETRY.md.",
+      "route": "scripts/vfs_budget_contract.py и .github/workflows/files-vfs-budgets.yml",
+      "check": "script:vfs-budgets + script:ci-reports + тест разделения сроков обновления.",
+      "probes": [
+        "script:vfs-budgets",
+        "script:ci-reports",
+        "rust:hics-fm-vfs:mounts::tests::native_refresh_preserves_procfs_throttle"
+      ]
     }
   ]
 }

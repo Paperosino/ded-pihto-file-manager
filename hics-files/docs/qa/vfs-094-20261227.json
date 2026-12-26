@@ -1,0 +1,74 @@
+{
+  "errors": [
+    "xfs: 'VFS_XFS'",
+    "tmpfs: 'VFS_TMPFS'"
+  ],
+  "tolerance_percent": 15,
+  "results": {
+    "ext4-10000": {
+      "budget": 60000000,
+      "sample": 3315807,
+      "verdict": "pass"
+    },
+    "ext4-100000": {
+      "budget": 450000000,
+      "sample": 30358206,
+      "verdict": "pass"
+    },
+    "xfs-100000": {
+      "budget": 400000000,
+      "sample": null,
+      "verdict": "missing"
+    },
+    "tmpfs-10000": {
+      "budget": 25000000,
+      "sample": null,
+      "verdict": "missing"
+    },
+    "ring": {
+      "budget": 350000000,
+      "sample": 48917988,
+      "verdict": "pass"
+    },
+    "fallback": {
+      "budget": 700000000,
+      "sample": 113384929,
+      "verdict": "pass"
+    },
+    "stat": {
+      "budget": 4000,
+      "sample": 861.7934204964067,
+      "verdict": "pass"
+    },
+    "first": {
+      "budget": 25000000,
+      "sample": 622168,
+      "verdict": "pass"
+    },
+    "memory": {
+      "budget": 12582912,
+      "sample": 1664904,
+      "verdict": "pass"
+    },
+    "cache": {
+      "budget": 67108864,
+      "sample": 11262336,
+      "verdict": "pass"
+    },
+    "watch": {
+      "budget": 120,
+      "sample": 23,
+      "verdict": "pass"
+    },
+    "read": {
+      "budget": 20000,
+      "sample": 2471.2758880090496,
+      "verdict": "pass"
+    },
+    "mount": {
+      "budget": 5000000,
+      "sample": 220936,
+      "verdict": "pass"
+    }
+  }
+}

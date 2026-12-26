@@ -1,0 +1,72 @@
+{
+  "id": "REQ-VFS-094",
+  "schema": 2,
+  "sources": "d9c9abb313df600f8167a6319bc8dd03fce79b27e61a2f97371b2df00a2ba35f",
+  "requirement": "be42316936461929d93b0ce16562d576767200d17089dc5889e5803af7fd290e",
+  "matrix": "9cfab2908a0572207060b8022b73ec06348ca92330ce8ccc49749240fd7bf2b4",
+  "spec": "299a215d02ce2de97b91e1ebd7d42b4c0425b5c72e9cfa072a258f43570a9bfa",
+  "status": "PASS",
+  "mode": "development",
+  "base": "6cf079ae05e65eed01472d970d30452bd82ca4c5",
+  "binary": "e991b90fd84585ec5a80feb51b5fcb560c3f024b6b4a30a49b46eb9c4c9860c3",
+  "cli": "921f9bfeb33f35ddea34b151a8c9bdf8d140ae7b8ce1f54f0387a923ddfa4efb",
+  "environment": "52af0623348187600526ec640c6545133e8c8a9101543e8606c872c1c2909400",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "05449b74f6ff6788885a8bc23e010f4ddedf8214b7c4ffb5a6004aa79b4f7d6f"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "3b3482ccc0bdb5f3407cf4c20da7592d6da210f9b4d101cca206d6560057f10a",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "873523fb4aad9f5330b8a4c1f2b87d3cc11b3dff0ebf24bc2173f3952d1e68b6",
+      "cacheKey": "9c2a5d3839469f7f7d3aabc1e9802f9bb69483152657d71f50f4d482de52fbf7",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ee2689d2818dd96a88afa431c18a71336cbce52dd2e255f5969d8690badf6351",
+      "cacheKey": "fccbe3511ceeaf81acf9e43f675d6dc6bf4817f4041fbfce6d3e7b34fd410c7b",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dd421b7480a05b4bff1f5529ce8376a8fa8996d2e8f348c5f22f6069c2db248d",
+      "cacheKey": "4b06f552a23b6314b048a3575bcab7f9b3bef4fa55f247dff086ebe828b00cc7",
+      "reused": false
+    },
+    "rust:hics-fm-vfs:mounts::tests::native_refresh_preserves_procfs_throttle": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7ebbdc9846422f2c17c21fb085fffb5963da0bb4573097a31762cec4f7244e0b",
+      "cacheKey": "9dee0ad7b1f5e874d85c93cc399a3364e9e762e9379e0ab98009db679ceafab8",
+      "reused": false
+    },
+    "script:ci-reports": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "db606e58130afb3f601d3b389247d5cd2941f974f6673265c00aa0499693af0a"
+    },
+    "script:vfs-budgets": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c4a9ee952689fac1dc42a4178240f79b3bc62435661c601cfacd6bc9e48e243d"
+    },
+    "script:vfs-listing": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e7b675237b44efcaa48cf79e72060fc4d21af563ead4c7289aced5ecc839b611"
+    }
+  },
+  "frames": {}
+}

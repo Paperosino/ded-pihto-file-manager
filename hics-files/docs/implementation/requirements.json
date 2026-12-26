@@ -32664,19 +32664,24 @@
       "source": "docs/spec/06-vfs.md",
       "line": 2097,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-local/examples/listing_budget.rs",
         "scripts/check-vfs-listing.py",
         "docs/implementation/VFS_TELEMETRY.md",
-        "scripts/vfs_budgets.py"
+        "scripts/vfs_budgets.py",
+        "scripts/vfs_budget_contract.py",
+        "scripts/test-vfs-budgets.py",
+        "crates/hics-fm-vfs/src/mounts.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-094.json",
         "script:vfs-listing",
-        "docs/implementation/VFS_TELEMETRY.md"
-      ],
-      "remaining": "В CI заданы 13 порогов с допуском 15 %. Нужен отчёт эталонных ФС. Mountinfo 1001 мс на Btrfs при лимите 5,75 мс. Разрешить конфликт §13.1 с VFS-046 и PERF-016."
+        "docs/implementation/VFS_TELEMETRY.md",
+        "script:vfs-budgets",
+        "script:ci-reports",
+        "rust:hics-fm-vfs:mounts::tests::native_refresh_preserves_procfs_throttle"
+      ]
     },
     {
       "id": "REQ-VFS-095",
