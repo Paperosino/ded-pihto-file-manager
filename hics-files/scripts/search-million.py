@@ -7,7 +7,9 @@ import subprocess
 import sys
 import tempfile
 
-base = Path('/var/tmp/dpfm')
+base = Path(os.environ.get('HICS_MILLION_ROOT', '/var/tmp/dpfm')).resolve(strict=True)
+if not base.is_relative_to('/var/tmp/dpfm'):
+    sys.exit('private directory under /var/tmp/dpfm required')
 if subprocess.check_output(['findmnt', '-n', '-o', 'FSTYPE', '-T', base], text=True).strip() in ('tmpfs', 'ramfs', ''):
     sys.exit('disk-backed benchmark directory required')
 if shutil.disk_usage(base).free < 30 * 2**30:

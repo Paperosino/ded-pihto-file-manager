@@ -5,7 +5,7 @@ use hics_fm_vfs::{CopyFileOptions, OpContext, VfsBackend};
 use serde_json::json;
 use std::{
     env, fs,
-    io::{self, Write},
+    io::{self, Read, Write},
     path::Path,
     process::Command,
     time::{Duration, Instant},
@@ -23,7 +23,9 @@ impl TreeGen {
         let (count, bytes) = match name {
             "many-small" => (5000, 4096),
             "many-large" => (1000, 5 << 20),
-            _ => return Err("expected many-small or many-large".into()),
+            "many-tiny" => (100_000, 1024),
+            "single-nvme" => (1, 10 << 30),
+            _ => return Err("unknown testkit copy fixture".into()),
         };
         Ok(Self { count, bytes, seed })
     }
@@ -42,11 +44,28 @@ impl TreeGen {
         }
         Ok(())
     }
+    fn blocks(
+        self,
+        index: usize,
+        buf: &mut [u8],
+        mut visit: impl FnMut(&[u8]) -> io::Result<()>,
+    ) -> Result<()> {
+        let mut remaining = self.bytes;
+        let mut key = index;
+        while remaining != 0 {
+            let size = remaining.min(buf.len());
+            self.fill(key, &mut buf[..size])?;
+            visit(&buf[..size])?;
+            remaining -= size;
+            key += self.count;
+        }
+        Ok(())
+    }
     fn populate(self, dir: &Path) -> Result<()> {
-        let mut buf = vec![0; self.bytes];
+        let mut buf = vec![0; self.bytes.min(8 << 20)];
         for i in 0..self.count {
-            self.fill(i, &mut buf)?;
-            fs::File::create_new(dir.join(i.to_string()))?.write_all(&buf)?;
+            let mut file = fs::File::create_new(dir.join(i.to_string()))?;
+            self.blocks(i, &mut buf, |block| file.write_all(block))?;
         }
         Ok(())
     }
@@ -54,17 +73,30 @@ impl TreeGen {
         if fs::read_dir(dir)?.count() != self.count {
             return Err("wrong file count".into());
         }
-        let mut buf = vec![0; self.bytes];
+        let mut buf = vec![0; self.bytes.min(8 << 20)];
+        let mut actual = vec![0; buf.len()];
         for i in 0..self.count {
-            self.fill(i, &mut buf)?;
             let file = dir.join(i.to_string());
-            if !file.symlink_metadata()?.is_file() || fs::read(file)? != buf {
+            let meta = file.symlink_metadata()?;
+            if !meta.is_file() || meta.len() != u64::try_from(self.bytes)? {
                 return Err(format!(
                     "invalid file {i}, expected {} bytes, seed {}",
                     self.bytes, self.seed
                 )
                 .into());
             }
+            let mut reader = fs::File::open(file)?;
+            self.blocks(i, &mut buf, |expected| {
+                let bytes = &mut actual[..expected.len()];
+                reader.read_exact(bytes)?;
+                if bytes != expected {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("invalid file {i}, seed {}", self.seed),
+                    ));
+                }
+                Ok(())
+            })?;
         }
         Ok(())
     }
@@ -156,7 +188,10 @@ async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<Sam
 async fn run(seed: u64) -> Result<()> {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let [action, name] = args.as_slice() else {
-        return Err("usage: verify|verify-cold|bench|cold many-small|many-large".into());
+        return Err(
+            "usage: verify|verify-cold|bench|cold many-small|many-large|many-tiny|single-nvme"
+                .into(),
+        );
     };
     let tree = TreeGen::new(name, seed)?;
     let cold = matches!(action.as_str(), "cold" | "verify-cold");
@@ -261,6 +296,30 @@ async fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nvme_fixture_uses_distinct_blocks_and_a_short_tail() -> Result<()> {
+        let tree = TreeGen::new("single-nvme", 87)?;
+        assert_eq!(tree.total(), 10 << 30);
+        let small = TreeGen { bytes: 40, ..tree };
+        let mut chunks = Vec::new();
+        small.blocks(0, &mut [0; 16], |block| {
+            chunks.push(block.to_vec());
+            Ok(())
+        })?;
+        assert_eq!(chunks.iter().map(Vec::len).collect::<Vec<_>>(), [16, 16, 8]);
+        assert_ne!(chunks.first(), chunks.get(1));
+        let dir = tempfile::tempdir()?;
+        small.populate(dir.path())?;
+        small.check(dir.path())?;
+        let path = dir.path().join("0");
+        let mut bytes = fs::read(&path)?;
+        *bytes.last_mut().ok_or("short fixture")? ^= 1;
+        fs::write(&path, bytes)?;
+        assert!(small.check(dir.path()).is_err());
+        Ok(())
+    }
+
     #[test]
     fn sample_contract() -> Result<()> {
         let sample = timing_sample((1..=30).rev().collect())?;

@@ -43,7 +43,7 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
             raise ValueError(row)
         if grid or (count == 100000 and not target):
             if (not row["recycled"] or row["frames"] < 30 or row["p99_ms"] <= 0
-                    or row["scroll_ms"] < seconds*1000 or row["high"] - row["low"] < 1000):
+                    or row["scroll_ms"] < seconds*1000 or row["high"] - row["low"] < min(count - 1, 1000)):
                 raise ValueError(row)
         elif row["tab_ms"] <= 0:
             raise ValueError(row)

@@ -1,0 +1,97 @@
+"""Lightweight contract tests only. No app, benchmark workload or Cargo invocation."""
+import unittest
+from unittest.mock import patch
+
+from chapter_bench import (EXTRA, GRID, LARGE, MILLION, NVME, RSS, SCAN, SEARCH, SIZE, SPEC,
+                           grid_metrics, require_nvme,
+                           TINY, catalog, copy_metrics, disk_root, execute, search_metrics)
+
+
+class Benchmarks(unittest.TestCase):
+    def setUp(self):
+        self.text = SPEC.read_text()
+        self.rows = catalog(self.text)
+
+    def test_exact_names(self):
+        self.assertEqual(len(self.rows), 59)
+        for name, (route, budget) in EXTRA.items():
+            self.assertEqual(self.rows[name], dict(route=route, budget=budget))
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                catalog(self.text.replace(f"| {name} | {budget} |", f"| {name} | changed |"))
+        with self.assertRaises(ValueError):
+            catalog(self.text.replace(f"| {RSS} |", f"| {MILLION} |"))
+
+    def test_grouped_once_and_missing_sibling_rejected(self):
+        calls = []
+
+        def fake(route, path):
+            calls.append((route, path))
+            return {MILLION: {"value": 1}, RSS: {"value": 2}}
+
+        root = disk_root(reserve=0)
+        report = list(execute(self.rows, [RSS, MILLION], root, fake))
+        self.assertEqual([r["name"] for r in report], [RSS, MILLION])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], "million-view")
+        self.assertFalse(calls[0][1].exists())
+        with self.assertRaises(ValueError):
+            list(execute(self.rows, [RSS], root, lambda *_: {RSS: {}}))
+        with self.assertRaisesRegex(ValueError, "no benchmark"):
+            list(execute({"missing": {"route": None}}, ["missing"], root, fake))
+        self.assertEqual(len(calls), 1)
+
+    def test_grid_size_and_percentile(self):
+        row = dict(rows=1000, low=0, high=999, loadedPages=100, p99_saturated=False, p99_ms=16.7)
+        self.assertFalse(grid_metrics(row)[GRID]["exceeded"])
+        self.assertTrue(grid_metrics(row | dict(p99_ms=16.71))[GRID]["exceeded"])
+        for wrong in [dict(rows=5000), dict(high=998), dict(p99_saturated=True), dict(loadedPages=0)]:
+            with self.assertRaises(ValueError):
+                grid_metrics(row | wrong)
+
+    def test_search_boundaries(self):
+        log = ("visited=1001001 resumed=true elapsed=8.000\ncache_bytes 209715200\n"
+               "warm_n=50 p50_ms=80.000 p95_ms=100.000 max_ms=120.000\n")
+        for name, source, bigger in ((SCAN, "8.000", "8.001"), (SEARCH, "80.000", "80.001"),
+                                     (SIZE, "209715200", "209715201")):
+            self.assertFalse(search_metrics(log)[name]["exceeded"])
+            self.assertTrue(search_metrics(log.replace(source, bigger))[name]["exceeded"])
+        for bad in [log * 2, log.replace("1001001", "1001000"), log.replace("n=50", "n=5"),
+                    log.replace("209715200", "0")]:
+            with self.assertRaises(ValueError):
+                search_metrics(bad)
+
+    @patch("chapter_bench.shutil.disk_usage")
+    @patch("chapter_bench.subprocess.check_output")
+    def test_nvme_device_space_and_throughput(self, mount, usage):
+        mount.return_value = "/dev/nvme0n1p2[/@tmp]\n"
+        usage.return_value.free = 30 << 30
+        require_nvme(SPEC.parent)
+        usage.return_value.free -= 1
+        with self.assertRaisesRegex(ValueError, "30 GiB"):
+            require_nvme(SPEC.parent)
+        for source in ("/dev/sda1", "/dev/mapper/nvme0n1", "tmpfs", ""):
+            mount.return_value = source
+            with self.assertRaisesRegex(ValueError, "directly mounted"):
+                require_nvme(SPEC.parent)
+        sample = dict(name="single-nvme", files=1, bytes=10 << 30, seed=87, mode="verify",
+                      vfs=dict(samples_ns=[100], runs=1), cp=dict(samples_ns=[85], runs=1))
+        self.assertFalse(copy_metrics("single-nvme", sample)[NVME]["exceeded"])
+        sample["cp"]["samples_ns"] = [84]
+        self.assertTrue(copy_metrics("single-nvme", sample)[NVME]["exceeded"])
+
+    def test_copy_ratio_and_fixture(self):
+        for name, route, files, size, ns in [(LARGE, "many-large", 1000, 5 << 20, 150),
+                                             (TINY, "many-tiny", 100000, 1024, 200)]:
+            sample = dict(name=route, files=files, bytes=files * size, seed=87, mode="verify",
+                          vfs=dict(samples_ns=[ns], runs=1), cp=dict(samples_ns=[100], runs=1))
+            self.assertFalse(copy_metrics(route, sample)[name]["exceeded"])
+            sample["vfs"]["samples_ns"] = [ns + 1]
+            self.assertTrue(copy_metrics(route, sample)[name]["exceeded"])
+            for wrong in [dict(files=1), dict(bytes=1), dict(seed=0), dict(mode="bench"),
+                          dict(cp=dict(samples_ns=[0], runs=1)), dict(vfs=dict(samples_ns=[True], runs=1))]:
+                with self.assertRaises(ValueError):
+                    copy_metrics(route, sample | wrong)
+
+
+if __name__ == "__main__":
+    unittest.main()
