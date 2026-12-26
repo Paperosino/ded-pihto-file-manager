@@ -1277,3 +1277,6 @@ impl LocalBackend {
 fn listing_channel<T>() -> (mpsc::Sender<T>, mpsc::Receiver<T>) {
     mpsc::channel(1)
 }
+
+#[cfg(feature = "vfs-budget")]
+pub use sys::stat_batch::budget;

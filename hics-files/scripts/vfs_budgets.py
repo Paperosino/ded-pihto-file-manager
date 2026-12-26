@@ -1,0 +1,155 @@
+"""Strict REQ-VFS-094 runner. Durations in ns, allocations in bytes, calls per minute."""
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import tempfile
+
+MS = 1_000_000
+MIB = 1024**2
+BUDGET = {
+    "ext4-10000": 60*MS, "ext4-100000": 450*MS, "xfs-100000": 400*MS,
+    "tmpfs-10000": 25*MS, "ring": 350*MS, "fallback": 700*MS,
+    "stat": 4000, "first": 25*MS, "memory": 12*MIB, "cache": 64*MIB,
+    "watch": 2*60, "read": 20000, "mount": 5*MS,
+}
+
+
+def verify(samples):
+    if samples.keys() != BUDGET.keys():
+        raise ValueError(f"unexpected or missing budgets: {samples.keys() ^ BUDGET.keys()}")
+    failed = []
+    for key, budget in BUDGET.items():
+        value = samples[key]
+        if (type(value) not in (int, float) or not math.isfinite(value)
+                or value <= 0 or value * 100 > budget * 115):
+            failed.append(key)
+    if failed:
+        raise ValueError(f"invalid or above 115%: {failed}")
+
+
+def filesystem(path):
+    if not path.is_absolute() or not path.is_dir():
+        raise ValueError("absolute existing directory required")
+    fs = sp.check_output(["findmnt", "-n", "-o", "FSTYPE", "-T", path],
+                         timeout=5, text=True).strip()
+    if not fs:
+        raise ValueError("unknown filesystem")
+    return fs
+
+
+def disk(path, expected=None):
+    fs = filesystem(path)
+    if fs in ("tmpfs", "ramfs") or (expected and fs != expected):
+        raise ValueError(f"expected {expected or 'disk'}, got {fs}")
+
+
+def trace_calls(lines):
+    markers = [i for i, line in enumerate(lines) if 'write(1, "WATCH_' in line]
+    if (len(markers) != 2 or "WATCH_BEGIN" not in lines[markers[0]]
+            or "WATCH_END" not in lines[markers[1]]):
+        raise ValueError("missing watch interval")
+    # Count syscall entries across all threads. A resumed line is not a second call.
+    total = 0
+    for line in lines[markers[0]+1:markers[1]]:
+        if re.match(r"^\d+\s+\w+\(", line):
+            total += 1
+        elif not re.match(r"^\d+\s+(<\.\.\. |--- |\+\+\+ )", line):
+            raise ValueError("unrecognized strace record")
+    return total
+
+
+def run(binary, mode, root, *args):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("HICS_FM_")}
+    prefix = []
+    if mode == "fallback":
+        env["HICS_FM_DISABLE_IO_URING"] = "1"
+    if mode in ("memory", "cache"):
+        env.update(HICS_FM_MEMSTATS="1", LD_PRELOAD="libjemalloc.so.2")
+    if mode == "mount":
+        prefix = ["unshare", "--user", "--map-root-user", "--mount", "--propagation", "private"]
+    if mode == "watch":
+        prefix = ["strace", "--kill-on-exit", "-f", "-C", "-o", root/"trace"]
+    out = sp.check_output([*prefix, binary, mode, root, *args], env=env, text=True, timeout=150)
+    if mode == "watch":
+        if out.splitlines() != ["WATCH_BEGIN", "WATCH_END"]:
+            raise ValueError("incomplete watch")
+        return trace_calls((root/"trace").read_text().splitlines())
+    if mode == "micro":
+        return {key: json.loads((root/key/"new/estimates.json").read_text())["median"]["point_estimate"]
+                for key in ("stat", "read")}
+    name, *values = out.split()
+    if name != mode or len(values) != (2 if mode == "list" else 1):
+        raise ValueError("invalid workload output")
+    if mode == "list":
+        first, total = map(int, values)
+        if not 0 < first <= total:
+            raise ValueError("invalid batch times")
+        return first, total
+    return int(values[0])
+
+
+def populate(folder, start, end):
+    for i in range(start, end):
+        (folder/str(i)).touch(exist_ok=False)
+
+
+def main():
+    scratch = Path(os.environ["TMPDIR"])
+    binary = Path(os.environ["CARGO_TARGET_DIR"])/"release/examples/vfs_budget"
+    disk(scratch)
+    disk(binary.parent)
+    samples = {}
+    errors = []
+
+    def measure(mode, root, *args, key=None):
+        try:
+            result = run(binary, mode, root, *args)
+            if mode == "list":
+                first, total = result
+                samples[key] = total
+                if key == "ext4-100000":
+                    samples["first"] = first
+            elif mode == "micro":
+                samples.update(result)
+            else:
+                samples[mode] = result
+            print(key or mode, result, flush=True)
+        except (OSError, sp.SubprocessError, ValueError, KeyError) as error:
+            errors.append(f"{key or mode}: {error}")
+
+    for fs in ("ext4", "xfs", "tmpfs"):
+        try:
+            parent = Path(os.environ["VFS_"+fs.upper()])
+            if fs == "tmpfs":
+                # External read-only benchmark corpus. Never create or remove tmpfs fixtures.
+                if filesystem(parent) != fs:
+                    raise ValueError("external tmpfs corpus required")
+                measure("list", parent, "10000", key="tmpfs-10000")
+                continue
+            disk(parent, fs)
+            with tempfile.TemporaryDirectory(dir=parent) as tmp:
+                folder = Path(tmp)
+                if fs == "ext4":
+                    populate(folder, 0, 10000)
+                    measure("list", folder, "10000", key="ext4-10000")
+                populate(folder, 10000 if fs == "ext4" else 0, 100000)
+                measure("list", folder, "100000", key=f"{fs}-100000")
+                if fs == "ext4":
+                    for mode in ("memory", "ring", "fallback"):
+                        measure(mode, folder)
+        except (OSError, ValueError, KeyError, sp.SubprocessError) as error:
+            errors.append(f"{fs}: {error}")
+    for mode in ("cache", "micro", "watch", "mount"):
+        with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+            root = Path(tmp)
+            measure(mode, root, *([root] if mode == "micro" else []))
+    if errors:
+        raise SystemExit("\n".join(errors))
+    verify(samples)
+
+
+if __name__ == "__main__":
+    main()

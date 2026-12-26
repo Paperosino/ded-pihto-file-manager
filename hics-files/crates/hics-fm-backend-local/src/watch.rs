@@ -34,7 +34,7 @@ fn read_limits(mut read: impl FnMut(&str) -> Option<String>) -> Budget {
     let queue = value("max_queued_events");
     // Share user-wide resources with other applications. Missing or unusable
     // limits select the existing polling fallback rather than guessing capacity.
-    let slots = if queue == 0 || marks < 2 { 0 } else { (instances / 2).min(32) };
+    let slots = if queue == 0 || marks < 2 { 0 } else { (instances / 2).min(64) };
     Budget {
         instances: Arc::new(Semaphore::new(slots)),
         marks: Arc::new(Semaphore::new(recursive::limit(marks))),
@@ -426,11 +426,14 @@ mod tests {
         use std::os::unix::ffi::OsStrExt;
         let temp = tempfile::tempdir()?;
         let uri = Uri::from_absolute_bytes(temp.path().as_os_str().as_bytes())?;
+        let pool = read_limits(|_| Some("1024".into())).instances;
+        let held = pool.clone().try_acquire_many_owned(64)?;
+        assert_eq!(pool.available_permits(), 0);
         let mut stream = watch_with_budget(
             uri.clone(),
             WatchMode::Shallow,
             OpContext::new(DirGeneration(1)),
-            Arc::new(Semaphore::new(0)),
+            pool.clone(),
         )
         .await?;
         assert_eq!(stream.mechanism(), WatchMechanism::Polling);
@@ -440,6 +443,8 @@ mod tests {
             tokio::time::timeout(Duration::from_secs(3), stream.next_event()).await??,
             Some(WatchEvent::Rescan { reason: RescanReason::Changed })
         );
+        drop(held);
+        assert_eq!(pool.available_permits(), 64);
         for errno in
             [libc::ENOSPC, libc::EMFILE, libc::ENFILE, libc::ENOMEM, libc::ENOSYS, libc::EOPNOTSUPP]
         {
@@ -581,7 +586,12 @@ mod tests {
     fn mocked_proc_limits_bound_both_pools() {
         for (raw, expected) in [
             (["132", "8", "64"], (66, 4)),
-            (["1048576", "4096", "16384"], (65536, 32)),
+            (["1048576", "4096", "16384"], (65536, 64)),
+            (["132", "99", "64"], (66, 49)),
+            (["132", "100", "64"], (66, 50)),
+            (["132", "127", "64"], (66, 63)),
+            (["132", "128", "64"], (66, 64)),
+            (["132", "1", "64"], (66, 0)),
             (["bad", "4096", "16384"], (0, 0)),
             (["132", "0", "64"], (66, 0)),
             (["132", "8", "0"], (66, 0)),

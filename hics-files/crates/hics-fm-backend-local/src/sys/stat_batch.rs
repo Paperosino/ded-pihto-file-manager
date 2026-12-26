@@ -17,20 +17,26 @@ pub(crate) const WIDTH: usize = SLOTS - 1; // Reserve one cancellation SQE.
 const LIMIT: usize = 256;
 static IN_USE: AtomicUsize = AtomicUsize::new(0);
 
-struct Lease(&'static AtomicUsize);
+struct Lease(&'static AtomicUsize, usize);
 impl Lease {
     fn take(counter: &'static AtomicUsize) -> Option<Self> {
+        Self::reserve(counter, SLOTS)
+    }
+    fn reserve(counter: &'static AtomicUsize, slots: usize) -> Option<Self> {
+        if !(1..=LIMIT).contains(&slots) {
+            return None;
+        }
         counter
             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-                if n <= LIMIT - SLOTS { Some(n + SLOTS) } else { None }
+                if n <= LIMIT - slots { Some(n + slots) } else { None }
             })
             .ok()?;
-        Some(Self(counter))
+        Some(Self(counter, slots))
     }
 }
 impl Drop for Lease {
     fn drop(&mut self) {
-        self.0.fetch_sub(SLOTS, Ordering::AcqRel);
+        self.0.fetch_sub(self.1, Ordering::AcqRel);
     }
 }
 struct Request {
@@ -90,7 +96,7 @@ impl Batch {
             self.driver = Some(Driver { ring, lease: Some(lease), pending: None });
         }
         let driver = self.driver.as_mut()?;
-        match driver.run(fd, names, sync, mask, || ctx.check().is_err()) {
+        match driver.run::<WIDTH>(fd, names, sync, mask, || ctx.check().is_err()) {
             Ok(rows) => Some(rows),
             Err(_) => {
                 self.disabled = true;
@@ -101,7 +107,7 @@ impl Batch {
     }
 }
 impl Driver {
-    fn run(
+    fn run<const CAP: usize>(
         &mut self,
         fd: RawFd,
         names: &[&[u8]],
@@ -109,6 +115,9 @@ impl Driver {
         mask: u32,
         cancel: impl Fn() -> bool,
     ) -> io::Result<Vec<io::Result<StatxLike>>> {
+        if names.len() > CAP {
+            return Err(io::Error::other("stat batch exceeds result capacity"));
+        }
         let flags = libc::AT_NO_AUTOMOUNT
             | libc::AT_SYMLINK_NOFOLLOW
             | match sync {
@@ -125,7 +134,7 @@ impl Driver {
                 })
             })
             .collect::<io::Result<Box<[_]>>>()?;
-        let mut results = [None; WIDTH];
+        let mut results = [None; CAP];
         let mut left = slots.len();
         let mut cancelling = false;
         {
@@ -205,6 +214,12 @@ mod tests {
     #[test]
     fn four_full_reservations_leave_no_room_for_another_ring() {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
+        assert!(Lease::reserve(&COUNT, 0).is_none());
+        assert!(Lease::reserve(&COUNT, LIMIT + 1).is_none());
+        let all = Lease::reserve(&COUNT, LIMIT);
+        assert!(all.is_some());
+        assert!(Lease::take(&COUNT).is_none());
+        drop(all);
         let mut leases = (0..4).map(|_| Lease::take(&COUNT)).collect::<Vec<_>>();
         assert_eq!(
             COUNT.load(Ordering::Acquire),
@@ -239,8 +254,23 @@ mod tests {
         let dir = fs::File::open(temp.path())?;
         fs::write(temp.path().join("a"), b"abc")?;
         let names = vec![b"a".as_slice(); WIDTH];
-        let result =
-            driver.run(dir.as_raw_fd(), &names, StatSync::Cached, native::LISTING_MASK, || true);
+        let oversized = driver.run::<1>(
+            dir.as_raw_fd(),
+            &names,
+            StatSync::Cached,
+            native::LISTING_MASK,
+            || false,
+        );
+        assert!(oversized.is_err());
+        assert!(driver.pending.is_none());
+        assert!(driver.ring.submission().is_empty());
+        let result = driver.run::<WIDTH>(
+            dir.as_raw_fd(),
+            &names,
+            StatSync::Cached,
+            native::LISTING_MASK,
+            || true,
+        );
         assert_eq!(
             result.err().map(|e| e.kind()),
             Some(io::ErrorKind::Interrupted),
@@ -248,8 +278,13 @@ mod tests {
         );
         assert_eq!(driver.ring.completion().len(), 0, "cancel must leave the ring empty");
         assert!(driver.pending.is_none(), "all kernel-owned buffers released after cancellation");
-        let rows =
-            driver.run(dir.as_raw_fd(), &names, StatSync::Refresh, native::LAZY_MASK, || false)?;
+        let rows = driver.run::<WIDTH>(
+            dir.as_raw_fd(),
+            &names,
+            StatSync::Refresh,
+            native::LAZY_MASK,
+            || false,
+        )?;
         assert_eq!(rows.len(), WIDTH, "second batch should not see the prior cancel CQE");
         for row in rows {
             assert_eq!(
@@ -263,3 +298,6 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(feature = "vfs-budget")]
+pub mod budget;

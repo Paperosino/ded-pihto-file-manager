@@ -4,7 +4,7 @@
 
 ## Выбор механизма и переходы
 
-LocalBackend выбирает polling при исчерпании process inotify budget (32 instances), а также ENOSPC/EMFILE/ENFILE/ENOMEM/ENOSYS/EOPNOTSUPP во время native registration. PermissionDenied, cancellation и timeout не маскируются успешным наблюдением. Для диагностики можно явно выбрать `HICS_FM_WATCH_MODE=poll`; это не симуляция events — выполняются настоящие metadata probes.
+LocalBackend выбирает polling при исчерпании лимита экземпляров inotify в процессе (`min(max_user_instances / 2, 64)`), а также ENOSPC/EMFILE/ENFILE/ENOMEM/ENOSYS/EOPNOTSUPP во время native registration. PermissionDenied, cancellation и timeout не маскируются успешным наблюдением. Для диагностики можно явно выбрать `HICS_FM_WATCH_MODE=poll`; это не симуляция events — выполняются настоящие metadata probes.
 
 Native subscription обёрнута adaptive lifetime owner. IN_MOVE_SELF/DELETE_SELF/IGNORED/UNMOUNT сохраняют свой typed event, но закрывают старый fd/permit и переводят наблюдение на polling исходного URI. Recoverable native resource errors/неожиданное завершение native stream также переходят на polling с Rescan hint. Старый inode не продолжает тайком обслуживать новый display path. Политика активности/последнего доступа переносится в новый observer. Pending transition/event хранится в owner между receive futures: activity-driven cancellation во время регистрации не превращает stream в ложный terminal None. Если регистрация fallback сама не удалась, Qt показывает реальную ошибку, F5 остаётся доступен.
 
@@ -39,7 +39,7 @@ Fingerprint содержит kind/dev/inode/mount/birth/mtime/ctime/size с со
 
 - Pure monotonic policy: 1/5/30/∞, граница 599/600 s, touch/resume, переходы Visible/Background/Active. Не десятиминутный native wall-clock прогон.
 - Real metadata stream: raw-byte/LF parent, namespace change, Missing→Present после rename return, explicit suspension/quiet wait, cancellation.
-- Реально исчерпан injected local instance budget (Semaphore(0)) → WatchMechanism::Polling → external create detected. errno policy отдельно проверяет ENOSPC/resource errors и не принимает EACCES/cancel. Системные sysctl/лимиты не менялись; настоящий kernel ENOSPC fault injection ещё не выполнен.
+- Тест резервирует все 64 разрешения отдельного пула, проверяет переход следующей подписки на polling, обнаружение внешнего создания файла и возврат всех разрешений. errno policy отдельно проверяет ENOSPC/resource errors и не принимает EACCES/cancel. Системные sysctl/лимиты не менялись; настоящий kernel ENOSPC fault injection ещё не выполнен.
 - Controlled receive-drop test удерживает все metadata admission slots, начинает переход, удаляет receive future и проверяет сохранение pending event и последующее завершение регистрации без потери наблюдения. Это детерминированная state-machine проверка, не естественное воспроизведение редкого kernel бага.
 - Native delete test проверяет смену механизма на Polling и автоматическое обнаружение recreated path.
 - GUI `HICS_FM_SMOKE_POLL=1` использует настоящий принудительно выбранный polling, assert mechanism, pause→keyboard input observer→resume, external namespace mutations без refresh/F5, selection/cursor/persistent index/pixel anchor, rename draft/replacement refusal, исчезновение и автоматический возврат view. Для background refresh во время draft test actor меняет namespace parent: child-only content detection не подменяется успешным тестом.

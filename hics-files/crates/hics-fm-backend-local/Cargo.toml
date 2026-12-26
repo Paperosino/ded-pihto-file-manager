@@ -35,3 +35,10 @@ harness = false
 
 [lints]
 workspace = true
+
+[features]
+vfs-budget = ["rustix/mount"]
+
+[[example]]
+name = "vfs_budget"
+required-features = ["vfs-budget"]
