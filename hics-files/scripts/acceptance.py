@@ -527,8 +527,18 @@ def audit_script(stage,text):
     elif stage=="script:doc-errors":
         require(re.search(r"^PASS doc errors public_result_functions=[0-9]+$", text, re.M), "public Result documentation audit incomplete")
     elif stage=="script:unsafe-rationale":
-        require(re.search(r"^PASS unsafe rationale sites=103 allowed_boundaries=2$", text, re.M),
-                "unsafe rationale audit incomplete")
+        # Independently enumerate the current source tree. Removing a syscall
+        # wrapper changes the expected count even when the audit is complete.
+        paths = subprocess.check_output(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+             "--", "crates/*.rs"], cwd=ROOT,
+        ).split(b"\0")
+        sites = re.compile(r"\bunsafe\s*(?:\{|fn\b|trait\b|impl\b)")
+        total = sum(len(sites.findall(path.read_text())) for raw in paths if raw
+                    if (path := ROOT / os.fsdecode(raw)).is_file())
+        expected = f"PASS unsafe rationale sites={total} allowed_boundaries=2"
+        require(total > 0 and text.splitlines() == [expected],
+                f"unsafe rationale audit incomplete, expected {expected}")
     elif stage=="script:naming-tables":
         require("PASS naming tables rust modules/types/functions/constants/tests and QML types/signals" in text,
                 "naming convention audit incomplete")

@@ -2,6 +2,8 @@
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -14,6 +16,16 @@ import work_guard as guard
 
 
 class Oracles(unittest.TestCase):
+    def test_unsafe_inventory_tracks_sources(self):
+        report = subprocess.check_output(
+            [sys.executable, "-B", "scripts/check-unsafe-rationale.py"], cwd=cli.ROOT, text=True)
+        cli.audit_script("script:unsafe-rationale", report)
+        count = int(report.split("sites=")[1].split()[0])
+        for bad in ("", report * 2, report.replace("boundaries=2", "boundaries=1"),
+                    *(report.replace(f"sites={count}", f"sites={n}") for n in (0, count-1, count+1))):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                cli.audit_script("script:unsafe-rationale", bad)
+
     def test_must_use_evidence(self):
         ok = "PASS ENG-032 production targets=18 all features"
         old = ok
