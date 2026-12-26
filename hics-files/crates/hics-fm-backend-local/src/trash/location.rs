@@ -516,7 +516,24 @@ pub(super) fn choose_trash_root(original: &Path) -> Result<TrashLocation, VfsErr
 /// Copy into the fallback trash without destructively retiring the source.
 /// Linux has no conditional unlink-by-inode; descriptor checks cannot authorize
 /// unlinking a mutable pathname. Explicit retirement belongs to the operation engine.
+#[cfg(test)]
 pub(super) fn copy_into_trash_with(
+    original: &Path,
+    target: &Path,
+    after_copy: impl FnOnce() -> io::Result<()>,
+) -> Result<(), VfsError> {
+    let pin =
+        crate::namespace::entry(original.as_os_str().as_bytes(), libc::O_PATH | libc::O_NOFOLLOW)
+            .map_err(|e| io_error(e, original))?;
+    let dir = trash_directory(target.parent().ok_or_else(|| invalid("missing parent"))?)?;
+    let name = valid_object_name(target.file_name().ok_or_else(|| invalid("missing target"))?)?;
+    fallback_copy(&pin, &dir, &name, original, target, after_copy)
+}
+
+pub(super) fn fallback_copy(
+    pin: &File,
+    dir: &File,
+    name: &CStr,
     original: &Path,
     target: &Path,
     after_copy: impl FnOnce() -> io::Result<()>,
@@ -524,8 +541,7 @@ pub(super) fn copy_into_trash_with(
     // Creation acknowledgement, not a pathname existence check: an EEXIST target
     // belongs to somebody else and must never acquire this operation's trashinfo.
     let mut root_created = false;
-    let copied = copy_tree_into_trash(original, target, &mut root_created)
-        .and_then(|()| target.parent().map_or(Ok(()), sync_directory));
+    let copied = tree::copy(pin, dir, name, original, target, &mut root_created);
     if let Err(error) = copied {
         // Never recursively clean up a mutable destination pathname. Another writer
         // could have replaced it or added data; keep uncertain data for explicit review.
@@ -560,71 +576,6 @@ pub(super) fn copy_into_trash_with(
             original.display()
         )),
     })
-}
-
-/// Copy a regular file, directory or symlink, preserving permission bits.
-/// This is not a snapshot or a verification receipt and never authorizes source removal.
-///
-/// Symlinks are recreated as symlinks and never followed: a link inside the trashed tree
-/// must stay a link, both for fidelity and because following it could copy data from
-/// outside the tree into the trash.
-fn copy_tree_into_trash(source: &Path, target: &Path, created: &mut bool) -> Result<(), VfsError> {
-    let meta = fs::symlink_metadata(source).map_err(|error| io_error(error, source))?;
-    if meta.file_type().is_symlink() {
-        let link = fs::read_link(source).map_err(|error| io_error(error, source))?;
-        std::os::unix::fs::symlink(&link, target).map_err(|error| io_error(error, target))?;
-        *created = true;
-        return Ok(());
-    }
-    if !meta.is_dir() {
-        if !meta.is_file() {
-            return Err(invalid("special files cannot be copied into the fallback trash"));
-        }
-        let mut input = crate::namespace::entry(
-            source.as_os_str().as_encoded_bytes(),
-            libc::O_NONBLOCK | libc::O_NOFOLLOW,
-        )
-        .map_err(|error| io_error(error, source))?;
-        if !input.metadata().map_err(|error| io_error(error, source))?.is_file() {
-            return Err(invalid("source changed to a non-regular file during trash copy"));
-        }
-        let mut output = File::from(
-            crate::namespace::absolute(
-                target.as_os_str().as_encoded_bytes(),
-                libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW,
-                0o600,
-            )
-            .map_err(|error| io_error(error, target))?,
-        );
-        *created = true;
-        io::copy(&mut input, &mut output).map_err(|error| io_error(error, target))?;
-        // Permissions are applied after the copy so a read-only source stays copyable.
-        output.set_permissions(meta.permissions()).map_err(|error| io_error(error, target))?;
-        output.sync_all().map_err(|error| io_error(error, target))?;
-        return Ok(());
-    }
-    fs::create_dir(target).map_err(|error| io_error(error, target))?;
-    *created = true;
-    // Namespace O_PATH handles cannot fchmod/fsync. Open a real directory handle
-    // before applying restrictive modes, and never follow a substituted symlink.
-    let target_dir = crate::namespace::entry(
-        target.as_os_str().as_encoded_bytes(),
-        libc::O_DIRECTORY | libc::O_NOFOLLOW,
-    )
-    .map_err(|error| io_error(error, target))?;
-    let read = fs::read_dir(source).map_err(|error| io_error(error, source))?;
-    for item in read {
-        // Skipping an unreadable child would allow removal of an incomplete source tree.
-        let item = item.map_err(|error| io_error(error, source))?;
-        let name = item.file_name();
-        let mut child_created = false;
-        copy_tree_into_trash(&source.join(&name), &target.join(&name), &mut child_created)?;
-    }
-    // Keep the descriptor open before applying potentially non-searchable modes;
-    // sync both the copied entries and final directory permissions through that FD.
-    target_dir.set_permissions(meta.permissions()).map_err(|error| io_error(error, target))?;
-    target_dir.sync_all().map_err(|error| io_error(error, target))?;
-    Ok(())
 }
 
 /// Whether the home trash can take an object from another filesystem by copying.

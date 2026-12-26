@@ -171,6 +171,8 @@ fn sync_directory(dir: &Path) -> Result<(), VfsError> {
 
 #[path = "trash/location.rs"]
 mod location;
+#[path = "trash/tree.rs"]
+pub(crate) mod tree;
 pub use location::*;
 /// Make a path absolute without touching the filesystem; `.` and `..` are resolved the
 /// way the kernel resolves them, so `/proc/mounts` prefixes compare byte-wise.
@@ -349,7 +351,7 @@ fn read_info_body(file: &File, info_path: &Path) -> Result<String, VfsError> {
 /// The `.trashinfo` suffix as bytes, so names never pass through text.
 const INFO_SUFFIX: &[u8] = b".trashinfo";
 
-fn children(dir: &File, path: &Path) -> Result<rustix::fs::Dir, VfsError> {
+pub(crate) fn children(dir: &File, path: &Path) -> Result<rustix::fs::Dir, VfsError> {
     use rustix::fs::{Dir, Mode, OFlags};
     crate::namespace::beneath(dir, ".", OFlags::DIRECTORY | OFlags::RDONLY, Mode::empty())
         .and_then(Dir::new)
@@ -772,23 +774,23 @@ fn trash_impl(
                 }),
             }
         } else {
-            rename_noreplace(&parent, source_name, &target_dir, &name)
-                .map_err(|error| io_error(error, &original))
+            match rename_noreplace(&parent, source_name, &target_dir, &name) {
+                Err(error) if error.raw_os_error() == Some(libc::EXDEV) => {
+                    let leaf = valid_object_name(&name)?;
+                    fallback_copy(&pin, &target_dir, &leaf, &original, &target, || Ok(()))
+                },
+                result => result.map_err(|error| io_error(error, &original)),
+            }
         }
     })();
-    // `EXDEV` means the object lives on another filesystem and the chosen trash is the
-    // Home-trash failsafe retains the source and reports partial until the caller
-    // provides an explicit retirement/review protocol.
     let moved = match moved {
-        Err(VfsError::Io { source, .. }) if source.raw_os_error() == Some(libc::EXDEV) => {
-            if expected.is_some() {
-                Err(VfsError::Unsupported {
-                    op: "identity-checked cross-filesystem trash",
-                    scheme: "file",
-                })
-            } else {
-                copy_into_trash_with(&original, &target, || Ok(()))
-            }
+        Err(VfsError::Io { source, .. })
+            if expected.is_some() && source.raw_os_error() == Some(libc::EXDEV) =>
+        {
+            Err(VfsError::Unsupported {
+                op: "identity-checked cross-filesystem trash",
+                scheme: "file",
+            })
         },
         other => other,
     };

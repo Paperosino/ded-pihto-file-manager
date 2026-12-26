@@ -22,8 +22,9 @@ use std::{
     collections::BTreeMap,
     ffi::{OsStr, OsString},
     fs,
-    io::Write,
+    io::{Read, Write},
     os::unix::ffi::OsStringExt,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
     path::Path,
 };
 
@@ -66,7 +67,7 @@ pub fn parse(body: &str) -> BTreeMap<OsString, CacheEntry> {
             continue;
         }
         let Ok(decoded) = crate::trash_common::percent_decode(name) else { continue };
-        if decoded.is_empty() || decoded.starts_with(b"/") || decoded.contains(&b'/') {
+        if !valid_bytes(&decoded) {
             continue;
         }
         entries.insert(OsString::from_vec(decoded), CacheEntry { size, info_mtime });
@@ -92,8 +93,33 @@ pub fn encode(entries: &BTreeMap<OsString, CacheEntry>) -> String {
 /// Read the cache of `location`; a missing or unreadable file is an empty cache.
 #[must_use]
 pub fn read(location: &TrashLocation) -> BTreeMap<OsString, CacheEntry> {
-    fs::read_to_string(location.root.join(FILE_NAME))
-        .map_or_else(|_| BTreeMap::new(), |body| parse(&body))
+    root(location).ok().and_then(|dir| read_at(&dir).ok()).unwrap_or_default()
+}
+
+fn root(location: &TrashLocation) -> std::io::Result<fs::File> {
+    crate::namespace::entry(
+        location.root.as_os_str().as_bytes(),
+        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+    )
+}
+
+fn read_at(dir: &fs::File) -> std::io::Result<BTreeMap<OsString, CacheEntry>> {
+    const LIMIT: u64 = 8 * 1024 * 1024;
+    let file = crate::namespace::opened(
+        dir,
+        c"directorysizes",
+        libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY,
+        0,
+    )?;
+    let m = file.metadata()?;
+    if !m.is_file() || m.nlink() != 1 || m.len() > LIMIT {
+        return Ok(BTreeMap::new());
+    }
+    let mut body = String::new();
+    if file.take(LIMIT + 1).read_to_string(&mut body)? as u64 > LIMIT {
+        return Ok(BTreeMap::new());
+    }
+    Ok(parse(&body))
 }
 
 /// Write the cache atomically: temporary file, `fsync`, then `rename`.
@@ -104,18 +130,24 @@ pub fn write(
     location: &TrashLocation,
     entries: &BTreeMap<OsString, CacheEntry>,
 ) -> Result<(), VfsError> {
+    let dir = root(location).map_err(|e| io_error(e, &location.root))?;
+    write_at(location, &dir, entries)
+}
+
+fn write_at(
+    location: &TrashLocation,
+    dir: &fs::File,
+    entries: &BTreeMap<OsString, CacheEntry>,
+) -> Result<(), VfsError> {
+    if entries.keys().any(|name| !valid_bytes(name.as_bytes())) {
+        return Err(invalid("invalid trash cache component"));
+    }
     let target = location.root.join(FILE_NAME);
     use rustix::fs::{AtFlags, Mode, OFlags};
-    use std::os::unix::fs::MetadataExt;
     let temporary = format!(".directorysizes.{}.tmp", std::process::id());
-    let dir = crate::namespace::entry(
-        location.root.as_os_str().as_encoded_bytes(),
-        libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
-    )
-    .map_err(|error| io_error(error, &location.root))?;
     let body = encode(entries);
     let mut file = crate::namespace::beneath(
-        &dir,
+        dir,
         temporary.as_str(),
         OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
         Mode::RUSR | Mode::WUSR,
@@ -124,7 +156,7 @@ pub fn write(
     .map_err(|error| io_error(error.into(), &target))?;
     let verify = |file: &fs::File| -> std::io::Result<()> {
         let held = file.metadata()?;
-        let named = rustix::fs::statat(&dir, temporary.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
+        let named = rustix::fs::statat(dir, temporary.as_str(), AtFlags::SYMLINK_NOFOLLOW)?;
         if named.st_dev != held.dev() || named.st_ino != held.ino() || named.st_nlink != 1 {
             return Err(std::io::ErrorKind::InvalidData.into());
         }
@@ -134,13 +166,13 @@ pub fn write(
         file.write_all(body.as_bytes())?;
         file.sync_all()?;
         verify(&file)?;
-        rustix::fs::renameat(&dir, temporary.as_str(), &dir, FILE_NAME)?;
+        rustix::fs::renameat(dir, temporary.as_str(), dir, FILE_NAME)?;
         Ok(())
     };
     if let Err(error) = publish() {
         // Do not unlink a replacement. Preserve the primary publication error.
         if let Err(cleanup) = verify(&file).and_then(|()| {
-            rustix::fs::unlinkat(&dir, temporary.as_str(), AtFlags::empty()).map_err(Into::into)
+            rustix::fs::unlinkat(dir, temporary.as_str(), AtFlags::empty()).map_err(Into::into)
         }) {
             tracing::warn!(kind = ?cleanup.kind(), "trash cache temporary cleanup failed");
         }
@@ -154,18 +186,12 @@ pub fn write(
 /// For a directory this is the recursive block usage; for anything else it is the block
 /// usage of the object itself, which is what the caller needs to avoid a second walk.
 pub fn disk_usage(path: &Path) -> Result<u64, VfsError> {
-    use std::os::unix::fs::MetadataExt;
-    let meta = fs::symlink_metadata(path).map_err(|error| io_error(error, path))?;
-    let mut total = meta.blocks().saturating_mul(512);
-    if meta.is_dir() && !meta.file_type().is_symlink() {
-        let read = fs::read_dir(path).map_err(|error| io_error(error, path))?;
-        for item in read.flatten() {
-            // A symlink is counted as the link itself, never followed: following could walk
-            // outside the trash and count someone else's data.
-            total = total.saturating_add(disk_usage(&item.path())?);
-        }
-    }
-    Ok(total)
+    let pin = crate::namespace::entry(
+        path.as_os_str().as_encoded_bytes(),
+        libc::O_PATH | libc::O_NOFOLLOW,
+    )
+    .map_err(|e| io_error(e, path))?;
+    crate::trash::tree::usage(&pin, path, 128)
 }
 
 /// Recompute the cache for every trashed directory and return the total trash size.
@@ -176,52 +202,69 @@ pub fn disk_usage(path: &Path) -> Result<u64, VfsError> {
 pub fn refresh(location: &TrashLocation) -> Result<u64, VfsError> {
     let files = location.root.join("files");
     let info = location.root.join("info");
-    let cached = read(location);
+    let dir = match root(location) {
+        Ok(dir) => dir,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(e) => return Err(io_error(e, &location.root)),
+    };
+    let child_dir = |name: &std::ffi::CStr, path: &Path| match crate::namespace::opened(
+        &dir,
+        name,
+        libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_PATH,
+        0,
+    ) {
+        Ok(fd) => Ok(Some(fd)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(io_error(e, path)),
+    };
+    let Some(data) = child_dir(c"files", &files)? else { return Ok(0) };
+    let descriptions = child_dir(c"info", &info)?;
+    let cached = read_at(&dir).unwrap_or_default();
     let mut total = 0_u64;
     let mut keep = BTreeMap::new();
-    let read_dir = match fs::read_dir(&files) {
-        Ok(read) => read,
-        // No `files/` means an empty trash, which is a valid answer, not an error.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(0);
-        },
-        Err(error) => return Err(io_error(error, &files)),
-    };
-    for item in read_dir.flatten() {
-        let path = item.path();
-        let Some(name) = path.file_name().map(OsStr::to_owned) else { continue };
-        let mut info_name = name.clone();
-        info_name.push(".trashinfo");
-        let info_path = info.join(&info_name);
-        let Ok(info_meta) = fs::symlink_metadata(&info_path) else {
-            // An object without a `.trashinfo` is an emergency case reported by `list`;
-            // its size is still part of the trash, so it is counted but never cached.
-            total = total.saturating_add(disk_usage(&path)?);
+    for row in crate::trash::children(&data, &files)? {
+        let row = row.map_err(|e| io_error(e.into(), &files))?;
+        let leaf = row.file_name();
+        if matches!(leaf.to_bytes(), b"." | b"..") {
             continue;
-        };
-        let info_mtime = i64::try_from(
-            info_meta
-                .modified()
+        }
+        let pin = crate::trash::tree::pin_child(&data, leaf, &files)?;
+        let metadata = pin.metadata().map_err(|e| io_error(e, &files))?;
+        if !metadata.is_dir() {
+            total = total.saturating_add(metadata.blocks().saturating_mul(512));
+            continue;
+        }
+        let name = OsStr::from_bytes(leaf.to_bytes());
+        let mut description = name.to_owned();
+        description.push(".trashinfo");
+        // Missing or unverifiable descriptions still count, but cannot authorize a cache hit.
+        let mtime = descriptions
+            .as_ref()
+            .and_then(|fd| {
+                rustix::fs::statat(
+                    fd,
+                    description.as_os_str(),
+                    rustix::fs::AtFlags::SYMLINK_NOFOLLOW,
+                )
                 .ok()
-                .and_then(|time| {
-                    time.duration_since(std::time::UNIX_EPOCH).ok().map(|elapsed| elapsed.as_secs())
-                })
-                .unwrap_or(0),
-        )
-        .unwrap_or(0);
-        let usage = match cached.get(&name) {
-            // The trashinfo mtime is the freshness key: unchanged means the object cannot
-            // have been re-trashed, so the cached size is still valid.
-            Some(entry) if entry.info_mtime == info_mtime => entry.size,
-            _ => disk_usage(&path)?,
+            })
+            .filter(|m| {
+                rustix::fs::FileType::from_raw_mode(m.st_mode) == rustix::fs::FileType::RegularFile
+                    && m.st_nlink == 1
+            })
+            .map(|m| m.st_mtime);
+        let hit = cached.get(name).filter(|entry| Some(entry.info_mtime) == mtime);
+        let size = match hit {
+            Some(entry) => entry.size,
+            None => crate::trash::tree::usage(&pin, &files, 128)?,
         };
-        total = total.saturating_add(usage);
-        keep.insert(name, CacheEntry { size: usage, info_mtime });
+        total = total.saturating_add(size);
+        if let Some(info_mtime) = mtime {
+            keep.insert(name.to_owned(), CacheEntry { size, info_mtime });
+        }
     }
-    // Only directories belong in the cache; a plain file is answered by `stat`.
-    keep.retain(|name, _| files.join(name).symlink_metadata().is_ok_and(|meta| meta.is_dir()));
     // Cache loss must not discard the computed total.
-    if let Err(error) = write(location, &keep) {
+    if let Err(error) = write_at(location, &dir, &keep) {
         tracing::warn!(code = error.code(), "trash size cache update failed");
     }
     Ok(total)
@@ -235,7 +278,11 @@ pub fn total_size(location: &TrashLocation) -> u64 {
 /// Validate one cache line name the way [`parse`] does, exposed for tests.
 #[must_use]
 pub fn valid_name(name: &str) -> bool {
-    !name.is_empty() && !name.starts_with('/') && !name.contains('/')
+    valid_bytes(name.as_bytes())
+}
+
+fn valid_bytes(name: &[u8]) -> bool {
+    !matches!(name, b"" | b"." | b"..") && !name.contains(&b'/') && !name.contains(&0)
 }
 
 /// Ensure the cache file itself is not a symlink before writing through it.

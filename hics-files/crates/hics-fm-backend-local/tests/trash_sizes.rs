@@ -245,3 +245,56 @@ fn failed_cache_publication_cleans_only_its_own_temporary() -> TestResult {
     assert_eq!(fs::read(sentinel)?, b"keep");
     Ok(())
 }
+
+#[test]
+fn cache_rejects_reserved_components_and_untrusted_files() -> TestResult {
+    let root = tempfile::tempdir()?;
+    let location = TrashLocation { root: root.path().to_owned(), mount_scoped: false };
+    let cache = root.path().join("directorysizes");
+    let other = root.path().join("other");
+    fs::write(&other, b"99 1 victim\n")?;
+    std::os::unix::fs::symlink(&other, &cache)?;
+    assert!(trash_sizes::read(&location).is_empty(), "cache followed symlink");
+    fs::remove_file(&cache)?;
+    fs::hard_link(&other, &cache)?;
+    assert!(trash_sizes::read(&location).is_empty(), "cache read foreign hardlink");
+    fs::remove_file(&cache)?;
+    let file = fs::File::create(&cache)?;
+    file.set_len(8 * 1024 * 1024 + 1)?;
+    assert!(trash_sizes::read(&location).is_empty(), "oversized cache accepted");
+    let parsed = trash_sizes::parse("1 2 %2E\n2 3 %2E%2E\n1 1 %00\n2 4 ok\n");
+    assert_eq!(parsed.len(), 1, "reserved entries survived parsing");
+    assert!(parsed.contains_key(std::ffi::OsStr::new("ok")), "valid sibling disappeared");
+    for name in [".", "..", "a/b", "\0"] {
+        assert!(!trash_sizes::valid_name(name), "invalid cache key {name:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn cache_cannot_override_a_replacement_file_or_redirect_files_directory() -> TestResult {
+    use std::os::unix::fs::MetadataExt;
+    let temp = tempfile::tempdir()?;
+    let location = TrashLocation { root: temp.path().to_owned(), mount_scoped: false };
+    let files = temp.path().join("files");
+    let info = temp.path().join("info");
+    let object = files.join("entry");
+    fs::create_dir_all(&object)?;
+    fs::create_dir(&info)?;
+    fs::write(object.join("large"), vec![5; 65536])?;
+    fs::write(info.join("entry.trashinfo"), b"info")?;
+    trash_sizes::refresh(&location)?;
+    assert_eq!(trash_sizes::read(&location).len(), 1, "directory was not cached");
+    fs::rename(&object, temp.path().join("away"))?;
+    fs::write(&object, b"small")?;
+    assert_eq!(
+        trash_sizes::refresh(&location)?,
+        fs::metadata(&object)?.blocks() * 512,
+        "stale folder hit"
+    );
+    assert!(trash_sizes::read(&location).is_empty(), "plain file in cache");
+    fs::rename(&files, temp.path().join("original"))?;
+    std::os::unix::fs::symlink(temp.path().join("away"), &files)?;
+    assert!(trash_sizes::refresh(&location).is_err(), "followed redirected files directory");
+    Ok(())
+}

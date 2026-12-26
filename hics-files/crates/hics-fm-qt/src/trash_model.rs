@@ -118,9 +118,19 @@ fn visible_trashes() -> Vec<trash::TrashLocation> {
 
 /// Total disk space used by every visible trash, from the size cache.
 fn trash_total_size() -> String {
+    size_for(visible_trashes())
+}
+
+fn size_for(locations: Vec<trash::TrashLocation>) -> String {
     let mut total = 0_u64;
-    for location in visible_trashes() {
-        total = total.saturating_add(trash_sizes::total_size(&location));
+    for location in locations {
+        match trash_sizes::refresh(&location) {
+            Ok(bytes) => total = total.saturating_add(bytes),
+            Err(error) => {
+                tracing::warn!(code = error.code(), "trash size unavailable");
+                return String::new();
+            },
+        }
     }
     total.to_string()
 }
@@ -431,6 +441,26 @@ impl qobject::TrashModel {
 #[cfg(test)]
 mod tests {
     use super::alternative_path;
+    #[test]
+    fn unavailable_volume_suppresses_partial_trash_total() -> std::io::Result<()> {
+        use super::trash::TrashLocation;
+        let temp = tempfile::tempdir()?;
+        let location =
+            |name: &str| TrashLocation { root: temp.path().join(name), mount_scoped: false };
+        std::fs::create_dir_all(temp.path().join("one/files"))?;
+        std::fs::write(temp.path().join("one/files/data"), vec![1; 8192])?;
+        std::fs::create_dir(temp.path().join("two"))?;
+        std::fs::write(temp.path().join("two/files"), b"invalid")?;
+        assert!(
+            super::size_for(vec![location("one")]).parse::<u64>().is_ok_and(|n| n > 0),
+            "missing valid size"
+        );
+        assert!(
+            super::size_for(vec![location("one"), location("two")]).is_empty(),
+            "partial sum exposed"
+        );
+        Ok(())
+    }
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt;
 

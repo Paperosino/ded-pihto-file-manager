@@ -125,3 +125,93 @@ fn a_failed_copy_rolls_back_and_leaves_the_source_whole() -> Result<(), Box<dyn 
     hics_fm_test_fs::assert_absent!(info_path, "the trash info entry is rolled back");
     Ok(())
 }
+
+#[test]
+fn fallback_pins_both_roots_preserves_raw_links_and_strips_privilege()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let source = temp.path().join("source");
+    let dest = temp.path().join("dest");
+    let held_source = temp.path().join("held-source");
+    let held_dest = temp.path().join("held-dest");
+    fs::create_dir_all(source.join("folder"))?;
+    fs::create_dir(&dest)?;
+    let raw = OsStr::from_bytes(b"folder/name-\xff");
+    fs::write(source.join(raw), b"original")?;
+    fs::set_permissions(source.join(raw), fs::Permissions::from_mode(0o6755))?;
+    let link = OsStr::from_bytes(b"../absent-\xfe");
+    std::os::unix::fs::symlink(link, source.join("link"))?;
+    let pin = trash_directory(&source)?;
+    let dir = trash_directory(&dest)?;
+    fs::rename(&source, &held_source)?;
+    fs::rename(&dest, &held_dest)?;
+    fs::create_dir(&dest)?;
+    fs::create_dir(&source)?;
+    fs::write(source.join("foreign"), b"unrelated")?;
+    let result = fallback_copy(&pin, &dir, c"copy", &source, &dest.join("copy"), || Ok(()));
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "fallback cannot claim complete retirement: {result:?}"
+    );
+    let out = held_dest.join("copy");
+    assert_eq!(fs::read(out.join(raw))?, b"original", "wrong source or parent");
+    assert_eq!(fs::metadata(out.join(raw))?.mode() & 0o7777, 0o755, "unsafe mode");
+    assert_eq!(fs::read_link(out.join("link"))?, Path::new(link), "link bytes");
+    assert_eq!(fs::read(held_source.join(raw))?, b"original", "source lost");
+    hics_fm_test_fs::assert_absent!(out.join("foreign"), "copied a replacement");
+    hics_fm_test_fs::assert_absent!(dest.join("copy"), "wrote through a replacement");
+    Ok(())
+}
+
+#[test]
+fn fallback_special_child_keeps_description_and_both_trees()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp = tempfile::tempdir()?;
+    let source = temp.path().join("source");
+    let dest = temp.path().join("dest");
+    let info = temp.path().join("entry.trashinfo");
+    fs::create_dir(&source)?;
+    fs::write(&info, b"claim")?;
+    let _socket = std::os::unix::net::UnixListener::bind(source.join("socket"))?;
+    let result = copy_into_trash(&source, &dest, &info, temp.path());
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "partial publication lost: {result:?}"
+    );
+    assert!(source.join("socket").try_exists()? && dest.is_dir(), "partial trees lost");
+    assert_eq!(fs::read(info)?, b"claim", "description was discarded");
+    Ok(())
+}
+
+#[test]
+fn fallback_real_second_volume_retains_original() -> Result<(), Box<dyn std::error::Error>> {
+    let root = tempfile::tempdir()?;
+    let Some(second) = hics_fm_test_fs::verified_second_filesystem(
+        root.path(),
+        "fallback_real_second_volume_retains_original",
+    )?
+    else {
+        return Ok(());
+    };
+    let other = tempfile::tempdir_in(second)?;
+    let source = root.path().join("source");
+    let target = other.path().join("copy");
+    fs::create_dir(&source)?;
+    fs::write(source.join("data"), b"two volumes")?;
+    let parent = trash_directory(root.path())?;
+    let pin = trash_directory(&source)?;
+    let dest = trash_directory(other.path())?;
+    let error = rename_noreplace(&parent, OsStr::new("source"), &dest, OsStr::new("copy"))
+        .err()
+        .ok_or("rename succeeded across volumes")?;
+    assert_eq!(error.raw_os_error(), Some(libc::EXDEV), "expected real EXDEV");
+    let result = fallback_copy(&pin, &dest, c"copy", &source, &target, || Ok(()));
+    assert!(
+        matches!(result, Err(VfsError::Published { .. })),
+        "expected partial result: {result:?}"
+    );
+    for root in [&source, &target] {
+        assert_eq!(fs::read(root.join("data"))?, b"two volumes", "wrong tree bytes");
+    }
+    Ok(())
+}
