@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-088",
   "spec": "| REQ-VFS-088 | `ReadOnly` и `IMMUTABLE` MUST различаться в UI-сообщении. | SHOULD | snapshot-тест строк |",
-  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
-  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "build": "b99e3bd7dd50a79226c71f06175d24e337b32b30",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов FolderModel без изменения условий. Проверка списка и запуск по новым путям.",
   "criteria": [
     {
       "condition": "Разные сообщения ReadOnly и Immutable",
@@ -13,11 +13,12 @@
       "probes": [
         "script:volume-access",
         "gui:VIEWS",
-        "rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable",
+        "rust:hics-fm-qt:model::trash_errors::tests::readonly_mount_is_not_immutable",
         "rust:hics-fm-backend-local:sys::removal::tests::immutable_requires_both_support_and_attribute"
       ],
       "route": "Панель мест → Qt → Разные сообщения ReadOnly и Immutable",
-      "check": "script:volume-access + gui:VIEWS + rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable + rust:hics-fm-backend-local:sys::removal::tests::immutable_requires_both_support_and_attribute"
+      "check": "script:volume-access + gui:VIEWS + rust:hics-fm-qt:model::trash_errors::tests::readonly_mount_is_not_immutable + rust:hics-fm-backend-local:sys::removal::tests::immutable_requires_both_support_and_attribute"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов к коду FolderModel."
 }

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-012",
   "spec": "| REQ-API-012 | Библиотека MUST NOT писать в `$XDG_*` без явно переданного пути конфигурации. | MUST |",
-  "build": "934de0cfca0a9cf4826aafdced3d2d26c22eb355",
-  "review": "Самопроверка без team_guard. Сверены места получения XDG в Rust, C++, QML и SMB worker. Отдельные дочерние пробы изолируют окружение. Проверяется контракт записи проекта, без обещания изоляции сторонних библиотек и сервисов. Подробности и границы в STORAGE_PATHS.md.",
+  "build": "b99e3bd7dd50a79226c71f06175d24e337b32b30",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов FolderModel без изменения условий. Проверка списка и запуск по новым путям.",
   "criteria": [
     {
       "condition": "Запись и удаление поисковых данных ограничены профилем хоста",
@@ -70,7 +70,7 @@
       "probes": [
         "rust:hics-fm-backend-local:trash_requires_host_data_root",
         "gui:TRASH",
-        "rust:hics-fm-qt:model::tree_delete_selection_tests::changed_generation_owner_selection_or_explicit_clear_rejects_intent"
+        "rust:hics-fm-qt:model::tree_delete::tests::changed_generation_owner_selection_or_explicit_clear_rejects_intent"
       ]
     },
     {
@@ -85,5 +85,5 @@
       ]
     }
   ],
-  "criteria_change": "Прежнее общее условие «Прочие библиотеки также требуют явные пути для записи» разделено на три проверяемых маршрута: сетевые хранилища и дочерние процессы, домашняя корзина, публичный FileManager. Требование к отсутствию неявной записи сохранено, исключений не добавлено."
+  "criteria_change": "Обновлены пути после переноса тестов к коду FolderModel."
 }

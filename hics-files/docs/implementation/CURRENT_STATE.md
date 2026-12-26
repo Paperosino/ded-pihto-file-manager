@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · b99e3bd7. ENG-100 — осталось 9 прямых и 3 вложенных внешних тестовых модуля. 108 проверок клавиатуры прошли. Переприняты A11Y-017, API-012, META-129, VFS-088. 1797 met, 33 partial, 48 unassessed.
+
 26 декабря · API-021 принят на d1ca0cf4. 1797 met, 33 partial, 48 unassessed. [Выбор URI](FILE_PICKER.md) — поиск, localOnly и FTPS на 990.
 
 26 декабря · OPS-133 принят на 3b601e7d. 1796 met, 34 partial, 48 unassessed. [Сигналы Qt](MODEL_DELIVERY.md) — 109, 115 и 117 мс, максимум 10 Гц.

@@ -206,3 +206,28 @@ features. Старый путь к CHANGELOG.md не проявлялся без
 именно ветку пустого файла, независимо от порядка кода. Карта TEST-114
 дополнена семью непривилегированными пробами работы с дескрипторами,
 удаления, промежуточного каталога NFS и потока архива.
+
+## 26 декабря · размещение проверок FolderModel
+
+В 1823ad22 перенесены 32 теста из восьми файлов в секции cfg(test) mod tests
+у соответствующих реализаций. Список из 297 тестов hics-fm-qt до и после
+сравнивался с точной заменой префиксов, без удаления модульных имён.
+Для воспроизведения используйте cargo test --locked --offline -p hics-fm-qt
+--lib -- --list. В таблице приведены части пути после model::.
+
+| Исторический префикс | Текущий префикс |
+|---|---|
+| destructive_sources_tests | destructive_sources::tests |
+| location_tests | navigation::tests |
+| publication_receipt_tests | publication::tests |
+| trash_partial_message_tests | trash_errors::tests |
+| tree_delete_selection_tests | tree_delete::tests |
+| tree_listing_tests | collection::tests |
+| tree_rename_tests | tree_rename_helpers::tests |
+| visible_selection_tests | selection::tests |
+
+Исторические свидетельства ENG-073 и META-045 ссылаются на location_tests.rs
+и tree_listing_tests.rs. Их актуальные файлы — navigation.rs и collection.rs.
+Внешних объявлений осталось 9 прямых и 3 внутри copy::tests. Нужен отдельный
+разбор retirement двух крейтов, preview, preferences, copy_job, view_store,
+journal и search::acceptance. Лимит размера модуля сохраняется.

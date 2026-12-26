@@ -5627,7 +5627,15 @@
         "crates/hics-fm-backend-archive/src/edit.rs",
         "crates/hics-fm-backend-local/src/listing.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
-        "crates/hics-fm-backend-local/src/thumbnails.rs"
+        "crates/hics-fm-backend-local/src/thumbnails.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "crates/hics-fm-qt/src/model/destructive_sources.rs",
+        "crates/hics-fm-qt/src/model/navigation.rs",
+        "crates/hics-fm-qt/src/model/publication.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "crates/hics-fm-qt/src/model/trash_errors.rs",
+        "crates/hics-fm-qt/src/model/tree_delete.rs",
+        "crates/hics-fm-qt/src/model/tree_rename_helpers.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5641,7 +5649,7 @@
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
       ],
-      "remaining": "17 внешних модулей с cfg(test) и 3 вложенных в copy::tests. Нужна классификация остальных тестов и перенос с сохранением лимита строк и маршрутов приёмки."
+      "remaining": "9 прямых внешних тестовых модулей и 3 вложенных в copy::tests. Нужна классификация остальных тестов и перенос с сохранением лимита строк и маршрутов приёмки."
     },
     {
       "id": "REQ-ENG-101",
@@ -13925,7 +13933,7 @@
         "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
         "script:volume-access",
         "gui:VIEWS",
-        "rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable"
+        "rust:hics-fm-qt:model::trash_errors::tests::readonly_mount_is_not_immutable"
       ]
     },
     {
@@ -32477,7 +32485,7 @@
         "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
         "script:volume-access",
         "gui:VIEWS",
-        "rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable",
+        "rust:hics-fm-qt:model::trash_errors::tests::readonly_mount_is_not_immutable",
         "rust:hics-fm-backend-local:sys::removal::tests::immutable_requires_both_support_and_attribute"
       ]
     },

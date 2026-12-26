@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-129",
   "spec": "| REQ-META-129 | `EROFS` MUST показываться как свойство тома, а не как ошибка операции. | MUST | тест на `mount -o ro` |",
-  "build": "8126a7744e666591bc71e5593236c14ba2f11dd6",
-  "review": "Самопроверка §32. Изолированные XDG, шина UDisks2 и пространство монтирования.",
+  "build": "b99e3bd7dd50a79226c71f06175d24e337b32b30",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов FolderModel без изменения условий. Проверка списка и запуск по новым путям.",
   "criteria": [
     {
       "condition": "Том только для чтения",
@@ -13,10 +13,11 @@
       "probes": [
         "script:volume-access",
         "gui:VIEWS",
-        "rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable"
+        "rust:hics-fm-qt:model::trash_errors::tests::readonly_mount_is_not_immutable"
       ],
       "route": "Панель мест → Qt → Том только для чтения",
-      "check": "script:volume-access + gui:VIEWS + rust:hics-fm-qt:model::trash_partial_message_tests::readonly_mount_is_not_immutable"
+      "check": "script:volume-access + gui:VIEWS + rust:hics-fm-qt:model::trash_errors::tests::readonly_mount_is_not_immutable"
     }
-  ]
+  ],
+  "criteria_change": "Обновлены пути после переноса тестов к коду FolderModel."
 }
