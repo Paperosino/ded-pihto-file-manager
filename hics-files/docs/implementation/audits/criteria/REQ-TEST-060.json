@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-TEST-060",
   "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
-  "build": "60f8405184f82df23f404b3a5cc60c6c62d2a4a2",
-  "review": "Самопроверка §32 вне DSH. Сравнение логов до и после, контроль отрицательного сценария, профильные повторы и workspace.",
+  "build": "a53ae00e06ff9bfa90ae9075cd05add1b90bf8a8",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов из собранных бинарников. Повторено 25 серий.",
   "criteria": [
+    {
+      "condition": "Проверить отмену локальной операции и генерации миниатюр с остановленными часами Tokio",
+      "verdict": "PASS",
+      "route": "blocking::lifetime_tests и preview::thumbnail_jobs::tests",
+      "expected": "При отмене не ждать завершения заблокированной работы. Последний подписчик останавливает процесс.",
+      "observed": "25 серий без пропусков. Реальное время завершения дочернего процесса дополнительно ограничено одной секундой.",
+      "check": "rust:hics-fm-backend-local:blocking::lifetime_tests::double_cancel_drops_late_value_after_worker_finishes_once + rust:hics-fm-qt:preview::thumbnail_jobs::tests::last_subscriber_stops_process + rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers",
+      "probes": [
+        "rust:hics-fm-backend-local:blocking::lifetime_tests::double_cancel_drops_late_value_after_worker_finishes_once",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::last_subscriber_stops_process",
+        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers"
+      ]
+    },
     {
       "condition": "Управляемые часы в проверках debounce и сроков потока",
       "route": "script:runtime-contracts → rust:hics-fm-qt:preview::inspector::tests::rapid_selection → rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget → rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline → rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement → rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
@@ -24,7 +37,7 @@
     {
       "condition": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`.",
       "verdict": "FAIL",
-      "reason": "21 кандидат реального ожидания, включая четыре перехода inotify, два сценария ops и проверку самого ограничителя. См. tooling/real-test-waits.txt. Реальные таймеры процессов, каналов, FIFO, восстановления и дисковых операций требуют дальнейшей проверки.",
+      "reason": "18 тестов с реальными ожиданиями, включая inotify, FIFO и дисковые ограничители. См. tooling/real-test-waits.txt.",
       "observed": "Проверены виртуальный скачок 60 с и зависшая задача, два сценария отмены ops. 50 серий по 14 тестов прошли, максимум отмены 201963 мкс. На первом общем прогоне до исправления Elapsed при отмене после публикации, 50 одиночных повторов старого теста прошли. Отдельно воспроизведён Elapsed при паузе. После перехода Qt на явные шаги выполнено 50 серий по 11 тестов Qt и 7 локальных наблюдателей.",
       "route": "script:runtime-contracts → tooling/real-test-waits.txt",
       "check": "script:runtime-contracts",
@@ -43,5 +56,5 @@
       "expected": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`."
     }
   ],
-  "criteria_change": "Порогов не меняли. Добавлена проверка явного стартового состояния часов собственного runtime API."
+  "criteria_change": "Три теста переведены на start_paused с явной синхронизацией участников."
 }

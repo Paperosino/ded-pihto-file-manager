@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-032",
   "spec": "| REQ-ENG-032 | `let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием). | MUST NOT | «проглатывание» ошибок — источник тихих отказов | `clippy::let_underscore_must_use` |",
-  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
-  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
+  "build": "a53ae00e06ff9bfa90ae9075cd05add1b90bf8a8",
+  "review": "Самопроверка §32 вне DSH. Точные имена тестов из собранных бинарников. Повторено 25 серий.",
   "criteria": [
     {
       "condition": "Сохранить частичный исход и не выдавать сумму неполного обхода",
@@ -130,9 +130,16 @@
     },
     {
       "condition": "`let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием).",
-      "verdict": "NOT RUN",
-      "reason": "Нужна единая приёмка с полным набором стендов. Не считать ошибку доставки равнозначной откату. Реальный отказ InvokeMethodFailed не инжектировался."
+      "verdict": "PASS",
+      "route": "Cargo metadata → Clippy для библиотек и команд всех пакетов. Ошибки CXX-Qt переданы напрямую в delivery.",
+      "check": "script:must-use и контроль журнала при четырёх исходах доставки",
+      "expected": "Все выпускаемые цели проверены. Уничтожение получателя штатно, остальные ошибки дают по одному предупреждению.",
+      "observed": "18 целей со всеми функциями. Два предупреждения для InvokeMethodFailed и Unknown. Тест не имитирует сбой самого Qt.",
+      "probes": [
+        "script:must-use",
+        "rust:hics-fm-qt:delivery_tests::only_delivery_failures_warn_once"
+      ]
     }
   ],
-  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
+  "criteria_change": "Полная проверка производственных целей и инъекция ошибок на входе обработчика."
 }
