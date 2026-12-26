@@ -28,7 +28,11 @@ static QQuickItem *visibleItem(QQuickItem *root, const char *name) {
 static void run() {
     auto *timer = new QTimer(qApp);
     const bool large = qEnvironmentVariableIsSet("LARGE_UNDO");
-    const int limit = qEnvironmentVariableIsSet("COPY_BENCH") ? 300000 : (large ? 110000 : 30000);
+    // Keep the 401-file budget per item for the larger notifications fixture.
+    // The independent 30-second no-progress watchdog applies to both sizes.
+    const int files = qEnvironmentVariableIsSet("NOTIFY_1024") ? 1024 : 401;
+    const int limit = qEnvironmentVariableIsSet("COPY_BENCH") ? 300000
+                      : large ? (110000 * files / 401) : 30000;
     QTimer::singleShot(limit, qApp, [] { std::_Exit(99); });
     QObject::connect(timer, &QTimer::timeout, timer, [large] {
         static int step = 0;

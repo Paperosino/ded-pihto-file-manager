@@ -64,7 +64,7 @@ BENCH
         count=400
         if [[ ${3:-} == notifications && $mode == undo ]];then count=1023;flags+=(NOTIFY_1024=1);fi
         for ((i=1;i<=count;i++));do printf 'payload %d' "$i" >"A/item-$i";done
-        deadline=120
+        deadline=$((110 * (count + 1) / 401 + 10))
         flags+=(LARGE_UNDO=1)
     fi
     if [[ $mode == sleep ]];then
