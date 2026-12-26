@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-009",
   "spec": "| REQ-ENG-009 | Секреты, токены, приватные ключи и абсолютные пути разработчика MUST NOT попадать в репозиторий, фикстуры и логи. | MUST NOT | утечка и невоспроизводимость | `gitleaks` в гейте |",
-  "build": "12b47feb",
-  "review": "Самопроверка: developer absolute paths удалены из AGENTS/документации; check-developer-paths сканирует все tracked-файлы (кроме детекторов) на пути разработчика, private-key/token-паттерны; privacy и artifact-privacy probes проходят.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. tests.rs → actions.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Сканер блокирует тестовые секреты, ссылки и специальные файлы без раскрытия данных.",

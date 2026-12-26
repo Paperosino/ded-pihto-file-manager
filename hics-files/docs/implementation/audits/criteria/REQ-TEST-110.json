@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-110",
   "spec": "| REQ-TEST-110 | Все тесты SEC-01…SEC-20 MUST присутствовать и MUST быть обязательными в релизном гейте. | MUST |",
-  "build": "12b47feb",
-  "review": "Самопроверка: SEC-01..SEC-20 присутствуют в security/acceptance/isolated/action-privacy сценариях и обязательны в релизном гейте; archive-boundary, isolated-contracts и action-permissions подтверждают наличие и обязательность проверок.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. tests.rs → actions.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Проверять отклонение небезопасных ZIP без root и без публикации результата.",

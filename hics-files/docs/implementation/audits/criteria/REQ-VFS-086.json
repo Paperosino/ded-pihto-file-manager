@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-VFS-086",
   "spec": "| REQ-VFS-086 | Каждый errno MUST маппиться в `VfsError` по таблице §12; необработанных `unwrap()` на I/O нет. | MUST | `#![deny(clippy::unwrap_used)]` в крейтах бэкендов |",
-  "build": "12b47feb",
-  "review": "Самопроверка §32: таблица errno проверена с учётом контекста (запись vs inotify); source/errno сохранены; workspace lints запрещают unwrap/expect.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. safeguards.rs → edit.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Различать нехватку места, квоту и лимит наблюдений",

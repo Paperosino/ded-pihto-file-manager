@@ -772,7 +772,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-001.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::builtin_and_user_actions_share_registry_and_permissions",
         "script:actions",
@@ -794,7 +794,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-002.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
         "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
@@ -816,7 +816,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-003.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::panic_isolation_disables_only_offender_on_third_failure",
         "gui:EXTENSIONS",
@@ -839,7 +839,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-004.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::projection_checks_grants_before_reading_selection",
         "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
@@ -856,7 +856,6 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -1055,7 +1054,6 @@
       "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -1077,7 +1075,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-031.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals",
         "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
       ]
@@ -1095,7 +1093,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-032.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
         "rust:hics-fm-api:actions::tests::filters_apply_to_discovery_and_dispatch"
       ]
@@ -1114,7 +1112,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-033.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
         "gui:EXTENSIONS",
@@ -1135,7 +1133,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-034.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::panic_isolation_disables_only_offender_on_third_failure",
         "gui:EXTENSIONS",
@@ -1155,7 +1153,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-035.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::required_manifest_and_version_fields",
         "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
       ]
@@ -1378,7 +1376,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-060.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface",
         "gui:EXTENSIONS",
@@ -1460,7 +1458,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-070.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::grants_do_not_persist",
         "rust:hics-fm-cli:cli_action_discovery_and_dispatch"
       ]
@@ -1478,7 +1476,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-071.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required",
         "rust:hics-fm-api:actions::tests::grants_do_not_persist"
       ]
@@ -1496,7 +1494,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-072.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "script:actions",
         "rust:hics-fm-cli:cli_action_discovery_and_dispatch",
         "rust:hics-fm-api:actions::tests::scan_is_bounded_and_rejects_links_and_duplicates"
@@ -1515,7 +1513,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-073.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable",
         "rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path",
         "rust:hics-fm-api:actions::tests::declared_and_granted_permissions_are_both_required"
@@ -1535,7 +1533,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-074.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
         "gui:EXTENSIONS",
@@ -1564,7 +1562,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-122.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "script:actions",
         "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
         "rust:hics-fm-api:actions::tests::child_environment_and_output_limit"
@@ -1583,7 +1581,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-123.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-api:actions::tests::argv_preserves_raw_selection_and_literals",
         "rust:hics-fm-api:actions::tests::typed_uri_does_not_grant_path",
         "rust:hics-fm-api:actions::tests::no_backend_or_arbitrary_executable"
@@ -1661,7 +1659,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-221.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "script:actions",
         "rust:hics-fm-api:actions::tests::deadline_kills_and_reaps_real_process",
@@ -1682,7 +1680,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-API-222.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "rust:hics-fm-cli:cli_action_discovery_and_dispatch",
         "rust:hics-fm-api:actions::tests::incompatible_abi_is_diagnostic"
       ]
@@ -3616,7 +3614,7 @@
         "crates/hics-fm-vfs/tests/stream_deadlines.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
         "crates/hics-fm-backend-local/src/copy/tests/cancel_tests.rs",
-        "crates/hics-fm-backend-local/src/cancellation_matrix.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/rename.rs",
@@ -3982,7 +3980,6 @@
         "scripts/artifact_privacy.py",
         "docs/implementation/ISOLATED_CONTRACTS.md",
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -5623,7 +5620,12 @@
         "crates/hics-fm-ops/src/engine/batch.rs",
         "crates/hics-fm-backend-local/src/trash.rs",
         "crates/hics-fm-qt/src/model.rs",
-        "crates/hics-fm-qt/src/thumbnail_runtime.rs"
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-api/src/actions.rs",
+        "crates/hics-fm-backend-archive/src/edit.rs",
+        "crates/hics-fm-backend-local/src/listing.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "crates/hics-fm-backend-local/src/thumbnails.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5637,7 +5639,7 @@
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
       ],
-      "remaining": "Осталось 28 внешних модулей под cfg(test), включая помощники. Требуется разобрать их по назначению с учётом лимита 1500 строк."
+      "remaining": "17 внешних модулей с cfg(test) и 3 вложенных в copy::tests. Нужна классификация остальных тестов и перенос с сохранением лимита строк и маршрутов приёмки."
     },
     {
       "id": "REQ-ENG-101",
@@ -6634,7 +6636,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-159.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::preview_is_explicit_in_changelog_and_rust_surface",
         "gui:EXTENSIONS",
@@ -6723,7 +6725,7 @@
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-164.json",
-        "crates/hics-fm-api/src/actions/tests.rs",
+        "crates/hics-fm-api/src/actions.rs",
         "crates/hics-fm-qt/cpp/smoke_extensions.inc",
         "rust:hics-fm-api:actions::tests::management_rows_expose_host_origin_and_compatibility_errors",
         "gui:EXTENSIONS",
@@ -9610,7 +9612,6 @@
       "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -13205,7 +13206,6 @@
       "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
@@ -13896,7 +13896,6 @@
         "crates/hics-fm-backend-local/src/directory_metadata.rs",
         "crates/hics-fm-backend-local/src/rename.rs",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs"
       ],
       "verification_evidence": [
@@ -17328,7 +17327,6 @@
         "docs/implementation/JOURNAL.md",
         "crates/hics-fm-qt/src/copy_job.rs",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs"
       ],
@@ -20679,7 +20677,6 @@
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/run.py",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
@@ -20690,7 +20687,6 @@
         "crates/hics-fm-backend-local/src/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-backend-local/src/trash/location.rs",
-        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs",
         "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
         "crates/hics-fm-backend-local/src/retirement.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
@@ -20759,7 +20755,6 @@
         "crates/hics-fm-app/src/main.rs",
         "qa/privacy/run.py",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
@@ -21134,7 +21129,6 @@
         "qa/archive-extract/legacy.sh",
         "qa/archive-extract/probe.cpp",
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -21289,7 +21283,6 @@
       "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -26320,7 +26313,7 @@
         "scripts/acceptance_contract.py",
         "crates/hics-fm-backend-local/src/copy.rs",
         "crates/hics-fm-backend-local/src/copy/tests/cancel_tests.rs",
-        "crates/hics-fm-backend-local/src/cancellation_matrix.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/rename.rs",
@@ -26361,7 +26354,7 @@
         "scripts/acceptance_contract.py",
         "crates/hics-fm-backend-local/src/copy.rs",
         "crates/hics-fm-backend-local/src/copy/tests/cancel_tests.rs",
-        "crates/hics-fm-backend-local/src/cancellation_matrix.rs",
+        "crates/hics-fm-backend-local/src/lib.rs",
         "crates/hics-fm-backend-local/src/copy_stream.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/rename.rs",
@@ -26991,7 +26984,6 @@
         "scripts/isolated_contracts.py",
         "docs/implementation/ISOLATED_CONTRACTS.md",
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -27015,14 +27007,12 @@
         "qa/privacy/run.py",
         "ci/check_artifacts.py",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-archive/src/memory_contract.rs",
         "scripts/isolated_contracts.py",
         "docs/implementation/ISOLATED_CONTRACTS.md",
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -27079,14 +27069,12 @@
         "qa/privacy/run.py",
         "ci/check_artifacts.py",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-archive/src/memory_contract.rs",
         "scripts/isolated_contracts.py",
         "docs/implementation/ISOLATED_CONTRACTS.md",
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md",
         "qa/security/privilege-map.json",
@@ -27317,7 +27305,6 @@
         "scripts/artifact_privacy.py",
         "docs/implementation/ISOLATED_CONTRACTS.md",
         "crates/hics-fm-api/src/actions.rs",
-        "crates/hics-fm-api/src/actions/tests.rs",
         "qa/actions/permissions.py",
         "docs/implementation/ACTIONS.md"
       ],
@@ -31367,7 +31354,6 @@
         "crates/hics-fm-search/src/content.rs",
         "crates/hics-fm-search/src/background.rs",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
@@ -31378,7 +31364,6 @@
         "crates/hics-fm-backend-local/src/ancestry.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
         "crates/hics-fm-backend-local/src/trash/location.rs",
-        "crates/hics-fm-backend-local/src/trash/fallback_copy_tests.rs",
         "crates/hics-fm-backend-local/src/copy/nfs_stage.rs",
         "crates/hics-fm-backend-local/src/retirement.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
@@ -31441,7 +31426,6 @@
         "crates/hics-fm-search/src/content.rs",
         "crates/hics-fm-search/src/background.rs",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
@@ -32437,7 +32421,6 @@
         "crates/hics-fm-vfs/src/diagnostics.rs",
         "crates/hics-fm-backend-local/src/copy.rs",
         "crates/hics-fm-backend-archive/src/edit.rs",
-        "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/tests/listing_contract.rs",

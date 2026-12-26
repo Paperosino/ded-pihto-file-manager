@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-135",
   "spec": "| REQ-OPS-135 | Диалог конфликта: пропустить/заменить/переименовать/слиять для файлов и каталогов, «применить ко всем» | MUST | все | конфликт 100 файлов, «применить ко всем» |",
-  "build": "12b47feb",
-  "review": "Самопроверка: диалог конфликтов покрывает skip/replace/rename/merge для файлов и каталогов, apply-to-all; hundred conflicts mixed batch, pair override numbering, gui:CONFLICT_DECISIONS и skip file. Исправлено: строка конфликтов остаётся видимой при conflictsLeft>0 после завершения копирования, поэтому compare доступен.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. safeguards.rs → edit.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Смешанное разрешение 100 конфликтов",

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEC-082",
   "spec": "| REQ-SEC-082 | Буферы с секретами MUST обнуляться (`zeroize`) после использования. | MUST |",
-  "build": "12b47feb",
-  "review": "Самопроверка: secret-буферы манифеста обёрнуты Zeroizing и зачищаются при освобождении (manifest_input_has_wiping_owner); пароль не восстанавливается Undo после отказа (archive-legacy); privacy probe подтверждает отсутствие утечки секретов.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. tests.rs → actions.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Не восстанавливать введённый пароль через Undo после отказа.",

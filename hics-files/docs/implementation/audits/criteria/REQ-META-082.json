@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-082",
   "spec": "| REQ-META-082 | Перед `rename` с перезаписью MUST проверяться `immutable`/`append` у цели, иначе `EPERM` без объяснения. | SHOULD | тест с `chattr +i` |",
-  "build": "12b47feb",
-  "review": "Самопроверка: перед перезаписью/публикацией проверяются immutable/append локально и в архивах; guarded_publication и protected-flag тесты подтверждают отказ до rename; пользовательская причина передаётся через vfs-guidance.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. safeguards.rs → edit.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Перед записью и при публикации ZIP и TAR поддерживаемые биты защиты дают отдельные ошибки.",

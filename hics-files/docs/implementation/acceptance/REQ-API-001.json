@@ -1,56 +1,56 @@
 {
   "id": "REQ-API-001",
   "schema": 2,
-  "sources": "253e28f80f0b8d4da7d84f38d26ba0f61a1243a0ef23a68305b21c4b1611b495",
-  "requirement": "5730cd50357f4410888369c31c7d8d483451f1b512d671826298868b44273eb2",
-  "matrix": "1dc244a2e10a85b6e9fe8e6fce17e5547a7679941e398d8f4fec29879a2bf77d",
+  "sources": "ad5077b37a332cc816e79b5efcfc03d823b417fe8fbc7f9f1c1019a726601986",
+  "requirement": "b65666c1e00068e22cdd68b42d16920816d747e2aad087ff2f46d2a2a195edd2",
+  "matrix": "f7911156523ffa92890fff1a83b644cef967c4bc734eb087489bb63ad8c6d18d",
   "spec": "0e8d6f47d1f14fc72468a6f12a44a0a1761e54bb597dc012164cfeee747f7a25",
   "status": "PASS",
   "mode": "development",
-  "base": "1dbde03e95a1eea38f11f04fc55b43a814bc0a97",
-  "binary": "4eb976feafd24f75e343b23a22569695916a2d726336800e35230c51bb380254",
-  "cli": "41409298a92670cc721a42506af6f425a13925c43720aa6fbffb423056b25bcb",
-  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "base": "7b0b90e7b0c768a91dcc925ee1e51f0aa4c4478d",
+  "binary": "8de20737510e0fc81fcb42a857067f147c3237848dda41a0545e19430289b141",
+  "cli": "3b5b04d4e8ef60fc2f60a9ac4b6c0532bd268b413087a2267e8a3a9544845b9d",
+  "environment": "170d0cf2b7cf431b0ce3fdf2b0f95711f1e9bd1895a909b2cf1d570378b76d1b",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "c54fe7d50e113ee70a3cd0d28707056b32590b265bfe3d7f36fa7820c3622481"
+      "log": "4235f83dd33389b5e19981b874558d9c121e31b4cd06073f7a23fb43bdf97825"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "095e531fe0be866ddbf3cbe6fca7f4d63f9a00fffc694a829839db743f29c85e",
+      "cacheKey": "7235441538a84e8300e53d0f611c81c339665eb1bea1ff54c48e5393a796ba32",
       "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "d2edca5e9e345709907138763f974503d52687c541a33d09fc554f1b6b2d170b",
-      "cacheKey": "548f3a063e830fdfeca7abe046ec16bf7063c87402d0ce401eda54c40cd8415f",
-      "reused": false
+      "log": "79205fe9b24f2535a53c91c3251ad3badae2fbf1d1b3e4ca5c5d085204d77893",
+      "cacheKey": "924f9540f9f7fd487d1e000ca86e444e67fc28cd0ff3089db91f0492ea8c2f42",
+      "reused": true
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "3fa028a1c90d73307fd4e79a297669a84df918ab333091cec28a249d4a2c00d4",
-      "cacheKey": "89cfa1cbc0bc28b5f78e9ac377cbe9d8b6ba53f4756d4771c8c4a311ac9d8261",
+      "log": "c15983e49f805cdbdd6601fc7c7db88a0b941fc91e6945609391dc20482feab8",
+      "cacheKey": "95c75bcedbd03790b91876a64a25a4c937bbaf7995a68ff41df4bcca71bf63f8",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "b97bba7e1ce6930b360b2cc0b5d79ccdadb57fa62b11d9ee2793596bff306d5e",
-      "cacheKey": "fe5378a833e4fbf21cfd8ad7fccd6106328b3ffb5d70525f5e152186a8358fc0",
+      "log": "792472489916a3bd5438bc8ab20f69fba8db2e954bc84c089f667445b4849964",
+      "cacheKey": "8a04afc8965d4a09e77ae9a64d89d546f8153f90293c75e534916f9beac5e4f8",
       "reused": false
     },
     "rust:hics-fm-api:actions::tests::builtin_and_user_actions_share_registry_and_permissions": {
       "exit": 0,
       "status": "PASS",
-      "log": "2139ae2b30f3738f7399679375a973637f151f333d53cd6548c61f257cb4969f",
-      "cacheKey": "bdcceba55f38b02c7f72d8d541b3ed9cbbd4df245a44e89e2d68c3c3bec25277",
-      "reused": false
+      "log": "846dbb29499a291606918f582ad54bf85b729caa2f0ae0a93eb84017bd462c45",
+      "cacheKey": "1907f67182e7041e1e2a9eac4085741af87dbd2dee96e69432087df329e3c6e2",
+      "reused": true
     },
     "script:actions": {
       "exit": 0,
@@ -60,74 +60,69 @@
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "1e2f03357dfe5388f8e593c03e808188138ffc4d9e92fcbd4f447070b0b6c759",
-      "cacheKey": "6193f60e876f29004ddb70006bb58b5ed6a6ba775b9b85e9c9a9f9a86555cf11",
-      "reused": false
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "889ca83a494a2d2ff53c2da80ced69f756c1f95784411a8c29127dacdf99dba5",
+      "reused": true
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "c17174dcd212d0c89f7439cc696f08a881f4fe9defa6efca3ccde1073fb22ed3",
-      "reused": false
+      "cacheKey": "8e12b42f8c1a988647f1284ba7bcadb05ce25ad8a5b2cc1bae41519d0c1f1ef7",
+      "reused": true
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "2c06710d0b8c7d0a85977618b4891bae4f37ff81a1f1646c838e86d930797df8",
-      "cacheKey": "29897593ca878bad4ecb9b903563d152abe1076b666255b56542c03468f58014",
-      "reused": false
+      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
+      "cacheKey": "838271f19974bcceaba43116ee75124aa791ba1e3f027769737255a1faedc43d",
+      "reused": true
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "128d79938f9524877a50d744cf7b65f947fdce4147df8b820240141015e482a1",
-      "cacheKey": "20236cef1d8ee215d8dd3551d44e8778c9d17d2f793bfd70193e32baf1eddb6a",
-      "reused": false
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "9c0ed7d7849f660df8d485d80e5a7ed13bd82499c9812e62410b117e0603a678",
+      "reused": true
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
-      "log": "02b66a3a01464cec290b4d5d50b1c56e76d63b8d6bc520024eeb2c7f445ad69f",
-      "cacheKey": "84d6882fa4a7e6aa14305718c279b84ec014c993186ae6318a6a26d2c63033ef",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "3d5d3f57f60d067dcfc1f64a6ed45941bb2d20e8718957cd6a5b0be5d921eff3",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "7c3e0f70065d13c3e53c4aadbbd9b5fc6962178c93bb1d2389dfba227e1cefbc"
+      "log": "1986a9405fa934767fa04fb0b5be2cff50801d7f460f6756413449712a037c8d"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "3dacefa87bbfb5b879c5d77ed9d7e187e77987e09a296ea40cf8ea2cccc564ad"
+      "log": "d87b3ae94f9ae4db1d589cb89e0abaae7fcbefa7f410d84666d7107843756b64"
     },
     "product": {
       "exit": 0,
       "status": "PASS",
-      "log": "570c79b09d73a36fb199762c8a316ebb792862fb50817c979d79091c3b9cf098"
+      "log": "cd9b8e897e9ba0c78b2f28e6c6478454764b208713bd4dba63b79055e4f2c4b0"
     },
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "1bf54efc0995bf61be28288ef0a15156d011f4a6c8ce8eaf5c6ab1549d24ee5f"
+      "log": "6776289f6fcde27a2e05717a4000c8ef2d801ad2ce45ba5b361a77aa8046d945"
     }
   },
   "frames": {
     "EXTENSIONS": {
-      "path": "EXTENSIONS/frames/2361287-9.png",
-      "png": "69e88d58ff2b52ee2bf0fd4952da7b8bef6304ab117593f0056e71d223457a4a",
-      "observation": "Таймаут виден над двумя карточками. Вторая кнопка в рамке фокуса. Под карточками видна техническая причина отказа API на английском."
+      "path": "EXTENSIONS/frames/3360182-12.png",
+      "png": "1821a0d0277df8185cbc93410747ff77aabd008547453acd2a61bb661b4df60b",
+      "observation": "Поверх свойств показаны карточки двух действий с разрешениями и пояснением несовместимости API."
     },
     "PROPERTIES": {
-      "path": "PROPERTIES/frames/2361334-15.png",
-      "png": "b9f060b60025ac17f4a2b4b0bef7e8821484100646093cc35579aed89fae0dc7",
-      "observation": "Под прокручиваемыми правами и хранением видны две разнесённые кнопки Расширения и Закрыть. Подпись занятого места над нижней границей."
-    },
-    "VIEWS": {
-      "path": "VIEWS/frames/2361379-5.png",
-      "png": "dc37f80e7f4e3380b6d2531551b406d41fe8628db18b0758dc990fdc68e712b5",
-      "observation": "В режиме значков выделен file2.txt между папкой и file10.txt, внизу одно выделение из трёх и 11 Б."
+      "path": "PROPERTIES/frames/3360543-19.png",
+      "png": "e46c3816fc66806d60b2c8870cdc6d78d01637dad898100787dec6776418109c",
+      "observation": "Прокручены права и хранение. Видны восьмеричный режим и расчёт размера, верхняя строка прав частично прокручена. На финальном кадре видны обзор и время."
     }
   }
 }

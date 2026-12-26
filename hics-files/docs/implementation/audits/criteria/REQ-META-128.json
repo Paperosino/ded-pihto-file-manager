@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-META-128",
   "spec": "| REQ-META-128 | `immutable`/`append` MUST обнаруживаться до попытки операции и объясняться в диалоге. | MUST | UI-тест |",
-  "build": "12b47feb",
-  "review": "Самопроверка: immutable/append обнаруживаются защитными проверками до записи/rename; локальные и архивные операции возвращают отдельную причину; guidance подтверждает объяснение в интерфейсе; тесты protected_mode/acl/link/trash/parent и guarded_publication проходят.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. safeguards.rs → edit.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Проверить защиту до изменения локальных объектов",

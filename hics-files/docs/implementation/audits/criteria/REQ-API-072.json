@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-API-072",
   "spec": "| REQ-API-072 | Внешние плагины MUST загружаться из `$XDG_DATA_HOME/hics-fm/plugins/` и `/usr/lib/hics-fm/plugins/`. | MUST |",
-  "build": "108d2f183b0dc4abbe5ad4606582d588bee7a69d",
-  "review": "Самопроверка по §32 без team_guard. Область действия — декларативные расширения API 1.0 и публичный CLI. Произвольные библиотеки и интеграция в графическое меню не заявлены.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. tests.rs → actions.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Загрузка из XDG_DATA_HOME/hics-fm/plugins и /usr/lib/hics-fm/plugins",

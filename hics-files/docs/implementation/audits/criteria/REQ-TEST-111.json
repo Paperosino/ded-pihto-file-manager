@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-111",
   "spec": "| REQ-TEST-111 | Тесты безопасности MUST проверять **отсутствие побочного эффекта** (файл не создан, лог чист), а не только код ошибки. | MUST |",
-  "build": "12b47feb",
-  "review": "Самопроверка: SEC-тесты проверяют отсутствие побочных эффектов (файл не создан/не изменён, лог чист, сообщение не раскрывает данные): crash privacy, archive boundaries, isolated-contracts, action-permissions и guarded_publication.",
+  "build": "3acfcdb932c22010e08139f1b73c5ee27e92ff44",
+  "review": "Самопроверка §32 вне DSH. Перенос тестов без изменения условий. tests.rs → actions.rs, safeguards.rs → edit.rs. Повторный запуск связанных проб.",
   "criteria": [
     {
       "condition": "Не изменить чужой файл и не раскрыть сообщение",
