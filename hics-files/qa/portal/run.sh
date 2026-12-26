@@ -19,6 +19,10 @@ CONFIG
 command=(dbus-run-session --config-file="$root/bus.conf" -- python3 -B)
 if [[ "$mode" == documents ]]; then
     command=(dbus-run-session -- bash "$(dirname "$mock")/documents.sh")
+    # Keep Documents FUSE local to this fixture under no_new_privs.
+    if grep -Eq "^NoNewPrivs:[[:space:]]+1$" /proc/self/status; then
+        command=(unshare --user --map-current-user --mount --propagation private --keep-caps "${command[@]}")
+    fi
 fi
 timeout --kill-after=5s 45s env -i PORTAL_MODE="$mode" HOME="$root/home" XDG_RUNTIME_DIR="$root/run" XDG_STATE_HOME="$root/state" XDG_CONFIG_HOME="$root/config" \
  XDG_DATA_HOME="$root/data" XDG_CACHE_HOME="$root/cache" LANG=ru_RU.UTF-8 PATH=/usr/bin TMPDIR="$root/run" \
