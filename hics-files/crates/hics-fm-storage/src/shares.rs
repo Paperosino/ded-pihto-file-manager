@@ -45,13 +45,19 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
             return Err(crate::StorageError::Cancelled);
         }
         if let Some(mut row) = entry(line) {
-            if let Some(issue) =
-                row["id"].as_str().and_then(|v| v.parse().ok()).and_then(mounts::issue)
+            if let Some(issue) = row
+                .get("id")
+                .and_then(Value::as_str)
+                .and_then(|v| v.parse().ok())
+                .and_then(mounts::issue)
             {
-                row["issue"] = json!(match issue {
-                    MountIssue::Stale => "staleMount",
-                    MountIssue::Disconnected => "disconnectedMount",
-                });
+                row.as_object_mut().ok_or(crate::StorageError::Invalid)?.insert(
+                    "issue".into(),
+                    json!(match issue {
+                        MountIssue::Stale => "staleMount",
+                        MountIssue::Disconnected => "disconnectedMount",
+                    }),
+                );
             }
             rows.push(row);
         }
@@ -62,13 +68,15 @@ pub(super) fn list(cancel: &Cancellable) -> Result<Vec<Value>> {
 /// # Errors: returns an error when the operation fails.
 #[must_use = "handle the opened resource or propagate the failure"]
 pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
-    let _connection = crate::connection::ConnectionId::start(if row["nfs"] == true {
-        "nfs"
-    } else if row["fuse"] == true {
-        "fuse"
-    } else {
-        "mounted"
-    });
+    let _connection = crate::connection::ConnectionId::start(
+        if row.get("nfs").and_then(Value::as_bool) == Some(true) {
+            "nfs"
+        } else if row.get("fuse").and_then(Value::as_bool) == Some(true) {
+            "fuse"
+        } else {
+            "mounted"
+        },
+    );
     let mut first = true;
     loop {
         if cancel.is_cancelled() {
@@ -85,11 +93,14 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
         if !list(cancel)?.into_iter().any(|v| identity(v) == expected) {
             return Err(crate::StorageError::Changed);
         }
-        let uri = row["uri"].as_str().ok_or(crate::StorageError::Invalid)?;
+        let uri = row.get("uri").and_then(Value::as_str).ok_or(crate::StorageError::Invalid)?;
         let location = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
         let path = Path::new(OsStr::from_bytes(location.local_bytes()));
-        let id =
-            row["id"].as_str().and_then(|v| v.parse().ok()).ok_or(crate::StorageError::Invalid)?;
+        let id = row
+            .get("id")
+            .and_then(Value::as_str)
+            .and_then(|v| v.parse().ok())
+            .ok_or(crate::StorageError::Invalid)?;
         match probe(path, id) {
             Ok(true) if !cancel.is_cancelled() => {
                 mounts::mark(id, None);
@@ -121,14 +132,16 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
 fn failure(row: &Value, error: rustix::io::Errno, first: bool) -> crate::StorageError {
     use rustix::io::Errno;
     match error {
-        Errno::STALE if row["nfs"] == true => {
+        Errno::STALE if row.get("nfs").and_then(Value::as_bool) == Some(true) => {
             if first {
                 crate::StorageError::Retry
             } else {
                 crate::StorageError::StaleMount
             }
         },
-        Errno::NOTCONN | Errno::IO if row["fuse"] == true => crate::StorageError::DisconnectedMount,
+        Errno::NOTCONN | Errno::IO if row.get("fuse").and_then(Value::as_bool) == Some(true) => {
+            crate::StorageError::DisconnectedMount
+        },
         Errno::ACCESS | Errno::PERM => crate::StorageError::Denied,
         _ => crate::StorageError::Changed,
     }

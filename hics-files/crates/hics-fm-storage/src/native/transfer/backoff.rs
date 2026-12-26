@@ -3,7 +3,7 @@ use std::time::Duration;
 pub(super) const INTERACTIVE: usize = 5;
 
 pub(super) fn delay(attempt: usize, random: u64) -> Duration {
-    let base = [1000, 2000, 4000, 8000, 16000, 30000][attempt.min(INTERACTIVE)];
+    let base = [1000, 2000, 4000, 8000, 16000].get(attempt).copied().unwrap_or(30000);
     Duration::from_millis(base * 4 / 5 + random % (base * 2 / 5 + 1))
 }
 

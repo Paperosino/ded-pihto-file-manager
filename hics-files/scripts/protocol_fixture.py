@@ -553,14 +553,15 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
         samba(env.copy(), binary, case, legacy=True)
         return samba(env, binary, case)
     tls = None
-    if protocol == "ftps":
+    if protocol in ("ftps", "gvfs-ftps"):
         import ssl
 
         from dav_fixture import check_tls, test_tls
 
         tls, ca = test_tls(env, case)
         env.update(HICS_TEST_FTPS="1", HICS_FM_TEST_FLOW="ftp")
-    gvfs = protocol == "gvfs-ftp"
+    gvfs = protocol in ("gvfs-ftp", "gvfs-ftps")
+    protected_lists = []
     uploads = []
     partial = {}
     files = {"test.txt": b"hello\n"}
@@ -570,7 +571,7 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
     commands = []
     legacy = env["LANGUAGE"] == "en"
 
-    implicit = tls and legacy
+    implicit = tls and legacy and not gvfs
     if implicit:
         env["HICS_TEST_IMPLICIT"] = "1"
 
@@ -661,6 +662,8 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                             if tls:
                                 check_tls(data, env)
                             if gvfs and op == "LIST":
+                                if tls:
+                                    protected_lists.append(data.version())
                                 record = ("-rw-r--r-- 1 ftp ftp 6 Jan 01 2025 read me.txt"
                                           if "docs" in (cwd.strip("/"), arg.strip("/"))
                                           else "drwxr-xr-x 1 ftp ftp 0 Jan 01 2025 docs")
@@ -701,14 +704,29 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
                 if passive:
                     passive.close()
 
-    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), Peer) as server:
+    errors = []
+
+    class Server(socketserver.ThreadingTCPServer):
+        def handle_error(self, request, client_address):
+            if gvfs:
+                errors.append("GVfs transport handler failed")
+            else:
+                super().handle_error(request, client_address)
+
+    with Server(("127.0.0.1", 0), Peer) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             if gvfs:
                 from gvfs_fixture import ftp_picker
-                ftp_picker(env, binary, case, server.server_address[1])
+                ftp_picker(env, binary, case, server.server_address[1], ca if tls else None)
                 fixture_check(commands.count("LIST") >= 2)
+                fixture_check(not set(commands).intersection({"STOR", "DELE", "PORT", "EPRT"}))
+                if tls:
+                    fixture_check(commands.index("AUTH") < commands.index("USER"))
+                    fixture_check(commands.index("PROT") < commands.index("LIST"))
+                    fixture_check(len(protected_lists), "==", commands.count("LIST"))
+                    print("PASS encrypted GVfs listings", protected_lists)
                 return
             if benchmark:
                 subprocess.run(
@@ -756,7 +774,13 @@ def exercise(env, binary, case, protocol, *, benchmark=False):
         finally:
             server.shutdown()
             thread.join()
+            # Joining the accept loop is not enough. A client handler may
+            # still report a failed transport assertion after a retry.
+            if gvfs:
+                server.server_close()
             (case / "commands.log").write_text(" ".join(commands))
+            if gvfs and errors:
+                raise AssertionError(f"{len(errors)} GVfs transport handler failures")
     if tls:
         fixture_check(commands.count("AUTH"), '==', 0 if implicit else commands.count("USER") + 2)
         for i, command in enumerate(commands):

@@ -2,6 +2,8 @@
 # Arch Linux, KVM, built-in virtio-blk and ext4. Only the disposable disk is attached.
 set -euo pipefail
 umask 077
+source "$(dirname "$0")/network-guest-release.sh"
+v=$(network_guest_release)
 rootdir=/var/tmp/dpfm
 [[ -O $rootdir && ! -L $rootdir && $(findmnt -n -o FSTYPE -T "$rootdir") == btrfs ]]
 export CARGO_TARGET_DIR="$rootdir/target-base" TMPDIR="$rootdir/tmp" CARGO_BUILD_JOBS=2
@@ -31,7 +33,6 @@ echo "Guest output in $work/boot.log"
 cd "$work"
 trap 'rm -r -- "$work/root" "$work/disk" "$work/data" 2>/dev/null || true' EXIT
 export TMPDIR=$PWD
-v=$(uname -r)
 mkdir -p root/{usr/{bin,lib},etc,proc,dev,sys,run,tmp,mnt,export,var/lib/nfs/{v4recovery,nfsdcltrack}}
 for i in bin lib lib64;do ln -sfn usr/${i%64} root/$i;done
 ln -sfn usr/bin root/sbin
@@ -88,7 +89,7 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
     cp "$CARGO_TARGET_DIR/debug/hics-fm-app" root/usr/bin/
     strip root/usr/bin/hics-fm-app
     cp -L /usr/bin/{setpriv,chmod,chown} root/usr/bin/
-    cp --parents -r /usr/lib/locale/C.utf8 /usr/lib/qt6/qml/{QtQuick,QtQml,QtCore} /usr/lib/qt6/plugins/platforms/libqoffscreen.so \
+    cp --parents -r /usr/lib/locale/C.utf8 /usr/lib/qt6/qml/{QtQuick,QtQml,QtCore,QtMultimedia} /usr/lib/qt6/plugins/platforms/libqoffscreen.so \
         /usr/share/fonts/TTF/DejaVuSans.ttf root/
     mkdir -p root/etc/fonts
     echo '<fontconfig><dir>/usr/share/fonts</dir><cachedir prefix="xdg">fontconfig</cachedir></fontconfig>' >root/etc/fonts/fonts.conf
@@ -98,7 +99,7 @@ if [[ ${HICS_NATIVE_ONLY:-0} == 6 ]];then
 fi
 for i in root/usr/bin/* "${extra[@]}";do [[ $i == root/usr/bin/loopback ]] || ldd "$i";done|awk '/=> \//{print $3} /^\s*\//{print $1}'|grep -v ld-linux|sort -u|xargs -r cp -L -t root/usr/lib/
 cp -L /lib64/ld-linux-x86-64.so.2 root/usr/lib/
-for i in nfsd nfsv4 fuse;do modprobe --show-depends $i |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
+for i in nfsd nfsv4 fuse;do modprobe --set-version "$v" --show-depends $i |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
 cp /lib/modules/$v/modules.* root/lib/modules/$v/
 echo 'root:x:0:0:root:/:/bin/bash' >root/etc/passwd
 echo 'nobody:x:65534:65534:nobody:/:/bin/bash' >>root/etc/passwd
@@ -303,7 +304,7 @@ timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/mo
 
 grep '^PASS:' boot.log
 # The VM can reset before its serial console drains. Require durable guest completion.
-debugfs -R 'cat /completed' disk 2>/dev/null | grep -qx 'MOUNTS-PASS'
+debugfs -R 'cat /completed' disk 2>/dev/null | grep -x 'MOUNTS-PASS' >/dev/null
 if [[ -n $mtp_package ]]; then
     if [[ ${HICS_NATIVE_ONLY:-0} == 1 ]];then
         awk '/usb_mtp_command/ {counts[$5]++} END {

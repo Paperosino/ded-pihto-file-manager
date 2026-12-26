@@ -68,7 +68,10 @@ impl Browser {
             .and_then(|s| s.strip_suffix('/'))
             .and_then(|s| s.parse::<usize>().ok());
         let file = kind.strip_prefix("file/").and_then(|s| s.parse::<u32>().ok());
-        let row = session.tree[session.current]
+        let row = session
+            .tree
+            .get(session.current)
+            .ok_or(GONE)?
             .children
             .iter()
             .position(|object| match object.kind {
@@ -138,8 +141,9 @@ impl Browser {
     async fn attach_camera(row: Value) -> Result<(Self, Value)> {
         let slot = crate::mtp::SESSION.try_acquire().map_err(|_| crate::StorageError::Busy)?;
         present(row.clone()).await?;
-        let bus = row["uri"]
-            .as_str()
+        let bus = row
+            .get("uri")
+            .and_then(Value::as_str)
             .and_then(|s| s.strip_prefix("mtp://[usb:"))
             .and_then(|s| s.strip_suffix("]/"))
             .ok_or(crate::StorageError::Invalid)?;
@@ -237,7 +241,7 @@ impl Browser {
                 } else {
                     Kind::File(index, session.rx.read_u64_le().await.map_err(|_| GONE)?)
                 };
-                session.tree[parent].children.push(Object { label, kind });
+                session.tree.get_mut(parent).ok_or(GONE)?.children.push(Object { label, kind });
                 index += 1;
             }
         }
@@ -288,7 +292,10 @@ impl Session {
         let mut slot = self.current;
         let mut remaining = 4096usize;
         while slot != 0 {
-            let folder = &self.tree[slot];
+            let Some(folder) = self.tree.get(slot) else {
+                parts.push("…");
+                break;
+            };
             if parts.len() >= 128 || folder.label.len() > remaining {
                 parts.push("…");
                 break;
@@ -306,7 +313,7 @@ impl Session {
         if !self.valid || self.invalidated.is_cancelled() {
             return Err(GONE);
         }
-        let folder = &self.tree[self.current];
+        let folder = self.tree.get(self.current).ok_or(GONE)?;
         let mut items = Vec::with_capacity(folder.children.len());
         entries.clear();
         for object in &folder.children {
@@ -337,7 +344,7 @@ impl Session {
         url: &Url,
         entries: &mut Vec<Entry>,
     ) -> Result<Value> {
-        let folder = &self.tree[self.current];
+        let folder = self.tree.get(self.current).ok_or(GONE)?;
         self.current = if index == -1 && self.current != 0 {
             folder.parent
         } else {
@@ -363,7 +370,10 @@ impl Session {
         if !self.valid || self.invalidated.is_cancelled() {
             return Err(GONE);
         }
-        let object = self.tree[self.current]
+        let object = self
+            .tree
+            .get(self.current)
+            .ok_or(GONE)?
             .children
             .get(usize::try_from(index).map_err(|_| crate::StorageError::Invalid)?)
             .ok_or(crate::StorageError::Changed)?;
@@ -385,7 +395,10 @@ impl Session {
                 if n > data.len() || n as u64 > remaining {
                     return Err(crate::StorageError::Changed);
                 }
-                self.rx.read_exact(&mut data[..n]).await.map_err(|_| GONE)?;
+                self.rx
+                    .read_exact(data.get_mut(..n).ok_or(crate::StorageError::Changed)?)
+                    .await
+                    .map_err(|_| GONE)?;
                 Ok(n)
             })
             .await
@@ -393,7 +406,9 @@ impl Session {
             if n == 0 {
                 break;
             }
-            out.write_all(&data[..n]).await.map_err(|_| crate::StorageError::Local)?;
+            out.write_all(data.get(..n).ok_or(crate::StorageError::Changed)?)
+                .await
+                .map_err(|_| crate::StorageError::Local)?;
             remaining -= n as u64;
             crate::progress::record(total - remaining, Some(total));
             report(total - remaining, total);

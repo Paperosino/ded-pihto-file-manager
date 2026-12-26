@@ -279,7 +279,7 @@ fn copy_progress(
         if n == 0 {
             return Ok(done);
         }
-        writer.write_all(&bytes[..n])?;
+        writer.write_all(bytes.get(..n).ok_or(std::io::ErrorKind::InvalidData)?)?;
         done += n as u64;
         if let Some(meter) = &meter {
             meter.record(done, total);

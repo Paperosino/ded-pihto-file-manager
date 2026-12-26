@@ -62,6 +62,8 @@ def run(command, environment, home, output, cli):
         require(address.startswith("unix:"), address)
         environment["DBUS_SESSION_BUS_ADDRESS"] = address
         require(invoke(cli, "--open", str(home), check=False).returncode == 3, "missing owner accepted")
+        # Local and archive requests precede the remote ShowItems frame.
+        environment["HICS_VISUAL_MANAGER_SEQUENCE"] = "1"
         app = subprocess.Popen(command, env=environment, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True)
         wait(lambda s: not s["busy"] and s["location"] == str(home))

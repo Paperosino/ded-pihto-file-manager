@@ -40,7 +40,8 @@ fn emit(mut row: Value) {
         return;
     }
     static EPOCH: LazyLock<Instant> = LazyLock::new(Instant::now);
-    row["at_us"] = json!(EPOCH.elapsed().as_micros());
+    let Some(fields) = row.as_object_mut() else { return };
+    fields.insert("at_us".into(), json!(EPOCH.elapsed().as_micros()));
     // Backpressure from a log reader must not stall transfers.
     let _dropped = OUTPUT.try_send(row);
 }
@@ -92,7 +93,9 @@ pub fn reconnect() {
 }
 pub(crate) fn cache_hit(address: &str) {
     if *ENABLED {
-        emit(json!({"scheme":SCHEMES[scheme(address)],"offline_cache_hits":1}));
+        emit(
+            json!({"scheme":SCHEMES.get(scheme(address)).copied().unwrap_or("other"),"offline_cache_hits":1}),
+        );
     }
 }
 #[cfg(feature = "native-sftp")]
@@ -104,7 +107,8 @@ pub(crate) fn bridge(read: bool, elapsed: Duration) {
     }
 }
 struct Operation {
-    index: usize,
+    counter: &'static AtomicUsize,
+    scheme: &'static str,
     op: &'static str,
     start: Instant,
     max_poll: Duration,
@@ -116,33 +120,36 @@ struct Operation {
 impl Operation {
     fn row(&self, active: usize) -> Value {
         let data = self.sample.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let mut row = json!({"scheme":SCHEMES[self.index],"op":self.op,"net_inflight":active,
-            "net_op_duration_us":self.start.elapsed().as_micros(),"net_poll_max_us":self.max_poll.as_micros()});
+        let Value::Object(mut row) = json!({"scheme":self.scheme,"op":self.op,"net_inflight":active,
+            "net_op_duration_us":self.start.elapsed().as_micros(),"net_poll_max_us":self.max_poll.as_micros()})
+        else {
+            return Value::Null;
+        };
         if let Some(error) = self.result {
-            row["net_errors"] = json!(1);
-            row["kind"] = json!(kind(error));
+            row.insert("net_errors".into(), json!(1));
+            row.insert("kind".into(), json!(kind(error)));
         }
         if let Some(n) = self.rows {
-            row["net_list_batches"] = json!(n);
+            row.insert("net_list_batches".into(), json!(n));
         }
         if let Some(window) = data.window {
-            row["net_cwnd"] = json!(window);
-            row["connection"] = json!(self.connection);
+            row.insert("net_cwnd".into(), json!(window));
+            row.insert("connection".into(), json!(self.connection));
         }
         if data.retries > 0 {
-            row["net_reconnects"] = json!(data.retries);
-            row["reason"] = json!("transfer");
+            row.insert("net_reconnects".into(), json!(data.retries));
+            row.insert("reason".into(), json!("transfer"));
         }
         if matches!(self.op, "upload" | "download" | "replace") {
-            row["net_bytes"] = json!(data.bytes);
-            row["dir"] = json!(if self.op == "download" { "in" } else { "out" });
+            row.insert("net_bytes".into(), json!(data.bytes));
+            row.insert("dir".into(), json!(if self.op == "download" { "in" } else { "out" }));
         }
-        row
+        Value::Object(row)
     }
 }
 impl Drop for Operation {
     fn drop(&mut self) {
-        let remaining = ACTIVE[self.index].fetch_sub(1, Ordering::Relaxed) - 1;
+        let remaining = self.counter.fetch_sub(1, Ordering::Relaxed) - 1;
         emit(self.row(remaining));
     }
 }
@@ -192,9 +199,13 @@ impl Scope {
         let Some((index, op, connection)) = self.0 else {
             return work.await;
         };
-        let active = ACTIVE[index].fetch_add(1, Ordering::Relaxed) + 1;
+        let Some((counter, &scheme)) = ACTIVE.get(index).zip(SCHEMES.get(index)) else {
+            return work.await;
+        };
+        let active = counter.fetch_add(1, Ordering::Relaxed) + 1;
         let mut guard = Operation {
-            index,
+            counter,
+            scheme,
             op,
             start: Instant::now(),
             max_poll: Duration::ZERO,
@@ -203,7 +214,7 @@ impl Scope {
             rows: None,
             connection,
         };
-        emit(json!({"scheme":SCHEMES[index],"op":op,"net_inflight":active}));
+        emit(json!({"scheme":scheme,"op":op,"net_inflight":active}));
         // Count synchronous work within a poll, excluding suspension between polls.
         let scoped = CURRENT.scope(guard.sample.clone(), work);
         tokio::pin!(scoped);
@@ -215,7 +226,11 @@ impl Scope {
         })
         .await;
         guard.result = result.as_ref().err().map(|error| error.code());
-        guard.rows = result.as_ref().ok().and_then(|v| v["items"].as_array()).map(Vec::len);
+        guard.rows = result
+            .as_ref()
+            .ok()
+            .and_then(|v| v.get("items").and_then(Value::as_array))
+            .map(Vec::len);
         result
     }
 }

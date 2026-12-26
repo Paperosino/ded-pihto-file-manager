@@ -2,6 +2,8 @@
 # Only the disposable guest gets a software USB bus. No host USB passthrough.
 set -euo pipefail
 umask 077
+source "$(dirname "$0")/network-guest-release.sh"
+v=$(network_guest_release)
 base=/var/tmp/dpfm
 [[ -O "$base" && ! -L "$base" && $(findmnt -n -o FSTYPE -T "$base") == btrfs ]]
 export CARGO_TARGET_DIR="$base/target-base" TMPDIR="$base/tmp"
@@ -19,8 +21,7 @@ for i in bash mkdir mount modprobe ln sleep timeout sync;do cp -L "/usr/bin/$i" 
 for i in bin lib lib64;do ln -sfn usr/${i%64} root/$i;done
 for i in root/usr/bin/*;do ldd "$i";done | awk '/=> \//{print $3} /^\s*\//{print $1}' | sed "s|^/lib64/|/usr/lib64/|" | sort -u | xargs -r cp -L -t root/usr/lib/
 cp -r /usr/lib/gconv root/usr/lib/
-v=$(uname -r)
-for i in usb_f_fs dummy_hcd;do modprobe --show-depends "$i" |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
+for i in usb_f_fs dummy_hcd;do modprobe --set-version "$v" --show-depends "$i" |awk '/^insmod/{print $2}'|xargs -r cp --parents -t root/;done
 cp /lib/modules/"$v"/modules.* root/lib/modules/"$v"/
 touch root/hics-guest
 cat >root/init <<'GUEST'

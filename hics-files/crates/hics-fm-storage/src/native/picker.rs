@@ -8,12 +8,15 @@ fn picker_child(base: &Url, target: &Url, rows: &[Entry]) -> Result<usize> {
     if !base.path().ends_with('/') || !target.as_str().starts_with(base.as_str()) {
         return Err(bad);
     }
-    let rest = &target.path()[base.path().len()..];
-    let segment = rest.split_once('/').ok_or(bad)?.0;
+    let rest = target.path().strip_prefix(base.path()).ok_or(bad)?;
+    let segment = rest.split_once('/').ok_or(crate::StorageError::Invalid)?.0;
     if segment.is_empty() {
-        return Err(bad);
+        return Err(crate::StorageError::Invalid);
     }
-    let next = &target.as_str()[..base.as_str().len() + segment.len() + 1];
+    let next = target
+        .as_str()
+        .get(..base.as_str().len() + segment.len() + 1)
+        .ok_or(crate::StorageError::Invalid)?;
     let mut found =
         rows.iter().enumerate().filter(|(_, row)| row.directory && row.url.as_str() == next);
     let (index, _) = found.next().ok_or(crate::StorageError::Changed)?;

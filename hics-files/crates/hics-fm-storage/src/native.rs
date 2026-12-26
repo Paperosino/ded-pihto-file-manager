@@ -249,7 +249,7 @@ impl Browser {
         {
             return Err(crate::StorageError::Changed);
         }
-        Ok((times[4], rename))
+        Ok((*times.get(times.len() / 2).ok_or(crate::StorageError::Limit)?, rename))
     }
 
     pub(crate) fn metric_id(&self) -> String {
@@ -460,7 +460,9 @@ impl Browser {
         }
         if let Some((url, user, password)) = save {
             if auth::vault(&url, &user, auth::Operation::Save(password)).await.is_err() {
-                view["warning"] = json!("vault");
+                view.as_object_mut()
+                    .ok_or(crate::StorageError::Invalid)?
+                    .insert("warning".into(), json!("vault"));
             }
         }
         Ok((browser, view))
@@ -492,10 +494,12 @@ impl Browser {
             if n < 2 {
                 return Err(crate::StorageError::Changed);
             }
-            let parent = self.stack[n - 2].clone();
+            let parent = self.stack.get(n - 2).ok_or(crate::StorageError::Changed)?.clone();
             let mut view = self.list(parent).await?;
             self.stack.truncate(n - 1);
-            view["back"] = json!(self.stack.len() > 1);
+            view.as_object_mut()
+                .ok_or(crate::StorageError::Invalid)?
+                .insert("back".into(), json!(self.stack.len() > 1));
             return Ok(view);
         }
         let row = self
@@ -567,7 +571,7 @@ impl Browser {
                     if expected.is_some_and(|n| (data.len() + chunk.len()) as u64 > n) {
                         return Err(crate::StorageError::Changed);
                     }
-                    data.extend_from_slice(&chunk[..chunk.len().min(MAX_PREVIEW - data.len())]);
+                    data.extend(chunk.iter().take(MAX_PREVIEW.saturating_sub(data.len())).copied());
                     if expected.is_none() && data.len() == MAX_PREVIEW {
                         break;
                     }
@@ -578,16 +582,16 @@ impl Browser {
                 data
             },
         };
-        let bytes = &bytes[..bytes.len().min(MAX_PREVIEW)];
+        let bytes = bytes.get(..MAX_PREVIEW).unwrap_or(&bytes);
         if bytes.contains(&0) {
             return Err(crate::StorageError::Binary);
         }
         let text = match std::str::from_utf8(bytes) {
             Ok(text) => text,
-            Err(e) if e.error_len().is_none() && bytes.len() == MAX_PREVIEW => {
-                std::str::from_utf8(&bytes[..e.valid_up_to()])
-                    .map_err(|_| crate::StorageError::Binary)?
-            },
+            Err(e) if e.error_len().is_none() && bytes.len() == MAX_PREVIEW => std::str::from_utf8(
+                bytes.get(..e.valid_up_to()).ok_or(crate::StorageError::Binary)?,
+            )
+            .map_err(|_| crate::StorageError::Binary)?,
             _ => return Err(crate::StorageError::Binary),
         };
         Ok(json!({"preview":text,"title":row.label}))
@@ -793,17 +797,17 @@ impl Browser {
             let mut view=json!({"space":space,"scheme":url.scheme(),"recovery":recovery,"caps":caps,
                 "skipped":skipped,"back":back,"available":quota.available.map(|v|v.to_string()),
                 "used":quota.used.map(|v|v.to_string())});
-            view["items"]=Value::Array(items);
+            view.as_object_mut()?.insert("items".into(),Value::Array(items));
             if let Some(path)=relative {
                 if super::places::record(&profile.0,&profile.1,&path,&view).is_err(){
-                    view["warning"]=json!("profile");
+                    view.as_object_mut()?.insert("warning".into(),json!("profile"));
                 }
             }
-            (rows,url,view)
+            Some((rows,url,view))
         }))
         .await
         .map_err(|_|crate::StorageError::Connection)?
-        .map_err(|_|crate::StorageError::Connection)?;
+        .map_err(|_|crate::StorageError::Connection)?.ok_or(crate::StorageError::Invalid)?;
         self.smb_pending = None;
         self.entries = rows;
         self.stack.push(url);

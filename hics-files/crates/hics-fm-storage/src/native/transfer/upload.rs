@@ -115,10 +115,9 @@ async fn recover_put(
     while let Some(data) = reply.chunk().await.map_err(|_| crate::StorageError::Connection)? {
         left = left.checked_sub(data.len() as u64).ok_or(crate::StorageError::Changed)?;
         for part in data.chunks(CHUNK) {
-            src.read_exact(&mut local[..part.len()])
-                .await
-                .map_err(|_| crate::StorageError::Local)?;
-            if &local[..part.len()] != part {
+            let block = local.get_mut(..part.len()).ok_or(crate::StorageError::Limit)?;
+            src.read_exact(block).await.map_err(|_| crate::StorageError::Local)?;
+            if block != part {
                 return Err(crate::StorageError::Changed);
             }
         }

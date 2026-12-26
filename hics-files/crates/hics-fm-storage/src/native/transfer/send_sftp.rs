@@ -45,12 +45,11 @@ impl Pending {
         while left > 0 {
             let n = usize::try_from(left.min(self.link.chunk(CHUNK) as u64))
                 .map_err(|_| crate::StorageError::Limit)?;
-            file.read_exact(&mut remote[..n]).await.map_err(|_| crate::StorageError::Connection)?;
-            self.source
-                .read_exact(&mut local[..n])
-                .await
-                .map_err(|_| crate::StorageError::Local)?;
-            if local[..n] != remote[..n] {
+            let received = remote.get_mut(..n).ok_or(crate::StorageError::Limit)?;
+            let expected = local.get_mut(..n).ok_or(crate::StorageError::Limit)?;
+            file.read_exact(received).await.map_err(|_| crate::StorageError::Connection)?;
+            self.source.read_exact(expected).await.map_err(|_| crate::StorageError::Local)?;
+            if expected != received {
                 return Err(crate::StorageError::Changed);
             }
             left -= n as u64;
@@ -102,18 +101,13 @@ impl Pending {
             let n =
                 usize::try_from((self.stamp.2 - self.confirmed).min(self.link.chunk(CHUNK) as u64))
                     .map_err(|_| crate::StorageError::Limit)?;
-            self.source
-                .read_exact(&mut buf[..n])
-                .await
-                .map_err(|_| crate::StorageError::Changed)?;
+            let block = buf.get_mut(..n).ok_or(crate::StorageError::Limit)?;
+            self.source.read_exact(block).await.map_err(|_| crate::StorageError::Changed)?;
             self.sent = self.confirmed + n as u64;
-            tokio::time::timeout(
-                Duration::from_secs(self.link.seconds(8)),
-                file.write_all(&buf[..n]),
-            )
-            .await
-            .map_err(|_| crate::StorageError::Timeout)?
-            .map_err(|_| crate::StorageError::Transfer)?;
+            tokio::time::timeout(Duration::from_secs(self.link.seconds(8)), file.write_all(block))
+                .await
+                .map_err(|_| crate::StorageError::Timeout)?
+                .map_err(|_| crate::StorageError::Transfer)?;
             self.confirmed = self.sent;
             crate::progress::record(self.confirmed, Some(self.stamp.2));
         }

@@ -355,7 +355,7 @@ fn device_type(fs: &str) -> bool {
 fn same_device(current: &Value, request: &Value) -> bool {
     ["id", "device", "uuid", "drive", "uri", "volumeId", "label"]
         .iter()
-        .all(|field| current[*field] == request[*field])
+        .all(|field| current.get(*field) == request.get(*field))
 }
 fn volume_rows(objects: &Objects) -> Result<Vec<Value>> {
     let mut rows = Vec::new();
@@ -492,8 +492,8 @@ fn with_shares(mut rows: Vec<Value>, cancel: &Cancellable) -> Value {
 fn confirmed_path(before: &Value, path: &Path, rows: &[Value]) -> Result<Value> {
     let uri = local(path).map_err(|_| crate::StorageError::Unconfirmed)?;
     let matches = rows.iter().any(|current| {
-        ["id", "device", "uuid"].iter().all(|key| current[*key] == before[*key])
-            && current["uri"] == uri
+        ["id", "device", "uuid"].iter().all(|key| current.get(*key) == before.get(*key))
+            && current.get("uri").and_then(Value::as_str) == Some(uri.as_str())
     });
     if matches { Ok(json!({"open":uri})) } else { Err(crate::StorageError::Unconfirmed) }
 }
@@ -521,20 +521,25 @@ pub async fn request_interactive(
 ) -> Result<Value> {
     let (action, input) = (action.to_owned(), input.to_owned());
     let row = if action == "open" { serde_json::from_str::<Value>(&input).ok() } else { None };
-    let admission = if action == "connect" || row.as_ref().is_some_and(|v| v["network"] == true) {
-        Some(Admission::acquire(row.as_ref().and_then(|v| v["uri"].as_str()).unwrap_or(&input))?)
+    let admission = if action == "connect"
+        || row.as_ref().is_some_and(|v| v.get("network").and_then(Value::as_bool) == Some(true))
+    {
+        Some(Admission::acquire(
+            row.as_ref().and_then(|v| v.get("uri").and_then(Value::as_str)).unwrap_or(&input),
+        )?)
     } else {
         None
     };
-    let mtp = row.as_ref().is_some_and(|v| v["mtp"] == true);
-    let fuse = mtp || row.as_ref().is_some_and(|v| v["fuse"] == true);
+    let mtp = row.as_ref().is_some_and(|v| v.get("mtp").and_then(Value::as_bool) == Some(true));
+    let fuse =
+        mtp || row.as_ref().is_some_and(|v| v.get("fuse").and_then(Value::as_bool) == Some(true));
     let deadline = std::time::Duration::from_secs(if fuse { 4 } else { 30 });
     let work = cancel.clone();
     let task = async move {
         let foreground = if let Some(uri) = row
             .as_ref()
-            .filter(|v| v["network"] == true)
-            .and_then(|v| v["uri"].as_str())
+            .filter(|v| v.get("network").and_then(Value::as_bool) == Some(true))
+            .and_then(|v| v.get("uri").and_then(Value::as_str))
             .and_then(|s| hics_fm_core::Uri::parse(s).ok())
         {
             hics_fm_vfs::mounts::listing_mount(&uri)
@@ -561,7 +566,10 @@ pub async fn request_interactive(
                 execute(&action, &input, &work)?
             };
             if action == "list" {
-                value["routes"] = routes::load(smb);
+                value
+                    .as_object_mut()
+                    .ok_or(crate::StorageError::Invalid)?
+                    .insert("routes".into(), routes::load(smb));
             }
             Ok(value)
         }))
@@ -601,20 +609,20 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
             Ok(rows) => Ok(with_shares(rows, cancel)),
             Err(code) => {
                 let mut response = with_shares(Vec::new(), cancel);
-                response["failure"] = json!(code.code());
+                response.as_object_mut().ok_or(code)?.insert("failure".into(), json!(code.code()));
                 Ok(response)
             },
         };
     }
     let requested: Value = serde_json::from_str(input).map_err(|_| crate::StorageError::Invalid)?;
-    if requested["mtp"] == true {
+    if requested.get("mtp").and_then(Value::as_bool) == Some(true) {
         return if action == "open" {
             mtp::open(&requested, cancel)
         } else {
             Err(crate::StorageError::Invalid)
         };
     }
-    if requested["network"] == true {
+    if requested.get("network").and_then(Value::as_bool) == Some(true) {
         return if action == "open" {
             shares::open(&requested, cancel)
         } else {
@@ -626,14 +634,15 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
     let row =
         rows.iter().find(|r| same_device(r, &requested)).ok_or(crate::StorageError::Changed)?;
     if action == "open" {
-        let uri = row["uri"]
-            .as_str()
+        let uri = row
+            .get("uri")
+            .and_then(Value::as_str)
             .filter(|uri| !uri.is_empty())
             .ok_or(crate::StorageError::Changed)?;
         return Ok(json!({"open":uri}));
     }
     if action == "eject" {
-        let drive = row["drive"].as_str().ok_or(crate::StorageError::Changed)?;
+        let drive = row.get("drive").and_then(Value::as_str).ok_or(crate::StorageError::Changed)?;
         bus.call_sync(
             Some(SERVICE),
             drive,
@@ -652,13 +661,13 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         ));
     }
     let mount = action == "mount";
-    if mount != row["uri"].as_str().is_some_and(str::is_empty) {
+    if mount != row.get("uri").and_then(Value::as_str).is_some_and(str::is_empty) {
         return Err(crate::StorageError::Changed);
     }
     let reply = bus
         .call_sync(
             Some(SERVICE),
-            row["id"].as_str().ok_or(crate::StorageError::Invalid)?,
+            row.get("id").and_then(Value::as_str).ok_or(crate::StorageError::Invalid)?,
             FS,
             if mount { "Mount" } else { "Unmount" },
             Some(&(Props::new(),).to_variant()),
@@ -670,7 +679,10 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         .map_err(map_error);
     let reply = match reply {
         Err(crate::StorageError::Busy) if !mount => {
-            let pids = holders(row["uri"].as_str().ok_or(crate::StorageError::Changed)?, cancel);
+            let pids = holders(
+                row.get("uri").and_then(Value::as_str).ok_or(crate::StorageError::Changed)?,
+                cancel,
+            );
             return Ok(json!({"failure":"busy","holders":pids}));
         },
         result => result?,
@@ -685,7 +697,9 @@ pub fn execute(action: &str, input: &str, cancel: &Cancellable) -> Result<Value>
         )
     } else {
         let after = devices(&bus, cancel).map_err(|_| crate::StorageError::Unconfirmed)?;
-        if after.iter().any(|v| v["id"] == row["id"] && v["uri"] != "") {
+        if after.iter().any(|v| {
+            v.get("id") == row.get("id") && v.get("uri").and_then(Value::as_str) != Some("")
+        }) {
             return Err(crate::StorageError::Unconfirmed);
         }
         Ok(with_shares(after, cancel))

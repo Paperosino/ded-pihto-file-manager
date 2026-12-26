@@ -108,10 +108,11 @@ pub fn cleanup() {
 #[cfg(feature = "native-sftp")]
 fn allocate() -> std::io::Result<Mount> {
     let dir = root()?;
-    let mut bytes = getrandom::u64().map_err(|_| std::io::ErrorKind::Other)?.to_be_bytes().to_vec();
-    bytes.extend(getrandom::u64().map_err(|_| std::io::ErrorKind::Other)?.to_be_bytes());
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).map_err(|_| std::io::ErrorKind::Other)?;
+    let [_, _, _, _, _, _, version, _, variant, ..] = &mut bytes;
+    *version = (*version & 15) | 64;
+    *variant = (*variant & 63) | 128;
     let mut id = String::new();
     for (i, b) in bytes.iter().enumerate() {
         use std::fmt::Write;
@@ -230,7 +231,9 @@ impl Browser {
                         file.seek(std::io::SeekFrom::Start(offset)).await?;
                         let mut done = 0;
                         while done < n {
-                            let got = file.read(&mut data[done..n]).await?;
+                            let got = file
+                                .read(data.get_mut(done..n).ok_or(std::io::ErrorKind::InvalidData)?)
+                                .await?;
                             if got == 0 {
                                 break;
                             }
@@ -252,7 +255,8 @@ impl Browser {
                     }
                     if n > 0 {
                         tx.write_all(
-                            &data[..usize::try_from(result).map_err(std::io::Error::other)?],
+                            data.get(..usize::try_from(result).map_err(std::io::Error::other)?)
+                                .ok_or(std::io::ErrorKind::InvalidData)?,
                         )
                         .await?;
                     }

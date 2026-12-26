@@ -216,7 +216,11 @@ pub(super) async fn read(
         }
         let take = usize::try_from(left.min(chunk.len() as u64))
             .map_err(|_| crate::StorageError::Limit)?;
-        for block in chunk[..take].chunks(flow.link().chunk(256 * 1024)) {
+        for block in chunk
+            .get(..take)
+            .ok_or(crate::StorageError::Changed)?
+            .chunks(flow.link().chunk(256 * 1024))
+        {
             out.write_all(block).await.map_err(|_| crate::StorageError::Local)?;
         }
         left -= take as u64;

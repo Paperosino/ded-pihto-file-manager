@@ -38,7 +38,7 @@ for lang in ru en; do
         export QT_SCALE_FACTOR=1.25 HICS_FM_DAV_RESTART_FIRST=1 HICS_FM_DAV_FIXED=1
         options+=(--reduced-motion)
     fi
-    for flow in nfs s3 smb ftp ftps gvfs-ftp dav; do
+    for flow in nfs s3 smb ftp ftps gvfs-ftp gvfs-ftps dav; do
         echo "Testing $flow ($lang)"
         python3 -B scripts/batch-rename-smoke.py --flow "$flow" --locale "$lang" \
             --binary "$CARGO_TARGET_DIR/debug/hics-fm-app" --output "$run/$flow-$lang" "${options[@]}"

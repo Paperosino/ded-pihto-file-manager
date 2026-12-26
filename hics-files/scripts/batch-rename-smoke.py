@@ -22,7 +22,7 @@ parser.add_argument('--binary', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--locale', choices=('en', 'ru'), default='en')
 parser.add_argument('--key-undo', action='store_true')
-parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'gvfs-ftp', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'branch', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
+parser.add_argument('--flow', choices=('restartUndo', 'selection', 'validation', 'order', 'presets', 's3', 'nfs', 'sftp', 'gvfs-ftp', 'gvfs-ftps', 'ftp', 'ftps', 'smb', 'dav', 'storage', 'branch', 'search', 'limit', 'denied', 'recent', 'empty', 'folders', 'bar', 'hover', 'failure'), default='')
 parser.add_argument('--weston-prefix', type=Path)
 parser.add_argument('--reduced-motion', action='store_true')
 parser.add_argument('--search-cold-only', action='store_true', help='Stop after the first search/index session; do not exercise catalogue reopen')
@@ -223,12 +223,12 @@ try:
         fixture_check(env['HICS_SFTP_PUBLIC'], 'in', trusted.read_text())
         result['status'] = 'passed'
         print(marker.decode())
-    elif a.flow == 'gvfs-ftp':
+    elif a.flow in ('gvfs-ftp', 'gvfs-ftps'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)
         fixture_check(inventory(home) == before)
         result['status'] = 'passed'
-        print('PASS: GVfs FTP picker')
+        print('PASS: GVfs FTPS picker' if a.flow == 'gvfs-ftps' else 'PASS: GVfs FTP picker')
     elif a.flow in ('ftp', 'ftps', 'smb'):
         from protocol_fixture import exercise
         exercise(env, binary, case, a.flow)

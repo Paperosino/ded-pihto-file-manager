@@ -181,21 +181,26 @@ impl Store {
         Err(crate::StorageError::NoSnapshot)
     }
     fn record(&self, p: &Profile, path: &str, listing: &Value) -> Result<()> {
-        let rows = listing["items"].as_array().ok_or(crate::StorageError::Profile)?;
+        let rows =
+            listing.get("items").and_then(Value::as_array).ok_or(crate::StorageError::Profile)?;
         if rows.len() > MAX_ITEMS {
             return self.clear(p);
         }
         let mut items = Vec::new();
         let mut size = HEADER.len() + 16;
         for r in rows {
-            let label = r["label"].as_str().ok_or(crate::StorageError::Profile)?;
+            let label =
+                r.get("label").and_then(Value::as_str).ok_or(crate::StorageError::Profile)?;
             size += label.len() + 12;
             if size > BUDGET {
                 return self.clear(p);
             }
             items.push(Item {
                 label: label.to_owned(),
-                folder: r["folder"].as_bool().ok_or(crate::StorageError::Profile)?,
+                folder: r
+                    .get("folder")
+                    .and_then(Value::as_bool)
+                    .ok_or(crate::StorageError::Profile)?,
             });
         }
         let date = SystemTime::now()
@@ -232,14 +237,17 @@ impl Store {
                 let req: Value =
                     serde_json::from_str(input).map_err(|_| crate::StorageError::Invalid)?;
                 let field = |key: &str| {
-                    req[key].as_str().map(str::to_owned).ok_or(crate::StorageError::Invalid)
+                    req.get(key)
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                        .ok_or(crate::StorageError::Invalid)
                 };
                 let mut p = Profile {
                     id: ulid::Ulid::new().to_string(),
                     address: field("address")?,
                     user: field("user")?,
                     auth: field("auth")?,
-                    implicit: req["implicit"] == true,
+                    implicit: req.get("implicit").and_then(Value::as_bool) == Some(true),
                 };
                 if !valid(&p) {
                     return Err(crate::StorageError::Invalid);

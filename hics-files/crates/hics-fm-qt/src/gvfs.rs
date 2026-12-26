@@ -202,6 +202,42 @@ async fn browse(
     )
 }
 
+/// Resolve one step from a committed page. The caller navigates by index,
+/// never by a user-supplied path. Validate the entire suffix before moving.
+pub(super) fn picker_child(page: &Value, target: &str) -> Option<i32> {
+    let dir = page.get("directory")?.as_str()?;
+    if !dir.ends_with('/') || !target.ends_with('/') || target.len() > 16384 {
+        return None;
+    }
+    let suffix = target.strip_prefix(dir)?.strip_suffix('/')?;
+    let depth = page.get("parts")?.as_array()?.len();
+    if depth + suffix.split('/').count() > 128 {
+        return None;
+    }
+    let local = Uri::parse(&format!("file:///{suffix}")).ok()?;
+    if local.as_str().strip_prefix("file:///")? != suffix
+        || local
+            .local_bytes()
+            .split(|b| *b == b'/')
+            .skip(1)
+            .any(|part| matches!(part, b"" | b"." | b".."))
+    {
+        return None;
+    }
+    let next = suffix.split('/').next()?;
+    let mut matching = page
+        .get("items")?
+        .as_array()?
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| row.get("leaf").and_then(Value::as_str) == Some(next));
+    let (index, row) = matching.next()?;
+    if matching.next().is_some() || !row.get("folder")?.as_bool()? {
+        return None;
+    }
+    i32::try_from(index).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Client, DirGeneration, OpContext, Uri, supports};
@@ -211,6 +247,41 @@ mod tests {
     use hics_fm_vfs::{
         Capability as C, CopyFileOptions, RenameFlags, VfsBackend, VfsError, capability::Provider,
     };
+
+    #[test]
+    fn picker_step_requires_unique_descendant_on_same_mount() {
+        use super::{json, picker_child};
+        let base = "ftps://example.org:2121/root/";
+        let mut page = json!({"directory":base,"parts":[[1]],"items":[
+            {"leaf":"file","folder":false},{"leaf":"raw%FF","folder":true}
+        ]});
+        assert_eq!(picker_child(&page, &format!("{base}raw%FF/a%20b/")), Some(1));
+        for suffix in [
+            "file/",
+            "missing/",
+            "raw%FF/../",
+            "raw%FF/%2E%2E/",
+            "raw%FF/%2f/",
+            "raw%FF/%00/",
+            "raw%FF//",
+            "raw%FF/?x/",
+            "raw%FF/#x/",
+            "raw%FF/%GG/",
+        ] {
+            assert_eq!(picker_child(&page, &format!("{base}{suffix}")), None);
+        }
+        for changed in [
+            "ftp://example.org:2121/root/",
+            "ftps://example.org/root/",
+            "ftps://user@example.org:2121/root/",
+            "ftps://example.org:2121/root2/",
+        ] {
+            assert_eq!(picker_child(&page, &format!("{changed}raw%FF/")), None);
+        }
+        assert_eq!(picker_child(&page, &format!("{base}raw%FF/{}", "a/".repeat(127))), None);
+        page["items"] = json!([{"leaf":"raw%FF","folder":true},{"leaf":"raw%FF","folder":false}]);
+        assert_eq!(picker_child(&page, &format!("{base}raw%FF/")), None);
+    }
 
     #[tokio::test]
     async fn four_backend_capabilities() -> Result<(), Box<dyn std::error::Error>> {

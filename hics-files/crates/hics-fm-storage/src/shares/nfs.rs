@@ -13,10 +13,8 @@ fn source(input: &str) -> Result<String> {
     if input.len() > 4096 || export.contains(['?', '#']) || host.is_empty() {
         return Err(crate::StorageError::Invalid);
     }
-    if host.starts_with('[') && host.ends_with(']') {
-        host[1..host.len() - 1]
-            .parse::<std::net::Ipv6Addr>()
-            .map_err(|_| crate::StorageError::Invalid)?;
+    if let Some(ip) = host.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        ip.parse::<std::net::Ipv6Addr>().map_err(|_| crate::StorageError::Invalid)?;
     } else if host.len() > 253
         || host.split('.').any(|part| {
             part.is_empty()
@@ -73,7 +71,7 @@ fn plan(address: &str, source: &str) -> Value {
 /// # Errors: returns an error when the operation fails.
 pub(crate) fn resolve(address: &str, cancel: &Cancellable) -> Result<Value> {
     let source = source(address)?;
-    if crate::routes::load(false)["nfs"] == true {
+    if crate::routes::load(false).get("nfs").and_then(Value::as_bool) == Some(true) {
         return crate::mount_gvfs(address, "nfs", cancel);
     }
     let file = mounts::mountinfo_bytes().map_err(|_| crate::StorageError::Unavailable)?;

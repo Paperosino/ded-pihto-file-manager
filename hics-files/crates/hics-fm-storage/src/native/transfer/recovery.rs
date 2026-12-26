@@ -23,16 +23,19 @@ impl Partial {
         if end > size {
             return Err(crate::StorageError::Changed);
         }
-        let overlap = usize::try_from((self.written - pos).min(n as u64))
-            .map_err(|_| crate::StorageError::Changed)?;
-        if overlap > 0 {
-            out.read_exact(&mut saved[..overlap]).await.map_err(|_| crate::StorageError::Local)?;
-            if saved[..overlap] != buf[..overlap] {
+        let retained = self.written.checked_sub(pos).ok_or(crate::StorageError::Changed)?;
+        let overlap =
+            usize::try_from(retained.min(n as u64)).map_err(|_| crate::StorageError::Changed)?;
+        let (prefix, suffix) = buf.split_at_checked(overlap).ok_or(crate::StorageError::Changed)?;
+        if !prefix.is_empty() {
+            let prior = saved.get_mut(..overlap).ok_or(crate::StorageError::Limit)?;
+            out.read_exact(prior).await.map_err(|_| crate::StorageError::Local)?;
+            if prior != prefix {
                 return Err(crate::StorageError::Changed);
             }
         }
         if end > self.written {
-            out.write_all(&buf[overlap..n]).await.map_err(|_| crate::StorageError::Local)?;
+            out.write_all(suffix).await.map_err(|_| crate::StorageError::Local)?;
             self.written = end;
             crate::progress::record(end, Some(size));
         }
@@ -98,7 +101,15 @@ impl Partial {
             if n == 0 {
                 break;
             }
-            pos = self.accept(out, &mut saved, pos, &buf[..n], size).await?;
+            pos = self
+                .accept(
+                    out,
+                    &mut saved,
+                    pos,
+                    buf.get(..n).ok_or(crate::StorageError::Transfer)?,
+                    size,
+                )
+                .await?;
         }
         let after = src.metadata().await.map_err(|_| crate::StorageError::Connection)?;
         if pos != size || before.size != after.size || before.mtime != after.mtime {
@@ -170,4 +181,46 @@ pub(super) async fn download(
         }
     }
     Err(crate::StorageError::Connection)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Partial;
+    use crate::StorageError;
+    use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn resume_checks_prefix_before_extending() -> Result<(), Box<dyn std::error::Error>> {
+        let mut file = tokio::fs::File::from_std(tempfile::tempfile()?);
+        file.write_all(b"abcd").await?;
+        let mut state = Partial { size: None, written: 4 };
+        let mut saved = [0; 4];
+        file.rewind().await?;
+        assert_eq!(
+            state.accept(&mut file, &mut saved, 5, b"x", 6).await,
+            Err(StorageError::Changed),
+            "gap beyond the retained prefix"
+        );
+        assert_eq!(
+            state.accept(&mut file, &mut [], 0, b"ab", 6).await,
+            Err(StorageError::Limit),
+            "scratch buffer shorter than overlap"
+        );
+        assert_eq!(
+            state.accept(&mut file, &mut saved, 0, b"abcXef", 6).await,
+            Err(StorageError::Changed),
+            "changed prefix before the appended suffix"
+        );
+        assert_eq!(state.written, 4);
+        assert_eq!(file.metadata().await?.len(), 4);
+        file.rewind().await?;
+        assert_eq!(state.accept(&mut file, &mut saved, 0, b"ab", 6).await?, 2);
+        assert_eq!(state.accept(&mut file, &mut saved, 2, b"cdef", 6).await?, 6);
+        assert_eq!(state.written, 6);
+        file.rewind().await?;
+        let mut contents = Vec::new();
+        file.read_to_end(&mut contents).await?;
+        assert_eq!(contents, b"abcdef");
+        Ok(())
+    }
 }

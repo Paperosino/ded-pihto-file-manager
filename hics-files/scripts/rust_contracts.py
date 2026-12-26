@@ -22,6 +22,11 @@ CHECKED_PATHS = {Path("crates/hics-fm-backend-local/src") / name for name in (
 )}
 
 
+# All production storage modules, including newly added transports.
+STORAGE = Path("crates/hics-fm-storage/src")
+CHECKED_PATHS.update(STORAGE.rglob("*.rs"))
+
+
 def check(kind, filename, line):
     if kind == "index":
         require(filename not in CHECKED_PATHS, f"{filename}:{line}: use checked path access")
@@ -50,6 +55,7 @@ def main():
         files.extend(sorted((root / "src").rglob("*.rs")))
         for file in root.rglob("*.rs"):
             require(not LONG.search(file.read_text()), f"move long comment into module docs: {file}")
+    require(STORAGE / "native/transfer/recovery.rs" in CHECKED_PATHS, "missing storage audit")
     require(CHECKED_PATHS.issubset(files), "missing checked path module")
     require(len(files) >= 300, "incomplete workspace")
     require(LONG.search("// detail\n"*6) and not LONG.search("/// detail\n"*6),

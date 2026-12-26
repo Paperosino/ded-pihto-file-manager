@@ -178,7 +178,8 @@ Item {
                 if (!remotePicker || !remotePicker->property("opened").toBool()) return;
                 for (int i = 0; i < 4; ++i) {
                     auto* row = button("networkPickerRow" + QString::number(i));
-                    if (row && row->isEnabled() && row->property("name").toString() == name) {
+                    auto* accessible = row ? QAccessible::queryAccessibleInterface(row) : nullptr;
+                    if (accessible && row->isEnabled() && accessible->text(QAccessible::Name) == name) {
                         click(row); return;
                     }
                 }
@@ -256,6 +257,7 @@ Item {
         }
         if (scenario=="sftp" && qEnvironmentVariableIsSet("HICS_GVFS_GUI_CASE")) {
             const bool ftpMount = qEnvironmentVariableIsSet("HICS_GVFS_FTP_PORT");
+            const bool secureFtpMount = ftpMount && qEnvironmentVariableIsSet("HICS_GVFS_FTPS");
             auto* submit=root->findChild<QQuickItem*>("mountSubmit");
             auto* secret=root->findChild<QQuickItem*>("remoteSecret");
             auto* user=root->findChild<QQuickItem*>("remoteUser");
@@ -267,16 +269,39 @@ Item {
                 ++p.stage;
                 if(!pointer(item,Qt::LeftButton)) fail("GVfs button unreachable");
             };
+            // Local volumes precede GVfs rows. A fixed index can click a
+            // different device, especially while the initial scan completes.
+            auto openFixture = [&] {
+                const auto mounts = QJsonDocument::fromJson(service->property("gvfsRows").toString().toUtf8()).array();
+                const QString kind = secureFtpMount ? "FTPS" : ftpMount ? "FTP" : "SFTP";
+                for (qsizetype i = 0; i < mounts.size(); ++i) {
+                    const auto mount = mounts.at(i).toObject();
+                    if (!mount["label"].toString().startsWith(kind + " · ")) continue;
+                    auto *item = button(QString("openVolume-%1").arg(devices.size() + i));
+                    static QPointer<QQuickItem> pending;
+                    static quint64 frame = 0;
+                    if (!item || !item->isEnabled() || item->window() != window) {
+                        pending.clear();
+                        return;
+                    }
+                    if (pending != item) {
+                        pending = item;
+                        frame = p.frame;
+                        window->update();
+                        return;
+                    }
+                    if (p.frame <= frame) { window->update(); return; }
+                    pending.clear();
+                    p.stage = 7;
+                    press(item);
+                    return;
+                }
+            };
             switch (p.stage) {
             case 0: press(sidebar->findChild<QQuickItem*>("storageButton"));return;
             case 1:
                 if (!popup->property("opened").toBool() || busy) return;
-                if (ftpMount) {
-                    if (!service->property("gvfsRows").toString().contains("FTP", Qt::CaseInsensitive)
-                        || !button("openVolume-0")) return;
-                    p.stage = 7;
-                    press(button("openVolume-0"));return;
-                }
+                if (ftpMount) { openFixture(); return; }
                 address->setProperty("text",QString("sftp://127.0.0.1:%1/docs/").arg(qEnvironmentVariableIntValue("HICS_SFTP_PORT")));
                 ++p.stage;return;
             case 2: press(root->findChild<QQuickItem*>("systemMode"));return;
@@ -314,11 +339,12 @@ Item {
                 }
                 if(!service->property("gvfsRows").toString().contains("SFTP"))return;
                 if(!window->grabWindow().save(m_output+".mounted.png")){fail("GVfs mount capture");return;}
-                press(button("openVolume-0"));return;
+                openFixture();return;
             case 8: case 9: case 10: {
                 if (busy) return;
                 const auto page=QJsonDocument::fromJson(service->property("remote").toString().toUtf8()).object();
                 const auto items=page["items"].toArray();
+                if (page.isEmpty() && problem.isEmpty()) return;
                 const bool child=p.stage==9;
                 if(!problem.isEmpty() || page["scheme"]!="gvfs" || items.size()!=1 ||
                     items[0].toObject()["label"].toString()!=(child?"read me.txt":"docs") ||
@@ -353,8 +379,8 @@ Item {
                     press(button("remoteBack"));return;
                 }
                 probePicker(QString("%1://127.0.0.1:%2/docs/read%20me.txt")
-                    .arg(ftpMount ? "ftp" : "sftp")
-                    .arg(qEnvironmentVariableIntValue(ftpMount ? "HICS_GVFS_FTP_PORT" : "HICS_SFTP_PORT")), 13, true);
+                    .arg(secureFtpMount ? "ftps" : ftpMount ? "ftp" : "sftp")
+                    .arg(qEnvironmentVariableIntValue(ftpMount ? "HICS_GVFS_FTP_PORT" : "HICS_SFTP_PORT")), 13, !secureFtpMount);
                 return;
             }
             case 13:
@@ -385,7 +411,7 @@ Item {
             case 12:
                 if (popup->property("visible").toBool()) return;
                 if (!service->property("gvfsRows").toString().isEmpty()) {fail("GVfs stale rows");return;}
-                fprintf(stderr, "%s\n", ftpMount ? "PASS: GVfs FTP picker" : "PASS: GVfs challenge and mount");p.stage=-1;finishSmoke(0);return;
+                fprintf(stderr, "%s\n", secureFtpMount ? "PASS: GVfs FTPS picker" : ftpMount ? "PASS: GVfs FTP picker" : "PASS: GVfs challenge and mount");p.stage=-1;finishSmoke(0);return;
             }
             return;
         }

@@ -52,7 +52,7 @@ try:
         fixture_check(before[b'two/keep.txt'][-1], '==', b'never selected')
         for link, target in [(b'one/dangling', b'missing'), (b'two/keep-link', b'keep.txt')]:
             assert stat.S_ISLNK(before[link][0]) and before[link][-1] == target, before[link]
-        env = base | dict(HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
+        env = base | dict(CUDA_CACHE_PATH=str(case / 'cuda-cache'), HOME=str(home), XDG_CONFIG_HOME=str(case / 'config'),
             XDG_STATE_HOME=str(case / 'state'), XDG_DATA_HOME=str(case / 'data'),
             XDG_CACHE_HOME=str(case / 'cache'), TMPDIR='/var/tmp/dpfm/tmp',
             QT_QPA_PLATFORM='offscreen', QT_QUICK_BACKEND='software',
@@ -96,9 +96,29 @@ try:
         groups = {}
         for record in records:
             groups.setdefault(record['op'], []).append(record)
-        fixture_check(len(groups), '==', 2)
+        fixture_check(len(groups), '==', 1 if kind == 'move' else 2)
         observed = set()
         for group in groups.values():
+            if kind == 'move':
+                fixture_check([r['k'] for r in group], '==',
+                              ['batch.begin', 'batch.plan', 'batch.plan', 'batch.ready',
+                               *(['step.done'] * 4), 'op.commit'])
+                fixture_check(group[0]['count'], '==', 2)
+                fixture_check(group[-1]['items'], '==', 2)
+                inodes = {(home / os.fsdecode(path)).as_uri(): before[path][2]
+                          for path in (b'one/a.txt', b'two/b.txt')}
+                for index, plan in enumerate(group[1:3]):
+                    fixture_check(plan['index'], '==', index)
+                    entry = plan['entry']
+                    observed.add((entry['source'], entry['target']))
+                    inode = inodes[entry['source']]
+                    fixture_check(entry['identity']['object']['inode'], '==', inode)
+                    for n, field in ((index, 'staging'), (index + 2, 'target')):
+                        step = group[4 + n]
+                        fixture_check(step['step'], '==', n)
+                        fixture_check(step['created'], '==', entry[field])
+                        fixture_check(step['observed']['inode'], '==', inode)
+                continue
             fixture_check([record['k'] for record in group], '==', ['op.begin', 'step.done', 'op.commit'])
             begin, step, commit = group
             if kind == 'delete':

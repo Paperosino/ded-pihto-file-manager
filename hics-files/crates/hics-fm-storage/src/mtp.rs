@@ -42,8 +42,11 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
     if !devices().contains(row) {
         return Err(crate::StorageError::MtpUnavailable);
     }
-    let result =
-        mount_gvfs(row["uri"].as_str().ok_or(crate::StorageError::Invalid)?, "mtp", cancel);
+    let result = mount_gvfs(
+        row.get("uri").and_then(Value::as_str).ok_or(crate::StorageError::Invalid)?,
+        "mtp",
+        cancel,
+    );
     if !devices().contains(row) {
         return Err(crate::StorageError::MtpUnavailable);
     }

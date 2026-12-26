@@ -232,8 +232,17 @@ impl qobject::StorageModel {
         if self.picker_uri(-1) == *start {
             return 0;
         }
-        let Some(browser) = self.rust().browser.as_ref() else { return -1 };
         let text = start.to_string();
+        if self.rust().browser.is_none() {
+            let Some(row) =
+                self.rust().gvfs_page.as_ref().and_then(|page| gvfs::picker_child(page, &text))
+            else {
+                return -1;
+            };
+            self.visit(row);
+            return 1;
+        }
+        let Some(browser) = self.rust().browser.as_ref() else { return -1 };
         match browser.picker_at(&text) {
             Ok(true) => 0,
             Ok(false) => {

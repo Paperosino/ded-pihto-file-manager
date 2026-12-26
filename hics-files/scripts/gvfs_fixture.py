@@ -1,4 +1,4 @@
-"""Isolated GVfs SFTP and FTP fixtures. Pin exactly the generated loopback host key."""
+"""Isolated GVfs SFTP, FTP and explicit FTPS fixtures. Pin exactly the generated loopback host key."""
 
 from fixture_checks import fixture_check, verify_network_picker
 import os
@@ -50,16 +50,35 @@ def exercise(env, binary, private, case):
                 fixture_check(env["HICS_SFTP_PASSWORD"].encode(), 'not in', file.read_bytes())
 
 
-def ftp_picker(env, binary, case, port):
+def ftp_picker(env, binary, case, port, ca=None):
+    command = ["dbus-run-session", "--", sys.executable, "-B", __file__, binary]
+    env = env.copy()
+    env.pop("HICS_GVFS_FTPS", None)
     with tempfile.TemporaryDirectory(prefix="g-", dir="/var/tmp/dpfm") as runtime:
+        if ca:
+            # Trust only the disposable CA inside the private mount namespace.
+            # Both D-Bus sockets and application data stay on disk.
+            anchors = case / "anchors"
+            anchors.mkdir()
+            (anchors / "fixture.crt").write_bytes(ca.read_bytes())
+            command = [
+                "bwrap", "--die-with-parent", "--ro-bind", "/", "/", "--dev", "/dev",
+                "--bind", runtime, runtime, "--bind", runtime, "/tmp",
+                "--bind", str(case), str(case),
+                "--ro-bind", str(anchors), "/etc/ca-certificates/trust-source/anchors",
+                "--ro-bind", str(ca), os.path.realpath("/etc/ssl/certs/ca-certificates.crt"),
+                "--", *command,
+            ]
+            env["HICS_GVFS_FTPS"] = "1"
         run = subprocess.run(
-            ["dbus-run-session", "--", sys.executable, "-B", __file__, binary],
+            command,
             env=dict(env, XDG_RUNTIME_DIR=runtime, GIO_USE_VFS="gvfs",
                      HICS_FM_TEST_FLOW="sftp", HICS_GVFS_GUI_CASE="1", HICS_GVFS_FTP_PORT=str(port)),
             capture_output=True, timeout=45, check=False,
         )
     transcript = run.stdout + run.stderr
-    fixture_check(run.returncode == 0 and b"PASS: GVfs FTP picker" in transcript)
+    marker = b"PASS: GVfs FTPS picker" if ca else b"PASS: GVfs FTP picker"
+    fixture_check(run.returncode == 0 and marker in transcript)
     verify_network_picker(transcript, case)
     fixture_check(b"hics-fm-qml:", "not in", transcript)
 
@@ -73,7 +92,8 @@ def session():
                 check=True,
             )
             if port := os.environ.get("HICS_GVFS_FTP_PORT"):
-                subprocess.run(["gio", "mount", f"ftp://anonymous@127.0.0.1:{int(port)}/"],
+                scheme = "ftps" if os.environ.get("HICS_GVFS_FTPS") else "ftp"
+                subprocess.run(["gio", "mount", f"{scheme}://anonymous@127.0.0.1:{int(port)}/"],
                                stdin=subprocess.DEVNULL, check=True, timeout=8)
             with subprocess.Popen(
                 [sys.argv[1], "--smoke-test"], stderr=subprocess.PIPE

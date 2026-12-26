@@ -72,7 +72,10 @@ pub async fn pump(
         if len == 0 {
             break;
         }
-        writer.write_all(&buf[..len]).await.map_err(|_| crate::StorageError::Transfer)?;
+        writer
+            .write_all(buf.get(..len).ok_or(crate::StorageError::Transfer)?)
+            .await
+            .map_err(|_| crate::StorageError::Transfer)?;
         sum += len as u64;
     }
     writer.flush().await.map_err(|_| crate::StorageError::Transfer)?;
@@ -380,7 +383,10 @@ impl Browser {
                 }
             })?;
             if let Some(label) = backup {
-                listing["backup"] = json!(label);
+                listing
+                    .as_object_mut()
+                    .ok_or(crate::StorageError::SftpRecovery)?
+                    .insert("backup".into(), json!(label));
             }
             return Ok(listing);
         }
@@ -588,7 +594,10 @@ impl Browser {
     async fn reload(&mut self, base: Url) -> Result<Value> {
         let mut value = self.list(base).await.map_err(|_| crate::StorageError::Unconfirmed)?;
         self.stack.pop();
-        value["back"] = json!(self.stack.len() > 1);
+        value
+            .as_object_mut()
+            .ok_or(crate::StorageError::Unconfirmed)?
+            .insert("back".into(), json!(self.stack.len() > 1));
         Ok(value)
     }
     async fn finalize(&self, tmp: &Url, dest: &Url, tag: Option<&str>) -> Result<()> {

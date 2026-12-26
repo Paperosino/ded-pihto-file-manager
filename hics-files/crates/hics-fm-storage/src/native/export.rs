@@ -63,8 +63,9 @@ pub async fn export_camera(
     }
     let _slot = crate::mtp::SESSION.try_acquire().map_err(|_| crate::StorageError::Busy)?;
     camera::present(row.clone()).await?;
-    let bus = row["uri"]
-        .as_str()
+    let bus = row
+        .get("uri")
+        .and_then(Value::as_str)
         .and_then(|s| s.strip_prefix("mtp://[usb:"))
         .and_then(|s| s.strip_suffix("]/"))
         .ok_or(crate::StorageError::Invalid)?;
@@ -106,8 +107,9 @@ pub async fn export_camera(
         let mut left = stamp.2;
         while left > 0 {
             let n = usize::try_from(left.min(65536)).map_err(|_| crate::StorageError::Limit)?;
-            file.read_exact(&mut buf[..n]).await.map_err(|_| crate::StorageError::MtpPartial)?;
-            send(&mut tx, &buf[..n]).await?;
+            let block = buf.get_mut(..n).ok_or(crate::StorageError::MtpPartial)?;
+            file.read_exact(block).await.map_err(|_| crate::StorageError::MtpPartial)?;
+            send(&mut tx, block).await?;
             left -= n as u64;
         }
         ack(&mut rx, u32::try_from(i + 1).map_err(|_| crate::StorageError::Limit)?).await?;

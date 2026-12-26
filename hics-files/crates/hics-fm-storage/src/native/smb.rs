@@ -102,11 +102,17 @@ pub(super) async fn request(
             while sent < before.2 {
                 let cap = usize::try_from((before.2 - sent).min(65536))
                     .map_err(|_| crate::StorageError::Limit)?;
-                let n = src.read(&mut buf[..cap]).await.map_err(|_| crate::StorageError::Local)?;
+                let n = src
+                    .read(buf.get_mut(..cap).ok_or(crate::StorageError::Limit)?)
+                    .await
+                    .map_err(|_| crate::StorageError::Local)?;
                 if n == 0 {
                     break;
                 }
-                input.write_all(&buf[..n]).await.map_err(|_| crate::StorageError::Connection)?;
+                input
+                    .write_all(buf.get(..n).ok_or(crate::StorageError::Transfer)?)
+                    .await
+                    .map_err(|_| crate::StorageError::Connection)?;
                 sent += n as u64;
                 crate::progress::record(sent, Some(before.2));
             }
@@ -139,7 +145,9 @@ pub(super) async fn request(
         {
             return Err(crate::StorageError::Limit);
         }
-        out.write_all(&buf[..n]).await.map_err(|_| crate::StorageError::Local)?;
+        out.write_all(buf.get(..n).ok_or(crate::StorageError::Transfer)?)
+            .await
+            .map_err(|_| crate::StorageError::Local)?;
         if action == "download" {
             crate::progress::record(bytes as u64, total);
         }

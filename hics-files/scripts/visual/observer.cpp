@@ -163,6 +163,7 @@ static void walk(QQuickItem *i, QRectF viewport, QRectF surface,
 class Monitor final : public QObject {
   QSet<QQuickWindow *> watching;
   int serial = 0;
+  const int frameLimit = qEnvironmentVariableIsSet("HICS_VISUAL_MANAGER_SEQUENCE") ? 80 : 48;
   int presses = 0;
   QElapsedTimer clock;
   void logPointer(QQuickItem *item, const QMouseEvent *e) {
@@ -203,10 +204,10 @@ class Monitor final : public QObject {
     connect(
         w, &QQuickWindow::afterAnimating, w,
         [this, w, pending, last = std::make_shared<QByteArray>()]() mutable {
-          if (busy || serial >= 48 || !w->isExposed())
+          if (busy || serial >= frameLimit || !w->isExposed())
             return;
           QTimer::singleShot(0, w, [this, w, last, pending] {
-            if (busy || serial >= 48 || !w->isExposed())
+            if (busy || serial >= frameLimit || !w->isExposed())
               return;
             // QWindow may already report its requested size while Qt Quick
             // still has the old root. Never force a render of that mixed pair.
