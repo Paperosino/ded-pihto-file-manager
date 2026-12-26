@@ -18,6 +18,18 @@ PASS 5000 × 4096 bytes verified
 
 
 class Gate(unittest.TestCase):
+    def test_incomplete_recovery(self):
+        from check_copy_durability import RECOVERY, verify_recovery
+        for mode, events in RECOVERY.items():
+            log = "\n".join(events)
+            verify_recovery(mode, log)
+            for event in events:
+                for replacement in ("", event + "\n" + event, event + " altered"):
+                    with self.assertRaises(ValueError):
+                        verify_recovery(mode, log.replace(event, replacement))
+            with self.assertRaises(ValueError):
+                verify_recovery(mode, "\n".join(reversed(events)))
+
     def setUp(self):
         env = dict(cpu="cpu", disk="disk", fs="fs", qt="qt", kernel="kernel",
                    rust="rust", sha="a"*40, dirty=False)
@@ -123,7 +135,7 @@ class Gate(unittest.TestCase):
             validate(sample, "cold")
 
     def test_durability_profile(self):
-        from check_copy_durability import verify
+        from check_copy_durability import summary, verify
         def log(journal, files):
             return LOG + "".join(f"SYNC {kind} calls={calls} ns=100 errors=0\n"
                                  for kind, calls in (("journal",journal),("other",files),("directory",files)))
@@ -135,6 +147,18 @@ class Gate(unittest.TestCase):
                     verify(log(wrong, files+85), files)
             with self.assertRaises(ValueError):
                 verify(log(calls, files+1000), files)
+
+        rows = {"profile-normal": verify(log(159, 85), 0),
+                "profile": verify(log(5080, 5085), 5000)}
+        with self.assertRaises(ValueError):
+            summary(rows)
+        rows["profile-mixed"] = verify(log(5080, 2585), 2500)
+        rows["profile-normal"]["wall_ms"] = 250
+        rows["profile"]["wall_ms"] = 251
+        text = summary(rows)
+        self.assertIn("5 000 × 4 КиБ, полный пайплайн с прогрессом", text)
+        self.assertIn("| profile-normal | 159 | within budget |", text)
+        self.assertIn("| profile | 5080 | exceeded |", text)
 
     def test_window_fences(self):
         data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"
