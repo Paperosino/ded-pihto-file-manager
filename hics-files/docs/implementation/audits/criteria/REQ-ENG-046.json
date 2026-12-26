@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
-  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
+  "build": "10778611ab9b939771ca83c70ce206bfbb0ab0c9",
+  "review": "Самопроверка §32 вне DSH. Проверен только указанный сценарий.",
   "criteria": [
+    {
+      "condition": "Безопасно обрабатывать устаревшие индексы проекции",
+      "expected": "Исключение по пути убирает запись, расширение отрицательного условия возвращает её. Недействительный индекс не приводит к панике.",
+      "observed": "Проверены разбор, повторная выборка и поиск по текущей проекции. В ordering путь строится только при запросе поля, в type_ahead имя форматируется для победителя.",
+      "route": "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+      "check": "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection + rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity + rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+      "probes": [
+        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Не вводить индексацию в обход и сведения о размере",
       "expected": "Не вводить индексацию в обход и сведения о размере",
@@ -47,5 +60,5 @@
       "reason": "Осталось 866 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     }
   ],
-  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
+  "criteria_change": "Безопасно обрабатывать устаревшие индексы проекции. Остальные условия сохраняются."
 }

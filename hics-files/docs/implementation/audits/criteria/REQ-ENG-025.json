@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-ENG-025",
   "spec": "| REQ-ENG-025 | `clone()` в горячем пути MUST NOT появляться без замера: комментарий `// PERF:` с номером бенчмарка либо ссылкой на замер в PR. | MUST NOT | клонирование строк/векторов на элемент — главный источник регрессий ([19](19-performance.md) §5) | ревью + бенчмарк горячего пути (`bench-compare.sh`) |",
-  "build": "2fa672cb3094dc47e9aa0a16f9a9d352cdb14f0e",
-  "review": "Самопроверка §32 вне DSH. См. TRASH_TREE.md.",
+  "build": "10778611ab9b939771ca83c70ce206bfbb0ab0c9",
+  "review": "Самопроверка §32 вне DSH. Проверен только указанный сценарий.",
   "criteria": [
+    {
+      "condition": "Не копировать родительский путь для каждого имени при простом фильтре",
+      "expected": "Исключение по пути убирает запись, расширение отрицательного условия возвращает её. Недействительный индекс не приводит к панике.",
+      "observed": "Проверены разбор, повторная выборка и поиск по текущей проекции. В ordering путь строится только при запросе поля, в type_ahead имя форматируется для победителя.",
+      "route": "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+      "check": "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection + rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity + rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
+      "probes": [
+        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Убрать клонирование имени каждой записи при пересчёте",
       "expected": "Убрать клонирование имени каждой записи при пересчёте",
@@ -58,5 +71,5 @@
       "reason": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     }
   ],
-  "criteria_change": "Проверены дерево корзины, кэш и отказы. Общие условия сохранены."
+  "criteria_change": "Не копировать родительский путь для каждого имени при простом фильтре. Остальные условия сохраняются."
 }

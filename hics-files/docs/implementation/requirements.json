@@ -4214,7 +4214,10 @@
         "docs/implementation/COPY_DURABILITY.md",
         "crates/hics-fm-backend-local/src/watch/recursive.rs",
         "crates/hics-fm-backend-local/src/metadata.rs",
-        "crates/hics-fm-backend-local/src/trash_sizes.rs"
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-025.json",
@@ -4225,7 +4228,10 @@
         "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
         "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
         "rust:hics-fm-backend-local:cache_cannot_override_a_replacement_file_or_redirect_files_directory",
-        "rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime"
+        "rust:hics-fm-backend-local:the_cache_is_keyed_by_the_trashinfo_mtime_not_the_directory_mtime",
+        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
       ],
       "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     },
@@ -4243,7 +4249,10 @@
         "crates/hics-fm-backend-local/src/metadata.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
         "crates/hics-fm-backend-local/tests/prepare.rs",
-        "crates/hics-fm-backend-local/src/trash/tree.rs"
+        "crates/hics-fm-backend-local/src/trash/tree.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-026.json",
@@ -4251,7 +4260,10 @@
         "rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
         "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
         "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
-        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege"
+        "rust:hics-fm-backend-local:trash::fallback_copy_tests::fallback_pins_both_roots_preserves_raw_links_and_strips_privilege",
+        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
       ],
       "remaining": "Проверить внутренние параметры, хранение всех имён и замеры каталога, включая старые проекции."
     },
@@ -4597,16 +4609,22 @@
         "crates/hics-fm-backend-local/src/metadata.rs",
         "crates/hics-fm-backend-local/src/namespace.rs",
         "crates/hics-fm-backend-local/src/trash/tree.rs",
-        "crates/hics-fm-backend-local/src/trash_sizes.rs"
+        "crates/hics-fm-backend-local/src/trash_sizes.rs",
+        "crates/hics-fm-qt/src/model/ordering.rs",
+        "crates/hics-fm-qt/src/type_ahead.rs",
+        "crates/hics-fm-core/src/filter.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
         "script:rust-contracts",
         "rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
         "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
-        "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files"
+        "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
+        "rust:hics-fm-qt:model::ordering::projection_tests::path_exclusions_apply_to_the_displayed_projection",
+        "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
+        "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows"
       ],
-      "remaining": "Осталось 866 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "remaining": "Осталось 858 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     },
     {
       "id": "REQ-ENG-047",
@@ -17810,7 +17828,9 @@
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "scripts/check_copy_durability.py",
         "scripts/test-copy-perf.py",
-        "docs/implementation/COPY_DURABILITY.md"
+        "docs/implementation/COPY_DURABILITY.md",
+        "qa/view-perf/actions.cpp",
+        "scripts/view_actions.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
@@ -17819,7 +17839,8 @@
         "script:operation-inventory",
         "script:vfs-listing",
         "script:metadata-window",
-        "script:copy-perf"
+        "script:copy-perf",
+        "script:view-actions"
       ],
       "remaining": "Остальные бюджеты за пределами листинга не покрыты полностью."
     },
@@ -17916,7 +17937,9 @@
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "scripts/check_copy_durability.py",
         "scripts/test-copy-perf.py",
-        "docs/implementation/COPY_DURABILITY.md"
+        "docs/implementation/COPY_DURABILITY.md",
+        "qa/view-perf/actions.cpp",
+        "scripts/view_actions.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
@@ -17924,7 +17947,8 @@
         "script:operation-inventory",
         "script:vfs-listing",
         "qa/listing/window.sh",
-        "script:copy-perf"
+        "script:copy-perf",
+        "script:view-actions"
       ],
       "remaining": "Полный набор бюджетов §4 для релиза не проверен."
     },
@@ -18287,7 +18311,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2447.90 (порог 400), interactive_ms=2519.86 (порог 400)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. startup_ms=2643.56 мс при пороге 400 мс. Это только быстрый профиль."
     },
     {
       "id": "REQ-PERF-177",
@@ -18317,7 +18341,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=23.06 (порог 120), large_tab_ms=307.79 (порог 120)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. empty_tab_ms=11.50 мс при пороге 120 мс. Это только быстрый профиль."
     },
     {
       "id": "REQ-PERF-201",
@@ -18489,12 +18513,15 @@
         "scripts/perf_gate.py",
         "scripts/view_budgets.py",
         "scripts/test-perf-gate.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "qa/view-perf/actions.cpp",
+        "scripts/view_actions.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PLAN-003.json",
         "script:ci-reports",
-        "script:view-budgets"
+        "script:view-budgets",
+        "script:view-actions"
       ],
       "remaining": "Не запущены остальные бюджеты главы 19 на каждом PR."
     },
@@ -26651,13 +26678,16 @@
         "scripts/test-oracles.py",
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "scripts/check_copy_durability.py",
-        "scripts/test-copy-perf.py"
+        "scripts/test-copy-perf.py",
+        "qa/view-perf/actions.cpp",
+        "scripts/view_actions.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-090.json",
         "script:operation-inventory",
         "script:view-perf",
-        "script:copy-perf"
+        "script:copy-perf",
+        "script:view-actions"
       ],
       "remaining": "Не построено полное взаимно однозначное сопоставление имён §4 и бенчмарков."
     },
@@ -30528,7 +30558,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2519.86 (порог 400)"
+      "remaining": "Требуется полная серия на эталоне §3 под Wayland и обеих ФС. Диагностика offscreen. interactive_ms=2703.55 мс при пороге 400 мс. Это только быстрый профиль."
     },
     {
       "id": "REQ-UX-002",
