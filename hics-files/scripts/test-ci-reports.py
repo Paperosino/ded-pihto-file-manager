@@ -108,6 +108,7 @@ def test_controls():
 
 def check():
     test_controls()
+    subprocess.run(["python3", "-B", str(Path(__file__).with_name("test-chapter-pr.py"))], check=True)
     count = workflows()
     with tempfile.TemporaryDirectory() as raw:
         tmp=Path(raw)
