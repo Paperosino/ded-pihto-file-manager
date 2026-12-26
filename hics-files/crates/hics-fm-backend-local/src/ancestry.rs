@@ -55,11 +55,41 @@ pub(crate) fn guard_move(
 }
 
 fn walk(
-    mut current: File,
+    current: File,
     directory: &Uri,
     forbidden: &HashSet<(u32, u32, u64)>,
     worker_context: &OpContext,
 ) -> Result<(), VfsError> {
+    let start = current.try_clone().map_err(|e| VfsError::from_io(e, directory))?;
+    let chain = trace_ancestry(start, directory, forbidden, worker_context)?;
+    verify_ancestry(current, directory, forbidden, worker_context, &chain)
+}
+
+type Location = ((u32, u32, u64), Option<u64>);
+
+// An ancestor can move while the destination inode stays unchanged. Recheck
+// from the pinned directory, including mount transitions and the root.
+fn verify_ancestry(
+    current: File,
+    directory: &Uri,
+    forbidden: &HashSet<(u32, u32, u64)>,
+    worker_context: &OpContext,
+    expected: &[Location],
+) -> Result<(), VfsError> {
+    let observed = trace_ancestry(current, directory, forbidden, worker_context)?;
+    if observed.as_slice() != expected {
+        return Err(VfsError::DestinationChanged { uri: directory.clone() });
+    }
+    Ok(())
+}
+
+fn trace_ancestry(
+    mut current: File,
+    directory: &Uri,
+    forbidden: &HashSet<(u32, u32, u64)>,
+    worker_context: &OpContext,
+) -> Result<Vec<Location>, VfsError> {
+    let mut chain = Vec::new();
     let mut seen = HashSet::new();
     for _ in 0..=10_000 {
         worker_context.blocking_copy_step()?;
@@ -69,6 +99,7 @@ fn walk(
             return Err(VfsError::DestinationInsideSource { uri: directory.clone() });
         }
         let location = (key(id), id.mount_id);
+        chain.push(location);
         if !seen.insert(location) {
             return Err(VfsError::InvalidInput("destination ancestry cycle".into()));
         }
@@ -91,9 +122,37 @@ fn walk(
         .map_err(|e| VfsError::from_io(e, directory))?;
         let parent_id = identity(&parent, directory)?;
         if location == (key(parent_id), parent_id.mount_id) {
-            return Ok(());
+            return Ok(chain);
         }
         current = parent;
     }
     Err(VfsError::InvalidInput("destination ancestry depth budget exceeded".into()))
+}
+
+#[cfg(test)]
+mod ancestry_change_tests {
+    use super::*;
+
+    #[test]
+    fn reparented_ancestor_changes_chain_even_with_same_leaf_and_depth()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let left = temp.path().join("left");
+        let right = temp.path().join("right");
+        let leaf = left.join("parent/leaf");
+        std::fs::create_dir_all(&leaf)?;
+        std::fs::create_dir(&right)?;
+        let uri = Uri::from_absolute_bytes(leaf.as_os_str().as_encoded_bytes())?;
+        let pinned = File::open(&leaf)?;
+        let context = OpContext::new(hics_fm_core::DirGeneration(1));
+        let forbidden = HashSet::new();
+        let chain = trace_ancestry(pinned.try_clone()?, &uri, &forbidden, &context)?;
+        verify_ancestry(pinned.try_clone()?, &uri, &forbidden, &context, &chain)?;
+        std::fs::rename(left.join("parent"), right.join("parent"))?;
+        assert!(matches!(
+            verify_ancestry(pinned, &uri, &forbidden, &context, &chain),
+            Err(VfsError::DestinationChanged { .. })
+        ));
+        Ok(())
+    }
 }
