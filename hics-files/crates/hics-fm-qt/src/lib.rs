@@ -505,104 +505,99 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(test)]
-    mod tests {
-        use super::*;
-
-        #[test]
-        fn both_catalogs_carry_every_string_the_accessible_tree_needs() {
-            for (language, text) in [("en", EN_TS), ("ru", RU_TS)] {
-                let catalog = parse(text);
-                // A catalog that parsed to (almost) nothing would make every check below pass.
-                let messages: usize = catalog.values().map(BTreeMap::len).sum();
-                assert!(messages > 400, "{language}: only {messages} messages parsed");
-                let verdict = check(&catalog, REQUIRED);
-                assert!(
-                    verdict.is_ok(),
-                    "{language}: {:?}",
-                    verdict.err().map(|(entry, reason)| (entry.context, entry.source, reason))
-                );
-            }
-        }
-
-        #[test]
-        fn russian_plural_for_the_entry_count_has_three_forms() {
-            let catalog = parse(RU_TS);
-            let forms = catalog["FileView"]["%n entries"].split('\u{1f}').collect::<Vec<_>>();
-            assert_eq!(forms.len(), 3, "{forms:?}");
-            assert!(forms.iter().all(|form| form.contains("%n")), "{forms:?}");
-        }
-
-        #[test]
-        fn a_string_is_judged_by_its_own_context() {
-            // The row strings live in `FileDelegate`, not in `HicsFileManager`: Qt derives the
-            // context from the file name, and asking the wrong file answers "missing" even
-            // though the translation exists. This is the failure the module was written for.
-            let catalog = parse(RU_TS);
-            let wrong = Required { context: "FileView", source: "Folder" };
+    #[test]
+    fn both_catalogs_carry_every_string_the_accessible_tree_needs() {
+        for (language, text) in [("en", EN_TS), ("ru", RU_TS)] {
+            let catalog = parse(text);
+            // A catalog that parsed to (almost) nothing would make every check below pass.
+            let messages: usize = catalog.values().map(BTreeMap::len).sum();
+            assert!(messages > 400, "{language}: only {messages} messages parsed");
+            let verdict = check(&catalog, REQUIRED);
             assert!(
-                matches!(check(&catalog, &[wrong]), Err((_, Missing::Source))),
-                "unexpected lookup result for {} in {}: {:?}",
-                wrong.source,
-                wrong.context,
-                check(&catalog, &[wrong])
-            );
-            let wrong_context = Required { context: "FolderTree", source: "Folder" };
-            assert!(
-                matches!(check(&catalog, &[wrong_context]), Err((_, Missing::Source))),
-                "unexpected lookup result for {} in {}: {:?}",
-                wrong_context.source,
-                wrong_context.context,
-                check(&catalog, &[wrong_context])
-            );
-            let right = Required { context: "FileDelegate", source: "Folder" };
-            assert!(
-                check(&catalog, &[right]).is_ok(),
-                "unexpected lookup result for {} in {}: {:?}",
-                right.source,
-                right.context,
-                check(&catalog, &[right])
+                verdict.is_ok(),
+                "{language}: {:?}",
+                verdict.err().map(|(entry, reason)| (entry.context, entry.source, reason))
             );
         }
+    }
 
-        #[test]
-        fn an_unfinished_or_emptied_translation_is_rejected() {
-            let text = r#"<?xml version='1.0' encoding='utf-8'?>
+    #[test]
+    fn russian_plural_for_the_entry_count_has_three_forms() {
+        let catalog = parse(RU_TS);
+        let forms = catalog["FileView"]["%n entries"].split('\u{1f}').collect::<Vec<_>>();
+        assert_eq!(forms.len(), 3, "{forms:?}");
+        assert!(forms.iter().all(|form| form.contains("%n")), "{forms:?}");
+    }
+
+    #[test]
+    fn a_string_is_judged_by_its_own_context() {
+        // The row strings live in `FileDelegate`, not in `HicsFileManager`: Qt derives the
+        // context from the file name, and asking the wrong file answers "missing" even
+        // though the translation exists. This is the failure the module was written for.
+        let catalog = parse(RU_TS);
+        let wrong = Required { context: "FileView", source: "Folder" };
+        assert!(
+            matches!(check(&catalog, &[wrong]), Err((_, Missing::Source))),
+            "unexpected lookup result for {} in {}: {:?}",
+            wrong.source,
+            wrong.context,
+            check(&catalog, &[wrong])
+        );
+        let wrong_context = Required { context: "FolderTree", source: "Folder" };
+        assert!(
+            matches!(check(&catalog, &[wrong_context]), Err((_, Missing::Source))),
+            "unexpected lookup result for {} in {}: {:?}",
+            wrong_context.source,
+            wrong_context.context,
+            check(&catalog, &[wrong_context])
+        );
+        let right = Required { context: "FileDelegate", source: "Folder" };
+        assert!(
+            check(&catalog, &[right]).is_ok(),
+            "unexpected lookup result for {} in {}: {:?}",
+            right.source,
+            right.context,
+            check(&catalog, &[right])
+        );
+    }
+
+    #[test]
+    fn an_unfinished_or_emptied_translation_is_rejected() {
+        let text = r#"<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1"><context><name>FileView</name>
 <message><source>Contents of folder %1</source><translation type="unfinished"></translation></message>
 </context></TS>"#;
-            let catalog = parse(text);
-            let entry = Required { context: "FileView", source: "Contents of folder %1" };
-            assert_eq!(check(&catalog, &[entry]), Err((entry, Missing::Translation)));
-        }
+        let catalog = parse(text);
+        let entry = Required { context: "FileView", source: "Contents of folder %1" };
+        assert_eq!(check(&catalog, &[entry]), Err((entry, Missing::Translation)));
+    }
 
-        #[test]
-        fn a_translation_that_drops_a_placeholder_is_rejected() {
-            let text = r#"<?xml version='1.0' encoding='utf-8'?>
+    #[test]
+    fn a_translation_that_drops_a_placeholder_is_rejected() {
+        let text = r#"<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1"><context><name>QuickView</name>
 <message><source>Quick view: %1</source><translation>Быстрый просмотр</translation></message>
 </context></TS>"#;
-            let catalog = parse(text);
-            let entry = Required { context: "QuickView", source: "Quick view: %1" };
-            assert_eq!(check(&catalog, &[entry]), Err((entry, Missing::Translation)));
-        }
+        let catalog = parse(text);
+        let entry = Required { context: "QuickView", source: "Quick view: %1" };
+        assert_eq!(check(&catalog, &[entry]), Err((entry, Missing::Translation)));
+    }
 
-        #[test]
-        fn entities_and_byte_elements_survive_parsing() {
-            let text = r#"<?xml version='1.0' encoding='utf-8'?>
+    #[test]
+    fn entities_and_byte_elements_survive_parsing() {
+        let text = r#"<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1"><context><name>NewFolderEditor</name>
 <message><source>Byte name: <byte value="x5c"/>xHH &amp; more</source><translation>Байтовое имя: <byte value="x5c"/>xHH &amp; ещё</translation></message>
 </context></TS>"#;
-            let catalog = parse(text);
-            assert!(
-                catalog["NewFolderEditor"].contains_key(r"Byte name: \xHH & more"),
-                "{:?}",
-                catalog
-            );
-            assert_eq!(
-                catalog["NewFolderEditor"][r"Byte name: \xHH & more"],
-                r"Байтовое имя: \xHH & ещё"
-            );
-        }
+        let catalog = parse(text);
+        assert!(
+            catalog["NewFolderEditor"].contains_key(r"Byte name: \xHH & more"),
+            "{:?}",
+            catalog
+        );
+        assert_eq!(
+            catalog["NewFolderEditor"][r"Byte name: \xHH & more"],
+            r"Байтовое имя: \xHH & ещё"
+        );
     }
 }
