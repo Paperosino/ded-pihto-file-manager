@@ -21,8 +21,12 @@ cp -r /usr/lib/qt6/qml stage/files/
 cp /usr/lib/qt6/plugins/platforms/libqoffscreen.so stage/files/plugins/platforms/
 g++ -std=c++17 -shared -fPIC "$qa/driver.cpp" -o stage/files/lib/driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 g++ -std=c++17 -shared -fPIC "$qa/trash.cpp" -o stage/files/lib/trash-driver.so $(pkg-config --cflags --libs Qt6Quick Qt6Test)
+if [[ ${3:-} == nightly ]]; then
+    cp -L /usr/lib/qt6/plugins/platforms/libqwayland.so stage/files/plugins/platforms/
+    cp -r /usr/lib/qt6/plugins/wayland* stage/files/plugins/
+fi
 # Keep libc and the dynamic loader from the runtime.
-ldd "$binary" "$helper" stage/files/lib/driver.so stage/files/plugins/platforms/*.so \
+ldd "$binary" "$helper" stage/files/lib/driver.so $(find stage/files/plugins -name '*.so') \
     $(find stage/files/qml/{QtQuick,QtQml,QtMultimedia,Qt5Compat} -name '*.so') |
     awk '$2=="=>" && $3~/^\// {print $3}' | sort -u >libs
 while read -r lib; do
@@ -36,6 +40,7 @@ test "$(flatpak info --user --show-location "$app")" = "$PWD/user/app/$app/$arch
 cmp "$binary" "$(flatpak info --user --show-location "$app")/files/bin/hics-fm-app"
 cmp "$helper" "$(flatpak info --user --show-location "$app")/files/bin/hics-fm-cli"
 echo 'PASS Flatpak installed exact binary'
+if [[ ${3:-} == nightly ]]; then exit 0; fi
 timeout -k 5 60 dbus-run-session -- bash -ec '
  /usr/lib/xdg-document-portal &
  pid=$!

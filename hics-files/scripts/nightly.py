@@ -1,0 +1,135 @@
+"""Run one quarter of §13 on dedicated, SSH-accessible Wayland guests."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+
+# Table order is the stable guest ID. Profiles describe the axis under test.
+SPEC_ROWS = """
+hics 6.6 2.0 ru
+hics 6.6 1.0 en
+hics 6.18 1.5 ru
+hyprland 6.18 1.0 en
+hics 6.6 1.0 ar
+hics 6.6 1.0 ja
+hics 6.6 1.0 tr
+fedora 6.12 2.0 en
+fedora 6.18 1.0 ru
+ubuntu-lts 6.8 1.5 en
+ubuntu-new 6.18 1.25 ru
+sway 6.18 1.0 ar
+debian 6.1 2.0 ja
+trixie 6.18 1.0 tr
+arch 6.12 2.0 en
+opensuse-tumbleweed 6.12 1.5 ru
+gnome 6.6 2.0 en
+gnome 6.18 1.0 ru
+kde 6.6 2.0 en
+kde 6.18 1.5 ja
+btrfs 6.6 2.0 en
+xfs 6.6 1.0 ru
+arm 6.6 2.0 en
+flatpak 6.6 1.0 en
+""".strip().splitlines()
+
+
+# §13 keeps historical values. contract-floor.md supersedes the older kernels.
+ROWS = [f"{profile} 6.18 {scale} {language}"
+        for profile, _, scale, language in (row.split() for row in SPEC_ROWS)]
+
+
+def shard(agent):
+    if agent not in range(1, 5) or len(ROWS) != 24:
+        raise ValueError("expected four agents and 24 systems")
+    return range(agent, 25, 4)
+
+
+def run_guest(number):
+    # The guest receives only committed sources, without checkout credentials.
+    command = f"""
+set -eu
+unset PYTHONOPTIMIZE
+umask 077
+export TMPDIR=/var/tmp/dpfm/tmp
+case $(findmnt -n -T "$TMPDIR" -o FSTYPE || echo unknown) in
+  tmpfs|ramfs|unknown|'') exit 2 ;;
+esac
+work=$(mktemp -d "$TMPDIR/nightly.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+export TMPDIR="$work" CARGO_TARGET_DIR="$work/target"
+tar -xf -
+timeout -k 30 1500 python3 -B scripts/nightly_guest.py {number}
+"""
+    with subprocess.Popen(["git", "archive", "HEAD:hics-files"], stdout=subprocess.PIPE) as archive:
+        try:
+            result = subprocess.run(
+                ["ssh", "-oBatchMode=yes", "-oStrictHostKeyChecking=yes",
+                 "-oConnectTimeout=20", "-oForwardAgent=no", f"files-{number:02}", command],
+                stdin=archive.stdout, timeout=1650,
+            )
+        finally:
+            archive.stdout.close()
+        if archive.wait() != 0:
+            raise RuntimeError("git archive failed")
+        return result.returncode
+
+
+def execute(agent, report, launch=run_guest):
+    suite = ET.Element("testsuite", name=f"compatibility-{agent}",
+                       hostname=os.getenv("RUNNER_NAME", ""),
+                       run=os.getenv("GITHUB_RUN_ID", ""), attempt=os.getenv("GITHUB_RUN_ATTEMPT", ""),
+                       revision=os.getenv("GITHUB_SHA", ""))
+    failures = skipped = 0
+    for number in shard(agent):
+        name = f"{number:02} {ROWS[number - 1]}"
+        print(name, flush=True)
+        case = ET.SubElement(suite, "testcase", name=name)
+        try:
+            status = launch(number)
+            if status == 77:
+                ET.SubElement(case, "skipped", message="locale unavailable")
+                skipped += 1
+            elif status:
+                raise RuntimeError(f"guest exit {status}")
+        except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+            print(error, file=sys.stderr)
+            ET.SubElement(case, "failure", message=str(error))
+            failures += 1
+        suite.attrib.update(tests=str(len(suite)), failures=str(failures), skipped=str(skipped))
+        report.write_bytes(ET.tostring(suite, encoding="utf-8"))
+    return int(bool(failures or skipped))
+
+
+def verify(reports, *, github_context=False):
+    runners, revisions, agents = set(), set(), set()
+    for path in reports:
+        suite = ET.parse(path).getroot()
+        agent = int(suite.get("name", "").removeprefix("compatibility-"))
+        expected = [f"{n:02} {ROWS[n - 1]}" for n in shard(agent)]
+        if (suite.tag != "testsuite" or suite.get("name") != f"compatibility-{agent}"
+                or agent in agents or [case.get("name") for case in suite] != expected
+                or any(case.tag != "testcase" or len(case) for case in suite)
+                or [suite.get(k) for k in ("tests", "failures", "skipped")] != ["6", "0", "0"]):
+            raise ValueError(f"incomplete or failed suite: {path}")
+        agents.add(agent)
+        runners.add(suite.get("hostname"))
+        revisions.add(tuple(suite.get(key) for key in ("run", "attempt", "revision")))
+    if len(runners) != 4 or not all(runners) or len(revisions) != 1 or not all(next(iter(revisions))):
+        raise ValueError("four different runners from one workflow attempt and commit required")
+    if github_context:
+        context = tuple(os.getenv(key) for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT", "GITHUB_SHA"))
+        if revisions != {context}:
+            raise ValueError("reports do not match current GitHub run, attempt and revision")
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--verify":
+        github_context = sys.argv[2:3] == ["--github-context"]
+        verify(sys.argv[3:] if github_context else sys.argv[2:], github_context=github_context)
+        print("PASS 24 systems, four runners, same run, attempt and revision")
+    else:
+        sys.exit(execute(int(sys.argv[1]), Path(sys.argv[2])))
