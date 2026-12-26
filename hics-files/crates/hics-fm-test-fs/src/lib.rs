@@ -1,5 +1,6 @@
 //! Disk assertions shared by the test targets. No runtime or backend dependencies.
 #![forbid(unsafe_code)]
+pub mod supervisor;
 
 /// Assert that the named entry itself is missing, including dangling links.
 /// A permission error, symlink loop or non-directory parent is not proof of absence.

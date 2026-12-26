@@ -737,56 +737,15 @@ mod mime_worker_tests {
         Ok(())
     }
 
-    #[test]
-    fn cached_file_replaced_by_fifo_cannot_block_projection_or_sniff()
+    #[tokio::test(start_paused = true)]
+    async fn cached_file_replaced_by_fifo_cannot_block_projection_or_sniff()
     -> Result<(), Box<dyn std::error::Error>> {
-        const CHILD: &str = "HICS_FM_MIME_FIFO_CHILD";
-        if std::env::var_os(CHILD).is_none() {
-            let mut child = std::process::Command::new(std::env::current_exe()?)
-                .args(["--exact", "row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff", "--nocapture"])
-                .env(CHILD, "1")
-                // A child libtest must not interleave its harness with the parent's
-                // machine-readable results. Its failure output remains diagnostic.
-                .stdout(std::process::Stdio::piped())
-                .stderr(std::process::Stdio::piped())
-                .spawn()?;
-            // Wait for child readiness, not a polling sleep. A deliberately regressed
-            // blocking FIFO open must fail this parent without hanging the suite.
-            let (completed, status) = std::sync::mpsc::sync_channel(1);
-            use rustix::process::{Pid, PidfdFlags, Signal, pidfd_open, pidfd_send_signal};
-            let pidfd = match pidfd_open(Pid::from_child(&child), PidfdFlags::empty()) {
-                Ok(fd) => fd,
-                Err(error) => {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(error.into());
-                },
-            };
-            let waiter = std::thread::spawn(move || {
-                let _ = completed.send(child.wait_with_output());
-            });
-            match status.recv_timeout(std::time::Duration::from_secs(3)) {
-                Ok(result) => {
-                    let output = result?;
-                    assert!(
-                        output.status.success(),
-                        "FIFO MIME child failed: stdout={}; stderr={}",
-                        String::from_utf8_lossy(&output.stdout),
-                        String::from_utf8_lossy(&output.stderr)
-                    );
-                },
-                Err(error) => {
-                    // A pidfd targets this child even after numeric PID reuse.
-                    if let Err(e) = pidfd_send_signal(&pidfd, Signal::KILL) {
-                        if e != rustix::io::Errno::SRCH {
-                            return Err(e.into());
-                        }
-                    }
-                    let _ = waiter.join();
-                    return Err(format!("FIFO MIME child did not complete: {error}").into());
-                },
-            }
-            waiter.join().map_err(|_| "FIFO child waiter failed")?;
+        let tmp = tempfile::tempdir()?;
+        if hics_fm_test_fs::supervisor::isolated_case(
+            "row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff",
+            std::time::Duration::from_secs(3),
+            tmp.path(),
+        )? {
             return Ok(());
         }
         let root = tempfile::tempdir()?;

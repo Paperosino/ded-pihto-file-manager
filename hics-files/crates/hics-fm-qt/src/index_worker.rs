@@ -177,7 +177,7 @@ async fn finish_worker(child: &mut tokio::process::Child, token: &CancellationTo
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn cancellation_interrupts_exit_grace() -> Result<(), Box<dyn std::error::Error>> {
         let mut child =
             tokio::process::Command::new("/usr/bin/sleep").arg("5").kill_on_drop(true).spawn()?;
@@ -193,7 +193,21 @@ mod tests {
             let start = std::time::Instant::now();
             token.cancel();
             let limit = Duration::from_millis(100);
-            assert!(!tokio::time::timeout(limit, wait).await?, "cancelled search accepted");
+            // Register the cancellation grace, then check both sides of its
+            // boundary. Process reaping is real and must not auto-advance.
+            let cancelled = hics_fm_test_fs::disk_guard!(limit, async {
+                for advance in [49, 1] {
+                    tokio::select! {
+                        biased;
+                        _ = &mut wait => return Err("worker ended before grace"),
+                        () = std::future::ready(()) => {}
+                    }
+                    tokio::time::advance(Duration::from_millis(advance)).await;
+                }
+                Ok(wait.await)
+            })
+            .await??;
+            assert!(!cancelled, "cancelled search accepted");
             assert!(start.elapsed() <= limit, "cancellation took {:?}", start.elapsed());
         }
         assert!(child.try_wait()?.is_some(), "delayed child still alive");

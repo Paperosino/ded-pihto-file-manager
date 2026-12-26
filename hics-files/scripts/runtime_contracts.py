@@ -35,7 +35,7 @@ def paused(body):
 def real_waits(body):
     code = re.sub(r"//[^\n]*", "", body)
     # Tokio's virtual time cannot advance a blocking std channel or a parked thread.
-    blocking = re.findall(r"\b(?:recv_timeout|park_timeout|disk_guard!?)\s*\(", code)
+    blocking = re.findall(r"\b(?:recv_timeout|park_timeout|wait_timeout|disk_guard!?|isolated_case|bounded_child)\s*\(", code)
     deadlines = re.findall(r"\b(?:timeout|timeout_at)\s*\(", code)
     return len(blocking) + (0 if paused(body) else len(deadlines))
 
@@ -45,10 +45,20 @@ def check_debt(observed, known):
 
 
 def test_clock(body, label):
-    require(not re.search(r"\b(?:sleep|sleep_until)\s*\(", body), f"test sleep in {label}")
-    if re.search(r"\b(?:advance|debounce)\s*\(", body):
-        require(bool(re.search(r"start_paused\s*=\s*true|time::pause\(\)", body)),
-                f"uncontrolled clock in {label}")
+    code = re.sub(r"//[^\n]*", "", body)
+    require(not re.search(r"\b(?:sleep|sleep_until)\s*\(", code), f"test sleep in {label}")
+    timers = re.search(r"\b(?:advance|debounce|timeout|timeout_at|interval_at|shutdown_timeout)\s*\("
+                       r"|(?<!\.)\binterval\s*\(", code)
+    if not timers and not real_waits(body):
+        return
+    # Shutdown consumes the runtime synchronously, outside block_on.
+    shutdown = re.search(
+        r"let\s+(\w+)\s*=\s*tokio::runtime::Builder::new_current_thread\(\)"
+        r"\s*\.enable_time\(\)\s*\.start_paused\(true\)\s*\.build\(\)", code)
+    if (shutdown and not timers and code.count("Builder::") == 1
+            and re.search(r"\bfinish\(\s*" + shutdown[1] + r"\s*,", code[shutdown.end():])):
+        return
+    require(paused(body), f"uncontrolled clock in {label}")
 
 
 def listing(source):
@@ -78,7 +88,7 @@ def main():
             if waits:
                 name = re.search(r"\bfn\s+(\w+)", body)[1]
                 debt.add(f"{path}::{name} {waits}")
-    # Outstanding findings, not waivers. Removing a wait also requires retiring its entry.
+    # Keep real OS watchdogs inventoried even when the test clock is frozen.
     check_debt(debt, set(Path("tooling/real-test-waits.txt").read_text().splitlines()))
     require(real_waits("#[tokio::test(start_paused = true)] disk_guard!(limit, step)") == 1,
             "virtual time cannot hide the disk watchdog")
@@ -103,7 +113,11 @@ def main():
     rejects(runtime, "tokio::spawn(task);", "qt", "detached")
     rejects(runtime, "use tokio::runtime::Handle;", "ops", "runtime")
     rejects(test_clock, "std::thread::sleep(delay);", "sleep")
-    rejects(test_clock, "time::advance(delay).await;", "timer")
+    for call in ("time::advance(delay).await;", "interval(period)", "rx.recv_timeout(t)",
+                 "disk_guard!(limit, work)", "isolated_case(name, t, dir)", "bounded_child(cmd, t)"):
+        rejects(test_clock, "#[tokio::test(start_paused = false)] " + call, "timer")
+        test_clock("#[tokio::test(start_paused = true)] " + call, "timer")
+    rejects(test_clock, "#[test] // start_paused = true\n timeout(t, task)", "timer")
     print(f"INFO Rust tests={tests} paused={timers} real timeout candidates={len(debt)}")
     print("PASS runtime contracts")
 

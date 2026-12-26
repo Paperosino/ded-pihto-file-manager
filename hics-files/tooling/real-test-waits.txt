@@ -3,7 +3,7 @@ crates/hics-fm-backend-local/src/watch.rs::deletion_cancellation_and_deadline_ar
 crates/hics-fm-backend-local/src/watch.rs::deletion_releases_the_only_native_slot_before_polling_is_dropped 1
 crates/hics-fm-backend-local/src/watch.rs::dropping_receive_during_fallback_registration_preserves_pending_transition 1
 crates/hics-fm-backend-local/src/watch.rs::independent_watch_ids_survive_fallback 1
-crates/hics-fm-backend-local/tests/trash_safety.rs::fifo_trashinfo_is_opened_without_blocking 2
+crates/hics-fm-backend-local/tests/trash_safety.rs::fifo_trashinfo_is_opened_without_blocking 1
 crates/hics-fm-backend-local/tests/trash_safety.rs::read_info_never_reads_a_non_regular_body 1
 crates/hics-fm-ops/tests/copy.rs::disk_guard_ignores_virtual_jumps_and_expires_on_stalled_work 2
 crates/hics-fm-ops/tests/copy.rs::explicit_cancel_after_publication_keeps_one_durable_commit 2
@@ -16,3 +16,5 @@ crates/hics-fm-qt/src/index_worker.rs::cancellation_interrupts_exit_grace 1
 crates/hics-fm-qt/src/mount_signals.rs::bus_event 1
 crates/hics-fm-qt/src/row.rs::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff 1
 crates/hics-fm-search/src/recovery.rs::restart_after_pending_event 1
+crates/hics-fm-test-fs/src/supervisor.rs::killed_child_is_not_a_crash_receipt 1
+crates/hics-fm-test-fs/src/supervisor.rs::missing_test_cannot_pass 1

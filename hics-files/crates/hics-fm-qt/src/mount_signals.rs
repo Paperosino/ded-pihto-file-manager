@@ -41,7 +41,7 @@ async fn monitor_bus() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn bus_event() -> Result<(), Box<dyn std::error::Error>> {
         use std::{
             io::{BufRead, BufReader},
@@ -82,8 +82,11 @@ mod tests {
                 )
                 .await?;
             assert!(
-                tokio::time::timeout(std::time::Duration::from_secs(2), receive(&mut stream))
-                    .await?,
+                hics_fm_test_fs::disk_guard!(
+                    std::time::Duration::from_secs(2),
+                    receive(&mut stream)
+                )
+                .await?,
                 "missing signal {name}"
             );
         }

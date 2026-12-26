@@ -1961,6 +1961,7 @@ dependencies = [
  "gio",
  "hics-fm-backend-local",
  "hics-fm-core",
+ "hics-fm-test-fs",
  "hics-fm-unicode",
  "hics-fm-vfs",
  "ignore",
@@ -2023,8 +2024,10 @@ name = "hics-fm-test-fs"
 version = "0.1.0"
 dependencies = [
  "hics-fm-core",
+ "rustix 1.1.6",
  "tempfile",
  "thiserror 2.0.18",
+ "tokio",
 ]
 
 [[package]]

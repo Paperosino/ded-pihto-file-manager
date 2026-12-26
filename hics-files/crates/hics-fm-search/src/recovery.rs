@@ -144,8 +144,8 @@ mod tests {
     use super::*;
     use std::{os::unix::process::ExitStatusExt, process::Command};
 
-    #[test]
-    fn restart_after_pending_event() -> Result<()> {
+    #[tokio::test(start_paused = true)]
+    async fn restart_after_pending_event() -> Result<()> {
         const CHILD: &str = "HICS_FM_SEARCH_PENDING_TEST_DIR";
         if let Some(dir) = env::var_os(CHILD) {
             let base = PathBuf::from(dir);
@@ -153,13 +153,7 @@ mod tests {
             let cache = base.join("cache");
             let watcher = durable::Changes::attach(&cache, false, &|| false)?;
             fs::write(root.join("new.txt"), b"after")?;
-            let until = Instant::now() + Duration::from_secs(5);
-            while !watcher.pending() {
-                if Instant::now() >= until {
-                    return Err("no watcher notification".into());
-                }
-                std::thread::park_timeout(Duration::from_millis(10));
-            }
+            watcher.wait_for_notification()?;
             assert!(
                 cache.join("catalog-v3/pending").is_file(),
                 "notification preceded persistent intent"
@@ -180,12 +174,14 @@ mod tests {
             Ok(serde_json::from_str(&run(&root, "new", Some(&cache), false, || false)?)?)
         };
         assert_eq!(query()?["rows"], json!([]), "fixture contained a result before mutation");
-        let status = Command::new(env::current_exe()?)
-            .args(["--exact", "recovery::tests::restart_after_pending_event"])
-            .env(CHILD, tmp.path())
-            // The killed child cannot emit a complete libtest summary.
-            .stdout(std::process::Stdio::null())
-            .status()?;
+        let status = hics_fm_test_fs::supervisor::bounded_child(
+            Command::new(env::current_exe()?)
+                .args(["--exact", "recovery::tests::restart_after_pending_event"])
+                .env(CHILD, tmp.path())
+                // The killed child cannot emit a complete libtest summary.
+                .stdout(std::process::Stdio::null()),
+            Duration::from_secs(5),
+        )?;
         assert_eq!(status.signal(), Some(libc::SIGKILL), "writer did not die in pending window");
         let slot = cache.join("catalog-v3");
         assert!(slot.join(PENDING).is_file(), "pending work did not survive process loss");

@@ -842,6 +842,11 @@ impl Changes {
             || !inherited(&self.scope.path, self.respect)
                 .is_ok_and(|current| current == self.inherited)
     }
+    #[cfg(test)]
+    pub(super) fn wait_for_notification(&self) -> Result<()> {
+        self.events.recv().map_err(|_| "watcher disconnected before notification")?;
+        Ok(())
+    }
     pub(super) fn pending(&self) -> bool {
         !matches!(self.events.try_recv(), Err(std::sync::mpsc::TryRecvError::Empty))
     }

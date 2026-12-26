@@ -13,7 +13,7 @@
 use hics_fm_backend_local::trash::{self, TrashEntry, TrashLocation};
 use std::{
     error::Error,
-    ffi::{CString, OsStr, OsString},
+    ffi::{OsStr, OsString},
     fs,
     io::{Read, Write},
     os::unix::{
@@ -28,9 +28,6 @@ use std::{
 mod trash_home;
 type TestResult = Result<(), Box<dyn Error>>;
 
-/// How long a FIFO probe may take before the test calls it a hang. The probe runs in a
-/// detached thread against a descriptor it owns, so a regression fails this test instead
-/// of wedging the suite (the thread is leaked on purpose when that happens).
 const FIFO_BUDGET: Duration = Duration::from_secs(5);
 
 /// The type bits of an `lstat` mode for a FIFO.
@@ -385,129 +382,60 @@ fn ensure_layout_converges_on_a_valid_private_root() -> TestResult {
     Ok(())
 }
 
-/// Opening a FIFO `.trashinfo` must not block and must be reported, never read.
-///
-/// The probe opens the FIFO exactly the way the reader must — `O_RDONLY | O_NONBLOCK |
-/// O_NOFOLLOW` and nothing else — on a descriptor of its own, so a regression shows up as
-/// this assertion instead of a hung test binary. Old code opened it blocking, which waits
-/// for a writer that never comes.
-#[test]
-fn fifo_trashinfo_is_opened_without_blocking() -> TestResult {
+/// Enclose the real reader, including the forged-entry route, in a killable
+/// child. No second thread or independent open can mask a blocking reader.
+#[tokio::test(start_paused = true)]
+async fn fifo_trashinfo_is_opened_without_blocking() -> TestResult {
+    let tmp = tempfile::tempdir()?;
+    if hics_fm_test_fs::supervisor::isolated_case(
+        "fifo_trashinfo_is_opened_without_blocking",
+        FIFO_BUDGET,
+        tmp.path(),
+    )? {
+        return Ok(());
+    }
     let layout = Layout::new()?;
     let fifo = layout.info().join("pipe.trashinfo");
-    let c_path = CString::new(fifo.as_os_str().as_bytes()).map_err(|_| "interior NUL in path")?;
-    // SAFETY: `c_path` is a NUL-terminated owned CString; mkfifo does not retain it.
-    rustix::fs::mkfifoat(
-        rustix::fs::CWD,
-        c_path.as_c_str(),
-        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-    )?;
+    rustix::fs::mkfifoat(rustix::fs::CWD, &fifo, rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR)?;
     assert_eq!(fi_mode(&fifo)?, S_IFIFO);
-
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let probe_path = fifo.clone();
-    std::thread::spawn(move || {
-        // SAFETY: `c_path` is owned by this closure, NUL-terminated and unused locally.
-        let fd = rustix::fs::open(
-            c_path.as_c_str(),
-            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::CLOEXEC,
-            rustix::fs::Mode::empty(),
-        );
-        let _ = sender.send(fd);
-    });
-    let fd = receiver.recv_timeout(FIFO_BUDGET).map_err(|_| {
-        "opening a FIFO trashinfo blocked: a blocking open would hang every thread that lists the trash"
-    })?;
-    drop(fd?);
-
-    // Listing must never read a FIFO: it has no body, only a queue.
-    // Listing happens on its own thread and reports back, so a regression fails fast.
-    let (sent, received) = std::sync::mpsc::channel();
-    let location = layout.location();
-    std::thread::spawn(move || {
-        let _ = sent.send(trash::list(&location));
-    });
-    let listed = received.recv_timeout(FIFO_BUDGET).map_err(|_| {
-        "listing blocked on a FIFO trashinfo: a read that blocks would freeze every thread that lists the trash"
-    })?;
-    let (entries, problems) = listed?;
-    println!("fifo listing: entries={entries:?} problems={problems:?}");
-    assert!(entries.is_empty(), "a FIFO is not an object");
-    assert!(
-        problems.iter().any(|problem| problem.contains("non-regular")),
-        "the FIFO must be reported as a non-regular file: {problems:?}"
-    );
-
-    // `original_path_of` goes through the same guard for a hand-built entry.
-    let forged = synthetic_entry(OsStr::new("pipe"), &probe_path, &layout.files().join("pipe"));
+    let (entries, problems) = trash::list(&layout.location())?;
+    assert!(entries.is_empty());
+    assert!(problems.iter().any(|problem| problem.contains("non-regular")), "{problems:?}");
+    let forged = synthetic_entry(OsStr::new("pipe"), &fifo, &layout.files().join("pipe"));
     let error = trash::original_path_of(&forged).err().ok_or("a FIFO trashinfo must be refused")?;
-    // The refusal itself is the FIFO's; the exact wording lives in the reader.
     assert!(!error.to_string().is_empty(), "{error}");
     Ok(())
 }
 
-/// The reader must work from the descriptor it validated. The FIFO is the observable
-/// proof: once `read_info` holds a descriptor it can check the type before reading, and a
-/// FIFO body can never be parsed as a `.trashinfo` (a pathname re-read would try).
-/// A `.trashinfo` that is a FIFO with a live writer must never be read or listed: the
-/// reader checks the type of the descriptor it opened before reading a single byte.
-///
-/// The writer stays connected for the whole listing (it only exits on EOF when the test
-/// drops it), so the FIFO cannot reach the "no reader/no writer" state in which it looks
-/// like a vanished entry.
-#[test]
-fn read_info_never_reads_a_non_regular_body() -> TestResult {
+/// Keep both endpoints alive and prove that even one consumed byte is detected.
+#[tokio::test(start_paused = true)]
+async fn read_info_never_reads_a_non_regular_body() -> TestResult {
+    use rustix::fs::{CWD, Mode, OFlags};
+    let tmp = tempfile::tempdir()?;
+    if hics_fm_test_fs::supervisor::isolated_case(
+        "read_info_never_reads_a_non_regular_body",
+        FIFO_BUDGET,
+        tmp.path(),
+    )? {
+        return Ok(());
+    }
     let layout = Layout::new()?;
     let fifo = layout.info().join("entry.trashinfo");
-    let c_path = CString::new(fifo.as_os_str().as_bytes()).map_err(|_| "interior NUL in path")?;
-    // SAFETY: `c_path` is a NUL-terminated owned CString; mkfifo does not retain it.
-    rustix::fs::mkfifoat(
-        rustix::fs::CWD,
-        c_path.as_c_str(),
-        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-    )?;
-    let writer_path = fifo.clone();
-    let (opened, writer_ready) = std::sync::mpsc::channel();
-    let writer = std::thread::spawn(move || {
-        let mut writer = fs::OpenOptions::new().write(true).open(writer_path).ok()?;
-        let _ = writer.write_all(b"[Trash Info]\nPath=/tmp/attacker\n");
-        let _ = opened.send(());
-        // Blocks on read until the test closes the other end, keeping the FIFO alive.
-        let mut sink = [0_u8; 1];
-        let _ = writer.read(&mut sink);
-        Some(writer)
-    });
-    // A reader must exist (the non-blocking type probe) before the writer can connect;
-    // retry briefly so the test does not depend on that internal detail.
-    let mut connected = false;
-    for _ in 0..40 {
-        // SAFETY: probe descriptor opened and closed here; it is never a reader of data.
-        let fd = rustix::fs::open(
-            c_path.as_c_str(),
-            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NONBLOCK | rustix::fs::OFlags::CLOEXEC,
-            rustix::fs::Mode::empty(),
-        );
-        drop(fd);
-        if writer_ready.try_recv().is_ok() {
-            connected = true;
-            break;
-        }
-        // Wait on the channel rather than sleeping: the writer signals as soon as it
-        // connects, so a short blocking receive is both faster and free of a fixed delay
-        // (REQ-TEST-008 forbids sleeps in the fast level).
-        if let Ok(()) = writer_ready.recv_timeout(Duration::from_millis(100)) {
-            connected = true;
-            break;
-        }
-    }
+    rustix::fs::mkfifoat(CWD, &fifo, Mode::RUSR | Mode::WUSR)?;
+    let flags = OFlags::CLOEXEC | OFlags::NONBLOCK | OFlags::NOFOLLOW;
+    let mut reader =
+        fs::File::from(rustix::fs::open(&fifo, flags | OFlags::RDONLY, Mode::empty())?);
+    let mut writer =
+        fs::File::from(rustix::fs::open(&fifo, flags | OFlags::WRONLY, Mode::empty())?);
+    let body = b"[Trash Info]\nPath=/tmp/attacker\n";
+    writer.write_all(body)?;
     let (entries, problems) = trash::list(&layout.location())?;
-    assert!(connected, "precondition: the FIFO has a live writer while the trash is listed");
-    assert!(entries.is_empty(), "a FIFO must never yield an entry");
-    assert!(
-        problems.iter().any(|problem| problem.contains("non-regular")),
-        "the FIFO must be reported, never parsed: {problems:?}"
-    );
-    assert!(writer.join().is_ok(), "the writer thread must not be left running");
+    assert!(entries.is_empty());
+    assert!(problems.iter().any(|problem| problem.contains("non-regular")), "{problems:?}");
+    drop(writer);
+    let mut untouched = Vec::new();
+    reader.read_to_end(&mut untouched)?;
+    assert_eq!(untouched, body);
     Ok(())
 }
 
