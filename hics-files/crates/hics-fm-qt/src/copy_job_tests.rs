@@ -140,7 +140,7 @@ async fn paused_batch_waits_before_begin_and_can_resume_or_cancel() -> Result<()
             run_batch(
                 &engine,
                 &LocalBackend,
-                capture_sources(vec![uri(&source)?]).await,
+                guarded_sources(vec![uri(&source)?]).await?,
                 uri(&target)?,
                 context,
                 BatchOptions::default(),
@@ -299,7 +299,7 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
         std::fs::write(&a, b"a")?;
         std::fs::write(&b, b"b")?;
         std::fs::create_dir(&target)?;
-        let captured = capture_sources(vec![uri(&a)?, uri(&b)?]).await;
+        let captured = guarded_sources(vec![uri(&a)?, uri(&b)?]).await?;
         let backend = PreflightGate {
             blocked: uri(&a)?,
             calls: Arc::default(),
@@ -360,7 +360,11 @@ async fn preflight_pause_finishes_inflight_stat_but_does_not_construct_next_requ
         .await?;
         assert!(
             requested && acknowledged,
-            "preflight pause requested={requested}, acknowledged={acknowledged}"
+            "preflight pause requested={requested}, acknowledged={acknowledged}, phase={}, checked={}, failed={}, error={}",
+            report.phase,
+            report.checked_sources,
+            report.failed,
+            report.error
         );
         assert_eq!(report.pause, PauseStatus::Running);
         let journal = std::fs::read_to_string(temp.path().join("state/undo.jsonl"))?;
@@ -395,7 +399,7 @@ async fn preflight_pause_before_target_can_cancel_without_issuing_any_request()
     let target = temp.path().join("target");
     std::fs::write(&a, b"a")?;
     std::fs::create_dir(&target)?;
-    let captured = capture_sources(vec![uri(&a)?]).await;
+    let captured = guarded_sources(vec![uri(&a)?]).await?;
     let backend = PreflightGate {
         blocked: uri(&a)?,
         calls: Arc::default(),
@@ -473,7 +477,7 @@ async fn active_transfer_reports_data_and_finalization_before_commit() -> Result
         run_batch(
             &engine,
             &LocalBackend,
-            capture_sources(vec![uri(&source)?]).await,
+            guarded_sources(vec![uri(&source)?]).await?,
             uri(&target)?,
             OpContext::new(DirGeneration(1)),
             BatchOptions::default(),
@@ -965,6 +969,24 @@ async fn hardlink_groups_and_cancellation_do_not_publish_unintended_copies()
     hics_fm_test_fs::assert_absent!(target.join("a"), "preflight published a file at {target:?}/a");
     Ok(())
 }
+// Argument evaluation precedes disk_guard(run_batch(...)). Under load a
+// queued stat can otherwise consume its entire virtual deadline before the
+// worker is admitted. Missing fixture identity is not a valid test input here.
+async fn guarded_sources(uris: Vec<Uri>) -> Result<Vec<Source>, Box<dyn Error>> {
+    hics_fm_test_fs::disk_guard!(Duration::from_secs(3), async {
+        let mut sources = Vec::new();
+        for uri in uris {
+            let metadata = LocalBackend
+                .stat(&uri, Follow::NoFollow, StatSync::Refresh, OpContext::new(DirGeneration(1)))
+                .await?;
+            let identity = metadata.local_identity.ok_or("fixture has no local identity")?;
+            sources.push(Source { uri, expected: Some(identity) });
+        }
+        Ok(sources)
+    })
+    .await?
+}
+
 async fn capture_sources(uris: Vec<Uri>) -> Vec<Source> {
     let mut sources = Vec::new();
     for uri in uris {

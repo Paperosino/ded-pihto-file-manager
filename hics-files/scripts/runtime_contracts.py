@@ -35,7 +35,7 @@ def paused(body):
 def real_waits(body):
     code = re.sub(r"//[^\n]*", "", body)
     # Tokio's virtual time cannot advance a blocking std channel or a parked thread.
-    blocking = re.findall(r"\b(?:recv_timeout|park_timeout|wait_timeout|disk_guard!?|isolated_case|bounded_child)\s*\(", code)
+    blocking = re.findall(r"\b(?:recv_timeout|park_timeout|wait_timeout|disk_guard!?|guarded_sources|isolated_case|bounded_child)\s*\(", code)
     deadlines = re.findall(r"\b(?:timeout|timeout_at)\s*\(", code)
     return len(blocking) + (0 if paused(body) else len(deadlines))
 
@@ -114,7 +114,7 @@ def main():
     rejects(runtime, "use tokio::runtime::Handle;", "ops", "runtime")
     rejects(test_clock, "std::thread::sleep(delay);", "sleep")
     for call in ("time::advance(delay).await;", "interval(period)", "rx.recv_timeout(t)",
-                 "disk_guard!(limit, work)", "isolated_case(name, t, dir)", "bounded_child(cmd, t)"):
+                 "guarded_sources(uris)", "disk_guard!(limit, work)", "isolated_case(name, t, dir)", "bounded_child(cmd, t)"):
         rejects(test_clock, "#[tokio::test(start_paused = false)] " + call, "timer")
         test_clock("#[tokio::test(start_paused = true)] " + call, "timer")
     rejects(test_clock, "#[test] // start_paused = true\n timeout(t, task)", "timer")
