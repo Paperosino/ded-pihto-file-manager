@@ -27,8 +27,11 @@ def run(binary, probe, home, count, seconds, target=None, grid=None, dense=False
             env["BENCH_TARGET"] = target.as_uri()
         env["BENCH_START"] = str(time.monotonic_ns())
         result = subprocess.run([binary], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                timeout=seconds+120, check=True)
+                                timeout=seconds+120, check=False)
         exited = time.monotonic_ns()
+        if result.returncode:
+            raise RuntimeError(f"Qt probe rows={count} navigation={bool(target)} grid={grid} "
+                               f"exit={result.returncode} stderr={result.stderr[-2048:]!r}")
         if grid:
             errors = [line for line in result.stderr.splitlines() if b"hics-fm-qml:" in line]
             if errors:
