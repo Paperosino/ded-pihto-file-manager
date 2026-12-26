@@ -251,7 +251,7 @@ mod tests {
                 .is_err(),
             "invalid step was executed"
         );
-        assert!(!target.try_exists()?, "invalid step published a destination");
+        hics_fm_test_fs::assert_absent!(&target, "invalid step published a destination");
         *plan.steps.first_mut().ok_or("missing first step")? = original;
         let receipts = engine
             .copy_tree(
