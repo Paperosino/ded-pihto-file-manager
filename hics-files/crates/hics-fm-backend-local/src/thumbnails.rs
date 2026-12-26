@@ -408,159 +408,235 @@ fn fits_class(bytes: &[u8], class: SizeClass) -> bool {
         && edge(20..24).is_some_and(|value| value <= class.pixels())
 }
 
-fn crc32(bytes: &[u8]) -> u32 {
-    crc32_bytes(bytes.iter())
-}
-fn crc32_bytes<'a>(bytes: impl Iterator<Item = &'a u8>) -> u32 {
-    let mut crc = !0u32;
-    for byte in bytes {
-        crc ^= u32::from(*byte);
-        for _ in 0..8 {
-            crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
-        }
-    }
-    !crc
-}
-
-// Structural validation only. IDAT raster data must still be decoded by the sandbox helper.
-fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
-    if bytes.len() > MAX_PNG_BYTES || !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return None;
-    }
-    let mut offset = 8usize;
-    let mut ihdr = false;
-    let mut idat = false;
-    let mut idat_ended = false;
-    let mut image_bytes = 0usize;
-    let mut palette = false;
-    let mut color = 0;
-    let mut fields = Vec::new();
-    while offset < bytes.len() {
-        let length = u32::from_be_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?)
-            as usize;
-        let start = offset.checked_add(8)?;
-        let end = start.checked_add(length)?;
-        let kind = bytes.get(offset + 4..start)?;
-        let data = bytes.get(start..end)?;
-        let next = end.checked_add(4)?;
-        let expected = u32::from_be_bytes(bytes.get(end..next)?.try_into().ok()?);
-        if crc32(bytes.get(offset + 4..end)?) != expected
-            || !kind.iter().all(u8::is_ascii_alphabetic)
-        {
-            return None;
-        }
-        if !ihdr && kind != b"IHDR" {
-            return None;
-        }
-        match kind {
-            b"IHDR" => {
-                if ihdr || length != 13 {
-                    return None;
-                }
-                let [a, b, c, d, e, f, g, h, depth, color_type, 0, 0, interlace] = *data else {
-                    return None;
-                };
-                let width = u32::from_be_bytes([a, b, c, d]);
-                let height = u32::from_be_bytes([e, f, g, h]);
-                if width == 0 || height == 0 || width > 1024 || height > 1024 || interlace > 1 {
-                    return None;
-                }
-                let valid = match color_type {
-                    0 => matches!(depth, 1 | 2 | 4 | 8 | 16),
-                    2 | 4 | 6 => matches!(depth, 8 | 16),
-                    3 => matches!(depth, 1 | 2 | 4 | 8),
-                    _ => false,
-                };
-                if !valid {
-                    return None;
-                }
-                color = color_type;
-                ihdr = true;
-            },
-            b"IDAT" => {
-                if idat_ended || (color == 3 && !palette) {
-                    return None;
-                }
-                idat = true;
-                image_bytes = image_bytes.checked_add(length)?;
-            },
-            b"IEND" => {
-                return (length == 0 && idat && image_bytes > 0 && next == bytes.len())
-                    .then_some(fields);
-            },
-            b"tEXt" => {
-                let split = data.iter().position(|byte| *byte == 0)?;
-                if split == 0 || split > 79 || fields.len() >= 128 {
-                    return None;
-                }
-                let key = std::str::from_utf8(data.get(..split)?).ok()?;
-                let value = std::str::from_utf8(data.get(split + 1..)?).ok()?;
-                if value.contains('\0') || fields.iter().any(|(old, _)| old == &key) {
-                    return None;
-                }
-                fields.push((key, value));
-            },
-            b"PLTE" => {
-                if palette
-                    || idat
-                    || matches!(color, 0 | 4)
-                    || length == 0
-                    || length % 3 != 0
-                    || length > 768
-                {
-                    return None;
-                }
-                palette = true;
-            },
-            _ => {
-                if kind.first()?.is_ascii_uppercase() {
-                    return None;
-                }
-            },
-        }
-        if idat && kind != b"IDAT" {
-            idat_ended = true;
-        }
-        offset = next;
-    }
-    None
-}
-
-/// Whether a PNG file's metadata is stale, given the source's current facts.
-#[must_use]
-pub fn is_stale(meta: &ThumbnailMeta, uri: &str, mtime: i64, size: u64) -> bool {
-    meta.uri != uri || meta.mtime != mtime || meta.size.is_some_and(|stored| stored != size)
-}
-
-/// Extract thumbnail metadata from a PNG's `tEXt` chunks.
-///
-/// Only the fields the specification requires are read; a file whose chunks cannot be
-/// walked yields nothing, which the caller treats as stale. Implementing the walk here
-/// instead of a full PNG decoder keeps the reader honest about what it actually verifies.
-#[must_use]
-pub fn parse_metadata(bytes: &[u8]) -> Option<ThumbnailMeta> {
-    let fields = png_fields(bytes)?;
-    let field = |key| fields.iter().find(|(name, _)| *name == key).map(|(_, value)| *value);
-    let number = |value: &str| {
-        !value.is_empty()
-            && value.bytes().all(|b| b.is_ascii_digit())
-            && (value == "0" || !value.starts_with('0'))
-    };
-    let mtime = field("Thumb::MTime")?;
-    let size = field("Thumb::Size");
-    if !number(mtime) || size.is_some_and(|value| !number(value)) {
-        return None;
-    }
-    Some(ThumbnailMeta {
-        uri: field("Thumb::URI")?.to_owned(),
-        mtime: mtime.parse().ok()?,
-        size: size.map(str::parse).transpose().ok()?,
-        mime_type: field("Thumb::Mimetype").unwrap_or_default().to_owned(),
-    })
-}
+mod png;
+use png::crc32;
+use png::crc32_bytes;
+pub use png::is_stale;
+pub use png::parse_metadata;
+use png::png_fields;
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    //! tests module for thumbnails.
+    use super::*;
+
+    fn meta(uri: &str, mtime: i64, size: u64) -> ThumbnailMeta {
+        ThumbnailMeta {
+            uri: uri.to_owned(),
+            mtime,
+            size: Some(size),
+            mime_type: "image/png".to_owned(),
+        }
+    }
+
+    #[test]
+    fn each_class_uses_the_specified_directory_and_size() {
+        assert_eq!(SizeClass::Normal.directory(), "normal");
+        assert_eq!(SizeClass::Large.directory(), "large");
+        assert_eq!(SizeClass::XLarge.directory(), "x-large");
+        assert_eq!(SizeClass::XxLarge.directory(), "xx-large");
+        assert_eq!(SizeClass::Normal.pixels(), 128);
+        assert_eq!(SizeClass::XxLarge.pixels(), 1024);
+    }
+
+    /// REQ-THM-004: every field of the metadata decides staleness.
+    #[test]
+    fn a_changed_mtime_or_size_makes_a_thumbnail_stale() {
+        let stored = meta("file:///a.png", 100, 50);
+        assert!(!is_stale(&stored, "file:///a.png", 100, 50), "identical facts are not stale");
+        assert!(is_stale(&stored, "file:///a.png", 101, 50), "an edit moved the mtime");
+        assert!(is_stale(&stored, "file:///a.png", 100, 51), "a replacement changed the size");
+        assert!(is_stale(&stored, "file:///b.png", 100, 50), "another file's picture");
+    }
+
+    /// REQ-THM-005: a small picture is never blown up into a larger class.
+    #[test]
+    fn a_source_smaller_than_the_class_is_not_upscaled() {
+        assert!(
+            !ThumbnailCache::may_write(SizeClass::Large, 64),
+            "a 64 px source must not be upscaled into the large class"
+        );
+        assert!(
+            ThumbnailCache::may_write(SizeClass::Normal, 128),
+            "a 128 px source fills the normal class"
+        );
+        assert!(
+            ThumbnailCache::may_write(SizeClass::Large, 256),
+            "a 256 px source needs the large class"
+        );
+    }
+
+    /// REQ-THM-016: lossless for text, SVG and screenshots; lossy quality 82 otherwise.
+    #[test]
+    fn l2_codec_choice_by_mime_and_screenshot_name() {
+        for (mime, uri) in [
+            ("text/plain", "file:///notes.txt"),
+            ("text/html", "file:///page.html"),
+            ("image/svg+xml", "file:///icon.svg"),
+            ("image/svg+xml; charset=utf-8", "file:///icon.svg"),
+            ("image/png", "file:///Screenshot 2026-12-22 at 10.00.png"),
+            ("image/png", "file:///screen_shot_2.png"),
+            ("image/png", "file:///Снимок экрана 2026-12-22.png"),
+            ("image/png", "file:///скриншот.png"),
+        ] {
+            assert!(
+                ThumbnailCache::l2_is_lossless(mime, uri),
+                "lossless expected for mime={mime} uri={uri}"
+            );
+        }
+        for (mime, uri) in [
+            ("image/jpeg", "file:///photo.jpg"),
+            ("image/png", "file:///photo.png"),
+            ("video/mp4", "file:///clip.mp4"),
+            ("application/pdf", "file:///document.pdf"),
+            ("image/png", "file:///screen.png"),
+        ] {
+            assert!(
+                !ThumbnailCache::l2_is_lossless(mime, uri),
+                "lossy expected for mime={mime} uri={uri}"
+            );
+        }
+        assert_eq!(ThumbnailCache::l2_quality(), 82, "lossy WebP quality");
+        assert_eq!(ThumbnailCache::l2_default_codec(), "webp", "default L2 codec");
+        assert_eq!(ThumbnailCache::l2_codec("webp"), Some("webp"));
+        assert_eq!(ThumbnailCache::l2_codec("avif"), Some("avif"));
+        assert_eq!(ThumbnailCache::l2_codec("png"), None);
+        assert_eq!(ThumbnailCache::l2_codec(""), None);
+    }
+
+    #[test]
+    fn l2_container_check_distinguishes_webp_and_avif() {
+        let mut webp = b"RIFF\x0c\x00\x00\x00WEBPVP8L\x00\x00\x00\x00".to_vec();
+        assert!(ThumbnailCache::l2_container_matches("webp", &webp), "valid VP8L container");
+        assert!(!ThumbnailCache::l2_container_matches("avif", &webp), "WebP accepted as AVIF");
+        assert!(!ThumbnailCache::l2_container_matches("png", &webp), "unknown codec accepted");
+        let mut avif = vec![0, 0, 0, 20, b'f', b't', b'y', b'p'];
+        avif.extend_from_slice(b"avif");
+        avif.extend_from_slice(&[0, 0, 0, 0, b'm', b'i', b'f', b'1']);
+        assert!(ThumbnailCache::l2_container_matches("avif", &avif), "valid AVIF container");
+        assert!(!ThumbnailCache::l2_container_matches("webp", &avif), "AVIF accepted as WebP");
+        webp[0] = b'X';
+        assert!(!ThumbnailCache::l2_container_matches("webp", &webp), "broken RIFF accepted");
+        assert!(!ThumbnailCache::l2_container_matches("webp", b"RIFF"), "short input accepted");
+    }
+
+    /// REQ-THM-006: the directory is created private even under a permissive umask.
+    #[test]
+    fn the_class_directory_is_private() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let directory = cache.class_directory(SizeClass::Normal)?;
+        let mode = fs::symlink_metadata(&directory)?.permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "the cache directory must not be group-readable");
+        Ok(())
+    }
+
+    /// REQ-THM-008: a symlink planted where a thumbnail should be is refused, read and write.
+    #[test]
+    fn a_symlink_in_the_cache_is_refused() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let directory = cache.class_directory(SizeClass::Normal)?;
+        let victim = root.path().join("victim");
+        fs::write(&victim, b"not a thumbnail")?;
+        let path = directory.join(thumbnail_name("file:///a.png"));
+        std::os::unix::fs::symlink(&victim, &path)?;
+
+        let read = cache.read(SizeClass::Normal, "file:///a.png", &meta("file:///a.png", 1, 1));
+        assert!(read.is_err(), "reading must refuse: {read:?}");
+        let write =
+            cache.write(SizeClass::Normal, "file:///a.png", b"png", &meta("file:///a.png", 1, 1));
+        assert!(write.is_err(), "writing must refuse: {write:?}");
+        // The victim is untouched, which is the point of refusing.
+        assert_eq!(fs::read(&victim)?, b"not a thumbnail");
+        Ok(())
+    }
+
+    /// REQ-THM-004: a stale file is reported as a miss and is not deleted.
+    #[test]
+    fn a_stale_thumbnail_is_a_miss_and_stays_on_disk() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        cache.class_directory(SizeClass::Normal)?;
+        let path = cache.path_for(SizeClass::Normal, "file:///a.png");
+        fs::write(&path, png_with_metadata(&meta("file:///a.png", 100, 50)))?;
+
+        // Current facts no longer match.
+        let miss =
+            cache.read(SizeClass::Normal, "file:///a.png", &meta("file:///a.png", 200, 50))?;
+        assert!(miss.is_none(), "a stale thumbnail must not be returned");
+        assert!(path.exists(), "the stale file must not be deleted");
+        Ok(())
+    }
+
+    #[test]
+    fn cache_permissions_and_all_freshness_fields() -> Result<(), CacheError> {
+        let root = tempfile::tempdir()?;
+        let base = root.path().join("thumbnails");
+        let cache = ThumbnailCache::new(&base);
+        let uri = "file:///source.png";
+        let facts = meta(uri, 100, 50);
+        let bytes = png_with_metadata(&facts);
+        let path = cache.write(SizeClass::Large, uri, &bytes, &facts)?;
+        let failed = cache.record_failure(uri, &facts, &|| 777)?;
+        for dir in [
+            base,
+            cache.class_directory(SizeClass::Large)?,
+            cache.fail_root(),
+            cache.fail_root().join(ThumbnailCache::FAIL_APP),
+        ] {
+            assert_eq!(fs::metadata(dir)?.permissions().mode() & 0o777, 0o700);
+        }
+        assert_eq!(fs::metadata(&path)?.permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::metadata(failed)?.permissions().mode() & 0o777, 0o600);
+        for changed in [meta(uri, 101, 50), meta(uri, 100, 51), meta("file:///other.png", 100, 50)]
+        {
+            assert!(
+                cache.read(SizeClass::Large, uri, &changed)?.is_none(),
+                "large thumbnail reused after metadata changed for {uri}: {changed:?}"
+            );
+            assert_eq!(fs::read(&path)?, bytes);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_fresh_thumbnail_is_returned() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = meta("file:///a.png", 100, 50);
+        cache.write(SizeClass::Normal, "file:///a.png", &png_with_metadata(&facts), &facts)?;
+        let hit = cache.read(SizeClass::Normal, "file:///a.png", &facts)?;
+        assert!(hit.is_some(), "a matching thumbnail is returned");
+        Ok(())
+    }
+
+    /// The written file carries the metadata a reader needs, and its mode is `0600`.
+    #[test]
+    fn a_written_thumbnail_is_private_and_records_its_source() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = meta("file:///a b.png", 1700, 4096);
+        let path =
+            cache.write(SizeClass::Large, "file:///a b.png", &png_with_metadata(&facts), &facts)?;
+        let mode = fs::symlink_metadata(&path)?.permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "a thumbnail is readable only by its owner");
+        let bytes = fs::read(&path)?;
+        let parsed = parse_metadata(&bytes)
+            .ok_or_else(|| CacheError::Io(io::Error::other("the metadata is written")))?;
+        assert_eq!(parsed.uri, "file:///a b.png");
+        assert_eq!(parsed.mtime, 1700);
+        assert_eq!(parsed.size, Some(4096));
+        assert_eq!(parsed.mime_type, "image/png");
+        Ok(())
+    }
+
+    /// Build a minimal PNG carrying the four `tEXt` chunks a reader needs.
+    fn png_with_metadata(meta: &ThumbnailMeta) -> Vec<u8> {
+        encode_fail_png(meta, &|| 0)
+    }
+}
+
 #[cfg(test)]
 mod l2_lossless_tests {
     use super::*;

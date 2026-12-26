@@ -76,6 +76,18 @@ impl<'ast> Visit<'ast> for MacroIndices<'_> {
     }
 }
 
+// Nested test modules still have placement constraints. Do not apply production
+// expression checks to their bodies.
+struct TestModules<'a>(&'a Inventory<'a>);
+impl<'ast> Visit<'ast> for TestModules<'_> {
+    fn visit_item_mod(&mut self, module: &'ast ItemMod) {
+        if module.content.is_none() {
+            self.0.record("nested_external_test", module, &module.ident.to_string());
+        } else {
+            visit::visit_item_mod(self, module);
+        }
+    }
+}
 impl<'ast> Visit<'ast> for Inventory<'_> {
     fn visit_path(&mut self, path: &'ast Path) {
         let mut segments = path.segments.iter();
@@ -93,6 +105,9 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
                 m,
                 &m.ident.to_string(),
             );
+            if m.content.is_some() {
+                visit::visit_item_mod(&mut TestModules(self), m);
+            }
         } else {
             visit::visit_item_mod(self, m);
         }

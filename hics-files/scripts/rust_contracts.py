@@ -56,6 +56,7 @@ def main():
             #[non_exhaustive] pub enum Allowed { Ready }
             #[non_exhaustive] pub struct ValidOptions { pub max: usize }
             fn nested(path: &[u8]) { write!(out, "{}", format_args!("{}", path[0])); }
+            #[cfg(test)] mod tests { mod inline { mod separate; } }
             fn leaf(path: &[u8]) -> u8 { path[0] }
             fn open() -> Result<(), ()> { Ok(()) }
             fn example() { let x = Arc::new(Mutex::new(1)); println!("bad"); }
@@ -71,6 +72,11 @@ def main():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
             if Path(path) == sample:
+                if kind in {"inline_test", "nested_external_test"}:
+                    require((kind, detail) in {("inline_test", "tests"), ("nested_external_test", "separate")},
+                            "incorrect nested test placement")
+                    trapped.add(kind)
+                    continue
                 rejects(check, kind, sample, int(number))
                 if kind in {"closed", "config"}:
                     require(detail in {"Status", "BufferLimits"}, "non_exhaustive rejected")
@@ -84,7 +90,7 @@ def main():
                     continue
                 counts[kind] += 1
                 check(kind, Path(path), int(number))
-        require(trapped == {"owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
+        require(trapped == {"inline_test","nested_external_test","owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")
         # Direct crate:: paths are witnesses only. Reexports and aliases need
         # name resolution before a negative result could certify the graph.

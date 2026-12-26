@@ -1,0 +1,468 @@
+use super::*;
+
+pub(super) fn copy_inner(
+    from: &Uri,
+    to: &Uri,
+    options: CopyFileOptions,
+    decision: impl Into<Option<hics_fm_core::ModeDecision>>,
+    context: &OpContext,
+    mut checkpoint: impl FnMut(Checkpoint),
+) -> Result<CopyReceipt, VfsError> {
+    context.blocking_copy_step()?;
+    if options.preserve_acl && !options.preserve_mode {
+        return Err(VfsError::InvalidInput("preserving ACL requires preserving mode".into()));
+    }
+    let (target_parent, target_name) = crate::namespace::split(to)?;
+    let pinned = crate::prepare::pin_copy_source(from, context)?;
+    if let Some(expected) = options.expected_source {
+        let observed = crate::sys::stat_at(
+            pinned.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(|e| VfsError::from_io(e, from))?
+        .local_identity;
+        if observed != Some(expected) {
+            return Err(VfsError::SourceChanged { uri: from.clone() });
+        }
+    }
+    let initial = pinned.metadata().map_err(|e| VfsError::from_io(e, from))?;
+    if !initial.is_file() {
+        return Err(unsupported("copy_file requires a regular source without following symlinks"));
+    }
+    let filesystem =
+        crate::sys::copy_io::filesystem(&pinned).map_err(|e| VfsError::from_io(e, from))?;
+    if matches!(
+        filesystem.f_type,
+        libc::PROC_SUPER_MAGIC
+            | libc::SYSFS_MAGIC
+            | libc::DEBUGFS_MAGIC
+            | libc::TRACEFS_MAGIC
+            | libc::SECURITYFS_MAGIC
+            | libc::CGROUP_SUPER_MAGIC
+            | libc::CGROUP2_SUPER_MAGIC
+    ) {
+        return Err(unsupported("copy pseudo-files requires bounded stream semantics"));
+    }
+    let size = i64::try_from(initial.size())
+        .map_err(|_| VfsError::InvalidInput("file exceeds signed offset range".into()))?;
+    checkpoint(Checkpoint::SourcePinned);
+    context.blocking_copy_step()?;
+    // This trusted proc path reopens the already pinned regular inode, not the user path.
+    let source =
+        crate::namespace::reopen_pin(&pinned, false).map_err(|e| VfsError::from_io(e, from))?;
+    checkpoint(Checkpoint::SourceOpened);
+    context.check()?;
+    let before = source.metadata().map_err(|e| VfsError::from_io(e, from))?;
+    if !source_unchanged(from, &initial, &before) {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    // REQ-META-042: before the copy publishes anything, re-read the inode with
+    // `AT_STATX_FORCE_SYNC`. `fstat` on our own descriptor answers from the kernel's cached
+    // attributes, which may predate a change made by another process on another node (NFS
+    // is the classic case). The forced stat is what makes "the object did not change"
+    // a claim about the file rather than about our cache.
+    let synced = crate::sys::stat_at(pinned.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
+        .map_err(|error| VfsError::from_io(error, from))?;
+    // The forced observation must still describe the object we pinned. Identity alone is
+    // not enough — the file can be truncated in place — so the timestamps and size are
+    // compared too, exactly as the earlier check does.
+    let matches = synced.local_identity.is_some_and(|actual| {
+        actual.device_major == libc::major(initial.dev())
+            && actual.device_minor == libc::minor(initial.dev())
+            && actual.inode == initial.ino()
+    }) && synced.size == Some(initial.size())
+        && synced.mtime.is_some_and(|time| {
+            time.sec == initial.mtime() && i64::from(time.nsec) == initial.mtime_nsec()
+        });
+    if !matches {
+        return Err(VfsError::SourceChanged { uri: from.clone() });
+    }
+    let extra = crate::copy_metadata::Snapshot::read(&source, from, options, context)?;
+    let shared = context
+        .batch_directory
+        .as_ref()
+        .filter(|(dir, _)| dir.local_bytes() == target_parent)
+        .zip(options.expected_target_parent);
+    let target = if let Some(((_, fd), expected)) = shared {
+        check_directory(target_parent, expected, to)?;
+        fd.clone()
+    } else {
+        std::sync::Arc::new(crate::namespace::open(target_parent, to)?)
+    };
+    if let Some(expected) = options.expected_target_parent {
+        let actual = crate::sys::stat_at(
+            target.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(|e| VfsError::from_io(e, to))?
+        .local_identity;
+        if !actual.is_some_and(|actual| expected.matches_observation(actual)) {
+            return Err(VfsError::DestinationChanged { uri: to.clone() });
+        }
+    }
+    let decision = match decision.into() {
+        Some(decision) => decision,
+        None => {
+            context.blocking_copy_step()?;
+            let space = crate::space::measured(&target, to)?;
+            crate::space_mode::for_space(initial.size(), space)
+        },
+    };
+    let map_target = |e| crate::name_policy::leaf_error(e, &target, target_name.as_bytes(), to);
+    let sync_directory = if options.strict_durability && shared.is_some() {
+        Some(target.clone())
+    } else if options.strict_durability {
+        Some(std::sync::Arc::new(
+            opened(&target, c".", libc::O_RDONLY | libc::O_DIRECTORY, 0).map_err(map_target)?,
+        ))
+    } else {
+        None
+    };
+    context.blocking_copy_step()?;
+    // Direct mode changes visibility, not transfer or metadata policy. Reuse the
+    // checked parent descriptor even if its original path has since changed.
+    let direct = decision.mode == hics_fm_core::CopyMode::Direct;
+    let mut named_stage = None;
+    let output = if direct {
+        // Capacity can drop after the UI preflight, including between tree entries.
+        // Never downgrade to a visible partial file without explicit consent.
+        if !context.direct_copy_confirmed {
+            return Err(VfsError::insufficient_space(to, decision.needed_bytes));
+        }
+        opened(
+            &target,
+            &target_name,
+            libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+            0o600,
+        )
+        .map_err(map_target)?
+    } else {
+        match opened(&target, c".", libc::O_TMPFILE | libc::O_RDWR, 0o600) {
+            Ok(file) => file,
+            Err(error)
+                if matches!(
+                    error.raw_os_error(),
+                    Some(libc::EOPNOTSUPP | libc::EINVAL | libc::ENOSYS | libc::EISDIR)
+                ) =>
+            {
+                // A private staging directory is the portable safe fallback when the
+                // filesystem rejects O_TMPFILE. Publication still uses the pinned file
+                // descriptor and no-clobber link/rename; the payload is never visible
+                // under the final name before verification.
+                context.check()?;
+                let (stage, file) = nfs_stage::Stage::create(&target).map_err(map_target)?;
+                named_stage = Some(stage);
+                file
+            },
+            Err(error) => return Err(map_target(error)),
+        }
+    };
+    let mut data_bytes = 0u64;
+    let prepared = (|| -> Result<_, VfsError> {
+        if let Some(progress) = &context.copy_progress {
+            progress.begin(initial.size());
+            if direct {
+                progress.direct_publication(to);
+            }
+        }
+        checkpoint(Checkpoint::StageOpened);
+        context.check()?;
+        let mut method = CopyMethod::NoData;
+        let mut cloned = false;
+        if options.reflink && initial.dev() == output.metadata().map_err(map_target)?.dev() {
+            context.blocking_copy_step()?;
+            // SAFETY: two live regular-file descriptors; FICLONE takes an integer source FD.
+            if crate::sys::copy_io::clone_data(output.as_raw_fd(), source.as_raw_fd()) == 0 {
+                cloned = true;
+                method = CopyMethod::Reflink;
+            } else {
+                let error = io::Error::last_os_error();
+                if !capability_error(&error) && error.raw_os_error() != Some(libc::ENOTTY) {
+                    return Err(map_target(error));
+                }
+                output.set_len(0).map_err(map_target)?;
+            }
+            checkpoint(Checkpoint::CloneAttempted);
+            context.check()?;
+        }
+        if !cloned {
+            let mut position = 0;
+            // copy_file_range may clone extents too. An independent copy
+            // always materializes data through the bounded read/write path.
+            let mut paths = TransferPaths {
+                cfr: options.reflink,
+                sendfile: options.reflink,
+                buffer: Vec::new(),
+            };
+            let mut extent_count = 0;
+            while position < size {
+                context.blocking_copy_step()?;
+                if options.preserve_sparse && extent_count >= MAX_EXTENTS {
+                    // Keep the copied prefix. Never issue another extent query on the tail.
+                    data_bytes +=
+                        stream_sparse_tail(&source, &output, position, size, context, from)?;
+                    method = CopyMethod::Buffered;
+                    break;
+                }
+                let (start, end) = if options.preserve_sparse {
+                    extent_count += 1;
+                    let start = match seek(&source, position, libc::SEEK_DATA) {
+                        Ok(n) => n,
+                        Err(e) if e.raw_os_error() == Some(libc::ENXIO) => break,
+                        Err(e) if capability_error(&e) => {
+                            data_bytes += stream_sparse_tail(
+                                &source, &output, position, size, context, from,
+                            )?;
+                            method = CopyMethod::Buffered;
+                            break;
+                        },
+                        Err(e) => return Err(VfsError::from_io(e, from)),
+                    };
+                    if start >= size {
+                        break;
+                    }
+                    let end = match seek(&source, start, libc::SEEK_HOLE) {
+                        Ok(n) => n.min(size),
+                        Err(e) if capability_error(&e) => {
+                            data_bytes += stream_sparse_tail(
+                                &source, &output, position, size, context, from,
+                            )?;
+                            method = CopyMethod::Buffered;
+                            break;
+                        },
+                        Err(e) => return Err(VfsError::from_io(e, from)),
+                    };
+                    if start < position || end <= start {
+                        return Err(VfsError::InvalidInput("invalid sparse extent".into()));
+                    }
+                    (start, end)
+                } else {
+                    (position, size)
+                };
+                // A seek completed the gap even if the following data read stalls.
+                if start > position {
+                    if let Some(progress) = &context.copy_progress {
+                        progress.advance_extent(
+                            u64::try_from(start)
+                                .map_err(|e| VfsError::InvalidInput(e.to_string()))?,
+                            0,
+                        );
+                    }
+                }
+                method = paths
+                    .transfer(&source, &output, start, end, context, &mut checkpoint)
+                    .map_err(|error| match error {
+                        VfsError::Io { source, .. }
+                            if source.kind() == io::ErrorKind::UnexpectedEof =>
+                        {
+                            VfsError::SourceChanged { uri: from.clone() }
+                        },
+                        other => other,
+                    })?;
+                // Each verified extent is disjoint and bounded by the signed file size.
+                data_bytes += end.abs_diff(start);
+                position = end;
+            }
+        }
+        context.check()?;
+        output.set_len(initial.size()).map_err(map_target)?;
+        if let Some(progress) = &context.copy_progress {
+            if !cloned {
+                progress.advance_extent(initial.size(), 0);
+            }
+            progress.finalizing();
+        }
+        checkpoint(Checkpoint::DataComplete);
+        context.blocking_copy_step()?;
+        // A regular-looking stream can report size zero while yielding data (some
+        // virtual/FUSE files). Never publish a truncated fixed-size snapshot as success.
+        let mut trailing = [0; 1];
+        loop {
+            context.blocking_copy_step()?;
+            match source.read_at(&mut trailing, initial.size()) {
+                Ok(0) => break,
+                Ok(_) => return Err(VfsError::SourceChanged { uri: from.clone() }),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {},
+                Err(error) => return Err(VfsError::from_io(error, from)),
+            }
+        }
+        if !source_unchanged(
+            from,
+            &before,
+            &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
+        ) {
+            return Err(VfsError::SourceChanged { uri: from.clone() });
+        }
+        // Ownership is applied before xattrs/ACL and before the final mode. `chown`
+        // clears S_ISUID/S_ISGID and may clear capability xattrs, so it must precede
+        // both the final chmod and the metadata snapshot publication (REQ-META-057/075).
+        let current = output.metadata().map_err(map_target)?;
+        let mut owner_denied = false;
+        if options.preserve_owner
+            && (current.uid() != initial.uid() || current.gid() != initial.gid())
+        {
+            match crate::sys::copy_io::owner(&output, initial.uid(), initial.gid()) {
+                Ok(()) => {},
+                Err(error) if matches!(error.raw_os_error(), Some(libc::EPERM | libc::EACCES)) => {
+                    // Ownership is a best-effort privilege, but the loss must be
+                    // reported rather than silently claiming a cp -a copy (META-077).
+                    owner_denied = true;
+                },
+                Err(error) => return Err(map_target(error)),
+            }
+        }
+        checkpoint(Checkpoint::OwnerResolved);
+        let current = output.metadata().map_err(map_target)?;
+        let owner_matches = current.uid() == initial.uid() && current.gid() == initial.gid();
+        // Sticky is part of the ordinary source mode, not a privilege-bearing bit.
+        // `preserve_mode` keeps it; dropping it here would silently change the mode.
+        let mode = if options.preserve_mode { initial.mode() & 0o1777 } else { 0o600 };
+        let mut special_bits_cleared = false;
+        let special = if !options.preserve_mode {
+            0
+        } else if owner_matches {
+            initial.mode() & 0o6000
+        } else {
+            // Never turn a foreign SUID/SGID file into an executable for the
+            // copying user's owner/group. The requirement is to clear and report.
+            special_bits_cleared = initial.mode() & 0o6000 != 0;
+            0
+        };
+        let mut warnings = extra.apply(&output, to, context)?;
+        checkpoint(Checkpoint::MetadataApplied);
+        context.check()?;
+        warnings.owner_denied |= owner_denied;
+        warnings.special_bits_cleared |= special_bits_cleared;
+        if !source_unchanged(
+            from,
+            &before,
+            &source.metadata().map_err(|e| VfsError::from_io(e, from))?,
+        ) {
+            return Err(VfsError::SourceChanged { uri: from.clone() });
+        }
+        // REQ-META-074/075/057: ordinary permissions first, privilege bits in a
+        // separate *last* chmod after fchown, data and xattrs/ACL. A single combined
+        // mode would lose the provenance of the privilege grant and is not accepted.
+        output.set_permissions(Permissions::from_mode(mode)).map_err(map_target)?;
+        checkpoint(Checkpoint::ModeApplied);
+        context.check()?;
+        if special != 0 {
+            output.set_permissions(Permissions::from_mode(mode | special)).map_err(map_target)?;
+            checkpoint(Checkpoint::PrivilegeBitsApplied);
+            context.check()?;
+        }
+        let actual_mode = output.metadata().map_err(map_target)?.mode() & 0o7777;
+        let expected_mode = mode | special;
+        if actual_mode != expected_mode {
+            return Err(VfsError::InvalidInput(format!(
+                "copy mode verification failed: expected {expected_mode:o}, got {actual_mode:o}"
+            )));
+        }
+        if options.preserve_times {
+            let times = [
+                libc::timespec { tv_sec: initial.atime(), tv_nsec: initial.atime_nsec() },
+                libc::timespec { tv_sec: initial.mtime(), tv_nsec: initial.mtime_nsec() },
+            ];
+            // SAFETY: two initialized timespecs and a live regular output descriptor.
+            if crate::sys::copy_io::times(output.as_raw_fd(), &times) != 0 {
+                return Err(map_target(io::Error::last_os_error()));
+            }
+            checkpoint(Checkpoint::TimesApplied);
+            context.check()?;
+        }
+        if direct || options.strict_durability {
+            output.sync_all().map_err(map_target)?;
+            checkpoint(Checkpoint::Synced);
+            context.check()?;
+        }
+        let published_identity = crate::sys::stat_at(
+            output.as_raw_fd(),
+            b"",
+            hics_fm_vfs::Follow::NoFollow,
+            hics_fm_vfs::StatSync::Refresh,
+        )
+        .map_err(map_target)?
+        .local_identity;
+        checkpoint(Checkpoint::BeforePublish);
+        context.blocking_copy_step()?;
+        // A pause may have lasted arbitrarily long after the previous observation, so the
+        // source is re-read — with `AT_STATX_FORCE_SYNC` (REQ-META-042), because a plain
+        // `fstat` answers from the kernel's cached attributes and would not see a change made
+        // on another machine sharing this filesystem.
+        if !unchanged_strictly(pinned.as_raw_fd(), &source, from, &before)? {
+            return Err(VfsError::SourceChanged { uri: from.clone() });
+        }
+        checkpoint(Checkpoint::SourceRevalidated);
+        context.check()?;
+        if direct {
+            let current = crate::sys::stat_at(
+                target.as_raw_fd(),
+                target_name.to_bytes(),
+                Follow::NoFollow,
+                StatSync::Refresh,
+            )
+            .map_err(map_target)?;
+            if !published_identity
+                .zip(current.local_identity)
+                .is_some_and(|(expected, actual)| expected.matches_observation(actual))
+            {
+                return Err(VfsError::DestinationChanged { uri: to.clone() });
+            }
+        }
+        Ok((method, cloned, warnings, published_identity))
+    })();
+    let (method, cloned, warnings, published_identity) = match prepared {
+        Ok(result) => result,
+        // O_EXCL already made the file visible. Never claim rollback or unlink
+        // a path which another writer may have reused.
+        Err(error) if direct => {
+            return Err(VfsError::Published {
+                uri: to.clone(),
+                source: match error {
+                    VfsError::NoSpace { source, .. }
+                    | VfsError::Io { source, .. }
+                    | VfsError::Published { source, .. } => source,
+                    other => io::Error::other(other),
+                },
+            });
+        },
+        Err(error) => return Err(error.at_write_target(to)),
+    };
+    if !direct {
+        let descriptor = crate::namespace::ProcPin::new(&output).map_err(map_target)?;
+        // The forced refresh above may have blocked on a hard NFS mount.
+        // A deadline or cancellation observed here still precedes publication.
+        context.check()?;
+        if let Some((_, expected)) = shared {
+            check_directory(target_parent, expected, to)?;
+            context.check()?;
+        }
+        // SAFETY: source is our own live stage FD via procfs. AT_SYMLINK_FOLLOW
+        // follows only that trusted proc link, NOT the destination leaf. linkat atomically
+        // refuses every existing target entry, including a dangling symlink.
+        descriptor.publish(&target, &target_name).map_err(map_target)?;
+    }
+    checkpoint(Checkpoint::Published);
+    // Cancellation after publication must not conceal a committed namespace change.
+    if let Some(stage) = named_stage {
+        drop(output);
+        stage.finish().map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+    }
+    if let Some(directory) = sync_directory {
+        directory.sync_all().map_err(|source| VfsError::Published { uri: to.clone(), source })?;
+    }
+    let mut receipt = CopyReceipt::new(initial.size(), method, cloned || options.preserve_sparse);
+    if direct {
+        receipt = receipt.with_safety(hics_fm_vfs::CopySafety::Direct);
+    }
+    if !cloned {
+        receipt.hole_bytes = initial.size().checked_sub(data_bytes);
+    }
+    receipt.published_identity = published_identity;
+    receipt.warnings = warnings;
+    Ok(receipt)
+}

@@ -360,142 +360,9 @@ fn optional_directory(path: &Path) -> Result<Option<File>, VfsError> {
     }
 }
 
-/// List a trash directory. Unreadable or malformed entries are reported, not skipped:
-/// a silent skip would hide files the user cannot restore.
-///
-/// Names are [`OsString`]s holding the exact bytes of `info/<name>.trashinfo` minus the
-/// suffix. A name that is not valid UTF-8 is listed like any other, because the spec
-/// stores “the sequence of bytes produced by the file system” and nothing here converts a
-/// name to text. The result order is stable (newest first, then by raw name), so a caller
-/// that re-lists gets the same positions for the same entries.
-pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), VfsError> {
-    let base = relative_base(&location.root);
-    let info_dir = location.root.join("info");
-    let files_dir = location.root.join("files");
-    let mut entries = Vec::new();
-    let mut problems = Vec::new();
-    let files = optional_directory(&files_dir)?;
-    let info = optional_directory(&info_dir)?;
-    if let Some(dir) = files.as_ref() {
-        report_orphaned_objects(dir, &files_dir, info.as_ref(), &mut problems)?;
-    }
-    let Some(parent) = info else { return Ok((entries, problems)) };
-    for item in children(&parent, &info_dir)? {
-        let item = item.map_err(|error| io_error(error.into(), &info_dir))?;
-        let info_name = OsStr::from_bytes(item.file_name().to_bytes());
-        let info_path = info_dir.join(info_name);
-        // Exact bytes, never `to_str`: an invalid UTF-8 name must still be restorable.
-        let Some(object_name) = info_name.as_bytes().strip_suffix(INFO_SUFFIX) else { continue };
-        if object_name.is_empty() {
-            problems.push(format!("{info_path:?}: empty object name"));
-            continue;
-        }
-        if object_name == b"." || object_name == b".." {
-            problems.push(format!("{info_path:?}: '.' and '..' are not object names"));
-            continue;
-        }
-        if object_name.contains(&b'/') {
-            problems.push(format!("{info_path:?}: object name contains '/'"));
-            continue;
-        }
-        let Record { original, date: deletion_date, identity: info_identity } =
-            match open_info(&parent, &info_path)
-                .and_then(|file| read_record(&file, &info_path, base.as_deref()))
-            {
-                Ok(parsed) => parsed,
-                Err(error) => {
-                    problems.push(format!("{info_path:?}: {error}"));
-                    continue;
-                },
-            };
-        let name = OsString::from_vec(object_name.to_vec());
-        let object_path = files_dir.join(&name);
-
-        // See module documentation on unmatched objects and info files.
-        match files
-            .as_ref()
-            .ok_or(rustix::io::Errno::NOENT)
-            .and_then(|dir| rustix::fs::statat(dir, &name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW))
-            .map_err(io::Error::from)
-        {
-            Ok(_) => {},
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                problems.push(format!(
-                    "{info_path:?}: incomplete trash entry, the object is missing from files/ \
-                     (a trash operation was interrupted; nothing can be restored from it)"
-                ));
-                continue;
-            },
-            Err(error) => {
-                problems.push(format!("{info_path:?}: the object cannot be inspected: {error}"));
-                continue;
-            },
-        }
-        entries.push(TrashEntry {
-            name,
-            original,
-            deletion_date,
-            info_path,
-            object_path,
-            info_identity,
-        });
-    }
-
-    entries.sort_by(|a, b| {
-        b.deletion_date.cmp(&a.deletion_date).then_with(|| a.name.as_bytes().cmp(b.name.as_bytes()))
-    });
-    Ok((entries, problems))
-}
-
-/// Report every object in `files/` that no `.trashinfo` describes.
-///
-/// Such an object has no recorded original path, so it can be neither restored nor
-/// attributed. The spec calls it an emergency case that must be clearly presented; it is
-/// reported and left untouched here, because guessing a `Path=` could restore somebody's
-/// file over an unrelated one and deleting it would destroy the object itself.
-fn report_orphaned_objects(
-    dir: &File,
-    files_dir: &Path,
-    info: Option<&File>,
-    problems: &mut Vec<String>,
-) -> Result<(), VfsError> {
-    for item in children(dir, files_dir)? {
-        let item = item.map_err(|error| io_error(error.into(), files_dir))?;
-        let object_name = OsStr::from_bytes(item.file_name().to_bytes());
-        if matches!(object_name.as_bytes(), b"." | b"..") {
-            continue;
-        }
-        let object_path = files_dir.join(object_name);
-        let mut info_name = object_name.to_owned();
-        info_name.push(OsStr::from_bytes(INFO_SUFFIX));
-        if let Some(parent) = info {
-            match rustix::fs::statat(parent, &info_name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW) {
-                Ok(_) => continue,
-                Err(rustix::io::Errno::NOENT) => {},
-                Err(error) => {
-                    problems.push(format!("{object_path:?}: cannot inspect trashinfo: {error}"));
-                    continue;
-                },
-            }
-        }
-        problems.push(format!(
-            "{object_path:?}: emergency, an object in files/ has no .trashinfo in info/ \
-             (its original path is unknown; it is kept and can only be deleted deliberately)"
-        ));
-    }
-    Ok(())
-}
-
-/// Position of the entry whose raw name is exactly `name`.
-///
-/// Callers that hold a listing (the QML panel hands back the row position) resolve it
-/// with this, so a display string is never compared against: two names that render alike
-/// — a lossy UTF-8 conversion maps different byte sequences to the same replacement
-/// character — could otherwise select the wrong entry.
-#[must_use]
-pub fn index_of(entries: &[TrashEntry], name: &OsStr) -> Option<usize> {
-    entries.iter().position(|entry| entry.name == name)
-}
+mod listing;
+pub use listing::index_of;
+pub use listing::list;
 
 /// Generate only as many candidates as needed. The storage name is opaque:
 /// the original byte path is preserved in the description, even at NAME_MAX.
@@ -635,181 +502,8 @@ fn observe_source(dir: &File, name: &[u8], uri: &Uri) -> Result<LocalIdentity, V
         .ok_or_else(|| VfsError::SourceChanged { uri: uri.clone() })
 }
 
-fn trash_impl(
-    original: &Path,
-    expected: Option<LocalIdentity>,
-    context: Option<&hics_fm_vfs::OpContext>,
-) -> Result<TrashedObject, VfsError> {
-    if let Some(cx) = context {
-        cx.check()?;
-    }
-    if !original.is_absolute() {
-        return Err(invalid("only absolute paths can be trashed"));
-    }
-    let uri = Uri::from_absolute_bytes(original.as_os_str().as_bytes())
-        .map_err(|error| invalid(error.to_string()))?;
-    let (parent_bytes, name) = crate::namespace::split(&uri)?;
-    let source_error =
-        |error| if expected.is_some() { checked_source_error(error, &uri) } else { error };
-    let parent = crate::namespace::open(parent_bytes, &uri).map_err(source_error)?;
-    let original = recorded_source(&parent, &name, &uri)?;
-    let pin = crate::namespace::opened(&parent, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
-        .map_err(|error| source_error(VfsError::from_io(error, &uri)))?;
-    let identity = observe_source(&pin, b"", &uri)?;
-    if expected.is_some_and(|id| !id.matches_observation(identity))
-        || observe_source(&parent, name.as_bytes(), &uri)? != identity
-    {
-        return Err(VfsError::SourceChanged { uri });
-    }
-    {
-        let stat = crate::sys::stat_at(
-            pin.as_raw_fd(),
-            b"",
-            hics_fm_vfs::Follow::NoFollow,
-            hics_fm_vfs::StatSync::Refresh,
-        )
-        .map_err(|e| VfsError::from_io(e, &uri))?;
-        crate::sys::removal::preflight(stat.attributes, stat.attributes_mask, &uri)?;
-    }
-    if inside_a_trash(&original) {
-        // Refuse to trash an object that already lives inside a trash directory.
-        return Err(invalid("the object is already inside the trash"));
-    }
-    if let Some(cx) = context {
-        cx.check()?;
-    }
-    let location = choose_trash_root(&original)?;
-    let files_dir = location.root.join("files");
-    let info_dir = location.root.join("info");
-    let original_name =
-        original.file_name().ok_or_else(|| invalid("cannot trash the filesystem root"))?.to_owned();
-    let stored = if location.mount_scoped {
-        let base = relative_base(&location.root).ok_or_else(|| invalid("invalid mount trash"))?;
-        original.strip_prefix(base).map_err(|_| invalid("source outside trash mount"))?
-    } else {
-        &original
-    };
-    let body = format!(
-        "{GROUP_HEADER}\nPath={}\nDeletionDate={}\n",
-        percent_encode(stored),
-        deletion_date()
-    );
-    let claim_dir = crate::namespace::entry(
-        info_dir.as_os_str().as_encoded_bytes(),
-        libc::O_DIRECTORY | libc::O_NOFOLLOW,
-    )
-    .map_err(|error| io_error(error, &info_dir))?;
-    let name_raw = name;
-    let claim =
-        claim_name(&files_dir, &info_dir, &claim_dir, unique_names(&original_name), context)?;
-    let Claim { name, info_path, info: mut info_file } = claim;
-    let claim_identity = observe_source(&info_file, b"", &uri)?;
-    let rollback = || rollback_claim(&claim_dir, &info_path, claim_identity);
-    // Crash ordering: the info, and its directory entry, are durable before the object
-    // moves. A crash after this point leaves an info without an object, which `list`
-    // reports; the reverse order would leave an object whose original path is unknown.
-    if let Err(error) = info_file.write_all(body.as_bytes()).and_then(|()| info_file.sync_all()) {
-        rollback();
-        return Err(io_error(error, &info_path));
-    }
-    if let Err(error) = claim_dir.sync_all() {
-        rollback();
-        return Err(io_error(error, &info_dir));
-    }
-
-    let Some(source_name) = original.file_name() else {
-        rollback();
-        return Err(invalid("cannot trash the filesystem root"));
-    };
-    let target = files_dir.join(&name);
-    let mut anchors = None;
-    let moved = (|| {
-        let target_dir = trash_directory(&files_dir)?;
-        let current_info = trash_directory(&info_dir)?;
-        if observe_source(&current_info, b"", &uri)? != observe_source(&claim_dir, b"", &uri)?
-            || observe_source(
-                &claim_dir,
-                info_path.file_name().ok_or_else(|| invalid("missing claim name"))?.as_bytes(),
-                &uri,
-            )? != claim_identity
-        {
-            return Err(VfsError::SourceChanged { uri: uri.clone() });
-        }
-        if recorded_source(&parent, &name_raw, &uri)? != original
-            || observe_source(&parent, source_name.as_bytes(), &uri)? != identity
-        {
-            return Err(VfsError::SourceChanged { uri: uri.clone() });
-        }
-        if expected.is_some() {
-            let parent = &parent;
-            let pin = &pin;
-            anchors = Some([
-                observe_source(parent, b"", &uri)?,
-                observe_source(&target_dir, b"", &uri)?,
-                claim_identity,
-            ]);
-            if let Some(cx) = context {
-                cx.check()?;
-            }
-            rename_noreplace(parent, OsStr::from_bytes(source_name.as_bytes()), &target_dir, &name)
-                .map_err(|error| {
-                    checked_source_error(crate::sys::removal::denied(error, pin, &uri), &uri)
-                })?;
-            // Publication has happened: an uncertain post-observation must retain info
-            // and report Published, never pretend that the source stayed untouched.
-            match observe_source(&target_dir, name.as_bytes(), &uri) {
-                Ok(actual) if actual == identity => Ok(()),
-                observation => Err(VfsError::Published {
-                    uri: Uri::from_absolute_bytes(target.as_os_str().as_bytes())
-                        .map_err(|error| invalid(error.to_string()))?,
-                    source: io::Error::other(format!(
-                        "checked trash rename published but destination identity is uncertain: {observation:?}"
-                    )),
-                }),
-            }
-        } else {
-            match rename_noreplace(&parent, source_name, &target_dir, &name) {
-                Err(error) if error.raw_os_error() == Some(libc::EXDEV) => {
-                    let leaf = valid_object_name(&name)?;
-                    fallback_copy(&pin, &target_dir, &leaf, &original, &target, || Ok(()))
-                },
-                result => result.map_err(|error| io_error(error, &original)),
-            }
-        }
-    })();
-    let moved = match moved {
-        Err(VfsError::Io { source, .. })
-            if expected.is_some() && source.raw_os_error() == Some(libc::EXDEV) =>
-        {
-            Err(VfsError::Unsupported {
-                op: "identity-checked cross-filesystem trash",
-                scheme: "file",
-            })
-        },
-        other => other,
-    };
-    if let Err(error) = settle_claim(moved, rollback) {
-        if matches!(error, VfsError::Published { .. }) {
-            // A retained copy still needs its description and size cache.
-            if let Err(error) = crate::trash_sizes::refresh(&location) {
-                tracing::warn!(code = error.code(), "trash size refresh failed");
-            }
-        }
-        return Err(error);
-    }
-    // The object has moved. A failed directory sync costs only the durability of this last
-    // step, and reporting failure here would claim the object is still in place.
-    if let Err(error) = sync_directory(&files_dir) {
-        tracing::warn!(code = error.code(), "published trash directory sync failed");
-    }
-    // Refresh the size cache so a directory entry can be shown with its size without
-    // walking the tree later (Trash Specification §7). A failure here costs only cache
-    // accuracy, never the trashing itself, so it is not reported as an error.
-    if let Err(error) = crate::trash_sizes::refresh(&location) {
-        tracing::warn!(code = error.code(), "trash size refresh failed");
-    }
-    Ok(TrashedObject { original, trashed: target, info: info_path, anchors })
-}
+mod publish;
+use publish::trash_impl;
 
 /// A failed fallback and a failed rename have exactly one rollback owner.
 fn settle_claim(result: Result<(), VfsError>, rollback: impl FnOnce()) -> Result<(), VfsError> {
@@ -876,214 +570,14 @@ fn recorded_source(parent: &File, leaf: &std::ffi::CStr, uri: &Uri) -> Result<Pa
     Ok(path.join(OsStr::from_bytes(leaf.to_bytes())))
 }
 
-/// Read the original path recorded for a trashed object.
-pub fn original_path_of(entry: &TrashEntry) -> Result<PathBuf, VfsError> {
-    let parent = entry.info_path.parent().ok_or_else(|| invalid("missing info parent"))?;
-    let base = parent.parent().and_then(relative_base);
-    let file = open_info(&trash_directory(parent)?, &entry.info_path)?;
-    let record = read_record(&file, &entry.info_path, base.as_deref())?;
-    if record.identity != entry.info_identity
-        || record.original != entry.original
-        || record.date != entry.deletion_date
-    {
-        return Err(invalid("trashinfo replaced or changed since listing"));
-    }
-    Ok(record.original)
-}
-
-/// Remove a `.trashinfo` after its object left the trash (restore or permanent delete).
-pub fn remove_info(entry: &TrashEntry) -> Result<(), VfsError> {
-    let (info_dir, name) = removable_info(entry)?;
-    let error = |error: io::Error| io_error(error, &entry.info_path);
-    // SAFETY: live directory FD and a NUL-terminated single-component name.
-    let status = crate::linux::unlink(info_dir.as_raw_fd(), &name);
-    if status != 0 {
-        return Err(error(io::Error::last_os_error()));
-    }
-    Ok(())
-}
-
-/// Path used by restore: the recorded original, or `original_alt` when the caller has
-/// confirmed an alternative because the original location is occupied.
-#[must_use]
-pub fn restore_target(entry: &TrashEntry, alternative: Option<&Path>) -> PathBuf {
-    alternative.map_or_else(|| entry.original.clone(), Path::to_path_buf)
-}
-
-/// Move a trashed object back. The caller decides the destination: the recorded original
-/// path, or an alternative the user picked because the original is occupied. The
-/// `.trashinfo` is removed only after the object has actually moved.
-pub fn restore(entry: &TrashEntry, destination: &Path) -> Result<(), VfsError> {
-    restore_observed(entry, destination, None)
-}
-
-pub(crate) fn restore_observed(
-    entry: &TrashEntry,
-    destination: &Path,
-    check: Option<(LocalIdentity, &hics_fm_vfs::OpContext)>,
-) -> Result<(), VfsError> {
-    if !destination.is_absolute() {
-        return Err(invalid("restore destination must be absolute"));
-    }
-    let Some(destination_parent) = destination.parent() else {
-        return Err(invalid("restore destination must name an object"));
-    };
-    let Some(destination_name) = destination.file_name() else {
-        return Err(invalid(format!(
-            "restore destination names no object: {}",
-            destination.display()
-        )));
-    };
-    // The entry's own name must be a single component too: `restore` renames it out of the
-    // pinned `files/` directory, so a constructed entry named `..` would move the whole
-    // trash root to the user's path.
-    // Validate the raw name (no `..`, `.`, `/` or NUL); the rename takes `&OsStr`.
-    check_object_name(&entry.name, entry.name.as_bytes())?;
-    let entry_name = entry.name.as_os_str();
-    // Hold the destination directory and the trash's `files/` open, so the move is decided
-    // on the directories themselves rather than on paths that can be re-pointed.
-    let destination_dir = match open_directory(destination_parent) {
-        Ok(dir) => dir,
-        Err(VfsError::NotFound { .. }) => {
-            return Err(invalid(format!(
-                "restore parent does not exist: {}",
-                destination_parent.display()
-            )));
-        },
-        Err(error) => return Err(error),
-    };
-    let files_dir = entry
-        .object_path
-        .parent()
-        .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
-    if check.is_some() {
-        if let Some((_, cx)) = check {
-            if let Some((uri, expected)) = &cx.destination_guard {
-                let actual = observe_source(&destination_dir, b"", uri)?;
-                if !expected.matches_observation(actual) {
-                    return Err(VfsError::DestinationChanged { uri: uri.clone() });
-                }
-            }
-        }
-    }
-    verify_pair(entry, files_dir, check.is_some())?;
-    let files_dir = trash_directory(files_dir)?;
-    let actual = crate::sys::stat_at(
-        files_dir.as_raw_fd(),
-        entry_name.as_bytes(),
-        Follow::NoFollow,
-        StatSync::Refresh,
-    )
-    .map_err(|e| io_error(e, &entry.object_path))?;
-    let object_uri = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
-        .map_err(|e| invalid(e.to_string()))?;
-    if let Some((expected, cx)) = check {
-        if !actual.local_identity.is_some_and(|id| expected.matches_observation(id)) {
-            return Err(VfsError::SourceChanged {
-                uri: Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
-                    .map_err(|e| invalid(e.to_string()))?,
-            });
-        }
-        cx.check()?;
-    }
-    crate::sys::removal::preflight(actual.attributes, actual.attributes_mask, &object_uri)?;
-    // The occupied case is the kernel's decision, not a pre-check: a newcomer that appears
-    // between a check and the move must never be replaced (REQ-OPS-065).
-    match rename_noreplace(&files_dir, entry_name, &destination_dir, destination_name) {
-        Ok(()) => {},
-        Err(error) if error.raw_os_error() == Some(libc::EEXIST) => {
-            return Err(invalid(format!(
-                "restore destination is occupied: {}",
-                destination.display()
-            )));
-        },
-        // A missing trashed object: nothing moved and nothing was lost.
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(io_error(error, &entry.object_path));
-        },
-        Err(error) => return Err(io_error(error, destination)),
-    }
-    // The namespace change succeeded. The info is removed by identity, so a concurrent
-    // re-trash under the same name keeps its own description; a stale info left behind
-    // instead would make the entry reappear, so a failure here is reported, not ignored.
-    remove_info(entry).map_err(|error| {
-        if let (Some(_), Ok(uri)) =
-            (check, Uri::from_absolute_bytes(destination.as_os_str().as_bytes()))
-        {
-            return VfsError::Published { uri, source: io::Error::other(error) };
-        }
-        error
-    })
-}
-
-fn verify_pair(entry: &TrashEntry, files_dir: &Path, require_owned: bool) -> Result<(), VfsError> {
-    let root = files_dir.parent().ok_or_else(|| invalid("missing trash root"))?;
-    if require_owned && !usable_existing_trash(root, current_uid()) {
-        return Err(invalid("invalid trash root"));
-    }
-    let mut info = entry.name.clone();
-    info.push(".trashinfo");
-    if files_dir != root.join("files")
-        || entry.object_path != files_dir.join(&entry.name)
-        || entry.info_path != root.join("info").join(info)
-    {
-        return Err(invalid("inconsistent trash pair"));
-    }
-    original_path_of(entry)?;
-    removable_info(entry)?;
-    Ok(())
-}
-
-/// Permanently delete a trashed object and its `.trashinfo`.
-///
-/// This is the explicit "empty trash" path (REQ-OPS-064): callers must confirm it and
-/// must never bind it to the plain Delete key.
-pub fn purge(entry: &TrashEntry) -> Result<(), VfsError> {
-    purge_checked(entry, None)
-}
-
-/// Confirm both names before touching the payload. A stale record must not
-/// remove a later object that reused its basename.
-pub(crate) fn purge_checked(
-    entry: &TrashEntry,
-    expected: Option<LocalIdentity>,
-) -> Result<(), VfsError> {
-    // The object is addressed by the opened `files/` directory plus the entry's own name,
-    // never by `entry.object_path` alone: a constructed or stale entry whose name is `..`
-    // or contains `/` would otherwise resolve to the trash root and delete its neighbours
-    // (the object is the *only* thing this function may remove).
-    let name = valid_object_name(&entry.name)?;
-    let files_dir = entry
-        .object_path
-        .parent()
-        .ok_or_else(|| invalid("a trashed object must live inside a files/ directory"))?;
-    verify_pair(entry, files_dir, expected.is_some())?;
-    // Hold `files/` open for the whole operation: classification and removal then use the
-    // same directory, so re-pointing a parent path cannot redirect either step.
-    let files_dir = trash_directory(files_dir)?;
-    let selected = crate::namespace::opened(&files_dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
-        .map_err(|e| io_error(e, &entry.object_path))?;
-    let observed =
-        crate::sys::stat_at(selected.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-            .map_err(|e| io_error(e, &entry.object_path))?;
-    let uri = Uri::from_absolute_bytes(entry.object_path.as_os_str().as_bytes())
-        .map_err(|e| invalid(e.to_string()))?;
-    if expected.is_some_and(|id| {
-        !observed.local_identity.is_some_and(|actual| id.matches_observation(actual))
-    }) {
-        return Err(VfsError::SourceChanged { uri });
-    }
-    crate::sys::removal::preflight(observed.attributes, observed.attributes_mask, &uri)?;
-    if observed.kind == EntryKind::Directory {
-        crate::sys::removal::purge_directory(&files_dir, &name, &selected)
-            .map_err(|source| VfsError::Published { uri: uri.clone(), source })?;
-    } else {
-        crate::sys::removal::verify_purge_target(&files_dir, &name, &selected)
-            .map_err(|error| io_error(error, &entry.object_path))?;
-        unlink_at(&files_dir, &name, &entry.object_path)?;
-    }
-    remove_info(entry).map_err(|error| VfsError::Published { uri, source: io::Error::other(error) })
-}
+mod manage;
+pub use manage::original_path_of;
+pub use manage::purge;
+pub(crate) use manage::purge_checked;
+pub use manage::remove_info;
+pub use manage::restore;
+pub(crate) use manage::restore_observed;
+pub use manage::restore_target;
 
 /// The entry's raw name as a single, non-special path component.
 ///
@@ -1123,16 +617,597 @@ pub fn open_dir(path: &Path) -> Result<File, VfsError> {
 }
 
 #[cfg(test)]
-#[path = "trash/fallback_copy_tests.rs"]
-mod fallback_copy_tests;
+mod fallback_copy_tests {
+    //! fallback copy tests module (tests).
+    use super::*;
+
+    #[test]
+    fn crossfs_copy_retains_replaced_file_and_reports_partial()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let saved = root.path().join("saved");
+        let target = root.path().join("target");
+        let info_dir = root.path().join("info");
+        fs::create_dir(&info_dir)?;
+        let info = info_dir.join("source.trashinfo");
+        fs::write(&info, b"info")?;
+        fs::write(&source, b"selected")?;
+        let result = copy_into_trash_with(&source, &target, || {
+            fs::rename(&source, &saved)?;
+            fs::write(&source, b"replacement")
+        });
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "replaced-file fallback did not return Published: {result:?}"
+        );
+        assert_eq!(fs::read(&source)?, b"replacement");
+        assert_eq!(fs::read(&saved)?, b"selected");
+        assert_eq!(fs::read(&target)?, b"selected");
+        assert!(info.exists(), "replacement left the copy without {info:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn crossfs_copy_retains_uncopied_tree_addition() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        let info_dir = root.path().join("info");
+        fs::create_dir(&source)?;
+        fs::create_dir(&info_dir)?;
+        let info = info_dir.join("source.trashinfo");
+        fs::write(&info, b"info")?;
+        fs::write(source.join("selected"), b"selected")?;
+        let result =
+            copy_into_trash_with(&source, &target, || fs::write(source.join("new"), b"uncopied"));
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "late child was not reported as partial: {result:?}"
+        );
+        assert_eq!(fs::read(source.join("new"))?, b"uncopied");
+        assert_eq!(fs::read(source.join("selected"))?, b"selected");
+        assert_eq!(fs::read(target.join("selected"))?, b"selected");
+        hics_fm_test_fs::assert_absent!(target.join("new"));
+        assert!(info.exists(), "partial tree lost description {info:?}");
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_copy_does_not_truncate_or_remove_an_occupied_target()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        let info_dir = root.path().join("info");
+        fs::create_dir(&info_dir)?;
+        let info = info_dir.join("source.trashinfo");
+        fs::write(&info, b"info")?;
+        fs::write(&source, b"selected")?;
+        fs::write(&target, b"other writer")?;
+        let result = copy_into_trash(&source, &target, &info, &info_dir);
+        assert!(
+            matches!(result, Err(VfsError::Io { .. })),
+            "occupied file did not return an I/O failure: {result:?}"
+        );
+        assert_eq!(fs::read(&source)?, b"selected");
+        assert_eq!(fs::read(&target)?, b"other writer");
+        hics_fm_test_fs::assert_absent!(info, "a foreign target must not acquire our trash entry");
+        Ok(())
+    }
+
+    #[test]
+    fn occupied_directory_does_not_acquire_a_trash_entry() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("source");
+        let target = root.path().join("target");
+        let info_dir = root.path().join("info");
+        fs::create_dir(&source)?;
+        fs::create_dir(&target)?;
+        fs::create_dir(&info_dir)?;
+        let info = info_dir.join("source.trashinfo");
+        fs::write(&info, b"info")?;
+        fs::write(target.join("foreign"), b"other writer")?;
+        let result = copy_into_trash(&source, &target, &info, &info_dir);
+        assert!(
+            matches!(result, Err(VfsError::Io { .. })),
+            "occupied directory did not return an I/O failure: {result:?}"
+        );
+        assert!(source.is_dir(), "refusal removed the source directory {source:?}");
+        assert_eq!(fs::read(target.join("foreign"))?, b"other writer");
+        hics_fm_test_fs::assert_absent!(info, "an occupied directory must not acquire our entry");
+        Ok(())
+    }
+
+    /// When the copy itself fails before the source is touched, the partial copy is removed
+    /// and the source is intact — the safe rollback, which must keep working.
+    #[test]
+    fn a_failed_copy_rolls_back_and_leaves_the_source_whole()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let source = root.path().join("file.txt");
+        std::fs::write(&source, b"payload")?;
+        let info_dir = root.path().join("info");
+        std::fs::create_dir(&info_dir)?;
+        let info_path = info_dir.join("file.txt.trashinfo");
+        std::fs::write(&info_path, b"[Trash Info]\nPath=/x\n")?;
+        let target = root.path().join("missing").join("file.txt");
+
+        let error = copy_into_trash(&source, &target, &info_path, &info_dir)
+            .err()
+            .ok_or("copying into a missing directory must fail")?;
+        assert!(
+            !error.to_string().is_empty(),
+            "a refused fallback copy must explain itself to the user"
+        );
+        assert_eq!(std::fs::read(&source)?, b"payload", "the source is untouched");
+        hics_fm_test_fs::assert_absent!(target, "no partial copy is left behind");
+        hics_fm_test_fs::assert_absent!(info_path, "the trash info entry is rolled back");
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_pins_both_roots_preserves_raw_links_and_strips_privilege()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let source = temp.path().join("source");
+        let dest = temp.path().join("dest");
+        let held_source = temp.path().join("held-source");
+        let held_dest = temp.path().join("held-dest");
+        fs::create_dir_all(source.join("folder"))?;
+        fs::create_dir(&dest)?;
+        let raw = OsStr::from_bytes(b"folder/name-\xff");
+        fs::write(source.join(raw), b"original")?;
+        fs::set_permissions(source.join(raw), fs::Permissions::from_mode(0o6755))?;
+        let link = OsStr::from_bytes(b"../absent-\xfe");
+        std::os::unix::fs::symlink(link, source.join("link"))?;
+        let pin = trash_directory(&source)?;
+        let dir = trash_directory(&dest)?;
+        fs::rename(&source, &held_source)?;
+        fs::rename(&dest, &held_dest)?;
+        fs::create_dir(&dest)?;
+        fs::create_dir(&source)?;
+        fs::write(source.join("foreign"), b"unrelated")?;
+        let result = fallback_copy(&pin, &dir, c"copy", &source, &dest.join("copy"), || Ok(()));
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "fallback cannot claim complete retirement: {result:?}"
+        );
+        let out = held_dest.join("copy");
+        assert_eq!(fs::read(out.join(raw))?, b"original", "wrong source or parent");
+        assert_eq!(fs::metadata(out.join(raw))?.mode() & 0o7777, 0o755, "unsafe mode");
+        assert_eq!(fs::read_link(out.join("link"))?, Path::new(link), "link bytes");
+        assert_eq!(fs::read(held_source.join(raw))?, b"original", "source lost");
+        hics_fm_test_fs::assert_absent!(out.join("foreign"), "copied a replacement");
+        hics_fm_test_fs::assert_absent!(dest.join("copy"), "wrote through a replacement");
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_special_child_keeps_description_and_both_trees()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp = tempfile::tempdir()?;
+        let source = temp.path().join("source");
+        let dest = temp.path().join("dest");
+        let info = temp.path().join("entry.trashinfo");
+        fs::create_dir(&source)?;
+        fs::write(&info, b"claim")?;
+        let _socket = std::os::unix::net::UnixListener::bind(source.join("socket"))?;
+        let result = copy_into_trash(&source, &dest, &info, temp.path());
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "partial publication lost: {result:?}"
+        );
+        assert!(source.join("socket").try_exists()? && dest.is_dir(), "partial trees lost");
+        assert_eq!(fs::read(info)?, b"claim", "description was discarded");
+        Ok(())
+    }
+
+    #[test]
+    fn fallback_real_second_volume_retains_original() -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let Some(second) = hics_fm_test_fs::verified_second_filesystem(
+            root.path(),
+            "fallback_real_second_volume_retains_original",
+        )?
+        else {
+            return Ok(());
+        };
+        let other = tempfile::tempdir_in(second)?;
+        let source = root.path().join("source");
+        let target = other.path().join("copy");
+        fs::create_dir(&source)?;
+        fs::write(source.join("data"), b"two volumes")?;
+        let parent = trash_directory(root.path())?;
+        let pin = trash_directory(&source)?;
+        let dest = trash_directory(other.path())?;
+        let error = rename_noreplace(&parent, OsStr::new("source"), &dest, OsStr::new("copy"))
+            .err()
+            .ok_or("rename succeeded across volumes")?;
+        assert_eq!(error.raw_os_error(), Some(libc::EXDEV), "expected real EXDEV");
+        let result = fallback_copy(&pin, &dest, c"copy", &source, &target, || Ok(()));
+        assert!(
+            matches!(result, Err(VfsError::Published { .. })),
+            "expected partial result: {result:?}"
+        );
+        for root in [&source, &target] {
+            assert_eq!(fs::read(root.join("data"))?, b"two volumes", "wrong tree bytes");
+        }
+        Ok(())
+    }
+}
 
 #[cfg(test)]
-#[path = "trash/info_bounds_tests.rs"]
-mod info_bounds_tests;
+mod info_bounds_tests {
+    //! info bounds tests module (tests).
+    use super::*;
+    use std::io::Seek;
+
+    fn fixture() -> io::Result<tempfile::TempDir> {
+        // Never use the host trash or the machine's /tmp tmpfs.
+        tempfile::tempdir_in("/var/tmp/dpfm")
+    }
+
+    fn exact_limit_body() -> Result<Vec<u8>, std::num::TryFromIntError> {
+        let mut body =
+            b"[Trash Info]\nPath=/original\nDeletionDate=2026-01-01T00:00:00\n#".to_vec();
+        body.resize(usize::try_from(MAX_INFO_BYTES)?, b'x');
+        Ok(body)
+    }
+
+    #[test]
+    fn exact_byte_limit_is_accepted_and_parsed() -> Result<(), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        let path = root.path().join("entry.trashinfo");
+        let body = exact_limit_body()?;
+        fs::write(&path, &body)?;
+        let (original, date) = read_info_checked(&path, None)?;
+        assert_eq!(original, Path::new("/original"));
+        assert_eq!(date, "2026-01-01T00:00:00");
+        Ok(())
+    }
+
+    #[test]
+    fn descriptor_read_rejects_growth_after_metadata_and_stops_at_limit_plus_one()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        let path = root.path().join("growing.trashinfo");
+        fs::write(&path, exact_limit_body()?)?;
+        let mut reader = File::open(&path)?;
+        assert_eq!(reader.metadata()?.len(), MAX_INFO_BYTES);
+        let mut writer = std::fs::OpenOptions::new().append(true).open(&path)?;
+        writer.write_all(&vec![b'x'; usize::try_from(MAX_INFO_BYTES)?])?;
+        let error = read_info_body(&reader, &path).err().ok_or("growth must be refused")?;
+        assert!(
+            matches!(error, VfsError::InvalidInput(ref message)
+            if message == "refusing an oversized .trashinfo"),
+            "growth above the trashinfo limit at {path:?} returned {error:?}"
+        );
+        assert_eq!(
+            reader.stream_position()?,
+            MAX_INFO_BYTES + 1,
+            "read-time protection must consume only one overflow sentinel byte"
+        );
+        assert_eq!(fs::metadata(&path)?.len(), 2 * MAX_INFO_BYTES);
+        Ok(())
+    }
+
+    #[test]
+    fn metadata_precheck_refuses_an_already_oversized_file()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        let path = root.path().join("oversized.trashinfo");
+        let mut body = exact_limit_body()?;
+        body.push(b'x');
+        fs::write(&path, &body)?;
+        assert!(
+            matches!(read_info_checked(&path, None),
+            Err(VfsError::InvalidInput(message)) if message == "refusing an oversized .trashinfo"),
+            "accepted a trashinfo one byte over the limit at {path:?} or returned the wrong error"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn bounded_read_preserves_invalid_utf8_io_error() -> Result<(), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        let path = root.path().join("invalid.trashinfo");
+        fs::write(&path, [0xff])?;
+        let error = read_info_checked(&path, None).err().ok_or("invalid UTF-8 must be refused")?;
+        assert!(
+            matches!(error, VfsError::Io { ref source, .. }
+            if source.kind() == io::ErrorKind::InvalidData),
+            "invalid UTF-8 byte ff at {path:?} must report InvalidData, got {error:?}"
+        );
+        Ok(())
+    }
+
+    fn listed() -> Result<(tempfile::TempDir, TrashEntry), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        fs::create_dir(root.path().join("info"))?;
+        fs::create_dir(root.path().join("files"))?;
+        fs::write(root.path().join("files/a"), b"object")?;
+        fs::write(
+            root.path().join("info/a.trashinfo"),
+            b"[Trash Info]\nPath=/first\nDeletionDate=2026-01-01T00:00:00\n",
+        )?;
+        let (mut entries, problems) =
+            list(&TrashLocation { root: root.path().into(), mount_scoped: false })?;
+        assert_eq!(problems, Vec::<String>::new());
+        Ok((root, entries.pop().ok_or("missing object")?))
+    }
+
+    #[test]
+    fn record_identity_follows_open_file() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        let file = open_info(&trash_directory(&root.path().join("info"))?, &entry.info_path)?;
+        fs::rename(&entry.info_path, root.path().join("saved"))?;
+        fs::write(&entry.info_path, fs::read(root.path().join("saved"))?)?;
+        let record = read_record(&file, &entry.info_path, None)?;
+        assert_eq!(record.identity, entry.info_identity);
+        assert_eq!(record.original, Path::new("/first"));
+        assert!(original_path_of(&entry).is_err(), "reused name accepted with new inode");
+        Ok(())
+    }
+
+    #[test]
+    fn changed_record_blocks_mutations() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        for (path, day) in [("other", "01"), ("first", "02")] {
+            let body = format!("[Trash Info]\nPath=/{path}\nDeletionDate=2026-01-{day}T00:00:00\n");
+            fs::write(&entry.info_path, &body)?;
+            let dst = root.path().join("out");
+            assert!(restore(&entry, &dst).is_err(), "restored stale record");
+            assert!(purge(&entry).is_err(), "purged stale record");
+            hics_fm_test_fs::assert_absent!(dst, "unexpected destination");
+            assert_eq!(fs::read(&entry.object_path)?, b"object");
+            assert_eq!(fs::read_to_string(&entry.info_path)?, body);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn pinned_parent_survives_info_redirect() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        let path = root.path().join("info");
+        let dir = trash_directory(&path)?;
+        fs::rename(&path, root.path().join("old"))?;
+        std::os::unix::fs::symlink("old", &path)?;
+        assert_eq!(open_info(&dir, &entry.info_path)?.metadata()?.ino(), entry.info_identity.1);
+        assert!(remove_info(&entry).is_err(), "removed record through redirected parent");
+        assert!(entry.info_path.try_exists()?, "missing original record");
+        Ok(())
+    }
+
+    #[test]
+    fn linked_record_survives_cleanup() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        let alias = root.path().join("alias");
+        fs::hard_link(&entry.info_path, &alias)?;
+        assert!(remove_info(&entry).is_err(), "removed linked record");
+        assert_eq!(fs::read(&entry.info_path)?, fs::read(alias)?);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_info_directory_reports_survivor() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        fs::rename(root.path().join("info"), root.path().join("saved"))?;
+        let (entries, issues) =
+            list(&TrashLocation { root: root.path().into(), mount_scoped: false })?;
+        assert_eq!(entries.len(), 0);
+        assert_eq!(issues.len(), 1);
+        assert!(issues[0].contains("emergency"), "not reported as orphan: {issues:?}");
+        assert_eq!(fs::read(entry.object_path)?, b"object");
+        Ok(())
+    }
+
+    #[test]
+    fn redirected_files_refused_before_mutation() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        let path = root.path().join("files");
+        fs::rename(&path, root.path().join("old"))?;
+        std::os::unix::fs::symlink("old", &path)?;
+        assert!(
+            list(&TrashLocation { root: root.path().into(), mount_scoped: false }).is_err(),
+            "followed redirected files"
+        );
+        assert!(purge(&entry).is_err(), "purged through redirect");
+        assert!(restore(&entry, &root.path().join("out")).is_err(), "restored through redirect");
+        assert_eq!(fs::read(entry.object_path)?, b"object");
+        Ok(())
+    }
+
+    #[test]
+    fn recorded_parent_follows_descriptor_not_old_name() -> Result<(), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        let old = root.path().join("old");
+        let new = root.path().join("new");
+        fs::create_dir(&old)?;
+        let dir = open_directory(&old)?;
+        let uri = Uri::from_absolute_bytes(old.as_os_str().as_bytes())?;
+        fs::rename(&old, &new)?;
+        fs::create_dir(&old)?;
+        assert_eq!(recorded_source(&dir, c"leaf", &uri)?, new.join("leaf"));
+        fs::remove_dir(&new)?;
+        assert!(recorded_source(&dir, c"leaf", &uri).is_err(), "recorded detached directory");
+        Ok(())
+    }
+
+    #[test]
+    fn missing_info_and_symlink_are_distinct() -> Result<(), Box<dyn std::error::Error>> {
+        let (root, entry) = listed()?;
+        fs::remove_file(&entry.info_path)?;
+        assert!(
+            matches!(original_path_of(&entry), Err(VfsError::NotFound { .. })),
+            "missing record lost ENOENT"
+        );
+        std::os::unix::fs::symlink(root.path().join("files/a"), &entry.info_path)?;
+        assert!(
+            matches!(original_path_of(&entry),Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ELOOP)),
+            "symlink did not preserve ELOOP"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn listing_refuses_regular_info_directory() -> Result<(), Box<dyn std::error::Error>> {
+        let root = fixture()?;
+        fs::write(root.path().join("info"), b"invalid")?;
+        assert!(
+            matches!(list(&TrashLocation{root:root.path().into(),mount_scoped:false}),Err(VfsError::Io{source,..}) if source.raw_os_error()==Some(libc::ENOTDIR)),
+            "invalid layout silently became empty"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn protected_trash_pair() -> crate::protected_tests::Test {
+        use crate::protected_tests::refused;
+        let (root, entry) = listed()?;
+        let destination = root.path().join("restored");
+        let original = fs::read(&entry.info_path)?;
+        for path in [&entry.info_path, &entry.object_path] {
+            refused(path, || restore(&entry, &destination))?;
+            refused(path, || purge(&entry))?;
+            assert_eq!(fs::read(&entry.info_path)?, original);
+            assert_eq!(fs::read(&entry.object_path)?, b"object");
+            assert_eq!(
+                fs::symlink_metadata(&destination).err().map(|e| e.kind()),
+                Some(io::ErrorKind::NotFound)
+            );
+        }
+        refused(&entry.info_path, || remove_info(&entry))
+    }
+}
 
 #[cfg(test)]
-#[path = "trash/checked_source_tests.rs"]
-mod checked_source_tests;
+mod checked_source_tests {
+    //! checked source tests module (tests).
+    use super::*;
+
+    fn capture(path: &Path) -> Result<LocalIdentity, Box<dyn std::error::Error>> {
+        let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+        let (parent, name) = crate::namespace::split(&uri)?;
+        let dir = crate::namespace::open(parent, &uri)?;
+        Ok(observe_source(&dir, name.as_bytes(), &uri)?)
+    }
+
+    #[test]
+    fn replacement_is_refused_before_creating_any_trash_entry()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = tempfile::tempdir_in("/var/tmp/dpfm")?;
+        let source = fixture.path().join("selected");
+        let saved = fixture.path().join("saved");
+        fs::write(&source, b"selected")?;
+        let identity = capture(&source)?;
+        fs::rename(&source, &saved)?;
+        fs::write(&source, b"replacement")?;
+        let uri = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
+        assert!(
+            matches!(trash_checked(&source, identity),
+            Err(VfsError::SourceChanged { uri: actual }) if actual == uri),
+            "replaced leaf did not return SourceChanged for {source:?}"
+        );
+        assert_eq!(fs::read(&source)?, b"replacement");
+        assert_eq!(fs::read(&saved)?, b"selected");
+        assert_eq!(fs::read_dir(fixture.path())?.count(), 2);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_leaf_and_parent_report_the_requested_source_changed()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = tempfile::tempdir_in("/var/tmp/dpfm")?;
+        let parent = fixture.path().join("parent");
+        fs::create_dir(&parent)?;
+        let source = parent.join("selected");
+        fs::write(&source, b"selected")?;
+        let identity = capture(&source)?;
+        fs::remove_file(&source)?;
+        let uri = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
+        assert!(
+            matches!(trash_checked(&source, identity),
+            Err(VfsError::SourceChanged { uri: actual }) if actual == uri),
+            "missing leaf did not return SourceChanged for {source:?}"
+        );
+        fs::remove_dir(&parent)?;
+        assert!(
+            matches!(trash_checked(&source, identity),
+            Err(VfsError::SourceChanged { uri: actual }) if actual == uri),
+            "missing parent lost the original path for {source:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn symlink_observation_pins_the_link_and_not_its_referent()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = tempfile::tempdir_in("/var/tmp/dpfm")?;
+        let source = fixture.path().join("link");
+        let target = fixture.path().join("target");
+        fs::write(&target, b"referent")?;
+        std::os::unix::fs::symlink("target", &source)?;
+        let link_identity = capture(&source)?;
+        let target_identity = capture(&target)?;
+        assert_ne!(link_identity, target_identity);
+        assert!(
+            matches!(trash_checked(&source, target_identity), Err(VfsError::SourceChanged { .. })),
+            "target identity incorrectly authorized link mutation at {source:?}"
+        );
+        let uri = Uri::from_absolute_bytes(source.as_os_str().as_bytes())?;
+        let (parent, name) = crate::namespace::split(&uri)?;
+        let dir = crate::namespace::open(parent, &uri)?;
+        let pin = crate::namespace::opened(&dir, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)?;
+        fs::remove_file(&target)?;
+        assert_eq!(observe_source(&pin, b"", &uri)?, link_identity);
+        assert_eq!(capture(&source)?, link_identity);
+        assert_eq!(fs::read_link(&source)?, Path::new("target"));
+        Ok(())
+    }
+
+    #[test]
+    fn source_error_mapping_preserves_permission_failures() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let uri = Uri::from_absolute_bytes(b"/permission-denied")?;
+        let error = VfsError::from_io(io::Error::from_raw_os_error(libc::EACCES), &uri);
+        assert!(
+            matches!(checked_source_error(error, &uri),
+            VfsError::PermissionDenied { uri: actual } if actual == uri),
+            "source error mapping lost PermissionDenied for {uri:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rollback_preserves_replaced_description_and_redirected_directory()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = tempfile::tempdir()?;
+        let dir = root.path().join("info");
+        fs::create_dir(&dir)?;
+        let claim_dir = open_directory(&dir)?;
+        let path = dir.join("x.trashinfo");
+        fs::write(&path, b"ours")?;
+        let held = File::open(&path)?;
+        let identity = capture(&path)?;
+        let old = root.path().join("previous");
+        fs::rename(&dir, &old)?;
+        fs::create_dir(&dir)?;
+        fs::write(&path, b"foreign directory")?;
+        let replaced = old.join("x.trashinfo");
+        fs::rename(&replaced, old.join("saved"))?;
+        fs::write(&replaced, b"foreign record")?;
+        let result = settle_claim(Err(invalid("injected write failure")), || {
+            rollback_claim(&claim_dir, &path, identity)
+        });
+        assert!(result.is_err(), "rollback must propagate failure for {path:?}: {result:?}");
+        assert_eq!(fs::read(&path)?, b"foreign directory", "redirected parent {dir:?}");
+        assert_eq!(fs::read(&replaced)?, b"foreign record", "replacement at {replaced:?}");
+        drop(held);
+        Ok(())
+    }
+}
 
 // Check both before mutating files/ and again immediately before unlinking the record.
 fn removable_info(entry: &TrashEntry) -> Result<(File, CString), VfsError> {
@@ -1164,46 +1239,8 @@ fn removable_info(entry: &TrashEntry) -> Result<(File, CString), VfsError> {
     Ok((info_dir, name))
 }
 
-/// Prepare an optional TrashFile request *before* any local claim or move.
-/// Use a verified O_PATH pin to avoid opening a replacement device for writing.
-pub async fn portal_candidate(
-    uri: Uri,
-    expected: LocalIdentity,
-    context: hics_fm_vfs::OpContext,
-) -> Result<Option<File>, VfsError> {
-    crate::blocking::run(context, move || {
-        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
-        if !location::home_blocked(path) {
-            return Ok(None);
-        }
-        let (base, name) = crate::namespace::split(&uri)?;
-        let parent = crate::namespace::open(base, &uri)?;
-        let original = recorded_source(&parent, &name, &uri)?;
-        if inside_a_trash(&original) {
-            return Err(invalid("already in trash"));
-        }
-        let err = |e| VfsError::from_io(e, &uri);
-        let pin = crate::namespace::opened(&parent, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)
-            .map_err(err)?;
-        let stat = crate::sys::stat_at(pin.as_raw_fd(), b"", Follow::NoFollow, StatSync::Refresh)
-            .map_err(err)?;
-        if !stat.local_identity.is_some_and(|id| expected.matches_observation(id)) {
-            return Err(VfsError::SourceChanged { uri });
-        }
-        crate::sys::removal::preflight(stat.attributes, stat.attributes_mask, &uri)?;
-        if !pin.metadata().map_err(err)?.is_file() {
-            return Err(VfsError::PermissionDenied { uri });
-        }
-        let file = crate::namespace::reopen_pin(&pin, true).map_err(err)?;
-        if !expected.matches_observation(observe_source(&file, b"", &uri)?)
-            || !expected.matches_observation(observe_source(&parent, name.as_bytes(), &uri)?)
-        {
-            return Err(VfsError::SourceChanged { uri });
-        }
-        Ok(Some(file))
-    })
-    .await
-}
+mod portal;
+pub use portal::portal_candidate;
 
 #[cfg(test)]
 mod tests {
