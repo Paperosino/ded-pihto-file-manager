@@ -1,5 +1,10 @@
 """Negative controls use no storage fixtures or benchmark results."""
 import unittest
+import json
+import os
+import tempfile
+from vfs_budget_contract import NAMES, SPEC, WORKFLOW, parse, workflow
+import vfs_budgets as runner
 from pathlib import Path
 from unittest.mock import patch
 
@@ -7,6 +12,72 @@ from vfs_budgets import BUDGET, disk, trace_calls, verify
 
 
 class Budgets(unittest.TestCase):
+    def test_spec_and_workflow(self):
+        spec = SPEC.read_text()
+        self.assertEqual(parse(spec), BUDGET)
+        for name in NAMES:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                parse(spec.replace("| "+name+" | ≤ ", "| "+name+" | > "))
+        job = WORKFLOW.read_text()
+        workflow(job)
+        for broken in (job.replace("--report", "--ignore"), job.replace("VFS_XFS:", "VFS_EXT4:"),
+                       job.replace("--features vfs-budget", ""), job + "continue-on-error: true"):
+            with self.assertRaises(ValueError):
+                workflow(broken)
+
+    def test_ci_exit_and_artifact(self):
+        # Drive main(), not just the arithmetic helper. No measurements are invented in CI.
+        runner.disk(Path(os.environ["TMPDIR"]))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)/"report.json"
+            with patch("sys.argv", ["vfs_budgets.py", "--report", str(out)]):
+                with patch.object(runner, "collect", return_value=(BUDGET, [])):
+                    runner.main()
+                self.assertEqual({r["verdict"] for r in json.loads(out.read_text())["results"].values()}, {"pass"})
+                for key in BUDGET:
+                    for missing in (False, True):
+                        out.unlink()
+                        data = dict(BUDGET)
+                        if missing:
+                            del data[key]
+                        else:
+                            data[key] = data[key]*115//100 + 1
+                        with patch.object(runner, "collect", return_value=(data, [])), self.assertRaises(ValueError):
+                            runner.main()
+                        rows = json.loads(out.read_text())["results"]
+                        self.assertEqual(len(rows), 13)
+                        self.assertEqual(rows[key]["verdict"], "missing" if missing else "fail")
+                        self.assertEqual(sum(r["verdict"] == "pass" for r in rows.values()), 12)
+
+    def test_workload_routing(self):
+        # Distinct sentinels detect swapped modes even with similar limits.
+        directory = Path(os.environ["TMPDIR"])
+        runner.disk(directory)
+        with tempfile.TemporaryDirectory(dir=directory) as tmp:
+            parents = {fs: Path(tmp)/fs for fs in ("ext4", "xfs", "tmpfs")}
+            for path in parents.values():
+                path.mkdir()
+            env = {"VFS_"+k.upper(): str(v) for k,v in parents.items()}
+            def sample(binary, mode, root, *args):
+                self.assertEqual(binary.name, "vfs_budget")
+                if mode == "list":
+                    fs = root.name if root == parents["tmpfs"] else root.parent.name
+                    key = fs + "-" + args[0]
+                    return (BUDGET["first"] if key == "ext4-100000" else 1, BUDGET[key])
+                if mode == "micro":
+                    return {k:BUDGET[k] for k in ("stat", "read")}
+                return BUDGET[mode]
+            def filesystem(path):
+                return path.name if path in parents.values() else "btrfs"
+            with (patch.dict(os.environ, env), patch.object(runner, "filesystem", filesystem),
+                  patch.object(runner, "populate") as fill, patch.object(runner, "run", sample), patch("builtins.print")):
+                samples, errors = runner.collect()
+                self.assertEqual(errors, [])
+                self.assertEqual(samples, BUDGET)
+                self.assertEqual([c.args[1:] for c in fill.call_args_list],
+                                 [(0, 10000), (10000, 100000), (0, 100000)])
+                self.assertFalse(any(c.args[0] == parents["tmpfs"] for c in fill.call_args_list))
+
     def test_exact_limit_and_next_unit(self):
         # Independently calculated inclusive limits, down to one byte/ns/call.
         values = {
@@ -52,4 +123,7 @@ class Budgets(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    outcome = unittest.main(exit=False)
+    if not outcome.result.wasSuccessful() or outcome.result.skipped or outcome.result.testsRun < 7:
+        raise SystemExit(1)
+    print("PASS VFS 13 spec budgets and 26 CLI rejection cases")

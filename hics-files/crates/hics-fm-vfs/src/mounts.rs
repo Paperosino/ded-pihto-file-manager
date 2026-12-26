@@ -120,13 +120,13 @@ struct Snapshot {
     raw: Arc<[u8]>,
 }
 
-// All readers share one generation and one read budget, including failed attempts.
+// The one-second budget covers procfs reads, including failed attempts.
 // Never return a stale plan while waiting for the next permitted read.
 struct Cache {
     current: Option<Snapshot>,
-    next_read: Option<std::time::Instant>,
+    next_proc_read: Option<std::time::Instant>,
 }
-static CACHE: Mutex<Cache> = Mutex::new(Cache { current: None, next_read: None });
+static CACHE: Mutex<Cache> = Mutex::new(Cache { current: None, next_proc_read: None });
 
 fn wait_for_read(deadline: std::time::Instant) -> std::io::Result<()> {
     // Only the elected blocking reader waits. Use a monotonic deadline so
@@ -158,6 +158,23 @@ fn epoch() -> u64 {
     EPOCH.load(std::sync::atomic::Ordering::Acquire)
 }
 
+#[derive(PartialEq, Eq, Debug)]
+enum Change {
+    Stable,
+    Notification,
+    Kernel,
+}
+
+fn change(kernel: bool, notified: bool) -> Change {
+    if kernel {
+        Change::Kernel
+    } else if notified {
+        Change::Notification
+    } else {
+        Change::Stable
+    }
+}
+
 struct Monitor {
     file: File,
     watch: Option<std::os::fd::OwnedFd>,
@@ -178,25 +195,41 @@ impl Monitor {
             });
         Ok(Self { file: File::open("/proc/self/mounts")?, watch, epoch: epoch() })
     }
-    fn changed(&self) -> std::io::Result<bool> {
+    fn changed(&self) -> std::io::Result<Change> {
         use rustix::event::{PollFd, PollFlags, Timespec, poll};
-        if self.epoch != epoch() {
-            return Ok(true);
-        }
         let watch = match &self.watch {
             Some(fd) => PollFd::new(fd, PollFlags::IN),
             None => PollFd::new(&self.file, PollFlags::empty()),
         };
         let mut events = [PollFd::new(&self.file, PollFlags::PRI), watch];
-        Ok(poll(&mut events, Some(&Timespec { tv_sec: 0, tv_nsec: 0 }))? != 0)
+        poll(&mut events, Some(&Timespec { tv_sec: 0, tv_nsec: 0 }))?;
+        // POLLPRI confirms the kernel namespace changed. A D-Bus or
+        // inotify hint alone may precede the change and needs coalescing.
+        Ok(change(
+            events[0].revents().contains(PollFlags::PRI),
+            self.epoch != epoch() || events.iter().any(|e| !e.revents().is_empty()),
+        ))
     }
 }
-fn table() -> std::io::Result<Vec<u8>> {
-    if let Some(reader) = NATIVE.get() {
+fn table(
+    cache: &mut Cache,
+    native: Option<Reader>,
+    procfs: impl FnOnce() -> std::io::Result<Vec<u8>>,
+) -> std::io::Result<Vec<u8>> {
+    if let Some(reader) = native {
         if let Ok(bytes) = reader() {
             return Ok(bytes);
         }
     }
+    if let Some(deadline) = cache.next_proc_read {
+        wait_for_read(deadline)?;
+    }
+    let bytes = procfs();
+    cache.next_proc_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
+    bytes
+}
+
+fn read_procfs() -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open("/proc/self/mountinfo")?.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
     Ok(bytes)
@@ -214,12 +247,13 @@ pub fn removals() -> tokio::sync::broadcast::Receiver<VolumeRemoved> {
 fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
     let mut cache = CACHE.lock().map_err(|_| std::io::Error::other("mount cache poisoned"))?;
     if let Some(current) = cache.current.as_ref() {
-        if matches!(current.monitor.changed(), Ok(false)) {
-            return Ok(select(current));
+        match current.monitor.changed() {
+            Ok(Change::Stable) => return Ok(select(current)),
+            Ok(Change::Kernel) => {},
+            Ok(Change::Notification) | Err(_) => {
+                wait_for_read(std::time::Instant::now() + std::time::Duration::from_millis(100))?;
+            },
         }
-    }
-    if cache.current.is_some() {
-        wait_for_read(std::time::Instant::now() + std::time::Duration::from_millis(100))?;
     }
     // A poll consumes the event. Never reuse that generation after a failed reload.
     let previous = cache.current.take();
@@ -228,18 +262,13 @@ fn snapshot<T>(select: impl FnOnce(&Snapshot) -> T) -> std::io::Result<T> {
     }
     const MAX: u64 = 8 * 1024 * 1024;
     for _ in 0..3 {
-        if let Some(deadline) = cache.next_read {
-            wait_for_read(deadline)?;
-        }
         let monitor = Monitor::new()?;
-        let result = table();
-        cache.next_read = Some(std::time::Instant::now() + std::time::Duration::from_secs(1));
-        let bytes = result?;
+        let bytes = table(&mut cache, NATIVE.get().copied(), read_procfs)?;
         if bytes.len() as u64 > MAX || !bytes.ends_with(b"\n") {
             return Err(std::io::Error::other("incomplete mount table"));
         }
         let plan = MountPlan::read(bytes.as_slice())?;
-        if !monitor.changed()? {
+        if monitor.changed()? == Change::Stable {
             if let Some(old) = &previous {
                 for (key, v) in old.plan.1.iter() {
                     if !plan.1.contains_key(key) {
@@ -495,6 +524,27 @@ mod tests {
         assert_eq!(plan.lookup(&uri(b"/share/cache2/file")?), Some((MountedKind::Smb, 12)));
         Ok(())
     }
+    #[test]
+    fn native_refresh_preserves_procfs_throttle() -> std::io::Result<()> {
+        use std::time::{Duration, Instant};
+        assert_eq!(change(true, true), Change::Kernel);
+        assert_eq!(change(false, true), Change::Notification);
+        assert_eq!(change(false, false), Change::Stable);
+        let mut cache = Cache { current: None, next_proc_read: None };
+        let start = Instant::now();
+        let failed = || Err(std::io::Error::other("test failure"));
+        assert!(table(&mut cache, None, failed).is_err());
+        let deadline = cache.next_proc_read.ok_or_else(|| std::io::Error::other("no deadline"))?;
+        assert!(deadline >= start + Duration::from_secs(1));
+        assert_eq!(table(&mut cache, Some(|| Ok(vec![1])), failed)?, [1]);
+        assert_eq!(cache.next_proc_read, Some(deadline));
+        table(&mut cache, Some(failed), || {
+            assert!(Instant::now() >= deadline);
+            Ok(Vec::new())
+        })?;
+        Ok(())
+    }
+
     #[test]
     fn mounted_path_uses_component_boundaries() {
         let line = br"2 0 0:1 / /mnt/team\040files rw - nfs4 server:/ rw";

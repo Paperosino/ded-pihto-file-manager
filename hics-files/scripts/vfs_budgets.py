@@ -1,5 +1,7 @@
 """Strict REQ-VFS-094 runner. Durations in ns, allocations in bytes, calls per minute."""
+import argparse
 import json
+from vfs_budget_contract import SPEC, parse
 import math
 import os
 from pathlib import Path
@@ -17,14 +19,27 @@ BUDGET = {
 }
 
 
+def passed(value, budget):
+    return (type(value) in (int, float) and math.isfinite(value)
+            and value > 0 and value * 100 <= budget * 115)
+
+
+def report(samples, errors):
+    return dict(errors=errors, tolerance_percent=15, results={
+        key: dict(budget=limit, sample=samples.get(key),
+                  verdict="missing" if key not in samples else
+                  "pass" if passed(samples[key], limit) else "fail")
+        for key, limit in BUDGET.items()
+    })
+
+
 def verify(samples):
     if samples.keys() != BUDGET.keys():
         raise ValueError(f"unexpected or missing budgets: {samples.keys() ^ BUDGET.keys()}")
     failed = []
     for key, budget in BUDGET.items():
         value = samples[key]
-        if (type(value) not in (int, float) or not math.isfinite(value)
-                or value <= 0 or value * 100 > budget * 115):
+        if not passed(value, budget):
             failed.append(key)
     if failed:
         raise ValueError(f"invalid or above 115%: {failed}")
@@ -96,7 +111,7 @@ def populate(folder, start, end):
         (folder/str(i)).touch(exist_ok=False)
 
 
-def main():
+def collect():
     scratch = Path(os.environ["TMPDIR"])
     binary = Path(os.environ["CARGO_TARGET_DIR"])/"release/examples/vfs_budget"
     disk(scratch)
@@ -146,6 +161,19 @@ def main():
         with tempfile.TemporaryDirectory(dir=scratch) as tmp:
             root = Path(tmp)
             measure(mode, root, *([root] if mode == "micro" else []))
+    return samples, errors
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    if parse(SPEC.read_text()) != BUDGET:
+        raise ValueError("§13.1 budget drift")
+    samples, errors = collect()
+    if args.report:
+        with args.report.open("x") as out:
+            json.dump(report(samples, errors), out, indent=2, allow_nan=False)
     if errors:
         raise SystemExit("\n".join(errors))
     verify(samples)
