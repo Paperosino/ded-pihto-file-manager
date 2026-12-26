@@ -476,7 +476,7 @@ impl OperationEngine {
         mutation: Mutation,
         mut context: OpContext,
         mode: MoveMode,
-        mut pending_commit: Option<&mut Option<OpId>>,
+        mut pending_commit: Option<&mut copy_window::WindowLog>,
     ) -> Result<Receipt, OperationError> {
         self.ready()?;
         context.check()?;
@@ -807,84 +807,87 @@ impl OperationEngine {
             },
             _ => None,
         };
-        let begin_source = source.as_ref().map(ToString::to_string);
-        let begin_target = target.to_string();
-        let archive_declared = archive_identity.clone();
-        let archive_commit_extra =
-            archive_identity.as_ref().map_or(0, |identity| identity.member_uri.len() + 1024);
-        let admission_context = context.clone();
-        let op = self
-            .journal(move |journal| {
-                admission_context.check()?;
-                let op = OpId::new()?;
-                if let MoveMode::Inverse { op, .. } = mode {
-                    if journal.last_move()?.map(|plan| plan.op) != Some(op) {
-                        return Err(VfsError::InvalidInput(
-                            "move no longer at journal head".into(),
-                        )
-                        .into());
+        let op = if let Some(window) = pending_commit.as_deref_mut().filter(|w| w.grouped) {
+            window.claim(before)?
+        } else {
+            let begin_source = source.as_ref().map(ToString::to_string);
+            let begin_target = target.to_string();
+            let archive_declared = archive_identity.clone();
+            let archive_commit_extra =
+                archive_identity.as_ref().map_or(0, |identity| identity.member_uri.len() + 1024);
+            let admission_context = context.clone();
+            let op = self
+                .journal(move |journal| {
+                    admission_context.check()?;
+                    let op = OpId::new()?;
+                    if let MoveMode::Inverse { op, .. } = mode {
+                        if journal.last_move()?.map(|plan| plan.op) != Some(op) {
+                            return Err(VfsError::InvalidInput(
+                                "move no longer at journal head".into(),
+                            )
+                            .into());
+                        }
                     }
-                }
-                let mut begin = Event::new(
-                    op,
-                    EventKind::Begin {
-                        copy: copy_policy,
-                        mkdir: mkdir_policy,
-                        create_file: create_file_policy.map(Box::new),
-                        hardlink: hardlink_policy,
-                        directory_metadata: directory_metadata_policy.map(Box::new),
-                        symlink: symlink_policy.map(Box::new),
-                        observed: before,
-                        kind,
-                        source: begin_source,
-                        target: begin_target.clone(),
-                    },
-                )?;
-                begin.archive_declared = archive_declared;
-                begin.permission_modes = permission_modes;
-                begin.move_parents = move_parents.map(Box::new);
-                let step = Event::new(
-                    op,
-                    EventKind::StepDone {
-                        observed: None,
-                        step: 0,
-                        created: (!matches!(
+                    let mut begin = Event::new(
+                        op,
+                        EventKind::Begin {
+                            copy: copy_policy,
+                            mkdir: mkdir_policy,
+                            create_file: create_file_policy.map(Box::new),
+                            hardlink: hardlink_policy,
+                            directory_metadata: directory_metadata_policy.map(Box::new),
+                            symlink: symlink_policy.map(Box::new),
+                            observed: before,
                             kind,
-                            MutationKind::DirectoryMetadata
-                                | MutationKind::DeletePermanent
-                                | MutationKind::Permissions
-                                | MutationKind::Acl
-                        ))
-                        .then_some(begin_target),
-                        tmp: None,
-                        unsafe_direct: false,
-                    },
-                )?;
-                let size = serde_json::to_vec(&begin)
-                    .map_err(|_| JournalError::Invalid("begin encoding"))?
-                    .len()
-                    + serde_json::to_vec(&step)
-                        .map_err(|_| JournalError::Invalid("step encoding"))?
+                            source: begin_source,
+                            target: begin_target.clone(),
+                        },
+                    )?;
+                    begin.archive_declared = archive_declared;
+                    begin.permission_modes = permission_modes;
+                    begin.move_parents = move_parents.map(Box::new);
+                    let step = Event::new(
+                        op,
+                        EventKind::StepDone {
+                            observed: None,
+                            step: 0,
+                            created: (!matches!(
+                                kind,
+                                MutationKind::DirectoryMetadata
+                                    | MutationKind::DeletePermanent
+                                    | MutationKind::Permissions
+                                    | MutationKind::Acl
+                            ))
+                            .then_some(begin_target),
+                            tmp: None,
+                            unsafe_direct: false,
+                        },
+                    )?;
+                    let size = serde_json::to_vec(&begin)
+                        .map_err(|_| JournalError::Invalid("begin encoding"))?
                         .len()
-                    + 2
-                    + 512
-                    + 4096
-                    + archive_commit_extra; // identity + terminal record (incl. member URI).
-                // The freedesktop backend chooses a collision-free name only after Begin.
-                let extra = if kind == MutationKind::Trash { 32 * 1024 } else { 0 };
-                journal.reserve(op, 3, size + extra)?;
-                if let Err(error) = journal.append(begin) {
-                    journal.release_reservation(op);
-                    return Err(error.into());
-                }
-                Ok(op)
-            })
-            .await?;
-        // A successful Begin covers the preceding Commit even if this
-        // mutation later fails. Do not blame an earlier durable receipt.
-        if let Some(slot) = pending_commit.as_deref_mut() {
-            *slot = None;
-        }
+                        + serde_json::to_vec(&step)
+                            .map_err(|_| JournalError::Invalid("step encoding"))?
+                            .len()
+                        + 2
+                        + 512
+                        + 4096
+                        + archive_commit_extra; // identity + terminal record (incl. member URI).
+                    // The freedesktop backend chooses a collision-free name only after Begin.
+                    let extra = if kind == MutationKind::Trash { 32 * 1024 } else { 0 };
+                    journal.reserve(op, 3, size + extra)?;
+                    if let Err(error) = journal.append(begin) {
+                        journal.release_reservation(op);
+                        return Err(error.into());
+                    }
+                    Ok(op)
+                })
+                .await?;
+            if let Some(window) = pending_commit.as_deref_mut() {
+                window.deferred.clear();
+            }
+            op
+        };
         let mut created_directory = None;
         let mut created_file = None;
         let mut linked_file = None;
@@ -1393,7 +1396,7 @@ impl OperationEngine {
         }
         if defer_commit && !needs_recovery {
             if let Some(slot) = pending_commit {
-                *slot = Some(op);
+                slot.deferred.push(op);
             }
         }
         match after {

@@ -1,6 +1,25 @@
 //! One bounded admission for independent local regular files. Retain the
 //! ordinary mutation path for its checks, namespace locks and durable receipts.
 use super::*;
+use std::collections::VecDeque;
+
+#[derive(Default)]
+pub(super) struct WindowLog {
+    pub grouped: bool,
+    remaining: VecDeque<(OpId, ObjectIdentity)>,
+    pub deferred: Vec<OpId>,
+}
+
+impl WindowLog {
+    // Only consume an intent once run() has completed its normal preflight.
+    // The request order is fixed by the same owned vector used to prepare it.
+    pub fn claim(&mut self, before: Option<ObjectIdentity>) -> Result<OpId, OperationError> {
+        if before.is_none() || self.remaining.front().map(|pair| pair.1) != before {
+            return Err(JournalError::Invalid("copy window identity mismatch").into());
+        }
+        Ok(self.remaining.pop_front().ok_or(JournalError::Invalid("empty window"))?.0)
+    }
+}
 
 impl OperationEngine {
     /// # Errors: returns an error when the operation fails.
@@ -91,7 +110,20 @@ impl OperationEngine {
                     })
                     .await?;
             }
-            let mut pending_commit = None;
+            let mut pending_commit = WindowLog::default();
+            let requests = if requests.iter().all(|r| !r.2.strict_durability) {
+                let (requests, remaining) = engine
+                    .journal(move |journal| {
+                        let prepared = journal.begin_copy_window(&requests)?;
+                        Ok((requests, prepared))
+                    })
+                    .await?;
+                pending_commit.grouped = !remaining.is_empty();
+                pending_commit.remaining = remaining;
+                requests
+            } else {
+                requests
+            };
             let mut results = Vec::with_capacity(requests.len());
             for (source, target, options, _) in requests {
                 if let Err(e) = ctx.copy_step().await {
@@ -112,25 +144,34 @@ impl OperationEngine {
                     break;
                 }
             }
-            // Always fence the last unsynced receipt, including short
-            // windows, cancellation and failure before the next Begin.
-            if let Some(op) = pending_commit {
+            // Unclaimed operations never entered the backend. Do not abort
+            // an attempted operation whose publication outcome is uncertain.
+            let WindowLog { remaining, deferred, .. } = pending_commit;
+            if !remaining.is_empty() || !deferred.is_empty() {
                 let fence = engine
-                    .journal(|journal| {
+                    .journal(move |journal| {
+                        for (op, _) in remaining {
+                            journal.append(Event::new(
+                                op,
+                                EventKind::Abort {
+                                    reason: "copy window stopped before execution".into(),
+                                },
+                            )?)?;
+                        }
                         journal.sync_for_recovery()?;
                         Ok(())
                     })
                     .await;
                 if let Err(error) = fence {
-                    let uncertain = engine.uncertain(op, error.to_string());
-                    let slot = results
-                        .iter_mut()
-                        .rev()
-                        .find(|r| r.as_ref().is_ok_and(|receipt| receipt.op == op));
-                    if let Some(slot) = slot {
-                        *slot = Err(uncertain);
-                    } else {
-                        return Err(uncertain);
+                    if deferred.is_empty() {
+                        return Err(error);
+                    }
+                    for slot in &mut results {
+                        if let Ok(receipt) = slot {
+                            if deferred.contains(&receipt.op) {
+                                *slot = Err(engine.uncertain(receipt.op, error.to_string()));
+                            }
+                        }
                     }
                 }
             }

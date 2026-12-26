@@ -168,7 +168,10 @@ jobs:
           output="$RUNNER_TEMP/f01-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           (cd "$ref" && CARGO_TARGET_DIR="$CARGO_TARGET_DIR-f01-ref" cargo build --locked --offline -p hics-fm-app)
           python3 -B scripts/copy_perf.py "$CARGO_TARGET_DIR-f01-ref/debug/hics-fm-app" "$output/base" --reference "$ref"
-          cargo build --locked --offline -p hics-fm-app
+          cargo build --locked --offline -p hics-fm-app -p hics-fm-cli
+          for mode in barriers-normal grouped-normal; do
+            bash qa/folder-state/layout.sh "$CARGO_TARGET_DIR/debug/hics-fm-app" "$TMPDIR/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$mode" "$mode"
+          done
           python3 -B scripts/copy_perf.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$output/current" --baseline "$output/base/f01.json"
           python3 -B scripts/check_copy_durability.py "$CARGO_TARGET_DIR/debug/hics-fm-app" >> "$GITHUB_STEP_SUMMARY"
       - name: Check artifacts for secrets

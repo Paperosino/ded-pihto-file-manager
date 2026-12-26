@@ -12,9 +12,10 @@ def verify(log, expected_strict):
     row = profile(log)
     delivery_gap(row)
     groups = row["fsync"]
-    # One initial Begin per item, a trailing fence per window, plus rotation.
-    # Do not let a faster result hide missing journal barriers.
-    if not 5079 <= groups["journal"]["calls"] <= 5100:
+    # 79 windows and one multipart Undo. The mixed fixture alternates
+    # suffixes so every window includes at least one strict copy.
+    expected = 2*79 + 1 if expected_strict == 0 else 5000 + 79 + 1
+    if groups["journal"]["calls"] != expected:
         raise ValueError("unexpected journal sync count")
     for group in ("directory", "other"):
         # Allow setup, history rotation, preferences and shutdown flushes.

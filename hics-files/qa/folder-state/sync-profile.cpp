@@ -46,8 +46,10 @@ extern "C" int fsync(int fd) {
         const char *stop=getenv("F01_EXIT_AFTER_SYNC");
         if (stop && count==std::atoll(stop)) _exit(86);
         // Model a lost acknowledgement. The bytes may already be durable.
-        if (stop && !strcmp(stop,"eio") && count==65) {
-            fprintf(stderr,"INJECT journal sync 65 EIO\n");
+        const auto policy=getenv("F01_POLICY");
+        const auto failure=policy && !strcmp(policy,"normal") ? 2 : 65;
+        if (stop && !strcmp(stop,"eio") && count==failure) {
+            fprintf(stderr,"INJECT journal sync %d EIO\n",failure);
             ++metric.errors;
             errno=EIO;
             return -1;

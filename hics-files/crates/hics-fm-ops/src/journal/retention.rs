@@ -95,17 +95,41 @@ impl Journal {
     ) -> Result<(), JournalError> {
         self.writable()?;
         let limit = self.limits.operations;
+        let len = self.states.len();
         if !(2..=64).contains(&incoming)
             || incoming >= limit
-            || recent.len() != limit
-            || self.states.len() != limit
-            || !self.only_clean_copies(&history_cutoff()?)
-            || !self.events.chunks_exact(3).map(|g| g[0].op).eq(recent.iter().copied())
+            || recent.len() != len
+            || len + incoming <= limit
+            || !self.reservations.is_empty()
+            || self.image.is_none()
+            || self.events.len() != len * 3
         {
             return Ok(());
         }
-        let expired = recent[..incoming].iter().copied().collect();
-        self.compact(&expired, true)
+        let cutoff = history_cutoff()?;
+        let contiguous = self.only_clean_copies(&cutoff);
+        if !contiguous
+            && !self.events.iter().all(|e| {
+                e.v == 1
+                    && e.retirement.is_none()
+                    && self.state(e.op) == Some(State::Committed)
+                    && match &e.kind {
+                        EventKind::Begin { kind: MutationKind::CopyFile, .. }
+                        | EventKind::StepDone { unsafe_direct: false, .. } => true,
+                        EventKind::Commit { warnings: None, .. } => e.ts >= cutoff,
+                        _ => false,
+                    }
+            })
+        {
+            return Ok(());
+        }
+        let ids =
+            self.events.iter().filter(|e| matches!(e.kind, EventKind::Begin { .. })).map(|e| e.op);
+        if !ids.eq(recent.iter().copied()) {
+            return Ok(());
+        }
+        let expired = recent.iter().take(len + incoming - limit).copied().collect();
+        self.compact(&expired, contiguous)
     }
 
     fn compact(
@@ -176,5 +200,77 @@ impl Journal {
             return Err(error.into());
         }
         Ok(())
+    }
+}
+
+impl Journal {
+    /// Write independent normal-copy intents under one writer lock. An empty
+    /// queue declines to ordinary admission before writing anything.
+    pub(crate) fn begin_copy_window(
+        &mut self,
+        requests: &[(hics_fm_core::Uri, hics_fm_core::Uri, hics_fm_vfs::CopyFileOptions, u64)],
+    ) -> Result<std::collections::VecDeque<(OpId, ObjectIdentity)>, JournalError> {
+        use std::collections::VecDeque;
+        self.writable()?;
+        if !(2..=64).contains(&requests.len())
+            || self.states.len() + requests.len() > self.limits.operations
+            || !self.reservations.is_empty()
+        {
+            return Ok(VecDeque::new());
+        }
+        let mut records = Vec::with_capacity(requests.len());
+        let mut ids = VecDeque::with_capacity(requests.len());
+        for (src, dst, options, _) in requests {
+            let Some(source) = options.expected_source else { return Ok(VecDeque::new()) };
+            if options.strict_durability || !src.is_local() || !dst.is_local() {
+                return Ok(VecDeque::new());
+            }
+            let op = OpId::new()?;
+            let observed = ObjectIdentity::from(source);
+            let begin = Event::new(
+                op,
+                EventKind::Begin {
+                    copy: Some(crate::CopyPolicy::from(*options)),
+                    observed: Some(observed),
+                    kind: MutationKind::CopyFile,
+                    source: Some(src.to_string()),
+                    target: dst.to_string(),
+                    mkdir: None,
+                    create_file: None,
+                    hardlink: None,
+                    directory_metadata: None,
+                    symlink: None,
+                },
+            )?;
+            self.validate(&begin)?;
+            let bytes =
+                serde_json::to_vec(&begin).map_err(|_| JournalError::Invalid("copy intent"))?.len()
+                    + 1;
+            if bytes > self.limits.record_bytes {
+                return Ok(VecDeque::new());
+            }
+            // Step repeats the encoded target. Allow at least the ordinary
+            // identity, warning and terminal record allowance in addition.
+            records.push((begin, bytes * 2 + 8192));
+            ids.push_back((op, observed));
+        }
+        // No reservations existed on entry. Do not rotate history partway
+        // through a window or expose a partial reservation to another writer.
+        for (begin, budget) in &records {
+            if self.space(begin.op, 3, *budget, true).is_err()
+                || self.reservations.insert(begin.op, (3, *budget)).is_some()
+            {
+                self.reservations.clear();
+                return Ok(VecDeque::new());
+            }
+        }
+        for (begin, _) in records {
+            if let Err(error) = self.append_record(begin, true) {
+                self.poisoned = true;
+                return Err(error);
+            }
+        }
+        self.sync_for_recovery()?;
+        Ok(ids)
     }
 }

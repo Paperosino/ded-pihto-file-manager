@@ -846,20 +846,21 @@ pub(super) async fn run_batch(
                 report.committed(&source, "ok", outcome, &receipt);
             },
             Err(error) => {
-                let fatal = matches!(
-                    error,
-                    OperationError::Backend(VfsError::DestinationChanged { .. })
-                        | OperationError::Uncertain { .. }
-                        | OperationError::Worker(_)
-                        | OperationError::WorkerFailure { .. }
-                        | OperationError::Journal(_)
-                        | OperationError::RecoveryRequired
-                );
+                let fatal = report.phase == 5
+                    || matches!(
+                        error,
+                        OperationError::Backend(VfsError::DestinationChanged { .. })
+                            | OperationError::Uncertain { .. }
+                            | OperationError::Worker(_)
+                            | OperationError::WorkerFailure { .. }
+                            | OperationError::Journal(_)
+                            | OperationError::RecoveryRequired
+                    );
                 let cancelled = matches!(
                     error,
                     OperationError::Backend(VfsError::Cancelled | VfsError::Timeout)
                 );
-                if cancelled {
+                if cancelled && !fatal {
                     report.item(&source, "cancelled", error_message(&error));
                     report.completed_steps(&tree_receipts);
                     report.phase = 4;
@@ -908,7 +909,12 @@ pub(super) async fn run_batch(
                             &[&error_message(&error).chars().take(1024).collect::<String>()],
                         )
                     };
-                    break;
+                    // A shared fence failure invalidates every unpublished
+                    // receipt in this window. Drain those errors, but never
+                    // start a new mutation after the first fatal result.
+                    if pending.is_empty() {
+                        break;
+                    }
                 }
             },
         }

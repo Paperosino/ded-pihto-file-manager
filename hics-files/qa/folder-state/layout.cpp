@@ -197,10 +197,11 @@ static void run() {
                     if (qgetenv("F01_EXIT_AFTER_SYNC")=="eio") {
                         if (job->property("busy").toBool()) return;
                         const auto result=report();
-                        check(result["phase"].toInt()==5 && result["failed"].toInt()==1);
-                        check(result["copied"].toInt()==63 && result["processed"].toInt()==64);
+                        const bool grouped=qgetenv("F01_POLICY")=="normal";
+                        check(result["phase"].toInt()==5 && result["failed"].toInt()==(grouped ? 64 : 1));
+                        check(result["copied"].toInt()==(grouped ? 0 : 63) && result["processed"].toInt()==64);
                         check(!job->property("canUndo").toBool() && !result["error"].toString().isEmpty());
-                        fprintf(stderr,"PASS sync failure stopped after 63 confirmed copies\n");
+                        fprintf(stderr,"PASS sync failure stopped after %d confirmed copies\n", grouped ? 0 : 63);
                         qApp->quit();
                         return;
                     }

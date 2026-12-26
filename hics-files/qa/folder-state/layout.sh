@@ -19,7 +19,10 @@ if [[ ${3:-} == profile || ${3:-} == barriers ]];then
     modes=(bench)
     g++ -std=c++20 -Wall -Wextra -Werror -shared -fPIC -o "$d/sync.so" qa/folder-state/sync-profile.cpp -ldl
 fi
-if [[ ${3:-} == barriers ]];then modes=(1 2 65 408 eio);fi
+if [[ ${3:-} == barriers ]];then
+    modes=(1 2 65 408 eio)
+    if [[ $policy == normal ]];then modes=(1 2 3 14 eio);fi
+fi
 verify_barrier=$(realpath qa/folder-state/barriers.py)
 if [[ ${3:-} == sleep ]];then
     modes=(sleep)
@@ -84,7 +87,7 @@ BENCH
     if [[ $mode == spatial ]];then flags+=(SPATIAL_TEST=1);fi
     rc=0
     if [[ ${3:-} == barriers ]];then
-        flags+=(F01_EXIT_AFTER_SYNC="$mode")
+        flags+=(F01_EXIT_AFTER_SYNC="$mode" F01_POLICY="$policy")
         launch=(env LD_PRELOAD="$d/sync.so:$d/probe.so" "$binary")
     fi
     timeout "$deadline" env -i HOME="$PWD" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" \

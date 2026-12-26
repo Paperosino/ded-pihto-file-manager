@@ -22,6 +22,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Case {
     Publish,
+    Replaced,
+    Strict,
     LowSpace,
     ReadOnly,
     CancelSpace,
@@ -119,7 +121,12 @@ async fn scenario(case: Case) -> TestResult {
             .await?
             .local_identity;
         options.expected_target_parent = parent;
+        options.strict_durability = case == Case::Strict;
         requests.push((from, uri(&dst.join(name))?, options, 1));
+    }
+    if case == Case::Replaced {
+        fs::rename(root.join("b"), root.join("held"))?;
+        fs::write(root.join("b"), "different")?;
     }
     if case == Case::TimeoutStat {
         ctx.deadline = Some(std::time::Instant::now() + Duration::from_millis(100));
@@ -136,8 +143,29 @@ async fn scenario(case: Case) -> TestResult {
     assert!(engine.drain(Duration::from_secs(2)).await, "journal must drain");
     drop(engine);
     let journal = Journal::open_existing(&log, Limits::default())?;
-    if case == Case::Publish {
+    if case == Case::Replaced {
         let receipts = result?;
+        assert!(
+            matches!(receipts.as_slice(), [Ok(_), Err(_)]),
+            "expected short prefix {receipts:?}"
+        );
+        let mut states = journal.events().iter().take(3).map(|event| journal.state(event.op));
+        assert_eq!(states.next(), Some(Some(State::Committed)), "lost successful prefix");
+        for _ in 0..2 {
+            assert_eq!(states.next(), Some(Some(State::Aborted)), "unused intent still pending");
+        }
+        assert_eq!(fs::read_to_string(dst.join("a"))?, "a", "missing prefix");
+        assert_eq!(fs::read_dir(&dst)?.count(), 1, "suffix published");
+        assert_eq!(fs::read_to_string(root.join("b"))?, "different", "replacement changed");
+    } else if matches!(case, Case::Publish | Case::Strict) {
+        let receipts = result?;
+        let ids = journal
+            .events()
+            .iter()
+            .take(3)
+            .map(|e| e.op)
+            .collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(ids.len(), if case == Case::Strict { 1 } else { 3 }, "wrong Begin grouping");
         assert_eq!(receipts.len(), 3);
         for (name, row) in ["a", "b", "c"].into_iter().zip(receipts) {
             assert_eq!(journal.state(row?.op), Some(State::Committed));
@@ -186,4 +214,14 @@ async fn cancelled_sibling_probe_never_requests_capacity() -> TestResult {
 #[tokio::test]
 async fn stalled_sibling_probe_obeys_deadline() -> TestResult {
     scenario(Case::TimeoutStat).await
+}
+
+#[tokio::test]
+async fn stale_source_aborts_unattempted_suffix_without_replay() -> TestResult {
+    scenario(Case::Replaced).await
+}
+
+#[tokio::test]
+async fn strict_copy_still_fences_each_publication() -> TestResult {
+    scenario(Case::Strict).await
 }

@@ -685,3 +685,44 @@ fn window_barrier_failure_poisoning_blocks_further_copies() -> Result<(), Box<dy
     assert_eq!(reopened.state(op), Some(State::Pending), "durable intent must remain reviewable");
     Ok(())
 }
+
+#[test]
+fn interleaved_rotation_keeps_every_record_of_surviving_copies()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("undo.jsonl");
+    let limits = Limits { operations: 5, ..Limits::default() };
+    let mut journal = Journal::open(&path, limits)?;
+    let ids = [OpId::new()?, OpId::new()?, OpId::new()?, OpId::new()?];
+    for op in ids {
+        journal.append(copy_begin(op)?)?;
+    }
+    for op in ids {
+        journal.append(Event::new(
+            op,
+            EventKind::StepDone {
+                observed: None,
+                step: 0,
+                created: Some("file:///hics-test/target.bin".into()),
+                tmp: None,
+                unsafe_direct: false,
+            },
+        )?)?;
+        journal.append(copy_commit(op, None)?)?;
+    }
+    let raw = std::fs::read(&path)?;
+    let mut foreign = ids;
+    foreign[1] = OpId::new()?;
+    journal.prepare_copy_slots(&foreign, 3)?;
+    assert_eq!(std::fs::read(&path)?, raw, "must not evict records of an unrelated job");
+    let expected =
+        journal.events().iter().filter(|e| ids[2..].contains(&e.op)).cloned().collect::<Vec<_>>();
+    journal.prepare_copy_slots(&ids, 3)?;
+    drop(journal);
+    let reopened = Journal::open_existing(&path, limits)?;
+    assert_eq!(reopened.events(), expected, "cross-window compaction mixed up terminal events");
+    for id in &ids[2..] {
+        assert_eq!(reopened.state(*id), Some(State::Committed), "lost a surviving commit");
+    }
+    Ok(())
+}

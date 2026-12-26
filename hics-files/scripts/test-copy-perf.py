@@ -128,11 +128,13 @@ class Gate(unittest.TestCase):
             return LOG + "".join(f"SYNC {kind} calls={calls} ns=100 errors=0\n"
                                  for kind, calls in (("journal",journal),("other",files),("directory",files)))
         for files in (0,2500,5000):
-            verify(log(5080, files+85), files)
+            calls = 159 if files == 0 else 5080
+            verify(log(calls, files+85), files)
+            for wrong in (calls-1, calls+1, 5080 if not files else 159):
+                with self.assertRaises(ValueError):
+                    verify(log(wrong, files+85), files)
             with self.assertRaises(ValueError):
-                verify(log(5078, files+85), files)
-            with self.assertRaises(ValueError):
-                verify(log(5080, files+1000), files)
+                verify(log(calls, files+1000), files)
 
     def test_window_fences(self):
         data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"
