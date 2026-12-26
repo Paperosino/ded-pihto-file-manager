@@ -125,14 +125,21 @@ static void run() {
               !field->property("text").toString().isEmpty())
             std::exit(51);
           save(stage == 3 ? "challenge" : "retry");
+          // Grabbing a frame can finish the selection popup's exit animation.
+          // Do not send even fixture credentials to an unexpected focus owner.
+          if (!field->hasActiveFocus() || w->activeFocusItem() != field)
+            std::exit(56);
           if (field->property("canUndo").toBool())
             std::exit(53);
           QTest::keyClick(w, Qt::Key_Z, Qt::ControlModifier);
           if (!field->property("text").toString().isEmpty())
             std::exit(54);
           const QByteArray input(stage == 3 ? "kzvwx" : "qxzkmpv");
-          for (char key : input)
+          for (char key : input) {
+            if (w->activeFocusItem() != field)
+              std::exit(56);
             QTest::keyClick(w, key);
+          }
           const auto display = field->property("displayText").toString();
           if (display.size() != input.size() ||
               display != QString(input.size(), field->property("passwordCharacter").toString().at(0)) ||

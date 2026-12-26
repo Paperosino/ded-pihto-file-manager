@@ -8,6 +8,8 @@ import Hics.Native
 ColumnLayout {
     id: panel
     required property var owner
+    required property bool selectionMenuVisible
+    property bool pendingPasswordFocus: false
     property var report: ({})
     property bool expanded: false
     readonly property bool running: report.phase === "running" || report.phase === "undoing"
@@ -22,6 +24,19 @@ ColumnLayout {
     signal finished(string folder, string operation, string description)
     signal retireNotice
     signal navigate(string uri)
+    // A closing popup restores its opener after the exit transition.
+    // Hand off only the pending challenge, never a later manual focus change.
+    function focusPassword() {
+        if (!pendingPasswordFocus || selectionMenuVisible)
+            return;
+        pendingPasswordFocus = false;
+        if (challenge && visible)
+            password.forceActiveFocus();
+    }
+    onSelectionMenuVisibleChanged: {
+        if (!selectionMenuVisible && pendingPasswordFocus)
+            Qt.callLater(panel.focusPassword);
+    }
     function submitPassword() {
         if (!challenge || !password.length || cooldown.running)
             return;
@@ -40,6 +55,7 @@ ColumnLayout {
         };
     }
     function dismiss() {
+        pendingPasswordFocus = false;
         retireNotice();
         password.text = "";
         pendingSource = "";
@@ -71,7 +87,8 @@ ColumnLayout {
             if (panel.challenge) {
                 if (panel.report.phase === "retry" && ++panel.failures >= 5)
                     cooldown.restart();
-                password.forceActiveFocus();
+                panel.pendingPasswordFocus = true;
+                Qt.callLater(panel.focusPassword);
             } else if (!panel.running) {
                 panel.pendingSource = "";
                 panel.failures = 0;

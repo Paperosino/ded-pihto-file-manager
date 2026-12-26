@@ -4438,6 +4438,7 @@ ApplicationWindow {
         }
         ExtractionPanel {
             id: extraction
+            selectionMenuVisible: selectionMenu.visible
             onRetireNotice: {
                 if (window.completionTarget?.archive) {
                     window.completionTarget = null;
