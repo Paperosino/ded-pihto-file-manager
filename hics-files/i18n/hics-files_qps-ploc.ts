@@ -1877,6 +1877,10 @@
             <translation>Ĥíĉš Fíĺéš: Ţŕéé·</translation>
         </message>
         <message>
+            <source>Telemetry…</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý…···</translation>
+        </message>
+        <message>
             <source>Increase icon size</source>
             <translation>Ĥíĉš Fíĺéš: Íńĉŕéášé íĉóń šížé······</translation>
         </message>
@@ -7725,6 +7729,41 @@ Details: %2</source>
         <message>
             <source>Close</source>
             <translation>Ĥíĉš Fíĺéš: Ĉĺóšé·</translation>
+        </message>
+    </context>
+    <context>
+        <name>TelemetryDialog</name>
+        <message>
+            <source>Telemetry</source>
+            <translation>Ĥíĉš Fíĺéš: Ţéĺéméţŕý···</translation>
+        </message>
+        <message>
+            <source>Crash reports stay on this device. This version only saves your choice and sends nothing.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕášĥ ŕéṕóŕţš šţáý óń ţĥíš đéṽíĉé. Ţĥíš ṽéŕšíóń óńĺý šáṽéš ýóúŕ ĉĥóíĉé áńđ šéńđš ńóţĥíńĝ.·······························</translation>
+        </message>
+        <message>
+            <source>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕţíóńáĺ đáţá íńĉĺúđéš á ĉŕášĥ šíĝńáţúŕé, áṕṕ ṽéŕšíóń, Ĺíńúẋ đíšţŕíƀúţíóń, ķéŕńéĺ, Qţ, ĉómṕóšíţóŕ, đíšṕĺáý šĉáĺé, ĺóĉáĺé áńđ šéššíóń đúŕáţíóń. Ṕáţĥš, ƒíĺé ńáméš, šížéš, ĉóńţéńţš, úšéŕ áńđ ĥóšţ ńáméš áŕé éẋĉĺúđéđ.··········································································</translation>
+        </message>
+        <message>
+            <source>To change your choice, open the current view menu (e.g. List) → View options → Telemetry.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţó ĉĥáńĝé ýóúŕ ĉĥóíĉé, óṕéń ţĥé ĉúŕŕéńţ ṽíéŵ méńú (é.ĝ. Ĺíšţ) → Ṽíéŵ óṕţíóńš → Ţéĺéméţŕý.·······························</translation>
+        </message>
+        <message>
+            <source>Allow crash telemetry</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ĉŕášĥ ţéĺéméţŕý·······</translation>
+        </message>
+        <message>
+            <source>Could not save your choice. Check preferences and try again.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ šáṽé ýóúŕ ĉĥóíĉé. Ĉĥéĉķ ṕŕéƒéŕéńĉéš áńđ ţŕý áĝáíń.·····················</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
         </message>
     </context>
 </TS>

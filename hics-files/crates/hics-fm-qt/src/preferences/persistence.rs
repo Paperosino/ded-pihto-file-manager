@@ -64,6 +64,7 @@ pub(super) fn preserve_unknown(
 ) -> Result<(), Failure> {
     const KNOWN_TOP: &[&str] = &[
         "version",
+        "telemetry",
         "ops",
         "search",
         "view",
@@ -77,6 +78,7 @@ pub(super) fn preserve_unknown(
         "org.hics.files.thumbs.l2_codec",
     ];
     const KNOWN_KEYS: &[(&str, &[&str])] = &[
+        ("telemetry", &["enabled", "consent_version"]),
         ("ops", &["copy", "rename_presets"]),
         ("search", &["respect_gitignore", "index"]),
         ("view", &["size_units", "single_click_open", "hover_preview"]),
@@ -194,7 +196,15 @@ pub(super) fn save_setting(path: &Path, change: Change) -> Result<Policies, Fail
             *next.decor_mut() = previous.decor().clone();
         }
     }
-    settings_table(&mut document, &[section])?.insert(key, setting);
+    let table = settings_table(&mut document, &[section])?;
+    table.insert(key, setting);
+    if let Change::Telemetry(enabled) = change {
+        if enabled {
+            table.insert("consent_version", value(1));
+        } else {
+            table.remove("consent_version");
+        }
+    }
     let encoded = document.to_string();
     if encoded.len() as u64 > MAX_CONFIG_BYTES {
         return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));

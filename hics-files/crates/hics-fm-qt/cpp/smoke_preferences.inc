@@ -14,7 +14,11 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         connect(window, &QQuickWindow::frameSwapped, this, [] { ++frames; }, Qt::QueuedConnection);
     }
     if (!lifetime.isValid()) lifetime.start();
-    if (lifetime.elapsed() > 12000) { finishSmoke(860); return; }
+    if (lifetime.elapsed() > 12000) {
+        std::fprintf(stderr, "preferences timeout stage=%d focus=%s\n", stage,
+                     window->activeFocusItem() ? qPrintable(window->activeFocusItem()->objectName()) : "none");
+        finishSmoke(860); return;
+    }
     QTimer::singleShot(25, this, &SmokeProbe::check);
     if (dispatching) return;
     QScopedValueRollback<bool> dispatchGuard(dispatching, true);
@@ -53,6 +57,121 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PREFERENCES")) {
         QCoreApplication::sendEvent(target->window(), &release);
         return delivered;
     };
+    if (phase.startsWith("consent-")) {
+        auto* dialog = root->findChild<QObject*>("telemetryDialog");
+        auto* choice = root->findChild<QQuickItem*>("telemetryChoice");
+        auto* save = root->findChild<QQuickItem*>("saveTelemetry");
+        auto* viewport = root->findChild<QQuickItem*>("telemetryViewport");
+        if (!dialog || !choice || !save || !viewport || !QDir::homePath().startsWith("/var/tmp/dpfm/") ||
+            !QFile::exists(QDir::homePath()+"/../preferences-fixture")) {
+            fail("missing telemetry controls or isolated profile"); return;
+        }
+        if (!preferences->property("ready").toBool() || !root->property("fontsReady").toBool() ||
+            preferences->property("busy").toBool() || !frameReady()) return;
+        const bool settings = phase == "consent-revoke" || phase == "consent-read" || phase == "consent-enable";
+        const bool accept = phase == "consent-enable" || phase == "consent-accept";
+        const bool previous = phase == "consent-revoke";
+        const bool cancel = phase == "consent-cancel";
+        const bool denied = phase == "consent-denied";
+        auto key = [&](int code) {
+            QKeyEvent down(QEvent::KeyPress, code, Qt::NoModifier);
+            QKeyEvent up(QEvent::KeyRelease, code, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &down);
+            QCoreApplication::sendEvent(window, &up);
+        };
+        auto capture = [&](int next, const QString& suffix) {
+            stage = 4;
+            m_copyJobGrab = window->contentItem()->grabToImage();
+            if (!m_copyJobGrab) { fail("consent frame"); return; }
+            connect(m_copyJobGrab.data(), &QQuickItemGrabResult::ready, this, [this, next, suffix] {
+                const bool saved = m_copyJobGrab->saveToFile(qEnvironmentVariable("HICS_FM_SMOKE_OUTPUT") + suffix);
+                m_copyJobGrab.clear();
+                if (!saved) { finishSmoke(862); return; }
+                stage = next;
+            });
+        };
+        if (stage == 0) {
+            if (preferences->property("telemetryDecided").toBool() != settings ||
+                preferences->property("telemetryEnabled").toBool() != previous) {
+                fail("incorrect consent on startup"); return;
+            }
+            if (settings) {
+                if (dialog->property("visible").toBool() || !pointer(button)) {
+                    fail("unexpected prompt or inaccessible View menu"); return;
+                }
+                stage = 1;
+            } else stage = 3;
+        } else if (stage == 1) {
+            if (!mainMenu->property("opened").toBool()) return;
+            if (!pointer(options)) { fail("cannot reach settings"); return; }
+            stage = 2;
+        } else if (stage == 2) {
+            if (!menu->property("opened").toBool()) return;
+            if (!pointer(root->findChild<QQuickItem*>("telemetryAction"))) {
+                fail("cannot open telemetry settings"); return;
+            }
+            stage = 3;
+        } else if (stage == 3) {
+            if (!dialog->property("opened").toBool() || !choice->hasActiveFocus()) return;
+            // The menu exit frame may precede the dialog's first layout.
+            stage = 12;
+        } else if (stage == 12) {
+            if (viewport->height() <= 0 || !viewport->isVisible()) return;
+            if (mainMenu->property("chainOpen").toBool()) { fail("menu overlaps consent"); return; }
+            if (choice->property("checked").toBool() != previous || !choice->hasActiveFocus()) {
+                fail("wrong initial check or lost focus"); return;
+            }
+            for (auto* control : {choice, save, viewport}) {
+                if (!control->isVisible() || !window->contentItem()->boundingRect().contains(
+                        control->mapRectToScene(control->boundingRect()))) {
+                    fail("clipped telemetry controls"); return;
+                }
+            }
+            capture(5, {});
+        } else if (stage == 5) {
+            key(Qt::Key_End);
+            stage = 6;
+        } else if (stage == 6) {
+            if (viewport->property("contentY").toReal() + viewport->height() + 1 <
+                viewport->property("contentHeight").toReal()) { fail("unreachable disclosure"); return; }
+            auto* route = root->findChild<QQuickItem*>("telemetryRoute");
+            if (!route || !route->isVisible() || route->property("text").toString().isEmpty() ||
+                route->property("truncated").toBool() || route->height() <= 0 ||
+                !viewport->boundingRect().intersects(route->mapRectToItem(viewport, route->boundingRect()))) {
+                fail("missing visible withdrawal instructions"); return;
+            }
+            capture(10, QStringLiteral(".end.png"));
+        } else if (stage == 10) {
+            if (accept || cancel || denied) key(Qt::Key_Space);
+            if (previous && !pointer(choice)) { fail("cannot revoke"); return; }
+            stage = 7;
+        } else if (stage == 7) {
+            if (choice->property("checked").toBool() != (accept || cancel || denied) ||
+                preferences->property("telemetryEnabled").toBool() != previous) {
+                fail("draft changed committed consent or toggle failed"); return;
+            }
+            if (cancel || phase == "consent-read") key(Qt::Key_Escape);
+            else if (!pointer(save)) { fail("cannot save consent"); return; }
+            stage = denied ? 9 : 8;
+        } else if (stage == 9) {
+            if (!dialog->property("visible").toBool() || !dialog->property("failed").toBool() ||
+                preferences->property("error").toString().isEmpty() || choice->property("checked").toBool()) {
+                fail("failed save not surfaced or draft still active"); return;
+            }
+            key(Qt::Key_Escape);
+            stage = 8;
+        } else if (stage == 8 && !dialog->property("visible").toBool()) {
+            if (!view->hasActiveFocus()) return;
+            if (preferences->property("telemetryEnabled").toBool() != accept ||
+                preferences->property("telemetryDecided").toBool() == (cancel || denied)) {
+                fail("wrong committed consent"); return;
+            }
+            stage = 11; // Ignore an already queued check during application shutdown.
+            std::fprintf(stderr, "PASS private %s\n", qPrintable(phase));
+            finishSmoke(0);
+        }
+        return;
+    }
     if (phase == "reports-menu" || phase == "reports-keys") {
         const bool keyboard = phase == "reports-keys";
         auto* dialog = root->findChild<QObject*>("crashReportsDialog");

@@ -12,6 +12,9 @@ mod qobject {
         #[qproperty(QString, size_units, cxx_name = "sizeUnits", READ, NOTIFY)]
         #[qproperty(i32, scroll_limit, cxx_name = "scrollLimit", READ, NOTIFY)]
         #[qproperty(bool, single_click_open, cxx_name = "singleClickOpen", READ, NOTIFY)]
+        #[qproperty(bool, offer_telemetry, cxx_name = "offerTelemetry", READ, CONSTANT)]
+        #[qproperty(bool, telemetry_enabled, cxx_name = "telemetryEnabled", READ, NOTIFY)]
+        #[qproperty(bool, telemetry_decided, cxx_name = "telemetryDecided", READ, NOTIFY)]
         #[qproperty(bool, hover_preview, cxx_name = "hoverPreview", READ, NOTIFY)]
         #[qproperty(
             bool,
@@ -91,6 +94,9 @@ mod qobject {
         #[cxx_name = "requestSingleClickOpen"]
         fn request_single_click_open(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
+        #[cxx_name = "requestTelemetry"]
+        fn request_telemetry(self: Pin<&mut PreferencesModel>, enabled: bool);
+        #[qinvokable]
         #[cxx_name = "requestHoverPreview"]
         fn request_hover_preview(self: Pin<&mut PreferencesModel>, enabled: bool);
         #[qinvokable]
@@ -147,6 +153,9 @@ pub struct PreferencesModelRust {
     size_units: QString,
     scroll_limit: i32,
     single_click_open: bool,
+    offer_telemetry: bool,
+    telemetry_enabled: bool,
+    telemetry_decided: bool,
     hover_preview: bool,
     rename_select_basename_only: bool,
     ui_scale: i32,
@@ -172,6 +181,12 @@ impl Default for PreferencesModelRust {
             size_units: QString::default(),
             scroll_limit: 1200,
             single_click_open: false,
+            // Unrelated smoke scenes exercise an already onboarded window.
+            offer_telemetry: !std::env::args_os().any(|a| a == "--smoke-test")
+                || std::env::var("HICS_FM_SMOKE_PREFERENCES")
+                    .is_ok_and(|phase| phase.starts_with("consent-")),
+            telemetry_enabled: false,
+            telemetry_decided: false,
             hover_preview: false,
             rename_select_basename_only: true,
             ui_scale: 100,
@@ -196,6 +211,7 @@ enum Change {
     ScrollLimit(i32),
     DragOpen(i32),
     SingleClick(bool),
+    Telemetry(bool),
     HoverPreview(bool),
     RenameSelection(bool),
     UiScale(i32),
@@ -211,6 +227,7 @@ impl Change {
             Self::DragOpen(ms) => ("interaction", "drag_open_folder_ms", value(i64::from(ms))),
             Self::ScrollLimit(n) => ("interaction", "autoscroll_max_px_s", value(i64::from(n))),
             Self::SingleClick(enabled) => ("view", "single_click_open", value(enabled)),
+            Self::Telemetry(enabled) => ("telemetry", "enabled", value(enabled)),
             Self::HoverPreview(enabled) => ("view", "hover_preview", value(enabled)),
             Self::RenameSelection(enabled) => {
                 ("interaction", "rename_select_basename_only", value(enabled))
@@ -427,6 +444,12 @@ impl qobject::PreferencesModel {
         self.as_mut().start(Some(Change::SingleClick(enabled)));
     }
 
+    fn request_telemetry(mut self: Pin<&mut Self>, enabled: bool) {
+        if *self.ready() && !*self.busy() {
+            self.as_mut().start(Some(Change::Telemetry(enabled)));
+        }
+    }
+
     fn request_hover_preview(mut self: Pin<&mut Self>, enabled: bool) {
         if *self.busy() || !*self.ready() {
             return;
@@ -486,20 +509,23 @@ impl qobject::PreferencesModel {
         self.as_mut().busy_changed();
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let result = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                tokio::task::spawn_blocking(move || {
-                    let path = config_path().ok_or_else(|| {
-                        Failure::new("read", "no absolute configuration directory")
-                    })?;
-                    match requested {
-                        Some(change) => save_setting(&path, change).map(|values| (values, None)),
-                        None => load_config(&path),
-                    }
-                }),
-            )
-            .await
-            .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
+            let task = tokio::task::spawn_blocking(move || {
+                let path = config_path()
+                    .ok_or_else(|| Failure::new("read", "no absolute configuration directory"))?;
+                match requested {
+                    Some(change) => save_setting(&path, change).map(|values| (values, None)),
+                    None => load_config(&path),
+                }
+            });
+            // Dropping a blocking task on timeout cannot cancel an atomic rename.
+            // Never report a failed consent change while it can still commit.
+            let result = if matches!(requested, Some(Change::Telemetry(_))) {
+                task.await
+            } else {
+                tokio::time::timeout(std::time::Duration::from_secs(2), task)
+                    .await
+                    .unwrap_or_else(|_| Ok(Err(Failure::new("worker", "timeout"))))
+            }
             .unwrap_or_else(|error| Err(Failure::new("worker", error)));
             // The Qt queue's weak owner prevents callbacks into a destroyed engine.
             crate::delivery(qt.queue(move |mut model| {
@@ -524,6 +550,7 @@ impl qobject::PreferencesModel {
                     compact_rows,
                     theme_mode,
                     drag_open_folder_ms,
+                    telemetry,
                 ),
                 bindings,
             )) => {
@@ -538,6 +565,8 @@ impl qobject::PreferencesModel {
                 }
                 self.as_mut().rust_mut().scroll_limit = speed;
                 self.as_mut().rust_mut().single_click_open = single_click;
+                self.as_mut().rust_mut().telemetry_enabled = telemetry.unwrap_or(false);
+                self.as_mut().rust_mut().telemetry_decided = telemetry.is_some();
                 self.as_mut().rust_mut().hover_preview = hover_preview;
                 self.as_mut().rust_mut().rename_select_basename_only = rename_basename;
                 self.as_mut().rust_mut().ui_scale = ui_scale;
@@ -555,6 +584,8 @@ impl qobject::PreferencesModel {
                 if loading {
                     self.as_mut().rust_mut().scroll_limit = 1200;
                     self.as_mut().rust_mut().single_click_open = false;
+                    self.as_mut().rust_mut().telemetry_enabled = false;
+                    self.as_mut().rust_mut().telemetry_decided = false;
                     self.as_mut().rust_mut().hover_preview = false;
                     self.as_mut().rust_mut().rename_select_basename_only = true;
                     self.as_mut().rust_mut().ui_scale = 100;
@@ -572,6 +603,8 @@ impl qobject::PreferencesModel {
         self.as_mut().rust_mut().busy = false;
         self.as_mut().scroll_limit_changed();
         self.as_mut().single_click_open_changed();
+        self.as_mut().telemetry_enabled_changed();
+        self.as_mut().telemetry_decided_changed();
         self.as_mut().hover_preview_changed();
         self.as_mut().rename_select_basename_only_changed();
         self.as_mut().ui_scale_changed();
@@ -827,13 +860,14 @@ impl SizeUnits {
     }
 }
 
-type Policies = (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32);
+type Policies =
+    (bool, bool, bool, i32, Option<SizeUnits>, i32, bool, bool, bool, i32, i32, Option<bool>);
 type LoadedConfig = (Policies, Option<String>);
 
 fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     let Some(bytes) = read(path)? else {
         return Ok((
-            (false, false, true, 1200, None, 100, false, false, false, 0, 700),
+            (false, false, true, 1200, None, 100, false, false, false, 0, 700, None),
             Some("{}".into()),
         ));
     };
@@ -901,6 +935,13 @@ fn policies(document: &DocumentMut) -> Policies {
             .and_then(toml_edit::Item::as_integer)
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(700),
+        document.get("telemetry").and_then(|table| {
+            let enabled = table.get("enabled")?.as_bool()?;
+            // A legacy true alone never acknowledges this disclosure.
+            (!enabled
+                || table.get("consent_version").and_then(toml_edit::Item::as_integer) == Some(1))
+            .then_some(enabled)
+        }),
     )
 }
 
@@ -1047,7 +1088,7 @@ mod tests {
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, true, 1200, None, 100, false, false, false, 0, 700)
+            (false, false, true, 1200, None, 100, false, false, false, 0, 700, None)
         );
         fs::write(
             &path,
@@ -1056,16 +1097,16 @@ mod tests {
         assert_eq!(
             save_setting(&path, Change::RenameSelection(false))
                 .map_err(|failure| failure.details)?,
-            (true, false, false, 1200, None, 100, false, false, false, 0, 700)
+            (true, false, false, 1200, None, 100, false, false, false, 0, 700, None)
         );
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (true, false, false, 1200, None, 100, false, false, false, 0, 700)
+            (true, false, false, 1200, None, 100, false, false, false, 0, 700, None)
         );
         save(&path, false).map_err(|failure| failure.details)?;
         assert_eq!(
             load_policies(&path).map_err(|failure| failure.details)?,
-            (false, false, false, 1200, None, 100, false, false, false, 0, 700)
+            (false, false, false, 1200, None, 100, false, false, false, 0, 700, None)
         );
         let text = fs::read_to_string(&path)?;
         assert!(text.contains("# selection"), "rename policy write lost selection comment");
@@ -1092,7 +1133,7 @@ mod tests {
             save(&path, true).map_err(|e| e.details)?;
             assert_eq!(
                 load_policies(&path).map_err(|e| e.details)?,
-                (true, false, true, 1200, Some(unit), 100, false, false, false, 0, 700)
+                (true, false, true, 1200, Some(unit), 100, false, false, false, 0, 700, None)
             );
             let text = fs::read_to_string(&path)?;
             assert!(
@@ -1230,6 +1271,26 @@ mod tests {
         }
         Ok(())
     }
+    #[test]
+    fn telemetry_requires_a_boolean_and_survives_restart_and_revocation() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        assert_eq!(load_policies(&path).map_err(|e| e.details)?.11, None);
+        for bad in ["telemetry=true", "telemetry.enabled=1", "telemetry.enabled='true'"] {
+            fs::write(&path, format!("version=1\n{bad}"))?;
+            assert!(load_policies(&path).is_err(), "accepted {bad}");
+        }
+        fs::write(&path, "version=1\n[telemetry]\nenabled=true\nother=42\n")?;
+        assert_eq!(load_policies(&path).map_err(|e| e.details)?.11, None);
+        for answer in [false, true, false] {
+            save_setting(&path, Change::Telemetry(answer)).map_err(|e| e.details)?;
+            save_setting(&path, Change::HoverPreview(true)).map_err(|e| e.details)?;
+            assert_eq!(load_policies(&path).map_err(|e| e.details)?.11, Some(answer));
+            assert!(fs::read_to_string(&path)?.contains("other=42"), "lost unrelated option");
+        }
+        Ok(())
+    }
+
     #[test]
     fn hover_default_and_persistence() -> TestResult {
         let temp = tempfile::tempdir()?;

@@ -1877,6 +1877,10 @@
             <translation>Дерево</translation>
         </message>
         <message>
+            <source>Telemetry…</source>
+            <translation>Телеметрия…</translation>
+        </message>
+        <message>
             <source>Increase icon size</source>
             <translation>Увеличить размер значков</translation>
         </message>
@@ -7725,6 +7729,41 @@ Details: %2</source>
         <message>
             <source>Close</source>
             <translation>Закрыть</translation>
+        </message>
+    </context>
+    <context>
+        <name>TelemetryDialog</name>
+        <message>
+            <source>Telemetry</source>
+            <translation>Телеметрия</translation>
+        </message>
+        <message>
+            <source>Crash reports stay on this device. This version only saves your choice and sends nothing.</source>
+            <translation>Отчёты о сбоях остаются на устройстве. Эта версия только запоминает ваш выбор и ничего не отправляет.</translation>
+        </message>
+        <message>
+            <source>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</source>
+            <translation>Данные о сбое включают сигнатуру, версию приложения, дистрибутив, ядро, Qt, композитор, масштаб экрана, язык и длительность сеанса. Исключены пути, имена, размеры и содержимое файлов, имена пользователя и компьютера.</translation>
+        </message>
+        <message>
+            <source>To change your choice, open the current view menu (e.g. List) → View options → Telemetry.</source>
+            <translation>Чтобы изменить выбор, откройте меню текущего вида (например, «Список») → «Параметры вида» → «Телеметрия».</translation>
+        </message>
+        <message>
+            <source>Allow crash telemetry</source>
+            <translation>Разрешить телеметрию сбоев</translation>
+        </message>
+        <message>
+            <source>Could not save your choice. Check preferences and try again.</source>
+            <translation>Не удалось сохранить выбор. Проверьте настройки и попробуйте ещё раз.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
         </message>
     </context>
 </TS>

@@ -63,7 +63,7 @@ ApplicationWindow {
     /// Any modal anywhere in the window, for the panels' popup suppression.
     property bool pickerOpen: false
     readonly property bool unrelatedModalOpen: trashPanel.visible || nonTrashModalOpen
-    readonly property bool nonTrashModalOpen: propertyChooser.visible || tarDialog.visible
+    readonly property bool nonTrashModalOpen: telemetryDialog.visible || propertyChooser.visible || tarDialog.visible
                                               || keyEditor.visible || desktop.visible || pickerOpen
                                               || commandPalette.visible || patternDialog.visible
                                               || undoConflict.visible || properties.visible
@@ -1661,6 +1661,14 @@ ApplicationWindow {
                     contentColor: checked ? Theme.onPrimaryContainer : Theme.onSurface
                     HicsMenu {
                         id: viewMenu
+                        property bool telemetryPending: false
+                        function showTelemetryWhenClosed() {
+                            if (telemetryPending && !chainOpen) {
+                                telemetryPending = false;
+                                Qt.callLater(() => telemetryDialog.open());
+                            }
+                        }
+                        onChainOpenChanged: showTelemetryWhenClosed()
                         property bool modeFocusRequested: false
                         property FileView chosenModeView: null
                         function chooseMode(value) {
@@ -1816,6 +1824,16 @@ ApplicationWindow {
                             id: viewOptionsMenu
                             objectName: "viewOptionsMenu"
                             title: qsTr("View options")
+                            HicsMenuItem {
+                                onTriggered: {
+                                    viewMenu.telemetryPending = true;
+                                    viewMenu.showTelemetryWhenClosed();
+                                }
+                                objectName: "telemetryAction"
+                                text: qsTr("Telemetry…")
+                                symbol: "info"
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                            }
                             HicsMenuItem {
                                 onTriggered: registry.dispatch("fullscreen")
                                 objectName: "fullscreenAction"
@@ -5874,6 +5892,10 @@ ApplicationWindow {
         autoRepeat: false
         enabled: !window.anyModalOpen && !activeFileView.contextMenuShowing &&
                  !address.inputMethodComposing && !activeFileView.typeAheadComposing
+    }
+    TelemetryDialog {
+        id: telemetryDialog
+        returnFocusItem: window.activeFileView
     }
     CrashReportsDialog {
         id: crashReports

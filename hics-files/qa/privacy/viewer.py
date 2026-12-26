@@ -47,7 +47,7 @@ def verify(binary, out, locale=None):
         frame=out/(label+".png")
         env=dict(PATH="/usr/bin",HOME=str(home),XDG_CONFIG_HOME=str(out/"config"),
                  XDG_CACHE_HOME=str(out/"cache"),XDG_STATE_HOME=str(out/"state"),
-                 XDG_DATA_HOME=str(out/"data"),TMPDIR="/var/tmp/dpfm/tmp",
+                 XDG_DATA_HOME=str(out/"data"),TMPDIR=str(out),
                  QT_QPA_PLATFORM="offscreen",QT_QUICK_BACKEND="software",
                  DBUS_SESSION_BUS_ADDRESS="unix:path="+str(out/"absent"),
                  LANG="ru_RU.UTF-8" if lang=="ru" else "en_US.UTF-8",LANGUAGE=lang,
@@ -71,8 +71,12 @@ def verify(binary, out, locale=None):
             raise RuntimeError(f"viewer failed at {label} ({result.returncode})")
         if before!={p.name:p.read_bytes() for p in reports.iterdir()}:
             raise RuntimeError("preview modified reports")
+    from consent import verify_consent
+    verify_consent(binary, out / "consent", locale)
     if not locale:
         from qml_inventory import inspect
+        if inspect(Path(__file__).resolve().parents[2]/"qml/Hics/Files/TelemetryDialog.qml") != (0,0,0,0):
+            raise RuntimeError("telemetry dialog structure or formatting")
         if inspect(Path(__file__).resolve().parents[2]/"qml/Hics/Files/CrashReportsDialog.qml") != (0,0,0,0):
             raise RuntimeError("dialog structure, qmlformat, property types or declaration order")
         print("PASS private report menu, keyboard and rejected content")

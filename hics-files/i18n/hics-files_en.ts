@@ -1864,6 +1864,10 @@
             <translation>Tree</translation>
         </message>
         <message>
+            <source>Telemetry…</source>
+            <translation>Telemetry…</translation>
+        </message>
+        <message>
             <source>Increase icon size</source>
             <translation>Increase icon size</translation>
         </message>
@@ -7679,6 +7683,41 @@ Details: %2</translation>
         <message>
             <source>Close</source>
             <translation>Close</translation>
+        </message>
+    </context>
+    <context>
+        <name>TelemetryDialog</name>
+        <message>
+            <source>Telemetry</source>
+            <translation>Telemetry</translation>
+        </message>
+        <message>
+            <source>Crash reports stay on this device. This version only saves your choice and sends nothing.</source>
+            <translation>Crash reports stay on this device. This version only saves your choice and sends nothing.</translation>
+        </message>
+        <message>
+            <source>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</source>
+            <translation>Optional data includes a crash signature, app version, Linux distribution, kernel, Qt, compositor, display scale, locale and session duration. Paths, file names, sizes, contents, user and host names are excluded.</translation>
+        </message>
+        <message>
+            <source>To change your choice, open the current view menu (e.g. List) → View options → Telemetry.</source>
+            <translation>To change your choice, open the current view menu (e.g. List) → View options → Telemetry.</translation>
+        </message>
+        <message>
+            <source>Allow crash telemetry</source>
+            <translation>Allow crash telemetry</translation>
+        </message>
+        <message>
+            <source>Could not save your choice. Check preferences and try again.</source>
+            <translation>Could not save your choice. Check preferences and try again.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
         </message>
     </context>
 </TS>
