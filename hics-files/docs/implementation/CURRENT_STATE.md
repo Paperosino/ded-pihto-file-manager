@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · [ENG-025](CLONE_COST.md) принят. 1804 met, 26 partial и 48 unassessed. Продвинулись [VFS-094](VFS_TELEMETRY.md), [ARCV-076](ARCHIVE_BUDGETS.md) и [TEST-120](../qa/nightly-compatibility.md).
+
 27 декабря · ENG-026 · [Владение строками и измерение дерева](STRING_OWNERSHIP.md). 1803 met, 27 partial и 48 unassessed. Потребители TreeRow теперь заимствуют отображаемое имя до следующей мутации дерева.
 
 26 декабря · API-005 · [Подписанные поставщики действий](ACTIONS.md). 1802 met, 28 partial и 48 unassessed. [Проверка цепочки каталогов](ANCESTRY_RECHECK.md) и [измерения](CHAPTER_BENCH.md) приняты как частичная работа.

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-ENG-025",
   "spec": "| REQ-ENG-025 | `clone()` в горячем пути MUST NOT появляться без замера: комментарий `// PERF:` с номером бенчмарка либо ссылкой на замер в PR. | MUST NOT | клонирование строк/векторов на элемент — главный источник регрессий ([19](19-performance.md) §5) | ревью + бенчмарк горячего пути (`bench-compare.sh`) |",
-  "build": "ca25613682d5e2cdf33c3dfc72b1394f3c353e25",
-  "review": "Самопроверка §32 вне DSH. Точные имена тестов сверены по крейтам до и после переноса через cargo nextest list и libtest --list.",
+  "build": "05e2aee5eee392c4eb12c05c3c3bf1e11d469aab",
+  "review": "Самопроверка §32 вне DSH. Аудит по исходникам, syn до раскрытия макросов, нагрузочные пробы и сравнение адресов буферов. Ограничения детектора в CLONE_COST.md.",
   "criteria": [
     {
       "condition": "Не готовить две копии строки при возврате в выборку",
@@ -78,8 +78,21 @@
     },
     {
       "condition": "Провести аудит остальных горячих путей и замеров clone вне MIME.",
-      "verdict": "NOT RUN",
-      "reason": "Провести аудит остальных горячих путей и замеров clone вне MIME."
+      "verdict": "PASS",
+      "expected": "Для горячих циклов исключить лишние копии, привязать оставшиеся к измерению. Независимый контроль нового вызова.",
+      "observed": "Выборка 100000 имён, общий и единственный владельцы, предпросмотр 1000 имён, миллион URI. Проверяется сохранность идентичностей и исходного снимка. Повторный вызов и потеря PERF отклонены отрицательными пробами.",
+      "route": "scripts/check-clone-cost.sh и scripts/rust_contracts.py",
+      "check": "script:clone-cost + script:rust-contracts + gui:TREE",
+      "probes": [
+        "script:rust-contracts",
+        "script:clone-cost",
+        "gui:TREE",
+        "rust:hics-fm-core:tree::tests::projection_borrows_plain_names_and_owns_only_escaped_text",
+        "rust:hics-fm-core:batch_rename::tests::cycles_occupancy_suffix_and_exclusion_fixed_point",
+        "rust:hics-fm-core:selection_context::tests::confirmed_rename_keeps_receipt_and_preview_without_adopting_replacement",
+        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits",
+        "rust:hics-fm-qt:row::tests::mime_worker::portable_group_projection_and_refresh"
+      ]
     }
   ],
   "criteria_change": "Обновлены пути после переноса тестов в mod tests. Условия и вердикты сохранены."

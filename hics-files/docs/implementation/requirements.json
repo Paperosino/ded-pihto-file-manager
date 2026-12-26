@@ -3143,13 +3143,15 @@
       "status": "partial",
       "implementation_evidence": [
         "crates/hics-fm-cli/src/commands.rs",
-        "scripts/bench-archive-cli.py"
+        "scripts/bench-archive-cli.py",
+        "crates/hics-fm-backend-local/examples/archive/probe.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ARCV-076.json",
-        "docs/implementation/ARCHIVE_BOUNDARY.md"
+        "docs/implementation/ARCHIVE_BOUNDARY.md",
+        "docs/implementation/ARCHIVE_BUDGETS.md"
       ],
-      "remaining": "В CI нет полного набора бюджетов §12.1. Замер debug с десятью тысячами записей не подтверждает целевые задержки."
+      "remaining": "Нужен успешный CI на NVMe ext4 с рабочим FUSE по всем 13 порогам. На Btrfs распаковка 10000 файлов заняла 91,318 с при бюджете 1,2 с, FUSE недоступен."
     },
     {
       "id": "REQ-ARCV-077",
@@ -4209,7 +4211,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 440,
       "level": "MUST NOT",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/row.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
@@ -4226,7 +4228,14 @@
         "crates/hics-fm-core/src/filter.rs",
         "qa/view-perf/actions.cpp",
         "crates/hics-fm-qt/src/refresh.rs",
-        "crates/hics-fm-qt/src/model/tree.rs"
+        "crates/hics-fm-qt/src/model/tree.rs",
+        "qa/rust-contracts/repeated-clones.txt",
+        "crates/hics-fm-core/src/tree.rs",
+        "crates/hics-fm-core/src/batch_rename.rs",
+        "crates/hics-fm-core/src/selection_context.rs",
+        "crates/hics-fm-search/src/backend.rs",
+        "scripts/check-clone-cost.sh",
+        "docs/implementation/CLONE_COST.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-025.json",
@@ -4241,9 +4250,16 @@
         "rust:hics-fm-qt:model::ordering::tests::projection::path_exclusions_apply_to_the_displayed_projection",
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
         "rust:hics-fm-core:filter::tests::field::path_projection_depends_on_parsed_fields_and_can_restore_rows",
-        "script:view-actions"
-      ],
-      "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
+        "script:view-actions",
+        "script:rust-contracts",
+        "script:clone-cost",
+        "gui:TREE",
+        "rust:hics-fm-core:tree::tests::projection_borrows_plain_names_and_owns_only_escaped_text",
+        "rust:hics-fm-core:batch_rename::tests::cycles_occupancy_suffix_and_exclusion_fixed_point",
+        "rust:hics-fm-core:selection_context::tests::confirmed_rename_keeps_receipt_and_preview_without_adopting_replacement",
+        "rust:hics-fm-search:backend::tests::search_uri_lists_saved_query_hits",
+        "rust:hics-fm-qt:row::tests::mime_worker::portable_group_projection_and_refresh"
+      ]
     },
     {
       "id": "REQ-ENG-026",
@@ -27163,15 +27179,17 @@
         "scripts/visual/direction.py",
         "scripts/visual/observer.cpp",
         "scripts/visual/test_direction.py",
-        "scripts/visual/verify_direction.py"
+        "scripts/visual/verify_direction.py",
+        "scripts/nightly.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-120.json",
         "script:direction",
         "gui:VIEWS",
-        "gui:COPY"
+        "gui:COPY",
+        "docs/qa/REQ-TEST-120-candidate.md"
       ],
-      "remaining": "Нет распределённого nightly по 24 конфигурациям на четырёх агентах."
+      "remaining": "Расписание и проверка четырёх отчётов реализованы. Нужен один реальный запуск всех 24 гостей без пропусков на четырёх разных runners, включая Flatpak."
     },
     {
       "id": "REQ-TEST-121",
@@ -32628,13 +32646,15 @@
       "implementation_evidence": [
         "crates/hics-fm-backend-local/examples/listing_budget.rs",
         "scripts/check-vfs-listing.py",
-        "docs/implementation/VFS_TELEMETRY.md"
+        "docs/implementation/VFS_TELEMETRY.md",
+        "scripts/vfs_budgets.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-094.json",
-        "script:vfs-listing"
+        "script:vfs-listing",
+        "docs/implementation/VFS_TELEMETRY.md"
       ],
-      "remaining": "Не все бюджеты §13.1 в CI. На этом стенде нет замеров ext4/XFS, tmpfs не использовался."
+      "remaining": "В CI заданы 13 порогов с допуском 15 %. Нужен отчёт эталонных ФС. Mountinfo 1001 мс на Btrfs при лимите 5,75 мс. Разрешить конфликт §13.1 с VFS-046 и PERF-016."
     },
     {
       "id": "REQ-VFS-095",
