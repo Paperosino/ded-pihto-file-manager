@@ -4642,7 +4642,7 @@
         "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices",
         "rust:hics-fm-storage:native::transfer::recovery::tests::resume_checks_prefix_before_extending"
       ],
-      "remaining": "В остальных модулях осталось 745 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "remaining": "За пределами storage осталось 722 индексных выражения, включая JSON. Требуется локальное доказательство границ."
     },
     {
       "id": "REQ-ENG-047",
@@ -4706,18 +4706,23 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 552,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/rust_contracts.py",
         "qa/rust-contracts/src/main.rs",
-        "crates/hics-fm-vfs/src/copy.rs"
+        "crates/hics-fm-vfs/src/copy.rs",
+        "crates/hics-fm-core/src/filter.rs",
+        "crates/hics-fm-core/src/view_state.rs",
+        "crates/hics-fm-ops/src/journal/limits.rs",
+        "crates/hics-fm-ops/src/mkdir_policy.rs",
+        "crates/hics-fm-qt/src/operations.rs",
+        "crates/hics-fm-cli/src/watch.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-050.json",
         "script:rust-contracts",
         "rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once"
-      ],
-      "remaining": "Нужна миграция исчерпывающих match и конструкторов с учётом совместимости."
+      ]
     },
     {
       "id": "REQ-ENG-051",
@@ -5583,7 +5588,15 @@
         "crates/hics-fm-backend-local/tests/core_metadata.rs",
         "crates/hics-fm-backend-local/tests/prepare.rs",
         "crates/hics-fm-backend-local/tests/trash_sizes.rs",
-        "crates/hics-fm-qt/src/trash_model.rs"
+        "crates/hics-fm-qt/src/trash_model.rs",
+        "crates/hics-fm-search/src/scope.rs",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-qt/src/lib.rs",
+        "crates/hics-fm-storage/src/lib.rs",
+        "crates/hics-fm-ops/src/retirement_coverage.rs",
+        "crates/hics-fm-ops/src/engine/batch.rs",
+        "crates/hics-fm-backend-local/src/trash.rs",
+        "crates/hics-fm-qt/src/model.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5596,7 +5609,7 @@
         "rust:hics-fm-backend-local:cache_rejects_reserved_components_and_untrusted_files",
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total"
       ],
-      "remaining": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
+      "remaining": "Осталось 29 внешних модулей под cfg(test), включая помощники. Требуется разобрать их по назначению с учётом лимита 1500 строк."
     },
     {
       "id": "REQ-ENG-101",

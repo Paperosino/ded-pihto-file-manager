@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-ENG-050",
   "spec": "| REQ-ENG-050 | Публичные `enum` и структуры конфигурации MUST быть `#[non_exhaustive]`. | MUST | добавление варианта не должно ломать SemVer | `clippy::exhaustive_enums`, `exhaustive_structs` |",
-  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "build": "1b1a91c805f7dfce366fa9ebbb41fbdc3268fb0b",
+  "review": "Самопроверка §32 вне DSH. Сверка исходников и внешних потребителей с RUST_INTERFACES.md.",
   "criteria": [
     {
       "condition": "Обнаружение закрытых перечислений и настроек",
       "route": "script:rust-contracts → rust:hics-fm-vfs:copy::stream_evidence_tests::evidence_handle_stays_empty_then_publishes_once",
       "expected": "Обнаружение закрытых перечислений и настроек",
-      "observed": "Инвентаризация показывает 65 объявлений enum и 10 кандидатов настроек без атрибута.",
+      "observed": "Сканирование модулей src и отрицательная проба на Status и BufferLimits. Примеры с non_exhaustive приняты.",
       "check": "script:rust-contracts",
       "probes": [
         "script:rust-contracts",
@@ -19,8 +19,15 @@
     },
     {
       "condition": "Публичные `enum` и структуры конфигурации MUST быть `#[non_exhaustive]`.",
-      "verdict": "NOT RUN",
-      "reason": "Нужна миграция исчерпывающих match и конструкторов с учётом совместимости."
+      "verdict": "PASS",
+      "expected": "Ноль закрытых публичных enum и конфигураций. Внешний match без резервной ветви и литерал ViewState отвергаются.",
+      "observed": "Анализатор не нашёл нарушений в 386 файлах. Добавлены compile_fail для E0004 и E0639 и проверены вызывающие крейты.",
+      "route": "docs/implementation/RUST_INTERFACES.md",
+      "check": "script:rust-contracts",
+      "probes": [
+        "script:rust-contracts"
+      ]
     }
-  ]
+  ],
+  "criteria_change": "Проверять enum и типы настроек, включая лимиты, профили, сортировку и параметры переименования. Внешние потребители переведены на новые контракты."
 }

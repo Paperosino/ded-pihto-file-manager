@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · 1b1a91c8. ENG-050 прошёл единую приёмку. 1577 тестов за 47,5 с на 1d6330b8, 4 пропуска. Девять модулей тестов перенесены в файлы реализации. [Миграция Rust](RUST_INTERFACES.md).
+
 26 декабря · bee779d2. Переход по startDirectory в GVfs, явный FTPS, MTP и проверка границ во всём storage. API-021 и ENG-046 остаются partial.
 
 26 декабря · 12d27cf4. ProcPin для linkat и readlinkat, 82 этапа диагностики PASS. [Границы](TRASH_DESCRIPTOR.md).
