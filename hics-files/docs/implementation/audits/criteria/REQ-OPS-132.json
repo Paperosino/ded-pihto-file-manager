@@ -10,10 +10,10 @@
       "expected": "Подтвердить общий барьер до мутации и после публикации, а также отказ при подмене",
       "observed": "79 окон normal, 159 fsync журнала. После подмены остался только первый файл. Общий Undo прошёл на 401 файле.",
       "route": "docs/implementation/COPY_DURABILITY.md",
-      "check": "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay + rust:hics-fm-ops:interleaved_rotation_keeps_every_record_of_surviving_copies + script:copy-perf + script:grouped-copy + script:barriers-normal + script:grouped-normal + протокол F5",
+      "check": "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay + rust:hics-fm-ops:journal::tests::interleaved_rotation_keeps_every_record_of_surviving_copies + script:copy-perf + script:grouped-copy + script:barriers-normal + script:grouped-normal + протокол F5",
       "probes": [
         "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay",
-        "rust:hics-fm-ops:interleaved_rotation_keeps_every_record_of_surviving_copies",
+        "rust:hics-fm-ops:journal::tests::interleaved_rotation_keeps_every_record_of_surviving_copies",
         "script:copy-perf",
         "script:grouped-copy",
         "script:barriers-normal",

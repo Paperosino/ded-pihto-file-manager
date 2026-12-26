@@ -44,10 +44,10 @@
       "condition": "Очистка не удаляет уже подменённую ссылку",
       "expected": "Очистка не удаляет уже подменённую ссылку",
       "observed": "Ранее NotFound при read_link после отказа публикации. После проверки inode ссылка и цель целы, восемь тестов кэша прошли.",
-      "route": "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
-      "check": "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
+      "route": "rust:hics-fm-backend-local:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
+      "check": "rust:hics-fm-backend-local:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim",
       "probes": [
-        "rust:hics-fm-core:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim"
+        "rust:hics-fm-backend-local:thumbnail_io::tests::substituted_temporary_and_existing_destination_do_not_touch_victim"
       ],
       "verdict": "PASS"
     },
