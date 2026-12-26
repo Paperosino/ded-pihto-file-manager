@@ -1,5 +1,6 @@
 """Reopen the killed GUI writer's journal twice. Compare with actual files."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +17,9 @@ journal = Path("../state/hics-fm/undo.jsonl").resolve()
 raw = journal.read_bytes()
 events = [json.loads(line) for line in raw.splitlines()]
 require(len(events) == 3*done + pending, "wrong journal length")
+for intent in events[::3]:
+    require(intent["copy"]["strict_durability"] is (os.environ.get("POLICY", "strict") == "strict"),
+            "unexpected durability on interrupted copy")
 expected = {"first": b"first data", **{f"item-{i}": f"payload {i}".encode() for i in range(1,401)}}
 require({p.name:p.read_bytes() for p in Path("A").iterdir()} == expected, "source changed")
 names = set()

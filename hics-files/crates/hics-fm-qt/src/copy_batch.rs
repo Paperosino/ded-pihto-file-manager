@@ -58,8 +58,8 @@ pub(super) async fn run_batch(
         report.phase = 4;
         return report;
     }
-    let allow_reflink =
-        tokio::task::spawn_blocking(crate::preferences::allow_reflink).await.unwrap_or(false);
+    let settings =
+        tokio::task::spawn_blocking(crate::preferences::copy_settings).await.unwrap_or_default();
     let mounts = hics_fm_vfs::mounts::MountPlan::load().await;
     let target_identity = match preflight_step(
         &context,
@@ -544,7 +544,7 @@ pub(super) async fn run_batch(
             },
         };
         let mut options = CopyFileOptions::private_data();
-        options.reflink = allow_reflink;
+        options.reflink = settings.reflink;
         options.expected_source = metadata.local_identity;
         options.expected_target_parent = Some(target_identity);
         options.preserve_mode = true;
@@ -593,6 +593,7 @@ pub(super) async fn run_batch(
                     && context.batch_directory.is_some()
                 {
                     let candidates = dispatch::Candidates {
+                        normal_batch: settings.normal_batch,
                         recent: &recent,
                         sources: &sources[index..],
                         first: &metadata,

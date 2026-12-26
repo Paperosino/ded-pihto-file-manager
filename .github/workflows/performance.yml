@@ -8,6 +8,7 @@ on:
       - 'hics-files/scripts/*perf*'
       - 'hics-files/qa/view-perf/**'
       - 'hics-files/scripts/view_budgets.py'
+      - 'hics-files/scripts/check_copy_durability.py'
       - 'hics-files/docs/spec/19-performance.md'
       - 'hics-files/scripts/test-view-budgets.py'
       - 'hics-files/scripts/test-thumbnail-grid.py'
@@ -169,6 +170,7 @@ jobs:
           python3 -B scripts/copy_perf.py "$CARGO_TARGET_DIR-f01-ref/debug/hics-fm-app" "$output/base" --reference "$ref"
           cargo build --locked --offline -p hics-fm-app
           python3 -B scripts/copy_perf.py "$CARGO_TARGET_DIR/debug/hics-fm-app" "$output/current" --baseline "$output/base/f01.json"
+          python3 -B scripts/check_copy_durability.py "$CARGO_TARGET_DIR/debug/hics-fm-app" >> "$GITHUB_STEP_SUMMARY"
       - name: Check artifacts for secrets
         id: privacy3
         if: always()

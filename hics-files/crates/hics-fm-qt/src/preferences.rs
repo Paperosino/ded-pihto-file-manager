@@ -664,19 +664,35 @@ fn remembered_exec_mode() -> u8 {
     EXEC_REMEMBERED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-pub(crate) fn allow_reflink() -> bool {
-    let Some(path) = config_path() else { return false };
+#[derive(Clone, Copy, Default)]
+pub(crate) struct CopySettings {
+    pub reflink: bool,
+    pub normal_batch: bool,
+}
+
+pub(crate) fn copy_settings() -> CopySettings {
+    let Some(path) = config_path() else { return CopySettings::default() };
     let bytes = match read(&path) {
-        Ok(None) => return true,
+        Ok(None) => return CopySettings { reflink: true, normal_batch: false },
         Ok(Some(bytes)) => bytes,
-        Err(_) => return false,
+        Err(_) => return CopySettings::default(),
     };
-    let Ok(doc) = decode(&bytes) else { return false };
-    doc.get("ops")
-        .and_then(|ops| ops.get("copy"))
-        .and_then(|copy| copy.get("reflink"))
-        .and_then(toml_edit::Item::as_bool)
-        .unwrap_or(true)
+    copy_settings_from(&bytes)
+}
+
+fn copy_settings_from(bytes: &[u8]) -> CopySettings {
+    let Ok(doc) = decode(bytes) else { return CopySettings::default() };
+    let copy = doc.get("ops").and_then(|ops| ops.get("copy"));
+    CopySettings {
+        reflink: copy
+            .and_then(|c| c.get("reflink"))
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(true),
+        normal_batch: copy
+            .and_then(|c| c.get("batch_durability"))
+            .and_then(toml_edit::Item::as_str)
+            == Some("normal"),
+    }
 }
 
 pub(crate) fn show_gps(path: Option<&Path>) -> bool {
@@ -787,6 +803,15 @@ fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
                 || copy.get("reflink").is_some_and(|item| item.as_bool().is_none())
             {
                 return Err(Failure::new("invalid", "ops.copy.reflink must be a boolean"));
+            }
+            if copy
+                .get("batch_durability")
+                .is_some_and(|item| !matches!(item.as_str(), Some("normal" | "strict")))
+            {
+                return Err(Failure::new(
+                    "invalid",
+                    "ops.copy.batch_durability must be strict or normal",
+                ));
             }
         }
     }
@@ -1136,6 +1161,22 @@ fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) {
     // table intact so unknown keys inside its entries survive repair.
     if let Some(ops) = old.get("ops") {
         repaired["ops"] = ops.clone();
+        if let Some(copy) = repaired
+            .get_mut("ops")
+            .and_then(|item| item.get_mut("copy"))
+            .and_then(toml_edit::Item::as_table_like_mut)
+        {
+            // An invalid value would otherwise be copied back on every repair.
+            if copy
+                .get("batch_durability")
+                .is_some_and(|item| !matches!(item.as_str(), Some("normal" | "strict")))
+            {
+                copy.remove("batch_durability");
+            }
+            if copy.get("reflink").is_some_and(|item| item.as_bool().is_none()) {
+                copy.insert("reflink", toml_edit::value(false));
+            }
+        }
     }
     // kbd.disabled and kbd.bindings are maps keyed by action names; action keys
     // evolve across releases, so retain every existing entry on repair.

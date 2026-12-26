@@ -71,3 +71,101 @@ async fn private_window_rejects_replaced_target_parent() -> TestResult {
     assert_eq!(fs::read_dir(dst)?.count() + fs::read_dir(old)?.count(), 0);
     Ok(())
 }
+
+#[tokio::test]
+async fn batch_directory_rejects_magic_parent_and_symlink_leaf() -> TestResult {
+    use std::os::{fd::AsRawFd, unix::fs::symlink};
+    let root = tempfile::tempdir()?;
+    let out = root.path().join("out");
+    fs::create_dir(&out)?;
+    let parent = fs::File::open(root.path())?;
+    let magic = std::path::PathBuf::from(format!("/proc/self/fd/{}/out", parent.as_raw_fd()));
+    let alias = root.path().join("alias");
+    symlink(&out, &alias)?;
+    let context = || OpContext::new(DirGeneration(1));
+    for path in [&magic, &alias] {
+        assert!(path.is_dir(), "invalid directory fixture {path:?}");
+        assert!(
+            hics_fm_backend_local::batch_directory(uri(path)?, context()).await.is_none(),
+            "a magic parent or a symlink leaf must not qualify for descriptor reuse: {path:?}"
+        );
+    }
+    let Some(pinned) = hics_fm_backend_local::batch_directory(uri(&out)?, context()).await else {
+        // A filesystem can decline admission. Never report that as a pinned-descriptor test.
+        return Ok(());
+    };
+    fs::rename(&out, root.path().join("old"))?;
+    fs::create_dir(&out)?;
+    use std::os::unix::fs::MetadataExt;
+    assert_eq!(
+        pinned.metadata()?.ino(),
+        fs::metadata(root.path().join("old"))?.ino(),
+        "the retained directory changed after rename"
+    );
+    assert_ne!(
+        pinned.metadata()?.ino(),
+        fs::metadata(&out)?.ino(),
+        "the batch handle must not silently target the replacement"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn admission_checks_each_parent_and_rejects_non_regular_sources() -> TestResult {
+    use hics_fm_backend_local::batch_readable;
+    use std::os::{fd::AsRawFd, unix::fs::symlink};
+    let root = tempfile::tempdir()?;
+    let first = root.path().join("first");
+    let other = root.path().join("other");
+    fs::create_dir(&other)?;
+    let second = other.join("second");
+    fs::write(&first, b"one")?;
+    fs::write(&second, b"two")?;
+    let link = root.path().join("alias");
+    symlink(&first, &link)?;
+    let dir = fs::File::open(&other)?;
+    let magic = std::path::PathBuf::from(format!("/proc/self/fd/{}/second", dir.as_raw_fd()));
+    let context = || OpContext::new(DirGeneration(1));
+    assert!(
+        batch_readable(vec![uri(&first)?, uri(&second)?, uri(&first)?], context()).await,
+        "distinct parents must be resolved separately"
+    );
+    for path in [&other, &link, &magic, &other.join("first")] {
+        assert!(
+            !batch_readable(vec![uri(&first)?, uri(path)?], context()).await,
+            "ineligible second source admitted: {path:?}"
+        );
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn readable_window_returns_same_allocation_and_preserves_binary_names() -> TestResult {
+    use hics_fm_backend_local::readable_copy_window;
+    use hics_fm_vfs::CopyFileOptions;
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    let root = tempfile::tempdir()?;
+    let first = root.path().join(OsStr::from_bytes(b"first-\xff"));
+    let second = root.path().join("second");
+    fs::write(&first, b"one")?;
+    fs::write(&second, b"two")?;
+    let options = CopyFileOptions::private_data();
+    let requests = vec![
+        (uri(&first)?, uri(&root.path().join("a"))?, options, 3),
+        (uri(&second)?, uri(&root.path().join("b"))?, options, 3),
+    ];
+    let original = requests.as_ptr() as usize;
+    let context = || OpContext::new(DirGeneration(1));
+    let admitted = readable_copy_window(requests, context()).await.ok_or("window declined")?;
+    assert_eq!(original, admitted.as_ptr() as usize, "admission reallocated the request vector");
+    let [a, b] = admitted.as_slice() else { return Err("wrong number of admitted files".into()) };
+    assert_eq!(a.0, uri(&first)?, "non-UTF8 source changed");
+    assert_eq!(b.0, uri(&second)?, "second source changed");
+    fs::remove_file(second)?;
+    assert!(
+        readable_copy_window(admitted, context()).await.is_none(),
+        "a disappearing source must decline the entire preflight"
+    );
+    Ok(())
+}

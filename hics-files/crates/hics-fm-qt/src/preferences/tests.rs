@@ -383,3 +383,33 @@ fn exec_double_click_for_remembered_test() -> &'static str {
     // Isolate from any real user configuration while keeping the session atom.
     super::resolve_exec_double_click(None, super::remembered_exec_mode())
 }
+
+#[test]
+fn copy_settings_require_explicit_normal_and_repair_invalid_policy() -> TestResult {
+    let absent = copy_settings_from(b"version=1\n");
+    assert!(absent.reflink && !absent.normal_batch, "missing policy weakened durability");
+    for (mode, normal) in [("strict", false), ("normal", true)] {
+        let config = format!("version=1\n[ops.copy]\nbatch_durability='{mode}'\nreflink=false\n");
+        let settings = copy_settings_from(config.as_bytes());
+        assert_eq!(settings.normal_batch, normal, "unexpected policy for {mode}");
+        assert!(!settings.reflink, "independent copy lost for {mode}");
+    }
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("config.toml");
+    let invalid = b"version=1\n[ops.copy]\nbatch_durability=true\nreflink='unknown'\nfuture=42\n";
+    let safe = copy_settings_from(invalid);
+    assert!(!safe.reflink && !safe.normal_batch, "invalid config enabled copy optimization");
+    std::fs::write(&path, invalid)?;
+    save(&path, true).map_err(|error| format!("{error:?}"))?;
+    let repaired = std::fs::read(&path)?;
+    let document = decode(&repaired).map_err(|error| format!("{error:?}"))?;
+    assert_eq!(document["ops"]["copy"]["future"].as_integer(), Some(42), "lost future key");
+    let policy = copy_settings_from(&repaired);
+    assert!(!policy.reflink && !policy.normal_batch, "repair enabled copy optimization");
+    assert_eq!(
+        std::fs::read(temp.path().join("config.toml.bak"))?,
+        invalid,
+        "lost original config"
+    );
+    Ok(())
+}

@@ -122,6 +122,18 @@ class Gate(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate(sample, "cold")
 
+    def test_durability_profile(self):
+        from check_copy_durability import verify
+        def log(journal, files):
+            return LOG + "".join(f"SYNC {kind} calls={calls} ns=100 errors=0\n"
+                                 for kind, calls in (("journal",journal),("other",files),("directory",files)))
+        for files in (0,2500,5000):
+            verify(log(5080, files+85), files)
+            with self.assertRaises(ValueError):
+                verify(log(5078, files+85), files)
+            with self.assertRaises(ValueError):
+                verify(log(5080, files+1000), files)
+
     def test_window_fences(self):
         data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"
         reports = {"window": profile((data / "window.log").read_text())}

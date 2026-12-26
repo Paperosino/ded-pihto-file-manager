@@ -18,7 +18,7 @@ pub use thumbnails::{
     should_write,
 };
 mod batch_access;
-pub use batch_access::batch_readable;
+pub use batch_access::{batch_readable, readable_copy_window};
 mod blocking;
 mod capabilities;
 mod copy;

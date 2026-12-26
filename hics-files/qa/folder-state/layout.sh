@@ -6,6 +6,11 @@ umask 077
 mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
 daemon=$(realpath qa/folder-state/notifications.py)
+policy=strict
+case ${3:-} in
+    profile-normal|grouped-normal|barriers-normal) policy=normal; set -- "$1" "$2" "${3%-normal}" ;;
+    profile-mixed) policy=mixed; set -- "$1" "$2" profile ;;
+esac
 modes=(orthodox spatial)
 if [[ ${3:-} == restore ]];then modes=(restore-{open,away,alternate,numbered,escaped,directory,blocked,expired,cancel,failed});fi
 if [[ ${3:-} == grouped ]];then modes=(undo);fi
@@ -30,16 +35,23 @@ for mode in "${modes[@]}";do
     mkdir -p "$base"/{home/{A,B,C},run,config,data,cache,state}
     printf "first data" >"$base/home/A/first"
     touch "$base/home/B/second" "$base/home/C/third"
+    if [[ $policy != strict ]];then
+        mkdir -p "$base/config/hics-fm"
+        printf 'version = 1\n[ops.copy]\nbatch_durability = "normal"\n' >"$base/config/hics-fm/config.toml"
+    fi
     cd "$base/home"
     flags=()
     deadline=40
     if [[ $mode == bench ]];then
         deadline=310
         flags+=(COPY_BENCH=1)
-        python3 - <<'BENCH'
+        POLICY=$policy python3 - <<'BENCH'
 from pathlib import Path
+import os
 for i in range(5000):
     name="first" if not i else f"item-{i}"
+    if os.environ["POLICY"]=="mixed" and i % 2 == 1:
+        name += ".KdbX"
     (Path("A")/name).write_bytes(i.to_bytes(4,"big")*1024)
 BENCH
     fi
@@ -83,7 +95,7 @@ BENCH
         expected=86
         if [[ $mode == eio ]];then expected=0;fi
         [[ $rc == "$expected" ]] || { echo "unexpected exit $rc" >&2; exit 1; }
-        python3 -B "$verify_barrier" "$(dirname "$binary")/hics-fm-cli" "$mode"
+        POLICY=$policy python3 -B "$verify_barrier" "$(dirname "$binary")/hics-fm-cli" "$mode"
         continue
     fi
     if (( rc ));then exit "$rc";fi
@@ -106,14 +118,17 @@ CHECK1024
         continue
     fi
     if [[ $mode == undo ]];then
-        python3 - <<'CHECK'
+        POLICY=$policy python3 - <<'CHECK'
 from pathlib import Path
-import json
+import json, os
 a,b=Path("A"),Path("B")
 original={"first":b"first data",**{f"item-{i}":f"payload {i}".encode() for i in range(1,401)}}
 if {p.name:p.read_bytes() for p in a.iterdir()}!=original or {p.name:p.read_bytes() for p in b.iterdir()}!={"second":b""}:
     raise SystemExit("Undo did not preserve originals and preexisting destination")
 events=[json.loads(line) for line in Path("../state/hics-fm/undo.jsonl").read_bytes().splitlines()]
+copies=[e["copy"] for e in events if e.get("copy")]
+if not copies or any(c["strict_durability"] is not (os.environ["POLICY"]=="strict") for c in copies):
+    raise SystemExit("wrong grouped durability in retained history")
 parts=[e for e in events if e["k"]=="copy.part"]
 if len(parts)<2 or sum(len(e["entries"]) for e in parts)!=401:
     raise SystemExit("missing durable multipart Undo")
@@ -124,13 +139,28 @@ CHECK
         printf foreign | cmp - B/first
         echo "PASS refused Undo after destination replacement"
     elif [[ $mode == bench ]];then
-        python3 - <<'BENCH'
+        POLICY=$policy python3 - <<'BENCH'
 from pathlib import Path
+import os
 for i in range(5000):
     name="first" if not i else f"item-{i}"
+    if os.environ["POLICY"]=="mixed" and i % 2 == 1:
+        name += ".KdbX"
     for directory in ("A","B"):
         if (Path(directory)/name).read_bytes()!=i.to_bytes(4,"big")*1024:
             raise SystemExit(f"unexpected contents in {directory}/{name}")
+import json
+records = [json.loads(line) for line in Path("../state/hics-fm/undo.jsonl").read_bytes().splitlines()]
+begins = [row for row in records if row["k"]=="op.begin" and row.get("kind")=="copy"]
+# Journal rotation retains a suffix. Every retained intent must agree.
+if len(begins)!=500 or len({row["target"] for row in begins})!=len(begins):
+    raise SystemExit("missing or duplicate copy intents")
+if os.environ["POLICY"]=="mixed" and len({row["target"].endswith(".KdbX") for row in begins})!=2:
+    raise SystemExit("mixed sample lost one policy class")
+for row in begins:
+    strict = os.environ["POLICY"]=="strict" or row["target"].endswith(".KdbX")
+    if row["copy"]["strict_durability"] is not strict:
+        raise SystemExit("unexpected copy durability")
 print("PASS 5000 × 4096 bytes verified")
 BENCH
     elif [[ $mode != spatial ]];then
