@@ -510,12 +510,12 @@ Dialog {
     Shortcut {
         onActivated: quickView.advance(-1, false)
         sequences: ["Left", "Up"]
-        enabled: quickView.opened
+        enabled: quickView.opened && !quickText.activeFocus
     }
     Shortcut {
         onActivated: quickView.advance(1, false)
         sequences: ["Right", "Down"]
-        enabled: quickView.opened
+        enabled: quickView.opened && !quickText.activeFocus
     }
     Shortcut {
         onActivated: quickView.openExternal()

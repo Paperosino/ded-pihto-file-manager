@@ -473,7 +473,7 @@ Rectangle {
             id: search
             onAccepted: if (!inputMethodComposing && text.trim() && rows.count)
                             sidebar.choose(rows.get(0))
-            Keys.onDownPressed: event => {
+            Keys.onTabPressed: event => {
                 event.accepted = !inputMethodComposing && rows.count > 0;
                 if (event.accepted) {
                     destinations.currentIndex = 0;

@@ -5876,6 +5876,7 @@ ApplicationWindow {
     }
     CrashReportsDialog {
         id: crashReports
+        returnFocusItem: window.activeFileView
     }
     KeyEditor {
         id: keyEditor

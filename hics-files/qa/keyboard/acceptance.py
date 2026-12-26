@@ -125,7 +125,7 @@ def find_matching_brace(text: str, open_index: int) -> int:
                 state = ""
             i += 1
             continue
-        if text.startswith("//", i):
+        if text.startswith("//", i) and (not i or text[i - 1] != "\\"):
             state = "line"
             i += 2
             continue
@@ -1009,7 +1009,7 @@ def code_without_comments_and_strings(text: str) -> str:
             out.append(text[i:i + 2])
             i += 2
             continue
-        if text.startswith("//", i):
+        if text.startswith("//", i) and (not i or text[i - 1] != "\\"):
             state = "line"
             out.append("  ")
             i += 2
@@ -1278,7 +1278,7 @@ def enclosing_block(text: str, position: int):
                 state = ""
             i += 1
             continue
-        if text.startswith("//", i):
+        if text.startswith("//", i) and (not i or text[i - 1] != "\\"):
             state = "line"
             i += 2
             continue
@@ -1606,6 +1606,10 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
                 r"activeFileView\.activeFocus|batchUndoBar\.actionFocused|!activeFileView\.activeFocus",
                 block,
             ))
+            if name == "QuickView.qml" and re.search(
+                r"enabled:\s*quickView\.opened\s*&&\s*!quickText\.activeFocus\s*}", block
+            ):
+                guarded = True
             if not guarded:
                 unguarded_edit_shortcuts.append(
                     f"{name}:{line_of(text, match.start())} {','.join(hits)} without active-view/text guard"
@@ -1933,7 +1937,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     f6_guard = all(
         any(f'window.keysFor("{action}", ["{key}", "{alternative}"])' in line
             and "focusNavigationAllowed" in line and f'registry.dispatch("{action}")' in line
-            for line in core.splitlines() if "Shortcut {" in line)
+            for _, _, _, line in iter_typed_blocks(core, ("Shortcut",)))
         for action,key,alternative in [
             ("focusNext", "F6", "Ctrl+Alt+PgDown"),
             ("focusPrevious", "Shift+F6", "Ctrl+Alt+PgUp"),
@@ -2711,8 +2715,10 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     focus_sites = 0
     thin_focus = []
     for name, text in sources.items():
-        for line in text.splitlines():
-            if "activeFocus" not in line or "border.width" not in line:
+        for border in re.finditer(r"\bborder\.width\s*:", text):
+            expression = property_expression(text[border.start():], "border.width") or ""
+            line = "border.width: " + " ".join(expression.split())
+            if "activeFocus" not in line:
                 continue
             focus_sites += 1
             match = re.search(r"border\.width\s*:[^?]*\?\s*(\d+)", line)

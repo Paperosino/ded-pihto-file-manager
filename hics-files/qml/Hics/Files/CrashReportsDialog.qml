@@ -7,6 +7,7 @@ import Hics.Files 1.0
 Dialog {
     id: dialog
 
+    property Item returnFocusItem
     property bool loading: false
     property string rustRecord: ""
     property string nativeRecord: ""
@@ -25,6 +26,8 @@ Dialog {
     }
     onAboutToShow: loading = true
     onClosed: {
+        if (returnFocusItem && returnFocusItem.visible && returnFocusItem.enabled)
+            returnFocusItem.forceActiveFocus(Qt.TabFocusReason);
         rustRecord = "";
         nativeRecord = "";
     }

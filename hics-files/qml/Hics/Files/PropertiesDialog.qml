@@ -539,6 +539,7 @@ Dialog {
 
                                 delegate: Rectangle {
                                     id: permissionBit
+                                    enabled: !metadata.saving
                                     required property int modelData
 
                                     readonly property bool granted: (metadata.mode & (1

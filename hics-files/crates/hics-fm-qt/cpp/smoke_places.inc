@@ -179,7 +179,9 @@ if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_PLACES")) {
             field->forceActiveFocus(); key(Qt::Key_M,Qt::NoModifier,"missing");break;
         case 6:
             if(rowIndex("fixture-missing")!=0 || list->property("count").toInt()!=1) {fail("search collapsed bookmark");return;}
-            key(Qt::Key_Down);break;
+            key(Qt::Key_Down);
+            if (!field->hasActiveFocus()) {fail("search lost focus on Down");return;}
+            key(Qt::Key_Tab);break;
         case 7:
             if (!list->hasActiveFocus() || list->property("currentIndex").toInt()!=0) {fail("filter to results");return;}
             field->forceActiveFocus(); key(Qt::Key_Z,Qt::NoModifier,"zzzz");p.stage=10;return;
