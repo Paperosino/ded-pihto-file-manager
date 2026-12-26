@@ -26806,7 +26806,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1066,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
@@ -26823,7 +26823,16 @@
         "crates/hics-fm-qt/src/refresh.rs",
         "scripts/chapter_bench.py",
         "scripts/listing_cost.py",
-        "docs/implementation/CHAPTER_BENCH.md"
+        "docs/implementation/CHAPTER_BENCH.md",
+        "scripts/chapter_routes.py",
+        "scripts/chapter_ui.py",
+        "scripts/chapter_media.py",
+        "qa/view-perf/chapter.cpp",
+        "scripts/check-chapter-routes.py",
+        "crates/hics-fm-ops/examples/chapter_ops.rs",
+        "crates/hics-fm-search/examples/chapter_index.rs",
+        "crates/hics-fm-backend-local/examples/cache_latency.rs",
+        "crates/hics-fm-vfs/examples/attribute_pressure.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-090.json",
@@ -26831,9 +26840,9 @@
         "script:view-perf",
         "script:copy-perf",
         "script:view-actions",
-        "scripts/test-chapter-bench.py"
-      ],
-      "remaining": "Для 36 из 59 бюджетов §4 есть маршруты запуска. Добавить оставшиеся 23 и проверить соответствие каждого измерения эталонной конфигурации."
+        "scripts/test-chapter-bench.py",
+        "script:chapter-routes"
+      ]
     },
     {
       "id": "REQ-TEST-091",
