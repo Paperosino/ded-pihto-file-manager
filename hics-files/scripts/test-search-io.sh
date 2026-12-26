@@ -95,14 +95,14 @@ printf needle > "$work/root/match.txt"
 printf needle > "$work/outside/match-hidden.txt"
 ln -s "$work/outside" "$work/root/alias"
 HICS_TEST_SEARCH_PRIVATE_MOUNT="$work/root" unshare --user --map-root-user --mount --propagation private \
-    bash -ec 'mount --bind "$1/outside" "$1/root/nested"; exec "$2" --exact acceptance::nested_mount_and_symlink_are_excluded' \
+    bash -ec 'mount --bind "$1/outside" "$1/root/nested"; exec "$2" --exact execution::tests::nested_mount_and_symlink_are_excluded' \
     bash "$work" "$bin" | tee "$work/mount.log"
 grep -F 'test result: ok. 1 passed' "$work/mount.log"
 
 # The negative EXIF fixture also includes an ordinary document. Both the
 # name catalog and the content catalog have to return a positive result.
 strace -f -qq -e trace=network -o "$work/network" "$bin" --exact \
-    acceptance::binary_exif_is_not_full_text --nocapture >"$work/privacy" 2>&1
+    execution::tests::binary_exif_is_not_full_text --nocapture >"$work/privacy" 2>&1
 grep -F 'test result: ok. 1 passed' "$work/privacy"
 if grep -Eq '(socket|connect|sendto|sendmsg|sendmmsg)\(' "$work/network"; then
     echo 'Unexpected network syscall in local index search' >&2

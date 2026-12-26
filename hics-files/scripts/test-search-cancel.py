@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(dir=base, prefix="cancel-") as work:
             (directory / str(number)).touch(exist_ok=False)
     print("Created 500000 files", flush=True)
     test = subprocess.run(["cargo", "test", "--offline", "--locked", "-p", "hics-fm-search",
-                    "--lib", "acceptance::cancel_disk_walk", "--", "--exact", "--nocapture"],
+                    "--lib", "execution::tests::cancel_disk_walk", "--", "--exact", "--nocapture"],
                    env=dict(os.environ, HICS_SEARCH_CANCEL_ROOT=str(root)), stdout=subprocess.PIPE, text=True, check=True)
     print(test.stdout)
     if "test result: ok. 1 passed" not in test.stdout:
