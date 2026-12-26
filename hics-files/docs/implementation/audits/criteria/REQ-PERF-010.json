@@ -78,7 +78,7 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
@@ -89,7 +89,7 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },
@@ -100,7 +100,7 @@
       "route": "qa/listing/window.sh",
       "check": "qa/listing/window.sh",
       "probes": [
-        "qa/listing/window.sh"
+        "script:metadata-window"
       ],
       "verdict": "PASS"
     },

@@ -124,3 +124,39 @@ if __name__ == "__main__":
         if "missed" in row:
             name += f" (estimated missed deadlines: {row['missed']})"
         print(f'| {name} | {row["value"]:.3f} | {row["limit"]} | {row["unit"]} | {row["exceeded"]} |')
+
+
+def validate_actions(report, *, quick):
+    n = 1 if quick else 30
+    rows = report["samples_ns"]
+    if report["profile"] != "offscreen-software" or len(rows) != 2*n:
+        raise ValueError("wrong action profile or sample count")
+    for i, row in enumerate(rows):
+        if (row["rows"] != (10000 if i < n else 100000)
+                or not all(type(v) is int and v > 0 for v in row.values())):
+            raise ValueError("invalid action measurements")
+        if i >= n and not row["before_remove"] <= row["after_remove"] <= row["filter"]:
+            raise ValueError("invalid removal timing")
+
+    def ms(key, large=False):
+        group = rows[n:] if large else rows[:n]
+        return median(row[key] for row in group) / 1e6
+
+    expected = {
+        "Смена режима вида (list ↔ icons) на 10 000": (max(ms("icons"), ms("list")), 200, "мс"),
+        "Начало inline-переименования": (ms("rename"), 30, "мс"),
+        "Открытие контекстного меню": (ms("menu"), 50, "мс"),
+        "Открытие диалога свойств": (ms("properties"), 80, "мс"),
+        "Время вызова `data()`": (median(row["data"] for row in rows[:n])/1000, 1, "мкс (медиана)"),
+        "Фильтр текущего каталога (100k)": (ms("filter", True), 50, "мс"),
+        "Type-ahead (100k)": (ms("typeahead", True), 50, "мс"),
+        "Фильтрация 100 000 (type-ahead)": (max(ms("typeahead", True), ms("extend", True)), 50, "мс на нажатие"),
+        "Закрытие окна": (ms("close", True), 50, "мс"),
+    }
+    if expected.keys() != report["results"].keys():
+        raise ValueError("missing action budget")
+    for key, (value, limit, unit) in expected.items():
+        result = report["results"][key]
+        if (not positive(result["value"]) or result["value"] != value or result["limit"] != limit
+                or result["unit"] != unit or result["exceeded"] is not (value > limit)):
+            raise ValueError(f"invalid action result: {key}")

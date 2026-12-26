@@ -331,6 +331,8 @@ def audit_script(stage,text):
                 and r["scroll_ms"]>=600000 and r["frames"]>=30 and len(r["minute_rss_kib"])==10
                 and min(r["minute_rss_kib"])>0 and 0<r["final_kib"]<=r["warm_kib"],
                 "incomplete recycling or increased RSS after ten minutes")
+    elif stage=="script:view-actions":
+        view_perf_oracle.validate_actions(json.loads(text), quick=True)
     elif stage=="script:view-perf":
         view_perf_oracle.validate(json.loads(text), quick=True)
     elif stage=="script:copy-perf":
@@ -1156,6 +1158,7 @@ def commands(out,binary,cases,selected,base):
             "--artifacts",str(out/"thumbnail-render-space/evidence"),"--mode","space"],
         "script:view-budgets":PY+["scripts/test-view-budgets.py"],
         "script:view-recycling":PY+["scripts/view-perf.py",binary,"--recycling"],
+        "script:view-actions":PY+["scripts/view_actions.py",binary,"--quick"],
         "script:view-perf":PY+["scripts/view-perf.py",binary,"--quick"],
         "script:copy-perf":PY+["scripts/test-copy-perf.py"],
         "script:grouped-copy":["bash","qa/folder-state/layout.sh",binary,out/"grouped-copy","grouped"],

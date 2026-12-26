@@ -7,6 +7,7 @@ import unittest
 
 import acceptance as cli
 import view_budgets
+import view_actions
 import acceptance_contract as rules
 import network_oracle as net
 import work_guard as guard
@@ -20,11 +21,31 @@ class Oracles(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 cli.audit_script("script:must-use", bad)
 
+    def test_action_measurements_require_both_directions_and_real_filter(self):
+        small = dict(rows=10000, icons=100, list=200000001, menu=50000000, data=1000,
+                     properties=80000000, rename=30000000)
+        large = dict(rows=100000, typeahead=40000000, extend=50000001, close=40000000,
+                     filter=70000000, before_remove=30000000, after_remove=60000000)
+        samples = [small, large]
+        results = view_actions.summarize(samples, 1)
+        report = dict(profile="offscreen-software", samples_ns=samples, results=results)
+        cli.audit_script("script:view-actions", json.dumps(report))
+        self.assertEqual(sum(r["exceeded"] for r in results.values()), 3)
+        for key in results:
+            invalid = results | {key: results[key] | {"exceeded":not results[key]["exceeded"]}}
+            with self.assertRaises(ValueError):
+                cli.view_perf_oracle.validate_actions(report | dict(results=invalid), quick=True)
+        for bad in [samples[::-1], [small, large | dict(before_remove=65000000)],
+                    [small, large | dict(extend=True)], [small, large | dict(filter=1)]]:
+            with self.assertRaises(ValueError):
+                view_actions.summarize(bad, 1)
+        cli.view_perf_oracle.validate_actions(report | dict(samples_ns=[small]*30+[large]*30), quick=False)
+
     def test_chapter_four_drift(self):
         spec = view_budgets.SPEC.read_text()
         rows = view_budgets.inventory(spec)
         self.assertEqual(len(rows), 59)
-        for name in {view_budgets.SCROLL: None} | view_budgets.BUDGETS | view_budgets.COPY | view_budgets.CPU:
+        for name in {view_budgets.SCROLL: None} | view_budgets.ACTIONS | view_budgets.BUDGETS | view_budgets.COPY | view_budgets.CPU:
             token = f"| {name} | {rows[name]} |"
             self.assertIn(token, spec)
             for replacement in (f"| {name} | other |", f"| missing | {rows[name]} |",

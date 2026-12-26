@@ -601,6 +601,8 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-SEC-104","REQ-API-030","REQ-INT-167","REQ-API-005"}:
         names.update(("script:actions","script:action-permissions"))
         cases.add("EXTENSIONS")
+    if key in {"REQ-PERF-001","REQ-PERF-010","REQ-TEST-090","REQ-PLAN-003"}:
+        names.add("script:view-actions")
     if key in {"REQ-ENG-026","REQ-ENG-027","REQ-ENG-029","REQ-ENG-046","REQ-ENG-047","REQ-ENG-048",
                "REQ-ENG-050","REQ-ENG-051","REQ-ENG-060","REQ-ENG-061","REQ-ENG-099","REQ-ENG-100"}:
         names.add("script:rust-contracts")

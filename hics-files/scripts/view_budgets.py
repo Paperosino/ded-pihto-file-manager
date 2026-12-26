@@ -20,6 +20,18 @@ BUDGETS = {
 }
 
 
+ACTIONS = {
+    "Смена режима вида (list ↔ icons) на 10 000": (200, "мс", ("icons", "list")),
+    "Начало inline-переименования": (30, "мс", ("rename",)),
+    "Открытие контекстного меню": (50, "мс", ("menu",)),
+    "Открытие диалога свойств": (80, "мс", ("properties",)),
+    "Время вызова `data()`": (1, "мкс (медиана)", ("data",)),
+    "Фильтр текущего каталога (100k)": (50, "мс", ("filter",)),
+    "Type-ahead (100k)": (50, "мс", ("typeahead",)),
+    "Фильтрация 100 000 (type-ahead)": (50, "мс на нажатие", ("typeahead", "extend")),
+    "Закрытие окна": (50, "мс", ("close",)),
+}
+
 SCROLL = "Скролл 100 000 строк"
 BATCH = "5 000 × 4 КиБ, батч, без UI"
 F5 = "5 000 × 4 КиБ, полный пайплайн с прогрессом"
@@ -75,6 +87,9 @@ def inventory(text):
     for name, (limit, unit) in (BUDGETS | COPY | CPU).items():
         if rows.get(name) != f"≤ {limit} {unit}":
             raise ValueError(f"§4 budget missing or changed: {name}")
+    for name, (limit, unit, _) in ACTIONS.items():
+        if rows.get(name) != f"≤ {limit} {unit}":
+            raise ValueError(f"§4 action budget missing or changed: {name}")
     if rows.get(SCROLL) != "p99 кадра ≤ 16.7 мс, 0 пропущенных кадров подряд > 2":
         raise ValueError("§4 scroll budget changed")
     return rows
@@ -138,6 +153,6 @@ def chapter_four(samples, thousand, hundred, *, quick):
 
 if __name__ == "__main__":
     rows = inventory(SPEC.read_text())
-    print(f"§4: {len(BUDGETS)+1} named Qt diagnostics / {len(rows)} budgets")
+    print(f"§4: {len(BUDGETS)+len(ACTIONS)+1} named Qt diagnostics / {len(rows)} budgets")
     for name, budget in rows.items():
-        print("Qt" if name in BUDGETS or name == SCROLL else "copy" if name in COPY else "CPU" if name in CPU else "outside diagnostics", name, budget)
+        print("Qt" if name in BUDGETS or name in ACTIONS or name == SCROLL else "copy" if name in COPY else "CPU" if name in CPU else "outside diagnostics", name, budget)
