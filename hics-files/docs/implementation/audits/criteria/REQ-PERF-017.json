@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-PERF-017",
   "spec": "| REQ-PERF-017 | `fsync` MUST быть вынесен из горячего пути (режим `normal`). | MUST |",
-  "build": "12b47feb",
-  "review": "Самопроверка: measured_copy_syncs_only_in_strict_mode и operation-inventory подтверждают отсутствие fsync в normal-горячем пути; copy-barriers/copy-perf измеряют отдельные барьеры strict F5.",
+  "build": "7626a93f4408c40ebd9a7b6b112dcb3ce493c86b",
+  "review": "Самопроверка §32 вне DSH. Пакеты F5, локальные профили и границы в COPY_DURABILITY.md. Старые серии не переиздавались.",
   "criteria": [
+    {
+      "condition": "Проверить фактический профиль normal через F5",
+      "expected": "Проверить фактический профиль normal через F5",
+      "observed": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно.",
+      "route": "docs/implementation/COPY_DURABILITY.md",
+      "check": "script:copy-perf + локальный протокол",
+      "probes": [
+        "script:copy-perf"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Сравнить контрольную точку синхронизации данных normal и strict",
       "expected": "Сравнить контрольную точку синхронизации данных normal и strict",
@@ -31,18 +42,13 @@
     },
     {
       "condition": "`fsync` MUST быть вынесен из горячего пути (режим `normal`).",
-      "verdict": "PASS",
-      "route": "normal copy path → no fsync; strict F5 barriers measured separately",
-      "check": "cargo test -p hics-fm-backend-local measured_copy_syncs_only_in_strict_mode; python3 -B scripts/check-copy-barriers.py; python3 -B scripts/test-copy-perf.py",
+      "verdict": "FAIL",
+      "route": "F5 → normal → журнал",
+      "check": "qa/folder-state/layout.sh profile-normal",
       "expected": "fsync вынесен из горячего пути в режиме normal",
-      "observed": "PASS: measured_copy_syncs_only_in_strict_mode, operation-inventory; copy-barriers/copy-perf strict measurements",
-      "probes": [
-        "rust:hics-fm-backend-local:copy::tests::operation_contract::measured_copy_syncs_only_in_strict_mode",
-        "script:operation-inventory",
-        "script:copy-barriers",
-        "script:copy-perf"
-      ]
+      "observed": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно. Нужен долговечный групповой Begin с поэлементным восстановлением. Бюджет нельзя получить пропуском барьера.",
+      "reason": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно. Нужен долговечный групповой Begin с поэлементным восстановлением. Бюджет нельзя получить пропуском барьера."
     }
   ],
-  "criteria_change": "Новые замеры локальной копии, прежние ограничения сохранены."
+  "criteria_change": "Разделены допуск, измерение и выполнение полного требования."
 }

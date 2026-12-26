@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-ENG-025",
   "spec": "| REQ-ENG-025 | `clone()` в горячем пути MUST NOT появляться без замера: комментарий `// PERF:` с номером бенчмарка либо ссылкой на замер в PR. | MUST NOT | клонирование строк/векторов на элемент — главный источник регрессий ([19](19-performance.md) §5) | ревью + бенчмарк горячего пути (`bench-compare.sh`) |",
-  "build": "dccf08a3c81787cd5a72b0d862cfc5205cdf188a",
-  "review": "Самопроверка §32. Источники измерений разделены по коммитам в протоколе.",
+  "build": "7626a93f4408c40ebd9a7b6b112dcb3ce493c86b",
+  "review": "Самопроверка §32 вне DSH. Пакеты F5, локальные профили и границы в COPY_DURABILITY.md. Старые серии не переиздавались.",
   "criteria": [
+    {
+      "condition": "Устранить второй вектор URI при допуске пакета",
+      "expected": "Устранить второй вектор URI при допуске пакета",
+      "observed": "Сохранились адрес выделения, порядок и бинарное имя. Замер F5 включает весь путь и не изолирует стоимость clone.",
+      "route": "docs/implementation/COPY_DURABILITY.md",
+      "check": "rust:hics-fm-backend-local:readable_window_returns_same_allocation_and_preserves_binary_names + локальный протокол",
+      "probes": [
+        "rust:hics-fm-backend-local:readable_window_returns_same_allocation_and_preserves_binary_names"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Стоимость разделяемых описаний",
       "expected": "Проверить эффект на 100000 строк",
@@ -22,5 +33,6 @@
       "verdict": "NOT RUN",
       "reason": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     }
-  ]
+  ],
+  "criteria_change": "Разделены допуск, измерение и выполнение полного требования."
 }

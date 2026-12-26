@@ -4208,13 +4208,17 @@
         "crates/hics-fm-qt/src/row.rs",
         "crates/hics-fm-qt/src/model/collection.rs",
         "scripts/compare-view-memory.py",
-        "docs/implementation/VIEW_BUDGETS.md"
+        "docs/implementation/VIEW_BUDGETS.md",
+        "crates/hics-fm-qt/src/copy_dispatch.rs",
+        "crates/hics-fm-backend-local/src/batch_access.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-025.json",
         "docs/implementation/sessions/20261221T210314Z-evidence.json",
         "rust:hics-fm-qt:row::mime_worker_tests::mime_observations_share_descriptions_but_not_identities",
-        "script:view-perf"
+        "script:view-perf",
+        "rust:hics-fm-backend-local:readable_window_returns_same_allocation_and_preserves_binary_names"
       ],
       "remaining": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     },
@@ -17136,7 +17140,10 @@
         "crates/hics-fm-ops/tests/window_capacity.rs",
         "scripts/check_copy_series.py",
         "scripts/test-copy-perf.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "qa/folder-state/layout.sh",
+        "crates/hics-fm-qt/src/copy_dispatch.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
@@ -17169,7 +17176,9 @@
         "docs/implementation/MODEL_DELIVERY.md",
         "qa/folder-state/layout.cpp",
         "scripts/copy_perf.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
@@ -17777,7 +17786,10 @@
         "crates/hics-fm-qt/src/refresh.rs",
         "crates/hics-fm-qt/src/model/selection.rs",
         "scripts/view_budgets.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "scripts/test-copy-perf.py",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
@@ -17785,7 +17797,8 @@
         "script:view-perf",
         "script:operation-inventory",
         "script:vfs-listing",
-        "script:metadata-window"
+        "script:metadata-window",
+        "script:copy-perf"
       ],
       "remaining": "Остальные бюджеты за пределами листинга не покрыты полностью."
     },
@@ -17879,14 +17892,18 @@
         "crates/hics-fm-qt/src/refresh.rs",
         "crates/hics-fm-qt/src/model/selection.rs",
         "scripts/view_budgets.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "scripts/test-copy-perf.py",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
         "script:view-perf",
         "script:operation-inventory",
         "script:vfs-listing",
-        "qa/listing/window.sh"
+        "qa/listing/window.sh",
+        "script:copy-perf"
       ],
       "remaining": "Полный набор бюджетов §4 для релиза не проверен."
     },
@@ -18004,7 +18021,7 @@
       "source": "docs/spec/19-performance.md",
       "line": 382,
       "level": "MUST",
-      "status": "met",
+      "status": "partial",
       "implementation_evidence": [
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
@@ -18013,12 +18030,17 @@
         "crates/hics-fm-backend-local/src/copy.rs",
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
-        "crates/hics-fm-ops/tests/window_capacity.rs"
+        "crates/hics-fm-ops/tests/window_capacity.rs",
+        "scripts/check_copy_durability.py",
+        "crates/hics-fm-qt/src/copy_dispatch.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-017.json",
-        "docs/implementation/acceptance/REQ-PERF-017.json"
-      ]
+        "docs/implementation/acceptance/REQ-PERF-017.json",
+        "script:copy-perf"
+      ],
+      "remaining": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно. Нужен долговечный групповой Begin с поэлементным восстановлением. Бюджет нельзя получить пропуском барьера."
     },
     {
       "id": "REQ-PERF-018",
@@ -18074,7 +18096,10 @@
         "crates/hics-fm-backend-local/src/copy/admission.rs",
         "scripts/check_copy_series.py",
         "scripts/test-copy-perf.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-171.json",
@@ -18103,7 +18128,10 @@
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
         "crates/hics-fm-ops/tests/window_capacity.rs",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-172.json",
@@ -18112,7 +18140,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "F5 за 86676 мс, 856 сигналов, наибольший интервал 206.534 мс по всем фазам. Превышены 250 мс. Требуется Release на эталоне."
+      "remaining": "F5 debug/offscreen, 5000 × 4096 байт. normal 53394 мс, смешанный 123033 мс, strict 141813 мс. Превышены 250 мс. Требуется Release на эталоне."
     },
     {
       "id": "REQ-PERF-173",
@@ -18286,7 +18314,10 @@
         "crates/hics-fm-ops/tests/window_capacity.rs",
         "scripts/check_copy_series.py",
         "scripts/test-copy-perf.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-201.json",
@@ -20540,7 +20571,10 @@
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
-        "crates/hics-fm-backend-local/src/lib.rs"
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/batch_access.rs",
+        "crates/hics-fm-backend-local/tests/copy_window.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-020.json",
@@ -20563,7 +20597,8 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
-        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag",
+        "rust:hics-fm-backend-local:admission_checks_each_parent_and_rejects_non_regular_sources"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -20594,7 +20629,10 @@
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
-        "crates/hics-fm-backend-local/src/lib.rs"
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "crates/hics-fm-backend-local/tests/copy_window.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-021.json",
@@ -20617,7 +20655,8 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
-        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag",
+        "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -31172,7 +31211,10 @@
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
         "crates/hics-fm-backend-local/src/thumbnail_io.rs",
-        "crates/hics-fm-backend-local/src/lib.rs"
+        "crates/hics-fm-backend-local/src/lib.rs",
+        "crates/hics-fm-backend-local/src/batch_access.rs",
+        "crates/hics-fm-backend-local/tests/copy_window.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-032.json",
@@ -31192,7 +31234,8 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
-        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag",
+        "rust:hics-fm-backend-local:admission_checks_each_parent_and_rejects_non_regular_sources"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },
@@ -31219,7 +31262,10 @@
         "crates/hics-fm-backend-archive/src/edit/safeguards.rs",
         "crates/hics-fm-vfs/src/lib.rs",
         "crates/hics-fm-backend-local/src/sys/removal.rs",
-        "crates/hics-fm-backend-local/src/thumbnail_io.rs"
+        "crates/hics-fm-backend-local/src/thumbnail_io.rs",
+        "crates/hics-fm-backend-local/src/copy.rs",
+        "crates/hics-fm-backend-local/tests/copy_window.rs",
+        "docs/implementation/COPY_DURABILITY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VFS-033.json",
@@ -31237,7 +31283,8 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
-        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
+        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag",
+        "rust:hics-fm-backend-local:batch_directory_rejects_magic_parent_and_symlink_leaf"
       ],
       "remaining": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     },

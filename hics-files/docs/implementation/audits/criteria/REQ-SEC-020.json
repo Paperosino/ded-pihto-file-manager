@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-SEC-020",
   "spec": "| REQ-SEC-020 | Все операции MUST выполняться относительно `dirfd`, а не по абсолютному пути, собранному конкатенацией. | MUST |",
-  "build": "60f8405184f82df23f404b3a5cc60c6c62d2a4a2",
-  "review": "Самопроверка §32 вне DSH. Проверки кэша миниатюр и конкурентной смены каталогов, strace. Ранее собранные доказательства для других путей не переиздавались.",
+  "build": "7626a93f4408c40ebd9a7b6b112dcb3ce493c86b",
+  "review": "Самопроверка §32 вне DSH. Пакеты F5, локальные профили и границы в COPY_DURABILITY.md. Старые серии не переиздавались.",
   "criteria": [
+    {
+      "condition": "Проверить выбор dirfd при смене родителей в пакете",
+      "expected": "Проверить выбор dirfd при смене родителей в пакете",
+      "observed": "strace показал относительные имена first и second с разными dirfd. Проверен возврат к первому каталогу, пропавший второй файл отклоняет весь пакет.",
+      "route": "docs/implementation/COPY_DURABILITY.md",
+      "check": "rust:hics-fm-backend-local:admission_checks_each_parent_and_rejects_non_regular_sources + локальный протокол",
+      "probes": [
+        "rust:hics-fm-backend-local:admission_checks_each_parent_and_rejects_non_regular_sources"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Сверка изменённых каталогов и установка наблюдения",
       "route": "Record::binding, StampReader и Changes::attach",
@@ -121,5 +132,5 @@
       "reason": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     }
   ],
-  "criteria_change": "Уточнена граница проверки кэша и общего открывателя. Глобальное условие сохранено полностью."
+  "criteria_change": "Разделены допуск, измерение и выполнение полного требования."
 }
