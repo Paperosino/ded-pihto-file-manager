@@ -81,7 +81,15 @@ fn uri(p: &Path) -> Result<Uri> {
     Ok(Uri::from_absolute_bytes(p.as_os_str().as_encoded_bytes())?)
 }
 
-async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<u64> {
+struct Sample {
+    ns: u64,
+    windows: usize,
+    batched: usize,
+}
+
+async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<Sample> {
+    let mut windows = 0;
+    let mut batched = 0;
     let dest = tempfile::tempdir_in(src.parent().ok_or("missing parent")?)?;
     let mut files = Vec::with_capacity(tree.count);
     for i in 0..tree.count {
@@ -113,6 +121,8 @@ async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<u64
                     if attempted != window.len() {
                         return Err("short VFS window without failure".into());
                     }
+                    windows += 1;
+                    batched += attempted;
                     continue;
                 }
             }
@@ -140,7 +150,7 @@ async fn sample(tree: TreeGen, src: &Path, tool: &str, cold: bool) -> Result<u64
     tree.check(dest.path())?;
     drop(ctx);
     dest.close()?;
-    Ok(ns)
+    Ok(Sample { ns, windows, batched })
 }
 
 async fn run(seed: u64) -> Result<()> {
@@ -189,18 +199,29 @@ async fn run(seed: u64) -> Result<()> {
         for tool in tools {
             let mut warm = Duration::ZERO;
             while warm < Duration::from_secs(3) {
-                warm += Duration::from_nanos(sample(tree, source.path(), tool, cold).await?);
+                warm += Duration::from_nanos(sample(tree, source.path(), tool, cold).await?.ns);
             }
         }
     }
+    let mut batches = Vec::new();
     for round in 0..if verify { 1 } else { 30 } {
         for offset in 0..3 {
             let i = (round + offset) % 3;
-            samples[i].push(sample(tree, source.path(), tools[i], cold).await?);
+            let measurement = sample(tree, source.path(), tools[i], cold).await?;
+            samples[i].push(measurement.ns);
+            if tools[i] == "vfs" {
+                batches.push(json!({
+                    "ns": measurement.ns,
+                    "windows": measurement.windows,
+                    "items": measurement.batched,
+                    "fallback": tree.count - measurement.batched,
+                }));
+            }
         }
     }
     tree.check(source.path())?;
     source.close()?;
+    report["vfs_batches"] = json!(batches);
     if verify {
         for (tool, data) in tools.into_iter().zip(&samples) {
             report[tool] = json!({"runs": 1, "samples_ns": data});

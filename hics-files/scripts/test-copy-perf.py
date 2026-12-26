@@ -80,17 +80,47 @@ class Gate(unittest.TestCase):
         for trace in ("", "1", "1 2 4 3 5 6 7", "1 2 3 4 5 6 101000000"):
             with self.assertRaises(ValueError):
                 parse(LOG.replace("1 2 3 4 5 6 99000000", trace))
-        def measure(ns, cp):
+        def measure(ns, cp, **change):
+            batch = dict(ns=ns[0] if ns else 0, windows=79, items=5000, fallback=0)
             return batch_result(dict(seed=87, files=5000, bytes=20480000,
-                                mode="verify", name="many-small",
+                                mode="verify", name="many-small", vfs_batches=[batch | change],
                                 vfs=dict(runs=1, samples_ns=ns), cp=dict(runs=1, samples_ns=[cp])))
         self.assertFalse(measure([120000000],80000000)["absolute_miss"])
         self.assertTrue(measure([120000001],90000000)["absolute_miss"])
         self.assertTrue(measure([120000000],79999999)["relative_miss"])
         self.assertFalse(measure([120000000],80000000)["relative_miss"])
+        for change in (dict(windows=78), dict(items=4999), dict(fallback=1), dict(fallback=False)):
+            with self.assertRaises(ValueError):
+                measure([1], 1, **change)
         for bad in ([], [1,2], [True], [0], [-1]):
             with self.assertRaises(ValueError):
                 measure(bad, 1)
+
+    def test_dedicated_batch_requires_every_window_and_exact_medians(self):
+        from check_copy_series import validate
+        def series(ns):
+            return dict(runs=30, samples_ns=[ns]*30, median_ns=ns, p95_ns=ns)
+        sample = dict(mode="bench", unstable=False, name="many-small", seed=3841,
+                      files=5000, bytes=20480000, vfs=series(120000000),
+                      cp=series(80000000), rsync=series(150000000),
+                      vfs_batches=[dict(ns=120000000, items=5000, windows=79, fallback=0)
+                                   for _ in range(30)])
+        self.assertEqual(validate(sample, "bench"), (120, 80, False, False))
+        for update in (dict(fallback=1), dict(items=4999), dict(windows=78), dict(ns=1)):
+            changed = copy.deepcopy(sample)
+            changed["vfs_batches"][-1].update(update)
+            with self.assertRaises(ValueError):
+                validate(changed, "bench")
+        for field in ("runs", "median_ns", "p95_ns"):
+            with self.assertRaises(ValueError):
+                validate(sample | dict(cp=sample["cp"] | {field: 1}), "bench")
+        for i in range(15, 30):
+            sample["vfs"]["samples_ns"][i] += 1
+            sample["vfs_batches"][i]["ns"] += 1
+        sample["vfs"]["p95_ns"] += 1
+        self.assertEqual(validate(sample, "bench")[2:], (True, True))
+        with self.assertRaises(ValueError):
+            validate(sample, "cold")
 
     def test_window_fences(self):
         data = Path(__file__).resolve().parents[1] / "docs/implementation/benchmarks/f01"

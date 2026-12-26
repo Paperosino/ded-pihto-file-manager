@@ -51,6 +51,10 @@ def batch_result(sample):
     if any(type(s) is not list or len(s) != 1 or type(s[0]) is not int or s[0] <= 0 for s in series):
         raise ValueError("expected one positive timing per backend")
     (vfs,), (cp,) = series
+    batches = sample.get("vfs_batches")
+    expected = dict(ns=vfs, windows=79, items=5000, fallback=0)
+    if batches != [expected] or any(type(v) is not int for v in batches[0].values()):
+        raise ValueError("unverified batch path or per-file fallback")
     return dict(name=BATCH, vfs_ns=vfs, cp_ns=cp,
                 absolute_miss=vfs > COPY[BATCH][0] * 1_000_000, relative_miss=2*vfs > 3*cp)
 
