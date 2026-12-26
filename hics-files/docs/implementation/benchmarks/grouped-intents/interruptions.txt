@@ -1,0 +1,9 @@
+PASS barrier 1 published=0 pending=64
+PASS barrier 2 published=64 pending=0
+PASS 9 grouped intent and publication prefixes
+PASS 9 replay boundaries including torn Step and Commit
+PASS barrier 3 published=64 pending=64
+PASS barrier 14 published=401 pending=0
+INJECT journal sync 2 EIO
+PASS sync failure stopped after 0 confirmed copies
+PASS barrier eio published=64 pending=0

@@ -4356,7 +4356,9 @@
         "crates/hics-fm-qt/src/important_places_watch.rs",
         "crates/hics-fm-qt/src/index_worker.rs",
         "crates/hics-fm-storage/src/native/camera.rs",
-        "crates/hics-fm-storage/src/native/transfer/locking.rs"
+        "crates/hics-fm-storage/src/native/transfer/locking.rs",
+        "crates/hics-fm-ops/src/engine/copy_window.rs",
+        "crates/hics-fm-qt/src/copy_batch.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-032.json",
@@ -4379,7 +4381,8 @@
         "rust:hics-fm-qt:view_store::important_places_watch::tests::interrupted_shutdown_aborts_pending_observer",
         "rust:hics-fm-ops:dropped_copy_caller_still_gets_durable_terminal_after_publication",
         "rust:hics-fm-ops:dropping_caller_after_commit_still_finishes_owned_journal_task",
-        "scripts/workspace-acceptance.sh"
+        "scripts/workspace-acceptance.sh",
+        "script:barriers-normal"
       ],
       "remaining": "Нужна единая приёмка с полным набором стендов. Не считать ошибку доставки равнозначной откату. Реальный отказ InvokeMethodFailed не инжектировался."
     },
@@ -17143,7 +17146,8 @@
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "qa/folder-state/layout.sh",
         "crates/hics-fm-qt/src/copy_dispatch.rs",
-        "docs/implementation/COPY_DURABILITY.md"
+        "docs/implementation/COPY_DURABILITY.md",
+        "crates/hics-fm-ops/src/journal/retention.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
@@ -17154,7 +17158,11 @@
         "rust:hics-fm-ops:window_rounds_each_file_before_admission",
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
         "script:grouped-copy",
-        "script:copy-perf"
+        "script:copy-perf",
+        "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay",
+        "rust:hics-fm-ops:interleaved_rotation_keeps_every_record_of_surviving_copies",
+        "script:barriers-normal",
+        "script:grouped-normal"
       ],
       "remaining": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования."
     },
@@ -17178,7 +17186,8 @@
         "scripts/copy_perf.py",
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "scripts/check_copy_durability.py",
-        "docs/implementation/COPY_DURABILITY.md"
+        "docs/implementation/COPY_DURABILITY.md",
+        "crates/hics-fm-qt/src/copy_batch.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
@@ -17188,7 +17197,8 @@
         "script:copy-perf",
         "script:grouped-copy",
         "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals",
-        "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full"
+        "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full",
+        "script:barriers-normal"
       ],
       "remaining": "44d01ae7. Прямые сигналы Qt, число и максимум интервала в мс — 100/110, 259/131, 286/115. Пик 10 в каждой серии. При навигации превышены 117 мс. Разделить стоимость смены состояния папки и обработки сигналов QML внутри Enter и Home."
     },
@@ -18033,14 +18043,20 @@
         "crates/hics-fm-ops/tests/window_capacity.rs",
         "scripts/check_copy_durability.py",
         "crates/hics-fm-qt/src/copy_dispatch.rs",
-        "docs/implementation/COPY_DURABILITY.md"
+        "docs/implementation/COPY_DURABILITY.md",
+        "crates/hics-fm-ops/src/journal/retention.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-017.json",
         "docs/implementation/acceptance/REQ-PERF-017.json",
-        "script:copy-perf"
+        "script:copy-perf",
+        "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay",
+        "rust:hics-fm-ops:interleaved_rotation_keeps_every_record_of_surviving_copies",
+        "script:grouped-copy",
+        "script:barriers-normal",
+        "script:grouped-normal"
       ],
-      "remaining": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно. Нужен долговечный групповой Begin с поэлементным восстановлением. Бюджет нельзя получить пропуском барьера."
+      "remaining": "Функциональные пробы прошли, единая приёмка заблокирована общим CI. При невозможности зарезервировать окно остаётся пофайловый путь."
     },
     {
       "id": "REQ-PERF-018",
@@ -18099,7 +18115,8 @@
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "scripts/check_copy_durability.py",
         "crates/hics-fm-backend-local/src/copy.rs",
-        "docs/implementation/COPY_DURABILITY.md"
+        "docs/implementation/COPY_DURABILITY.md",
+        "scripts/view_budgets.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-171.json",
@@ -18140,7 +18157,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "F5 debug/offscreen, 5000 × 4096 байт. normal 53394 мс, смешанный 123033 мс, strict 141813 мс. Превышены 250 мс. Требуется Release на эталоне."
+      "remaining": "В normal 6159 мс против 250 мс в debug/offscreen. Нужен замер Release на эталоне."
     },
     {
       "id": "REQ-PERF-173",
@@ -26599,12 +26616,15 @@
         "scripts/view_budgets.py",
         "scripts/view_perf_oracle.py",
         "scripts/test-oracles.py",
-        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
+        "scripts/check_copy_durability.py",
+        "scripts/test-copy-perf.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-090.json",
         "script:operation-inventory",
-        "script:view-perf"
+        "script:view-perf",
+        "script:copy-perf"
       ],
       "remaining": "Не построено полное взаимно однозначное сопоставление имён §4 и бенчмарков."
     },

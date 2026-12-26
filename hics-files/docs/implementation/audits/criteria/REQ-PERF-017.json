@@ -2,9 +2,25 @@
   "version": 1,
   "id": "REQ-PERF-017",
   "spec": "| REQ-PERF-017 | `fsync` MUST быть вынесен из горячего пути (режим `normal`). | MUST |",
-  "build": "7626a93f4408c40ebd9a7b6b112dcb3ce493c86b",
-  "review": "Самопроверка §32 вне DSH. Пакеты F5, локальные профили и границы в COPY_DURABILITY.md. Старые серии не переиздавались.",
+  "build": "a9e80067d91cd75e558e8135d0040d82bc8b48dd",
+  "review": "Самопроверка §32 вне DSH. Проверки общего барьера в COPY_DURABILITY.md, старые данные хранятся отдельно.",
   "criteria": [
+    {
+      "condition": "Подтвердить общий барьер до мутации и после публикации, а также отказ при подмене",
+      "expected": "Подтвердить общий барьер до мутации и после публикации, а также отказ при подмене",
+      "observed": "79 окон normal, 159 fsync журнала. После подмены остался только первый файл. Общий Undo прошёл на 401 файле.",
+      "route": "docs/implementation/COPY_DURABILITY.md",
+      "check": "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay + rust:hics-fm-ops:interleaved_rotation_keeps_every_record_of_surviving_copies + script:copy-perf + script:grouped-copy + script:barriers-normal + script:grouped-normal + протокол F5",
+      "probes": [
+        "rust:hics-fm-ops:stale_source_aborts_unattempted_suffix_without_replay",
+        "rust:hics-fm-ops:interleaved_rotation_keeps_every_record_of_surviving_copies",
+        "script:copy-perf",
+        "script:grouped-copy",
+        "script:barriers-normal",
+        "script:grouped-normal"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Проверить фактический профиль normal через F5",
       "expected": "Проверить фактический профиль normal через F5",
@@ -42,13 +58,13 @@
     },
     {
       "condition": "`fsync` MUST быть вынесен из горячего пути (режим `normal`).",
-      "verdict": "FAIL",
-      "route": "F5 → normal → журнал",
-      "check": "qa/folder-state/layout.sh profile-normal",
+      "verdict": "BLOCKED",
+      "route": "F5 normal → 79 окон → общий Undo",
+      "check": "scripts/check_copy_durability.py",
       "expected": "fsync вынесен из горячего пути в режиме normal",
-      "observed": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно. Нужен долговечный групповой Begin с поэлементным восстановлением. Бюджет нельзя получить пропуском барьера.",
-      "reason": "В normal журнал вызвал fsync 5080 раз за 44.383 с суммарно. Нужен долговечный групповой Begin с поэлементным восстановлением. Бюджет нельзя получить пропуском барьера."
+      "observed": "79 окон normal, 159 fsync журнала. После подмены остался только первый файл. Общий Undo прошёл на 401 файле.",
+      "reason": "Функциональные пробы прошли, единая приёмка заблокирована общим CI. При невозможности зарезервировать окно остаётся пофайловый путь."
     }
   ],
-  "criteria_change": "Разделены допуск, измерение и выполнение полного требования."
+  "criteria_change": "Измерены оба режима после группировки и повторное открытие незавершённых окон."
 }
