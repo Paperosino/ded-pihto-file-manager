@@ -6028,7 +6028,7 @@
       "source": "docs/spec/29-engineering-guidelines.md",
       "line": 986,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "scripts/supply_policy.py — Проверка каждой ревизии в поступившей истории",
         "../.github/workflows/files-supply.yml",
@@ -6041,16 +6041,18 @@
         "docs/implementation/CORE_ISOLATION.md",
         "scripts/core_isolation.py",
         "crates/hics-fm-core/src/size_format.rs",
-        "crates/hics-fm-backend-local/tests/core_metadata.rs"
+        "crates/hics-fm-backend-local/tests/core_metadata.rs",
+        "../.github/workflows/files-pr-core.yml",
+        "docs/implementation/CI_AND_VISUAL_GUIDE.md"
       ],
       "verification_evidence": [
         "scripts/test-supply.py",
         "docs/qa/dependencies-20261223.json",
         "docs/implementation/audits/criteria/REQ-ENG-122.json",
         "script:ci-reports",
-        "script:core-isolation"
-      ],
-      "remaining": "Все ревизии PR проходят через проверку ядра. Нет доказательства для всего workspace до слияния и исторически сломанного 013676c8."
+        "script:core-isolation",
+        "script:supply"
+      ]
     },
     {
       "id": "REQ-ENG-123",
@@ -25890,14 +25892,16 @@
         "docs/implementation/CORE_ISOLATION.md",
         "scripts/core_isolation.py",
         "crates/hics-fm-core/src/size_format.rs",
-        "crates/hics-fm-backend-local/tests/core_metadata.rs"
+        "crates/hics-fm-backend-local/tests/core_metadata.rs",
+        "../.github/workflows/files-pr-core.yml",
+        "docs/implementation/CI_AND_VISUAL_GUIDE.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-010.json",
         "script:ci-reports",
         "script:core-isolation"
       ],
-      "remaining": "Не измерено полное время критического пути PR с тёплым кэшем."
+      "remaining": "Нет реального PR с тёплым кэшем и временем всех обязательных заданий, включая perf. Лимиты 22 и 25 минут для критического пути не подтверждены."
     },
     {
       "id": "REQ-TEST-020",
