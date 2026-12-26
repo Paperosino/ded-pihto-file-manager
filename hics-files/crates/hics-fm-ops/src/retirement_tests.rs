@@ -195,12 +195,13 @@ async fn dropped_gui_awaiter_keeps_owned_admission_until_worker_result_is_record
         "engine drain must still observe the owned retirement worker"
     );
     release.send(()).map_err(|_| "worker disappeared")?;
-    tokio::time::timeout(std::time::Duration::from_secs(3), async {
-        while engine.0.running.available_permits() != super::super::RUNNING as usize {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await?;
+    // Wait for the supervisor to release admission without spinning or closing the engine.
+    let permits = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        engine.0.running.acquire_many(super::super::RUNNING),
+    )
+    .await??;
+    drop(permits);
     let report = engine.recovery_report().await?;
     assert_eq!(report.pending.len(), 1);
     assert_eq!(report.pending[0].completed_steps, 1);
@@ -650,12 +651,13 @@ async fn dropped_restore_awaiter_cancels_but_supervisor_persists_unknown() -> Te
     assert!(caller.await.is_err(), "dropped restore awaiter unexpectedly succeeded");
     assert_eq!(engine.0.running.available_permits(), 0);
     release.send(()).map_err(|_| "supervisor disappeared")?;
-    tokio::time::timeout(std::time::Duration::from_secs(3), async {
-        while engine.0.running.available_permits() == 0 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await?;
+    // Wait for the supervisor to release admission without spinning or closing the engine.
+    let permits = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        engine.0.running.acquire_many(super::super::RUNNING),
+    )
+    .await??;
+    drop(permits);
     assert!(
         !engine.retained_source_reviews(0, 200).await?.items[0].restored,
         "cancelled restore marked restored"
