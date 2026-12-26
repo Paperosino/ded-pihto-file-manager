@@ -635,6 +635,192 @@ mod tests {
     fn png_with_metadata(meta: &ThumbnailMeta) -> Vec<u8> {
         encode_fail_png(meta, &|| 0)
     }
+
+    /// A thumbnail without the required metadata is refused instead of being written and
+    /// then read back as stale forever.
+    #[test]
+    fn a_thumbnail_without_metadata_is_refused() -> Result<(), CacheError> {
+        let root = tempfile::tempdir().map_err(CacheError::Io)?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let bare = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        let result =
+            cache.write(SizeClass::Normal, "file:///a.png", &bare, &meta("file:///a.png", 10, 20));
+        assert!(result.is_err(), "a PNG without Thumb:: chunks must not be written");
+        Ok(())
+    }
+
+    fn cached_image() -> ThumbnailMeta {
+        meta("file:///image.png", 100, 200)
+    }
+
+    fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&u32::try_from(data.len()).unwrap_or(0).to_be_bytes());
+        bytes.extend_from_slice(kind);
+        bytes.extend_from_slice(data);
+        bytes.extend_from_slice(&crc32(&bytes[4..]).to_be_bytes());
+        bytes
+    }
+
+    fn insert_text(png: &mut Vec<u8>, text: &[u8]) {
+        let position = png.len() - 12;
+        png.splice(position..position, chunk(b"tEXt", text));
+    }
+
+    #[test]
+    fn png_crc_structure_duplicates_and_utf8_are_required() {
+        assert_eq!(crc32(b"123456789"), 0xcbf43926);
+        let good = encode_fail_png(&cached_image(), &|| 200);
+        assert_eq!(parse_metadata(&good), Some(cached_image()));
+        for end in 0..good.len() {
+            assert!(parse_metadata(&good[..end]).is_none(), "truncated PNG at {end}");
+        }
+        let mut corrupted = good.clone();
+        corrupted[20] ^= 1;
+        assert!(parse_metadata(&corrupted).is_none(), "CRC mismatch");
+        for text in [
+            b"Thumb::URI\0file:///other".as_slice(),
+            b"Thumb::MTime\x00100",
+            b"Thumb::Size\x00200",
+            b"Unknown\0\xff",
+        ] {
+            let mut invalid = good.clone();
+            insert_text(&mut invalid, text);
+            assert!(parse_metadata(&invalid).is_none(), "duplicate metadata or malformed UTF8");
+        }
+        let mut metadata_only = b"\x89PNG\r\n\x1a\n".to_vec();
+        metadata_only.extend(chunk(b"tEXt", b"Thumb::URI\0file:///image.png"));
+        metadata_only.extend(chunk(b"tEXt", b"Thumb::MTime\x00100"));
+        metadata_only.extend(chunk(b"tEXt", b"Thumb::Size\x00200"));
+        metadata_only.extend(chunk(b"IEND", &[]));
+        assert!(parse_metadata(&metadata_only).is_none(), "text-only PNG is not an image");
+        let mut no_idat = good.clone();
+        let position = no_idat.windows(4).position(|window| window == b"IDAT").unwrap_or(0) - 4;
+        let length = 16 + 12;
+        no_idat.drain(position..position + length);
+        assert!(parse_metadata(&no_idat).is_none(), "IDAT is required");
+        let mut trailing = good;
+        trailing.push(0);
+        assert!(parse_metadata(&trailing).is_none(), "data after IEND");
+    }
+
+    #[test]
+    fn metadata_count_and_class_dimensions_are_bounded() -> Result<(), CacheError> {
+        let facts = cached_image();
+        let mut huge_metadata = encode_fail_png(&facts, &|| 200);
+        for index in 0..129 {
+            insert_text(&mut huge_metadata, format!("Field{index}\0value").as_bytes());
+        }
+        assert!(parse_metadata(&huge_metadata).is_none(), "more than 128 text fields is refused");
+        let mut wide = encode_fail_png(&facts, &|| 200);
+        let mut header = vec![0, 0, 1, 0, 0, 0, 0, 1, 8, 6, 0, 0, 0];
+        wide.splice(8..33, chunk(b"IHDR", &header));
+        assert!(parse_metadata(&wide).is_some(), "a legitimate 256 px image parses");
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        assert!(
+            cache.write(SizeClass::Normal, &facts.uri, &wide, &facts).is_err(),
+            "an image wider than the class must not be written"
+        );
+        let class = cache.class_directory(SizeClass::Normal)?;
+        fs::write(class.join(thumbnail_name(&facts.uri)), &wide)?;
+        assert!(
+            cache.read(SizeClass::Normal, &facts.uri, &facts)?.is_none(),
+            "a planted oversized thumbnail must not be returned"
+        );
+        header[..4].copy_from_slice(&1025u32.to_be_bytes());
+        wide.splice(8..33, chunk(b"IHDR", &header));
+        assert!(
+            parse_metadata(&wide).is_none(),
+            "a 1025 px width exceeds the hard dimension limit"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn existing_entries_and_old_predictable_temporary_are_never_truncated() -> Result<(), CacheError>
+    {
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = cached_image();
+        let directory = cache.class_directory(SizeClass::Normal)?;
+        let victim = root.path().join("victim");
+        fs::write(&victim, b"secret")?;
+        let old_temp =
+            directory.join(format!(".{}.tmp.{}", thumbnail_name(&facts.uri), std::process::id()));
+        std::os::unix::fs::symlink(&victim, &old_temp)?;
+        assert!(
+            fs::symlink_metadata(&old_temp)?.file_type().is_symlink(),
+            "precondition: a stale temp symlink is planted before the store"
+        );
+        let png = encode_fail_png(&facts, &|| 200);
+        assert_eq!(cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?, WriteOutcome::Stored);
+        assert_eq!(
+            cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?,
+            WriteOutcome::AlreadyExists
+        );
+        assert_eq!(fs::read(victim)?, b"secret");
+        assert!(
+            fs::symlink_metadata(&old_temp)?.file_type().is_symlink(),
+            "a planted temp symlink must survive the store, not be followed or replaced"
+        );
+        assert_eq!(fs::read(cache.path_for(SizeClass::Normal, &facts.uri))?, png);
+        Ok(())
+    }
+
+    #[test]
+    fn fail_directory_and_total_byte_limits_are_explicit() -> Result<(), CacheError> {
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = cached_image();
+        let payload = vec![0; MAX_FAIL_BYTES];
+        for index in 0..129 {
+            let app = cache.fail_root().join(format!("app{index}"));
+            create_private_directory(&app)?;
+            fs::write(app.join(thumbnail_name(&facts.uri)), &payload)?;
+        }
+        assert!(
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200).is_err(),
+            "aggregate read budget"
+        );
+        fs::remove_dir_all(cache.fail_root())?;
+        for index in 0..1025 {
+            create_private_directory(&cache.fail_root().join(format!("app{index}")))?;
+        }
+        assert!(
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200).is_err(),
+            "application count budget"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn fail_symlinks_never_read_or_remove_external_files() -> Result<(), CacheError> {
+        let root = tempfile::tempdir()?;
+        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
+        let facts = cached_image();
+        let outside = root.path().join("outside");
+        fs::create_dir(&outside)?;
+        let victim = outside.join(thumbnail_name(&facts.uri));
+        let png = encode_fail_png(&facts, &|| 0);
+        fs::write(&victim, &png)?;
+        create_private_directory(&cache.fail_root())?;
+        std::os::unix::fs::symlink(&outside, cache.fail_root().join("foreign"))?;
+        assert!(
+            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200)?.is_none(),
+            "a fail file behind a symlinked directory is not ours to trust"
+        );
+        let own = cache.fail_root().join(ThumbnailCache::FAIL_APP);
+        create_private_directory(&own)?;
+        std::os::unix::fs::symlink(&victim, cache.own_fail_path(&facts.uri))?;
+        cache.clear_failure(&facts.uri)?;
+        assert_eq!(fs::read(victim)?, png);
+        assert!(
+            fs::symlink_metadata(cache.fail_root().join("foreign"))?.file_type().is_symlink(),
+            "clearing our own fail file must not delete a foreign symlink"
+        );
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -716,32 +902,6 @@ mod software_tests {
         );
         assert!(!ThumbnailMeta::software_is_ours("HICS"), "a bare prefix is not our tag");
         assert!(!ThumbnailMeta::software_is_ours(""), "an empty tag is not ours");
-    }
-}
-
-#[cfg(test)]
-mod write_guard_tests {
-    use super::*;
-
-    fn meta(uri: &str) -> ThumbnailMeta {
-        ThumbnailMeta {
-            uri: uri.to_owned(),
-            mtime: 10,
-            size: Some(20),
-            mime_type: "image/png".to_owned(),
-        }
-    }
-
-    /// A thumbnail without the required metadata is refused instead of being written and
-    /// then read back as stale forever.
-    #[test]
-    fn a_thumbnail_without_metadata_is_refused() -> Result<(), CacheError> {
-        let root = tempfile::tempdir().map_err(CacheError::Io)?;
-        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
-        let bare = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
-        let result = cache.write(SizeClass::Normal, "file:///a.png", &bare, &meta("file:///a.png"));
-        assert!(result.is_err(), "a PNG without Thumb:: chunks must not be written");
-        Ok(())
     }
 }
 
@@ -1299,189 +1459,6 @@ mod space_tests {
         assert!(!log.should_log("normal"), "a third failure in the same directory stays quiet");
         assert!(log.should_log("large"), "another directory has its own incident");
         assert_eq!(log.reported(), 2);
-    }
-}
-
-#[cfg(test)]
-mod hostile_cache_tests {
-    use super::*;
-
-    fn meta() -> ThumbnailMeta {
-        ThumbnailMeta {
-            uri: "file:///image.png".into(),
-            mtime: 100,
-            size: Some(200),
-            mime_type: "image/png".into(),
-        }
-    }
-
-    fn chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        bytes.extend_from_slice(&u32::try_from(data.len()).unwrap_or(0).to_be_bytes());
-        bytes.extend_from_slice(kind);
-        bytes.extend_from_slice(data);
-        bytes.extend_from_slice(&crc32(&bytes[4..]).to_be_bytes());
-        bytes
-    }
-
-    fn insert_text(png: &mut Vec<u8>, text: &[u8]) {
-        let position = png.len() - 12;
-        png.splice(position..position, chunk(b"tEXt", text));
-    }
-
-    #[test]
-    fn png_crc_structure_duplicates_and_utf8_are_required() {
-        assert_eq!(crc32(b"123456789"), 0xcbf43926);
-        let good = encode_fail_png(&meta(), &|| 200);
-        assert_eq!(parse_metadata(&good), Some(meta()));
-        for end in 0..good.len() {
-            assert!(parse_metadata(&good[..end]).is_none(), "truncated PNG at {end}");
-        }
-        let mut corrupted = good.clone();
-        corrupted[20] ^= 1;
-        assert!(parse_metadata(&corrupted).is_none(), "CRC mismatch");
-        for text in [
-            b"Thumb::URI\0file:///other".as_slice(),
-            b"Thumb::MTime\x00100",
-            b"Thumb::Size\x00200",
-            b"Unknown\0\xff",
-        ] {
-            let mut invalid = good.clone();
-            insert_text(&mut invalid, text);
-            assert!(parse_metadata(&invalid).is_none(), "duplicate metadata or malformed UTF8");
-        }
-        let mut metadata_only = b"\x89PNG\r\n\x1a\n".to_vec();
-        metadata_only.extend(chunk(b"tEXt", b"Thumb::URI\0file:///image.png"));
-        metadata_only.extend(chunk(b"tEXt", b"Thumb::MTime\x00100"));
-        metadata_only.extend(chunk(b"tEXt", b"Thumb::Size\x00200"));
-        metadata_only.extend(chunk(b"IEND", &[]));
-        assert!(parse_metadata(&metadata_only).is_none(), "text-only PNG is not an image");
-        let mut no_idat = good.clone();
-        let position = no_idat.windows(4).position(|window| window == b"IDAT").unwrap_or(0) - 4;
-        let length = 16 + 12;
-        no_idat.drain(position..position + length);
-        assert!(parse_metadata(&no_idat).is_none(), "IDAT is required");
-        let mut trailing = good;
-        trailing.push(0);
-        assert!(parse_metadata(&trailing).is_none(), "data after IEND");
-    }
-
-    #[test]
-    fn metadata_count_and_class_dimensions_are_bounded() -> Result<(), CacheError> {
-        let facts = meta();
-        let mut huge_metadata = encode_fail_png(&facts, &|| 200);
-        for index in 0..129 {
-            insert_text(&mut huge_metadata, format!("Field{index}\0value").as_bytes());
-        }
-        assert!(parse_metadata(&huge_metadata).is_none(), "more than 128 text fields is refused");
-        let mut wide = encode_fail_png(&facts, &|| 200);
-        let mut header = vec![0, 0, 1, 0, 0, 0, 0, 1, 8, 6, 0, 0, 0];
-        wide.splice(8..33, chunk(b"IHDR", &header));
-        assert!(parse_metadata(&wide).is_some(), "a legitimate 256 px image parses");
-        let root = tempfile::tempdir()?;
-        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
-        assert!(
-            cache.write(SizeClass::Normal, &facts.uri, &wide, &facts).is_err(),
-            "an image wider than the class must not be written"
-        );
-        let class = cache.class_directory(SizeClass::Normal)?;
-        fs::write(class.join(thumbnail_name(&facts.uri)), &wide)?;
-        assert!(
-            cache.read(SizeClass::Normal, &facts.uri, &facts)?.is_none(),
-            "a planted oversized thumbnail must not be returned"
-        );
-        header[..4].copy_from_slice(&1025u32.to_be_bytes());
-        wide.splice(8..33, chunk(b"IHDR", &header));
-        assert!(
-            parse_metadata(&wide).is_none(),
-            "a 1025 px width exceeds the hard dimension limit"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn existing_entries_and_old_predictable_temporary_are_never_truncated() -> Result<(), CacheError>
-    {
-        let root = tempfile::tempdir()?;
-        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
-        let facts = meta();
-        let directory = cache.class_directory(SizeClass::Normal)?;
-        let victim = root.path().join("victim");
-        fs::write(&victim, b"secret")?;
-        let old_temp =
-            directory.join(format!(".{}.tmp.{}", thumbnail_name(&facts.uri), std::process::id()));
-        std::os::unix::fs::symlink(&victim, &old_temp)?;
-        assert!(
-            fs::symlink_metadata(&old_temp)?.file_type().is_symlink(),
-            "precondition: a stale temp symlink is planted before the store"
-        );
-        let png = encode_fail_png(&facts, &|| 200);
-        assert_eq!(cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?, WriteOutcome::Stored);
-        assert_eq!(
-            cache.store(SizeClass::Normal, &facts.uri, &png, &facts)?,
-            WriteOutcome::AlreadyExists
-        );
-        assert_eq!(fs::read(victim)?, b"secret");
-        assert!(
-            fs::symlink_metadata(&old_temp)?.file_type().is_symlink(),
-            "a planted temp symlink must survive the store, not be followed or replaced"
-        );
-        assert_eq!(fs::read(cache.path_for(SizeClass::Normal, &facts.uri))?, png);
-        Ok(())
-    }
-
-    #[test]
-    fn fail_directory_and_total_byte_limits_are_explicit() -> Result<(), CacheError> {
-        let root = tempfile::tempdir()?;
-        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
-        let facts = meta();
-        let payload = vec![0; MAX_FAIL_BYTES];
-        for index in 0..129 {
-            let app = cache.fail_root().join(format!("app{index}"));
-            create_private_directory(&app)?;
-            fs::write(app.join(thumbnail_name(&facts.uri)), &payload)?;
-        }
-        assert!(
-            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200).is_err(),
-            "aggregate read budget"
-        );
-        fs::remove_dir_all(cache.fail_root())?;
-        for index in 0..1025 {
-            create_private_directory(&cache.fail_root().join(format!("app{index}")))?;
-        }
-        assert!(
-            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200).is_err(),
-            "application count budget"
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn fail_symlinks_never_read_or_remove_external_files() -> Result<(), CacheError> {
-        let root = tempfile::tempdir()?;
-        let cache = ThumbnailCache::new(root.path().join("thumbnails"));
-        let facts = meta();
-        let outside = root.path().join("outside");
-        fs::create_dir(&outside)?;
-        let victim = outside.join(thumbnail_name(&facts.uri));
-        let png = encode_fail_png(&facts, &|| 0);
-        fs::write(&victim, &png)?;
-        create_private_directory(&cache.fail_root())?;
-        std::os::unix::fs::symlink(&outside, cache.fail_root().join("foreign"))?;
-        assert!(
-            cache.failed_before(&facts.uri, facts.mtime, FailPolicy::default(), 200)?.is_none(),
-            "a fail file behind a symlinked directory is not ours to trust"
-        );
-        let own = cache.fail_root().join(ThumbnailCache::FAIL_APP);
-        create_private_directory(&own)?;
-        std::os::unix::fs::symlink(&victim, cache.own_fail_path(&facts.uri))?;
-        cache.clear_failure(&facts.uri)?;
-        assert_eq!(fs::read(victim)?, png);
-        assert!(
-            fs::symlink_metadata(cache.fail_root().join("foreign"))?.file_type().is_symlink(),
-            "clearing our own fail file must not delete a foreign symlink"
-        );
-        Ok(())
     }
 }
 

@@ -801,6 +801,50 @@ mod tests {
             "unregistered extension produced a MIME type"
         );
     }
+
+    #[test]
+    fn mismatched_major_uses_builtin_suffixes_and_fixed_object_kinds() {
+        let cache = MimeCache::parse(vec![0, 2, 0, 0]).ok();
+        assert!(cache.is_none(), "unsupported major must be rejected");
+        for (kind, name, expected) in [
+            (ObjectKind::Directory, "folder.png", "inode/directory"),
+            (ObjectKind::Symlink, "libfoo.so", "inode/symlink"),
+            (ObjectKind::File, "PICTURE.JPEG", "image/jpeg"),
+            (ObjectKind::File, "x.pdf", "application/pdf"),
+        ] {
+            assert_eq!(resolve(cache.as_ref(), kind, name, None), expected, "fallback {name}");
+        }
+    }
+    #[test]
+    fn shebang_extension_refines_only_plain_text() {
+        let script = Some(&b"#!/usr/bin/env -S python3 -u\nprint(1)"[..]);
+        assert_eq!(resolve(None, ObjectKind::File, "x", script), "text/x-python");
+        assert_eq!(resolve(None, ObjectKind::File, "x.pdf", script), "application/pdf");
+        let shell = &b"#!/bin/sh\nexit 0\n"[..];
+        let shared = MimeCache::shared();
+        let expected = shared
+            .and_then(|m| m.by_magic(shell))
+            .filter(|s| s != "text/plain")
+            .unwrap_or_else(|| "text/x-shellscript".into());
+        assert_eq!(
+            resolve(shared, ObjectKind::File, "no-suffix", Some(shell)),
+            expected,
+            "MIME magic must retain its authority"
+        );
+    }
+    #[test]
+    fn kind_and_zero_length_precede_suffix() -> std::io::Result<()> {
+        let root = tempfile::tempdir()?;
+        let empty = root.path().join("zero.png");
+        std::fs::write(&empty, [])?;
+        let link = root.path().join("library.so");
+        std::os::unix::fs::symlink(&empty, &link)?;
+        assert_eq!(resolve_path(&empty), "application/x-zerosize");
+        assert_eq!(resolve_path(&link), "inode/symlink");
+        std::fs::remove_file(empty)?;
+        assert_eq!(resolve_path(&link), "inode/symlink", "dangling target");
+        Ok(())
+    }
 }
 
 /// What the interface can tell about an object before any content is read.
@@ -1250,53 +1294,5 @@ mod path_tests {
         let mime = resolve_path(path);
         assert!(!mime.is_empty(), "an answer is still produced");
         assert_ne!(mime, "text/plain", "a file that cannot be read is not known to be text");
-    }
-}
-
-#[cfg(test)]
-mod resolution_guards {
-    use super::*;
-    #[test]
-    fn mismatched_major_uses_builtin_suffixes_and_fixed_object_kinds() {
-        let cache = MimeCache::parse(vec![0, 2, 0, 0]).ok();
-        assert!(cache.is_none(), "unsupported major must be rejected");
-        for (kind, name, expected) in [
-            (ObjectKind::Directory, "folder.png", "inode/directory"),
-            (ObjectKind::Symlink, "libfoo.so", "inode/symlink"),
-            (ObjectKind::File, "PICTURE.JPEG", "image/jpeg"),
-            (ObjectKind::File, "x.pdf", "application/pdf"),
-        ] {
-            assert_eq!(resolve(cache.as_ref(), kind, name, None), expected, "fallback {name}");
-        }
-    }
-    #[test]
-    fn shebang_extension_refines_only_plain_text() {
-        let script = Some(&b"#!/usr/bin/env -S python3 -u\nprint(1)"[..]);
-        assert_eq!(resolve(None, ObjectKind::File, "x", script), "text/x-python");
-        assert_eq!(resolve(None, ObjectKind::File, "x.pdf", script), "application/pdf");
-        let shell = &b"#!/bin/sh\nexit 0\n"[..];
-        let shared = MimeCache::shared();
-        let expected = shared
-            .and_then(|m| m.by_magic(shell))
-            .filter(|s| s != "text/plain")
-            .unwrap_or_else(|| "text/x-shellscript".into());
-        assert_eq!(
-            resolve(shared, ObjectKind::File, "no-suffix", Some(shell)),
-            expected,
-            "MIME magic must retain its authority"
-        );
-    }
-    #[test]
-    fn kind_and_zero_length_precede_suffix() -> std::io::Result<()> {
-        let root = tempfile::tempdir()?;
-        let empty = root.path().join("zero.png");
-        std::fs::write(&empty, [])?;
-        let link = root.path().join("library.so");
-        std::os::unix::fs::symlink(&empty, &link)?;
-        assert_eq!(resolve_path(&empty), "application/x-zerosize");
-        assert_eq!(resolve_path(&link), "inode/symlink");
-        std::fs::remove_file(empty)?;
-        assert_eq!(resolve_path(&link), "inode/symlink", "dangling target");
-        Ok(())
     }
 }

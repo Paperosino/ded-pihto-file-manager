@@ -705,15 +705,6 @@ mod tests {
             "a newline in a path must be escaped in the JSON: {encoded}"
         );
     }
-}
-
-#[cfg(test)]
-mod override_tests {
-    use super::*;
-
-    fn key(path: &str) -> FolderKey<'_> {
-        FolderKey { path, important: false }
-    }
 
     /// REQ-VIEW-003: a folder that never chose its own mode follows the global one.
     #[test]
@@ -786,6 +777,17 @@ mod override_tests {
         assert!(bits.contains(Overrides::HIDDEN), "the union holds HIDDEN: {bits:?}");
         assert!(!bits.contains(Overrides::ZOOM), "an absent bit is not reported: {bits:?}");
         assert_eq!(Overrides::from_bits(bits.bits()), bits);
+    }
+
+    #[test]
+    fn canonical_uri_descendant_inherits_root_without_raw_name_collision() {
+        let mut store = ViewStore::default();
+        let root = ViewState { zoom: 64, ..ViewState::default() };
+        store.remember(&FolderKey { path: "file:///", important: true }, &root);
+        assert_eq!(
+            store.resolve(&FolderKey { path: "file:///tmp/raw-%FF/child", important: false }).zoom,
+            64
+        );
     }
 }
 
@@ -877,21 +879,6 @@ mod width_tests {
             "an enormous measurement must clamp to at least the minimum width"
         );
         assert_eq!(auto_fit_width(-50.0, 8.0), MIN_COLUMN_WIDTH);
-    }
-}
-
-#[cfg(test)]
-mod uri_ancestor_tests {
-    use super::*;
-    #[test]
-    fn canonical_uri_descendant_inherits_root_without_raw_name_collision() {
-        let mut store = ViewStore::default();
-        let root = ViewState { zoom: 64, ..ViewState::default() };
-        store.remember(&FolderKey { path: "file:///", important: true }, &root);
-        assert_eq!(
-            store.resolve(&FolderKey { path: "file:///tmp/raw-%FF/child", important: false }).zoom,
-            64
-        );
     }
 }
 

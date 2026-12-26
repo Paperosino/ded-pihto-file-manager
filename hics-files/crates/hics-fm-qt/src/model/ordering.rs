@@ -856,7 +856,7 @@ impl qobject::FolderModel {
 }
 
 #[cfg(test)]
-mod pattern_tests {
+mod tests {
     use super::*;
     #[test]
     fn regex_range_uses_source_bytes_even_after_unicode_prefix() {

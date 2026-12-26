@@ -90,6 +90,28 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn descending_does_not_reverse_directories_first() {
+        let sort = NameSort { descending: true, ..NameSort::default() };
+        assert!(
+            sort.compare(b"a", true, b"z", false).is_lt(),
+            "descending sort placed file z before directory a"
+        );
+        assert!(
+            sort.compare(b"file2", false, b"file10", false).is_gt(),
+            "descending natural order must put file10 before file2"
+        );
+        assert!(
+            sort.compare(b"\xff2", false, b"\xff10", false).is_gt(),
+            "descending raw-byte numeric order reversed"
+        );
+        let ungrouped = NameSort { directories_first: false, ..sort };
+        assert!(
+            ungrouped.compare(b"a", true, b"z", false).is_gt(),
+            "disabled grouping still promoted directory a"
+        );
+    }
 }
 
 /// Natural name ordering policy, independent of filesystem access and view rows.
@@ -125,31 +147,6 @@ impl NameSort {
             let names = natural_compare(left, right);
             if self.descending { names.reverse() } else { names }
         })
-    }
-}
-#[cfg(test)]
-mod policy_tests {
-    use super::*;
-    #[test]
-    fn descending_does_not_reverse_directories_first() {
-        let sort = NameSort { descending: true, ..NameSort::default() };
-        assert!(
-            sort.compare(b"a", true, b"z", false).is_lt(),
-            "descending sort placed file z before directory a"
-        );
-        assert!(
-            sort.compare(b"file2", false, b"file10", false).is_gt(),
-            "descending natural order must put file10 before file2"
-        );
-        assert!(
-            sort.compare(b"\xff2", false, b"\xff10", false).is_gt(),
-            "descending raw-byte numeric order reversed"
-        );
-        let ungrouped = NameSort { directories_first: false, ..sort };
-        assert!(
-            ungrouped.compare(b"a", true, b"z", false).is_gt(),
-            "disabled grouping still promoted directory a"
-        );
     }
 }
 

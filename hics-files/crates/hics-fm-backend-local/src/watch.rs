@@ -576,6 +576,29 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn mocked_proc_limits_bound_both_pools() {
+        for (raw, expected) in [
+            (["132", "8", "64"], (66, 4)),
+            (["1048576", "4096", "16384"], (65536, 32)),
+            (["bad", "4096", "16384"], (0, 0)),
+            (["132", "0", "64"], (66, 0)),
+            (["132", "8", "0"], (66, 0)),
+        ] {
+            let mut keys = Vec::new();
+            let pools = read_limits(|name| {
+                keys.push(name.to_owned());
+                Some(format!("{}\n", raw[keys.len() - 1]))
+            });
+            assert_eq!(keys, ["max_user_watches", "max_user_instances", "max_queued_events"]);
+            assert_eq!(
+                (pools.marks.available_permits(), pools.instances.available_permits()),
+                expected,
+                "proc limits {raw:?}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -633,32 +656,5 @@ mod transition_tests {
         assert!(stream.pending_event.is_none(), "the held event was delivered exactly once");
         assert!(stream.inner.is_some(), "the inotify stream is restored after delivery");
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod limit_tests {
-    use super::*;
-    #[test]
-    fn mocked_proc_limits_bound_both_pools() {
-        for (raw, expected) in [
-            (["132", "8", "64"], (66, 4)),
-            (["1048576", "4096", "16384"], (65536, 32)),
-            (["bad", "4096", "16384"], (0, 0)),
-            (["132", "0", "64"], (66, 0)),
-            (["132", "8", "0"], (66, 0)),
-        ] {
-            let mut keys = Vec::new();
-            let pools = read_limits(|name| {
-                keys.push(name.to_owned());
-                Some(format!("{}\n", raw[keys.len() - 1]))
-            });
-            assert_eq!(keys, ["max_user_watches", "max_user_instances", "max_queued_events"]);
-            assert_eq!(
-                (pools.marks.available_permits(), pools.instances.available_permits()),
-                expected,
-                "proc limits {raw:?}"
-            );
-        }
     }
 }

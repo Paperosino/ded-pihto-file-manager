@@ -994,12 +994,8 @@ mod tests {
             assert!(address(text).is_err(), "unsupported storage address accepted");
         }
     }
-}
 
-#[cfg(test)]
-mod host_tests {
-    //! host tests module (tests).
-    use super::{Result, admission::HostLease};
+    use super::admission::HostLease;
     #[test]
     fn host_budget_survives_worker_and_ignores_port_path_and_scheme() -> Result<()> {
         let reserve = |s: &str| HostLease::reserve(&super::native::endpoint(s)?);

@@ -1199,7 +1199,7 @@ pub trait VfsBackend: Send + Sync + 'static {
 }
 
 #[cfg(test)]
-mod source_identity_tests {
+mod tests {
     use super::*;
     #[test]
     fn expected_fields_may_strengthen_but_known_observations_may_not_weaken_or_change() {

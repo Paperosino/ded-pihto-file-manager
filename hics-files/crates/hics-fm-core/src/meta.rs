@@ -163,6 +163,268 @@ mod tests {
         assert_eq!(optional_time(None), None);
         assert_eq!(optional_time(Some(1700)), Some("1700".to_owned()));
     }
+
+    /// Every kind is distinguishable: no two share a label or an icon.
+    #[test]
+    fn every_kind_has_its_own_label_and_icon() {
+        let kinds = [
+            EntryType::Directory,
+            EntryType::File,
+            EntryType::Symlink,
+            EntryType::Special,
+            EntryType::Unknown,
+        ];
+        let mut ids: Vec<&str> = kinds.iter().map(|kind| kind.id()).collect();
+        ids.sort_unstable();
+        let before = ids.len();
+        ids.dedup();
+        assert_eq!(before, ids.len(), "the identifiers must be unique");
+
+        let mut symbols: Vec<&str> = kinds.iter().map(|kind| kind.symbol()).collect();
+        symbols.sort_unstable();
+        let before = symbols.len();
+        symbols.dedup();
+        assert_eq!(before, symbols.len(), "each kind needs its own icon");
+        assert!(!symbols.contains(&""), "no kind may be iconless");
+    }
+
+    /// The displayed label of each kind belongs to that kind and to no other.
+    #[test]
+    fn labels_are_not_shared_between_kinds() {
+        let labels = ["Folder", "File", "Link", "Special file", "Unknown"];
+        for label in labels {
+            let matching: Vec<EntryType> = [
+                EntryType::Directory,
+                EntryType::File,
+                EntryType::Symlink,
+                EntryType::Special,
+                EntryType::Unknown,
+            ]
+            .into_iter()
+            .filter(|kind| kind.matches_name(label))
+            .collect();
+            assert_eq!(matching.len(), 1, "{label} must name exactly one kind: {matching:?}");
+        }
+    }
+
+    /// Only a directory is openable as a folder, and a symlink is not one.
+    #[test]
+    fn only_directories_are_directories() {
+        assert!(EntryType::Directory.is_directory(), "a directory type is openable as a folder");
+        for kind in [EntryType::File, EntryType::Symlink, EntryType::Special, EntryType::Unknown] {
+            assert!(!kind.is_directory(), "{kind:?} must not be treated as a folder");
+        }
+    }
+
+    /// A valid name is not "malformed": the caller must not show a hex dump for it.
+    #[test]
+    fn a_valid_name_is_not_malformed() {
+        assert!(malformed_name("photo.png".as_bytes()).is_none(), "ASCII text is a valid name");
+        assert!(
+            malformed_name("фото.png".as_bytes()).is_none(),
+            "valid UTF-8 Cyrillic is a valid name"
+        );
+        assert!(
+            malformed_name(b"\xff").is_some(),
+            "an invalid UTF-8 byte must be reported as malformed"
+        );
+    }
+
+    /// REQ-META-001: the display keeps every byte discoverable.
+    #[test]
+    fn an_invalid_byte_shows_a_replacement_and_its_value() -> Result<(), &'static str> {
+        let name = malformed_name(b"bad\xffname.txt".as_slice()).ok_or("malformed")?;
+        assert!(name.display.contains('\u{FFFD}'), "{:?}", name.display);
+        assert!(name.display.contains("[FF]"), "{:?}", name.display);
+        assert!(name.display.starts_with("bad"), "{:?}", name.display);
+        assert!(name.display.ends_with("name.txt"), "{:?}", name.display);
+        Ok(())
+    }
+
+    /// The hex dump covers the whole name, so it disambiguates a marker from a file whose
+    /// name genuinely contains `[FF]`.
+    #[test]
+    fn the_hex_dump_is_the_whole_name() -> Result<(), &'static str> {
+        let name = malformed_name(b"a\xffb").ok_or("malformed")?;
+        assert_eq!(name.hex, "61 FF 62");
+        // A valid name that merely looks like a marker has no hex dump at all.
+        assert!(
+            malformed_name(b"a[FF]b").is_none(),
+            "a literal [FF] in a valid name is text, not a hex dump"
+        );
+        Ok(())
+    }
+
+    /// Control characters become visible escapes, so a name cannot forge a new line in a
+    /// one-line list.
+    #[test]
+    fn control_characters_are_escaped() -> Result<(), &'static str> {
+        let name = malformed_name(b"a\nb\xff").ok_or("malformed")?;
+        assert!(name.display.contains("\\n"), "{:?}", name.display);
+        assert!(!name.display.contains('\n'), "a real newline must not survive");
+        Ok(())
+    }
+
+    /// A name that is invalid in several places reports each invalid byte.
+    #[test]
+    fn several_invalid_bytes_are_each_reported() -> Result<(), &'static str> {
+        let name = malformed_name(b"\xff\xfe").ok_or("malformed")?;
+        assert!(name.display.contains("[FF]"), "0xFF must be shown as [FF]: {}", name.display);
+        assert!(name.display.contains("[FE]"), "0xFE must be shown as [FE]: {}", name.display);
+        assert_eq!(name.hex, "FF FE");
+        Ok(())
+    }
+
+    /// The link count of a directory is its subdirectory count plus two.
+    #[test]
+    fn the_link_count_is_a_lower_bound() {
+        // An empty directory: `.` and its own entry in the parent.
+        assert_eq!(EntryCount::from_nlink(2), Some(EntryCount::AtLeast(0)));
+        // Two subdirectories.
+        assert_eq!(EntryCount::from_nlink(4), Some(EntryCount::AtLeast(2)));
+    }
+
+    /// A count that is really a total is not shown with a plus.
+    #[test]
+    fn an_exact_count_is_not_a_bound() {
+        let count = EntryCount::Exact(12);
+        assert!(!count.is_lower_bound(), "an exact count is not a lower bound");
+        assert_eq!(count.lower(), 12);
+        assert!(EntryCount::AtLeast(12).is_lower_bound(), "an AtLeast count is a lower bound");
+    }
+
+    /// A count beats a bound; the bound is used only when counting did not happen.
+    #[test]
+    fn a_counted_total_wins_over_the_bound() {
+        assert_eq!(EntryCount::best(Some(12), Some(20)), Some(EntryCount::Exact(12)));
+        assert_eq!(EntryCount::best(None, Some(20)), Some(EntryCount::AtLeast(18)));
+        assert_eq!(EntryCount::best(None, None), None);
+    }
+
+    /// A link count that cannot support the heuristic gives no answer rather than a huge
+    /// number through subtraction overflow.
+    #[test]
+    fn an_impossible_link_count_yields_nothing() {
+        assert_eq!(EntryCount::from_nlink(0), None);
+        assert_eq!(EntryCount::from_nlink(1), None);
+    }
+
+    #[test]
+    fn a_bound_is_shown_with_a_plus() {
+        assert_eq!(EntryCount::Exact(12).display(), "12");
+        assert_eq!(EntryCount::AtLeast(12).display(), "12+");
+        // A bound of zero is still a bound: an empty-looking folder may hold files.
+        assert_eq!(EntryCount::AtLeast(0).display(), "0+");
+    }
+
+    /// A file with one name carries no badge; two names do.
+    #[test]
+    fn only_a_multiply_linked_file_is_badged() {
+        assert!(!has_other_links(Some(1), false), "single-link file gained a link badge");
+        assert!(has_other_links(Some(2), false), "two-link file lost link badge");
+        assert!(has_other_links(Some(17), false), "17-link file lost link badge");
+        assert_eq!(link_badge(Some(2), false), Some("2".to_owned()));
+        assert_eq!(link_badge(Some(1), false), None);
+    }
+
+    /// Directory link counts may include parent links, so they do not represent
+    /// additional file names and must not produce a hard-link badge.
+    #[test]
+    fn a_directory_is_never_badged() {
+        assert!(
+            !has_other_links(Some(2), true),
+            "empty directory with nlink 2 gained a link badge"
+        );
+        assert!(!has_other_links(Some(9), true), "directory with nlink 9 gained a link badge");
+        assert_eq!(link_badge(Some(4), true), None);
+    }
+
+    /// A backend that did not report the count must not produce a badge.
+    #[test]
+    fn an_unknown_count_is_not_a_badge() {
+        assert!(!has_other_links(None, false), "unknown link count produced badge");
+        assert_eq!(link_badge(None, false), None);
+    }
+
+    /// REQ-META-118: the marker is an addition to the ordinary nine characters, and a mode
+    /// that already carries a special bit keeps it — `+` must not replace `s`, `S`, `t` or
+    /// `T` the way a lazy "replace the last character" implementation would.
+    #[test]
+    fn the_acl_marker_follows_the_symbolic_mode() {
+        assert_eq!(symbolic_mode_with_acl(0o644, false), "rw-r--r--");
+        assert_eq!(symbolic_mode_with_acl(0o644, true), "rw-r--r--+");
+        assert_eq!(symbolic_mode_with_acl(0o1777, true), "rwxrwxrwt+");
+        assert_eq!(symbolic_mode_with_acl(0o4644, true), "rwSr--r--+");
+        assert_eq!(symbolic_mode_with_acl(0, true), "---------+");
+    }
+
+    /// Every combination of the three special bits and the marker: the marker is a tenth
+    /// character, never the ninth.
+    #[test]
+    fn the_marker_is_never_in_the_ninth_position() {
+        for mode in [0o4755u32, 0o2755, 0o1777, 0o7777, 0o4644, 0o2644, 0o1644] {
+            let plain = symbolic_mode(mode);
+            assert_eq!(plain.len(), 9, "the bare form is nine characters ({mode:04o})");
+            let marked = symbolic_mode_with_acl(mode, true);
+            assert_eq!(marked.len(), 10, "the marker is an addition ({mode:04o})");
+            assert_eq!(&marked[..9], plain);
+            assert_eq!(marked.chars().nth(9), Some('+'));
+        }
+    }
+
+    /// A mode-only file has no ACL at all, which is a *known absence*, not an unknown.
+    #[test]
+    fn only_a_known_acl_gets_a_marker() {
+        assert_eq!(acl_marker(Some(true)), "+");
+        assert_eq!(acl_marker(Some(false)), "");
+        // Not looked: the row must not claim either answer.
+        assert_eq!(acl_marker(None), "");
+    }
+
+    /// The three base entries repeat the mode, so a file holding only them is a mode-only
+    /// file and `ls -l` shows no marker for it.
+    #[test]
+    fn the_base_entries_alone_grant_nothing_new() {
+        assert!(!acl_grants_beyond_mode(&[0x01, 0x04, 0x20]), "base ACL classified as extended");
+        assert!(!acl_grants_beyond_mode(&[]), "empty ACL classified as extended");
+    }
+
+    /// A named user, a named group, a mask or a default entry can each grant access the
+    /// mode bits do not: each one alone makes the ACL extended.
+    #[test]
+    fn any_other_entry_makes_the_acl_extended() {
+        // named user (`getfacl` shows `user:nobody:r--`), which is the case the spec names.
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x20]),
+            "named user missing from extended ACL decision"
+        );
+        // named group.
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x04, 0x08, 0x20]),
+            "named group missing from extended ACL decision"
+        );
+        // mask only: the group class is no longer a plain mode triple.
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x04, 0x10, 0x20]),
+            "mask ignored when classifying extended ACL"
+        );
+        // default entries (a directory's default ACL) are not a mode projection at all.
+        assert!(
+            acl_grants_beyond_mode(&[0x01, 0x04, 0x20, 0x1000]),
+            "unknown ACL tag 0x1000 classified as basic"
+        );
+    }
+
+    /// A named entry the mask strips to nothing grants nothing: the kernel applies the
+    /// mask, so a decoder that ignores it would report access the file does not give.
+    #[test]
+    fn the_mask_strips_named_entries() {
+        assert_eq!(acl_masked(0o7, Some(0o4)), 0o4);
+        assert_eq!(acl_masked(0o7, Some(0)), 0);
+        // A malformed ACL without a mask leaves the entry as written.
+        assert_eq!(acl_masked(0o7, None), 0o7);
+        assert_eq!(acl_masked(0o5, Some(0o7)), 0o5);
+    }
 }
 
 /// The kind of an entry as the interface names it (REQ-META-002).
@@ -236,63 +498,6 @@ impl EntryType {
     }
 }
 
-#[cfg(test)]
-mod class_tests {
-    use super::*;
-
-    /// Every kind is distinguishable: no two share a label or an icon.
-    #[test]
-    fn every_kind_has_its_own_label_and_icon() {
-        let kinds = [
-            EntryType::Directory,
-            EntryType::File,
-            EntryType::Symlink,
-            EntryType::Special,
-            EntryType::Unknown,
-        ];
-        let mut ids: Vec<&str> = kinds.iter().map(|kind| kind.id()).collect();
-        ids.sort_unstable();
-        let before = ids.len();
-        ids.dedup();
-        assert_eq!(before, ids.len(), "the identifiers must be unique");
-
-        let mut symbols: Vec<&str> = kinds.iter().map(|kind| kind.symbol()).collect();
-        symbols.sort_unstable();
-        let before = symbols.len();
-        symbols.dedup();
-        assert_eq!(before, symbols.len(), "each kind needs its own icon");
-        assert!(!symbols.contains(&""), "no kind may be iconless");
-    }
-
-    /// The displayed label of each kind belongs to that kind and to no other.
-    #[test]
-    fn labels_are_not_shared_between_kinds() {
-        let labels = ["Folder", "File", "Link", "Special file", "Unknown"];
-        for label in labels {
-            let matching: Vec<EntryType> = [
-                EntryType::Directory,
-                EntryType::File,
-                EntryType::Symlink,
-                EntryType::Special,
-                EntryType::Unknown,
-            ]
-            .into_iter()
-            .filter(|kind| kind.matches_name(label))
-            .collect();
-            assert_eq!(matching.len(), 1, "{label} must name exactly one kind: {matching:?}");
-        }
-    }
-
-    /// Only a directory is openable as a folder, and a symlink is not one.
-    #[test]
-    fn only_directories_are_directories() {
-        assert!(EntryType::Directory.is_directory(), "a directory type is openable as a folder");
-        for kind in [EntryType::File, EntryType::Symlink, EntryType::Special, EntryType::Unknown] {
-            assert!(!kind.is_directory(), "{kind:?} must not be treated as a folder");
-        }
-    }
-}
-
 /// How a name that is not valid UTF-8 is presented (REQ-META-001).
 ///
 /// Two things must be true at once: the user must be able to *read* the name, and the
@@ -337,70 +542,6 @@ pub fn malformed_name(bytes: &[u8]) -> Option<MalformedName> {
     }
     let hex = bytes.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join(" ");
     Some(MalformedName { display, hex })
-}
-
-#[cfg(test)]
-mod malformed_tests {
-    use super::*;
-
-    /// A valid name is not "malformed": the caller must not show a hex dump for it.
-    #[test]
-    fn a_valid_name_is_not_malformed() {
-        assert!(malformed_name("photo.png".as_bytes()).is_none(), "ASCII text is a valid name");
-        assert!(
-            malformed_name("фото.png".as_bytes()).is_none(),
-            "valid UTF-8 Cyrillic is a valid name"
-        );
-        assert!(
-            malformed_name(b"\xff").is_some(),
-            "an invalid UTF-8 byte must be reported as malformed"
-        );
-    }
-
-    /// REQ-META-001: the display keeps every byte discoverable.
-    #[test]
-    fn an_invalid_byte_shows_a_replacement_and_its_value() -> Result<(), &'static str> {
-        let name = malformed_name(b"bad\xffname.txt".as_slice()).ok_or("malformed")?;
-        assert!(name.display.contains('\u{FFFD}'), "{:?}", name.display);
-        assert!(name.display.contains("[FF]"), "{:?}", name.display);
-        assert!(name.display.starts_with("bad"), "{:?}", name.display);
-        assert!(name.display.ends_with("name.txt"), "{:?}", name.display);
-        Ok(())
-    }
-
-    /// The hex dump covers the whole name, so it disambiguates a marker from a file whose
-    /// name genuinely contains `[FF]`.
-    #[test]
-    fn the_hex_dump_is_the_whole_name() -> Result<(), &'static str> {
-        let name = malformed_name(b"a\xffb").ok_or("malformed")?;
-        assert_eq!(name.hex, "61 FF 62");
-        // A valid name that merely looks like a marker has no hex dump at all.
-        assert!(
-            malformed_name(b"a[FF]b").is_none(),
-            "a literal [FF] in a valid name is text, not a hex dump"
-        );
-        Ok(())
-    }
-
-    /// Control characters become visible escapes, so a name cannot forge a new line in a
-    /// one-line list.
-    #[test]
-    fn control_characters_are_escaped() -> Result<(), &'static str> {
-        let name = malformed_name(b"a\nb\xff").ok_or("malformed")?;
-        assert!(name.display.contains("\\n"), "{:?}", name.display);
-        assert!(!name.display.contains('\n'), "a real newline must not survive");
-        Ok(())
-    }
-
-    /// A name that is invalid in several places reports each invalid byte.
-    #[test]
-    fn several_invalid_bytes_are_each_reported() -> Result<(), &'static str> {
-        let name = malformed_name(b"\xff\xfe").ok_or("malformed")?;
-        assert!(name.display.contains("[FF]"), "0xFF must be shown as [FF]: {}", name.display);
-        assert!(name.display.contains("[FE]"), "0xFE must be shown as [FE]: {}", name.display);
-        assert_eq!(name.hex, "FF FE");
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -573,45 +714,6 @@ impl EntryCount {
     }
 }
 
-#[cfg(test)]
-mod count_tests {
-    use super::*;
-
-    /// The link count of a directory is its subdirectory count plus two.
-    #[test]
-    fn the_link_count_is_a_lower_bound() {
-        // An empty directory: `.` and its own entry in the parent.
-        assert_eq!(EntryCount::from_nlink(2), Some(EntryCount::AtLeast(0)));
-        // Two subdirectories.
-        assert_eq!(EntryCount::from_nlink(4), Some(EntryCount::AtLeast(2)));
-    }
-
-    /// A count that is really a total is not shown with a plus.
-    #[test]
-    fn an_exact_count_is_not_a_bound() {
-        let count = EntryCount::Exact(12);
-        assert!(!count.is_lower_bound(), "an exact count is not a lower bound");
-        assert_eq!(count.lower(), 12);
-        assert!(EntryCount::AtLeast(12).is_lower_bound(), "an AtLeast count is a lower bound");
-    }
-
-    /// A count beats a bound; the bound is used only when counting did not happen.
-    #[test]
-    fn a_counted_total_wins_over_the_bound() {
-        assert_eq!(EntryCount::best(Some(12), Some(20)), Some(EntryCount::Exact(12)));
-        assert_eq!(EntryCount::best(None, Some(20)), Some(EntryCount::AtLeast(18)));
-        assert_eq!(EntryCount::best(None, None), None);
-    }
-
-    /// A link count that cannot support the heuristic gives no answer rather than a huge
-    /// number through subtraction overflow.
-    #[test]
-    fn an_impossible_link_count_yields_nothing() {
-        assert_eq!(EntryCount::from_nlink(0), None);
-        assert_eq!(EntryCount::from_nlink(1), None);
-    }
-}
-
 impl EntryCount {
     /// The number as shown: `12` for a total, `12+` for a lower bound (REQ-META-028).
     ///
@@ -623,19 +725,6 @@ impl EntryCount {
             Self::Exact(count) => count.to_string(),
             Self::AtLeast(count) => format!("{count}+"),
         }
-    }
-}
-
-#[cfg(test)]
-mod count_display_tests {
-    use super::*;
-
-    #[test]
-    fn a_bound_is_shown_with_a_plus() {
-        assert_eq!(EntryCount::Exact(12).display(), "12");
-        assert_eq!(EntryCount::AtLeast(12).display(), "12+");
-        // A bound of zero is still a bound: an empty-looking folder may hold files.
-        assert_eq!(EntryCount::AtLeast(0).display(), "0+");
     }
 }
 
@@ -659,40 +748,6 @@ pub fn link_badge(nlink: Option<u32>, directory: bool) -> Option<String> {
         return None;
     }
     Some(nlink.unwrap_or(0).to_string())
-}
-
-#[cfg(test)]
-mod link_tests {
-    use super::*;
-
-    /// A file with one name carries no badge; two names do.
-    #[test]
-    fn only_a_multiply_linked_file_is_badged() {
-        assert!(!has_other_links(Some(1), false), "single-link file gained a link badge");
-        assert!(has_other_links(Some(2), false), "two-link file lost link badge");
-        assert!(has_other_links(Some(17), false), "17-link file lost link badge");
-        assert_eq!(link_badge(Some(2), false), Some("2".to_owned()));
-        assert_eq!(link_badge(Some(1), false), None);
-    }
-
-    /// Directory link counts may include parent links, so they do not represent
-    /// additional file names and must not produce a hard-link badge.
-    #[test]
-    fn a_directory_is_never_badged() {
-        assert!(
-            !has_other_links(Some(2), true),
-            "empty directory with nlink 2 gained a link badge"
-        );
-        assert!(!has_other_links(Some(9), true), "directory with nlink 9 gained a link badge");
-        assert_eq!(link_badge(Some(4), true), None);
-    }
-
-    /// A backend that did not report the count must not produce a badge.
-    #[test]
-    fn an_unknown_count_is_not_a_badge() {
-        assert!(!has_other_links(None, false), "unknown link count produced badge");
-        assert_eq!(link_badge(None, false), None);
-    }
 }
 
 /// Running total for a recursive directory size (REQ-META-029/030).
@@ -794,90 +849,5 @@ mod tally_tests {
         tally.add(None, 1024, 500);
         assert_eq!(tally.allocated(), 2048);
         assert_eq!(tally.duplicates(), 0);
-    }
-}
-
-#[cfg(test)]
-mod acl_tests {
-    use super::*;
-
-    /// REQ-META-118: the marker is an addition to the ordinary nine characters, and a mode
-    /// that already carries a special bit keeps it — `+` must not replace `s`, `S`, `t` or
-    /// `T` the way a lazy "replace the last character" implementation would.
-    #[test]
-    fn the_acl_marker_follows_the_symbolic_mode() {
-        assert_eq!(symbolic_mode_with_acl(0o644, false), "rw-r--r--");
-        assert_eq!(symbolic_mode_with_acl(0o644, true), "rw-r--r--+");
-        assert_eq!(symbolic_mode_with_acl(0o1777, true), "rwxrwxrwt+");
-        assert_eq!(symbolic_mode_with_acl(0o4644, true), "rwSr--r--+");
-        assert_eq!(symbolic_mode_with_acl(0, true), "---------+");
-    }
-
-    /// Every combination of the three special bits and the marker: the marker is a tenth
-    /// character, never the ninth.
-    #[test]
-    fn the_marker_is_never_in_the_ninth_position() {
-        for mode in [0o4755u32, 0o2755, 0o1777, 0o7777, 0o4644, 0o2644, 0o1644] {
-            let plain = symbolic_mode(mode);
-            assert_eq!(plain.len(), 9, "the bare form is nine characters ({mode:04o})");
-            let marked = symbolic_mode_with_acl(mode, true);
-            assert_eq!(marked.len(), 10, "the marker is an addition ({mode:04o})");
-            assert_eq!(&marked[..9], plain);
-            assert_eq!(marked.chars().nth(9), Some('+'));
-        }
-    }
-
-    /// A mode-only file has no ACL at all, which is a *known absence*, not an unknown.
-    #[test]
-    fn only_a_known_acl_gets_a_marker() {
-        assert_eq!(acl_marker(Some(true)), "+");
-        assert_eq!(acl_marker(Some(false)), "");
-        // Not looked: the row must not claim either answer.
-        assert_eq!(acl_marker(None), "");
-    }
-
-    /// The three base entries repeat the mode, so a file holding only them is a mode-only
-    /// file and `ls -l` shows no marker for it.
-    #[test]
-    fn the_base_entries_alone_grant_nothing_new() {
-        assert!(!acl_grants_beyond_mode(&[0x01, 0x04, 0x20]), "base ACL classified as extended");
-        assert!(!acl_grants_beyond_mode(&[]), "empty ACL classified as extended");
-    }
-
-    /// A named user, a named group, a mask or a default entry can each grant access the
-    /// mode bits do not: each one alone makes the ACL extended.
-    #[test]
-    fn any_other_entry_makes_the_acl_extended() {
-        // named user (`getfacl` shows `user:nobody:r--`), which is the case the spec names.
-        assert!(
-            acl_grants_beyond_mode(&[0x01, 0x02, 0x04, 0x20]),
-            "named user missing from extended ACL decision"
-        );
-        // named group.
-        assert!(
-            acl_grants_beyond_mode(&[0x01, 0x04, 0x08, 0x20]),
-            "named group missing from extended ACL decision"
-        );
-        // mask only: the group class is no longer a plain mode triple.
-        assert!(
-            acl_grants_beyond_mode(&[0x01, 0x04, 0x10, 0x20]),
-            "mask ignored when classifying extended ACL"
-        );
-        // default entries (a directory's default ACL) are not a mode projection at all.
-        assert!(
-            acl_grants_beyond_mode(&[0x01, 0x04, 0x20, 0x1000]),
-            "unknown ACL tag 0x1000 classified as basic"
-        );
-    }
-
-    /// A named entry the mask strips to nothing grants nothing: the kernel applies the
-    /// mask, so a decoder that ignores it would report access the file does not give.
-    #[test]
-    fn the_mask_strips_named_entries() {
-        assert_eq!(acl_masked(0o7, Some(0o4)), 0o4);
-        assert_eq!(acl_masked(0o7, Some(0)), 0);
-        // A malformed ACL without a mask leaves the entry as written.
-        assert_eq!(acl_masked(0o7, None), 0o7);
-        assert_eq!(acl_masked(0o5, Some(0o7)), 0o5);
     }
 }

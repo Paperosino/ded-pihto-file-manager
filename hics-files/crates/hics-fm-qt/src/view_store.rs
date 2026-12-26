@@ -957,11 +957,7 @@ mod tests {
         }
         Ok(())
     }
-}
 
-#[cfg(test)]
-mod key_migration_tests {
-    use super::*;
     #[test]
     fn legacy_paths_migrate_once_without_percent_decoding_literal_names() {
         assert_eq!(canonical_folder_key("/tmp/a %FF"), Some("file:///tmp/a%20%25FF".into()));
@@ -972,11 +968,7 @@ mod key_migration_tests {
         assert_eq!(canonical_folder_key("file:///tmp/raw-%FF"), Some("file:///tmp/raw-%FF".into()));
         assert_eq!(canonical_folder_key("relative"), None);
     }
-}
 
-#[cfg(test)]
-mod protected_places_tests {
-    use super::*;
     #[test]
     fn configured_places_are_exact_external_raw_and_never_shell_evaluated() {
         let body = b"XDG_DOCUMENTS_DIR=\"/mnt/archive/docs\"\nXDG_DOWNLOAD_DIR=\"$HOME/Downloads with spaces\"\nXDG_DESKTOP_DIR=\"$HOME\"\nXDG_MUSIC_DIR=\"$(touch /tmp/must-never-run)\"\nXDG_PICTURES_DIR=\"/raw-\xff\"\n";
@@ -1086,11 +1078,6 @@ mod protected_places_tests {
         assert_eq!(read_bounded(&path, 9)?, Some(b"123456789".to_vec()));
         Ok(())
     }
-}
-
-#[cfg(test)]
-mod document_integrity_tests {
-    use super::*;
 
     #[test]
     fn malformed_known_values_and_versions_never_replace_source() -> io::Result<()> {

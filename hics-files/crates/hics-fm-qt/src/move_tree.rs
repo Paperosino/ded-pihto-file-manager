@@ -398,7 +398,7 @@ mod space_tests {
 }
 
 #[cfg(test)]
-mod retirement_failure_tests {
+mod tests {
     use super::*;
     type TestResult = Result<(), Box<dyn std::error::Error>>;
     fn uri(path: &[u8]) -> Result<Uri, Box<dyn std::error::Error>> {

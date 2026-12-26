@@ -31,6 +31,13 @@ def check(kind, filename, line):
     require(kind not in {"owned", "ignored", "config", "closed"}, f"{filename}:{line}: {kind}")
 
 
+def check_placement(observed, known):
+    added = sorted((observed - known).elements())
+    removed = sorted((known - observed).elements())
+    require(not added, f"ENG-100: move tests into inline mod tests: {added}")
+    require(not removed, f"ENG-100: remove resolved entries from test-placement.txt: {removed}")
+
+
 def main():
     workspace = tomllib.loads(Path("Cargo.toml").read_text())["workspace"]
     require(workspace["lints"]["rust"]["unused_must_use"] == "deny", "unused result policy")
@@ -68,6 +75,10 @@ def main():
         trapped = set()
         counts = Counter()
         edges = set()
+        placement = Counter()
+        known = Counter(MANIFEST.with_name("test-placement.txt").read_text().splitlines())
+        rejects(check_placement, known + Counter(["inline_test example.rs regressions"]), known)
+        rejects(check_placement, Counter(), Counter(["external_test example.rs tests"]))
         for row in rows.splitlines():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
@@ -88,8 +99,14 @@ def main():
                     if src != detail and src not in {"lib", "main"}:
                         edges.add((root[1], src, detail))
                     continue
+                if kind in {"external_test", "nested_external_test"} or (
+                    kind == "inline_test" and detail != "tests"
+                ):
+                    placement[f"{kind} {path} {detail}"] += 1
                 counts[kind] += 1
                 check(kind, Path(path), int(number))
+        check_placement(placement, known)
+        print("INFO ENG-100 nonstandard test declarations", placement.total())
         require(trapped == {"inline_test","nested_external_test","owned","ignored","construct","mutex","console","index","macro_index","closed","config"}, "incomplete controls")
         require(counts["checked"] >= 19 and counts["mutex"] and counts["construct"], "missing sites")
         # Direct crate:: paths are witnesses only. Reexports and aliases need

@@ -96,11 +96,7 @@ mod tests {
         assert_eq!(original, pointers()?);
         Ok(())
     }
-}
 
-#[cfg(test)]
-mod boundary_tests {
-    use super::*;
     #[test]
     fn empty_buffer_fails_instead_of_spinning() -> std::io::Result<()> {
         let mut file = tempfile::tempfile()?;

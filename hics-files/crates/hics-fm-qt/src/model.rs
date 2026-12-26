@@ -1118,7 +1118,7 @@ fn filter_mode_id(mode: hics_fm_core::MatchMode) -> i32 {
 }
 
 #[cfg(test)]
-mod folder_key_bytes_tests {
+mod tests {
     //! folder key bytes tests module (tests).
     use super::*;
     #[test]

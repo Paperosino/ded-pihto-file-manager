@@ -629,7 +629,7 @@ mod stream_evidence_tests {
 }
 
 #[cfg(test)]
-mod progress_tests {
+mod tests {
     use super::*;
     #[test]
     fn retry_epoch_advances_and_exhaustion_disables_telemetry_without_wrapping() {

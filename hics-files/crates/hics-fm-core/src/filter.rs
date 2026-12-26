@@ -920,6 +920,135 @@ mod tests {
         let visible = filter.apply(&list).map(<[u32]>::to_vec).unwrap_or_default();
         assert_eq!(visible.len(), 2);
     }
+
+    fn run(
+        names: &[&str],
+        needle: &str,
+        mode: MatchMode,
+        sensitive: bool,
+    ) -> Result<Vec<u32>, FilterError> {
+        let entries: Vec<_> = names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| FilterEntry {
+                id: EntryId(index as u64),
+                name,
+                size: None,
+                modified: None,
+                kind: EntryClass::File,
+                path: None,
+            })
+            .collect();
+        let mut filter = DirFilter::new();
+        filter.set_mode(mode);
+        filter.set_case_sensitive(sensitive);
+        filter.set_needle(needle);
+        filter.apply(&entries).map(<[u32]>::to_vec)
+    }
+    #[test]
+    fn default_full_fold_does_not_conflate_dotless_i_with_ascii_i() -> Result<(), FilterError> {
+        assert_eq!(run(&["I", "ı", "i"], "i", MatchMode::Plain, false)?, vec![0, 2]);
+        assert_eq!(run(&["I", "ı", "i"], "ı", MatchMode::Plain, false)?, vec![1]);
+        Ok(())
+    }
+    #[test]
+    fn canonical_equivalence_and_expansion_work_in_all_match_modes() -> Result<(), FilterError> {
+        for mode in [MatchMode::Plain, MatchMode::Glob, MatchMode::Fuzzy] {
+            assert_eq!(run(&["Straße", "STRASSE", "Strase"], "strasse", mode, false)?, vec![0, 1]);
+            assert_eq!(run(&["café", "cafe\u{301}", "cafe"], "CAFÉ", mode, false)?, vec![0, 1]);
+            assert_eq!(run(&["café", "cafe\u{301}"], "café", mode, true)?, vec![0, 1]);
+        }
+        Ok(())
+    }
+    #[test]
+    fn accents_compatibility_and_case_are_not_silently_discarded() -> Result<(), FilterError> {
+        for mode in [MatchMode::Plain, MatchMode::Glob, MatchMode::Fuzzy] {
+            assert_eq!(run(&["café", "cafe"], "cafe", mode, false)?, vec![1]);
+            assert_eq!(run(&["Ａ", "A", "a"], "a", mode, false)?, vec![1, 2]);
+            assert_eq!(run(&["A", "a"], "a", mode, true)?, vec![1]);
+        }
+        Ok(())
+    }
+    #[test]
+    fn fields_and_negation_use_the_same_keys_but_raw_entries_remain_unchanged()
+    -> Result<(), FilterError> {
+        let name = "cafe\u{301}.Straße";
+        let path = "/RAW/cafe\u{301}/cafe\u{301}.Straße";
+        let entries = [FilterEntry {
+            id: EntryId(1),
+            name,
+            path: Some(path),
+            size: None,
+            modified: None,
+            kind: EntryClass::File,
+        }];
+        let mut filter = DirFilter::new();
+        for needle in ["ext:STRASSE", "path:CAFÉ", "in:/raw/café", "-absent café"] {
+            filter.set_needle(needle);
+            assert_eq!(filter.apply(&entries)?, &[0]);
+        }
+        filter.set_needle("-CAFÉ");
+        assert!(filter.apply(&entries)?.is_empty(), "filter matched unexpected rows");
+        assert_eq!(entries[0].name, name);
+        assert_eq!(entries[0].path, Some(path));
+        Ok(())
+    }
+    #[test]
+    fn refinement_prepares_names_and_rejects_excessive_keys() -> Result<(), FilterError> {
+        let entries = [FilterEntry {
+            id: EntryId(1),
+            name: "cafe\u{301}",
+            path: None,
+            size: None,
+            modified: None,
+            kind: EntryClass::File,
+        }];
+        let mut filter = DirFilter::new();
+        filter.set_needle("ca");
+        filter.apply(&entries)?;
+        filter.set_needle("CAFÉ");
+        assert_eq!(filter.refine(&entries), Some(Ok(&[0][..])));
+        filter.set_needle(&"x".repeat(16 * 1024 + 1));
+        assert_eq!(filter.apply(&entries), Err(FilterError::NormalizationFailed));
+        Ok(())
+    }
+    #[test]
+    fn failed_late_normalization_never_publishes_a_partial_refinement_base()
+    -> Result<(), FilterError> {
+        fn make(id: u64, name: &str) -> FilterEntry<'_> {
+            FilterEntry {
+                id: EntryId(id),
+                name,
+                path: None,
+                size: None,
+                modified: None,
+                kind: EntryClass::File,
+            }
+        }
+        let complete = [make(1, "alpha"), make(2, "alphabet")];
+        let mut filter = DirFilter::new();
+        filter.set_needle("alpha");
+        assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        let old_query = filter.query.clone();
+        let oversized = "a".repeat(16 * 1024 + 1);
+        let broken = [make(1, "alpha"), make(2, &oversized)];
+        filter.set_needle("alp");
+        assert_eq!(filter.apply(&broken), Err(FilterError::NormalizationFailed));
+        assert_eq!(filter.visible, vec![0, 1]);
+        // set_needle intentionally cleared query; the failed pass must not replace it.
+        assert!(filter.query.is_none(), "cleared filter retained query");
+        assert!(old_query.is_some(), "previous query lost before refinement");
+        filter.set_needle("alpha");
+        assert!(filter.refine(&complete).is_none(), "failed pass cannot become a narrowed base");
+        assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        filter.set_needle("alph");
+        assert_eq!(filter.refine(&broken), Some(Err(FilterError::NormalizationFailed)));
+        assert_eq!(filter.visible, vec![0, 1]);
+        filter.set_needle("alpha");
+        assert!(filter.refine(&complete).is_none(), "complete result requested refinement");
+        assert_eq!(filter.apply(&complete)?, &[0, 1]);
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -1178,139 +1307,6 @@ mod field_tests {
         );
         // The same entry still matches by name.
         assert_eq!(visible(&list, "a.txt"), vec!["a.txt"]);
-    }
-}
-
-#[cfg(test)]
-mod unicode_regressions {
-    use super::*;
-    fn run(
-        names: &[&str],
-        needle: &str,
-        mode: MatchMode,
-        sensitive: bool,
-    ) -> Result<Vec<u32>, FilterError> {
-        let entries: Vec<_> = names
-            .iter()
-            .enumerate()
-            .map(|(index, name)| FilterEntry {
-                id: EntryId(index as u64),
-                name,
-                size: None,
-                modified: None,
-                kind: EntryClass::File,
-                path: None,
-            })
-            .collect();
-        let mut filter = DirFilter::new();
-        filter.set_mode(mode);
-        filter.set_case_sensitive(sensitive);
-        filter.set_needle(needle);
-        filter.apply(&entries).map(<[u32]>::to_vec)
-    }
-    #[test]
-    fn default_full_fold_does_not_conflate_dotless_i_with_ascii_i() -> Result<(), FilterError> {
-        assert_eq!(run(&["I", "ı", "i"], "i", MatchMode::Plain, false)?, vec![0, 2]);
-        assert_eq!(run(&["I", "ı", "i"], "ı", MatchMode::Plain, false)?, vec![1]);
-        Ok(())
-    }
-    #[test]
-    fn canonical_equivalence_and_expansion_work_in_all_match_modes() -> Result<(), FilterError> {
-        for mode in [MatchMode::Plain, MatchMode::Glob, MatchMode::Fuzzy] {
-            assert_eq!(run(&["Straße", "STRASSE", "Strase"], "strasse", mode, false)?, vec![0, 1]);
-            assert_eq!(run(&["café", "cafe\u{301}", "cafe"], "CAFÉ", mode, false)?, vec![0, 1]);
-            assert_eq!(run(&["café", "cafe\u{301}"], "café", mode, true)?, vec![0, 1]);
-        }
-        Ok(())
-    }
-    #[test]
-    fn accents_compatibility_and_case_are_not_silently_discarded() -> Result<(), FilterError> {
-        for mode in [MatchMode::Plain, MatchMode::Glob, MatchMode::Fuzzy] {
-            assert_eq!(run(&["café", "cafe"], "cafe", mode, false)?, vec![1]);
-            assert_eq!(run(&["Ａ", "A", "a"], "a", mode, false)?, vec![1, 2]);
-            assert_eq!(run(&["A", "a"], "a", mode, true)?, vec![1]);
-        }
-        Ok(())
-    }
-    #[test]
-    fn fields_and_negation_use_the_same_keys_but_raw_entries_remain_unchanged()
-    -> Result<(), FilterError> {
-        let name = "cafe\u{301}.Straße";
-        let path = "/RAW/cafe\u{301}/cafe\u{301}.Straße";
-        let entries = [FilterEntry {
-            id: EntryId(1),
-            name,
-            path: Some(path),
-            size: None,
-            modified: None,
-            kind: EntryClass::File,
-        }];
-        let mut filter = DirFilter::new();
-        for needle in ["ext:STRASSE", "path:CAFÉ", "in:/raw/café", "-absent café"] {
-            filter.set_needle(needle);
-            assert_eq!(filter.apply(&entries)?, &[0]);
-        }
-        filter.set_needle("-CAFÉ");
-        assert!(filter.apply(&entries)?.is_empty(), "filter matched unexpected rows");
-        assert_eq!(entries[0].name, name);
-        assert_eq!(entries[0].path, Some(path));
-        Ok(())
-    }
-    #[test]
-    fn refinement_prepares_names_and_rejects_excessive_keys() -> Result<(), FilterError> {
-        let entries = [FilterEntry {
-            id: EntryId(1),
-            name: "cafe\u{301}",
-            path: None,
-            size: None,
-            modified: None,
-            kind: EntryClass::File,
-        }];
-        let mut filter = DirFilter::new();
-        filter.set_needle("ca");
-        filter.apply(&entries)?;
-        filter.set_needle("CAFÉ");
-        assert_eq!(filter.refine(&entries), Some(Ok(&[0][..])));
-        filter.set_needle(&"x".repeat(16 * 1024 + 1));
-        assert_eq!(filter.apply(&entries), Err(FilterError::NormalizationFailed));
-        Ok(())
-    }
-    #[test]
-    fn failed_late_normalization_never_publishes_a_partial_refinement_base()
-    -> Result<(), FilterError> {
-        fn make(id: u64, name: &str) -> FilterEntry<'_> {
-            FilterEntry {
-                id: EntryId(id),
-                name,
-                path: None,
-                size: None,
-                modified: None,
-                kind: EntryClass::File,
-            }
-        }
-        let complete = [make(1, "alpha"), make(2, "alphabet")];
-        let mut filter = DirFilter::new();
-        filter.set_needle("alpha");
-        assert_eq!(filter.apply(&complete)?, &[0, 1]);
-        let old_query = filter.query.clone();
-        let oversized = "a".repeat(16 * 1024 + 1);
-        let broken = [make(1, "alpha"), make(2, &oversized)];
-        filter.set_needle("alp");
-        assert_eq!(filter.apply(&broken), Err(FilterError::NormalizationFailed));
-        assert_eq!(filter.visible, vec![0, 1]);
-        // set_needle intentionally cleared query; the failed pass must not replace it.
-        assert!(filter.query.is_none(), "cleared filter retained query");
-        assert!(old_query.is_some(), "previous query lost before refinement");
-        filter.set_needle("alpha");
-        assert!(filter.refine(&complete).is_none(), "failed pass cannot become a narrowed base");
-        assert_eq!(filter.apply(&complete)?, &[0, 1]);
-        filter.set_needle("alph");
-        assert_eq!(filter.refine(&broken), Some(Err(FilterError::NormalizationFailed)));
-        assert_eq!(filter.visible, vec![0, 1]);
-        filter.set_needle("alpha");
-        assert!(filter.refine(&complete).is_none(), "complete result requested refinement");
-        assert_eq!(filter.apply(&complete)?, &[0, 1]);
-        Ok(())
     }
 }
 

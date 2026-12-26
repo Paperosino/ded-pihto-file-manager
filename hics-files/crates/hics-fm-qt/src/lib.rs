@@ -219,7 +219,7 @@ mod delivery_tests {
 }
 
 #[cfg(test)]
-mod catalog {
+mod tests {
     //! The strings the accessibility tree publishes, checked against the catalogs that ship
     //! (docs/spec/21-accessibility-i18n.md REQ-A11Y-008/009/011/016, REQ-I18N-006).
     //!

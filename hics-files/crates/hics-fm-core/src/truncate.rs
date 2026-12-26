@@ -280,11 +280,6 @@ mod tests {
         let family = "\u{1F468}\u{200D}\u{1F469}";
         assert_eq!(elide_middle(family, 0.5, by_clusters), family);
     }
-}
-
-#[cfg(test)]
-mod name_tests {
-    use super::*;
 
     /// Width in clusters, the monospace analogue of font metrics.
     fn by_chars(text: &str) -> f64 {
@@ -348,7 +343,7 @@ mod name_tests {
     }
 
     #[test]
-    fn zero_width_yields_nothing() {
+    fn zero_width_elides_entire_filename() {
         assert_eq!(elide_name("a.txt", 0.0, by_chars), "");
     }
 
