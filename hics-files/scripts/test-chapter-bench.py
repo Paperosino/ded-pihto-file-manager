@@ -50,6 +50,21 @@ class Benchmarks(unittest.TestCase):
         with self.assertRaises(ValueError):
             audit("PASS 59 named routes, 23 new diagnostics")
 
+    def test_fresh_profile_is_exclusive(self):
+        import tempfile
+        import tomllib
+        from pathlib import Path
+        from view_profile import prepare_config
+        with tempfile.TemporaryDirectory(dir=disk_root(reserve=0)) as tmp:
+            root = Path(tmp) / "config"
+            prepare_config(root)
+            path = root / "hics-fm/config.toml"
+            self.assertIs(tomllib.loads(path.read_text())["telemetry"]["enabled"], False)
+            path.write_text("existing")
+            with self.assertRaises(FileExistsError):
+                prepare_config(root)
+            self.assertEqual(path.read_text(), "existing")
+
     def test_incomplete_chapter_report(self):
         import chapter_ci
         for rows in ([], [{"name": "unknown"}] * 59):

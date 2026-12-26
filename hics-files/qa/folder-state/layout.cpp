@@ -58,6 +58,10 @@ static void run() {
             auto *w = qobject_cast<QQuickWindow *>(win);
             if (!w || !w->isVisible()) continue;
             auto find = [w](const char *name) { return w->findChild<QObject *>(name); };
+            if (auto *prompt = find("telemetryDialog"); prompt && prompt->property("visible").toBool()) {
+                fprintf(stderr, "Unexpected first-run prompt at stage %d\n", step);
+                std::_Exit(97);
+            }
             auto *m = find("folderModel");
             auto *v = w->findChild<QQuickItem *>("folderView");
             auto *reg = find("actionRegistry");

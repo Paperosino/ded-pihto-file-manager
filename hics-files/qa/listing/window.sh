@@ -7,7 +7,8 @@ mkdir "$out"
 g++ -std=c++20 -Wall -Wextra -Werror -shared -fPIC -o "$out/probe.so" qa/listing/window.cpp $(pkg-config --cflags --libs Qt6Quick)
 run_window() {
     local n=$1 field=$2 base="$out/$1-$2"
-    mkdir -p "$base"/{home/items,config/hics-fm,run,data,state,cache}
+    mkdir -p "$base"/{home/items,config,run,data,state,cache}
+    python3 -B scripts/view_profile.py "$base/config"
     printf '{"version":1,"global":{"sortField":%d,"sortDescending":false,"mode":"details"}}' "$field" >"$base/config/hics-fm/views.json"
     python3 - "$base/home/items" "$n" <<'PY'
 from pathlib import Path

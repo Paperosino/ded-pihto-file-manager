@@ -5,6 +5,7 @@ d=$(realpath -m "$2")
 umask 077
 mkdir "$d"
 g++ -shared -fPIC -o "$d/probe.so" qa/folder-state/layout.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test Qt6DBus)
+profile_setup=$(realpath scripts/view_profile.py)
 daemon=$(realpath qa/folder-state/notifications.py)
 policy=strict
 case ${3:-} in
@@ -38,9 +39,9 @@ for mode in "${modes[@]}";do
     mkdir -p "$base"/{home/{A,B,C},run,config,data,cache,state}
     printf "first data" >"$base/home/A/first"
     touch "$base/home/B/second" "$base/home/C/third"
+    python3 -B "$profile_setup" "$base/config"
     if [[ $policy != strict ]];then
-        mkdir -p "$base/config/hics-fm"
-        printf 'version = 1\n[ops.copy]\nbatch_durability = "normal"\n' >"$base/config/hics-fm/config.toml"
+        printf '[ops.copy]\nbatch_durability = "normal"\n' >>"$base/config/hics-fm/config.toml"
     fi
     cd "$base/home"
     flags=()
