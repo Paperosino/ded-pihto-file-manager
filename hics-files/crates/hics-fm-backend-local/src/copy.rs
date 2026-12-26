@@ -39,46 +39,9 @@ enum Checkpoint {
     BeforePublish,
     Published,
 }
-/// Try to reuse a single sync-capable directory handle for one local group.
-/// An inaccessible, remote or slow filesystem stays on the ordinary path.
-pub async fn batch_directory(target: Uri, context: OpContext) -> Option<std::sync::Arc<File>> {
-    crate::blocking::run(context, move || {
-        use rustix::fs::{Mode, OFlags};
-        let root = crate::namespace::open(b"/", &target)?;
-        let relative = target
-            .local_bytes()
-            .strip_prefix(b"/")
-            .ok_or_else(|| VfsError::InvalidInput("absolute batch destination required".into()))?;
-        let name = if relative.is_empty() { b".".as_slice() } else { relative };
-        let directory = crate::namespace::beneath(
-            &root,
-            name,
-            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW,
-            Mode::empty(),
-        )
-        .map(File::from)
-        .map_err(|e| VfsError::from_io(e.into(), &target))?;
-        Ok(crate::sys::batch_filesystem(directory.as_raw_fd())
-            .then(|| std::sync::Arc::new(directory)))
-    })
-    .await
-    .ok()
-    .flatten()
-}
-
-pub(crate) fn check_directory(
-    path: &[u8],
-    expected: hics_fm_vfs::LocalIdentity,
-    to: &Uri,
-) -> Result<(), VfsError> {
-    let actual = crate::sys::stat_at(libc::AT_FDCWD, path, Follow::NoFollow, StatSync::Refresh)
-        .map_err(|_| VfsError::DestinationChanged { uri: to.clone() })?
-        .local_identity;
-    if actual != Some(expected) {
-        return Err(VfsError::DestinationChanged { uri: to.clone() });
-    }
-    Ok(())
-}
+mod directory;
+pub use directory::batch_directory;
+pub(crate) use directory::check_directory;
 
 mod admission;
 pub(crate) use admission::copy;
@@ -86,58 +49,8 @@ pub(crate) use admission::copy;
 fn unsupported(op: &'static str) -> VfsError {
     VfsError::Unsupported { op, scheme: "file" }
 }
-fn same_file_times(before: &Metadata, after: &Metadata) -> bool {
-    before.dev() == after.dev()
-        && before.ino() == after.ino()
-        && before.size() == after.size()
-        && before.mtime() == after.mtime()
-        && before.mtime_nsec() == after.mtime_nsec()
-}
-fn unchanged(before: &Metadata, after: &Metadata) -> bool {
-    same_file_times(before, after)
-        && before.ctime() == after.ctime()
-        && before.ctime_nsec() == after.ctime_nsec()
-}
-fn source_path_moved(from: &Uri, expected: &Metadata) -> bool {
-    let path = Path::new(std::ffi::OsStr::from_bytes(from.local_bytes()));
-    match std::fs::symlink_metadata(path) {
-        Ok(meta) => meta.dev() != expected.dev() || meta.ino() != expected.ino(),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => true,
-        Err(_) => false,
-    }
-}
-fn source_unchanged(from: &Uri, before: &Metadata, after: &Metadata) -> bool {
-    unchanged(before, after) || (same_file_times(before, after) && source_path_moved(from, before))
-}
-/// Whether the pinned inode still matches `before`, observed with a forced statx.
-///
-/// Falls back to `fstat` when the kernel cannot do a forced stat (an ancient kernel or a
-/// filesystem without `statx` support): a weaker check is better than refusing every copy,
-/// and `fstat` on our own descriptor is still accurate for changes made on this machine.
-fn unchanged_strictly(
-    fd: i32,
-    source: &std::fs::File,
-    from: &Uri,
-    before: &Metadata,
-) -> Result<bool, VfsError> {
-    match crate::sys::stat_at(fd, b"", Follow::NoFollow, StatSync::Refresh) {
-        Ok(synced) => {
-            let identity_matches = synced.local_identity.is_none_or(|actual| {
-                actual.device_major == libc::major(before.dev())
-                    && actual.device_minor == libc::minor(before.dev())
-                    && actual.inode == before.ino()
-            });
-            Ok(identity_matches
-                && synced.size == Some(before.size())
-                && synced.mtime.is_some_and(|time| {
-                    time.sec == before.mtime() && i64::from(time.nsec) == before.mtime_nsec()
-                }))
-        },
-        Err(_) => {
-            Ok(unchanged(before, &source.metadata().map_err(|e| VfsError::from_io(e, from))?))
-        },
-    }
-}
+mod source_check;
+use source_check::{source_unchanged, unchanged_strictly};
 
 mod execute;
 use execute::copy_inner;
@@ -153,103 +66,8 @@ mod buffered;
 pub(crate) use buffered::write_chunk;
 use buffered::{invalid_buffer, stream_sparse_tail};
 
-struct TransferPaths {
-    cfr: bool,
-    sendfile: bool,
-    buffer: Vec<u8>,
-}
-impl TransferPaths {
-    fn transfer(
-        &mut self,
-        source: &File,
-        target: &File,
-        mut position: i64,
-        end: i64,
-        context: &OpContext,
-        checkpoint: &mut impl FnMut(Checkpoint),
-    ) -> Result<CopyMethod, VfsError> {
-        let fail = |source| VfsError::Io { source, uri: None };
-        let mut method = CopyMethod::NoData;
-        while position < end {
-            context.blocking_copy_step()?;
-            let count = usize::try_from((end - position).min(CHUNK as i64))
-                .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-            let n = if self.cfr {
-                let n = crate::sys::copy_io::range(source, target, position, count);
-                if n < 0 {
-                    let error = io::Error::last_os_error();
-                    if error.kind() == io::ErrorKind::Interrupted {
-                        continue;
-                    }
-                    if capability_error(&error) {
-                        self.cfr = false;
-                        continue;
-                    }
-                    return Err(fail(error));
-                }
-                if n == 0 {
-                    self.cfr = false;
-                    continue;
-                }
-                method = CopyMethod::CopyFileRange;
-                n
-            } else if self.sendfile {
-                seek(target, position, libc::SEEK_SET).map_err(fail)?;
-                let n = crate::sys::copy_io::send(source, target, position, count);
-                if n < 0 {
-                    let error = io::Error::last_os_error();
-                    if error.kind() == io::ErrorKind::Interrupted {
-                        continue;
-                    }
-                    if capability_error(&error) {
-                        self.sendfile = false;
-                        continue;
-                    }
-                    return Err(fail(error));
-                }
-                if n == 0 {
-                    self.sendfile = false;
-                    continue;
-                }
-                method = CopyMethod::Sendfile;
-                n
-            } else {
-                if self.buffer.is_empty() {
-                    self.buffer.resize(BUFFER, 0);
-                }
-                let count = count.min(self.buffer.len());
-                let offset =
-                    u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-                let n = match source
-                    .read_at(self.buffer.get_mut(..count).ok_or_else(invalid_buffer)?, offset)
-                {
-                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                    result => result.map_err(fail)?,
-                };
-                write_chunk(
-                    self.buffer.get(..n).ok_or_else(invalid_buffer)?,
-                    offset,
-                    context,
-                    |data, at| target.write_at(data, at),
-                )?;
-                method = CopyMethod::Buffered;
-                isize::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?
-            };
-            if n == 0 {
-                return Err(fail(io::Error::from(io::ErrorKind::UnexpectedEof)));
-            }
-            position += i64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-            checkpoint(Checkpoint::Chunk(method));
-            if let Some(progress) = &context.copy_progress {
-                progress.advance_extent(
-                    u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?,
-                    n.unsigned_abs() as u64,
-                );
-            }
-        }
-        Ok(method)
-    }
-}
+mod transfer;
+use transfer::TransferPaths;
 
 #[cfg(test)]
 mod privilege_tests {
@@ -345,9 +163,410 @@ mod tests {
         hics_fm_core::choose_mode(0, Some(u128::MAX / 2), 1 << 40)
     }
 
-    mod cancel_tests;
-    mod operation_contract;
-    mod transfer_tests;
+    mod cancel_tests {
+        //! Interrupt the real engine at a named boundary, without scheduler timing.
+        use super::*;
+
+        fn interrupt(stage: Checkpoint, direct: bool) -> TestResult {
+            let dir = tempfile::tempdir()?;
+            let src = dir.path().join("input");
+            let dst = dir.path().join("output");
+            let bytes = vec![37; BUFFER * 2 + 11];
+            std::fs::write(&src, &bytes)?;
+            let input = File::open(&src)?;
+            crate::sys::access::set_attribute(
+                &input,
+                &CString::new("user.test-cancellation")?,
+                b"value",
+            )?;
+            input.set_permissions(Permissions::from_mode(0o4600))?;
+            drop(input);
+            let mut policy = options();
+            policy.preserve_mode = true;
+            policy.preserve_sparse = false;
+            policy.preserve_times = true;
+            policy.preserve_xattrs = true;
+            policy.strict_durability = true;
+            policy.reflink = stage == Checkpoint::CloneAttempted;
+            let mut cx = context();
+            cx.direct_copy_confirmed = direct;
+            let mode =
+                if direct { hics_fm_core::choose_mode(1 << 22, Some(0), 1 << 30) } else { roomy() };
+            let observer = crate::inotify::open()?;
+            crate::inotify::add_mask(
+                &observer,
+                &CString::new(dir.path().as_os_str().as_bytes())?,
+                libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_DELETE | libc::IN_MOVED_FROM,
+            )?;
+            let progress = std::sync::Arc::new(hics_fm_vfs::CopyProgress::default());
+            cx.copy_progress = Some(progress.clone());
+            let mut trace = Vec::new();
+            let result = copy_inner(&uri(&src)?, &uri(&dst)?, policy, mode, &cx, |point| {
+                trace.push(point);
+                if point == stage {
+                    cx.cancellation.cancel();
+                }
+            });
+            assert!(trace.contains(&stage), "unreached {stage:?}: {trace:?}, result {result:?}");
+            assert_eq!(trace.last(), Some(&stage), "work continued beyond cancellation: {trace:?}");
+            let visible = stage == Checkpoint::Published
+                || (direct
+                    && !matches!(stage, Checkpoint::SourcePinned | Checkpoint::SourceOpened));
+            let mut buf = [std::mem::MaybeUninit::uninit(); 4096];
+            let mut events = rustix::fs::inotify::Reader::new(observer, &mut buf);
+            let mut notifications = Vec::new();
+            loop {
+                match events.next() {
+                    Ok(event) => {
+                        let name = event.file_name().ok_or("lost inotify events")?;
+                        if name == c"output" {
+                            notifications.push(event.events().bits());
+                        }
+                    },
+                    Err(rustix::io::Errno::AGAIN) => break,
+                    Err(error) => return Err(error.into()),
+                }
+            }
+            assert_eq!(
+                notifications,
+                if visible { vec![libc::IN_CREATE] } else { vec![] },
+                "false output notification at {stage:?}"
+            );
+            assert_eq!(
+                progress.direct_path().is_some(),
+                direct && visible,
+                "incorrect visibility report at {stage:?}"
+            );
+            if stage == Checkpoint::Chunk(CopyMethod::Buffered) {
+                assert_eq!(progress.snapshot().logical_bytes, u64::try_from(BUFFER)?);
+            }
+            if stage == Checkpoint::Published {
+                assert_eq!(result?.logical_bytes, u64::try_from(bytes.len())?);
+            } else if visible {
+                assert!(
+                    matches!(result, Err(VfsError::Published { .. })),
+                    "visible file misreported at {stage:?}: {result:?}"
+                );
+            } else {
+                assert!(
+                    matches!(result, Err(VfsError::Cancelled)),
+                    "wrong cancellation at {stage:?}: {result:?}"
+                );
+            }
+            assert_eq!(std::fs::read(&src)?, bytes, "changed source at {stage:?}");
+            if visible {
+                let written = match stage {
+                    Checkpoint::StageOpened => 0,
+                    Checkpoint::Chunk(_) => BUFFER,
+                    Checkpoint::CloneAttempted if std::fs::metadata(&dst)?.len() == 0 => 0,
+                    _ => bytes.len(),
+                };
+                assert_eq!(
+                    std::fs::read(&dst)?,
+                    bytes.get(..written).ok_or("invalid expected prefix")?,
+                    "unexpected direct content at {stage:?}"
+                );
+            } else {
+                hics_fm_test_fs::assert_absent!(dst, "unexpected publication at {stage:?}");
+            }
+            assert_eq!(
+                std::fs::read_dir(dir.path())?.collect::<Result<Vec<_>, _>>()?.len(),
+                1 + usize::from(visible),
+                "staging leak at {stage:?}"
+            );
+            for entry in std::fs::read_dir("/proc/self/fd")? {
+                if let Ok(path) = std::fs::read_link(entry?.path()) {
+                    assert!(
+                        !path.starts_with(dir.path()),
+                        "descriptor leaked at {stage:?}: {path:?}"
+                    );
+                }
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn staged_cancellation_stops_at_each_boundary_without_leaks() -> TestResult {
+            for point in boundaries() {
+                interrupt(point, false)?;
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn direct_cancellation_reports_visible_prefix_at_each_boundary() -> TestResult {
+            for point in boundaries() {
+                interrupt(point, true)?;
+            }
+            Ok(())
+        }
+
+        fn boundaries() -> [Checkpoint; 15] {
+            use Checkpoint::*;
+            [
+                SourcePinned,
+                SourceOpened,
+                StageOpened,
+                CloneAttempted,
+                Chunk(CopyMethod::Buffered),
+                DataComplete,
+                OwnerResolved,
+                MetadataApplied,
+                ModeApplied,
+                PrivilegeBitsApplied,
+                TimesApplied,
+                Synced,
+                BeforePublish,
+                SourceRevalidated,
+                Published,
+            ]
+        }
+    }
+    mod operation_contract {
+        //! Exercise the real buffered path. The external runner controls only test processes.
+        use super::*;
+        use hics_fm_vfs::CopyProgress;
+        use std::io::Write;
+        use std::sync::Arc;
+
+        const LENGTH: usize = 10 * BUFFER;
+
+        #[test]
+        fn cancel_at_10_50_90() -> TestResult {
+            let dir = tempfile::tempdir()?;
+            let src = dir.path().join("input");
+            let dst = dir.path().join("output");
+            let data = vec![0x4b; LENGTH];
+            std::fs::write(&src, &data)?;
+            for cutoff in [1, 5, 9] {
+                let mut cx = context();
+                let progress = Arc::new(CopyProgress::default());
+                cx.copy_progress = Some(progress.clone());
+                let mut policy = options();
+                policy.preserve_sparse = false;
+                let mut chunks = 0;
+                let result = copy_inner(&uri(&src)?, &uri(&dst)?, policy, None, &cx, |point| {
+                    if point == Checkpoint::Chunk(CopyMethod::Buffered) {
+                        chunks += 1;
+                        if chunks == cutoff {
+                            cx.cancellation.cancel();
+                        }
+                    }
+                });
+                assert!(
+                    matches!(result, Err(VfsError::Cancelled)),
+                    "unexpected result at chunk {cutoff}: {result:?}"
+                );
+                assert_eq!(chunks, cutoff);
+                assert_eq!(progress.snapshot().logical_bytes, u64::try_from(cutoff * BUFFER)?);
+                assert_eq!(std::fs::read(&src)?, data);
+                for entry in std::fs::read_dir("/proc/self/fd")? {
+                    match std::fs::read_link(entry?.path()) {
+                        Ok(path) => {
+                            assert!(
+                                !path.starts_with(dir.path()),
+                                "descriptor leak at {cutoff}: {path:?}"
+                            )
+                        },
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+                assert_eq!(
+                    std::fs::read_dir(dir.path())?.count(),
+                    1,
+                    "staging or output leaked at {cutoff}"
+                );
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn operation_checkpoint_worker() -> TestResult {
+            let dir = tempfile::tempdir()?;
+            let mode = std::env::var("HICS_FM_OPERATION_PROBE").unwrap_or_default();
+            let root = if mode.is_empty() {
+                dir.path().to_path_buf()
+            } else {
+                let path = std::path::PathBuf::from(
+                    std::env::var_os("HICS_FM_OPERATION_ROOT").ok_or("missing private root")?,
+                );
+                if !path.is_absolute() || !path.starts_with(std::env::temp_dir()) {
+                    return Err("worker needs a private disk fixture".into());
+                }
+                path
+            };
+            let src = root.join("input");
+            let dst = root.join("output");
+            if mode.is_empty() {
+                File::create_new(&src)?.write_all(&vec![0x4b; LENGTH])?;
+            }
+            let mut cx = context();
+            let progress = Arc::new(CopyProgress::default());
+            cx.copy_progress = Some(progress.clone());
+            let mut policy = options();
+            policy.preserve_sparse = false;
+            let mut chunks = 0;
+            let result = copy_inner(&uri(&src)?, &uri(&dst)?, policy, roomy(), &cx, |point| {
+                if point == Checkpoint::Chunk(CopyMethod::Buffered) {
+                    chunks += 1;
+                }
+                if (mode == "interrupt" && chunks == 5 && matches!(point, Checkpoint::Chunk(_)))
+                    || (mode == "race" && point == Checkpoint::BeforePublish)
+                {
+                    println!("READY {chunks}");
+                    let mut line = String::new();
+                    if std::io::stdin().read_line(&mut line).is_err() || line != "publish\n" {
+                        cx.cancellation.cancel();
+                    }
+                }
+            });
+            match (mode.as_str(), result) {
+                (
+                    "full",
+                    Err(VfsError::NoSpace { uri: failed, source, quota: false, needed: None }),
+                ) => {
+                    assert_eq!(failed, uri(&dst)?);
+                    assert_eq!(source.raw_os_error(), Some(libc::ENOSPC));
+                    assert_eq!(progress.snapshot().logical_bytes, 2 * BUFFER as u64);
+                    assert_eq!(chunks, 2);
+                    assert_eq!(
+                        std::fs::read_dir(&root)?.count(),
+                        1,
+                        "partial output survived ENOSPC"
+                    );
+                    println!("REFUSED ENOSPC");
+                },
+                ("race", Err(VfsError::Io { source, .. })) => {
+                    assert_eq!(source.raw_os_error(), Some(libc::EEXIST));
+                    println!("REFUSED EEXIST");
+                },
+                ("" | "race" | "restart", Ok(receipt)) => {
+                    assert_eq!(receipt.logical_bytes, LENGTH as u64);
+                    assert_eq!(std::fs::read(src)?, std::fs::read(dst)?);
+                    println!("PUBLISHED");
+                },
+                (case, other) => return Err(format!("unexpected {case} outcome {other:?}").into()),
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn fuzz_paths() -> TestResult {
+            use hics_fm_core::EntryName;
+            let root = tempfile::tempdir()?;
+            let src = root.path().join("source");
+            std::fs::write(&src, b"raw")?;
+            for raw in [vec![0xff, b'\n'], vec![b'x'; 255]] {
+                let name = EntryName::new(raw.clone())?;
+                let dst = root.path().join(std::ffi::OsStr::from_bytes(name.as_bytes()));
+                copy_inner(&uri(&src)?, &uri(&dst)?, options(), roomy(), &context(), |_| {})?;
+                assert_eq!(std::fs::read(&dst)?, b"raw");
+                assert_eq!(dst.file_name().ok_or("missing leaf")?.as_bytes(), raw);
+            }
+            for invalid in [b"..".as_slice(), b"/", b"a/b", b"\0"] {
+                assert!(EntryName::new(invalid.to_vec()).is_err(), "accepted {invalid:?}");
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn measured_copy_syncs_only_in_strict_mode() -> TestResult {
+            let dir = tempfile::tempdir()?;
+            let src = dir.path().join("input");
+            std::fs::write(&src, b"content")?;
+            for strict in [false, true] {
+                let dst = dir.path().join(strict.to_string());
+                let mut policy = options();
+                policy.strict_durability = strict;
+                let mut syncs = 0;
+                copy_inner(&uri(&src)?, &uri(&dst)?, policy, None, &context(), |point| {
+                    if point == Checkpoint::Synced {
+                        syncs += 1;
+                    }
+                })?;
+                assert_eq!(syncs, usize::from(strict));
+                assert_eq!(std::fs::read(dst)?, b"content");
+            }
+            Ok(())
+        }
+    }
+    mod transfer_tests {
+        //! Transfer fallbacks and cancellation within a multi-chunk extent.
+        use super::*;
+        pub(super) fn check_fallbacks() -> TestResult {
+            let root = tempfile::tempdir()?;
+            let source = tempfile::tempfile_in(root.path())?;
+            let bytes: Vec<_> =
+                (0..CHUNK * 3 + 17).map(|n| u8::try_from(n % 251)).collect::<Result<_, _>>()?;
+            source.write_all_at(&bytes, 0)?;
+            for (cfr, sendfile, expected) in
+                [(false, true, CopyMethod::Sendfile), (false, false, CopyMethod::Buffered)]
+            {
+                let target = tempfile::tempfile_in(root.path())?;
+                let mut paths = TransferPaths { cfr, sendfile, buffer: Vec::new() };
+                let size = i64::try_from(bytes.len())?;
+                let method = paths.transfer(&source, &target, 0, size, &context(), &mut |_| {})?;
+                assert!(
+                    method == expected || (!sendfile && method == CopyMethod::Buffered),
+                    "expected {expected:?} (sendfile={sendfile}), got {method:?}"
+                );
+                let mut actual = vec![0; bytes.len()];
+                target.read_exact_at(&mut actual, 0)?;
+                assert_eq!(actual, bytes);
+                assert!(
+                    matches!(paths.transfer(&source, &target, size, size + 1, &context(), &mut |_| {}), Err(VfsError::Io { ref source, .. }) if source.kind() == io::ErrorKind::UnexpectedEof),
+                    "copy beyond source size {size} did not return UnexpectedEof"
+                );
+            }
+            Ok(())
+        }
+
+        #[test]
+        fn cancellation_inside_range_sendfile_and_buffered_transfer_stops_before_next_chunk()
+        -> TestResult {
+            let dir = tempfile::tempdir()?;
+            let payload = vec![0x42; CHUNK * 2 + 1];
+            let input = tempfile::tempfile_in(dir.path())?;
+            input.write_all_at(&payload, 0)?;
+            for method in [CopyMethod::CopyFileRange, CopyMethod::Sendfile, CopyMethod::Buffered] {
+                let output = tempfile::tempfile_in(dir.path())?;
+                let mut paths = TransferPaths {
+                    cfr: method == CopyMethod::CopyFileRange,
+                    sendfile: method == CopyMethod::Sendfile,
+                    buffer: Vec::new(),
+                };
+                let ctx = context();
+                let mut trace = Vec::new();
+                let result = paths.transfer(
+                    &input,
+                    &output,
+                    0,
+                    i64::try_from(payload.len())?,
+                    &ctx,
+                    &mut |event| {
+                        trace.push(event);
+                        ctx.cancellation.cancel();
+                    },
+                );
+                assert!(
+                    matches!(result, Err(VfsError::Cancelled)),
+                    "{method:?} ignored mid-transfer cancellation: {result:?}"
+                );
+                assert_eq!(
+                    trace,
+                    [Checkpoint::Chunk(method)],
+                    "wrong transfer path or chunk count"
+                );
+                let n = usize::try_from(output.metadata()?.len())?;
+                assert!(n > 0 && n <= CHUNK, "unexpected prefix of {n} bytes for {method:?}");
+                let mut prefix = vec![0; n];
+                output.read_exact_at(&mut prefix, 0)?;
+                assert_eq!(prefix, &payload[..n]);
+            }
+            Ok(())
+        }
+    }
     #[test]
     fn fallback_transfers_exact_multichunk_data_and_reports_short_read() -> TestResult {
         transfer_tests::check_fallbacks()

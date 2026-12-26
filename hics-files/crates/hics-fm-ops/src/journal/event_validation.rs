@@ -1,0 +1,496 @@
+//! Event validation for journal.
+use super::*;
+
+impl Journal {
+    // Each accepted Begin owns a unique live id. A plain copy cannot also
+    // be a rename batch or a source retirement. For its adjacent Step/Commit,
+    // the suffix from Begin contains every event for this id. Never narrow
+    // cross-operation retirement lookups or assume adjacency on replay.
+    pub(super) fn validation_history(&self, event: &Event) -> &[Event] {
+        let all = self.events.as_slice();
+        if event.v != 1 || event.retirement.is_some() {
+            return all;
+        }
+        let count = match event.kind {
+            EventKind::Begin { kind: MutationKind::CopyFile, .. }
+                if !self.states.contains_key(&event.op) =>
+            {
+                return &[];
+            },
+            EventKind::StepDone { .. } => 1,
+            EventKind::Commit { .. } => 2,
+            _ => return all,
+        };
+        let Some(tail) = all.get(all.len().saturating_sub(count)..) else { return all };
+        if tail.len() == count
+            && tail.iter().all(|e| e.op == event.op && e.v == 1)
+            && tail.first().is_some_and(|e| {
+                matches!(e.kind, EventKind::Begin { kind: MutationKind::CopyFile, .. })
+            })
+        {
+            tail
+        } else {
+            all
+        }
+    }
+
+    pub(super) fn validate(&self, event: &Event) -> Result<(), JournalError> {
+        let history = self.validation_history(event);
+        validation::copy_and_archive_event_valid(history, event)?;
+        if event.permission_modes.is_some_and(|bits| bits.iter().any(|b| *b > 0o7777)) {
+            return Err(JournalError::Invalid("invalid permission bits"));
+        }
+        match &event.kind {
+            EventKind::Begin {
+                kind: MutationKind::Permissions, source, target, observed, ..
+            } if source.as_ref() == Some(target)
+                && observed.is_some()
+                && event.permission_modes.is_some() => {},
+            EventKind::Begin { kind: MutationKind::Permissions, .. } => {
+                return Err(JournalError::Invalid("missing permission intent"));
+            },
+            EventKind::StepDone { observed, created, step, tmp, unsafe_direct } => {
+                let intent = self
+                    .events
+                    .iter()
+                    .rev()
+                    .find(|e| e.op == event.op && matches!(e.kind, EventKind::Begin { .. }))
+                    .and_then(|e| match e.kind {
+                        EventKind::Begin { observed: original, .. } => {
+                            e.permission_modes.map(|[_, mode]| (mode, original))
+                        },
+                        _ => None,
+                    });
+                if intent.is_some_and(|(_, original)| original != *observed)
+                    || intent.map(|m| m.0) != event.permission_modes.map(|[mode, _]| mode)
+                    || intent.is_some()
+                        && (created.is_some()
+                            || *step != 0
+                            || tmp.is_some()
+                            || *unsafe_direct
+                            || observed.is_none())
+                {
+                    return Err(JournalError::Invalid("permission receipt mismatch"));
+                }
+            },
+            _ if event.permission_modes.is_some() => {
+                return Err(JournalError::Invalid("unexpected permissions"));
+            },
+            _ => {},
+        }
+        if let Some(anchors) = &event.trash_anchors {
+            if anchors
+                .iter()
+                .any(|a| a.inode == 0 || a.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                || !matches!(
+                    &event.kind,
+                    EventKind::StepDone {
+                        observed: Some(_),
+                        created: Some(_),
+                        step: 0,
+                        tmp: None,
+                        unsafe_direct: false
+                    }
+                )
+                || !self.events.iter().rev().any(|e| {
+                    e.op == event.op
+                        && matches!(e.kind, EventKind::Begin { kind: MutationKind::Trash, .. })
+                })
+            {
+                return Err(JournalError::Invalid("invalid trash anchors"));
+            }
+        }
+        if let Some(parents) = &event.move_parents {
+            if event.v != 1
+                || event.retirement.is_some()
+                || parents.iter().any(|id| id.inode == 0)
+                || !matches!(&event.kind,EventKind::Begin{kind:MutationKind::Rename,source:Some(source),target,observed:Some(_),..} if source!=target)
+            {
+                return Err(JournalError::Invalid("invalid move anchors"));
+            }
+        }
+        crate::journal_copy_batch::valid(event, self.limits.record_bytes)?;
+        let text_fields = match &event.kind {
+            EventKind::BatchBegin { .. }
+            | EventKind::BatchPlan { .. }
+            | EventKind::BatchReady
+            | EventKind::BatchRolledBack
+            | EventKind::CopyPart { .. }
+            | EventKind::CopyBatch { .. } => [event.ts.as_str(), "", ""],
+            EventKind::Begin { source, target, .. } => {
+                [event.ts.as_str(), source.as_deref().unwrap_or(""), target.as_str()]
+            },
+            EventKind::StepDone { created, tmp, .. } => {
+                [event.ts.as_str(), created.as_deref().unwrap_or(""), tmp.as_deref().unwrap_or("")]
+            },
+            EventKind::Abort { reason } => [event.ts.as_str(), reason.as_str(), ""],
+            EventKind::Commit { .. } | EventKind::Reviewed => [event.ts.as_str(), "", ""],
+        };
+        if text_fields
+            .into_iter()
+            .try_fold(0_usize, |sum, text| sum.checked_add(text.len()))
+            .is_none_or(|bytes| bytes > self.limits.record_bytes)
+        {
+            return Err(JournalError::Capacity);
+        }
+        let batch = history
+            .iter()
+            .find(|e| e.op == event.op && matches!(e.kind, EventKind::BatchBegin { .. }));
+        let ready =
+            history.iter().any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady));
+        if batch.is_some() && matches!(event.kind, EventKind::Abort { .. }) {
+            return Err(JournalError::Invalid("batch requires typed verified rollback or review"));
+        }
+        if (event.v == 3 && !matches!(event.kind, EventKind::BatchBegin { .. }) && batch.is_none())
+            || (batch.is_some()
+                && matches!(event.kind, EventKind::StepDone { .. } | EventKind::Commit { .. })
+                && (event.v != 3 || !ready))
+        {
+            return Err(JournalError::Invalid("batch not ready or wrong version"));
+        }
+        if let (Some(begin), EventKind::Commit { items, .. }) = (batch, &event.kind) {
+            if let EventKind::BatchBegin { count, .. } = begin.kind {
+                let steps = self
+                    .events
+                    .iter()
+                    .filter(|e| e.op == event.op && matches!(e.kind, EventKind::StepDone { .. }))
+                    .count() as u64;
+                if *items != count || steps != count * 2 {
+                    return Err(JournalError::Invalid("incomplete batch commit"));
+                }
+            }
+        }
+        if !crate::journal_retirement::retirement_event_valid(history, event) || event.op.0.is_nil()
+        {
+            return Err(JournalError::Invalid(
+                "unknown version, invalid retirement intent or nil ID",
+            ));
+        }
+        if self.events.len() >= self.limits.events {
+            return Err(JournalError::Capacity);
+        }
+        let uri = |text: &str| {
+            Uri::parse(text).map(|_| ()).map_err(|_| JournalError::Invalid("invalid local URI"))
+        };
+        match &event.kind {
+            EventKind::BatchBegin { count, undo_of } => {
+                if *count == 0 || *count > 10_000 || self.states.contains_key(&event.op) {
+                    return Err(JournalError::Invalid("invalid batch begin"));
+                }
+                if self.states.len() >= self.limits.operations {
+                    return Err(JournalError::Capacity);
+                }
+                if let Some(original) = undo_of {
+                    if self.state(*original) != Some(State::Committed)
+                        || !self.events.iter().any(|e| e.op == *original && matches!(e.kind, EventKind::BatchBegin { .. }))
+                        || self.events.iter().any(|e| matches!(e.kind, EventKind::BatchBegin { undo_of: Some(id), .. } if id == *original) && self.state(e.op) != Some(State::RolledBack)) {
+                        return Err(JournalError::Invalid("batch undo unavailable"));
+                    }
+                }
+            },
+            EventKind::BatchPlan { index, entry } => {
+                let count = self.events.iter().find_map(|e| {
+                    if e.op == event.op {
+                        if let EventKind::BatchBegin { count, .. } = e.kind {
+                            Some(count)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                });
+                let planned = self
+                    .events
+                    .iter()
+                    .filter(|e| e.op == event.op && matches!(e.kind, EventKind::BatchPlan { .. }))
+                    .count() as u64;
+                if self.events.iter().any(|e| e.op == event.op && matches!(&e.kind, EventKind::BatchPlan { entry: previous, .. } if previous.source == entry.source || previous.target == entry.target || previous.staging == entry.source || previous.staging == entry.target || entry.staging == previous.source || entry.staging == previous.target)) {
+                    return Err(JournalError::Invalid("duplicate or overlapping batch names"));
+                }
+                if self.state(event.op) != Some(State::Pending)
+                    || count.is_none_or(|n| *index >= n)
+                    || *index != planned
+                    || self
+                        .events
+                        .iter()
+                        .any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady))
+                    || !entry.valid(event.op, *index)
+                {
+                    return Err(JournalError::Invalid("invalid batch plan"));
+                }
+            },
+            EventKind::BatchReady => {
+                let count = self.events.iter().find_map(|e| {
+                    if e.op == event.op {
+                        if let EventKind::BatchBegin { count, .. } = e.kind {
+                            Some(count)
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                });
+                if count
+                    != Some(
+                        self.events
+                            .iter()
+                            .filter(|e| {
+                                e.op == event.op && matches!(e.kind, EventKind::BatchPlan { .. })
+                            })
+                            .count() as u64,
+                    )
+                    || self.state(event.op) != Some(State::Pending)
+                    || self
+                        .events
+                        .iter()
+                        .any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchReady))
+                {
+                    return Err(JournalError::Invalid("incomplete batch plan"));
+                }
+            },
+            EventKind::BatchRolledBack => {
+                if !ready
+                    || self.state(event.op) != Some(State::Pending)
+                    || !self
+                        .events
+                        .iter()
+                        .any(|e| e.op == event.op && matches!(e.kind, EventKind::BatchBegin { .. }))
+                {
+                    return Err(JournalError::Invalid("rollback outside batch"));
+                }
+            },
+            EventKind::Begin {
+                kind,
+                source,
+                target,
+                copy,
+                mkdir,
+                create_file,
+                hardlink,
+                observed,
+                directory_metadata,
+                symlink,
+            } => {
+                if *kind == MutationKind::BatchRename {
+                    return Err(JournalError::Invalid(
+                        "batch requires streamed version-three header",
+                    ));
+                }
+                if self.states.contains_key(&event.op) {
+                    return Err(JournalError::Invalid("duplicate begin"));
+                }
+                if self.states.len() >= self.limits.operations {
+                    return Err(JournalError::Capacity);
+                }
+                if !matches!(
+                    kind,
+                    MutationKind::Mkdir | MutationKind::CreateFile | MutationKind::Storage
+                ) != source.is_some()
+                {
+                    return Err(JournalError::Invalid("source/kind mismatch"));
+                }
+                if matches!(kind, MutationKind::Trash | MutationKind::RestoreTrash)
+                    && (observed.is_none()
+                        || (*kind == MutationKind::Trash) != (source.as_ref() == Some(target)))
+                {
+                    return Err(JournalError::Invalid("invalid trash operation intent"));
+                }
+                if matches!(
+                    kind,
+                    MutationKind::DeletePermanent | MutationKind::UserMetadata | MutationKind::Acl
+                ) && (source.as_ref() != Some(target)
+                    || !observed
+                        .is_some_and(|id| id.birth.is_none_or(|(_, ns)| ns < 1_000_000_000)))
+                {
+                    return Err(JournalError::Invalid(
+                        "in-place operation needs one observed leaf",
+                    ));
+                }
+                if (*kind == MutationKind::CopyFile) != copy.is_some() {
+                    return Err(JournalError::Invalid("copy policy/kind mismatch"));
+                }
+                if (*kind == MutationKind::CopySymlink) != symlink.is_some() {
+                    return Err(JournalError::Invalid("symlink policy/kind mismatch"));
+                }
+                if let Some(policy) = symlink {
+                    if !policy.valid()
+                        || observed.is_none()
+                        || observed
+                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                    {
+                        return Err(JournalError::Invalid(
+                            "invalid symlink metadata/source policy",
+                        ));
+                    }
+                }
+                if (*kind == MutationKind::DirectoryMetadata) != directory_metadata.is_some() {
+                    return Err(JournalError::Invalid("directory metadata policy/kind mismatch"));
+                }
+                if let Some(policy) = directory_metadata {
+                    if !policy.valid()
+                        || observed.is_none()
+                        || observed
+                            .is_some_and(|id| id.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000))
+                    {
+                        return Err(JournalError::Invalid(
+                            "invalid directory metadata policy/source observation",
+                        ));
+                    }
+                }
+                if (*kind == MutationKind::Hardlink) != hardlink.is_some() {
+                    return Err(JournalError::Invalid("hardlink policy/kind mismatch"));
+                }
+                if let Some(policy) = hardlink {
+                    if observed.is_none()
+                        || !policy.strict_durability
+                        || policy
+                            .expected_parent
+                            .birth
+                            .is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
+                        || observed.is_some_and(|id| {
+                            id.birth.is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
+                        })
+                    {
+                        return Err(JournalError::Invalid(
+                            "invalid hardlink identity/durability policy",
+                        ));
+                    }
+                }
+                if (*kind == MutationKind::CreateFile) != create_file.is_some() {
+                    return Err(JournalError::Invalid("create_file policy/kind mismatch"));
+                }
+                if let Some(policy) = create_file {
+                    if policy.mode & !0o777 != 0
+                        || !policy.strict_durability
+                        || observed.is_some()
+                        || policy.expected_parent.birth.is_some_and(|(_, ns)| ns >= 1_000_000_000)
+                    {
+                        return Err(JournalError::Invalid("invalid create_file policy"));
+                    }
+                }
+                if let Some(policy) = mkdir {
+                    if *kind != MutationKind::Mkdir
+                        || policy.mode & !0o777 != 0
+                        || !policy.strict_durability
+                        || policy
+                            .expected_parent
+                            .birth
+                            .is_some_and(|(_, nsec)| nsec >= 1_000_000_000)
+                    {
+                        return Err(JournalError::Invalid(
+                            "mkdir policy/kind mismatch or invalid policy",
+                        ));
+                    }
+                }
+                if let Some(source) = source {
+                    uri(source)?;
+                }
+                if *kind == MutationKind::Storage {
+                    if observed.is_some() || !storage_action(target) {
+                        return Err(JournalError::Invalid("invalid storage intent"));
+                    }
+                } else {
+                    uri(target)?;
+                }
+            },
+            EventKind::Reviewed => {
+                if !self.unresolved().any(|id| id == event.op) {
+                    return Err(JournalError::Invalid(
+                        "only unresolved operations can be reviewed",
+                    ));
+                }
+            },
+            EventKind::CopyPart { index, count, .. } => {
+                crate::journal_copy_batch::check_part(self, event, *index, *count)?;
+            },
+            EventKind::CopyBatch { .. } => {
+                if self.states.contains_key(&event.op)
+                    || self.events.iter().any(|e| e.op == event.op)
+                {
+                    return Err(JournalError::Invalid("copy batch outside its own operation"));
+                }
+            },
+            kind => {
+                if self.state(event.op) != Some(State::Pending) {
+                    return Err(JournalError::Invalid("event outside pending operation"));
+                }
+                if self.pending_storage.contains(&event.op) {
+                    let applied = self.last_steps.contains_key(&event.op);
+                    match kind {
+                        EventKind::StepDone {
+                            observed: None,
+                            step: 0,
+                            created: None,
+                            tmp: None,
+                            unsafe_direct: false,
+                        } if !applied => {},
+                        EventKind::Commit { items: 1, bytes: 0, warnings: None } if applied => {},
+                        EventKind::Abort { reason }
+                            if !applied
+                                && matches!(
+                                    reason.as_str(),
+                                    "storage.unconfirmed"
+                                        | "storage.cancelled_unconfirmed"
+                                        | "storage.timeout_unconfirmed"
+                                ) => {},
+                        _ => return Err(JournalError::Invalid("invalid storage transition")),
+                    }
+                }
+                if let Some(expected) = self.pending_annotations.get(&event.op) {
+                    let applied = self.last_steps.contains_key(&event.op);
+                    match kind {
+                        EventKind::StepDone {
+                            observed: Some(id),
+                            step: 0,
+                            created: None,
+                            tmp: None,
+                            unsafe_direct: false,
+                        } if !applied && id == expected => {},
+                        EventKind::Commit { items: 1, bytes: 0, warnings: None } if applied => {},
+                        EventKind::Abort { .. } if !applied => {},
+                        _ => return Err(JournalError::Invalid("invalid annotation transition")),
+                    }
+                }
+                if let EventKind::Commit { warnings: Some(warnings), .. } = kind {
+                    let policy = self.events.iter().find_map(|previous| {
+                        if previous.op == event.op {
+                            if let EventKind::Begin { copy, directory_metadata, symlink, .. } =
+                                &previous.kind
+                            {
+                                return Some(
+                                    copy.is_some_and(|policy| {
+                                        policy.allow_metadata_warnings && policy.preserve_xattrs
+                                    }) || directory_metadata.as_ref().is_some_and(|policy| {
+                                        policy.allow_metadata_warnings && policy.preserve_xattrs
+                                    }) || symlink.as_ref().is_some_and(|policy| {
+                                        policy.allow_metadata_warnings && policy.preserve_xattrs
+                                    }),
+                                );
+                            }
+                        }
+                        None
+                    });
+                    if warnings.is_empty() || policy != Some(true) {
+                        return Err(JournalError::Invalid(
+                            "warnings require an explicit copy metadata-loss policy",
+                        ));
+                    }
+                }
+                if let EventKind::StepDone { step, created, tmp, .. } = kind {
+                    if self.last_steps.get(&event.op).is_some_and(|previous| step <= previous) {
+                        return Err(JournalError::Invalid("non-increasing step number"));
+                    }
+                    if let Some(created) = created {
+                        uri(created)?;
+                    }
+                    if let Some(tmp) = tmp {
+                        uri(tmp)?;
+                    }
+                }
+            },
+        }
+        Ok(())
+    }
+}

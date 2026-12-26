@@ -444,11 +444,13 @@ def limit_problems(preview: str, transport: str, runtime: str, decode: str) -> l
         'const MAX_THUMB_OUTPUT: usize = 512 * 1024;',
         'transport::collect(',
         'fn valid_png_header(png: &[u8])',
-        'width <= 1600',
-        'height <= 1200',
-        'png[16], png[17], png[18], png[19]',
-        'png[20], png[21], png[22], png[23]',
     )))
+    header = squash(fn_body(preview, "valid_png_header"))
+    problems.extend("PNG header missing " + item for item in missing(header, tuple(map(squash, (
+        "png.len() < 33 || !png.starts_with(PNG)",
+        "Some([0, 0, 0, 13, b'I', b'H', b'D', b'R', a, b, c, d, e, f, g, h, 8, 2 | 6, ..]) = png.get(8..)",
+        "(1..=1600).contains(&u32::from_be_bytes([*a, *b, *c, *d])) && (1..=1200).contains(&u32::from_be_bytes([*e, *f, *g, *h]))",
+    )))))
     problems.extend("sealed output missing " + item for item in missing(transport, (
         'SealFlags::WRITE | SealFlags::GROW | SealFlags::SHRINK',
         'if len > limit', 'return Err("output_too_large")',
@@ -573,13 +575,12 @@ def failure_problems(preview: str, runtime: str, preview_raw: str,
 
 def self_tests(root: Path, report: Report) -> None:
     build = read_text(root / BUILD)
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = read_text(root / PREVIEW) + "\n" + read_text(root / "crates/hics-fm-qt/src/preview/worker.rs")
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     decode_raw = read_text(root / DECODE)
     linux_raw = read_text(root / LINUX)
     trace = read_text(root / TRACE)
     preview = production_rust(preview_raw)
-    preview_raw += "\n" + read_text(root / "crates/hics-fm-qt/src/preview/tests.rs")
     transport = production_rust(read_text(root / "crates/hics-fm-qt/src/preview_transport.rs"))
     runtime = production_rust(runtime_raw)
     decode = production_cpp(decode_raw)
@@ -617,6 +618,15 @@ def self_tests(root: Path, report: Report) -> None:
         "downgrading the process-group kill from SIGKILL to SIGTERM is rejected",
         f"mutation={bad_linux != linux_raw}; problems={found[:4]}",
     )
+
+    for old, new in (("1..=1600", "1..=1601"), ("1..=1200", "0..=1200"),
+                     ("[*a, *b, *c, *d]", "[*e, *f, *g, *h]")):
+        altered = limit_problems(preview.replace(old, new), transport, runtime, decode)
+        report.check(
+            "REQ-THM-152", "negative-control-png-" + old.replace(" ", ""),
+            any(issue.startswith("PNG header missing") for issue in altered),
+            "invalid PNG dimension or offset rejected", str(altered),
+        )
 
     bad_decode_limit = decode_raw.replace(
         "limit(RLIMIT_AS, 1024 * 1024 * 1024)",
@@ -675,13 +685,12 @@ def self_tests(root: Path, report: Report) -> None:
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
     build_raw = read_text(root / BUILD)
-    preview_raw = read_text(root / PREVIEW)
+    preview_raw = read_text(root / PREVIEW) + "\n" + read_text(root / "crates/hics-fm-qt/src/preview/worker.rs")
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     decode_raw = read_text(root / DECODE)
     linux_raw = read_text(root / LINUX)
     trace = read_text(root / TRACE)
     preview = production_rust(preview_raw)
-    preview_raw += "\n" + read_text(root / "crates/hics-fm-qt/src/preview/tests.rs")
     transport = production_rust(read_text(root / "crates/hics-fm-qt/src/preview_transport.rs"))
     runtime = production_rust(runtime_raw)
     decode = production_cpp(decode_raw)

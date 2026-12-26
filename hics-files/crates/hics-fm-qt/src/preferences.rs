@@ -790,156 +790,8 @@ const FAIL_TTL: &str = "org.hics.files.thumbs.fail_ttl_days";
 const WRITE_ALL: &str = "org.hics.files.thumbs.write_all_classes";
 const L2_CODEC: &str = "org.hics.files.thumbs.l2_codec";
 
-fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
-    let text = std::str::from_utf8(bytes).map_err(|error| Failure::new("invalid", error))?;
-    let document = text.parse::<DocumentMut>().map_err(|error| {
-        Failure::new("invalid", format!("TOML syntax error at {:?}", error.span()))
-    })?;
-    if document.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
-        return Err(Failure::new("version", "unsupported or missing config version"));
-    }
-    if let Some(ops) = document.get("ops") {
-        if ops.as_table_like().is_none() {
-            return Err(Failure::new("invalid", "ops must be a TOML table"));
-        }
-        if let Some(copy) = ops.get("copy") {
-            if copy.as_table_like().is_none()
-                || copy.get("reflink").is_some_and(|item| item.as_bool().is_none())
-            {
-                return Err(Failure::new("invalid", "ops.copy.reflink must be a boolean"));
-            }
-            if copy
-                .get("batch_durability")
-                .is_some_and(|item| !matches!(item.as_str(), Some("normal" | "strict")))
-            {
-                return Err(Failure::new(
-                    "invalid",
-                    "ops.copy.batch_durability must be strict or normal",
-                ));
-            }
-        }
-    }
-    if let Some(search) = document.get("search") {
-        let table = search
-            .as_table_like()
-            .ok_or_else(|| Failure::new("invalid", "search must be a table"))?;
-        if table.get("respect_gitignore").is_some_and(|v| v.as_bool().is_none()) {
-            return Err(Failure::new("invalid", "search.respect_gitignore must be a boolean"));
-        }
-        if let Some(index) = table.get("index") {
-            let flags = index
-                .as_table_like()
-                .ok_or_else(|| Failure::new("invalid", "search.index must be a table"))?;
-            if flags.get("enabled").is_some_and(|v| v.as_bool().is_none()) {
-                return Err(Failure::new("invalid", "search.index.enabled must be a boolean"));
-            }
-        }
-    }
-    if let Some(view) = document.get("view") {
-        let Some(table) = view.as_table_like() else {
-            return Err(Failure::new("invalid", "view must be a TOML table"));
-        };
-        if table
-            .get("size_units")
-            .is_some_and(|item| item.as_str().and_then(SizeUnits::parse).is_none())
-        {
-            return Err(Failure::new("invalid", "view.size_units must be si, iec or bytes"));
-        }
-        if table.get("single_click_open").is_some_and(|item| item.as_bool().is_none()) {
-            return Err(Failure::new("invalid", "view.single_click_open must be a boolean"));
-        }
-        if table.get("hover_preview").is_some_and(|item| item.as_bool().is_none()) {
-            return Err(Failure::new("invalid", "view.hover_preview must be a boolean"));
-        }
-    }
-    if let Some(interaction) = document.get("interaction") {
-        let Some(table) = interaction.as_table_like() else {
-            return Err(Failure::new("invalid", "interaction must be a TOML table"));
-        };
-        if table
-            .get("autoscroll_max_px_s")
-            .is_some_and(|item| !matches!(item.as_integer(), Some(40..=2000)))
-        {
-            return Err(Failure::new(
-                "invalid",
-                "interaction.autoscroll_max_px_s must be 40..2000",
-            ));
-        }
-        if table
-            .get("drag_open_folder_ms")
-            .is_some_and(|item| !matches!(item.as_integer(), Some(600..=900)))
-        {
-            return Err(Failure::new(
-                "invalid",
-                "interaction.drag_open_folder_ms must be 600..900",
-            ));
-        }
-        if table.get("rename_select_basename_only").is_some_and(|item| item.as_bool().is_none()) {
-            return Err(Failure::new(
-                "invalid",
-                "interaction.rename_select_basename_only must be a boolean",
-            ));
-        }
-    }
-    if let Some(a11y) = document.get("a11y") {
-        let Some(table) = a11y.as_table_like() else {
-            return Err(Failure::new("invalid", "a11y must be a TOML table"));
-        };
-        if table.get("ui_scale").is_some_and(|item| {
-            !item.as_integer().is_some_and(|n| i32::try_from(n).is_ok_and(valid_ui_scale))
-        }) {
-            return Err(Failure::new(
-                "invalid",
-                "a11y.ui_scale must be a percentage from 100 to 200 in 25 % steps",
-            ));
-        }
-        if table.get("theme_mode").is_some_and(|v| !matches!(v.as_integer(), Some(0..=2))) {
-            return Err(Failure::new("invalid", "a11y.theme_mode must be 0..2"));
-        }
-        for key in ["reduce_motion", "high_contrast", "compact_rows"] {
-            if table.get(key).is_some_and(|item| item.as_bool().is_none()) {
-                return Err(Failure::new("invalid", format!("a11y.{key} must be a boolean")));
-            }
-        }
-    }
-    if document
-        .get(FAIL_TTL)
-        .is_some_and(|v| v.as_integer().and_then(|n| u32::try_from(n).ok()).is_none())
-    {
-        return Err(Failure::new(
-            "invalid",
-            "thumbnail failure lifetime must be an unsigned day count",
-        ));
-    }
-    let namespaced = document.get("org.hics.files.thumbs.cache_limit_mib");
-    let nested = document.get("thumbs").and_then(|table| table.get("cache_limit_mib"));
-    if (namespaced.is_some() && nested.is_some())
-        || namespaced
-            .or(nested)
-            .is_some_and(|item| !item.as_integer().is_some_and(|n| (64..=8192).contains(&n)))
-    {
-        return Err(Failure::new(
-            "invalid",
-            "thumbnail cache budget must be specified once in 64..8192 MiB",
-        ));
-    }
-    if document.get(WRITE_ALL).is_some_and(|v| v.as_bool().is_none()) {
-        return Err(Failure::new("invalid", "thumbnail class switch must be a boolean"));
-    }
-    let namespaced_codec = document.get(L2_CODEC);
-    let nested_codec = document.get("thumbs").and_then(|table| table.get("l2_codec"));
-    if (namespaced_codec.is_some() && nested_codec.is_some())
-        || namespaced_codec
-            .or(nested_codec)
-            .is_some_and(|item| !matches!(item.as_str(), Some("webp" | "avif")))
-    {
-        return Err(Failure::new(
-            "invalid",
-            "thumbnail L2 codec must be specified once as webp or avif",
-        ));
-    }
-    Ok(document)
-}
+mod decode;
+use decode::*;
 
 #[cfg(test)]
 fn load_policies(path: &Path) -> Result<Policies, Failure> {
@@ -1057,338 +909,511 @@ fn load(path: &Path) -> Result<bool, Failure> {
     load_policies(path).map(|policies| policies.0)
 }
 
-fn backup(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
-    // Never replace a previous recovery copy. A collision advances to the next name.
-    for suffix in 0..1000 {
-        let name = if suffix == 0 {
-            "config.toml.bak".to_owned()
-        } else {
-            format!("config.toml.bak.{suffix}")
-        };
-        let candidate = parent.join(&name);
-        // Reopening an unsupported version or repairing it must not create
-        // another backup of identical bytes. Never reuse a link as a backup.
-        if let Ok(metadata) = candidate.symlink_metadata() {
-            if metadata.is_file()
-                && metadata.len() == bytes.len() as u64
-                && read(&candidate).ok().flatten().as_deref() == Some(bytes)
-            {
-                return Ok(());
-            }
-            continue;
-        }
-        let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-        temporary.write_all(bytes)?;
-        temporary.as_file().sync_all()?;
-        match temporary.persist_noclobber(parent.join(name)) {
-            Ok(_) => {
-                fs::File::open(parent)?.sync_all()?;
-                return Ok(());
-            },
-            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => {},
-            Err(error) => return Err(error.error),
-        }
-    }
-    Err(io::Error::other("configuration backup limit reached"))
-}
+mod persistence;
+pub(crate) use persistence::write_atomic;
+use persistence::*;
 
 #[cfg(test)]
-fn save(path: &Path, enabled: bool) -> Result<(), Failure> {
-    save_setting(path, Change::SingleClick(enabled)).map(|_| ())
-}
+mod tests {
+    //! tests module for preferences.
+    use super::*;
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-// One read-modify-write queue for all config producers, including rename presets.
-static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-fn settings_table<'a>(
-    document: &'a mut DocumentMut,
-    path: &[&str],
-) -> Result<&'a mut dyn toml_edit::TableLike, Failure> {
-    let mut table: &mut dyn toml_edit::TableLike = document.as_table_mut();
-    for key in path {
-        table = table
-            .entry(key)
-            .or_insert(toml_edit::Item::Table(toml_edit::Table::new()))
-            .as_table_like_mut()
-            .ok_or_else(|| Failure::new("invalid", "Expected a settings table"))?;
-    }
-    Ok(table)
-}
-fn preserve_unknown(old: &DocumentMut, repaired: &mut DocumentMut) -> Result<(), Failure> {
-    const KNOWN_TOP: &[&str] = &[
-        "version",
-        "ops",
-        "search",
-        "view",
-        "interaction",
-        "a11y",
-        "kbd",
-        "thumbs",
-        "org.hics.files.thumbs.cache_limit_mib",
-        "org.hics.files.thumbs.fail_ttl_days",
-        "org.hics.files.thumbs.write_all_classes",
-        "org.hics.files.thumbs.l2_codec",
-    ];
-    const KNOWN_KEYS: &[(&str, &[&str])] = &[
-        ("ops", &["copy", "rename_presets"]),
-        ("search", &["respect_gitignore", "index"]),
-        ("view", &["size_units", "single_click_open", "hover_preview"]),
-        (
-            "interaction",
-            &["autoscroll_max_px_s", "rename_select_basename_only", "drag_open_folder_ms"],
-        ),
-        ("a11y", &["ui_scale", "reduce_motion", "high_contrast", "compact_rows", "theme_mode"]),
-        ("thumbs", &["cache_limit_mib", "l2_codec"]),
-        ("kbd", &["disabled", "bindings"]),
-    ];
-    for (key, item) in old.iter() {
-        if KNOWN_TOP.contains(&key) {
-            continue;
-        }
-        repaired.insert(key, item.clone());
-    }
-    for (section, known) in KNOWN_KEYS {
-        let Some(table) = old.get(section).and_then(toml_edit::Item::as_table_like) else {
-            continue;
-        };
-        for (key, item) in table.iter() {
-            if known.contains(&key) {
-                continue;
-            }
-            settings_table(repaired, &[section])?.insert(key, item.clone());
-        }
-    }
-    for (section, key, known) in
-        [("ops", "copy", ["reflink"].as_slice()), ("search", "index", ["enabled"].as_slice())]
-    {
-        let Some(table) = old
-            .get(section)
-            .and_then(|item| item.get(key))
-            .and_then(toml_edit::Item::as_table_like)
-        else {
-            continue;
-        };
-        for (name, item) in table.iter() {
-            if known.contains(&name) {
-                continue;
-            }
-            settings_table(repaired, &[section, key])?.insert(name, item.clone());
-        }
-    }
-    // Rename presets are an array of tables carrying user data; copy the ops
-    // table intact so unknown keys inside its entries survive repair.
-    if let Some(ops) = old.get("ops") {
-        repaired.insert("ops", ops.clone());
-        if let Some(copy) = repaired
-            .get_mut("ops")
-            .and_then(|item| item.get_mut("copy"))
-            .and_then(toml_edit::Item::as_table_like_mut)
-        {
-            // An invalid value would otherwise be copied back on every repair.
-            if copy
-                .get("batch_durability")
-                .is_some_and(|item| !matches!(item.as_str(), Some("normal" | "strict")))
-            {
-                copy.remove("batch_durability");
-            }
-            if copy.get("reflink").is_some_and(|item| item.as_bool().is_none()) {
-                copy.insert("reflink", toml_edit::value(false));
+    #[test]
+    fn thumbnail_budget_validates_both_config_spellings() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("prefs.toml");
+        for key in ["thumbs.cache_limit_mib", r#""org.hics.files.thumbs.cache_limit_mib""#] {
+            for n in [32, 64, 768, 8192, 9000] {
+                let body = format!("version=1\n{key}={n}\n");
+                let valid = (64..=8192).contains(&n);
+                assert_eq!(decode(body.as_bytes()).is_ok(), valid, "config {body}");
+                std::fs::write(&path, body)?;
+                assert_eq!(
+                    thumbnail_budget(Some(&path)),
+                    if valid { n << 20 } else { 512 << 20 },
+                    "budget {key} {n}"
+                );
             }
         }
+        Ok(())
     }
-    // kbd.disabled and kbd.bindings are maps keyed by action names; action keys
-    // evolve across releases, so retain every existing entry on repair.
-    if let Some(kbd) = old.get("kbd").and_then(toml_edit::Item::as_table_like) {
-        for map in ["disabled", "bindings"] {
-            let Some(table) = kbd.get(map).and_then(toml_edit::Item::as_table_like) else {
-                continue;
-            };
-            for (name, item) in table.iter() {
-                settings_table(repaired, &["kbd", map])?.insert(name, item.clone());
-            }
-        }
-    }
-    Ok(())
-}
-
-fn save_setting(path: &Path, change: Change) -> Result<Policies, Failure> {
-    let _guard = CONFIG_WRITES
-        .lock()
-        .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
-    let (section, key, mut setting) = change.setting();
-    let parent = path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
-    fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
-    let mut document = match read(path)? {
-        None => DocumentMut::new(),
-        Some(bytes) => match decode(&bytes) {
-            Ok(document) => document,
-            Err(_) => {
-                // Only an explicit user change repairs a bad config. Preserve its exact bytes first,
-                // and keep unknown top-level keys/tables for forward compatibility while known
-                // settings are recreated from the user's explicit change.
-                backup(path, &bytes).map_err(|error| Failure::new("write", error))?;
-                let mut repaired = DocumentMut::new();
-                if let Ok(text) = std::str::from_utf8(&bytes) {
-                    if let Ok(old) = text.parse::<DocumentMut>() {
-                        preserve_unknown(&old, &mut repaired)?;
-                    }
-                }
-                repaired
-            },
-        },
-    };
-    if !document.contains_key("version") {
-        document.insert("version", value(1));
-    }
-    if let Some(previous) =
-        document.get(section).and_then(|table| table.get(key)).and_then(toml_edit::Item::as_value)
-    {
-        if let Some(next) = setting.as_value_mut() {
-            *next.decor_mut() = previous.decor().clone();
-        }
-    }
-    settings_table(&mut document, &[section])?.insert(key, setting);
-    let encoded = document.to_string();
-    if encoded.len() as u64 > MAX_CONFIG_BYTES {
-        return Err(Failure::new("write", "updated config.toml would exceed 1 MiB"));
-    }
-    write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
-    Ok(policies(&document))
-}
-
-fn rename_presets(change: Option<(String, Option<String>)>) -> Result<String, Failure> {
-    let path =
-        config_path().ok_or_else(|| Failure::new("read", "configuration directory unavailable"))?;
-    rename_presets_at(&path, change)
-}
-
-fn rename_presets_at(
-    path: &Path,
-    change: Option<(String, Option<String>)>,
-) -> Result<String, Failure> {
-    let _guard = CONFIG_WRITES
-        .lock()
-        .map_err(|_| Failure::new("write", "configuration queue unavailable"))?;
-    let mut document = match read(path)? {
-        Some(bytes) => decode(&bytes)?,
-        None => {
-            let mut document = DocumentMut::new();
-            document.insert("version", value(1));
-            document
-        },
-    };
-    if document.get("ops").is_some_and(|ops| ops.as_table_like().is_none()) {
-        return Err(Failure::new("invalid", "ops must be a TOML table"));
-    }
-    if document
-        .get("ops")
-        .and_then(|ops| ops.get("rename_presets"))
-        .is_some_and(|presets| presets.as_array().is_none())
-    {
-        return Err(Failure::new("invalid", "ops.rename_presets must be an array"));
-    }
-    let mut presets = document
-        .get("ops")
-        .and_then(|ops| ops.get("rename_presets"))
-        .and_then(toml_edit::Item::as_array)
-        .cloned()
-        .unwrap_or_default();
-    if let Some((name, spec)) = change {
-        let name = name.trim();
-        if name.is_empty() || name.len() > 256 {
-            return Err(Failure::new("invalid", "Preset name must contain 1 to 256 bytes"));
-        }
-        let mut previous = None;
-        presets.retain(|entry| {
-            if entry
-                .as_inline_table()
-                .and_then(|table| table.get("name"))
-                .and_then(toml_edit::Value::as_str)
-                == Some(name)
-            {
-                previous = entry.as_inline_table().cloned();
-                false
-            } else {
-                true
-            }
+    #[test]
+    fn folder_zoom_preserves_fields_and_respects_inheritance_and_capacity() {
+        use hics_fm_core::{FolderKey, ViewState, ViewStore};
+        let mut store = ViewStore::new(2);
+        let a = FolderKey { path: "file:///a", important: false };
+        let b = FolderKey { path: "file:///b", important: false };
+        let child = FolderKey { path: "file:///a/%FF", important: false };
+        store.remember(&a, &{
+            let mut settings = ViewState::default();
+            settings.column_widths = [300, 0, 0, 0];
+            settings.sort_descending = true;
+            settings
         });
-        if let Some(spec) = spec {
-            if spec.len() > 65536 || presets.len() >= 64 {
-                return Err(Failure::new("invalid", "Preset limit exceeded"));
-            }
-            let fields: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(&spec).map_err(|error| Failure::new("invalid", error))?;
-            let mut settings = toml_edit::InlineTable::new();
-            for (key, field) in fields {
-                let value = match field {
-                    serde_json::Value::String(text) => toml_edit::Value::from(text),
-                    serde_json::Value::Bool(enabled) => toml_edit::Value::from(enabled),
-                    serde_json::Value::Number(number) => toml_edit::Value::from(
-                        number
-                            .as_i64()
-                            .ok_or_else(|| Failure::new("invalid", "Preset number out of range"))?,
-                    ),
-                    _ => return Err(Failure::new("invalid", "Invalid preset field")),
-                };
-                settings.insert(&key, value);
-            }
-            let mut entry = previous.unwrap_or_default();
-            entry.insert("name", name.into());
-            entry.insert("spec", settings.into());
-            presets.push(entry);
-        }
-        settings_table(&mut document, &["ops"])?.insert("rename_presets", value(presets.clone()));
-        let encoded = document.to_string();
-        if encoded.len() as u64 > MAX_CONFIG_BYTES {
-            return Err(Failure::new("write", "updated configuration exceeds 1 MiB"));
-        }
-        let parent =
-            path.parent().ok_or_else(|| Failure::new("write", "no configuration parent"))?;
-        fs::create_dir_all(parent).map_err(|error| Failure::new("write", error))?;
-        write_atomic(path, encoded.as_bytes()).map_err(|error| Failure::new("write", error))?;
+        assert!(remember_zoom(&mut store, &a, 48), "zoom 48 not recorded for first folder");
+        assert!(!remember_zoom(&mut store, &a, 48), "identical zoom caused redundant write");
+        let restored = store.resolve(&a);
+        assert_eq!(restored.column_widths[0], 300);
+        assert!(restored.sort_descending, "zoom change discarded descending order");
+        assert_eq!(store.resolve(&child).zoom, 48);
+        assert_eq!(store.resolve(&b).zoom, 0);
+        assert!(remember_zoom(&mut store, &child, 32), "child override 32 not recorded");
+        assert_eq!(store.resolve(&a).zoom, 48);
+        assert_eq!(store.resolve(&child).zoom, 32);
+        assert!(remember_zoom(&mut store, &b, 16), "second folder zoom 16 not recorded");
+        assert_eq!(store.len(), 2);
+        assert_eq!(store.resolve(&child).zoom, 32);
     }
-    let mut output = Vec::new();
-    for preset in presets.iter().take(64) {
-        let table = preset
-            .as_inline_table()
-            .ok_or_else(|| Failure::new("invalid", "Invalid rename preset"))?;
-        let name = table
-            .get("name")
-            .and_then(toml_edit::Value::as_str)
-            .ok_or_else(|| Failure::new("invalid", "Missing preset name"))?;
-        let settings = table
-            .get("spec")
-            .and_then(toml_edit::Value::as_inline_table)
-            .ok_or_else(|| Failure::new("invalid", "Missing preset settings"))?;
-        let mut fields = serde_json::Map::new();
-        for (key, field) in settings.iter() {
-            let field = if let Some(value) = field.as_str() {
-                serde_json::json!(value)
-            } else if let Some(value) = field.as_bool() {
-                serde_json::json!(value)
-            } else if let Some(value) = field.as_integer() {
-                serde_json::json!(value)
+
+    #[test]
+    fn invalid_config_repair_preserves_unknown_keys() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        let original = "version=1\n[future]\noption='untouched'\n[view]\nsize_units='invalid'\nfuture_nested=7\n[kbd.bindings]\n\"future.action\"=[\"Ctrl+Shift+F\"]\n[ops.copy]\nfuture_copy=1\n[search.index]\nfuture_index=2\n[[ops.rename_presets]]\nfuture_meta=1\n";
+        std::fs::write(&path, original)?;
+        save(&path, true).map_err(|error| format!("{error:?}"))?;
+        let text = std::fs::read_to_string(&path)?;
+        let document = text.parse::<DocumentMut>()?;
+        assert_eq!(
+            document.get("future").and_then(|v| v.get("option")).and_then(|v| v.as_str()),
+            Some("untouched"),
+            "repair must preserve unknown top-level keys: {text}"
+        );
+        assert_eq!(
+            document["view"]["future_nested"].as_integer(),
+            Some(7),
+            "repair must preserve unknown keys inside known tables: {text}"
+        );
+        assert_eq!(
+            document["kbd"]["bindings"]["future.action"][0].as_str(),
+            Some("Ctrl+Shift+F"),
+            "repair must preserve unknown action bindings: {text}"
+        );
+        assert_eq!(
+            document["ops"]["copy"]["future_copy"].as_integer(),
+            Some(1),
+            "repair must preserve unknown keys under ops.copy: {text}"
+        );
+        assert_eq!(
+            document["search"]["index"]["future_index"].as_integer(),
+            Some(2),
+            "repair must preserve unknown keys under search.index: {text}"
+        );
+        assert!(
+            text.contains("future_meta"),
+            "repair must preserve unknown keys inside rename presets: {text}"
+        );
+        assert_eq!(
+            document.get("view").and_then(|v| v.get("single_click_open")).and_then(|v| v.as_bool()),
+            Some(true),
+            "explicit change must be applied: {text}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rename_preset_update_preserves_unknown_fields() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "version=1\n[ops]\nrename_presets = [{ name = \"P\", spec = { pattern = \"x\" }, future_meta = 1 }]\n",
+        )?;
+        rename_presets_at(&path, Some(("P".into(), Some(r#"{"pattern":"y"}"#.into()))))
+            .map_err(|error| format!("{error:?}"))?;
+        let text = std::fs::read_to_string(&path)?;
+        let document = text.parse::<DocumentMut>()?;
+        assert_eq!(
+            document["ops"]["rename_presets"][0]["future_meta"].as_integer(),
+            Some(1),
+            "updated preset must preserve unknown fields: {text}"
+        );
+        assert_eq!(
+            document["ops"]["rename_presets"][0]["spec"]["pattern"].as_str(),
+            Some("y"),
+            "updated preset must carry the new spec: {text}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rename_selection_defaults_and_shared_writes_preserve_other_policy() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        assert!(
+            PreferencesModelRust::default().rename_select_basename_only,
+            "basename selection default disabled"
+        );
+        assert_eq!(
+            load_policies(&path).map_err(|failure| failure.details)?,
+            (false, false, true, 1200, None, 100, false, false, false, 0, 700)
+        );
+        fs::write(
+            &path,
+            "version = 1\n[view]\nsingle_click_open = true\n[interaction]\nrename_select_basename_only = true # selection\nfuture_option = 42\n",
+        )?;
+        assert_eq!(
+            save_setting(&path, Change::RenameSelection(false))
+                .map_err(|failure| failure.details)?,
+            (true, false, false, 1200, None, 100, false, false, false, 0, 700)
+        );
+        assert_eq!(
+            load_policies(&path).map_err(|failure| failure.details)?,
+            (true, false, false, 1200, None, 100, false, false, false, 0, 700)
+        );
+        save(&path, false).map_err(|failure| failure.details)?;
+        assert_eq!(
+            load_policies(&path).map_err(|failure| failure.details)?,
+            (false, false, false, 1200, None, 100, false, false, false, 0, 700)
+        );
+        let text = fs::read_to_string(&path)?;
+        assert!(text.contains("# selection"), "rename policy write lost selection comment");
+        assert!(text.contains("future_option = 42"), "rename policy write removed future_option");
+        for invalid in [
+            "version = 1\ninteraction = false\n",
+            "version = 1\n[interaction]\nrename_select_basename_only = 'false'\n",
+        ] {
+            assert!(
+                decode(invalid.as_bytes()).is_err(),
+                "invalid preference accepted: {invalid:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn size_policy_roundtrips_and_survives_other_edits() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        fs::write(&path, "version=1\n[view]\nsize_units='si' # unit\nkeep=7\n")?;
+        for unit in [SizeUnits::Bytes, SizeUnits::Iec, SizeUnits::Si] {
+            save_setting(&path, Change::SizeUnits(unit)).map_err(|e| e.details)?;
+            save(&path, true).map_err(|e| e.details)?;
+            assert_eq!(
+                load_policies(&path).map_err(|e| e.details)?,
+                (true, false, true, 1200, Some(unit), 100, false, false, false, 0, 700)
+            );
+            let text = fs::read_to_string(&path)?;
+            assert!(
+                text.contains("# unit") && text.contains("keep=7"),
+                "unit {unit:?} lost adjacent settings: {text}"
+            );
+        }
+        for bad in ["12", "'unknown'", "false"] {
+            let config = format!("version=1\n[view]\nsize_units={bad}");
+            assert!(decode(config.as_bytes()).is_err(), "accepted invalid view.size_units={bad}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn unknown_keys_survive_roundtrip() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        fs::write(
+            &path,
+            "# keep this comment\nversion = 1\n[view]\nzoom = 48\nsingle_click_open = false # click policy\n[future]\noption = 'untouched'\n",
+        )?;
+        save(&path, true).map_err(|failure| failure.details)?;
+        assert!(
+            load(&path).map_err(|failure| failure.details)?,
+            "enabled click policy did not reload"
+        );
+        let text = fs::read_to_string(&path)?;
+        assert!(text.contains("# keep this comment"), "saving policy removed unrelated comment");
+        assert!(text.contains("# click policy"), "saving policy lost click comment");
+        let document = text.parse::<DocumentMut>()?;
+        assert_eq!(document["view"]["zoom"].as_integer(), Some(48));
+        assert_eq!(
+            document.get("future").and_then(|v| v.get("option")).and_then(|v| v.as_str()),
+            Some("untouched")
+        );
+        save(&path, false).map_err(|failure| failure.details)?;
+        assert!(
+            !load(&path).map_err(|failure| failure.details)?,
+            "disabled click policy reloaded as enabled"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_repair_keeps_exact_bad_bytes_and_existing_backup() -> TestResult {
+        for invalid in [
+            b"version = 9\n".as_slice(),
+            b"invalid\xff",
+            b"version = 1\n[view]\nsingle_click_open = 1\n",
+        ] {
+            let root = tempfile::tempdir()?;
+            let path = root.path().join("config.toml");
+            fs::write(&path, invalid)?;
+            fs::write(root.path().join("config.toml.bak"), b"older backup")?;
+            assert!(load(&path).is_err(), "damaged config accepted before repair");
+            assert_eq!(fs::read(&path)?, invalid, "reading must not mutate the config");
+            if invalid.starts_with(b"version = 9") {
+                assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
+                assert!(load(&path).is_err(), "damaged config unexpectedly readable during backup");
+                hics_fm_test_fs::assert_absent!(root.path().join("config.toml.bak.2"));
+            }
+            save(&path, true).map_err(|failure| failure.details)?;
+            assert_eq!(fs::read(root.path().join("config.toml.bak"))?, b"older backup");
+            assert_eq!(fs::read(root.path().join("config.toml.bak.1"))?, invalid);
+            assert!(
+                load(&path).map_err(|failure| failure.details)?,
+                "repaired config did not restore enabled policy"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn non_regular_configs_are_refused_without_waiting_for_a_fifo_writer() -> TestResult {
+        use std::{
+            ffi::CString,
+            os::unix::{ffi::OsStrExt, fs::symlink},
+        };
+        let root = tempfile::tempdir()?;
+        let fifo = root.path().join("fifo.toml");
+        let name = CString::new(fifo.as_os_str().as_bytes())?;
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            name.as_c_str(),
+            rustix::fs::Mode::from_bits_retain(0o600),
+        )
+        .map_err(io::Error::from)?;
+        let failure = load(&fifo).err().ok_or("FIFO config was accepted")?;
+        assert_eq!(failure.code, "read");
+        let failure = load(root.path()).err().ok_or("directory config was accepted")?;
+        assert_eq!(failure.code, "read");
+        let regular = root.path().join("regular.toml");
+        fs::write(&regular, "version = 1\n[view]\nsingle_click_open = true\n")?;
+        let link = root.path().join("linked.toml");
+        symlink(&regular, &link)?;
+        assert!(
+            load(&link).map_err(|failure| failure.details)?,
+            "valid policy inaccessible via {link:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn display_policy_roundtrip_and_validation() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("settings.toml");
+        for mode in [1, 2, 0] {
+            save_setting(&path, Change::ThemeMode(mode)).map_err(|e| e.details)?;
+            save_setting(&path, Change::CompactRows(true)).map_err(|e| e.details)?;
+            let settings = load_policies(&path).map_err(|e| e.details)?;
+            assert!(settings.8, "compact rows lost after saving mode {mode}");
+            assert_eq!(settings.9, mode, "theme lost after writing compact rows");
+        }
+        for bad in ["theme_mode=-1", "theme_mode=3", "theme_mode=true", "compact_rows=1"] {
+            std::fs::write(&path, format!("version=1\n[a11y]\n{bad}\n"))?;
+            assert!(load_policies(&path).is_err(), "accepted invalid setting {bad}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn drag_open_interval() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("settings.toml");
+        assert_eq!(load_policies(&path).map_err(|e| e.details)?.10, 700, "default delay");
+        for ms in [599, 600, 700, 900, 901] {
+            std::fs::write(&path, format!("version=1\n[interaction]\ndrag_open_folder_ms={ms}\n"))?;
+            let result = load_policies(&path);
+            if (600..=900).contains(&ms) {
+                assert_eq!(result.map_err(|e| e.details)?.10, ms, "configured delay");
             } else {
-                return Err(Failure::new("invalid", "Invalid preset setting"));
-            };
-            fields.insert(key.into(), field);
+                assert!(result.is_err(), "accepted {ms} ms");
+            }
         }
-        output.push(serde_json::json!({"name":name,"spec":fields}));
+        Ok(())
     }
-    serde_json::to_string(&output).map_err(|error| Failure::new("invalid", error))
-}
+    #[test]
+    fn hover_default_and_persistence() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("settings.toml");
+        assert!(!load_policies(&path).map_err(|e| e.details)?.1, "hover must default off");
+        save_setting(&path, Change::HoverPreview(true)).map_err(|e| e.details)?;
+        assert!(load_policies(&path).map_err(|e| e.details)?.1, "saved hover policy lost");
+        save_setting(&path, Change::HoverPreview(false)).map_err(|e| e.details)?;
+        assert!(!load_policies(&path).map_err(|e| e.details)?.1, "hover must turn off");
+        Ok(())
+    }
 
-pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    let parent = path.parent().ok_or_else(|| io::Error::other("no configuration parent"))?;
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
-    temporary.write_all(bytes)?;
-    temporary.as_file().sync_all()?;
-    temporary.persist(path).map_err(|error| error.error)?;
-    Ok(())
-}
+    #[test]
+    fn setting_growth_cannot_publish_a_config_that_exceeds_the_read_limit() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        let prefix = "version = 1\n[view]\nsingle_click_open = true\n#";
+        let original = format!("{prefix}{}\n", "x".repeat(1024 * 1024 - prefix.len() - 1));
+        assert_eq!(original.len() as u64, MAX_CONFIG_BYTES);
+        fs::write(&path, &original)?;
+        assert!(
+            load(&path).map_err(|failure| failure.details)?,
+            "initial enabled policy missing near size cap"
+        );
+        save(&path, true).map_err(|failure| failure.details)?;
+        assert_eq!(fs::read(&path)?, original.as_bytes());
+        let failure = save(&path, false).err().ok_or("oversized update was accepted")?;
+        assert_eq!(failure.code, "write");
+        assert_eq!(
+            fs::read(&path)?,
+            original.as_bytes(),
+            "rejected growth must leave the exact original bytes intact"
+        );
+        assert!(
+            load(&path).map_err(|failure| failure.details)?,
+            "rejected growth changed saved policy"
+        );
+        Ok(())
+    }
 
-#[cfg(test)]
-mod tests;
+    #[test]
+    fn failed_io_does_not_report_a_saved_policy_or_replace_original_bytes() -> TestResult {
+        let root = tempfile::tempdir()?;
+        let path = root.path().join("config.toml");
+        assert!(
+            !load(&path).map_err(|failure| failure.details)?,
+            "failed write enabled preference"
+        );
+        fs::create_dir(&path)?;
+        assert!(
+            write_atomic(&path, b"version = 1\n").is_err(),
+            "atomic write unexpectedly succeeded on invalid target"
+        );
+        assert_eq!(
+            fs::read_dir(root.path())?.count(),
+            1,
+            "failed rename cleans only its own temporary file"
+        );
+        assert!(save(&path, true).is_err(), "saving over directory returned success");
+        assert!(path.is_dir(), "save replaced directory {path:?}");
+        fs::remove_dir(&path)?;
+        let too_large = vec![b'#'; 1024 * 1024 + 1];
+        fs::write(&path, &too_large)?;
+        assert!(save(&path, true).is_err(), "unwritable config reported success");
+        assert_eq!(fs::read(&path)?, too_large);
+        Ok(())
+    }
+
+    #[test]
+    fn quick_view_pixel_limit_cannot_raise_decoder_ceiling() -> TestResult {
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        for key in ["thumbs.preview_max_pixels", r#""org.hics.files.thumbs.preview_max_pixels""#] {
+            for value in [-1_i64, 0, 1, 10_000_000, 128_000_000, 128_000_001] {
+                std::fs::write(&path, format!("version=1\n{key}={value}\n"))?;
+                let expected = if (1..=128_000_000).contains(&value) { value } else { 128_000_000 };
+                assert_eq!(preview_max_pixels(Some(&path)), u64::try_from(expected)?);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exec_double_click_config_wins_over_the_session_answer() -> TestResult {
+        for (configured, remembered, expected) in [
+            (Some("launch"), 0, "launch"),
+            (Some("open"), 2, "open"),
+            (Some("ask"), 1, "ask"),
+            (None, 0, "ask"),
+            (None, 1, "open"),
+            (None, 2, "launch"),
+            (Some("invalid"), 1, "open"),
+            (Some("invalid"), 0, "ask"),
+        ] {
+            assert_eq!(
+                exec_double_click_for_test(configured, remembered),
+                expected,
+                "mode for config {configured:?} remembered {remembered}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn remembering_a_double_click_answer_changes_the_default_answer_only() -> TestResult {
+        remember_exec_double_click("open");
+        assert_eq!(exec_double_click_for_remembered_test(), "open", "open was not remembered");
+        remember_exec_double_click("launch");
+        assert_eq!(
+            exec_double_click_for_remembered_test(),
+            "launch",
+            "launch did not replace the session answer"
+        );
+        remember_exec_double_click("invalid");
+        assert_eq!(
+            exec_double_click_for_remembered_test(),
+            "ask",
+            "invalid session answer must fall back to asking"
+        );
+        Ok(())
+    }
+
+    fn exec_double_click_for_test(configured: Option<&str>, remembered: u8) -> &'static str {
+        super::resolve_exec_double_click(configured, remembered)
+    }
+
+    fn exec_double_click_for_remembered_test() -> &'static str {
+        // Isolate from any real user configuration while keeping the session atom.
+        super::resolve_exec_double_click(None, super::remembered_exec_mode())
+    }
+
+    #[test]
+    fn copy_settings_require_explicit_normal_and_repair_invalid_policy() -> TestResult {
+        let absent = copy_settings_from(b"version=1\n");
+        assert!(absent.reflink && !absent.normal_batch, "missing policy weakened durability");
+        for (mode, normal) in [("strict", false), ("normal", true)] {
+            let config =
+                format!("version=1\n[ops.copy]\nbatch_durability='{mode}'\nreflink=false\n");
+            let settings = copy_settings_from(config.as_bytes());
+            assert_eq!(settings.normal_batch, normal, "unexpected policy for {mode}");
+            assert!(!settings.reflink, "independent copy lost for {mode}");
+        }
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("config.toml");
+        let invalid =
+            b"version=1\n[ops.copy]\nbatch_durability=true\nreflink='unknown'\nfuture=42\n";
+        let safe = copy_settings_from(invalid);
+        assert!(!safe.reflink && !safe.normal_batch, "invalid config enabled copy optimization");
+        std::fs::write(&path, invalid)?;
+        save(&path, true).map_err(|error| format!("{error:?}"))?;
+        let repaired = std::fs::read(&path)?;
+        let document = decode(&repaired).map_err(|error| format!("{error:?}"))?;
+        assert_eq!(document["ops"]["copy"]["future"].as_integer(), Some(42), "lost future key");
+        let policy = copy_settings_from(&repaired);
+        assert!(!policy.reflink && !policy.normal_batch, "repair enabled copy optimization");
+        assert_eq!(
+            std::fs::read(temp.path().join("config.toml.bak"))?,
+            invalid,
+            "lost original config"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn checked_table_paths_keep_unknown_inline_keys_and_refuse_scalar() -> TestResult {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "version=1\nview={future=42, single_click_open=false}\n")?;
+        save_setting(&path, Change::SingleClick(true)).map_err(|e| e.details)?;
+        let document = decode(&std::fs::read(&path)?).map_err(|e| e.details)?;
+        let section = document.get("view").ok_or("lost view")?;
+        assert_eq!(section.get("future").and_then(|v| v.as_integer()), Some(42), "unknown key");
+        assert_eq!(
+            section.get("single_click_open").and_then(|v| v.as_bool()),
+            Some(true),
+            "live field"
+        );
+        let mut invalid = "version=1\nview=7\n".parse::<DocumentMut>()?;
+        let before = invalid.to_string();
+        assert!(settings_table(&mut invalid, &["view"]).is_err(), "scalar is not a section");
+        assert_eq!(invalid.to_string(), before, "rejected path mutated document");
+        Ok(())
+    }
+}
 
 #[cfg(test)]
 mod l2_codec_tests {

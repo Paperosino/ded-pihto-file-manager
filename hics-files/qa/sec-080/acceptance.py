@@ -56,7 +56,11 @@ SMOKE = "scripts/places-bookmarks-smoke.py"
 
 CONFIG_MODULES = (
     PREFERENCES,
+    "crates/hics-fm-qt/src/preferences/decode.rs",
+    "crates/hics-fm-qt/src/preferences/persistence.rs",
     VIEW_STORE,
+    "crates/hics-fm-qt/src/view_store/document.rs",
+    "crates/hics-fm-qt/src/view_store/locations.rs",
     BOOKMARKS,
     ROUTES,
     JUMP,
