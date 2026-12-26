@@ -2161,26 +2161,26 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     )
 
     # --- REQ-A11Y-017: focus after removal -----------------------------------
-    model_rs = read_text(root / "crates/hics-fm-qt/src/model.rs")
     mut_rs = read_text(root / "crates/hics-fm-qt/src/model/mutations.rs")
-    tree_tests = read_text(root / "crates/hics-fm-qt/src/model/tree_delete_selection_tests.rs")
-    visible_tests = read_text(root / "crates/hics-fm-qt/src/model/visible_selection_tests.rs")
-    focus_ok = all(token in model_rs for token in (
+    tree_source = read_text(root / "crates/hics-fm-qt/src/model/tree_delete.rs")
+    model_rs, _, tree_tests = tree_source.partition("#[cfg(test)]")
+    successor_source = read_text(root / "crates/hics-fm-qt/src/model.rs")
+    visible_tests = read_text(root / "crates/hics-fm-qt/src/model/selection.rs").partition("#[cfg(test)]")[2]
+    focus_ok = "(observed == Some(candidate.1)).then_some(candidate)" in successor_source and all(token in model_rs for token in (
         "fn candidates(&self, targets: &BTreeSet<String>)",
-        "self.order[index + 1..]",
-        ".chain(self.order[..index].iter().rev())",
+        ".skip(index + 1)",
+        ".chain(self.order.iter().take(index).rev())",
         "!targets.contains(uri)",
         "let lead_removed =",
         "if !cancelled {",
         "if let Some(successor) = successor {",
         "context.select(&successor, 0, &[])",
-        "(observed == Some(candidate.1)).then_some(candidate)",
     )) and bool(
         re.search(r"self\s*\.\s*candidates\(&targets\)\s*\.\s*into_iter\(\)\s*\.\s*find\(", model_rs)
     ) and bool(
         re.search(r"context\s*\.\s*contains\(\s*uri\s*,\s*&?\s*identity\s*\)", model_rs)
     ) and bool(
-        re.search(r"context\s*\.\s*move_lead\(\s*uri\s*\)", model_rs)
+        re.search(r"context\s*\.\s*move_lead\(\s*&?uri\s*\)", model_rs)
     ) and bool(
         re.search(r"self\s*\.\s*order\s*\.\s*iter\(\)\s*\.\s*find\s*\(", model_rs)
     )
@@ -2219,7 +2219,11 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     trash_panel = sources.get("TrashPanel.qml", "")
     trash_missing_focus = []
     for match in re.finditer(r"trashModel\.(?:restore|purge|restoreWithAlternative|emptyAll)\s*\(", trash_panel):
-        after = trash_panel[match.start():match.start() + 320]
+        # Keep the check inside the branch containing the action. Indentation
+        # and translated comments must not change the inspected range.
+        opening = trash_panel.rfind("{", 0, match.start())
+        closing = find_matching_brace(trash_panel, opening) if opening >= 0 else -1
+        after = trash_panel[match.end():closing] if closing > match.end() else ""
         if not FOCUS_TRANSFER.search(after):
             trash_missing_focus.append(
                 f"TrashPanel.qml:{line_of(trash_panel, match.start())} {match.group(0).split('(')[0]}()"

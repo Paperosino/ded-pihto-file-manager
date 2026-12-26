@@ -800,36 +800,8 @@ struct PendingCreated {
     after_generation: u64,
     create: bool,
 }
-fn publication_identity_matches(
-    expected: hics_fm_vfs::LocalIdentity,
-    actual: Option<hics_fm_vfs::LocalIdentity>,
-) -> bool {
-    // Preserve the provider's frozen observation, including optional fields. Known
-    // fields may not disappear/change; absent birth/mount inherits the provider's
-    // weaker identity guarantee and cannot prove absence of inode reuse/remount.
-    actual == Some(expected)
-}
-fn publication_entry_matches(
-    target: &Uri,
-    observed_uri: Option<&Uri>,
-    expected: hics_fm_vfs::LocalIdentity,
-    actual: Option<hics_fm_vfs::LocalIdentity>,
-) -> bool {
-    observed_uri == Some(target) && publication_identity_matches(expected, actual)
-}
-fn publication_selection_admitted(
-    context: &hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>,
-    target: &Uri,
-    identity: &hics_fm_vfs::LocalIdentity,
-    create: bool,
-    revision: u64,
-) -> bool {
-    if create {
-        context.revision() == revision
-    } else {
-        context.contains(target.as_str(), identity) && context.lead() == Some(target.as_str())
-    }
-}
+mod publication;
+use publication::{publication_entry_matches, publication_selection_admitted};
 fn namespace_receipt_identity(
     receipt: &hics_fm_ops::Receipt,
     renamed: Option<hics_fm_vfs::LocalIdentity>,
@@ -849,101 +821,8 @@ type TreeReceipt = (String, hics_fm_vfs::LocalIdentity);
 type TreeSelectionOwner =
     Arc<std::sync::Mutex<hics_fm_core::SelectionContext<hics_fm_vfs::LocalIdentity>>>;
 
-struct TreeDeleteSelectionIntent {
-    owner: TreeSelectionOwner,
-    revision: u64,
-    generation: u64,
-    lead: Option<String>,
-    order: Vec<TreeReceipt>,
-}
-impl TreeDeleteSelectionIntent {
-    fn capture(model: &qobject::FolderModel, tree: bool) -> Self {
-        let owner = Arc::clone(&model.rust().selection_context);
-        let context = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let revision = context.revision();
-        let lead = context.lead().map(str::to_owned);
-        drop(context);
-        Self {
-            owner,
-            revision,
-            lead,
-            generation: model.rust().generation,
-            order: if tree { model.tree_context_order() } else { model.context_order() },
-        }
-    }
-    fn candidates(&self, targets: &BTreeSet<String>) -> Vec<TreeReceipt> {
-        self.lead
-            .as_ref()
-            .and_then(|lead| self.order.iter().position(|(uri, _)| uri == lead))
-            .map(|index| {
-                self.order
-                    .iter()
-                    .skip(index + 1)
-                    .chain(self.order.iter().take(index).rev())
-                    .filter(|(uri, _)| !targets.contains(uri))
-                    .cloned()
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-    fn apply(
-        &self,
-        owner: &TreeSelectionOwner,
-        generation: u64,
-        removed: &[TreeReceipt],
-        successor: Option<TreeReceipt>,
-        cancelled: bool,
-    ) {
-        if self.order.is_empty()
-            || generation != self.generation
-            || !Arc::ptr_eq(&self.owner, owner)
-        {
-            return;
-        }
-        let mut context = owner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if context.revision() != self.revision || removed.is_empty() {
-            return;
-        }
-        for receipt in removed {
-            if context.contains(&receipt.0, &receipt.1) {
-                context.select(receipt, 1, &[]);
-            }
-        }
-        let lead_removed =
-            self.lead.as_ref().is_some_and(|lead| removed.iter().any(|(uri, _)| uri == lead));
-        if !lead_removed {
-            if let Some(lead) = &self.lead {
-                context.move_lead(lead);
-            }
-        } else if context.is_empty() {
-            context.clear();
-            if !cancelled {
-                if let Some(successor) = successor {
-                    context.select(&successor, 0, &[]);
-                }
-            }
-        } else {
-            // REQ-A11Y-017: the removed lead hands focus to the next surviving selected
-            // row after it (then previous), not to whichever selected row happens to be
-            // first in original order. Keep the original-order scan only as a fallback.
-            let targets: BTreeSet<String> = removed.iter().map(|(uri, _)| uri.clone()).collect();
-            let next_lead = self
-                .candidates(&targets)
-                .into_iter()
-                .find(|(uri, identity)| context.contains(uri, identity))
-                .map(|(uri, _)| uri)
-                .or_else(|| {
-                    self.order
-                        .iter()
-                        .find(|(uri, identity)| context.contains(uri, identity))
-                        .map(|(uri, _)| uri.clone())
-                });
-            if let Some(uri) = next_lead {
-                context.move_lead(&uri);
-            }
-        }
-    }
-}
+mod tree_delete;
+use tree_delete::TreeDeleteSelectionIntent;
 fn validated_tree_successor(
     candidate: TreeReceipt,
     observed: Option<hics_fm_vfs::LocalIdentity>,
@@ -1091,21 +970,7 @@ mod views;
 #[path = "model/window.rs"]
 mod window;
 
-fn listing_failure_kind(error: &VfsError) -> &'static str {
-    match error {
-        VfsError::Unsupported { op: "read_rar" | "solid_over_limit", scheme: "archive" } => {
-            "archiveLimit"
-        },
-        VfsError::Timeout => "timeout",
-        VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ESTALE) => "stale",
-        VfsError::Io { source, .. } if source.raw_os_error() == Some(libc::ENOTCONN) => {
-            "disconnected"
-        },
-        VfsError::NotFound { .. } => "missing",
-        VfsError::PermissionDenied { .. } => "denied",
-        _ => "other",
-    }
-}
+use collection::listing_failure_kind;
 
 /// Bit positions of the open layers for [`FolderModel::escape_layer`], mirroring the
 /// interface's own flags so a call site reads as a set rather than seven booleans.
@@ -1171,149 +1036,11 @@ pub(crate) use support::location_text;
 
 use support::local_path_of;
 
-type CheckedTrashSource = (Uri, std::path::PathBuf, hics_fm_vfs::LocalIdentity);
-
-/// Group only component ancestors, preserving raw path bytes. The shallowest selected
-/// source owns the complete subtree; preflight below must prove it is a directory.
-fn tree_trash_groups(mut sources: Vec<CheckedTrashSource>) -> Vec<Vec<CheckedTrashSource>> {
-    sources.sort_by_key(|(_, path, _)| path.components().count());
-    let mut roots: BTreeMap<std::path::PathBuf, usize> = BTreeMap::new();
-    let mut groups: Vec<Vec<CheckedTrashSource>> = Vec::new();
-    for source in sources {
-        let root = source.1.ancestors().skip(1).find_map(|parent| roots.get(parent).copied());
-        if let Some(group) = root.and_then(|index| groups.get_mut(index)) {
-            group.push(source);
-        } else {
-            roots.insert(source.1.clone(), groups.len());
-            groups.push(vec![source]);
-        }
-    }
-    groups
-}
-
-/// Observe on the worker only. Never replace a captured identity with fresh metadata.
-/// Each intermediate path is checked once per disjoint root, without following links.
-async fn preflight_tree_trash(
-    group: &[CheckedTrashSource],
-    generation: u64,
-    cancellation: &CancellationToken,
-) -> Result<(), String> {
-    let Some((_, root, _)) = group.first() else { return Ok(()) };
-    let mut observed = BTreeMap::new();
-    for (uri, path, expected) in group {
-        if path.components().any(|part| {
-            matches!(part, std::path::Component::ParentDir | std::path::Component::CurDir)
-        }) {
-            return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
-        }
-        if cancellation.is_cancelled() {
-            return Err(crate::model::message("operation_cancelled", &[]).to_string());
-        }
-        let metadata = LocalBackend
-            .stat(
-                uri,
-                hics_fm_vfs::Follow::NoFollow,
-                StatSync::Refresh,
-                OpContext::new(DirGeneration(generation)),
-            )
-            .await
-            .map_err(|error| error.to_string())?;
-        if !metadata.local_identity.is_some_and(|actual| expected.matches_observation(actual)) {
-            return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
-        }
-        observed.insert(path.clone(), metadata.kind);
-    }
-    for (_, path, _) in group.iter().skip(1) {
-        for parent in path.ancestors().skip(1) {
-            if !parent.starts_with(root) {
-                return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
-            }
-            let kind = if let Some(kind) = observed.get(parent) {
-                *kind
-            } else {
-                if cancellation.is_cancelled() {
-                    return Err(crate::model::message("operation_cancelled", &[]).to_string());
-                }
-                let uri = Uri::from_absolute_bytes(parent.as_os_str().as_bytes())
-                    .map_err(|error| error.to_string())?;
-                let metadata = LocalBackend
-                    .stat(
-                        &uri,
-                        hics_fm_vfs::Follow::NoFollow,
-                        StatSync::Refresh,
-                        OpContext::new(DirGeneration(generation)),
-                    )
-                    .await
-                    .map_err(|error| error.to_string())?;
-                observed.insert(parent.to_path_buf(), metadata.kind);
-                metadata.kind
-            };
-            if kind != EntryKind::Directory {
-                return Err(message(codes::SOURCE_CHANGED, &[]).to_string());
-            }
-            if parent == root {
-                break;
-            }
-        }
-    }
-    if cancellation.is_cancelled() {
-        return Err(crate::model::message("operation_cancelled", &[]).to_string());
-    }
-    Ok(())
-}
-
-/// Freeze the listed identity together with its exact URI/path, without filesystem access.
-fn checked_trash_source(
-    uri: Uri,
-    expected: Option<hics_fm_vfs::LocalIdentity>,
-) -> Result<CheckedTrashSource, QString> {
-    let expected = expected.ok_or_else(|| message(codes::MISSING_SOURCE_IDENTITY, &[]))?;
-    let path = local_path_of(&uri).ok_or_else(|| message(codes::SOURCE_CHANGED, &[]))?;
-    Ok((uri, path, expected))
-}
-
-/// Decode without looking at the current view or silently accepting URI-only sources.
-fn destructive_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
-    let sources = crate::copy_sources::decode(text)?;
-    if sources.iter().any(|source| source.expected.is_none()) {
-        return Err(message(codes::MISSING_SOURCE_IDENTITY, &[]).to_string());
-    }
-    Ok(sources)
-}
-
-/// Tree destructive snapshots refuse repeated records rather than inheriting the
-/// clipboard decoder's deduplication policy. Other APIs retain their existing policy.
-fn strict_tree_sources(text: &str) -> Result<Vec<crate::copy_sources::Source>, String> {
-    let sources = destructive_sources(text)?;
-    let records: Vec<serde_json::Value> =
-        serde_json::from_str(text).map_err(|error| error.to_string())?;
-    if records.len() != sources.len() {
-        return Err(crate::model::message("selection_duplicate", &[]).to_string());
-    }
-    Ok(sources)
-}
-
-fn source_names_snapshot(text: &str) -> Result<String, String> {
-    let names = destructive_sources(text)?
-        .into_iter()
-        .map(|source| {
-            let bytes = source.uri.local_bytes();
-            let name = bytes.rsplit(|byte| *byte == b'/').next().unwrap_or_default();
-            EntryName::new(name.to_vec())
-                .map(|name| name.display_one_line().into_owned())
-                .map_err(|error| error.to_string())
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    let encoded = serde_json::to_string(&names).map_err(|error| error.to_string())?;
-    if encoded.len() > crate::copy_sources::MAX_BYTES {
-        return Err("source_names_snapshot_limit".into());
-    }
-    Ok(encoded)
-}
-
-#[cfg(test)]
-#[path = "model/destructive_sources_tests.rs"]
-mod destructive_sources_tests;
+mod destructive_sources;
+use destructive_sources::{
+    CheckedTrashSource, checked_trash_source, destructive_sources, preflight_tree_trash,
+    source_names_snapshot, strict_tree_sources, tree_trash_groups,
+};
 
 /// Human-readable reason for a failed move (REQ-OPS-041/043).
 fn describe_move_error(error: &VfsError) -> QString {
@@ -1327,66 +1054,9 @@ fn describe_move_error(error: &VfsError) -> QString {
     }
 }
 
-/// Checked rename may already have published the object without proving its identity.
-/// Keep that outcome distinct from the legacy cross-filesystem retained-copy contract.
-fn describe_checked_trash_error(error: &VfsError) -> QString {
-    match error {
-        VfsError::Published { uri, source } => {
-            message(codes::TRASH_PUBLISHED_UNCERTAIN, &[uri.as_str(), &source.to_string()])
-        },
-        VfsError::Unsupported { op: "identity-checked cross-filesystem trash", .. } => {
-            message(codes::TRASH_OTHER_FILESYSTEM, &[])
-        },
-        other => describe_trash_error(other),
-    }
-}
-
-/// Keep the stable code visible without interpolating backend-controlled strings.
-pub(crate) fn vfs_guidance(error: &VfsError) -> QString {
-    let ui = error.ui_error();
-    message("vfs_diagnostic", &[&message(ui.guidance, &[]).to_string(), ui.code])
-}
-
-/// Localized reason for a failed trash attempt (REQ-OPS-063, REQ-I18N-002).
-///
-/// The backend returns a structured error; the sentence is chosen by code and translated
-/// in the Qt catalog, so no display text lives in Rust.
-fn describe_trash_error(error: &VfsError) -> QString {
-    match error {
-        VfsError::SourceChanged { .. } => message(codes::SOURCE_CHANGED, &[]),
-        VfsError::Published { uri, source } => {
-            message(codes::TRASH_COPY_RETAINED, &[uri.as_str(), &source.to_string()])
-        },
-        VfsError::AppendOnly { .. } => message("trash_append_only", &[]),
-        VfsError::Immutable { .. } => message("trash_immutable", &[]),
-        VfsError::ReadOnly { .. } => message(codes::TRASH_READ_ONLY, &[]),
-        VfsError::PermissionDenied { .. } => message(codes::TRASH_PERMISSION, &[]),
-        VfsError::NotFound { .. } => message(codes::TRASH_MISSING, &[]),
-        VfsError::InvalidInput(_) => message(codes::TRASH_REFUSED, &[error_message(error)]),
-        VfsError::Io { source, .. } => match source.raw_os_error() {
-            Some(libc::EROFS) => message(codes::TRASH_READ_ONLY, &[]),
-            Some(libc::EBUSY | libc::ETXTBSY) => message(codes::TRASH_BUSY, &[]),
-            Some(libc::EACCES) => message(codes::TRASH_NO_ACCESS, &[]),
-            Some(libc::EXDEV) => message(codes::TRASH_OTHER_FILESYSTEM, &[]),
-            _ => vfs_guidance(error),
-        },
-        other => vfs_guidance(other),
-    }
-}
-
-/// Intersect retained identities with the published projection. Display consumers and
-/// operation snapshots deliberately keep their existing visible-only contract.
-fn visible_selection_ids(selection: &Selection, rows: &BTreeMap<EntryId, i32>) -> Vec<EntryId> {
-    selection.ids().filter(|id| rows.contains_key(id)).collect()
-}
-
-#[cfg(test)]
-#[path = "model/visible_selection_tests.rs"]
-mod visible_selection_tests;
-
-#[cfg(test)]
-#[path = "model/trash_partial_message_tests.rs"]
-mod trash_partial_message_tests;
+mod trash_errors;
+pub(crate) use trash_errors::vfs_guidance;
+use trash_errors::{describe_checked_trash_error, describe_trash_error};
 
 use views::folder_state_key;
 
@@ -1412,9 +1082,6 @@ fn entry_source_snapshot(parent: &Uri, entry: &DirEntry) -> Option<String> {
 mod tree_snapshot;
 use tree_snapshot::{tree_state, uri_child_is_directory};
 mod extraction;
-#[cfg(test)]
-#[path = "model/tree_listing_tests.rs"]
-mod tree_listing_tests;
 
 /// Stable message codes reported to the Qt layer.
 ///
@@ -1435,24 +1102,8 @@ pub(crate) fn internal_state(key: &str) -> QString {
     message(codes::INTERNAL_STATE, &[key])
 }
 
-#[cfg(test)]
-#[path = "model/location_tests.rs"]
-mod location_tests;
-
-#[cfg(test)]
-#[path = "model/tree_delete_selection_tests.rs"]
-mod tree_delete_selection_tests;
-
 mod tree_rename_helpers;
 use tree_rename_helpers::{remap_tree_uri, rename_scope_matches, tree_rename_source};
-
-#[cfg(test)]
-#[path = "model/tree_rename_tests.rs"]
-mod tree_rename_tests;
-
-#[cfg(test)]
-#[path = "model/publication_receipt_tests.rs"]
-mod publication_receipt_tests;
 
 pub(crate) use ordering::secondary_key;
 
