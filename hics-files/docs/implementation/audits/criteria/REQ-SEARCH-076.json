@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEARCH-076",
   "spec": "| REQ-SEARCH-076 | Отмена поиска MUST срабатывать за ≤ 100 мс. | MUST | тест с искусственной задержкой |",
-  "build": "1e8f7ec3ac2c0a7b99276fabb12a50996c19f783",
-  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Тесты поиска перенесены в execution::tests вместе с run. Проверка точных фильтров после переноса.",
   "criteria": [
     {
       "condition": "Отмена поиска во время обхода и завершения процесса",
@@ -12,11 +12,11 @@
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace",
-        "rust:hics-fm-search:acceptance::cancel_disk_walk",
+        "rust:hics-fm-search:execution::tests::cancel_disk_walk",
         "gui:SEARCH"
       ],
       "route": "Поиск → отмена → Отмена поиска во время обхода и завершения процесса",
-      "check": "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace + rust:hics-fm-search:acceptance::cancel_disk_walk + gui:SEARCH"
+      "check": "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace + rust:hics-fm-search:execution::tests::cancel_disk_walk + gui:SEARCH"
     }
   ]
 }

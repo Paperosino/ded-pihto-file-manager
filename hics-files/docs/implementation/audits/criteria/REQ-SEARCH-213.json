@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEARCH-213",
   "spec": "| REQ-SEARCH-213 | Индексация ограничена явно выбранными корнями; класс `ionice` понижен; пауза на батарее | MUST | B6 | проверка конфига и поведения |",
-  "build": "4b48ed378440449c1cc88bdd9538221d583bd4bf",
-  "review": "Самопроверка §32. Проверка по независимым контрольным данным.",
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Тесты поиска перенесены в execution::tests вместе с run. Проверка точных фильтров после переноса.",
   "criteria": [
     {
       "condition": "Только выбранный корень, низкий приоритет диска и пауза на батарее",
@@ -12,11 +12,11 @@
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening",
-        "rust:hics-fm-search:acceptance::effective_index_worker_priority",
+        "rust:hics-fm-search:execution::tests::effective_index_worker_priority",
         "script:index-scope"
       ],
       "route": "Поиск → индексатор → UPower",
-      "check": "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening + rust:hics-fm-search:acceptance::effective_index_worker_priority + script:index-scope"
+      "check": "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening + rust:hics-fm-search:execution::tests::effective_index_worker_priority + script:index-scope"
     }
   ]
 }

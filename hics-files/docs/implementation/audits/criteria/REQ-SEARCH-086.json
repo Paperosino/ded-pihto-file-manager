@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-086",
+  "spec": "| REQ-SEARCH-086 | Поиск во время коммита MUST NOT возвращать ошибку и MUST NOT блокироваться дольше 200 мс. | SHOULD | тест с параллельным коммитом |",
+  "criteria": [
+    {
+      "condition": "Поиск во время коммита MUST NOT возвращать ошибку и MUST NOT блокироваться дольше 200 мс.",
+      "route": "hics-fm-search → execution::run → durable",
+      "expected": "Выдача без ошибки за 200 мс во время коммита",
+      "observed": "При prepare_commit найден needle.txt за <200 мс с partial=true. Один файл, ограничение времени ожидания, не общего времени обхода больших деревьев.",
+      "check": "rust:hics-fm-search:execution::tests::name_search_does_not_wait_for_pending_commit",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:execution::tests::name_search_does_not_wait_for_pending_commit"
+      ]
+    }
+  ],
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Сверены схема Tantivy и тест на реальном каталоге."
+}

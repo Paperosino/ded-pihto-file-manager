@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEC-144",
   "spec": "| REQ-SEC-144 | Удаление индекса MUST полностью удалять данные (без «остатков» в WAL/сегментах). | SHOULD |",
-  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
-  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Тесты поиска перенесены в execution::tests вместе с run. Проверка точных фильтров после переноса.",
   "criteria": [
     {
       "condition": "Удалить индекс после перезапуска",
@@ -12,10 +12,10 @@
       "verdict": "PASS",
       "probes": [
         "gui:SEARCH",
-        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
       ],
       "route": "Локальные данные → Удалить индекс после перезапуска",
-      "check": "gui:SEARCH + rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+      "check": "gui:SEARCH + rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
     }
   ]
 }

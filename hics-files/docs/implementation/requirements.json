@@ -5640,7 +5640,8 @@
         "crates/hics-fm-ops/src/journal.rs",
         "crates/hics-fm-qt/src/preview.rs",
         "crates/hics-fm-qt/src/view_store.rs",
-        "crates/hics-fm-qt/src/preferences.rs"
+        "crates/hics-fm-qt/src/preferences.rs",
+        "crates/hics-fm-search/src/execution.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-100.json",
@@ -5654,7 +5655,7 @@
         "rust:hics-fm-qt:trash_model::tests::unavailable_volume_suppresses_partial_trash_total",
         "rust:hics-fm-qt:preview::thumbnail_runtime::tests::utf8_cut_preserves_invalid_prefixes"
       ],
-      "remaining": "Два прямых внешних модуля (copy_job и search). В первом есть ещё четыре файла через path. Для полного критерия классифицировать 82 inline-модуля с именами, отличными от tests, и проверить размещение интеграционных тестов."
+      "remaining": "Внешний copy_job::tests подключает ещё четыре файла. В 81 встроенном модуле с именем, отличным от tests, обнаружено 297 тестовых функций. Перенести их с сохранением фильтров и проверить вложенные модули."
     },
     {
       "id": "REQ-ENG-101",
@@ -19278,8 +19279,8 @@
       "verification_evidence": [
         "test-search-cancel.py creates 500000 disk files. cancel_disk_walk signals from another thread at 5000 entries, five runs. This measures a responsive local volume. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md.",
         "docs/implementation/audits/criteria/REQ-SEARCH-020.json",
-        "rust:hics-fm-search:acceptance::cancel_disk_walk",
-        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
+        "rust:hics-fm-search:execution::tests::cancel_disk_walk",
+        "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation"
       ]
     },
     {
@@ -19299,7 +19300,7 @@
         "test-search-io.sh binds another directory in a private mount namespace and verifies equal st_dev, distinct mount IDs and no foreign matches in walk, name and content search. See docs/implementation/SEARCH_FILTER_INPUT_ACCEPTANCE.md.",
         "[Historical] crates/hics-fm-search/src/lib.rs index_and_walk_agree_across_changes; scripts/batch-rename-smoke.py --flow search",
         "docs/implementation/audits/criteria/REQ-SEARCH-021.json",
-        "rust:hics-fm-search:acceptance::nested_mount_and_symlink_are_excluded"
+        "rust:hics-fm-search:execution::tests::nested_mount_and_symlink_are_excluded"
       ]
     },
     {
@@ -19317,8 +19318,8 @@
       "verification_evidence": [
         "gitignore_policy_reopens_in_isolated_home verifies local exclusion, global rule creation and disabling rules in both modes. index_and_walk_agree_across_changes edits local rules. See docs/implementation/search-storage-acceptance.md.",
         "docs/implementation/audits/criteria/REQ-SEARCH-022.json",
-        "rust:hics-fm-search:acceptance::gitignore_policy_reopens_in_isolated_home",
-        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
+        "rust:hics-fm-search:execution::tests::gitignore_policy_reopens_in_isolated_home",
+        "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation"
       ]
     },
     {
@@ -19337,7 +19338,7 @@
         "exact_limit_is_not_truncation and --flow limit with 10001 files, 10000 displayed, visible notice and hidden empty state. See docs/implementation/search-storage-acceptance.md.",
         "docs/implementation/audits/criteria/REQ-SEARCH-023.json",
         "gui:LIMIT",
-        "rust:hics-fm-search:acceptance::exact_limit_is_not_truncation"
+        "rust:hics-fm-search:execution::tests::exact_limit_is_not_truncation"
       ]
     },
     {
@@ -19374,8 +19375,8 @@
       "verification_evidence": [
         "marker_cycles_and_cancelled_traversal in both modes, nested_mount_and_symlink_are_excluded on a real bind mount, gallery-independent search fixture with excluded duplicate. See docs/implementation/SEARCH_ACCESS_ACCEPTANCE.md.",
         "docs/implementation/audits/criteria/REQ-SEARCH-025.json",
-        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation",
-        "rust:hics-fm-search:acceptance::marker_cycles_and_cancelled_traversal"
+        "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation",
+        "rust:hics-fm-search:execution::tests::marker_cycles_and_cancelled_traversal"
       ]
     },
     {
@@ -19644,7 +19645,7 @@
         "scripts/gui-smoke.py",
         "scripts/batch-rename-smoke.py",
         "gui:SEARCH",
-        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
       ]
     },
     {
@@ -20143,13 +20144,13 @@
       "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/index_worker.rs",
-        "crates/hics-fm-search/src/acceptance.rs",
+        "crates/hics-fm-search/src/execution.rs",
         "docs/implementation/INDEX_PRIVACY.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEARCH-076.json",
         "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace",
-        "rust:hics-fm-search:acceptance::cancel_disk_walk",
+        "rust:hics-fm-search:execution::tests::cancel_disk_walk",
         "gui:SEARCH"
       ]
     },
@@ -20254,7 +20255,7 @@
         "crates/hics-fm-qt/cpp/smoke_batch_rename.inc",
         "scripts/batch-rename-smoke.py",
         "gui:SEARCH",
-        "rust:hics-fm-search:acceptance::unavailable_root_hides_old_index"
+        "rust:hics-fm-search:execution::tests::unavailable_root_hides_old_index"
       ]
     },
     {
@@ -20293,10 +20294,14 @@
       "level": "SHOULD",
       "status": "met",
       "implementation_evidence": [
-        "hics-fm-search/src/durable.rs schema 9. Nonblocking catalog lock with live name fallback while a writer holds its transaction."
+        "hics-fm-search/src/durable.rs schema 9. Nonblocking catalog lock with live name fallback while a writer holds its transaction.",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/execution.rs"
       ],
       "verification_evidence": [
-        "crates/hics-fm-search/src/acceptance.rs. name_search_does_not_wait_for_pending_commit held an actual prepared commit while querying a one-file tree, verified hit and elapsed <200ms. This is a lock wait test, not a latency bound for large walks. See docs/implementation/HEADLESS_SEARCH.md."
+        "crates/hics-fm-search/src/execution.rs. name_search_does_not_wait_for_pending_commit held an actual prepared commit while querying a one-file tree, verified hit and elapsed <200ms. This is a lock wait test, not a latency bound for large walks. See docs/implementation/HEADLESS_SEARCH.md.",
+        "rust:hics-fm-search:execution::tests::name_search_does_not_wait_for_pending_commit",
+        "docs/implementation/audits/criteria/REQ-SEARCH-086.json"
       ]
     },
     {
@@ -20405,10 +20410,14 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "hics-fm-search/src/durable.rs schema 9. Tantivy indexes and stores the full dev/ino pair within each root. Separate path field and distinct hardlink names."
+        "hics-fm-search/src/durable.rs schema 9. Tantivy indexes and stores the full dev/ino pair within each root. Separate path field and distinct hardlink names.",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/execution.rs"
       ],
       "verification_evidence": [
-        "crates/hics-fm-search/src/acceptance.rs. inode_term_survives_bulk_rename_and_preserves_aliases verified 1000 renamed files, original identity term, hardlink and replacement. Previously FieldNotFound(file_key). See docs/implementation/HEADLESS_SEARCH.md."
+        "crates/hics-fm-search/src/execution.rs. inode_term_survives_bulk_rename_and_preserves_aliases verified 1000 renamed files, original identity term, hardlink and replacement. Previously FieldNotFound(file_key). See docs/implementation/HEADLESS_SEARCH.md.",
+        "rust:hics-fm-search:execution::tests::inode_term_survives_bulk_rename_and_preserves_aliases",
+        "docs/implementation/audits/criteria/REQ-SEARCH-111.json"
       ]
     },
     {
@@ -20492,10 +20501,14 @@
       "level": "MUST",
       "status": "met",
       "implementation_evidence": [
-        "hics-fm-search/src/durable.rs schema 9. Tantivy indexes and stores the full dev/ino pair within each root. Separate path field and distinct hardlink names."
+        "hics-fm-search/src/durable.rs schema 9. Tantivy indexes and stores the full dev/ino pair within each root. Separate path field and distinct hardlink names.",
+        "crates/hics-fm-search/src/durable.rs",
+        "crates/hics-fm-search/src/execution.rs"
       ],
       "verification_evidence": [
-        "crates/hics-fm-search/src/acceptance.rs. inode_term_survives_bulk_rename_and_preserves_aliases verified 1000 renamed files, original identity term, hardlink and replacement. Previously FieldNotFound(file_key). See docs/implementation/HEADLESS_SEARCH.md."
+        "crates/hics-fm-search/src/execution.rs. inode_term_survives_bulk_rename_and_preserves_aliases verified 1000 renamed files, original identity term, hardlink and replacement. Previously FieldNotFound(file_key). See docs/implementation/HEADLESS_SEARCH.md.",
+        "rust:hics-fm-search:execution::tests::inode_term_survives_bulk_rename_and_preserves_aliases",
+        "docs/implementation/audits/criteria/REQ-SEARCH-211.json"
       ]
     },
     {
@@ -20525,7 +20538,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEARCH-213.json",
         "rust:hics-fm-search:durable::explicit_scope_survives_disconnect_without_widening",
-        "rust:hics-fm-search:acceptance::effective_index_worker_priority",
+        "rust:hics-fm-search:execution::tests::effective_index_worker_priority",
         "script:index-scope"
       ]
     },
@@ -21494,7 +21507,7 @@
         "scripts/gui-smoke.py",
         "scripts/batch-rename-smoke.py",
         "gui:SEARCH",
-        "rust:hics-fm-search:acceptance::private_catalogs_on_create_and_reopen",
+        "rust:hics-fm-search:execution::tests::private_catalogs_on_create_and_reopen",
         "rust:hics-fm-qt:view_store::tests::history_directory_is_private"
       ]
     },
@@ -21520,7 +21533,7 @@
         "scripts/batch-rename-smoke.py",
         "gui:SEARCH",
         "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
-        "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling"
+        "rust:hics-fm-search:execution::tests::marker_restricts_existing_index_and_nested_search_even_when_dangling"
       ]
     },
     {
@@ -21544,7 +21557,7 @@
         "scripts/gui-smoke.py",
         "scripts/batch-rename-smoke.py",
         "gui:SEARCH",
-        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
       ]
     },
     {
@@ -33953,7 +33966,7 @@
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-VIEW-110.json",
         "gui:BRANCH",
-        "rust:hics-fm-search:acceptance::branch_depth_bytes_exclusions_and_cancellation"
+        "rust:hics-fm-search:execution::tests::branch_depth_bytes_exclusions_and_cancellation"
       ]
     },
     {

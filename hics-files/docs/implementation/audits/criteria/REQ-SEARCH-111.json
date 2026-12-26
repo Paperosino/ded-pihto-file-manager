@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-111",
+  "spec": "| REQ-SEARCH-111 | Индекс ключуется `(st_dev, st_ino)`, путь — атрибут; переименование не ломает запись | MUST | G-06, уроки §6.5 | переименовать 1000 файлов, поиск находит |",
+  "criteria": [
+    {
+      "condition": "Индекс ключуется `(st_dev, st_ino)`, путь — атрибут; переименование не ломает запись",
+      "route": "hics-fm-search → execution::run → durable",
+      "expected": "Тот же ключ устройства и inode после переименования, отдельное хранение пути",
+      "observed": "После 1000 переименований выданы 1000 новых и ноль старых имён. Запрос Tantivy по file_key исходной пары проверяет сохранение идентичности, жёсткую ссылку и замену. В схеме path_bytes хранится отдельно с STORED.",
+      "check": "rust:hics-fm-search:execution::tests::inode_term_survives_bulk_rename_and_preserves_aliases",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:execution::tests::inode_term_survives_bulk_rename_and_preserves_aliases"
+      ]
+    }
+  ],
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Сверены схема Tantivy и тест на реальном каталоге."
+}

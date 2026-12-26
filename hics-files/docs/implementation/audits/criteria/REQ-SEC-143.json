@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEC-143",
   "spec": "| REQ-SEC-143 | «Не индексировать» MUST быть доступно per-каталог и глобально, и MUST работать. | MUST |",
-  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
-  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Тесты поиска перенесены в execution::tests вместе с run. Проверка точных фильтров после переноса.",
   "criteria": [
     {
       "condition": "Глобальное отключение и исключение поддерева",
@@ -13,10 +13,10 @@
       "probes": [
         "gui:SEARCH",
         "rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes",
-        "rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling"
+        "rust:hics-fm-search:execution::tests::marker_restricts_existing_index_and_nested_search_even_when_dangling"
       ],
       "route": "Локальные данные → Глобальное отключение и исключение поддерева",
-      "check": "gui:SEARCH + rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes + rust:hics-fm-search:acceptance::marker_restricts_existing_index_and_nested_search_even_when_dangling"
+      "check": "gui:SEARCH + rust:hics-fm-search:profile::tests::host_paths_isolate_search_writes + rust:hics-fm-search:execution::tests::marker_restricts_existing_index_and_nested_search_even_when_dangling"
     }
   ]
 }

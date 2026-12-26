@@ -1,101 +1,101 @@
 {
   "id": "REQ-SEC-144",
   "schema": 2,
-  "sources": "dc13e8017c4d252a4c1fd24b4b05fc7407d0155b03b7e08d3273602f932e27c8",
-  "requirement": "c60f0fc5331583e621f0719acf932074b1b8b9fe0d219697ab678802ae74f437",
-  "matrix": "aa62109aaa19be8c1a91833246487fff37d2ec8a99a1923ae1940ae6d8823e6f",
+  "sources": "83db09f8753cb5526adcde67094cc125057ea344616e0b1826bd515fecf41e48",
+  "requirement": "982ac528e94ac59791e5c7f14b927d24d4329fc7fe39937c6b90a643ab31b282",
+  "matrix": "bb1a74fa5f117a557be6cd5b16b204cac4a4419faa679c9f7fb122120ba3dc32",
   "spec": "75bb1500cb4613f493aa74cf48d733b17fc11ab54fa560b89dab8e8533114518",
   "status": "PASS",
   "mode": "development",
-  "base": "4fb07e9b285af07a90a24a5cad345b552a28cd13",
-  "binary": "3ca6c878205063452b43d46ae55bf4a3a91af42168886c6afb7cdae557b0f24d",
-  "cli": "9a4a6a4cab8de0c7e28ecd22b3d898a8f66db6092dc0c87e303e91c8271f29fe",
-  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "base": "d978edf921fb806f84d8ae814d55876fe88c4fe6",
+  "binary": "48872ce03989185749850d35c40243ddc2587c5dd3409fd3c1d724b52cec7130",
+  "cli": "67051a9ad98346a5a81be9b2917e02893a265b42862518618ed5c3c244406823",
+  "environment": "ac15ab1e911d278ce6d1ff05e3a8289ee4c49917c76bb45bdb4d3f5a9b434f1f",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "10c2864858c306bc7ef27f8891957f141929d4bf5dca2e7f725e68b55e5c6ae4"
+      "log": "405da3fcd380ac61fa02b249c2448fd85c640f239dd1e90918eccc91cebac404"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "33a527caede8081b7f43cb454230043db6bc64cbaffdccb8889b4a11b5afe202",
+      "cacheKey": "0d700d4df913fe7236744c6fcf2c8b9e04cc7ccef07f9e811d20dcc5543b137f",
       "reused": false
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "cda67c6ceb620523adf31ff0d497219c588177dd440daf7340dccb96f721aedf",
-      "cacheKey": "64817e7bea0bf6cb36c905ed49d57edef9f69d8e4d035630718662ca3c950314",
+      "log": "fc4e981eb9f627cb1a402f1235ef2732317501647b1301a5785ca13086bc42ac",
+      "cacheKey": "6d193a3df191030cb9e1caf7111946eaaad24dff4a30bd5d79e935b13ffa05cc",
       "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "f7e70d245d4a5c3098e1839b9c49143dd42003a42504cc9c16245475ff09dfed",
-      "cacheKey": "3e00118dba275907cb0d8afdf20553650dbd02961cf82a274b4831c1075eb019",
+      "log": "9e835ba1141e622dc80a26c840aa360a791b741ec11a959458ce49b9364d9a2f",
+      "cacheKey": "fbd68ebddaa3ffba63a329d4569e268f8788354469f71f5f7af4512c6a144b4c",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "1e39a9a0a3b8192e7f90ccf87d6e49d0cd38c866bac1f78edc71a169681ae3ed",
-      "cacheKey": "22ef0a2ec3f3b0ba8b806890e2eb21b25148b2df45087060e0944b5f41237990",
+      "log": "fe2848d6fdb2f63e696817257102a886c205b499640b075911e8466474bd5e6e",
+      "cacheKey": "1db0f39d0c8610b28b8ce0a2d2e3bf30a7328fe3d3623ffda7fa75b78b1f482b",
       "reused": false
     },
-    "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging": {
+    "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging": {
       "exit": 0,
       "status": "PASS",
-      "log": "40c8ec4ce6be800c24f88eab5f2f25dd4692535fc601214f0650ed03be735384",
-      "cacheKey": "7984ff0d2e3c44d94e08dd1528d939b4bf3dd53049fd601b15bd39df07ed4dec",
+      "log": "b1ea44576b88928bffdae8ed1c0b038d3b48b69b6c778e532a25aad1fad1a4b8",
+      "cacheKey": "8657e844dea5614c76c9b0ffcc728c8f8a0dec51e87c4b7e142786e63e8f2553",
       "reused": false
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
-      "cacheKey": "c97a07cae58a8113abed9c63e6b79e7826d05b57e1f404e562bf31b6ff935742",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "fb60b5919c3297e79771f4145da926a575700ebc684487ff4866d11d0bf8dca6",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "1c65c647f6df2244594aa9684e0f3d358d14626bba5e400e2805303f4d015a76",
+      "cacheKey": "e0b923bfb56b04338b9cf79dbb96e361fd8ba44feb3c182659e78b541de3ec91",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "717288896b65c3f68be414a4427d9fa364782c6864e992991ac1288a1e72819e",
-      "cacheKey": "65ef1b1ff51967250635134c62ccf7e0409287ca5669a1f1ea4b5cd933c51a3b",
+      "log": "ae861fd616a871c2bb8e40ce5bf9a8b73ef8ca93a59f698edce7fce8c6486dfe",
+      "cacheKey": "99938086ece9d0d18057a97e37f9e98bec09727c74e36c7de0ceb5db4e6c2975",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
-      "cacheKey": "a3f64f635092f46ad370b1bb58d66f1f83ecd11ff1c2531677620d6dffc98132",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "ce456b371991f7910f1e7b824e189376ddfba3c1798b84cfc24ebfc5c83d4ff0",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
-      "log": "59e4c56c14c8d55c9e651845b1ae57bf193f7acba7c5a3ebe4d168ad7ba21ee2",
-      "cacheKey": "1453755e70183f86fe81ecd3b67ccbdcb4207e179c2f4a46beb5513aa1fc488a",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "43868ff2af9343dfdfdd6df3961f46aaa0173cde7e4824391dc3151d48cd4519",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "35103cb52e1b821a893b0caeebb8d4224127ba92201cd7a9fb8d3a888377c5ae"
+      "log": "9439da35d6689512533d8cb512546f4bc47c9dc7bc15a75b2be35e575363f68a"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "1208836e0f4bc2e8d37fa03b974227046aed98c121a6e32dbb2f3740b0b1fe1e"
+      "log": "26b878f5cfa550f086101dbaf5bf606209500698e992d26eebe95fee3fa13d58"
     },
     "product": {
       "exit": 0,
@@ -105,19 +105,14 @@
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "1d9e53e6c60b5fa48b3bc908635e0f3bccbb518bbb30886e6549cffddb4d78fc"
+      "log": "c1987b1caf741c6dca26758b888bca439b2e9ee657feb6b7acdc36af2c69120f"
     }
   },
   "frames": {
     "SEARCH": {
-      "path": "SEARCH/frames/3267588-47.png",
-      "png": "1e0ae5e76fb5c673e0f585d5383ff085a00b00f13f1c34d5ace57102ec19dbef",
-      "observation": "Локальный результат не перекрыт предупреждением о внешнем поиске. На дополнительном кадре warm.usage.png путь и 31,42 кБ читаются, пояснение перенесено в пределах карточки."
-    },
-    "VIEWS": {
-      "path": "VIEWS/frames/3267736-6.png",
-      "png": "d84240b645e0254eb1203746e9a842a4546668309ef2fd3111cd50175003d99e",
-      "observation": "После первого кадра отображаются три карточки сетки, рамка средней не пересекается с соседними значками."
+      "path": "SEARCH/frames/3761035-45.png",
+      "png": "0410c030ab09476140710d8fbbb696de83a8b3c55091dfac52f51f337cdfe901",
+      "observation": "Узкое окно с запросом кварт. Варианты поиска занимают две строки, удаление индекса и крестик разнесены. Это промежуточный кадр без результатов."
     }
   }
 }

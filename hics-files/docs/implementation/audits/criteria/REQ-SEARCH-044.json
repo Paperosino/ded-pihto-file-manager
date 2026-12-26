@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-SEARCH-044",
   "spec": "| REQ-SEARCH-044 | Размер индекса MUST быть виден в настройках с разбивкой по корням. | SHOULD | UI-тест |",
-  "build": "a2558cf662beebc8193ba6a7adae334c5b9bb090",
-  "review": "Самопроверка §32. Изолированный каталог, GUI и модель проверены отдельно.",
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Тесты поиска перенесены в execution::tests вместе с run. Проверка точных фильтров после переноса.",
   "criteria": [
     {
       "condition": "Открыть параметры индекса в поиске",
@@ -12,10 +12,10 @@
       "verdict": "PASS",
       "probes": [
         "gui:SEARCH",
-        "rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+        "rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
       ],
       "route": "Локальные данные → Открыть параметры индекса в поиске",
-      "check": "gui:SEARCH + rust:hics-fm-search:acceptance::usage_and_purge_owned_staging"
+      "check": "gui:SEARCH + rust:hics-fm-search:execution::tests::usage_and_purge_owned_staging"
     }
   ]
 }

@@ -1,130 +1,125 @@
 {
   "id": "REQ-SEARCH-076",
   "schema": 2,
-  "sources": "34600996ed5d3242343950fcbb3b98675975e9423ca616330ba58d79e9a7f703",
-  "requirement": "1eacc4b2fafcce6246520fdd305c4a2c43c90a8d75c6a26cd120b9f6d1d6cffb",
-  "matrix": "f501ce33539dcc5f75e7656c0d874ec92e9140270648e5e21c000c89c0ab43dd",
+  "sources": "83db09f8753cb5526adcde67094cc125057ea344616e0b1826bd515fecf41e48",
+  "requirement": "9fcc823197edb4a397aff9e20e0e94d3c6244db1424ef976523edbb82ec7658e",
+  "matrix": "c1bb3d3ab5205b0e8e8a397441abe65d4d54e92e6429a64ce29f66edff1c087b",
   "spec": "41e391d9210b2cf908baacf1b9830c2eaff358db69efd499a4a25f3bf4be59b5",
   "status": "PASS",
   "mode": "development",
-  "base": "14819a3814d92518ff71caa131a33ad638723410",
-  "binary": "4389c3e070d2266e2eac4c710be1e06d6616c097b6472f89646328af6feac6d8",
-  "cli": "9a4a6a4cab8de0c7e28ecd22b3d898a8f66db6092dc0c87e303e91c8271f29fe",
-  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "base": "d978edf921fb806f84d8ae814d55876fe88c4fe6",
+  "binary": "48872ce03989185749850d35c40243ddc2587c5dd3409fd3c1d724b52cec7130",
+  "cli": "67051a9ad98346a5a81be9b2917e02893a265b42862518618ed5c3c244406823",
+  "environment": "ac15ab1e911d278ce6d1ff05e3a8289ee4c49917c76bb45bdb4d3f5a9b434f1f",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "dc8aa0ca753b19a32f297929ce57be159b803f627a6b7ec30a4301c0bde6e20f"
+      "log": "405da3fcd380ac61fa02b249c2448fd85c640f239dd1e90918eccc91cebac404"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "9265652e7cb39663463d086b19cdf9856a06e6b7b12aeec2448460ddb1408335",
+      "cacheKey": "0d700d4df913fe7236744c6fcf2c8b9e04cc7ccef07f9e811d20dcc5543b137f",
       "reused": false
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "835205416c278c9e761a53990e511753f1652f23795a4575f0e86a16e08b4143",
-      "cacheKey": "7e05146fd52e1d6608b05d124fb890bca40851a48a1a40cf618efeb7044b7a90",
+      "log": "fc4e981eb9f627cb1a402f1235ef2732317501647b1301a5785ca13086bc42ac",
+      "cacheKey": "6d193a3df191030cb9e1caf7111946eaaad24dff4a30bd5d79e935b13ffa05cc",
       "reused": false
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "edaa1fd8636dd9ffcfcb429ed427660f7642fedeeeab57532772470d53e5ba50",
-      "cacheKey": "312e6d4b9b0aac0fc84f86b12f2c9b390685de5b567863925031d7301d88ddb4",
+      "log": "9e835ba1141e622dc80a26c840aa360a791b741ec11a959458ce49b9364d9a2f",
+      "cacheKey": "fbd68ebddaa3ffba63a329d4569e268f8788354469f71f5f7af4512c6a144b4c",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "fdd4bea2a1a7f3ff5415dad3cfa2be59fbd48192380b1f0a27c7d40617ccef29",
-      "cacheKey": "363467c6c590fe28cab81828f7102af647349b5bb1fbc03bb50490988ad87d60",
+      "log": "fe2848d6fdb2f63e696817257102a886c205b499640b075911e8466474bd5e6e",
+      "cacheKey": "1db0f39d0c8610b28b8ce0a2d2e3bf30a7328fe3d3623ffda7fa75b78b1f482b",
       "reused": false
     },
     "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace": {
       "exit": 0,
       "status": "PASS",
-      "log": "93e3c9ebe528c2b73fe03f62d2fddea2ea6e6e446bf4ca8eab12abd1d073d028",
-      "cacheKey": "1164c5691ac349f5b7887be9cf60c88b53228cc3345cf7f9258c11bac91eedca",
+      "log": "e918aa2b4ce6c0d002a490e39758609e88ba9713187b4be59b609de6e0f138a2",
+      "cacheKey": "526454b4533e64d87eedb91840c4af535ec213201580bb0f64e86f84b6784e49",
       "reused": false
     },
-    "rust:hics-fm-search:acceptance::cancel_disk_walk": {
+    "rust:hics-fm-search:execution::tests::cancel_disk_walk": {
       "exit": 0,
       "status": "PASS",
-      "log": "96a641710f165ea21f144d687302e89803a18836766c6975406d5e88093c217d",
-      "cacheKey": "b8666cfe95d94b48e10a45bba338e68a8cbab432efcef05fdbfb24a03e284f2d",
+      "log": "41d16994cc4ab0a1f474f778959c0182d95f5c7069f61fd61f2dfb565bfe1f9b",
+      "cacheKey": "cc7fcc054fdfe436335cb199faea62cfa8b39e4f6c83e1606a0ce6436c0f37ac",
       "reused": false
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "74f55c29d9ed791205c388ac383387c5abb7320515ada02f1243e18d0e614454",
-      "cacheKey": "ef9affc67e3819c74dcb0eae134a84905fe2d204eb214aeba5dfa04a24e18378",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "fb60b5919c3297e79771f4145da926a575700ebc684487ff4866d11d0bf8dca6",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "d86c8835ee8986e498e7012afe8e9118ba9fbb935f88a4470d017ca568f82f3a",
+      "cacheKey": "e0b923bfb56b04338b9cf79dbb96e361fd8ba44feb3c182659e78b541de3ec91",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "04536f1bfe229b382f3fa6ddf067bf50670fdda8f6105629ab3a3fe43fc018fc",
-      "cacheKey": "d0c6ec421553211ee1cd74929c81b0c41169447bdbbc0b25e1727a4b7a854b87",
+      "log": "ae861fd616a871c2bb8e40ce5bf9a8b73ef8ca93a59f698edce7fce8c6486dfe",
+      "cacheKey": "99938086ece9d0d18057a97e37f9e98bec09727c74e36c7de0ceb5db4e6c2975",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "d1a6ba70f6f0e59106057684ea4491480d9f289a2f87e5281b19176803952c65",
-      "cacheKey": "766a2fa2577ca5a2e91876d0bdb658d050916e335a44d0b386b3e4f58efe2d53",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "ce456b371991f7910f1e7b824e189376ddfba3c1798b84cfc24ebfc5c83d4ff0",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
-      "log": "59e4c56c14c8d55c9e651845b1ae57bf193f7acba7c5a3ebe4d168ad7ba21ee2",
-      "cacheKey": "f5d210507e78f971c2bd4a100828fc5620701d92caae8b70e5aca45bc139dc15",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "43868ff2af9343dfdfdd6df3961f46aaa0173cde7e4824391dc3151d48cd4519",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "c49fd35199df276cda6018c5c994bb8d663ec60de48028cf77af26300f6abe0b"
+      "log": "9439da35d6689512533d8cb512546f4bc47c9dc7bc15a75b2be35e575363f68a"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "7fb56ac9e05fa46acf883426551a3e808d82243feda53bbed64ebc663ad7612f"
+      "log": "26b878f5cfa550f086101dbaf5bf606209500698e992d26eebe95fee3fa13d58"
     },
     "product": {
       "exit": 0,
       "status": "PASS",
-      "log": "5a356de4cf64ba9b2b443c190729aa22913bdf496ccad1f9e7651b9c3cacb76d"
+      "log": "a4cce2e448a241863bbb6500e20e42e134e98ad0b7515a439da0129aad42a752"
     },
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "5c51b8ca1f99ca63d2c0a903fe0762c74c1e48b1424fb9c7d27542e8a556107e"
+      "log": "c1987b1caf741c6dca26758b888bca439b2e9ee657feb6b7acdc36af2c69120f"
     }
   },
   "frames": {
     "SEARCH": {
-      "path": "SEARCH/frames/3296590-44.png",
-      "png": "f7bd7ec7d2a6d86f75401442fdfe9dcad5738ffec0dc6ff90861ba87e893670d",
-      "observation": "В узкой панели видны запрос кварт, предупреждение о внешнем поиске и локальная карточка Квартальный.txt. Строка предупреждения не пересекается с рамкой результата."
-    },
-    "VIEWS": {
-      "path": "VIEWS/frames/3296740-6.png",
-      "png": "feced9bbebf21b0c38bc4e48d1c5a655c1761233ecbb673fea432879c7d38a6e",
-      "observation": "В сетке выделен file2.txt, рамка охватывает имя и значок. Справа внизу размер значков 32 px располагается выше строки состояния и не закрывает данные выделения."
+      "path": "SEARCH/frames/3761035-45.png",
+      "png": "0410c030ab09476140710d8fbbb696de83a8b3c55091dfac52f51f337cdfe901",
+      "observation": "Узкое окно с запросом кварт. Варианты поиска занимают две строки, удаление индекса и крестик разнесены. Это промежуточный кадр без результатов."
     }
   }
 }

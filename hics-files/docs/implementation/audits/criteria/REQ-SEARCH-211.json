@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "REQ-SEARCH-211",
+  "spec": "| REQ-SEARCH-211 | Индекс — Tantivy, документ ключуется `(dev, ino)`, путь — хранимое поле | MUST | B6 | переименование не ломает результат |",
+  "criteria": [
+    {
+      "condition": "Индекс — Tantivy, документ ключуется `(dev, ino)`, путь — хранимое поле",
+      "route": "hics-fm-search → execution::run → durable",
+      "expected": "Тот же ключ устройства и inode после переименования, отдельное хранение пути",
+      "observed": "После 1000 переименований выданы 1000 новых и ноль старых имён. Запрос Tantivy по file_key исходной пары проверяет сохранение идентичности, жёсткую ссылку и замену. В схеме path_bytes хранится отдельно с STORED.",
+      "check": "rust:hics-fm-search:execution::tests::inode_term_survives_bulk_rename_and_preserves_aliases",
+      "verdict": "PASS",
+      "probes": [
+        "rust:hics-fm-search:execution::tests::inode_term_survives_bulk_rename_and_preserves_aliases"
+      ]
+    }
+  ],
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Сверены схема Tantivy и тест на реальном каталоге."
+}

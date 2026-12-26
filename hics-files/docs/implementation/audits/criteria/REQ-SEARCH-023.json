@@ -12,10 +12,10 @@
       "verdict": "PASS",
       "probes": [
         "gui:LIMIT",
-        "rust:hics-fm-search:acceptance::exact_limit_is_not_truncation"
+        "rust:hics-fm-search:execution::tests::exact_limit_is_not_truncation"
       ]
     }
   ],
-  "build": "0d5a75d6f215e192f8acc839e78f219c1d8cdedc",
-  "review": "Самопроверка §32. Проверены данные на диске и независимые ожидания проб. Проверен локальный обход."
+  "build": "f8ebf9fb28c6a56657128ab2355cd792f757e3d8",
+  "review": "Самопроверка §32 вне DSH. Тесты поиска перенесены в execution::tests вместе с run. Проверка точных фильтров после переноса."
 }
