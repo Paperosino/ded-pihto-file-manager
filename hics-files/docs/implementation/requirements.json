@@ -4628,7 +4628,13 @@
         "crates/hics-fm-core/src/filter.rs",
         "qa/view-perf/actions.cpp",
         "crates/hics-fm-qt/src/refresh.rs",
-        "crates/hics-fm-storage/src/native/transfer/recovery.rs"
+        "crates/hics-fm-storage/src/native/transfer/recovery.rs",
+        "crates/hics-fm-core/src/uri.rs",
+        "crates/hics-fm-testkit/src/main.rs",
+        "crates/hics-fm-vfs/src/batch.rs",
+        "crates/hics-fm-search/src/provider.rs",
+        "crates/hics-fm-meta/src/image_header.rs",
+        "crates/hics-fm-cli/src/archive_mount.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-ENG-046.json",
@@ -4640,9 +4646,11 @@
         "rust:hics-fm-qt:type_ahead::tests::worker_uses_unicode_keys_current_projection_and_raw_identity",
         "rust:hics-fm-core:filter::field_tests::path_projection_depends_on_parsed_fields_and_can_restore_rows",
         "rust:hics-fm-qt:model::refresh::tests::refresh_projection_rejects_stale_indices",
-        "rust:hics-fm-storage:native::transfer::recovery::tests::resume_checks_prefix_before_extending"
+        "rust:hics-fm-storage:native::transfer::recovery::tests::resume_checks_prefix_before_extending",
+        "rust:hics-fm-core:uri::tests::percent_encoding_covers_every_octet",
+        "rust:hics-fm-testkit:tests::sample_contract"
       ],
-      "remaining": "За пределами storage осталось 722 индексных выражения, включая JSON. Требуется локальное доказательство границ."
+      "remaining": "Вне проверенных модулей осталось 560 индексных выражений по syn, включая JSON. Qt 314, backend-local 106, ops 74, backend-archive 66. Проверить локальные доказательства границ и макросы."
     },
     {
       "id": "REQ-ENG-047",
