@@ -214,11 +214,14 @@ mod tests {
     #[test]
     fn four_full_reservations_leave_no_room_for_another_ring() {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
-        assert!(Lease::reserve(&COUNT, 0).is_none());
-        assert!(Lease::reserve(&COUNT, LIMIT + 1).is_none());
+        assert!(Lease::reserve(&COUNT, 0).is_none(), "a zero-sized ring cannot reserve a lease");
+        assert!(
+            Lease::reserve(&COUNT, LIMIT + 1).is_none(),
+            "requests larger than the global budget must fail"
+        );
         let all = Lease::reserve(&COUNT, LIMIT);
-        assert!(all.is_some());
-        assert!(Lease::take(&COUNT).is_none());
+        assert!(all.is_some(), "the complete unused budget must be available");
+        assert!(Lease::take(&COUNT).is_none(), "a full reservation must block the next ring");
         drop(all);
         let mut leases = (0..4).map(|_| Lease::take(&COUNT)).collect::<Vec<_>>();
         assert_eq!(
@@ -261,9 +264,9 @@ mod tests {
             native::LISTING_MASK,
             || false,
         );
-        assert!(oversized.is_err());
-        assert!(driver.pending.is_none());
-        assert!(driver.ring.submission().is_empty());
+        assert!(oversized.is_err(), "oversized input must fail before submission");
+        assert!(driver.pending.is_none(), "oversized input retained a pending batch");
+        assert!(driver.ring.submission().is_empty(), "oversized input submitted an SQE");
         let result = driver.run::<WIDTH>(
             dir.as_raw_fd(),
             &names,

@@ -1,4 +1,5 @@
 //! Archive budgets and reproducible warm TMS lookup benchmark. Excludes decoding and scene graph upload.
+#[path = "archive/probe.rs"]
 mod archive;
 use hics_fm_backend_local::{SizeClass, ThumbnailCache, ThumbnailMeta, annotate_thumbnail};
 use std::time::{Duration, Instant};
