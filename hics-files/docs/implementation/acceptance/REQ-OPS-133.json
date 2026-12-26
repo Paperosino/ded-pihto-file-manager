@@ -1,126 +1,193 @@
 {
   "id": "REQ-OPS-133",
   "schema": 2,
-  "sources": "1fec505953db231406beb347536de24dd64e3da6657dad89f3daeae01981cf71",
-  "requirement": "0d147698fcc0a7a7a01f969c7766caf7bbce911803b747a83131160a6e167283",
-  "matrix": "0f824751a78d627cc85ae84dbff57b337cfbef0c55f82243c24f31a2084c957e",
-  "spec": "5a6327f33db6aba0d6b7c5ff595825ded9e9de394a6280e632298d224ce5a9e0",
+  "sources": "71c3304beca549acb93d1db096791325f8446c943db1af15f97adf021df35a58",
+  "requirement": "2e07ba0cd351d7139a4944d1a6c6ca544de10bf6179351abb5efa9dcf56c0590",
+  "matrix": "683aa2c9fa2b78ffaebb24806ccb71fcdad9b3c602ee0781dbb1c01d4133d956",
+  "spec": "de1336974a9ef217d442b9d7746b1995586679700799258b596081307c503825",
   "status": "PASS",
   "mode": "development",
-  "base": "f8d299dfba07cbb028cf20b381ac5af0bfff29cc",
-  "binary": "b1cf8ee2a5c1f4d40d395639f67d731744c4b2a30ecb3023faed3684b70d67de",
-  "cli": "f184640e9a115dfe6cca26dd0055dc80736720cbba5206ee7e2faa214ff59c7b",
-  "environment": "4156b3caf4c41ae907a662cb02360c84fa6b77b09248b9224cb2d505f3347463",
+  "base": "ffa62a62dfe7be39a046a95175d6b64a3b59b78f",
+  "binary": "eebbea6c87cdc124bc0b92aabe8c457b42827becc3f886b6c5dadbb184bc1e56",
+  "cli": "24511f701d246e9daf0ad46f326070c494710f33b433bda66e7686d8ca12338d",
+  "environment": "170d0cf2b7cf431b0ce3fdf2b0f95711f1e9bd1895a909b2cf1d570378b76d1b",
   "steps": {
     "requirements": {
       "exit": 0,
       "status": "PASS",
-      "log": "7452c006090b02804ea2b221583a557abf6b9407a0f94442348f42fd77a47c92"
+      "log": "1634870eb94134c2e04985fb9f6467a1b96af5657b87b13f8c8dee3bd3619c14"
     },
     "format": {
       "exit": 0,
       "status": "PASS",
       "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "cacheKey": "5794d2ca685e486a7db756a170bb5a11bb957fc2169acaf0c1b95d919b0522f8",
-      "reused": false
+      "cacheKey": "0a86bde45c67f21b2e91a333f6e92ca0fa331e36b13413520675eeb2155c6f31",
+      "reused": true
     },
     "clippy": {
       "exit": 0,
       "status": "PASS",
-      "log": "88424da2a6e5805074788bd0f3e63020faa2663df6c39f8a3b0fa6990474a618",
-      "cacheKey": "7dae9d967d89442a80be7e17c997258e2d852207957ab8ab5fa7e77295bb2b8c",
-      "reused": false
+      "log": "a1b04705f9bad669d314b370df9fccf0a8f4b1def1ac1aef4ab07c8d4580296a",
+      "cacheKey": "024f5a976f094484292dae10f12204c8a8f8ba1bcdb0cdbf6bbf0f2b1eb12394",
+      "reused": true
     },
     "workspace": {
       "exit": 0,
       "status": "PASS",
-      "log": "6ea696263822aec0ad56948bf7dd1e709fb93d9dd6902185486e2f2f38649025",
-      "cacheKey": "a8b09cf4f6b8dc618d6e07d22263f4ed6390c1da6aef5741bf83d3903dbbfd82",
+      "log": "c23eb969af9a91719f519dda9ca06f1eacbd09f43078fa4c67a70ffbddfe3dc0",
+      "cacheKey": "a7bcd7249c097b9ab95671486534410bc31fbefeec5809f364e7fcc873f1dac8",
       "reused": false
     },
     "build": {
       "exit": 0,
       "status": "PASS",
-      "log": "ec61d61a2872cf8c7b407e0495574eae04ee0507dff8b3433af925db0ee88114",
-      "cacheKey": "72bc68bdb356df879cc23df9a14dd327cd9844d37ac7a4b026267a0d4bc0f649",
+      "log": "af14a86e7c2498e9e64b2cd9872aa62203beb03effdb4b541bb22828c5a1c47e",
+      "cacheKey": "803552fcaed388b2b6c9c1ca0fdebce1458a7a0c4c5ff0b35abb6cbafd6da2f7",
       "reused": false
+    },
+    "rust:hics-fm-core:selection_context::tests::navigation_and_reconciliation_move_receipts_without_cloning": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "56e259ebb78155e111f7e2c05c8ab743f109da85bd7e390de7627fd78684292a",
+      "cacheKey": "8c5d31e11a42b703971051e46d89f389ae7ddeeef32b12864168cd5927b3f790",
+      "reused": false
+    },
+    "rust:hics-fm-core:uri::tests::joined_component_matches_full_encoding_for_every_octet": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "028c33899127435592843abf25ffeab3f10b4a7af783536485b7a04a0fe222d8",
+      "cacheKey": "73d69b4a61f7be22de20499752f459017f8967673fad3e42b7e5840bfb6e9913",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "74ee69c04fcb374a80dd298a7372cf1c825f9f678ae6d879b98cfe6a106e48c3",
+      "cacheKey": "20974fba86daedcc8d65d3f01a9c22ee1887d0b1cef523b6e7309d18983c3e6e",
+      "reused": false
+    },
+    "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "f5a4db2db3258796ab1ab5386b543b0bf02700c1100fa3876cd8549f6df90f90",
+      "cacheKey": "e7d67fc626c69a37ff7ef0e54d69ee2cd2a24de871463ab454b3d3d7760235db",
+      "reused": false
+    },
+    "rust:hics-fm-qt:model::support::tests::restoring_sources_requires_uri_identity_and_visibility": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "1884731f3d439ce5813fba3756b61cdb2fbf806e9368bea9bb98d5ca57d3ba8b",
+      "cacheKey": "77ee59f8528ca83f764b37d15994bae4e365cd28894cc3d45f914a1dca9ad646",
+      "reused": false
+    },
+    "rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "53b048ed3d1e31281de5daed32138f75b5a9dd325afde4fcb793412e8ea9e899",
+      "cacheKey": "ff05829a14d57eb432be872e023bfe0339b8663f642230bed03578a1598cd43c",
+      "reused": false
+    },
+    "script:barriers-normal": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "dd5b15dd7f66b75320ca9a4329213eca36bff85a89d013f27227658376b0d615"
+    },
+    "script:copy-perf": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "19426f30cc662c458de863a97803583ed4ef3e15098f148600146d3460237888"
     },
     "script:desktop-progress": {
       "exit": 0,
       "status": "PASS",
-      "log": "05950dbf8f426f581452c7eaf4837c00a9cad9e8c2f00369e1c4639af3b11350"
+      "log": "1e9a47bcb04c980a380e1c32a33949092ee77e29bdc85882d2fffa31eeee173e"
+    },
+    "script:grouped-copy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9bd93630fb4be21ae44be8c92bf8630197bd7f50b8f7328ec076cf17cf3073d8"
     },
     "script:progress": {
       "exit": 0,
       "status": "PASS",
-      "log": "5912977fd33c204e3122703aae7edcd6f0ea1fb28879c6e3492bd8a2061c9053"
+      "log": "12fc2f41b710a398299fb3a79f4727039ac5e6db8dd0ce3a1134bf3bb135db7b"
     },
     "fields": {
       "exit": 0,
       "status": "PASS",
-      "log": "e4c7fcd5fa18a31e4cf8ca98ebf0f8eae3696cd710a488e326b12c5d33f1bfd1",
-      "cacheKey": "5f4712f14c7d4e489d0d82f40461ae022c8df0f47571e8943b48af3d328bc7d9",
+      "log": "3d7c17fad45cd63853229e0244b6c9e6c3fb3267a47a18075c202269030c7945",
+      "cacheKey": "94a76c026a5b0766dcff50d38da3acf4e7c584d16186f89d179045523240c368",
       "reused": false
     },
     "hierarchy": {
       "exit": 0,
       "status": "PASS",
       "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
-      "cacheKey": "150d8b8c70f2541845ccdfdb386937edbe979df14846cdd63bd02d31a3c40761",
+      "cacheKey": "bdf3af82c11691fef1c59045855862c4729a371ae5656cdc2ef5b945b2fa9fdd",
       "reused": false
     },
     "contrast": {
       "exit": 0,
       "status": "PASS",
-      "log": "79335918b20d5d22d2479c8c0087f10bbc7163e0b037e0df9e4c460b29f236c4",
-      "cacheKey": "fbab0034c79a4f753a400123aaed3a85f7d12f6777affccee24929767adda6e5",
+      "log": "66461ca5cbf022e23c0426681d336ec959a493e44ffb244dd3f5c734542fd775",
+      "cacheKey": "6205a5c85099eab96c1e4a428db39d6964bec6215f1911a159b8ab823921f270",
       "reused": false
     },
     "motion": {
       "exit": 0,
       "status": "PASS",
-      "log": "da49b23e172b50b10350771f82b40d135acd0ec7fba467c477b12cd5cf6c93b6",
-      "cacheKey": "1af402c7a9f07be5db455ff2acb2d946b4209f6799fac7f5c9d852ea81855dad",
+      "log": "cba52a63400f51d24b674b31d6bffa94e816c82b85ee183afe4c42f78c013cd3",
+      "cacheKey": "1e1b6a3d90995e8f564d0e7fdb055dab6323774b30c5a11e1478138cab2e68d8",
       "reused": false
     },
     "translations": {
       "exit": 0,
       "status": "PASS",
-      "log": "7eeea1fb52767566b4bf087aa4391a562bbac2d2061e7da1de7ae1d6ac6163e6",
-      "cacheKey": "dd0c882d39bd0631244af4285cfad407a5ada17d78d3deb058e278e13aad7671",
+      "log": "651a119c2be25c945a037edcf417148f39a433a9d77f09bea9a70011238e650f",
+      "cacheKey": "392ca196ec798a49e1151e35c082fd5cad06758999e0c5e12524190cb9e0d4b3",
       "reused": false
     },
     "capture": {
       "exit": 0,
       "status": "PASS",
-      "log": "d98d155e5a8117527fba93ed91e27a4a992404ea163f14505f52441b8cf969d4"
+      "log": "f8b5efe0b531a29fdff98486395df15f28b3969eeaa78871951c92afa0b860d6"
     },
     "audit": {
       "exit": 0,
       "status": "PASS",
-      "log": "72df6afe232ab5cec640fbbccad9929e73495728f9d15056c4f7b6b8bede78a4"
+      "log": "d8cea9d993096681bffef6087a622465e030826a51c540e95aaf5d0d50b8fa50"
     },
     "product": {
       "exit": 0,
       "status": "PASS",
-      "log": "2e6da5f160681fb826d5439ea320d2efbd2187745c943d6e1e728d20e9613e4b"
+      "log": "0395805cfbdf22a05e66bf27388770e8a6ddd862f4c9adfb7043b9964c73493d"
     },
     "frames": {
       "exit": 0,
       "status": "PASS",
-      "log": "696eb64cebac0d3046388aa64e53f8fd4fd0df142247d69e023c929037ce8c71"
+      "log": "068f05fb0a4f13591d50f2e8045adc4005ccfe39d110a454082f2e6f4716cdac"
     }
   },
   "frames": {
     "COPY": {
-      "path": "COPY/frames/1412637-17.png",
-      "png": "8c821b091032748639d8c3e3d873321376a2b67d721a977ae1c11811e4740836",
-      "observation": "В списке выделены три строки. Видна рамка каталога и размер двух файлов, итог 21 Б в нижней строке."
+      "path": "COPY/frames/3434101-23.png",
+      "png": "6b5451e603a4c74849c99d4e501cea619faf97d277d2fb733da6428b84519f90",
+      "observation": "Выделены folder, file2.txt и file10.txt. Внизу 3 из 3 и 21 Б. На дополнительных кадрах видны подготовка и отчёт с ошибкой. ETA подтверждена отдельно длинной передачей."
+    },
+    "PROPERTIES": {
+      "path": "PROPERTIES/frames/3434273-20.png",
+      "png": "ae62e66d30c02c0c0a0e17cff51dbde881f6a06f05eeb7c71504201bf399e7da",
+      "observation": "В свойствах видны права группы, восьмеричный режим, секция хранения и итог размера в байтах. Верхняя часть матрицы прав прокручена."
+    },
+    "SELECTION_CONTEXT": {
+      "path": "SELECTION_CONTEXT/frames/3434355-48.png",
+      "png": "597895a97c642d2b957c8e3df03bc105c8cd5a0853b7899fb0edb81617bbcc60",
+      "observation": "Открыто меню режимов с отметкой у значков. При фильтрации внизу раздельно указаны выделение вне вида и одна видимая строка."
     },
     "VIEWS": {
-      "path": "VIEWS/frames/1412735-6.png",
-      "png": "d33a302a600a1d98c317f09f8e4902c1b6e944ec8f2f2f6cf93b94955766593d",
-      "observation": "Рамка вокруг file2.txt охватывает значок, имя и тип. В нижнем правом углу размер значка, без перекрытия выбранной карточки."
+      "path": "VIEWS/frames/3434509-6.png",
+      "png": "3e17a0b9f7983d7802701aecb49ec5071adee0a0a5aa4aeed9caa529bf7c3e51",
+      "observation": "Под тремя значками виден переход от прежнего списка. Внизу выбрано 1 из 3, 11 Б. Справа указаны 32 px. Стабильный кадр после анимации здесь не подтверждён."
     }
   }
 }

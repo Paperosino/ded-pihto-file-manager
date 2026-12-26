@@ -17262,7 +17262,7 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1067,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/copy_job.rs",
         "crates/hics-fm-qt/cpp/application.cpp",
@@ -17278,7 +17278,13 @@
         "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md",
         "scripts/check_copy_durability.py",
         "docs/implementation/COPY_DURABILITY.md",
-        "crates/hics-fm-qt/src/copy_batch.rs"
+        "crates/hics-fm-qt/src/copy_batch.rs",
+        "crates/hics-fm-core/src/selection_context.rs",
+        "crates/hics-fm-core/src/uri.rs",
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "crates/hics-fm-qt/src/model_support.rs",
+        "crates/hics-fm-qt/src/properties_registry.rs",
+        "crates/hics-fm-qt/src/row.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
@@ -17289,9 +17295,14 @@
         "script:grouped-copy",
         "rust:hics-fm-qt:copy_job::cadence::tests::bounded_recovery_never_bursts_or_exceeds_ten_signals",
         "rust:hics-fm-qt:copy_job::cadence::tests::small_delivery_delays_do_not_accumulate_before_window_is_full",
-        "script:barriers-normal"
-      ],
-      "remaining": "8f520592. При навигации 316 и 323 сигнала Qt с максимальными интервалами 133 и 131 мс. Пик 10 за скользящую секунду. Обе серии превысили 117 мс. Отдельно измерить очередь GUI и обработчики snapshotChanged."
+        "script:barriers-normal",
+        "rust:hics-fm-core:selection_context::tests::navigation_and_reconciliation_move_receipts_without_cloning",
+        "rust:hics-fm-core:uri::tests::joined_component_matches_full_encoding_for_every_octet",
+        "rust:hics-fm-qt:model::support::tests::restoring_sources_requires_uri_identity_and_visibility",
+        "rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes",
+        "gui:SELECTION_CONTEXT",
+        "gui:PROPERTIES"
+      ]
     },
     {
       "id": "REQ-OPS-134",

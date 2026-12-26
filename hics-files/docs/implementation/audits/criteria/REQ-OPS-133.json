@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-OPS-133",
   "spec": "| REQ-OPS-133 | Прогресс: пофайловый и агрегированный, с ETA. Целевой период 100 мс, при непрерывной передаче интервал доставки в Qt ≤117 мс с учётом одного кадра. Одновременно действует REQ-OPS-120 | MUST | §4/34 | визуальная проверка + лог частоты обновлений |",
-  "build": "a9e80067d91cd75e558e8135d0040d82bc8b48dd",
-  "review": "Самопроверка §32 вне DSH. Проверки общего барьера в COPY_DURABILITY.md, старые данные хранятся отдельно.",
+  "build": "3b601e7dd3633144e68274613d2d987e9b8a4e80",
+  "review": "Самопроверка §32 вне DSH. Прямые сигналы Qt при копировании и навигации. Порог 117 мс и скользящее окно без изменений.",
   "criteria": [
     {
       "condition": "Проверить публикацию результатов при потере подтверждения окна",
@@ -54,17 +54,16 @@
     },
     {
       "condition": "При передаче максимум 10 промежуточных сигналов в любом окне 1 с, период 100 мс, до 117 мс на доставку.",
-      "route": "script:progress → script:desktop-progress → gui:COPY",
-      "expected": "При передаче максимум 10 промежуточных сигналов в любом окне 1 с, период 100 мс, до 117 мс на доставку.",
-      "observed": "44d01ae7. Прямые сигналы Qt, число и максимум интервала в мс — 100/110, 259/131, 286/115. Пик 10 в каждой серии.",
-      "check": "script:progress",
+      "route": "script:desktop-progress → gui:COPY",
+      "expected": "Целевой период 100 мс, до 117 мс между сигналами Qt и не более 10 за скользящую секунду.",
+      "observed": "Фон с навигацией, число сигналов и максимальный интервал в мс — 310/108, 332/114. Пик 10 за скользящую секунду. Подробности в MODEL_DELIVERY.md.",
+      "check": "script:desktop-progress + script:progress",
       "probes": [
         "script:progress",
         "script:desktop-progress",
         "gui:COPY"
       ],
-      "verdict": "FAIL",
-      "reason": "44d01ae7. Прямые сигналы Qt, число и максимум интервала в мс — 100/110, 259/131, 286/115. Пик 10 в каждой серии. При навигации превышены 117 мс. Разделить стоимость смены состояния папки и обработки сигналов QML внутри Enter и Home."
+      "verdict": "PASS"
     },
     {
       "condition": "Наблюдать сигналы прогресса для всех 5000 файлов одной операции",
@@ -94,17 +93,33 @@
     },
     {
       "condition": "Прогресс: пофайловый и агрегированный, с ETA. Целевой период 100 мс, при непрерывной передаче интервал доставки в Qt ≤117 мс с учётом одного кадра. Одновременно действует REQ-OPS-120",
-      "verdict": "FAIL",
-      "reason": "8f520592. При навигации 316 и 323 сигнала Qt с максимальными интервалами 133 и 131 мс. Пик 10 за скользящую секунду. Обе серии превысили 117 мс. Отдельно измерить очередь GUI и обработчики snapshotChanged.",
-      "observed": "44d01ae7. Прямые сигналы Qt, число и максимум интервала в мс — 100/110, 259/131, 286/115. Пик 10 в каждой серии.",
-      "route": "script:desktop-progress",
-      "check": "audit_background_delivery",
+      "verdict": "PASS",
+      "observed": "Фон с навигацией, число сигналов и максимальный интервал в мс — 310/108, 332/114. Пик 10 за скользящую секунду. Подробности в MODEL_DELIVERY.md.",
+      "route": "script:desktop-progress → gui:COPY",
+      "check": "script:desktop-progress + script:progress",
       "probes": [
         "script:progress",
         "script:desktop-progress",
         "gui:COPY"
+      ],
+      "expected": "Целевой период 100 мс, до 117 мс между сигналами Qt и не более 10 за скользящую секунду."
+    },
+    {
+      "condition": "Сохранить идентичности при навигации во время фоновой передачи",
+      "expected": "Восстановление требует URI и идентичность. Формирование дочернего URI совпадает с полным кодированием пути.",
+      "observed": "Навигация без клонирования квитанций, проверены подмена и жёсткая ссылка, контроль сводки и байтов пути.",
+      "verdict": "PASS",
+      "route": "docs/implementation/MODEL_DELIVERY.md",
+      "check": "rust:hics-fm-core:selection_context::tests::navigation_and_reconciliation_move_receipts_without_cloning + rust:hics-fm-core:uri::tests::joined_component_matches_full_encoding_for_every_octet + rust:hics-fm-qt:model::support::tests::restoring_sources_requires_uri_identity_and_visibility + rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes + gui:SELECTION_CONTEXT + gui:PROPERTIES",
+      "probes": [
+        "rust:hics-fm-core:selection_context::tests::navigation_and_reconciliation_move_receipts_without_cloning",
+        "rust:hics-fm-core:uri::tests::joined_component_matches_full_encoding_for_every_octet",
+        "rust:hics-fm-qt:model::support::tests::restoring_sources_requires_uri_identity_and_visibility",
+        "rust:hics-fm-qt:properties_registry::tests::serialized_summary_preserves_counts_and_large_sizes",
+        "gui:SELECTION_CONTEXT",
+        "gui:PROPERTIES"
       ]
     }
   ],
-  "criteria_change": "Повторное измерение script:desktop-progress после перехода на проверяемый доступ в Qt. Отказ остаётся."
+  "criteria_change": "Дополнить проверку регрессиями навигации и восстановления выделения."
 }
