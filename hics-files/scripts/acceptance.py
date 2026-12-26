@@ -344,6 +344,7 @@ def audit_script(stage,text):
         peaks=re.findall(r"^MEASURE rolling second: peak=(\d+)$",text,re.M)
         require(len(peaks)==2 and all(0<int(n)<=10 for n in peaks),"missing rolling copy measurements")
         exact_lines(text,["PASS desktop progress stable","PASS desktop progress handoff"])
+        exact_lines(text,["PASS late progress reply id=731","PASS late progress reply id=734"])
         require("Traceback" not in text, "D-Bus probe failure")
     elif stage=="script:restore-notice":
         exact_lines(text,["PASS notification action restore-"+case for case in (

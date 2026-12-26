@@ -119,6 +119,7 @@ def run(directory, handoff):
 
 
 if __name__ == "__main__":
+    subprocess.run(["bash", "qa/desktop-progress/late.sh"], check=True)
     for handoff in (False, True):
         with tempfile.TemporaryDirectory(prefix="fm-progress-") as temp:
             run(Path(temp), handoff)

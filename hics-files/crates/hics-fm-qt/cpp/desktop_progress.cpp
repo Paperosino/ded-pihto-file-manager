@@ -189,12 +189,15 @@ void DesktopProgress::notify()
         << 4000;
     pending = true;
     auto* watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg, 1500), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, epoch=generation, recipient=owner](auto* reply) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, epoch=generation, recipient=owner, replaced=id](auto* reply) {
         pending = false;
         reply->deleteLater();
         QDBusPendingReply<uint> result = *reply;
         if (epoch != generation || !running) {
-            if (!result.isError()) closeProgress(recipient, result.value());
+            // finish() or owner handoff already retired the original ID.
+            // A late reply only needs cleanup if it created a new notification.
+            if (!result.isError() && result.value() != replaced)
+                closeProgress(recipient, result.value());
             return;
         }
         if (result.isError() || !result.value()) {
