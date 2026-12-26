@@ -22,6 +22,9 @@ pub mod sealed;
 pub(crate) mod xattr_fd;
 
 #[cfg(test)]
+pub(crate) use tests::test_flags;
+
+#[cfg(test)]
 mod tests {
     pub(crate) mod test_flags {
         //! Test-only statx attribute injection for one fixture inode.
@@ -44,5 +47,3 @@ mod tests {
         }
     }
 }
-#[cfg(test)]
-pub(crate) use tests::test_flags;

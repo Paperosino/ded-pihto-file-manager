@@ -815,6 +815,20 @@ fn with_fallback(
     }
 }
 
+/// # Errors: returns an error when the operation fails.
+/// Cap private data allocations in the dedicated Linux index process.
+/// Never raise inherited limits or apply this to the interactive process.
+pub fn limit_index_heap() -> std::io::Result<u64> {
+    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
+    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+    let old = getrlimit(Resource::Data);
+    let bytes = [old.current, old.maximum].into_iter().flatten().fold(96 * 1024 * 1024, u64::min);
+    for (resource, value) in [(Resource::Core, 0), (Resource::Data, bytes)] {
+        setrlimit(resource, Rlimit { current: Some(value), maximum: Some(value) })?;
+    }
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1202,18 +1216,4 @@ mod tests {
         }
         Ok(())
     }
-}
-
-/// # Errors: returns an error when the operation fails.
-/// Cap private data allocations in the dedicated Linux index process.
-/// Never raise inherited limits or apply this to the interactive process.
-pub fn limit_index_heap() -> std::io::Result<u64> {
-    rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)?;
-    use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
-    let old = getrlimit(Resource::Data);
-    let bytes = [old.current, old.maximum].into_iter().flatten().fold(96 * 1024 * 1024, u64::min);
-    for (resource, value) in [(Resource::Core, 0), (Resource::Data, bytes)] {
-        setrlimit(resource, Rlimit { current: Some(value), maximum: Some(value) })?;
-    }
-    Ok(bytes)
 }

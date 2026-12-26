@@ -550,6 +550,34 @@ mod link_batch;
 use batch::{copy_with_policy, estimate_bytes};
 use batch::{error_message, run_batch};
 
+// Drive exactly one progress tick after the pause is acknowledged. During
+// real filesystem waits the runtime must not skip over a stat deadline.
+#[cfg(test)]
+async fn disk_guard<F: std::future::Future>(
+    limit: std::time::Duration,
+    pause: Option<&CopyPause>,
+    work: F,
+) -> Result<F::Output, std::io::Error> {
+    hics_fm_test_fs::disk_guard!(limit, async {
+        let Some(pause) = pause else { return work.await };
+        let mut events = pause.subscribe();
+        tokio::pin!(work);
+        tokio::select! {
+            result = &mut work => return result,
+            _ = events.wait_for(|state| state.status() == PauseStatus::Paused) => {}
+        }
+        progress_tick().await;
+        work.await
+    })
+    .await
+}
+
+#[cfg(test)]
+async fn progress_tick() {
+    // Tokio rounds timer deadlines up to a millisecond.
+    tokio::time::advance(UPDATE_PERIOD + std::time::Duration::from_millis(1)).await;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1442,32 +1470,4 @@ mod tests {
         let cancelled = r.progress_snapshot(&mut estimate, t + Duration::from_secs(5));
         assert!(cancelled["batchEtaSeconds"].is_null(), "cancelled ETA {cancelled}");
     }
-}
-
-// Drive exactly one progress tick after the pause is acknowledged. During
-// real filesystem waits the runtime must not skip over a stat deadline.
-#[cfg(test)]
-async fn disk_guard<F: std::future::Future>(
-    limit: std::time::Duration,
-    pause: Option<&CopyPause>,
-    work: F,
-) -> Result<F::Output, std::io::Error> {
-    hics_fm_test_fs::disk_guard!(limit, async {
-        let Some(pause) = pause else { return work.await };
-        let mut events = pause.subscribe();
-        tokio::pin!(work);
-        tokio::select! {
-            result = &mut work => return result,
-            _ = events.wait_for(|state| state.status() == PauseStatus::Paused) => {}
-        }
-        progress_tick().await;
-        work.await
-    })
-    .await
-}
-
-#[cfg(test)]
-async fn progress_tick() {
-    // Tokio rounds timer deadlines up to a millisecond.
-    tokio::time::advance(UPDATE_PERIOD + std::time::Duration::from_millis(1)).await;
 }

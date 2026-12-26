@@ -148,6 +148,26 @@ impl EntryName {
     }
 }
 
+/// Format arbitrary POSIX bytes for a single log line, preserving readable Unicode.
+pub fn log_name(bytes: &[u8]) -> String {
+    let mut result = String::new();
+    for part in bytes.utf8_chunks() {
+        for c in part.valid().chars() {
+            match c {
+                '\0' => result.push_str("\\0"),
+                '\n' => result.push_str("\\n"),
+                '\r' => result.push_str("\\r"),
+                '\t' => result.push_str("\\t"),
+                '\\' => result.push_str("\\\\"),
+                _ if escaped_char(c) => result.extend(c.escape_unicode()),
+                _ => result.push(c),
+            }
+        }
+        result.push_str(&part.invalid().escape_ascii().to_string());
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,24 +253,4 @@ mod tests {
         assert_eq!(log_name(b"a\n\r\t\0\xff\\b"), r"a\n\r\t\0\xff\\b");
         assert_eq!(log_name("папка".as_bytes()), "папка");
     }
-}
-
-/// Format arbitrary POSIX bytes for a single log line, preserving readable Unicode.
-pub fn log_name(bytes: &[u8]) -> String {
-    let mut result = String::new();
-    for part in bytes.utf8_chunks() {
-        for c in part.valid().chars() {
-            match c {
-                '\0' => result.push_str("\\0"),
-                '\n' => result.push_str("\\n"),
-                '\r' => result.push_str("\\r"),
-                '\t' => result.push_str("\\t"),
-                '\\' => result.push_str("\\\\"),
-                _ if escaped_char(c) => result.extend(c.escape_unicode()),
-                _ => result.push(c),
-            }
-        }
-        result.push_str(&part.invalid().escape_ascii().to_string());
-    }
-    result
 }

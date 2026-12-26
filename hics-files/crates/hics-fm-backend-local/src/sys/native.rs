@@ -180,6 +180,79 @@ pub(super) fn decode_metadata(value: &libc::statx) -> StatxLike {
     }
 }
 
+/// `mkdirat`, confined to this module so the unsafe call has one home.
+pub(crate) fn mkdir_at(parent: RawFd, name: &std::ffi::CStr, mode: u32) -> io::Result<()> {
+    // SAFETY: `parent` is an open directory descriptor and `name` a NUL-terminated name
+    // that the caller keeps alive for the call; `mkdirat` retains neither.
+    if unsafe { libc::mkdirat(parent, name.as_ptr(), mode as libc::mode_t) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+/// Open a child through the common constrained resolver. Only absolute roots may
+/// omit the parent, including the first node of a recursive watch.
+pub(crate) fn open_at(
+    parent: Option<&std::fs::File>,
+    name: &std::ffi::CStr,
+    flags: i32,
+    mode: u32,
+) -> io::Result<std::os::fd::OwnedFd> {
+    if let Some(dir) = parent {
+        return crate::namespace::opened(dir, name, flags, mode).map(Into::into);
+    }
+    crate::namespace::absolute(name.to_bytes(), flags, mode)
+}
+
+/// POSIX permits an indeterminate result. Never reinterpret -1 as a length.
+pub(crate) fn name_limit(directory: RawFd) -> Option<u64> {
+    // SAFETY: fpathconf borrows a live descriptor for the duration of the call.
+    let size = unsafe { libc::fpathconf(directory, libc::_PC_NAME_MAX) };
+    u64::try_from(size).ok().filter(|v| *v > 0)
+}
+
+/// Filesystem allocation facts from an open descriptor.
+pub(crate) fn statvfs_at(directory: RawFd) -> io::Result<libc::statvfs> {
+    let mut native = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: `directory` is an open descriptor; fstatvfs initializes the whole structure
+    // on success.
+    if unsafe { libc::fstatvfs(directory, native.as_mut_ptr()) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the call above succeeded, so the structure is initialized.
+    Ok(unsafe { native.assume_init() })
+}
+
+/// Cached eligibility is conservative. Per-file capability failures still fall back.
+pub(crate) fn batch_filesystem(fd: RawFd) -> bool {
+    let start = std::time::Instant::now();
+    let mut fs = MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: fstatfs writes one complete statfs on success.
+    if unsafe { libc::fstatfs(fd, fs.as_mut_ptr()) } != 0 {
+        return false;
+    }
+    // SAFETY: the call above succeeded.
+    let fs = unsafe { fs.assume_init() };
+    start.elapsed() < std::time::Duration::from_millis(5)
+        && matches!(
+            fs.f_type,
+            libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
+        )
+}
+/// Mount policy is in statvfs.f_flag, never in the filesystem magic
+/// (ext4 magic 0xef53 also has the low bit set).
+pub(crate) fn mount_flags(path: &std::path::Path) -> Option<u64> {
+    let name = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
+    let mut value = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: name is NUL terminated and the output is writable until return.
+    if unsafe { libc::statvfs(name.as_ptr(), value.as_mut_ptr()) } != 0 {
+        return None;
+    }
+    // SAFETY: successful statvfs initialized the structure.
+    Some(unsafe { value.assume_init() }.f_flag)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -351,77 +424,4 @@ mod tests {
             );
         }
     }
-}
-
-/// `mkdirat`, confined to this module so the unsafe call has one home.
-pub(crate) fn mkdir_at(parent: RawFd, name: &std::ffi::CStr, mode: u32) -> io::Result<()> {
-    // SAFETY: `parent` is an open directory descriptor and `name` a NUL-terminated name
-    // that the caller keeps alive for the call; `mkdirat` retains neither.
-    if unsafe { libc::mkdirat(parent, name.as_ptr(), mode as libc::mode_t) } == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
-    }
-}
-
-/// Open a child through the common constrained resolver. Only absolute roots may
-/// omit the parent, including the first node of a recursive watch.
-pub(crate) fn open_at(
-    parent: Option<&std::fs::File>,
-    name: &std::ffi::CStr,
-    flags: i32,
-    mode: u32,
-) -> io::Result<std::os::fd::OwnedFd> {
-    if let Some(dir) = parent {
-        return crate::namespace::opened(dir, name, flags, mode).map(Into::into);
-    }
-    crate::namespace::absolute(name.to_bytes(), flags, mode)
-}
-
-/// POSIX permits an indeterminate result. Never reinterpret -1 as a length.
-pub(crate) fn name_limit(directory: RawFd) -> Option<u64> {
-    // SAFETY: fpathconf borrows a live descriptor for the duration of the call.
-    let size = unsafe { libc::fpathconf(directory, libc::_PC_NAME_MAX) };
-    u64::try_from(size).ok().filter(|v| *v > 0)
-}
-
-/// Filesystem allocation facts from an open descriptor.
-pub(crate) fn statvfs_at(directory: RawFd) -> io::Result<libc::statvfs> {
-    let mut native = MaybeUninit::<libc::statvfs>::uninit();
-    // SAFETY: `directory` is an open descriptor; fstatvfs initializes the whole structure
-    // on success.
-    if unsafe { libc::fstatvfs(directory, native.as_mut_ptr()) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: the call above succeeded, so the structure is initialized.
-    Ok(unsafe { native.assume_init() })
-}
-
-/// Cached eligibility is conservative. Per-file capability failures still fall back.
-pub(crate) fn batch_filesystem(fd: RawFd) -> bool {
-    let start = std::time::Instant::now();
-    let mut fs = MaybeUninit::<libc::statfs>::uninit();
-    // SAFETY: fstatfs writes one complete statfs on success.
-    if unsafe { libc::fstatfs(fd, fs.as_mut_ptr()) } != 0 {
-        return false;
-    }
-    // SAFETY: the call above succeeded.
-    let fs = unsafe { fs.assume_init() };
-    start.elapsed() < std::time::Duration::from_millis(5)
-        && matches!(
-            fs.f_type,
-            libc::BTRFS_SUPER_MAGIC | libc::EXT4_SUPER_MAGIC | libc::XFS_SUPER_MAGIC
-        )
-}
-/// Mount policy is in statvfs.f_flag, never in the filesystem magic
-/// (ext4 magic 0xef53 also has the low bit set).
-pub(crate) fn mount_flags(path: &std::path::Path) -> Option<u64> {
-    let name = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
-    let mut value = MaybeUninit::<libc::statvfs>::uninit();
-    // SAFETY: name is NUL terminated and the output is writable until return.
-    if unsafe { libc::statvfs(name.as_ptr(), value.as_mut_ptr()) } != 0 {
-        return None;
-    }
-    // SAFETY: successful statvfs initialized the structure.
-    Some(unsafe { value.assume_init() }.f_flag)
 }

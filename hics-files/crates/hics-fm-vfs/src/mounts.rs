@@ -390,6 +390,37 @@ impl MountPlan {
     }
 }
 
+/// A subscription belongs to a single tab and a single mount generation.
+pub struct VolumeWatch {
+    key: VolumeKey,
+    path: std::path::PathBuf,
+    events: tokio::sync::broadcast::Receiver<VolumeRemoved>,
+}
+impl VolumeWatch {
+    /// Subscribe before reading the plan, avoiding a missed detach during setup.
+    pub async fn subscribe(uri: &hics_fm_core::Uri) -> Option<Self> {
+        let events = removals();
+        let path = std::path::PathBuf::from(OsStr::from_bytes(uri.try_local_bytes()?));
+        let key = MountPlan::load().await.at(&path)?.key.clone();
+        Some(Self { key, path, events })
+    }
+    /// Ignore unrelated detachments. On lag compare against the latest snapshot.
+    pub async fn detached(&mut self) {
+        loop {
+            match self.events.recv().await {
+                Ok(v) if v.0.key == self.key => return,
+                Ok(_) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                    if MountPlan::load().await.at(&self.path).map(|v| &v.key) != Some(&self.key) {
+                        return;
+                    }
+                },
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -522,36 +553,5 @@ mod tests {
         // A concurrent mount is legal. Only require some sharing across calls.
         assert!(reused > 0, "none of the 10000 consecutive lookups shared a snapshot");
         Ok(())
-    }
-}
-
-/// A subscription belongs to a single tab and a single mount generation.
-pub struct VolumeWatch {
-    key: VolumeKey,
-    path: std::path::PathBuf,
-    events: tokio::sync::broadcast::Receiver<VolumeRemoved>,
-}
-impl VolumeWatch {
-    /// Subscribe before reading the plan, avoiding a missed detach during setup.
-    pub async fn subscribe(uri: &hics_fm_core::Uri) -> Option<Self> {
-        let events = removals();
-        let path = std::path::PathBuf::from(OsStr::from_bytes(uri.try_local_bytes()?));
-        let key = MountPlan::load().await.at(&path)?.key.clone();
-        Some(Self { key, path, events })
-    }
-    /// Ignore unrelated detachments. On lag compare against the latest snapshot.
-    pub async fn detached(&mut self) {
-        loop {
-            match self.events.recv().await {
-                Ok(v) if v.0.key == self.key => return,
-                Ok(_) => continue,
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
-                    if MountPlan::load().await.at(&self.path).map(|v| &v.key) != Some(&self.key) {
-                        return;
-                    }
-                },
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
-            }
-        }
     }
 }

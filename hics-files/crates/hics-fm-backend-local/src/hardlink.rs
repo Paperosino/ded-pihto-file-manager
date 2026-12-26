@@ -105,6 +105,12 @@ fn create_inner(
     finish().map_err(|source| VfsError::Published { uri: to, source })
 }
 
+/// Reject known cross-device and cross-mount pairs. The kernel still decides at linkat.
+pub fn same_link_volume(source: LocalIdentity, parent: LocalIdentity) -> bool {
+    (source.device_major, source.device_minor) == (parent.device_major, parent.device_minor)
+        && source.mount_id.zip(parent.mount_id).is_none_or(|(a, b)| a == b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,10 +222,4 @@ mod tests {
             Ok(())
         })
     }
-}
-
-/// Reject known cross-device and cross-mount pairs. The kernel still decides at linkat.
-pub fn same_link_volume(source: LocalIdentity, parent: LocalIdentity) -> bool {
-    (source.device_major, source.device_minor) == (parent.device_major, parent.device_minor)
-        && source.mount_id.zip(parent.mount_id).is_none_or(|(a, b)| a == b)
 }

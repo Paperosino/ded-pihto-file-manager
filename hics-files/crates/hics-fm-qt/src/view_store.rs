@@ -712,6 +712,40 @@ pub(crate) async fn flush(timeout: std::time::Duration) -> io::Result<()> {
     })?
 }
 
+pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {
+    let mut store = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let choices = &mut store.session.archive_encodings;
+    if let Some(value) = change {
+        choices.retain(|(k, _)| k != key);
+        if value != 0 && key.len() <= 16384 {
+            choices.insert(0, (key.to_owned(), value));
+            choices.truncate(500);
+        }
+        drop(store);
+        request_save();
+        return value;
+    }
+    let Some(index) = choices.iter().position(|(k, _)| k == key) else { return 0 };
+    let Some(items) = choices.get_mut(..=index) else { return 0 };
+    items.rotate_right(1);
+    items.first().map_or(0, |x| x.1)
+}
+
+/// Exercise the production views.json parser on untrusted bytes.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_views(data: &[u8]) {
+    // Malformed fuzz input is expected. Only a panic is a parser failure here.
+    drop(decode_document(data));
+}
+
+/// Exercise the production pane session decoder and validator on untrusted bytes.
+#[cfg(feature = "fuzz")]
+pub fn fuzz_session(data: &[u8]) {
+    if let Ok(mut session) = serde_json::from_slice::<Session>(data) {
+        session.validate();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! tests module for view_store.
@@ -1365,39 +1399,5 @@ mod tests {
         assert_eq!(session.picker_folders.len(), PICKER_LIMIT);
         assert_eq!(session.picker_folders.last().map(|(key, _)| key.as_str()), Some("category-1"));
         Ok(())
-    }
-}
-
-pub(crate) fn archive_encoding(key: &str, change: Option<usize>) -> usize {
-    let mut store = runtime_store().lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    let choices = &mut store.session.archive_encodings;
-    if let Some(value) = change {
-        choices.retain(|(k, _)| k != key);
-        if value != 0 && key.len() <= 16384 {
-            choices.insert(0, (key.to_owned(), value));
-            choices.truncate(500);
-        }
-        drop(store);
-        request_save();
-        return value;
-    }
-    let Some(index) = choices.iter().position(|(k, _)| k == key) else { return 0 };
-    let Some(items) = choices.get_mut(..=index) else { return 0 };
-    items.rotate_right(1);
-    items.first().map_or(0, |x| x.1)
-}
-
-/// Exercise the production views.json parser on untrusted bytes.
-#[cfg(feature = "fuzz")]
-pub fn fuzz_views(data: &[u8]) {
-    // Malformed fuzz input is expected. Only a panic is a parser failure here.
-    drop(decode_document(data));
-}
-
-/// Exercise the production pane session decoder and validator on untrusted bytes.
-#[cfg(feature = "fuzz")]
-pub fn fuzz_session(data: &[u8]) {
-    if let Ok(mut session) = serde_json::from_slice::<Session>(data) {
-        session.validate();
     }
 }

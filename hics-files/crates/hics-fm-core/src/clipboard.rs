@@ -300,6 +300,24 @@ fn parse_text(data: &[u8]) -> Result<Vec<Uri>, FileClipboardError> {
     Ok(uris)
 }
 
+/// # Errors: returns an error when the operation fails.
+/// Validate an entire URI-list before accepting a copy drop. Component comparisons
+/// intentionally do not resolve symlinks. The copy backend also guards real ancestry.
+pub fn parse_copy_drop(data: &[u8], target: &Uri) -> Result<FileClipboard, FileClipboardError> {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
+    validate(target)?;
+    let target = Path::new(OsStr::from_bytes(target.local_bytes()));
+    let files =
+        parse_file_clipboard(FileClipboardOffer { uri_list: Some(data), ..Default::default() })?;
+    for uri in &files.uris {
+        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
+        if path.file_name().is_none() || target.starts_with(path) || path.parent() == Some(target) {
+            return Err(FileClipboardError::Conflict);
+        }
+    }
+    Ok(files)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -582,22 +600,4 @@ mod tests {
             Ok(())
         }
     }
-}
-
-/// # Errors: returns an error when the operation fails.
-/// Validate an entire URI-list before accepting a copy drop. Component comparisons
-/// intentionally do not resolve symlinks. The copy backend also guards real ancestry.
-pub fn parse_copy_drop(data: &[u8], target: &Uri) -> Result<FileClipboard, FileClipboardError> {
-    use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
-    validate(target)?;
-    let target = Path::new(OsStr::from_bytes(target.local_bytes()));
-    let files =
-        parse_file_clipboard(FileClipboardOffer { uri_list: Some(data), ..Default::default() })?;
-    for uri in &files.uris {
-        let path = Path::new(OsStr::from_bytes(uri.local_bytes()));
-        if path.file_name().is_none() || target.starts_with(path) || path.parent() == Some(target) {
-            return Err(FileClipboardError::Conflict);
-        }
-    }
-    Ok(files)
 }
