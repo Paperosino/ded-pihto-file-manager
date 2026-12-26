@@ -21471,7 +21471,7 @@
       "source": "docs/spec/20-security.md",
       "line": 199,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
         "qa/privacy/run.py",
@@ -21480,16 +21480,22 @@
         "qml/Hics/Files/HicsFileManager.qml",
         "crates/hics-fm-qt/src/preferences.rs",
         "qa/privacy/viewer.py",
-        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc",
+        "qml/Hics/Files/TelemetryDialog.qml",
+        "crates/hics-fm-qt/src/preferences/decode.rs",
+        "crates/hics-fm-qt/src/preferences/persistence.rs",
+        "qa/privacy/consent.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-SEC-141.json",
         "script:privacy",
         "gui:VIEWS",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
-      ],
-      "remaining": "В диалоге объяснён локальный режим, нет отдельного явного согласия на первом запуске и в настройках. Передача не реализована."
+        "gui:CRASH_REPORTS",
+        "rust:hics-fm-qt:preferences::tests::telemetry_requires_a_boolean_and_survives_restart_and_revocation",
+        "docs/implementation/PRIVATE_DIAGNOSTICS.md",
+        "docs/implementation/acceptance/REQ-SEC-141.json"
+      ]
     },
     {
       "id": "REQ-SEC-142",
@@ -27669,7 +27675,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 1634,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-app/src/crash.rs",
         "qa/privacy/run.py",
@@ -27678,16 +27684,22 @@
         "qml/Hics/Files/HicsFileManager.qml",
         "crates/hics-fm-qt/src/preferences.rs",
         "qa/privacy/viewer.py",
-        "crates/hics-fm-qt/cpp/smoke_preferences.inc"
+        "crates/hics-fm-qt/cpp/smoke_preferences.inc",
+        "qml/Hics/Files/TelemetryDialog.qml",
+        "crates/hics-fm-qt/src/preferences/decode.rs",
+        "crates/hics-fm-qt/src/preferences/persistence.rs",
+        "qa/privacy/consent.py"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-170.json",
         "script:privacy",
         "gui:VIEWS",
         "script:crash-viewer",
-        "gui:CRASH_REPORTS"
-      ],
-      "remaining": "В диалоге объяснён локальный режим, нет отдельного явного согласия на первом запуске и в настройках. Передача не реализована."
+        "gui:CRASH_REPORTS",
+        "rust:hics-fm-qt:preferences::tests::telemetry_requires_a_boolean_and_survives_restart_and_revocation",
+        "docs/implementation/PRIVATE_DIAGNOSTICS.md",
+        "docs/implementation/acceptance/REQ-TEST-170.json"
+      ]
     },
     {
       "id": "REQ-TEST-171",

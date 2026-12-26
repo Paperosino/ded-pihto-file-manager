@@ -2,14 +2,14 @@
   "version": 1,
   "id": "REQ-SEC-141",
   "spec": "| REQ-SEC-141 | Телеметрия MUST быть выключена по умолчанию и MUST быть opt-in с явным описанием. | MUST |",
-  "build": "c1e276a91b94f554b2234caf473995ba7854b3d5",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в PRIVATE_DIAGNOSTICS.md.",
+  "build": "ee9e6be49f16db261edad7912d10315c2a9f6441",
+  "review": "Самопроверка §32 и дополнительное статическое ревью кандидата в Codex. После замечаний проверены ожидание результата записи, маршрут отзыва и повторное согласие. Границы в PRIVATE_DIAGNOSTICS.md.",
   "criteria": [
     {
       "condition": "Не отправлять автоматически",
       "route": "Локальные данные сбоя",
       "expected": "Не отправлять автоматически",
-      "observed": "Ранее на 12ff513f. Ранее на f7c4ec5d. Приложение хранит только локальную запись, проверены два запуска без IP.",
+      "observed": "Локальный отчёт доступен при отключённой телеметрии. В проверенных профилях strace не зарегистрировал IP.",
       "check": "script:privacy",
       "verdict": "PASS",
       "probes": [
@@ -20,11 +20,13 @@
     {
       "condition": "Настройка из файла не должна сама инициировать передачу.",
       "expected": "Настройка из файла не должна сама инициировать передачу.",
-      "observed": "Ранее на 12ff513f. На свежем профиле, с false и с подставленным true в config.toml не наблюдалось IP-вызовов. Реальной отправки телеметрии нет.",
+      "observed": "Профили без настройки, с false и с true не вызвали IP. Без актуальной версии текста старое true не выставило флажок.",
       "route": "script:privacy",
       "check": "script:privacy",
       "probes": [
-        "script:privacy"
+        "script:privacy",
+        "script:crash-viewer",
+        "rust:hics-fm-qt:preferences::tests::telemetry_requires_a_boolean_and_survives_restart_and_revocation"
       ],
       "verdict": "PASS"
     },
@@ -43,9 +45,55 @@
     },
     {
       "condition": "Телеметрия MUST быть выключена по умолчанию и MUST быть opt-in с явным описанием.",
-      "verdict": "NOT RUN",
-      "reason": "В диалоге объяснён локальный режим, нет отдельного явного согласия на первом запуске и в настройках. Передача не реализована."
+      "route": "Первый запуск → флажок → Сохранить",
+      "expected": "Изначально выключено. Только подтверждённая отметка включает локальную настройку.",
+      "observed": "Первый кадр без отметки. Escape после Space не создал настройку. Сохранение без отметки записало false, с отметкой — true и consent_version=1.",
+      "check": "qa/privacy/consent.py через script:crash-viewer",
+      "verdict": "PASS",
+      "probes": [
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS",
+        "rust:hics-fm-qt:preferences::tests::telemetry_requires_a_boolean_and_survives_restart_and_revocation"
+      ]
+    },
+    {
+      "condition": "Явное описание выбора",
+      "route": "Диалог на русском и английском, End",
+      "expected": "Показать локальный режим, состав, исключения и путь изменения решения.",
+      "observed": "Проверены кадры до и после End и видимость инструкции в области прокрутки. Отправка отсутствует.",
+      "check": "qa/privacy/consent.py через script:crash-viewer",
+      "verdict": "PASS",
+      "probes": [
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS"
+      ]
+    },
+    {
+      "condition": "Повторное включение и отзыв",
+      "route": "Меню вида → Параметры вида → Телеметрия",
+      "expected": "После отказа доступно включение. После снятия отметки и сохранения следующий запуск выключен.",
+      "observed": "Реальные события Qt, перезапуск с тем же профилем. После отзыва TOML содержит enabled=false без consent_version. Локальный отчёт побайтно прежний, IP не обнаружен.",
+      "check": "qa/privacy/consent.py через script:crash-viewer",
+      "verdict": "PASS",
+      "probes": [
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS",
+        "rust:hics-fm-qt:preferences::tests::telemetry_requires_a_boolean_and_survives_restart_and_revocation"
+      ]
+    },
+    {
+      "condition": "Отказ записи и некорректная конфигурация",
+      "route": "Предельный размер TOML, неверные типы и неизвестная версия",
+      "expected": "Ошибка не должна давать согласие.",
+      "observed": "При превышении лимита 1 МиБ диалог остался открыт с ошибкой, отметка снята, байты не изменены. Неверные типы отклонены. Неизвестная версия не включила настройку.",
+      "check": "qa/privacy/consent.py через script:crash-viewer",
+      "verdict": "PASS",
+      "probes": [
+        "script:crash-viewer",
+        "gui:CRASH_REPORTS",
+        "rust:hics-fm-qt:preferences::tests::telemetry_requires_a_boolean_and_survives_restart_and_revocation"
+      ]
     }
   ],
-  "criteria_change": "Просмотр локальных отчётов в интерфейсе, прежние ограничения сохранены."
+  "criteria_change": "Разделены первое решение, явно описанный состав, изменение в настройках, отзыв и отрицательные проверки. Транспорта нет."
 }
