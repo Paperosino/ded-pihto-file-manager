@@ -533,13 +533,13 @@ mod tests {
         let mut cache = Cache { current: None, next_proc_read: None };
         let start = Instant::now();
         let failed = || Err(std::io::Error::other("test failure"));
-        assert!(table(&mut cache, None, failed).is_err());
+        assert!(table(&mut cache, None, failed).is_err(), "lost procfs read failure");
         let deadline = cache.next_proc_read.ok_or_else(|| std::io::Error::other("no deadline"))?;
-        assert!(deadline >= start + Duration::from_secs(1));
+        assert!(deadline >= start + Duration::from_secs(1), "failed read did not consume budget");
         assert_eq!(table(&mut cache, Some(|| Ok(vec![1])), failed)?, [1]);
         assert_eq!(cache.next_proc_read, Some(deadline));
         table(&mut cache, Some(failed), || {
-            assert!(Instant::now() >= deadline);
+            assert!(Instant::now() >= deadline, "fallback ran before the procfs deadline");
             Ok(Vec::new())
         })?;
         Ok(())
