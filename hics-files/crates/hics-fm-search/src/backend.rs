@@ -152,8 +152,7 @@ impl VfsBackend for SearchBackend {
             .map_err(|_| VfsError::Cancelled)?;
             let parsed: serde_json::Value = serde_json::from_str(&report)
                 .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-            let rows =
-                parsed.get("rows").and_then(|value| value.as_array()).cloned().unwrap_or_default();
+            let rows = parsed.get("rows").and_then(|value| value.as_array()).into_iter().flatten();
             let mut children = Vec::new();
             let mut next_id = 0u64;
             for row in rows {

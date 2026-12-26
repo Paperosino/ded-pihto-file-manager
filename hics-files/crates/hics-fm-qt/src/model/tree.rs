@@ -215,6 +215,7 @@ impl qobject::FolderModel {
         }
         // The tree follows the visible projection, so hidden entries and filtered-out rows
         // do not appear in it either.
+        // PERF: scripts/view-perf.py. The tree owns names across listing generations.
         let children: Vec<(hics_fm_core::EntryId, hics_fm_core::EntryName, bool)> = state
             .visible
             .iter()

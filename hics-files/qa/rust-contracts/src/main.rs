@@ -7,7 +7,7 @@ use syn::{
     *,
 };
 
-struct Inventory<'a>(&'a str);
+struct Inventory<'a>(&'a str, usize);
 fn compact(value: &impl ToTokens) -> String {
     value.to_token_stream().to_string().replace(' ', "")
 }
@@ -233,8 +233,20 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
         }
         visit::visit_type_path(self, t);
     }
+    fn visit_expr(&mut self, e: &'ast Expr) {
+        let repeated = usize::from(matches!(
+            e,
+            Expr::ForLoop(_) | Expr::While(_) | Expr::Loop(_) | Expr::Closure(_)
+        ));
+        self.1 += repeated;
+        visit::visit_expr(self, e);
+        self.1 -= repeated;
+    }
     fn visit_expr_call(&mut self, e: &'ast ExprCall) {
         if let Expr::Path(p) = &*e.func {
+            if self.1 > 0 && compact(p).ends_with("::clone") {
+                self.record("repeat_clone", e, &compact(e));
+            }
             if compact(p).ends_with("Arc::new")
                 && e.args
                     .first()
@@ -246,6 +258,9 @@ impl<'ast> Visit<'ast> for Inventory<'_> {
         visit::visit_expr_call(self, e);
     }
     fn visit_expr_method_call(&mut self, e: &'ast ExprMethodCall) {
+        if self.1 > 0 && (e.method == "clone" || e.method == "cloned") {
+            self.record("repeat_clone", e, &compact(e));
+        }
         if e.method == "block_on" {
             self.record("blocking", e, &compact(&e.receiver));
         }
@@ -256,6 +271,6 @@ fn main() {
     for name in env::args().skip(1) {
         let source = fs::read_to_string(&name).unwrap();
         let file = syn::parse_file(&source).unwrap_or_else(|e| panic!("{name}: {e}"));
-        Inventory(&name).visit_file(&file);
+        Inventory(&name, 0).visit_file(&file);
     }
 }

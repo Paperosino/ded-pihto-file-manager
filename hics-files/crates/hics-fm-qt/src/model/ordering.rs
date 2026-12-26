@@ -322,7 +322,10 @@ impl qobject::FolderModel {
                             Arc::make_mut(&mut rows).as_mut_slice(),
                             &ctx,
                             mounted,
-                            |entry| crate::row::cached_mime(&root, entry, &mimes),
+                            |entry| {
+                                crate::row::cached_mime(&root, entry, &mimes)
+                                    .map(std::borrow::Cow::Owned)
+                            },
                         )?;
                         Ok::<_, VfsError>(rows)
                     })

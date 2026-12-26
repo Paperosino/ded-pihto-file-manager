@@ -212,10 +212,6 @@ fn themed_symbol(mime: &str, key: &str) -> &'static str {
     hics_fm_core::symbol_for(representative, false)
 }
 
-pub(crate) fn group_mime(row: &CachedMime, entry: &DirEntry) -> Option<String> {
-    (row.fingerprint == mime_fingerprint(entry)).then(|| row.description.mime.clone())
-}
-
 // Only requested for local tag grouping. Unknown and confirmed-empty are distinct.
 fn first_tag(root: &Uri, entry: &DirEntry) -> Option<String> {
     use std::os::unix::ffi::OsStrExt;
@@ -233,28 +229,29 @@ fn first_tag(root: &Uri, entry: &DirEntry) -> Option<String> {
     Some(tags.iter().map(|name| hics_fm_meta::own::tag_key(name)).min().unwrap_or_default())
 }
 
-pub(crate) fn prepare_groups(
+pub(crate) fn prepare_groups<'a>(
     group: i32,
     root: &Uri,
     entries: &mut [DirEntry],
     context: &OpContext,
     mounted: bool,
-    mime: impl Fn(&DirEntry) -> Option<String>,
+    mime: impl Fn(&DirEntry) -> Option<std::borrow::Cow<'a, str>>,
 ) -> Result<(), VfsError> {
     if !matches!(group, 8 | 9) {
         return Ok(());
     }
+    // PERF: scripts/view-perf.py. One interned group key per distinct value.
     let mut keys = std::collections::BTreeSet::<Arc<str>>::new();
     let mut remaining = 8 * 1024 * 1024_usize;
     for entry in entries {
         context.check()?;
         let key = match group {
-            8 if !mounted && root.is_local() => first_tag(root, entry),
+            8 if !mounted && root.is_local() => first_tag(root, entry).map(std::borrow::Cow::Owned),
             9 => mime(entry),
             _ => None,
         };
         entry.group_key = key.and_then(|key| {
-            if let Some(old) = keys.get(key.as_str()) {
+            if let Some(old) = keys.get(key.as_ref()) {
                 return Some(old.clone());
             }
             remaining = remaining.checked_sub(key.len() + 64)?;
@@ -483,7 +480,8 @@ pub(crate) async fn enrich_sort_metadata(
         return Ok(entries);
     }
     let uri = uri.ok_or_else(|| VfsError::InvalidInput("No directory to sort".into()))?;
-    let mut entries = tokio::task::spawn_blocking(move || entries.as_ref().clone())
+    // PERF: row/ownership_100k. Preserve shared readers during sorting.
+    let mut entries = tokio::task::spawn_blocking(move || Arc::unwrap_or_clone(entries))
         .await
         .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
     let mut start = 0;

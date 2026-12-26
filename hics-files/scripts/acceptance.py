@@ -75,6 +75,14 @@ def audit_script(stage,text):
         counts = [re.findall(rf"^PASS ENG-{rule} production targets=([1-9][0-9]*) all features$", text, re.M)
                   for rule in ("032", "046")]
         require(len(counts[0]) == 1 and counts[0] == counts[1], "incomplete production lint evidence")
+    elif stage=="script:clone-cost":
+        for name in ("uri/clone_1m","batch/pattern","batch/regex","batch/uppercase","batch/transliteration"):
+            prefix = '{"bench":"' + name + '","ns":'
+            require(len(re.findall("^"+re.escape(prefix)+r"[1-9][0-9]*}$",text,re.M))==1,
+                    f"missing or duplicate clone measurement {name}")
+        for sample in ("selection/range_100k", "row/ownership_100k shared=true", "row/ownership_100k shared=false"):
+            require(len(re.findall("^"+re.escape(sample)+r" ns=[1-9][0-9]*$",text,re.M))==1,
+                    f"missing or duplicate clone measurement {sample}")
     elif stage=="script:rust-contracts":
         exact_lines(text,["PASS Rust interface contracts","PASS structured startup error",
                           "INFO ENG-100 nonstandard test declarations 0"])
@@ -1110,6 +1118,7 @@ def commands(out,binary,cases,selected,base):
         "script:icon-layer":PY+["scripts/display_contracts.py","--layer"],
         "script:display-contracts":PY+["scripts/display_contracts.py"],
         "script:must-use":PY+["scripts/check-must-use.py"],
+        "script:clone-cost":["bash","scripts/check-clone-cost.sh"],
         "script:rust-contracts":PY+["scripts/rust_contracts.py",binary],
         "script:uri-replay":PY+["scripts/check-uri-properties.py"],
         "script:isolated-contracts":PY+["scripts/isolated_contracts.py"],

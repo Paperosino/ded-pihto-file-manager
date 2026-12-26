@@ -411,7 +411,8 @@ async fn collect_once(
                 mounted,
                 |entry| {
                     let key = entry.resolve_uri(&uri).ok()?;
-                    crate::row::group_mime(values.get(key.as_str())?, entry)
+                    crate::row::cached_mime_at(key.as_str(), entry, &values)
+                        .map(std::borrow::Cow::Borrowed)
                 },
             )?;
             if batch_mime && !presorted {

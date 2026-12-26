@@ -172,10 +172,12 @@ impl TreeState {
                 _ => (false, false),
             };
             let failed = self.nodes.get(child.as_str()).is_some_and(|node| node.failed);
+            // PERF: uri/clone_1m. Only recursive calls need a second child handle.
+            let descend = (expanded && *directory).then(|| child.clone());
             rows.push(TreeRow {
                 id: *id,
                 parent: parent.clone(),
-                uri: child.clone(),
+                uri: child,
                 name: name.display_one_line(),
                 depth,
                 directory: *directory,
@@ -184,7 +186,7 @@ impl TreeState {
                 empty,
                 failed,
             });
-            if expanded && *directory {
+            if let Some(child) = descend {
                 self.walk(&child, depth.saturating_add(1), rows, guard + 1);
             }
         }

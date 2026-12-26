@@ -43,6 +43,18 @@ def ownership(observed):
             f"ENG-026 unreviewed {observed - approved}, obsolete {approved - observed}")
 
 
+def check_perf_tags(source, labels):
+    for label in labels:
+        require(f"// PERF: {label}." in source, f"missing hot path measurement {label}")
+
+
+def repeat_clones(observed):
+    # A closure may be one-shot. Freeze even those sites so additions require
+    # classification. Keep multiplicity and expression, never source offsets.
+    bound = Counter(Path("qa/rust-contracts/repeated-clones.txt").read_text().splitlines())
+    require(bound == observed, f"ENG-025 review repeated clones: new {observed-bound}, removed {bound-observed}")
+
+
 def check_placement(observed):
     require(not observed, f"ENG-100: move tests into inline mod tests: {sorted(observed)}")
 
@@ -104,12 +116,15 @@ def main():
             #[cfg(test)] mod tests { #[test] fn valid() {} mod inline { mod separate; } }
             fn leaf(path: &[u8]) -> u8 { path[0] }
             fn open() -> Result<(), ()> { Ok(()) }
+            fn copies() { loop { x.clone(); } let f = || Arc::clone(&y); while ok { z.cloned(); } }
             fn example() { let x = Arc::new(Mutex::new(1)); println!("bad"); }
             type Counter = std::sync::Arc<std::sync::Mutex<u32>>;
         ''')
         command = ["cargo", "run", "--quiet", "--offline", "--locked", "--manifest-path",
                    MANIFEST, "--", sample, *files]
         rows = subprocess.check_output(command, text=True, timeout=90)
+        copies = Counter()
+        controls = Counter()
         inputs = Counter()
         trapped = set()
         counts = Counter()
@@ -121,6 +136,12 @@ def main():
         for row in rows.splitlines():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
+            if kind == "repeat_clone":
+                if Path(path) == sample:
+                    controls[detail] += 1
+                else:
+                    copies[f"{path} {detail}"] += 1
+                continue
             if kind in {"string_input", "string_name"}:
                 if Path(path) == sample:
                     trapped.add(kind)
@@ -156,6 +177,23 @@ def main():
         require(loose == {"loose", "loose_async"}, "incorrect standalone test detection")
         check_placement(placement)
         print("INFO ENG-100 nonstandard test declarations", placement.total())
+        require(controls == Counter(["x.clone()", "Arc::clone(&y)", "z.cloned()"]), "missing clone control")
+        hot_modules = {
+            "core/src/selection_context": ["selection/range_100k"],
+            "core/src/batch_rename": ["batch/pattern", "batch/transliteration"],
+            "core/src/tree": ["uri/clone_1m"],
+            "qt/src/row": ["row/ownership_100k", "scripts/view-perf.py"],
+            "qt/src/model/listing": ["row/ownership_100k"],
+            "qt/src/model/tree": ["scripts/view-perf.py"],
+            "qt/src/model/window": ["qa/listing/window.sh"],
+        }
+        for module, labels in hot_modules.items():
+            source = Path(f"crates/hics-fm-{module}.rs").read_text()
+            check_perf_tags(source, labels)
+            rejects(check_perf_tags, source.replace("// PERF:", "//"), labels)
+        repeat_clones(copies)
+        rejects(repeat_clones, copies + Counter([next(iter(copies))]))
+        print("PASS ENG-025 repeated clone inventory", copies.total())
         ownership(inputs)
         rejects(ownership, inputs + Counter({"unexpected String": 1}))
         print("PASS ENG-026 reviewed inputs and name storage", inputs.total())

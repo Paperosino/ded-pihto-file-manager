@@ -469,7 +469,8 @@ impl qobject::FolderModel {
         handle.spawn(async move {
             let selected = usize::try_from(mode).unwrap_or_default();
             let result = tokio::task::spawn_blocking(move || {
-                let mut entries = (*snapshot).clone();
+                // PERF: row/ownership_100k. The previous projection stays readable.
+                let mut entries = Arc::unwrap_or_clone(snapshot);
                 for entry in &mut entries {
                     if cancellation.is_cancelled() {
                         return None;

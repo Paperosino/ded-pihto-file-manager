@@ -463,11 +463,11 @@ fn regex_replace(re: &Regex, input: &[u8], replacement: &[u8]) -> Result<Vec<u8>
     }
     Ok(out)
 }
-type Key = (Vec<u8>, Vec<u8>);
+type Key<'a> = (&'a [u8], &'a [u8]);
 fn collisions(
     items: &[BatchRenameItem],
     rows: &[BatchPreviewRow],
-    occupied: &HashSet<Key>,
+    occupied: &HashSet<Key<'_>>,
 ) -> Vec<usize> {
     let mut owners: HashMap<Key, Vec<usize>> = HashMap::new();
     for (i, (item, row)) in items.iter().zip(rows).enumerate() {
@@ -476,7 +476,7 @@ fn collisions(
         } else {
             row.new.as_ref().unwrap_or(&item.name)
         };
-        owners.entry((item.parent_key.clone(), name.as_bytes().to_vec())).or_default().push(i);
+        owners.entry((&item.parent_key, name.as_bytes())).or_default().push(i);
     }
     let mut conflicts = Vec::new();
     for (key, indices) in owners {
@@ -521,12 +521,16 @@ pub fn preview_batch_rename(
     };
     let mut sources = HashSet::new();
     for item in items {
-        if !sources.insert((item.parent_key.clone(), item.name.as_bytes().to_vec())) {
+        if !sources.insert((item.parent_key.as_slice(), item.name.as_bytes())) {
             return Err(BatchRenameError("rename.duplicate_source".into()));
         }
     }
-    let occupied: HashSet<Key> =
-        occupied.iter().filter(|key| !sources.contains(*key)).cloned().collect();
+    let occupied: HashSet<Key> = occupied
+        .iter()
+        .map(|(parent, name)| (parent.as_slice(), name.as_slice()))
+        .filter(|key| !sources.contains(key))
+        .collect();
+    // PERF: batch/pattern. The returned preview owns the old names.
     let mut rows: Vec<BatchPreviewRow> = items
         .iter()
         .enumerate()
@@ -562,7 +566,10 @@ pub fn preview_batch_rename(
         spec.conflict_strategy
     };
     if strategy == ConflictStrategy::Suffix {
-        let mut reserved = occupied.clone();
+        // PERF: batch/transliteration. Only suffix generation needs mutable owned keys.
+        let mut reserved: HashSet<_> =
+            occupied.iter().map(|(p, n)| (p.to_vec(), n.to_vec())).collect();
+        let mut claimed = reserved.clone();
         for (item, row) in items.iter().zip(&rows) {
             let name = if row.verdict == BatchVerdict::Changed {
                 row.new.as_ref().unwrap_or(&item.name)
@@ -571,7 +578,6 @@ pub fn preview_batch_rename(
             };
             reserved.insert((item.parent_key.clone(), name.as_bytes().to_vec()));
         }
-        let mut claimed = occupied.clone();
         for (item, row) in items.iter().zip(&rows) {
             if row.verdict != BatchVerdict::Changed {
                 claimed.insert((item.parent_key.clone(), item.name.as_bytes().to_vec()));

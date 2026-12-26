@@ -85,6 +85,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
             self.current.admitted.retain(|uri, _| self.current.items.contains_key(uri));
             for (uri, receipt) in &self.current.items {
                 if before.items.get(uri) != Some(receipt) {
+                    // PERF: selection/range_100k. Receipts outlive the projection.
                     self.current.admitted.insert(uri.clone(), self.revision);
                 }
             }
@@ -147,13 +148,13 @@ impl<I: Clone + Eq> SelectionContext<I> {
     /// Explicitly deselect everything and clear anchor/lead in the current navigation scope.
     /// An active preview can still restore its admitted base when cancelled.
     pub fn clear(&mut self) {
-        let before = self.current.clone();
-        self.current = Scope::default();
+        let before = std::mem::take(&mut self.current);
         self.changed(before);
     }
     /// Replace selection with the supplied visible order, anchoring first and leading last.
     /// During an additive preview, union these hits with its full retained base instead.
     /// Callers supply only observations from their actual published projection.
+    // PERF: selection/range_100k. Receipts outlive the projection.
     pub fn select_all(&mut self, order: &[(String, I)]) {
         let before = self.current.clone();
         self.current.items = self
@@ -174,6 +175,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
     }
     /// Apply a frozen pattern result. None replaces, true adds, false subtracts.
     /// Addition and subtraction leave receipts outside the visible projection alone.
+    // PERF: selection/range_100k. Receipts outlive the projection.
     pub fn apply_matches(&mut self, matches: &[(String, I)], additive: Option<bool>) {
         let Some(add) = additive else {
             self.select_all(matches);
@@ -240,6 +242,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
                 self.current.items.clear();
             }
             for (uri, identity) in range {
+                // PERF: selection/range_100k. Receipts outlive the projection.
                 self.current.items.entry(uri.clone()).or_insert_with(|| identity.clone());
             }
             if start.is_none() {
