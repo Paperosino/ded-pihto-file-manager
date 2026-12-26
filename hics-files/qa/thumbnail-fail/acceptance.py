@@ -282,7 +282,7 @@ def tms_problems(thumb: str, thumb_raw: str, md5: str,
             "Self::Large => 256",
             "Self::XLarge => 512",
             "Self::XxLarge => 1024",
-            'pub const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));',
+            'pub(crate) const SOFTWARE: &str = concat!("HICS Files ", env!("CARGO_PKG_VERSION"));',
         ),
     ))
     md5s = squash(md5)
@@ -419,9 +419,12 @@ def failure_write_problems(qt: str, qt_raw: str, preview: str,
         if not shared_fail_write(crash, "unix_seconds"):
             problems.append("helper crash/timeout branch does not write the shared fail record")
 
-    if qt.count('cache.record_failure(') != 3:
+    unreadable = fn_body(qt, "record_unreadable_at")
+    if not shared_fail_write(unreadable, "now") or "cache.failed_before(" not in unreadable:
+        problems.append("unreadable link must respect and update the shared failure cache")
+    if qt.count('cache.record_failure(') != 4:
         problems.append(
-            "expected shared fail writes in zero-byte, helper error and helper crash/timeout "
+            "expected shared fail writes in unreadable link, zero-byte, helper error and helper crash/timeout "
             f"branches, found {qt.count('cache.record_failure(')} calls"
         )
     if qt.count("record_runtime_failure(") != 2:
@@ -692,7 +695,11 @@ def ttl_prune_problems(thumb: str, thumb_raw: str, prefs: str,
     test_body(thumb_raw, "own_fail_namespace_is_bounded", (
         "for index in 0..1005 {",
         'cache.fail_root().join("hics-fm")',
-        'count <= 1000',
+        'if index >= 999 {',
+        'assert_eq!(fs::read_dir(&dir)?.count(), 1000,',
+        'if index < 5 {',
+        'assert_absent!(path, "old fail record survived eviction")',
+        'path.symlink_metadata()?.is_file()',
         'cache.own_fail_path("file:///fail-0.png")',
         'cache.own_fail_path("file:///fail-1004.png").exists()',
         "newest fail record must remain",
@@ -761,11 +768,13 @@ def self_tests(root: Path, report: Report) -> None:
         f"mutation={bad != qt_raw}; problems={found[:4]}",
     )
 
-    bad = qt_raw.replace(
+    zero = block_from_marker(qt_raw, "if before.len() == 0")
+    broken = zero.replace(
         'cache_result("shared/fail", cache.record_failure(&meta.uri, &meta, &|| now));',
         "Ok(());",
         1,
     )
+    bad = qt_raw.replace(zero, broken, 1)
     found = failure_write_problems(
         production_rust(bad), bad, production_rust(preview_raw),
         production_cpp(decode_raw),
