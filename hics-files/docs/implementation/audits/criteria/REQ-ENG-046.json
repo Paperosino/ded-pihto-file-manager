@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-ENG-046",
   "spec": "| REQ-ENG-046 | Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`). | MUST | `[]` — паника; итераторы — оптимизация bounds check | `clippy::indexing_slicing` = warn |",
-  "build": "c79efc4ca5581e48c041790c7b573efde71ade40",
-  "review": "Самопроверка §32 вне DSH. Сверка реализации, проверяемого эффекта и границ с RUST_INTERFACES.md.",
+  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
+  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
   "criteria": [
+    {
+      "condition": "Устранить индексацию в пяти модулях локального доступа",
+      "expected": "Устранить индексацию в пяти модулях локального доступа",
+      "observed": "Разбор syn запрещает прямые индексы в namespace, metadata, handle, ancestry и watch/recursive. Проверен отрицательный образец. Осталось совпадений по проекту — 868.",
+      "route": "docs/implementation/LOCAL_ENTRY.md",
+      "check": "script:rust-contracts + rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+      "probes": [
+        "script:rust-contracts",
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Переход по цепочке архива через итератор",
       "route": "script:rust-contracts → rust:hics-fm-ops:engine::providers::archive_copy_tests::engine_routes_typed_archive_source_to_local_destination",
@@ -20,7 +32,8 @@
     {
       "condition": "Для обхода коллекции MUST предпочитаться итераторы; индексация допустима только там, где границы доказаны локально (`debug_assert!` + `get`).",
       "verdict": "NOT RUN",
-      "reason": "Осталось 857 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
+      "reason": "Осталось 868 индексных выражений разных типов, включая JSON. Требуется доказать границы по месту."
     }
-  ]
+  ],
+  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
 }

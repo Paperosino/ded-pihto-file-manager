@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-ENG-025",
   "spec": "| REQ-ENG-025 | `clone()` в горячем пути MUST NOT появляться без замера: комментарий `// PERF:` с номером бенчмарка либо ссылкой на замер в PR. | MUST NOT | клонирование строк/векторов на элемент — главный источник регрессий ([19](19-performance.md) §5) | ревью + бенчмарк горячего пути (`bench-compare.sh`) |",
-  "build": "7626a93f4408c40ebd9a7b6b112dcb3ce493c86b",
-  "review": "Самопроверка §32 вне DSH. Пакеты F5, локальные профили и границы в COPY_DURABILITY.md. Старые серии не переиздавались.",
+  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
+  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
   "criteria": [
+    {
+      "condition": "Измерить обход с клонированием дескриптора каталога и обработку соседей",
+      "expected": "Измерить обход с клонированием дескриптора каталога и обработку соседей",
+      "observed": "Пять запусков тестов с созданием и очисткой фикстур. Время и системные вызовы в LOCAL_ENTRY.md. Отдельная стоимость dup не выделена.",
+      "route": "docs/implementation/LOCAL_ENTRY.md",
+      "check": "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail + rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity",
+      "probes": [
+        "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
+        "rust:hics-fm-backend-local:sibling_preflight_keeps_raw_names_order_and_full_identity"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Устранить второй вектор URI при допуске пакета",
       "expected": "Устранить второй вектор URI при допуске пакета",
@@ -34,5 +46,5 @@
       "reason": "Провести аудит остальных горячих путей и замеров clone вне MIME."
     }
   ],
-  "criteria_change": "Разделены допуск, измерение и выполнение полного требования."
+  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
 }

@@ -2,9 +2,22 @@
   "version": 1,
   "id": "REQ-VFS-032",
   "spec": "| REQ-VFS-032 | Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том. | MUST | `strace`-аудит: нет `open(\"/…\")` после первого |",
-  "build": "7626a93f4408c40ebd9a7b6b112dcb3ce493c86b",
-  "review": "Самопроверка §32 вне DSH. Пакеты F5, локальные профили и границы в COPY_DURABILITY.md. Старые серии не переиздавались.",
+  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
+  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
   "criteria": [
+    {
+      "condition": "Открывать потомков рекурсивного наблюдения от живого родителя",
+      "expected": "Открывать потомков рекурсивного наблюдения от живого родителя",
+      "observed": "Обход 5000 каталогов использует dirfd для потомков. Покрытие включает две метки и 4998 опрашиваемых каталогов. Подмена родителя при проверке назначения отклонена.",
+      "route": "docs/implementation/LOCAL_ENTRY.md",
+      "check": "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail + rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation + rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel",
+      "probes": [
+        "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
+        "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
+        "rust:hics-fm-backend-local:rejects_replaced_parent_invalid_budget_and_cancel"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Проверить выбор dirfd при смене родителей в пакете",
       "expected": "Проверить выбор dirfd при смене родителей в пакете",
@@ -102,7 +115,7 @@
       "expected": "Открытие кэша не проходит через симлинк, разрешение относительно дескриптора не читает маркер соседнего каталога",
       "observed": "Проверены пять открытий кэша через общий openat2, отказ при симлинке вместо блокировки, точный компонент и сырое имя. В strace гонки RENAME_EXCHANGE два реальных EAGAIN на slot/../marker. Оба повтора сохранили BENEATH и NO_MAGICLINKS и прочли свой маркер. Ещё 20 прогонов без выхода за границу.",
       "route": "CacheDir → cache_open → namespace::confined → retry_resolution",
-      "check": "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup + rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times + rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal + rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive + rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution + rust:hics-fm-backend-local:listing::broken_target_is_a_flag",
+      "check": "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup + rust:hics-fm-backend-local:namespace::tests::resolution_retries_only_again_three_times + rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal + rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive + rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution + rust:hics-fm-backend-local:broken_target_is_a_flag",
       "verdict": "PASS",
       "probes": [
         "rust:hics-fm-backend-local:namespace::exchanged_directory_cannot_redirect_parent_lookup",
@@ -110,7 +123,7 @@
         "rust:hics-fm-backend-local:thumbnail_io::tests::exact_cache_components_and_no_symlink_traversal",
         "rust:hics-fm-backend-local:thumbnail_io::tests::admission_lock_rejects_symlink_and_stays_exclusive",
         "rust:hics-fm-backend-local:thumbnail_io::tests::pinned_parent_survives_path_substitution",
-        "rust:hics-fm-backend-local:listing::broken_target_is_a_flag"
+        "rust:hics-fm-backend-local:broken_target_is_a_flag"
       ]
     },
     {
@@ -119,5 +132,5 @@
       "reason": "Проверить оставшиеся точки входа в том, открытие через procfs, обход родителей в ancestry и открытия других бэкендов. Проба статуса ссылок при обычной навигации ограничена NO_XDEV и NO_MAGICLINKS, но допускает выход в соседний каталог."
     }
   ],
-  "criteria_change": "Разделены допуск, измерение и выполнение полного требования."
+  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
 }

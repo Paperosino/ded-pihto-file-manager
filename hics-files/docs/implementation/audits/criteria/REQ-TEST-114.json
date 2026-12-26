@@ -2,9 +2,23 @@
   "version": 1,
   "id": "REQ-TEST-114",
   "spec": "| REQ-TEST-114 | Тесты безопасности MUST NOT требовать root, кроме случаев, где проверяется привилегированная операция (тогда — отдельный job). | MUST |",
-  "build": "c7d3a1eae71b31c75626dad12dd2b79e2716ef95",
-  "review": "Самопроверка §32 вне DSH. Сверка матриц SEC и старых записей без матриц с явным перечнем. Проверены отрицательные контроли пустого, повторного и неполного отчётов и запрет EUID 0.",
+  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
+  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
   "criteria": [
+    {
+      "condition": "Выполнить новые проверки безопасности от обычного пользователя",
+      "expected": "Выполнить новые проверки безопасности от обычного пользователя",
+      "observed": "Проверены magic link, обход дерева и проверка предков от UID 1000. Полный набор безопасности остаётся отдельной задачей.",
+      "route": "docs/implementation/LOCAL_ENTRY.md",
+      "check": "script:security-tests + rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes + rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail + rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation",
+      "probes": [
+        "script:security-tests",
+        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
+        "rust:hics-fm-backend-local:default_5000_directories_share_one_instance_and_poll_the_tail",
+        "rust:hics-fm-backend-local:rejects_self_descendants_and_symlink_aliases_without_mutation"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Проверять без root",
       "route": "Непривилегированный профиль",
@@ -96,5 +110,5 @@
       "reason": "SWITCH после трёх превышений бюджета workspace. Нужен полный прогон на одном исходном снимке, включая проверку кадров. Отдельные пробы не дают протокол."
     }
   ],
-  "criteria_change": "Добавлена явная проверка всего перечня SEC, включая исторические записи без матриц."
+  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
 }

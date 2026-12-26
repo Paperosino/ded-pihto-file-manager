@@ -2,9 +2,21 @@
   "version": 1,
   "id": "REQ-ENG-032",
   "spec": "| REQ-ENG-032 | `let _ = expr;` MUST NOT применяться к `Result`/`Option`, если ошибка имеет значение; отбрасывание MUST быть явным (`if let Err(e) = … { warn! }` или `.ok()` с комментарием). | MUST NOT | «проглатывание» ошибок — источник тихих отказов | `clippy::let_underscore_must_use` |",
-  "build": "a9e80067d91cd75e558e8135d0040d82bc8b48dd",
-  "review": "Самопроверка §32 вне DSH. Проверки общего барьера в COPY_DURABILITY.md, старые данные хранятся отдельно.",
+  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
+  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
   "criteria": [
+    {
+      "condition": "Передать ошибки открытия и чтения каталога вызывающему коду",
+      "expected": "Передать ошибки открытия и чтения каталога вызывающему коду",
+      "observed": "Ошибки magic link дошли до списка и операций VFS. Отдельно проверена обработка удаления и повторного появления наблюдаемого корня.",
+      "route": "docs/implementation/LOCAL_ENTRY.md",
+      "check": "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes + rust:hics-fm-backend-local:missing_root_returns_with_same_id_and_releases_old_subtree",
+      "probes": [
+        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
+        "rust:hics-fm-backend-local:missing_root_returns_with_same_id_and_releases_old_subtree"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Обработать ошибку синхронизации всего окна",
       "expected": "Обработать ошибку синхронизации всего окна",
@@ -110,5 +122,5 @@
       "reason": "Нужна единая приёмка с полным набором стендов. Не считать ошибку доставки равнозначной откату. Реальный отказ InvokeMethodFailed не инжектировался."
     }
   ],
-  "criteria_change": "Измерены оба режима после группировки и повторное открытие незавершённых окон."
+  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
 }

@@ -2,9 +2,20 @@
   "version": 1,
   "id": "REQ-ENG-100",
   "spec": "| REQ-ENG-100 | Юнит-тесты MUST жить в `#[cfg(test)] mod tests` в том же файле; интеграционные — в `crates/<crate>/tests/` или корневом `tests/`. | MUST | юнит-тест рядом виден при правке; интеграционный не тянет приватные детали | `cargo nextest list` |",
-  "build": "874b33bf4818eccb511e247686e7f48c15f09b72",
-  "review": "Самопроверка §32 вне DSH. Изолированные профили, реальные операции и отрицательные контроли. Границы в CORE_ISOLATION.md.",
+  "build": "a737c7d5479e1e92ec39cf4cc9909eb812c45177",
+  "review": "Самопроверка §32 вне DSH. Публичный API и системные вызовы. См. LOCAL_ENTRY.md.",
   "criteria": [
+    {
+      "condition": "Проверить несколько публичных маршрутов одним интеграционным тестом из tests/",
+      "expected": "Проверить несколько публичных маршрутов одним интеграционным тестом из tests/",
+      "observed": "Проверка собрана отдельной целью prepare и выполнена через публичный API без доступа к внутренним модулям.",
+      "route": "docs/implementation/LOCAL_ENTRY.md",
+      "check": "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes",
+      "probes": [
+        "rust:hics-fm-backend-local:magic_parent_is_rejected_across_local_routes"
+      ],
+      "verdict": "PASS"
+    },
     {
       "condition": "Различение вложенных тестов и подключаемых файлов",
       "route": "script:rust-contracts → rust:hics-fm-core:selection_context::tests::explicit_cursor_movement_preserves_frozen_selection_and_range_anchor",
@@ -35,5 +46,5 @@
       "reason": "Для внешних юнит-тестов требуется решить перенос с учётом лимита 1500 строк."
     }
   ],
-  "criteria_change": "Изоляция ядра и повторная проверка исходных наблюдений, прежние ограничения сохранены."
+  "criteria_change": "Проверен локальный путь. Старые ограничения общей приёмки сохранены."
 }
