@@ -17133,7 +17133,10 @@
         "crates/hics-fm-cli/src/commands.rs",
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
-        "crates/hics-fm-ops/tests/window_capacity.rs"
+        "crates/hics-fm-ops/tests/window_capacity.rs",
+        "scripts/check_copy_series.py",
+        "scripts/test-copy-perf.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-132.json",
@@ -17143,7 +17146,8 @@
         "rust:hics-fm-cli:cli_batch_copy_preserves_conflict_and_reports_distinct_commits",
         "rust:hics-fm-ops:window_rounds_each_file_before_admission",
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
-        "script:grouped-copy"
+        "script:grouped-copy",
+        "script:copy-perf"
       ],
       "remaining": "Задержка выше 120 мс. Не доказаны все отказы FAT, NTFS и зависшего монтирования."
     },
@@ -17162,7 +17166,10 @@
         "crates/hics-fm-ops/src/engine/copy_window.rs",
         "crates/hics-fm-ops/tests/window_capacity.rs",
         "crates/hics-fm-qt/src/copy_cadence.rs",
-        "docs/implementation/MODEL_DELIVERY.md"
+        "docs/implementation/MODEL_DELIVERY.md",
+        "qa/folder-state/layout.cpp",
+        "scripts/copy_perf.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-OPS-133.json",
@@ -17768,7 +17775,9 @@
         "qml/Hics/Files/FileView.qml",
         "docs/implementation/METADATA_WINDOW.md",
         "crates/hics-fm-qt/src/refresh.rs",
-        "crates/hics-fm-qt/src/model/selection.rs"
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "scripts/view_budgets.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-001.json",
@@ -17868,7 +17877,9 @@
         "qml/Hics/Files/FileView.qml",
         "docs/implementation/METADATA_WINDOW.md",
         "crates/hics-fm-qt/src/refresh.rs",
-        "crates/hics-fm-qt/src/model/selection.rs"
+        "crates/hics-fm-qt/src/model/selection.rs",
+        "scripts/view_budgets.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-010.json",
@@ -18060,11 +18071,15 @@
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "scripts/check_copy_series.py",
+        "scripts/test-copy-perf.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-171.json",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:copy-perf"
       ],
       "remaining": "Медиана 319,37 мс против 150,84 мс cp. Обе границы превышены на этом стенде."
     },
@@ -18087,7 +18102,8 @@
         "crates/hics-fm-backend-local/src/copy/admission.rs",
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
-        "crates/hics-fm-ops/tests/window_capacity.rs"
+        "crates/hics-fm-ops/tests/window_capacity.rs",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-172.json",
@@ -18096,7 +18112,7 @@
         "script:copy-perf",
         "script:grouped-copy"
       ],
-      "remaining": "После изменения F5 129791 мс при бюджете 250 мс, debug offscreen. Требуется Release на эталоне."
+      "remaining": "F5 за 86676 мс, 856 сигналов, наибольший интервал 206.534 мс по всем фазам. Превышены 250 мс. Требуется Release на эталоне."
     },
     {
       "id": "REQ-PERF-173",
@@ -18213,7 +18229,8 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-176.json",
@@ -18242,7 +18259,8 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-177.json",
@@ -18265,14 +18283,18 @@
         "crates/hics-fm-backend-local/src/copy/admission.rs",
         "docs/implementation/WINDOW_ADMISSION.md",
         "crates/hics-fm-ops/src/engine/copy_window.rs",
-        "crates/hics-fm-ops/tests/window_capacity.rs"
+        "crates/hics-fm-ops/tests/window_capacity.rs",
+        "scripts/check_copy_series.py",
+        "scripts/test-copy-perf.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PERF-201.json",
         "rust:hics-fm-backend-local:private_window_declines_then_honours_cancel",
         "script:operation-inventory",
         "rust:hics-fm-ops:one_capacity_query_preserves_three_durable_receipts",
-        "script:grouped-copy"
+        "script:grouped-copy",
+        "script:copy-perf"
       ],
       "remaining": "Отдельный путь VFS не подтверждает пакетный перенос с журналом за 120 мс. Медиана VFS 319,37 мс."
     },
@@ -18412,11 +18434,15 @@
         "scripts/acceptance_contract.py",
         "scripts/test-acceptance.py",
         "scripts/pr_budgets.py",
-        "scripts/perf_gate.py"
+        "scripts/perf_gate.py",
+        "scripts/view_budgets.py",
+        "scripts/test-perf-gate.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-PLAN-003.json",
-        "script:ci-reports"
+        "script:ci-reports",
+        "script:view-budgets"
       ],
       "remaining": "Не запущены остальные бюджеты главы 19 на каждом PR."
     },
@@ -26530,11 +26556,16 @@
         "qa/operation-contract/run.py",
         "crates/hics-fm-testkit/src/main.rs",
         "docs/implementation/BATCH_COPY_MEASUREMENTS.md",
-        "crates/hics-fm-backend-local/src/copy/admission.rs"
+        "crates/hics-fm-backend-local/src/copy/admission.rs",
+        "scripts/view_budgets.py",
+        "scripts/view_perf_oracle.py",
+        "scripts/test-oracles.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-090.json",
-        "script:operation-inventory"
+        "script:operation-inventory",
+        "script:view-perf"
       ],
       "remaining": "Не построено полное взаимно однозначное сопоставление имён §4 и бенчмарков."
     },
@@ -30393,7 +30424,9 @@
         "crates/hics-fm-qt/src/host_runtime.rs",
         "crates/hics-fm-qt/src/model/listing.rs",
         "qml/Hics/Files/HicsFileManager.qml",
-        "docs/implementation/FIRST_FRAME_OBSERVERS.md"
+        "docs/implementation/FIRST_FRAME_OBSERVERS.md",
+        "scripts/view_perf_oracle.py",
+        "docs/implementation/CHAPTER_FOUR_DIAGNOSTICS.md"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-UX-001.json",

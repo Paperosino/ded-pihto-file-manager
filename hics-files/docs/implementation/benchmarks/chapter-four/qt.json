@@ -1,0 +1,225 @@
+{
+  "thousand": [
+    {
+      "final_kib": 520892,
+      "frames": 0,
+      "high": 10,
+      "low": 0,
+      "minute_rss_kib": [],
+      "navigation": false,
+      "p99_ms": 0,
+      "p99_saturated": false,
+      "peak_sample_kib": 0,
+      "quit_requested_ns": 730636245513713,
+      "ready_ms": 1649.127001,
+      "recycled": false,
+      "rows": 1000,
+      "rss_kib": 515556,
+      "scroll_ms": 0,
+      "startup_content_ms": 1649.127001,
+      "swap_ms": 1553.901789,
+      "tab_ms": 79.048958,
+      "warm_kib": 0,
+      "exit_observed_ns": 730636407823629
+    },
+    {
+      "final_kib": 518420,
+      "first_content_ms": 83.005032,
+      "frames": 0,
+      "high": 9,
+      "low": 0,
+      "minute_rss_kib": [],
+      "navigation": true,
+      "p99_ms": 0,
+      "p99_saturated": false,
+      "peak_sample_kib": 0,
+      "quit_requested_ns": 730638102745685,
+      "ready_ms": 1561.762515,
+      "recycled": false,
+      "rows": 1000,
+      "rss_kib": 506436,
+      "scroll_ms": 0,
+      "swap_ms": 1501.066384,
+      "tab_ms": 83.005032,
+      "warm_kib": 0,
+      "exit_observed_ns": 730638263593160
+    }
+  ],
+  "chapter_four": {
+    "Старт до первого кадра": {
+      "value": 2995.757563,
+      "limit": 400,
+      "unit": "мс",
+      "exceeded": true
+    },
+    "Старт до первого содержимого каталога (1 000 записей)": {
+      "value": 1649.127001,
+      "limit": 500,
+      "unit": "мс",
+      "exceeded": true
+    },
+    "Новая вкладка": {
+      "value": 271.18483,
+      "limit": 120,
+      "unit": "мс",
+      "exceeded": true
+    },
+    "Завершение процесса": {
+      "value": 0.160615368,
+      "limit": 2,
+      "unit": "с",
+      "exceeded": false
+    },
+    "1 000 записей, до первого кадра с содержимым": {
+      "value": 83.005032,
+      "limit": 100,
+      "unit": "мс",
+      "exceeded": false
+    },
+    "10 000 записей, до первого кадра с содержимым": {
+      "value": 94.835311,
+      "limit": 100,
+      "unit": "мс",
+      "exceeded": false
+    },
+    "10 000 записей, полный листинг в модель": {
+      "value": 293.068268,
+      "limit": 250,
+      "unit": "мс",
+      "exceeded": true
+    },
+    "Базовый RSS (пустое окно)": {
+      "value": 501.58984375,
+      "limit": 90,
+      "unit": "МиБ",
+      "exceeded": true
+    },
+    "RSS на 100 000 записей (list view)": {
+      "value": 630.26171875,
+      "limit": 150,
+      "unit": "МиБ",
+      "exceeded": true
+    },
+    "Прокрутка списка": {
+      "value": 108.54904286149925,
+      "limit": 15,
+      "unit": "% CPU одного ядра",
+      "exceeded": true
+    }
+  },
+  "profile": "offscreen-software",
+  "quick": true,
+  "samples": [
+    {
+      "final_kib": 514376,
+      "frames": 0,
+      "high": -1,
+      "low": 2147483647,
+      "minute_rss_kib": [],
+      "navigation": false,
+      "p99_ms": 0,
+      "p99_saturated": false,
+      "peak_sample_kib": 0,
+      "quit_requested_ns": 730634308328547,
+      "ready_ms": 3056.252738,
+      "recycled": false,
+      "rows": 0,
+      "rss_kib": 513628,
+      "scroll_ms": 0,
+      "swap_ms": 2995.757563,
+      "tab_ms": 8.936276,
+      "warm_kib": 0,
+      "exit_observed_ns": 730634468943915
+    },
+    {
+      "final_kib": 532552,
+      "frames": 0,
+      "high": 10,
+      "low": 0,
+      "minute_rss_kib": [],
+      "navigation": false,
+      "p99_ms": 0,
+      "p99_saturated": false,
+      "peak_sample_kib": 0,
+      "quit_requested_ns": 730640627881390,
+      "ready_ms": 1821.598211,
+      "recycled": false,
+      "rows": 10000,
+      "rss_kib": 527028,
+      "scroll_ms": 0,
+      "swap_ms": 1504.066571,
+      "tab_ms": 271.18483,
+      "warm_kib": 0,
+      "exit_observed_ns": 730640815657277
+    },
+    {
+      "final_kib": 526756,
+      "first_content_ms": 94.835311,
+      "frames": 0,
+      "high": 9,
+      "low": 0,
+      "minute_rss_kib": [],
+      "navigation": true,
+      "p99_ms": 0,
+      "p99_saturated": false,
+      "peak_sample_kib": 0,
+      "quit_requested_ns": 730642662201455,
+      "ready_ms": 1550.516455,
+      "recycled": false,
+      "rows": 10000,
+      "rss_kib": 505072,
+      "scroll_ms": 0,
+      "swap_ms": 1491.917943,
+      "tab_ms": 293.068268,
+      "warm_kib": 0,
+      "exit_observed_ns": 730642813033142
+    },
+    {
+      "final_kib": 697336,
+      "frames": 550,
+      "high": 55004,
+      "longest_gap_ns": 1109007709,
+      "low": 0,
+      "minute_rss_kib": [],
+      "navigation": false,
+      "p99_ms": 13.94,
+      "p99_saturated": false,
+      "peak_sample_kib": 697336,
+      "quit_requested_ns": 730654353058852,
+      "ready_ms": 4367.069526,
+      "recycled": true,
+      "rows": 100000,
+      "rss_kib": 645388,
+      "scroll_cpu_ns": 5437401198,
+      "scroll_ms": 5009.165493,
+      "swap_ms": 1566.076882,
+      "tab_ms": 0,
+      "warm_kib": 0,
+      "exit_observed_ns": 730654878066216
+    }
+  ],
+  "values": {
+    "navigation_ms": 94.835311,
+    "startup_ms": 2995.757563,
+    "interactive_ms": 3056.252738,
+    "empty_tab_ms": 8.936276,
+    "large_tab_ms": 271.18483,
+    "rss_delta_kib": 131760,
+    "scroll_p99_ms": 13.94
+  },
+  "limits": {
+    "navigation_ms": 100,
+    "startup_ms": 400,
+    "interactive_ms": 400,
+    "empty_tab_ms": 120,
+    "large_tab_ms": 120,
+    "rss_delta_kib": 61440,
+    "scroll_p99_ms": 16.7
+  },
+  "exceeded": [
+    "startup_ms",
+    "interactive_ms",
+    "large_tab_ms",
+    "rss_delta_kib"
+  ]
+}
