@@ -882,69 +882,6 @@ fn load_config(path: &Path) -> Result<LoadedConfig, Failure> {
     Ok((policies(&document), Some(keyboard::bindings(&document)?)))
 }
 
-fn policies(document: &DocumentMut) -> Policies {
-    let a11y = document.get("a11y");
-    (
-        document
-            .get("view")
-            .and_then(|table| table.get("single_click_open"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(false),
-        document
-            .get("view")
-            .and_then(|table| table.get("hover_preview"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(false),
-        document
-            .get("interaction")
-            .and_then(|table| table.get("rename_select_basename_only"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(true),
-        document
-            .get("interaction")
-            .and_then(|table| table.get("autoscroll_max_px_s"))
-            .and_then(toml_edit::Item::as_integer)
-            .and_then(|n| i32::try_from(n).ok())
-            .unwrap_or(1200),
-        document
-            .get("view")
-            .and_then(|view| view.get("size_units"))
-            .and_then(toml_edit::Item::as_str)
-            .and_then(SizeUnits::parse),
-        a11y.and_then(|table| table.get("ui_scale"))
-            .and_then(toml_edit::Item::as_integer)
-            .and_then(|n| i32::try_from(n).ok())
-            .filter(|n| valid_ui_scale(*n))
-            .unwrap_or(100),
-        a11y.and_then(|table| table.get("reduce_motion"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(false),
-        a11y.and_then(|table| table.get("high_contrast"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(false),
-        a11y.and_then(|table| table.get("compact_rows"))
-            .and_then(toml_edit::Item::as_bool)
-            .unwrap_or(false),
-        a11y.and_then(|table| table.get("theme_mode"))
-            .and_then(toml_edit::Item::as_integer)
-            .and_then(|v| i32::try_from(v).ok())
-            .unwrap_or(0),
-        document
-            .get("interaction")
-            .and_then(|t| t.get("drag_open_folder_ms"))
-            .and_then(toml_edit::Item::as_integer)
-            .and_then(|n| i32::try_from(n).ok())
-            .unwrap_or(700),
-        document.get("telemetry").and_then(|table| {
-            let enabled = table.get("enabled")?.as_bool()?;
-            // A legacy true alone never acknowledges this disclosure.
-            (!enabled
-                || table.get("consent_version").and_then(toml_edit::Item::as_integer) == Some(1))
-            .then_some(enabled)
-        }),
-    )
-}
-
 #[cfg(test)]
 fn load(path: &Path) -> Result<bool, Failure> {
     load_policies(path).map(|policies| policies.0)
