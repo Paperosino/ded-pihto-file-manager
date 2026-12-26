@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+26 декабря · 1793 met / 37 partial / 48 unassessed. Принято TEST-060 на 28fff46a. Для системных операций сохранены независимые пределы, см. RUNTIME_MODEL.md.
+
 26 декабря · 1792 met / 38 partial / 48 unassessed. ENG-032 принят на a53ae00e. TEST-060 остаётся частичным, 18 кандидатов в tooling/real-test-waits.txt.
 
 26 декабря · 1791 met / 39 partial / 48 unassessed. Принято TEST-114. Проверен полный план безопасности под UID 1000, включая установку с Weston 15.0.1. Использован отдельный WESTON_PREFIX с libdisplay-info.so.3. Системная версия .4 несовместима с этим бинарником. См. протокол REQ-TEST-114.

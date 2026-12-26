@@ -26164,7 +26164,7 @@
       "source": "docs/spec/22-testing-qa.md",
       "line": 749,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/src/preview_inspector.rs",
         "crates/hics-fm-vfs/tests/stream_deadlines.rs",
@@ -26179,29 +26179,20 @@
         "docs/implementation/RUNTIME_MODEL.md",
         "crates/hics-fm-qt/src/copy_transfer_test.rs",
         "crates/hics-fm-backend-local/src/blocking.rs",
-        "crates/hics-fm-qt/src/thumbnail_jobs.rs"
+        "crates/hics-fm-qt/src/thumbnail_jobs.rs",
+        "crates/hics-fm-app/src/shutdown.rs",
+        "crates/hics-fm-backend-local/tests/trash_safety.rs",
+        "crates/hics-fm-qt/src/index_worker.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/row.rs",
+        "crates/hics-fm-search/src/recovery.rs",
+        "crates/hics-fm-test-fs/src/supervisor.rs",
+        "crates/hics-fm-search/src/durable.rs"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-TEST-060.json",
-        "script:runtime-contracts",
-        "rust:hics-fm-qt:preview::inspector::tests::rapid_selection",
-        "rust:hics-fm-vfs:delayed_stream_gets_its_full_first_batch_budget",
-        "rust:hics-fm-vfs:queued_batch_cannot_escape_an_expired_total_deadline",
-        "rust:hics-fm-vfs:paused_copy_times_out_and_releases_acknowledgement",
-        "rust:hics-fm-vfs:early_channel_close_cannot_bypass_first_batch_timeout",
-        "rust:hics-fm-qt:copy_job::tests::preflight_pause_before_target_can_cancel_without_issuing_any_request",
-        "rust:hics-fm-qt:copy_job::tests::active_transfer_reports_data_and_finalization_before_commit",
-        "rust:hics-fm-qt:copy_job::tests::paused_batch_waits_before_begin_and_can_resume_or_cancel",
-        "rust:hics-fm-qt:copy_job::tests::preflight_pause_finishes_inflight_stat_but_does_not_construct_next_request",
-        "rust:hics-fm-backend-local:watch::tests::deletion_releases_the_only_native_slot_before_polling_is_dropped",
-        "rust:hics-fm-ops:disk_guard_ignores_virtual_jumps_and_expires_on_stalled_work",
-        "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
-        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
-        "rust:hics-fm-backend-local:blocking::lifetime_tests::double_cancel_drops_late_value_after_worker_finishes_once",
-        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::last_subscriber_stops_process",
-        "rust:hics-fm-qt:preview::thumbnail_jobs::tests::running_work_survives_cancellation_and_serves_late_subscribers"
-      ],
-      "remaining": "18 тестов с реальными ожиданиями, включая inotify, FIFO и дисковые ограничители. См. tooling/real-test-waits.txt."
+        "docs/implementation/acceptance/REQ-TEST-060.json"
+      ]
     },
     {
       "id": "REQ-TEST-061",

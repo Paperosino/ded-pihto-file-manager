@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-TEST-060",
   "spec": "| REQ-TEST-060 | Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`. | MUST |",
-  "build": "a53ae00e06ff9bfa90ae9075cd05add1b90bf8a8",
-  "review": "Самопроверка §32 вне DSH. Точные имена тестов из собранных бинарников. Повторено 25 серий.",
+  "build": "28fff46ab211e3949d7cdfa23470af8af0237600",
+  "review": "Самопроверка §32 вне DSH. Прямые проверки часов и запуск по точным именам всех тестов из реестра внешних ожиданий.",
   "criteria": [
     {
       "condition": "Проверить отмену локальной операции и генерации миниатюр с остановленными часами Tokio",
@@ -36,9 +36,8 @@
     },
     {
       "condition": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`.",
-      "verdict": "FAIL",
-      "reason": "18 тестов с реальными ожиданиями, включая inotify, FIFO и дисковые ограничители. См. tooling/real-test-waits.txt.",
-      "observed": "Проверены виртуальный скачок 60 с и зависшая задача, два сценария отмены ops. 50 серий по 14 тестов прошли, максимум отмены 201963 мкс. На первом общем прогоне до исправления Elapsed при отмене после публикации, 50 одиночных повторов старого теста прошли. Отдельно воспроизведён Elapsed при паузе. После перехода Qt на явные шаги выполнено 50 серий по 11 тестов Qt и 7 локальных наблюдателей.",
+      "verdict": "PASS",
+      "observed": "Все 20 сценариев из инвентаря выполняются с остановленными часами Tokio, включая явный Builder для shutdown. Системные ограничители остаются реальными. Три проверки Qt повторены 50 раз. Обрыв наблюдения отличается от доставки события, авария дочернего процесса отличается от тайм-аута.",
       "route": "script:runtime-contracts → tooling/real-test-waits.txt",
       "check": "script:runtime-contracts",
       "probes": [
@@ -51,10 +50,22 @@
         "rust:hics-fm-backend-local:watch::tests::deletion_releases_the_only_native_slot_before_polling_is_dropped",
         "rust:hics-fm-ops:disk_guard_ignores_virtual_jumps_and_expires_on_stalled_work",
         "rust:hics-fm-ops:explicit_cancel_after_publication_keeps_one_durable_commit",
-        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second"
+        "rust:hics-fm-ops:paused_copy_allows_unrelated_work_and_cancels_within_one_second",
+        "rust:hics-fm-app:shutdown::tests::paused_runtime_limits_blocked_worker_shutdown_to_remaining_budget",
+        "rust:hics-fm-backend-local:watch::tests::deletion_cancellation_and_deadline_are_explicit",
+        "rust:hics-fm-backend-local:watch::transition_tests::dropping_receive_during_fallback_registration_preserves_pending_transition",
+        "rust:hics-fm-backend-local:fifo_trashinfo_is_opened_without_blocking",
+        "rust:hics-fm-backend-local:watch::tests::independent_watch_ids_survive_fallback",
+        "rust:hics-fm-backend-local:read_info_never_reads_a_non_regular_body",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event",
+        "rust:hics-fm-qt:row::mime_worker_tests::cached_file_replaced_by_fifo_cannot_block_projection_or_sniff",
+        "rust:hics-fm-qt:index_worker::tests::cancellation_interrupts_exit_grace",
+        "rust:hics-fm-search:recovery::tests::restart_after_pending_event",
+        "rust:hics-fm-test-fs:supervisor::tests::killed_child_is_not_a_crash_receipt",
+        "rust:hics-fm-test-fs:supervisor::tests::missing_test_cannot_pass"
       ],
       "expected": "Любой тест, использующий таймер, MUST запускаться с `start_paused = true` или с внедрённым `ManualClock`."
     }
   ],
-  "criteria_change": "Три теста переведены на start_paused с явной синхронизацией участников."
+  "criteria_change": "Отдельный контроль старта часов и внешних пределов. Убраны polling восстановления и ложная имитация писателя FIFO. Добавлены два отрицательных контроля супервизора."
 }
