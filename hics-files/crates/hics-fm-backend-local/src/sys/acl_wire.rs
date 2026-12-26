@@ -80,13 +80,14 @@ pub(crate) fn read_attribute(file: &File, name: &[u8]) -> io::Result<Option<Vec<
 /// Every malformed shape is an error rather than a partial answer: a truncated value or an
 /// unknown tag would otherwise make the file look more closed than it is.
 pub(crate) fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
-    let header =
-        bytes.get(..4).ok_or_else(|| io::Error::other("ACL value is shorter than its header"))?;
-    let version = u32::from_le_bytes([header[0], header[1], header[2], header[3]]);
+    let (header, body) = bytes
+        .split_first_chunk::<4>()
+        .ok_or_else(|| io::Error::other("ACL value is shorter than its header"))?;
+    let version = u32::from_le_bytes(*header);
     if version != ACL_VERSION {
         return Err(io::Error::other("ACL value has an unknown version"));
     }
-    let body = &bytes[4..];
+
     if body.len() % 8 != 0 {
         return Err(io::Error::other("ACL value is not a whole number of entries"));
     }
@@ -96,10 +97,13 @@ pub(crate) fn decode(bytes: &[u8]) -> io::Result<Vec<AclEntry>> {
     }
     let mut entries = Vec::with_capacity(count);
     for chunk in body.chunks_exact(8) {
-        let tag = u16::from_le_bytes([chunk[0], chunk[1]]);
+        let [a, b, c, d, e, f, g, h] = *chunk else {
+            return Err(io::Error::other("short ACL entry"));
+        };
+        let tag = u16::from_le_bytes([a, b]);
         // The top permission bits carry no meaning here; the kernel masks to `rwx`.
-        let permissions = u16::from_le_bytes([chunk[2], chunk[3]]) & 0o7;
-        let id = u32::from_le_bytes([chunk[4], chunk[5], chunk[6], chunk[7]]);
+        let permissions = u16::from_le_bytes([c, d]) & 0o7;
+        let id = u32::from_le_bytes([e, f, g, h]);
         let id = match tag {
             TAG_USER | TAG_GROUP => Some(id),
             TAG_USER_OBJ | TAG_GROUP_OBJ | TAG_MASK | TAG_OTHER => None,

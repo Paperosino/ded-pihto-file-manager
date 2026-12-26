@@ -53,7 +53,7 @@ fn append(out: &mut Vec<u8>, id: u64, buf: &mut [u8]) -> io::Result<()> {
         let bytes =
             strings.get(usize::try_from(offset).map_err(|_| invalid())?..).ok_or_else(invalid)?;
         let end = bytes.iter().position(|v| *v == 0).ok_or_else(invalid)?;
-        Ok(&bytes[..end])
+        bytes.get(..end).ok_or_else(invalid)
     };
     write!(
         out,

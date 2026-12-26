@@ -165,7 +165,11 @@ impl Driver {
             for cqe in self.ring.completion() {
                 if cqe.user_data() != u64::MAX {
                     let i = usize::try_from(cqe.user_data()).map_err(io::Error::other)?;
-                    if i >= names.len() || results[i].replace(cqe.result()).is_some() {
+                    if i >= names.len()
+                        || results
+                            .get_mut(i)
+                            .is_none_or(|slot| slot.replace(cqe.result()).is_some())
+                    {
                         return Err(io::Error::other("invalid stat completion"));
                     }
                 }

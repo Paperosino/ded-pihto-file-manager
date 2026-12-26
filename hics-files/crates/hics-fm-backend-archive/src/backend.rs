@@ -148,7 +148,10 @@ impl ReadSource for ArchiveFile {
                 return Ok(Vec::new());
             }
             let end = start.saturating_add(length).min(bytes.len());
-            let data = bytes[start..end].to_vec();
+            let data = bytes
+                .get(start..end)
+                .ok_or_else(|| VfsError::InvalidInput("invalid read range".into()))?
+                .to_vec();
             cx.check()?;
             Ok(data)
         })

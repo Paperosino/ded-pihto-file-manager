@@ -212,12 +212,12 @@ fn annotate(
     if let Some(failed) = failed {
         fields.push(("Thumb::Failed", failed.to_string()));
     }
-    let mut out = png[..8].to_vec();
+    let mut out = png.get(..8)?.to_vec();
     let mut offset = 8;
     while offset < png.len() {
-        let length = u32::from_be_bytes(png[offset..offset + 4].try_into().ok()?) as usize;
-        let next = offset + length + 12;
-        let kind = &png[offset + 4..offset + 8];
+        let length = u32::from_be_bytes(png.get(offset..offset + 4)?.try_into().ok()?) as usize;
+        let next = offset.checked_add(length)?.checked_add(12)?;
+        let kind = png.get(offset + 4..offset + 8)?;
         // Keep only raster structure and transparency. Never forward opaque source
         // chunks (eXIf, iCCP, XMP, comments, timestamps or private extensions).
         if kind == b"IEND" {
@@ -229,7 +229,7 @@ fn annotate(
             }
         }
         if matches!(kind, b"IHDR" | b"PLTE" | b"tRNS" | b"IDAT" | b"IEND") {
-            out.extend(&png[offset..next]);
+            out.extend(png.get(offset..next)?);
             if kind == b"IHDR" {
                 chunk(&mut out, b"sRGB", &[0])?;
             }
@@ -614,7 +614,7 @@ impl PrivateThumbnailSession {
                 } else {
                     false
                 };
-                if !known || !raw[..32].iter().all(u8::is_ascii_hexdigit) {
+                if !known || !raw.get(..32).is_some_and(|s| s.iter().all(u8::is_ascii_hexdigit)) {
                     return Err(io::Error::other("cache.unmanaged_entry").into());
                 }
                 if files.len() >= 1024 {
@@ -686,7 +686,7 @@ impl PrivateThumbnailSession {
         )
         .map_err(io::Error::other)?;
         let mut buf = [0; 8];
-        match fgetxattr(&self.lock, KEY, &mut buf[..]) {
+        match fgetxattr(&self.lock, KEY, buf.as_mut_slice()) {
             Err(rustix::io::Errno::NODATA) => {},
             Err(e) => return Err(e.into()),
             Ok(8) => {

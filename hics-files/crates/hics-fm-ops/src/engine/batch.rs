@@ -225,9 +225,9 @@ impl OperationEngine {
         let raw_sources: BTreeSet<Vec<u8>> =
             entries.iter().map(|entry| entry.source.local_bytes().to_vec()).collect();
         if raw_sources.iter().any(|path| {
-            path.iter()
-                .enumerate()
-                .any(|(i, byte)| *byte == b'/' && i > 0 && raw_sources.contains(&path[..i]))
+            path.iter().enumerate().any(|(i, byte)| {
+                *byte == b'/' && i > 0 && path.get(..i).is_some_and(|p| raw_sources.contains(p))
+            })
         }) {
             return Err(invalid(
                 "batch contains an ancestor and its descendant; stable parent handles are required",
@@ -341,7 +341,7 @@ impl OperationEngine {
         let mut step = 0;
         let mut failure = None;
         'forward: for phase in [1u8, 2] {
-            for (i, entry) in entries.iter().enumerate() {
+            for (i, (entry, location)) in entries.iter().zip(&mut locations).enumerate() {
                 let staging = stage(&entry.source, op, i as u64)?;
                 let (from, to) =
                     if phase == 1 { (&entry.source, &staging) } else { (&staging, &entry.target) };
@@ -352,7 +352,7 @@ impl OperationEngine {
                     failure = Some(e);
                     break 'forward;
                 }
-                locations[i] = phase;
+                *location = phase;
                 if let Err(e) = self.batch_step(op, step, to, entry.expected_source).await {
                     return Err(self.uncertain(op, e.to_string()));
                 }
@@ -367,8 +367,8 @@ impl OperationEngine {
             rollback.deadline = Some(Instant::now() + Duration::from_secs(30));
             // Vacate all published targets before restoring original names (cycles).
             for phase in [2u8, 1] {
-                for (i, entry) in entries.iter().enumerate().rev() {
-                    if locations[i] != phase {
+                for (i, (entry, location)) in entries.iter().zip(&mut locations).enumerate().rev() {
+                    if *location != phase {
                         continue;
                     }
                     let staging = stage(&entry.source, op, i as u64)?;
@@ -380,7 +380,7 @@ impl OperationEngine {
                     if let Err(e) = self.batch_move(from, to, entry, &rollback).await {
                         return Err(self.uncertain(op, format!("{error}; rollback: {e}")));
                     }
-                    locations[i] = phase - 1;
+                    *location = phase - 1;
                     if let Err(e) = self.batch_step(op, step, to, entry.expected_source).await {
                         return Err(self.uncertain(op, e.to_string()));
                     }

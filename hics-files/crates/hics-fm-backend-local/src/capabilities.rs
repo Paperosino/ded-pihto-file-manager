@@ -131,7 +131,9 @@ pub(crate) fn decode(bytes: &[u8]) -> io::Result<CapabilitySet> {
     if bytes.len() < 4 {
         return Err(io::Error::other("capability value is shorter than its header"));
     }
-    let magic = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+    let magic = u32::from_le_bytes(
+        *bytes.first_chunk().ok_or_else(|| io::Error::other("missing capability header"))?,
+    );
     if magic & VFS_CAP_FLAGS_MASK & !VFS_CAP_FLAGS_EFFECTIVE != 0 {
         return Err(io::Error::other("capability value has unknown flags"));
     }
@@ -141,24 +143,30 @@ pub(crate) fn decode(bytes: &[u8]) -> io::Result<CapabilitySet> {
         VFS_CAP_REVISION_1 if bytes.len() == 12 => (false, None),
         VFS_CAP_REVISION_2 if bytes.len() == 20 => (true, None),
         VFS_CAP_REVISION_3 if bytes.len() == 24 => {
-            let id = u32::from_le_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
+            let id = u32::from_le_bytes(
+                *bytes.last_chunk().ok_or_else(|| io::Error::other("missing root id"))?,
+            );
             (true, Some(id))
         },
         _ => {
             return Err(io::Error::other("capability value has an unsupported revision or length"));
         },
     };
-    let word = |index: usize| -> u64 {
-        let offset = 4 + index * 4;
-        u64::from(u32::from_le_bytes([
-            bytes[offset],
-            bytes[offset + 1],
-            bytes[offset + 2],
-            bytes[offset + 3],
-        ]))
+    let mut fields = bytes.chunks_exact(4).skip(1);
+    let mut word = || -> io::Result<u64> {
+        fields
+            .next()
+            .and_then(|b| b.try_into().ok())
+            .map(u32::from_le_bytes)
+            .map(u64::from)
+            .ok_or_else(|| io::Error::other("missing capability word"))
     };
-    let permitted = if long { word(0) | (word(2) << 32) } else { word(0) };
-    let inheritable = if long { word(1) | (word(3) << 32) } else { word(1) };
+    let mut permitted = word()?;
+    let mut inheritable = word()?;
+    if long {
+        permitted |= word()? << 32;
+        inheritable |= word()? << 32;
+    }
     Ok(CapabilitySet {
         permitted: names(permitted, long)?,
         inheritable: names(inheritable, long)?,

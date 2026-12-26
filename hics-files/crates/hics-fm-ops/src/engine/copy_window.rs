@@ -52,8 +52,11 @@ impl OperationEngine {
                     && targets.insert(target.as_str())
                     && bytes <= 256 * 1024 * 1024
                     && target.local_bytes().iter().rposition(|b| *b == b'/').is_some_and(|index| {
-                        let parent = &target.local_bytes()[..index];
-                        let leaf = &target.local_bytes()[index + 1..];
+                        let Some((parent, tail)) = target.local_bytes().split_at_checked(index)
+                        else {
+                            return false;
+                        };
+                        let Some(leaf) = tail.strip_prefix(b"/") else { return false };
                         !leaf.is_empty()
                             && (if parent.is_empty() { b"/".as_slice() } else { parent })
                                 == directory.local_bytes()

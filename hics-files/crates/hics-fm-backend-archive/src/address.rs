@@ -26,7 +26,7 @@ pub(crate) fn sanitize(raw: &[u8]) -> Result<Vec<u8>> {
             p.is_empty()
                 || p == b".."
                 || p == b"."
-                || p.get(1) == Some(&b':') && p[0].is_ascii_alphabetic()
+                || p.get(1) == Some(&b':') && p.first().is_some_and(u8::is_ascii_alphabetic)
         })
     {
         return invalid("unsafe archive entry name");
@@ -81,7 +81,10 @@ impl Address {
             }
             let parsed = Uri::parse(&format!("file:///{part}"))
                 .map_err(|_| Error::Invalid("invalid entry URI"))?;
-            let inner = &parsed.local_bytes()[1..];
+            let inner = parsed
+                .local_bytes()
+                .strip_prefix(b"/")
+                .ok_or(Error::Invalid("missing archive root"))?;
             paths.push(if inner.is_empty() { Vec::new() } else { sanitize(inner)? });
         }
         if paths.len() != depth {
@@ -132,7 +135,10 @@ impl Address {
         }
         let bytes = self.outer.local_bytes();
         let end = bytes.iter().rposition(|b| *b == b'/').ok_or(Error::Invalid("missing parent"))?;
-        Uri::from_absolute_bytes(&bytes[..end.max(1)]).map_err(|_| Error::Invalid("invalid parent"))
+        Uri::from_absolute_bytes(
+            bytes.get(..end.max(1)).ok_or(Error::Invalid("invalid archive range"))?,
+        )
+        .map_err(|_| Error::Invalid("invalid parent"))
     }
 
     /// Resolve a single raw child name without interpreting it as URI syntax.

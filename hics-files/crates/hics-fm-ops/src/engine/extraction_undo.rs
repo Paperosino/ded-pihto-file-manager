@@ -86,7 +86,8 @@ impl OperationEngine {
         let stage = self.journal(move |j| lookup(j, op).ok_or_else(refused)).await?;
         let raw = stage.uri.local_bytes();
         let end = raw.iter().rposition(|b| *b == b'/').ok_or_else(refused)?;
-        let parent = Uri::from_absolute_bytes(&raw[..end.max(1)]).map_err(|_| refused())?;
+        let parent = Uri::from_absolute_bytes(raw.get(..end.max(1)).ok_or_else(refused)?)
+            .map_err(|_| refused())?;
         let mut captured = None;
         for (uri, key) in [(&parent, stage.parent), (&stage.uri, stage.directory)] {
             let stat = self

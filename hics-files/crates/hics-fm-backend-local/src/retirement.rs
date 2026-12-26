@@ -138,7 +138,9 @@ fn children(file: &File, context: &OpContext) -> Result<BTreeSet<Vec<u8>>, VfsEr
         if count == 0 {
             return Ok(output);
         }
-        for (name, _) in crate::sys::decode_records(&buffer[..count])? {
+        for (name, _) in crate::sys::decode_records(
+            buffer.get(..count).ok_or_else(|| invalid("invalid directory read"))?,
+        )? {
             if name != b"." && name != b".." {
                 output.insert(name);
             }
@@ -156,9 +158,11 @@ fn same_bytes(a: &File, b: &File, size: u64, context: &OpContext) -> Result<(), 
         context.check()?;
         let count = usize::try_from((size - offset).min(left.len() as u64))
             .map_err(|error| invalid(error.to_string()))?;
-        a.read_exact_at(&mut left[..count], offset).map_err(|error| invalid(error.to_string()))?;
-        b.read_exact_at(&mut right[..count], offset).map_err(|error| invalid(error.to_string()))?;
-        if left[..count] != right[..count] {
+        let left = left.get_mut(..count).ok_or_else(|| invalid("short left buffer"))?;
+        let right = right.get_mut(..count).ok_or_else(|| invalid("short right buffer"))?;
+        a.read_exact_at(left, offset).map_err(|error| invalid(error.to_string()))?;
+        b.read_exact_at(right, offset).map_err(|error| invalid(error.to_string()))?;
+        if left != right {
             return Err(invalid("source/destination content differs after copy"));
         }
         offset += count as u64;
@@ -177,10 +181,9 @@ fn verify(
             expected.entry(node.relative.clone()).or_default();
         }
         if !node.relative.is_empty() {
-            let split = node.relative.iter().rposition(|byte| *byte == b'/');
-            let (parent, name) = split.map_or((&b""[..], node.relative.as_slice()), |i| {
-                (&node.relative[..i], &node.relative[i + 1..])
-            });
+            let mut parts = node.relative.rsplitn(2, |byte| *byte == b'/');
+            let name = parts.next().ok_or_else(|| invalid("missing name"))?;
+            let parent = parts.next().unwrap_or_default();
             expected.entry(parent.to_vec()).or_default().insert(name.to_vec());
         }
     }
@@ -252,11 +255,11 @@ impl crate::LocalBackend {
         context: OpContext,
     ) -> Pin<Box<dyn Future<Output = Result<PreparedRetirement, VfsError>> + Send + Sync>> {
         crate::blocking::run(context.clone(), move || {
-            if nodes.is_empty()
-                || nodes.len() > 100_000
-                || !nodes[0].relative.is_empty()
-                || !(nodes[0].kind == EntryKind::Directory
-                    || (nodes.len() == 1 && nodes[0].kind == EntryKind::File))
+            let first = nodes.first().ok_or_else(|| invalid("empty coverage"))?;
+            if nodes.len() > 100_000
+                || !first.relative.is_empty()
+                || !(first.kind == EntryKind::Directory
+                    || (nodes.len() == 1 && first.kind == EntryKind::File))
             {
                 return Err(invalid("invalid retirement coverage"));
             }
@@ -275,9 +278,9 @@ impl crate::LocalBackend {
                     }
                 }
             }
-            let (parent, name, source_file) = root(&source, nodes[0].source, nodes[0].kind)?;
+            let (parent, name, source_file) = root(&source, first.source, first.kind)?;
             let (target_parent, target_name, target_file) =
-                root(&target, nodes[0].target, nodes[0].kind)?;
+                root(&target, first.target, first.kind)?;
             verify(&source_file, &target_file, &nodes, &context)?;
             Ok(PreparedRetirement {
                 source_uri: source,
@@ -364,8 +367,9 @@ fn check_destination(prepared: &PreparedRetirement) -> Result<(), VfsError> {
         StatSync::Refresh,
     )
     .map_err(|error| failure(error, &prepared.target_uri))?;
-    if entry.kind != prepared.nodes[0].kind
-        || !entry.local_identity.is_some_and(|id| prepared.nodes[0].target.matches_observation(id))
+    let first = prepared.nodes.first().ok_or_else(|| invalid("empty coverage"))?;
+    if entry.kind != first.kind
+        || !entry.local_identity.is_some_and(|id| first.target.matches_observation(id))
     {
         return Err(VfsError::DestinationChanged { uri: prepared.target_uri.clone() });
     }
@@ -384,7 +388,7 @@ fn claim(
     }
     context.check()?;
     check_destination(&prepared)?;
-    let expected = prepared.nodes[0].source;
+    let expected = prepared.nodes.first().ok_or_else(|| invalid("empty coverage"))?.source;
     let current = crate::sys::stat_at(
         prepared.parent.as_raw_fd(),
         prepared.name.as_bytes(),

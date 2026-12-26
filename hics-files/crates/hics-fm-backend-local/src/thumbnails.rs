@@ -313,10 +313,16 @@ impl ThumbnailCache {
     pub fn l2_container_matches(codec: &str, bytes: &[u8]) -> bool {
         match codec {
             "webp" => {
-                if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WEBP" {
+                if bytes.len() < 12
+                    || !bytes.starts_with(b"RIFF")
+                    || bytes.get(8..12) != Some(b"WEBP")
+                {
                     return false;
                 }
-                let declared = u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]);
+                let Some(field) = bytes.get(4..8).and_then(|v| v.try_into().ok()) else {
+                    return false;
+                };
+                let declared = u32::from_le_bytes(field);
                 let Ok(declared) = usize::try_from(declared) else { return false };
                 declared >= 4
                     && declared.checked_add(8).is_some_and(|total| total <= bytes.len())
@@ -326,8 +332,10 @@ impl ThumbnailCache {
             },
             "avif" => {
                 bytes.len() >= 12
-                    && &bytes[4..8] == b"ftyp"
-                    && bytes[..bytes.len().min(64)]
+                    && bytes.get(4..8) == Some(b"ftyp")
+                    && bytes
+                        .get(..64)
+                        .unwrap_or(bytes)
                         .windows(4)
                         .any(|brand| brand == b"avif" || brand == b"avis" || brand == b"mif1")
             },
@@ -366,8 +374,8 @@ fn decode_percent_encoded(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
+    while let Some(&byte) = bytes.get(index) {
+        if byte == b'%' {
             let high = bytes.get(index + 1).copied().and_then(hex_digit);
             let low = bytes.get(index + 2).copied().and_then(hex_digit);
             if let (Some(high), Some(low)) = (high, low) {
@@ -376,7 +384,7 @@ fn decode_percent_encoded(value: &str) -> String {
                 continue;
             }
         }
-        decoded.push(bytes[index]);
+        decoded.push(byte);
         index += 1;
     }
     String::from_utf8_lossy(&decoded).into_owned()
@@ -401,6 +409,9 @@ fn fits_class(bytes: &[u8], class: SizeClass) -> bool {
 }
 
 fn crc32(bytes: &[u8]) -> u32 {
+    crc32_bytes(bytes.iter())
+}
+fn crc32_bytes<'a>(bytes: impl Iterator<Item = &'a u8>) -> u32 {
     let mut crc = !0u32;
     for byte in bytes {
         crc ^= u32::from(*byte);
@@ -482,8 +493,8 @@ fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
                 if split == 0 || split > 79 || fields.len() >= 128 {
                     return None;
                 }
-                let key = std::str::from_utf8(&data[..split]).ok()?;
-                let value = std::str::from_utf8(&data[split + 1..]).ok()?;
+                let key = std::str::from_utf8(data.get(..split)?).ok()?;
+                let value = std::str::from_utf8(data.get(split + 1..)?).ok()?;
                 if value.contains('\0') || fields.iter().any(|(old, _)| old == &key) {
                     return None;
                 }
@@ -502,7 +513,7 @@ fn png_fields(bytes: &[u8]) -> Option<Vec<(&str, &str)>> {
                 palette = true;
             },
             _ => {
-                if kind[0].is_ascii_uppercase() {
+                if kind.first()?.is_ascii_uppercase() {
                     return None;
                 }
             },
@@ -862,7 +873,7 @@ fn encode_fail_png(meta: &ThumbnailMeta, clock: &dyn Fn() -> i64) -> Vec<u8> {
         out.extend_from_slice(&length.to_be_bytes());
         out.extend_from_slice(kind);
         out.extend_from_slice(body);
-        let crc = crc32(&out[out.len() - body.len() - 4..]);
+        let crc = crc32_bytes(kind.iter().chain(body));
         out.extend_from_slice(&crc.to_be_bytes());
     };
     // IHDR: 1×1, 8-bit RGBA.

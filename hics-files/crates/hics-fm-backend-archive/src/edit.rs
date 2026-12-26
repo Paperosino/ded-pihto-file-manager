@@ -304,7 +304,7 @@ fn tar_edit(
             if n == 0 {
                 break;
             }
-            if buf[..n].iter().any(|b| *b != 0) {
+            if buf.get(..n).ok_or("invalid TAR read")?.iter().any(|b| *b != 0) {
                 return Err("trailing TAR data".into());
             }
         }

@@ -63,7 +63,7 @@ pub fn spawn_desktop(argv: &[OsString], env: &[OsString], cwd: Option<&Path>) ->
         }
         checked(libc::posix_spawn(
             &mut pid,
-            args[0].as_ptr(),
+            args.first().ok_or(io::ErrorKind::InvalidInput)?.as_ptr(),
             &actions.0,
             ptr::null(),
             args_ptr.as_ptr(),

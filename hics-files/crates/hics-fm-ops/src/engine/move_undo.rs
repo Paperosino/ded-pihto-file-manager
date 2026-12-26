@@ -111,16 +111,20 @@ impl Journal {
         else {
             return Ok(None);
         };
-        let (parents, trash_info) = match (kind, move_parents, trash_anchors) {
-            (MutationKind::Rename, Some(p), None) if target == created => (**p, None),
-            (MutationKind::Trash, None, Some(a))
-                if target == source && created != source && a[2].birth.is_some() =>
-            {
-                ([a[0], a[1]], Some(a[2]))
-            },
-            _ => return Ok(None),
-        };
-        if before != after || before.birth.is_none() || parents.iter().any(|p| p.birth.is_none()) {
+        let ([first_parent, second_parent], trash_info) =
+            match (kind, move_parents, trash_anchors.as_deref()) {
+                (MutationKind::Rename, Some(p), None) if target == created => (**p, None),
+                (MutationKind::Trash, None, Some([first, second, info]))
+                    if target == source && created != source && info.birth.is_some() =>
+                {
+                    ([*first, *second], Some(*info))
+                },
+                _ => return Ok(None),
+            };
+        if before != after
+            || before.birth.is_none()
+            || [first_parent, second_parent].iter().any(|p| p.birth.is_none())
+        {
             return Ok(None);
         }
         Ok(Some(Plan {
@@ -129,7 +133,7 @@ impl Journal {
             trash_info,
             to: source.clone(),
             expected: *after,
-            parents: [parents[1], parents[0]],
+            parents: [second_parent, first_parent],
         }))
     }
 
@@ -336,10 +340,12 @@ impl OperationEngine {
         cx.rename_source_guard = Some((from.clone(), a));
         cx.destination_guard = Some((to.clone(), b));
         if let MoveMode::Inverse { parents, .. } = mode {
-            if parents[0] != current[0] {
+            let [src, dst] = parents;
+            let [now_src, now_dst] = current;
+            if *src != now_src {
                 return Err(VfsError::SourceChanged { uri: from });
             }
-            if parents[1] != current[1] {
+            if *dst != now_dst {
                 return Err(VfsError::DestinationChanged { uri: to });
             }
             // Keep the offer retryable on a known collision. The syscall

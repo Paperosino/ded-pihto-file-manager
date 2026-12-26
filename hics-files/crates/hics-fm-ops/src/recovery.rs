@@ -289,7 +289,7 @@ pub fn inspect_history(path: &std::path::Path) -> Result<JournalHistory, Journal
     let mut operations = Vec::<HistoryRow>::new();
     for event in journal.events() {
         if let Some(&index) = positions.get(&event.op) {
-            let row = &mut operations[index];
+            let row = operations.get_mut(index).ok_or(JournalError::Corrupt(0))?;
             if let EventKind::CopyPart { index, count, .. } = &event.kind {
                 row.group_complete = Some(index.checked_add(1) == Some(*count));
             }

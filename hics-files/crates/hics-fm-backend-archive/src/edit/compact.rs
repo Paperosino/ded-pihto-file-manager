@@ -37,7 +37,9 @@ pub(super) fn remove(
         return Ok(false);
     }
     let mut end = index::read_at(input, len - 22, 22)?;
-    if !end.starts_with(b"PK\x05\x06") || end[20..] != [0, 0] {
+    if !end.starts_with(b"PK\x05\x06")
+        || end.get(20..).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))? != [0, 0]
+    {
         return Ok(false);
     }
     let (records, offset) = index::load(input, Some(ctx))?;
@@ -46,7 +48,10 @@ pub(super) fn remove(
         return Ok(false);
     }
     let count = u16::try_from(records.len())?;
-    if index::word(&end, 10)? != count || end[16..20] != u32::try_from(offset)?.to_le_bytes() {
+    if index::word(&end, 10)? != count
+        || end.get(16..20).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+            != u32::try_from(offset)?.to_le_bytes()
+    {
         return Ok(false);
     }
     let mut directory = index::read_at(input, offset, usize::try_from(len - offset - 22)?)?;
@@ -66,7 +71,8 @@ pub(super) fn remove(
         if r.offset != local
             || r.flags & 9 != 0
             || r.special
-            || header[42..46] != u32::try_from(local)?.to_le_bytes()
+            || header.get(42..46).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+                != u32::try_from(local)?.to_le_bytes()
         {
             return Ok(false);
         }
@@ -75,8 +81,9 @@ pub(super) fn remove(
         }
         let h = index::read_at(input, local, 30 + r.raw.len())?;
         if !h.starts_with(b"PK\x03\x04")
-            || h[6..26] != header[8..28]
-            || h[30..] != r.raw
+            || h.get(6..26).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+                != header.get(8..28).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+            || h.get(30..).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))? != r.raw
             || usize::from(index::word(&h, 26)?) != r.raw.len()
         {
             return Ok(false);
@@ -86,7 +93,10 @@ pub(super) fn remove(
             skipped = Some((start..next, local));
             removed = size;
         } else {
-            header[42..46].copy_from_slice(&u32::try_from(local - removed)?.to_le_bytes());
+            header
+                .get_mut(42..46)
+                .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+                .copy_from_slice(&u32::try_from(local - removed)?.to_le_bytes());
         }
         local = local.checked_add(size).ok_or("ZIP range overflow")?;
         if local > offset {
@@ -99,10 +109,18 @@ pub(super) fn remove(
     }
     let (range, at) = skipped.ok_or("regular member not found")?;
     directory.drain(range);
-    end[8..10].copy_from_slice(&(count - 1).to_le_bytes());
-    end[10..12].copy_from_slice(&(count - 1).to_le_bytes());
-    end[12..16].copy_from_slice(&u32::try_from(directory.len())?.to_le_bytes());
-    end[16..20].copy_from_slice(&u32::try_from(offset - removed)?.to_le_bytes());
+    end.get_mut(8..10)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+        .copy_from_slice(&(count - 1).to_le_bytes());
+    end.get_mut(10..12)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+        .copy_from_slice(&(count - 1).to_le_bytes());
+    end.get_mut(12..16)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+        .copy_from_slice(&u32::try_from(directory.len())?.to_le_bytes());
+    end.get_mut(16..20)
+        .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?
+        .copy_from_slice(&u32::try_from(offset - removed)?.to_le_bytes());
     input.rewind()?;
     transfer(input, output, at, ctx)?;
     input.seek(SeekFrom::Start(at + removed))?;

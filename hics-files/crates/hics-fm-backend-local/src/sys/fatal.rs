@@ -64,8 +64,9 @@ extern "C" fn record(signal: i32) {
     unsafe {
         let mut tmp = *b".native-0000000000\0";
         let mut pid = libc::getpid();
-        for digit in tmp[8..18].iter_mut().rev() {
-            *digit += (pid % 10).to_le_bytes()[0];
+        for digit in tmp.iter_mut().skip(8).take(10).rev() {
+            let [units, ..] = (pid % 10).to_le_bytes();
+            *digit += units;
             pid /= 10;
         }
         let name = tmp.as_ptr().cast();

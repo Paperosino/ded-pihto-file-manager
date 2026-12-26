@@ -134,7 +134,16 @@ pub fn select_encoding(entry: &mut hics_fm_vfs::DirEntry, mode: usize) {
             3 => Some(String::from_utf8_lossy(raw).into_owned()),
             4 => Some(
                 raw.iter()
-                    .map(|&b| if b < 128 { char::from(b) } else { CP437[usize::from(b - 128)] })
+                    .map(|&b| {
+                        if b < 128 {
+                            char::from(b)
+                        } else {
+                            CP437
+                                .get(usize::from(b - 128))
+                                .copied()
+                                .unwrap_or(char::REPLACEMENT_CHARACTER)
+                        }
+                    })
                     .collect(),
             ),
             5 => Some(encoding_rs::WINDOWS_1252.decode_without_bom_handling(raw).0.into_owned()),

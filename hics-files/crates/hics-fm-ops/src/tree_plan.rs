@@ -163,11 +163,10 @@ pub async fn plan_tree_ref(
         if depth > limits.depth {
             return Err(invalid("recursive depth budget exceeded"));
         }
-        let source = plan.entries[index].source.clone();
-        let expected = plan.entries[index]
-            .entry
-            .local_identity
-            .ok_or_else(|| invalid("directory identity unavailable"))?;
+        let entry = plan.entries.get_mut(index).ok_or_else(|| invalid("unknown tree node"))?;
+        let source = entry.source.clone();
+        let expected =
+            entry.entry.local_identity.ok_or_else(|| invalid("directory identity unavailable"))?;
         let metadata =
             backend.stat(&source, Follow::NoFollow, StatSync::Refresh, context.child()).await?;
         context.copy_step().await?;
@@ -179,7 +178,7 @@ pub async fn plan_tree_ref(
         if !visited.insert(key(expected)) {
             return Err(invalid("repeated directory identity or traversal cycle"));
         }
-        plan.entries[index].directory_metadata = Some(metadata);
+        entry.directory_metadata = Some(metadata);
         plan.steps.push(TreeStep::CreateDirectory(index));
         let mut options = ListOptions::default();
         options.expected_directory = Some(expected);

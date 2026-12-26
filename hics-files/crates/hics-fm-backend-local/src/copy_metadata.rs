@@ -115,7 +115,9 @@ impl Snapshot {
         let mut total = 0_usize;
         for name in names.split_inclusive(|byte| *byte == 0) {
             context.check()?;
-            let bytes = &name[..name.len() - 1];
+            let bytes = name
+                .strip_suffix(&[0])
+                .ok_or_else(|| VfsError::InvalidInput("unterminated xattr".into()))?;
             // The destination policy owns its SELinux label. ACLs use libacl.
             if !copy_raw_attribute(bytes) {
                 continue;

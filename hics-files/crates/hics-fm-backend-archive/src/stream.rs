@@ -321,7 +321,13 @@ impl MemberStream {
                 let offset = payload_start
                     .checked_add(consumed)
                     .ok_or(Error::Invalid("archive stream offset overflow"))?;
-                file.read_exact_at(&mut deflate.buffer[..count], offset)?;
+                file.read_exact_at(
+                    deflate
+                        .buffer
+                        .get_mut(..count)
+                        .ok_or(Error::Invalid("invalid archive range"))?,
+                    offset,
+                )?;
                 deflate.begin = 0;
                 deflate.end = count;
                 deflate.remaining -= u64::try_from(count)?;
@@ -331,7 +337,10 @@ impl MemberStream {
             let status = deflate
                 .decoder
                 .decompress(
-                    &deflate.buffer[deflate.begin..deflate.end],
+                    deflate
+                        .buffer
+                        .get(deflate.begin..deflate.end)
+                        .ok_or(Error::Invalid("invalid archive range"))?,
                     &mut probe,
                     FlushDecompress::None,
                 )
@@ -413,7 +422,10 @@ fn read_deflate(
             let offset = payload_start
                 .checked_add(consumed)
                 .ok_or(Error::Invalid("archive stream offset overflow"))?;
-            file.read_exact_at(&mut state.buffer[..count], offset)?;
+            file.read_exact_at(
+                state.buffer.get_mut(..count).ok_or(Error::Invalid("invalid archive range"))?,
+                offset,
+            )?;
             state.begin = 0;
             state.end = count;
             state.remaining -= u64::try_from(count)?;
@@ -423,8 +435,11 @@ fn read_deflate(
         let status = state
             .decoder
             .decompress(
-                &state.buffer[state.begin..state.end],
-                &mut out[produced_total..],
+                state
+                    .buffer
+                    .get(state.begin..state.end)
+                    .ok_or(Error::Invalid("invalid archive range"))?,
+                out.get_mut(produced_total..).ok_or(Error::Invalid("invalid archive range"))?,
                 FlushDecompress::None,
             )
             .map_err(|_| Error::Invalid("invalid ZIP deflate stream"))?;

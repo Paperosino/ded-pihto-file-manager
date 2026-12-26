@@ -31,5 +31,8 @@ pub(crate) fn for_space(size: u64, space: hics_fm_vfs::FilesystemSpace) -> ModeD
 fn parent_uri(uri: &hics_fm_core::Uri) -> hics_fm_core::Uri {
     let bytes = uri.local_bytes();
     let end = bytes.iter().rposition(|byte| *byte == b'/').filter(|index| *index > 0).unwrap_or(0);
-    hics_fm_core::Uri::from_absolute_bytes(&bytes[..end.max(1)]).unwrap_or_else(|_| uri.clone())
+    bytes
+        .get(..end.max(1))
+        .and_then(|b| hics_fm_core::Uri::from_absolute_bytes(b).ok())
+        .unwrap_or_else(|| uri.clone())
 }

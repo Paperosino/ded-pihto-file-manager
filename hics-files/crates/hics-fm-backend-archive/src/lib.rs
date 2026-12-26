@@ -161,30 +161,36 @@ fn inflate(
     // An extra byte detects excess output even if the claimed CRC matches the prefix.
     let mut output = vec![0; (usize::try_from(record.size)? + 1).min(OUTPUT_BLOCK)];
     let mut left = record.compressed;
-    let mut available = &[][..];
+    let mut available = &[] as &[u8];
     loop {
         if let Some(ctx) = ctx {
             ctx.check()?;
         }
         if available.is_empty() && left > 0 {
             let n = chunk.min(usize::try_from(left)?);
-            input.read_exact(&mut block[..n])?;
-            available = &block[..n];
+            input.read_exact(block.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
+            available = block.get(..n).ok_or(Error::Invalid("invalid archive range"))?;
             left -= u64::try_from(n)?;
         }
         let consumed = state.total_in();
         let produced = state.total_out();
         let end = output.len().min(usize::try_from(record.size - produced)? + 1);
         let status = state
-            .decompress(available, &mut output[..end], FlushDecompress::None)
+            .decompress(
+                available,
+                output.get_mut(..end).ok_or(Error::Invalid("invalid archive range"))?,
+                FlushDecompress::None,
+            )
             .map_err(|_| Error::Invalid("invalid ZIP deflate stream"))?;
-        available = &available[usize::try_from(state.total_in() - consumed)?..];
+        available = available
+            .get(usize::try_from(state.total_in() - consumed)?..)
+            .ok_or(Error::Invalid("invalid archive range"))?;
         if state.total_out() > record.size {
             return invalid("deflate output exceeds ZIP size");
         }
         let n = usize::try_from(state.total_out() - produced)?;
         if n > 0 {
-            emit(&output[..n])?;
+            emit(output.get(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
         }
         if status == Status::StreamEnd {
             if state.total_in() != record.compressed || state.total_out() != record.size {
@@ -473,8 +479,10 @@ impl Archive {
                         ctx.check()?;
                     }
                     let n = bytes.len().min(left);
-                    reader.read_exact(&mut bytes[..n])?;
-                    emit(&bytes[..n])?;
+                    reader.read_exact(
+                        bytes.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?,
+                    )?;
+                    emit(bytes.get(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
                     left -= n;
                 }
             },

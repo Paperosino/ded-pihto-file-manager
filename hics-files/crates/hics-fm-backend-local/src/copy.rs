@@ -613,83 +613,9 @@ fn capability_error(error: &io::Error) -> bool {
 }
 
 use crate::sys::copy_io::seek;
-// The output is newly created and the suffix has never been written. Skip
-// aligned all-zero pages even when the filesystem cannot enumerate holes.
-fn stream_sparse_tail(
-    source: &File,
-    output: &File,
-    position: i64,
-    size: i64,
-    context: &OpContext,
-    from: &Uri,
-) -> Result<u64, VfsError> {
-    let mut written = 0u64;
-    let checked = |n: i64| u64::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()));
-    let mut at = checked(position)?;
-    let end = checked(size)?;
-    let mut buf = vec![0; BUFFER];
-    while at < end {
-        context.blocking_copy_step()?;
-        let limit = usize::try_from((end - at).min(BUFFER as u64))
-            .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-        let n = match source.read_at(&mut buf[..limit], at) {
-            Ok(0) => return Err(VfsError::SourceChanged { uri: from.clone() }),
-            Ok(n) => n,
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(e) => return Err(VfsError::from_io(e, from)),
-        };
-        let previous = written;
-        let mut pending = 0;
-        let mut pos = 0;
-        while pos < n {
-            let next = n.min(pos + 4096 - (((at % 4096) as usize + pos) % 4096));
-            if buf[pos..next].iter().all(|b| *b == 0) {
-                if pending < pos {
-                    written += (pos - pending) as u64;
-                    write_chunk(
-                        &buf[pending..pos],
-                        at + pending as u64,
-                        context,
-                        |data, offset| output.write_at(data, offset),
-                    )?;
-                }
-                pending = next;
-            }
-            pos = next;
-        }
-        written += (n - pending) as u64;
-        write_chunk(&buf[pending..n], at + pending as u64, context, |data, offset| {
-            output.write_at(data, offset)
-        })?;
-        at += n as u64;
-        if let Some(progress) = &context.copy_progress {
-            progress.advance_extent(at, written - previous);
-        }
-    }
-    Ok(written)
-}
-
-pub(crate) fn write_chunk(
-    mut data: &[u8],
-    mut offset: u64,
-    context: &OpContext,
-    mut write: impl FnMut(&[u8], u64) -> io::Result<usize>,
-) -> Result<(), VfsError> {
-    let fail = |source| VfsError::Io { source, uri: None };
-    while !data.is_empty() {
-        context.blocking_copy_step()?;
-        match write(data, offset) {
-            Ok(0) => return Err(fail(io::ErrorKind::WriteZero.into())),
-            Ok(n) => {
-                data = &data[n..];
-                offset += n as u64;
-            },
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => {},
-            Err(e) => return Err(fail(e)),
-        }
-    }
-    Ok(())
-}
+mod buffered;
+pub(crate) use buffered::write_chunk;
+use buffered::{invalid_buffer, stream_sparse_tail};
 
 struct TransferPaths {
     cfr: bool,
@@ -758,13 +684,18 @@ impl TransferPaths {
                 let count = count.min(self.buffer.len());
                 let offset =
                     u64::try_from(position).map_err(|e| VfsError::InvalidInput(e.to_string()))?;
-                let n = match source.read_at(&mut self.buffer[..count], offset) {
+                let n = match source
+                    .read_at(self.buffer.get_mut(..count).ok_or_else(invalid_buffer)?, offset)
+                {
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                     result => result.map_err(fail)?,
                 };
-                write_chunk(&self.buffer[..n], offset, context, |data, at| {
-                    target.write_at(data, at)
-                })?;
+                write_chunk(
+                    self.buffer.get(..n).ok_or_else(invalid_buffer)?,
+                    offset,
+                    context,
+                    |data, at| target.write_at(data, at),
+                )?;
                 method = CopyMethod::Buffered;
                 isize::try_from(n).map_err(|e| VfsError::InvalidInput(e.to_string()))?
             };

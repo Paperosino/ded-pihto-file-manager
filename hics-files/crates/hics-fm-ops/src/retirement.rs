@@ -518,7 +518,7 @@ impl OperationEngine {
                 let payload = Uri::parse(payload).map_err(|_| refuse())?;
                 let claim_name = format!(".hics-restore-{op}").into_bytes();
                 let parent = payload.local_bytes().iter().rposition(|b| *b == b'/').ok_or_else(refuse)?;
-                let mut raw = payload.local_bytes()[..=parent].to_vec(); raw.extend_from_slice(&claim_name); raw.extend_from_slice(b"/payload");
+                let mut raw = payload.local_bytes().get(..=parent).ok_or_else(refuse)?.to_vec(); raw.extend_from_slice(&claim_name); raw.extend_from_slice(b"/payload");
                 let claim = Uri::from_absolute_bytes(&raw).map_err(|_| refuse())?;
                 let mut begin = Event::new(op, EventKind::Begin {
                     source: Some(payload.to_string()), target: source.to_string(), kind: MutationKind::Rename,

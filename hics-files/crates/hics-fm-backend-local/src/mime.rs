@@ -51,7 +51,7 @@ impl From<std::io::Error> for CacheError {
 /// Read a big-endian u32 at `offset`, or nothing when it runs past the end.
 fn word(bytes: &[u8], offset: usize) -> Option<u32> {
     let slice = bytes.get(offset..offset.checked_add(4)?)?;
-    Some(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
+    Some(u32::from_be_bytes(slice.try_into().ok()?))
 }
 
 /// Number of stride-wide records that can actually fit after a table count.
@@ -91,7 +91,9 @@ impl MimeCache {
         // falling back to the built-in table — a degradation, not a crash. Reading offsets
         // out of a format we do not understand would produce confident nonsense.
         let header = bytes.get(0..4).ok_or(CacheError::Format("mime.short_header"))?;
-        let major = u16::from_be_bytes([header[0], header[1]]);
+        let major = u16::from_be_bytes(
+            *header.first_chunk().ok_or(CacheError::Format("mime.short_header"))?,
+        );
         if major != 1 {
             return Err(CacheError::Format("mime.unsupported_version"));
         }
@@ -109,7 +111,7 @@ impl MimeCache {
     /// least one matching child. Higher-priority rules precede lower-priority rules.
     #[must_use]
     pub fn by_magic(&self, content: &[u8]) -> Option<String> {
-        let content = &content[..content.len().min(SNIFF_LIMIT)];
+        let content = content.get(..SNIFF_LIMIT).unwrap_or(content);
         let list = self.magic_list()?;
         let count = word(&self.bytes, list)? as usize;
         let first = word(&self.bytes, list.checked_add(8)?)? as usize;
@@ -866,7 +868,7 @@ fn resolve_custom(
         ObjectKind::Special => return "inode/special".to_owned(),
         ObjectKind::File => {},
     }
-    if content == Some(&[][..]) {
+    if content == Some(&[]) {
         return "application/x-zerosize".into();
     }
     if let Some(elf) = content.and_then(elf::classify) {

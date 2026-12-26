@@ -55,7 +55,13 @@ pub(super) fn last(
         EventKind::CopyBatch { entries } => entries.clone(),
         EventKind::CopyPart { index, count, .. } if index + 1 == *count => {
             let mut all = Vec::new();
-            for part in &journal.events()[journal.events().len() - count..] {
+            for part in journal
+                .events()
+                .len()
+                .checked_sub(*count)
+                .and_then(|start| journal.events().get(start..))
+                .ok_or(JournalError::Corrupt(0))?
+            {
                 if let EventKind::CopyPart { entries, .. } = &part.kind {
                     all.extend_from_slice(entries);
                 }

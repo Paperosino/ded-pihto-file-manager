@@ -79,9 +79,11 @@ fn policy() -> io::Result<File> {
 pub(super) fn spawn_decoder(source: File, len: u64) -> io::Result<std::process::Child> {
     let mut header = [0; 36];
     source.read_exact_at(&mut header, 0)?;
-    if &header[..8] != b"MSCF\0\0\0\0"
-        || u64::from(u32::from_le_bytes([header[8], header[9], header[10], header[11]])) != len
-        || header[30] & 3 != 0
+    if !header.starts_with(b"MSCF\0\0\0\0")
+        || u64::from(u32::from_le_bytes(
+            header.get(8..12).and_then(|v| v.try_into().ok()).ok_or(io::ErrorKind::InvalidData)?,
+        )) != len
+        || header.get(30).is_none_or(|b| b & 3 != 0)
     {
         return Err(io::ErrorKind::InvalidData.into());
     }

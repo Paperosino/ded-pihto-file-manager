@@ -272,12 +272,17 @@ fn decode(bytes: &[u8], wd: i32) -> Result<Decoded, VfsError> {
         let header = bytes
             .get(offset..offset + 16)
             .ok_or_else(|| VfsError::InvalidInput("truncated inotify header".into()))?;
-        let word = |at: usize| {
-            u32::from_ne_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]])
+        let mut words = header.chunks_exact(4);
+        let mut word = || {
+            words
+                .next()
+                .and_then(|v| v.try_into().ok())
+                .ok_or_else(|| VfsError::InvalidInput("short inotify word".into()))
         };
-        let record_wd = i32::from_ne_bytes([header[0], header[1], header[2], header[3]]);
-        let mask = word(4);
-        let size = usize::try_from(word(12))
+        let record_wd = i32::from_ne_bytes(word()?);
+        let mask = u32::from_ne_bytes(word()?);
+        let _cookie = word()?;
+        let size = usize::try_from(u32::from_ne_bytes(word()?))
             .map_err(|_| VfsError::InvalidInput("inotify length overflow".into()))?;
         offset = offset
             .checked_add(16)
@@ -349,7 +354,7 @@ impl WatchSubscription for Subscription {
                         let result=ready.try_io(|native|crate::inotify::read(native.get_ref(),buffer));
                         let size=match result {Err(_)=>continue,Ok(Err(error)) if error.kind()==io::ErrorKind::Interrupted=>continue,Ok(Err(source))=>return Err(VfsError::Io{source,uri:None}),Ok(Ok(size))=>size};
                         if size==0 {return Err(VfsError::InvalidInput("unexpected inotify EOF".into()));}
-                        let decoded=decode(&self.buffer[..size],self.native.wd)?;
+                        let decoded=decode(self.buffer.get(..size).ok_or_else(||VfsError::InvalidInput("invalid inotify count".into()))?,self.native.wd)?;
                         self.topology_changed |= decoded.topology_changed;
                         self.after_overflow=decoded.after_overflow;
                         match decoded.event {

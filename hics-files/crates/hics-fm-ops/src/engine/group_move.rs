@@ -141,10 +141,9 @@ impl OperationEngine {
         let (parent, _) = pair.guard(&pair.target)?;
         let raw = parent.local_bytes();
         if sources.contains(raw)
-            || raw
-                .iter()
-                .enumerate()
-                .any(|(i, b)| *b == b'/' && i > 0 && sources.contains(&raw[..i]))
+            || raw.iter().enumerate().any(|(i, b)| {
+                *b == b'/' && i > 0 && raw.get(..i).is_some_and(|p| sources.contains(p))
+            })
         {
             return Err(invalid("destination below moving selection"));
         }

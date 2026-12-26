@@ -267,13 +267,11 @@ impl CacheDir {
             return Err(invalid("cache.write_limit"));
         }
         let nonce = crate::namespace::nonce()?;
-        const HEX: &[u8; 16] = b"0123456789abcdef";
-        let nonce: String = nonce
-            .iter()
-            .flat_map(|byte| {
-                [char::from(HEX[usize::from(byte >> 4)]), char::from(HEX[usize::from(byte & 15)])]
-            })
-            .collect();
+        fn hex(n: u8) -> char {
+            char::from(if n < 10 { b'0' + n } else { b'a' + (n - 10) })
+        }
+        let nonce: String =
+            nonce.iter().flat_map(|byte| [hex(byte >> 4), hex(byte & 15)]).collect();
         let temporary = OsString::from(format!(".hics-{nonce}.tmp"));
         let fd = cache_open(
             &self.fd,

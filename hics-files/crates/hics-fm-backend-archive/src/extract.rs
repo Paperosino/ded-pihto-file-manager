@@ -358,7 +358,7 @@ impl Extraction {
         let split = step.path.iter().rposition(|b| *b == b'/');
         let parent = match split {
             Some(pos) => {
-                let path = &step.path[..pos];
+                let path = step.path.get(..pos).ok_or(Error::Invalid("invalid archive range"))?;
                 let dir = open_directory(root, path)?;
                 if directories.get(path) != Some(&identity(&dir)?) {
                     return invalid("parent replaced during extraction");
@@ -367,9 +367,14 @@ impl Extraction {
             },
             None => root.try_clone()?,
         };
-        let leaf = &step.path[split.map_or(0, |p| p + 1)..];
+        let leaf = step
+            .path
+            .get(split.map_or(0, |p| p + 1)..)
+            .ok_or(Error::Invalid("invalid archive range"))?;
         if let Some(index) = step.member {
-            let r = &self.archive.records[index];
+            let r =
+                self.archive.records.get(index).ok_or(Error::Invalid("invalid archive range"))?;
+            let (modified, mode_bits) = (r.modified, r.mode);
             ctx.check()?;
             // TAR hard links carry the earlier member's data range. Always materialize
             // that range into a fresh inode, even on filesystems supporting linkat.
@@ -415,7 +420,7 @@ impl Extraction {
                 }
             };
             self.archive.check()?;
-            if let Some(seconds) = self.archive.records[index].modified {
+            if let Some(seconds) = modified {
                 use std::time::{Duration, UNIX_EPOCH};
                 let delta = Duration::from_secs(seconds.unsigned_abs());
                 file.set_modified(if seconds < 0 {
@@ -425,7 +430,7 @@ impl Extraction {
                 })?;
             }
             if self.preserve_suid {
-                if let Some(mode) = self.archive.records[index].mode {
+                if let Some(mode) = mode_bits {
                     fs::fchmod(&file, Mode::from_raw_mode(mode & 0o7777))?;
                 }
             }
@@ -467,7 +472,7 @@ impl Extraction {
 impl Archive {
     fn write_unpublished(&mut self, index: usize, file: &mut File, ctx: &OpContext) -> Result<()> {
         use std::os::unix::fs::FileExt;
-        let r = &self.records[index];
+        let r = self.records.get(index).ok_or(Error::Invalid("invalid archive range"))?;
         // Nested offsets refer to the in-memory container, never the outer fd.
         if !self.snapshot
             && self.address.chain.is_empty()
@@ -506,8 +511,10 @@ impl Archive {
                     while at < r.size {
                         ctx.check()?;
                         let n = block.len().min(usize::try_from(r.size - at)?);
-                        file.read_exact_at(&mut block[..n], at)?;
-                        crc.update(&block[..n]);
+                        let chunk =
+                            block.get_mut(..n).ok_or(Error::Invalid("invalid archive range"))?;
+                        file.read_exact_at(chunk, at)?;
+                        crc.update(chunk);
                         at += u64::try_from(n)?;
                     }
                     if crc.finalize() != expected {
@@ -528,8 +535,7 @@ fn identity(file: &File) -> std::io::Result<(u64, u64)> {
 
 fn named_member(parent: &File) -> Result<(File, String)> {
     let mut random = [0_u8; 16];
-    if rustix::rand::getrandom(&mut random[..], rustix::rand::GetRandomFlags::empty())?
-        != random.len()
+    if rustix::rand::getrandom(&mut random, rustix::rand::GetRandomFlags::empty())? != random.len()
     {
         return invalid("cannot allocate private member name");
     }

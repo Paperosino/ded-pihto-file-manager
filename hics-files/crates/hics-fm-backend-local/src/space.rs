@@ -20,7 +20,8 @@ pub(crate) fn query(
         } else {
             std::sync::Arc::new(
                 crate::namespace::entry(
-                    &path[..end],
+                    path.get(..end)
+                        .ok_or_else(|| VfsError::InvalidInput("invalid directory path".into()))?,
                     libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
                 )
                 .map_err(|error| VfsError::from_io(error, &uri))?,

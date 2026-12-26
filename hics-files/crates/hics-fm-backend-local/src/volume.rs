@@ -84,8 +84,8 @@ fn attribute(file: &File, name: &str, value: &[u8]) -> io::Result<bool> {
         Err(e) => return Err(e.into()),
     }
     let mut buf = [0u8; 128];
-    let n = fs::fgetxattr(file, name, &mut buf[..])?;
-    Ok(&buf[..n] == value)
+    let n = fs::fgetxattr(file, name, buf.as_mut_slice())?;
+    Ok(buf.get(..n) == Some(value))
 }
 fn measure(dir: &File, ctx: &OpContext) -> io::Result<VolumeCapabilities> {
     check(ctx)?;

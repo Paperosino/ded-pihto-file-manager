@@ -72,8 +72,9 @@ def audit_script(stage,text):
         exact_lines(text,["PASS HICS style bindings and token defaults",
                           "PASS display 1.0","PASS display 1.5","PASS display 2.0"])
     elif stage=="script:must-use":
-        require(len(re.findall(r"^PASS ENG-032 production targets=[1-9][0-9]* all features$", text, re.M)) == 1,
-                "missing production lint evidence")
+        counts = [re.findall(rf"^PASS ENG-{rule} production targets=([1-9][0-9]*) all features$", text, re.M)
+                  for rule in ("032", "046")]
+        require(len(counts[0]) == 1 and counts[0] == counts[1], "incomplete production lint evidence")
     elif stage=="script:rust-contracts":
         exact_lines(text,["PASS Rust interface contracts","PASS structured startup error"])
     elif stage=="script:uri-replay":

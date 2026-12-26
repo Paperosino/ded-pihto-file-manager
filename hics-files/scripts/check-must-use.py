@@ -1,4 +1,4 @@
-"""ENG-032: require Clippy coverage of each production target, including optional features."""
+"""ENG-032 and ENG-046: require Clippy coverage of each production target, including optional features."""
 import json
 import subprocess
 
@@ -15,7 +15,7 @@ def main():
         raise SystemExit("empty production target inventory")
     result = subprocess.run(
         ["cargo", "clippy", *common, "--workspace", "--lib", "--bins", "--message-format=json",
-         "--", "-D", "warnings", "-D", "clippy::let_underscore_must_use"],
+         "--", "-D", "warnings", "-D", "clippy::let_underscore_must_use", "-D", "clippy::indexing_slicing"],
         stdout=subprocess.PIPE, text=True, check=False)
     seen = set()
     for line in result.stdout.splitlines():
@@ -27,6 +27,7 @@ def main():
     result.check_returncode()
     if missing := expected - seen:
         raise SystemExit(f"missing production targets: {sorted(missing)}")
+    print(f"PASS ENG-046 production targets={len(expected)} all features")
     print(f"PASS ENG-032 production targets={len(expected)} all features")
 
 

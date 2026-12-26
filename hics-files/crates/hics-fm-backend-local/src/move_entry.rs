@@ -67,8 +67,10 @@ fn to_parent(target: &Uri) -> Result<Uri, VfsError> {
         .rposition(|byte| *byte == b'/')
         .filter(|at| *at > 0)
         .ok_or_else(|| VfsError::InvalidInput("target has no parent directory".into()))?;
-    Uri::from_absolute_bytes(&bytes[..split])
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))
+    Uri::from_absolute_bytes(
+        bytes.get(..split).ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?,
+    )
+    .map_err(|error| VfsError::InvalidInput(error.to_string()))
 }
 
 /// Whether the native error means "different filesystem", which needs the copy path.

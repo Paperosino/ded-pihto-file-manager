@@ -991,12 +991,12 @@ impl Journal {
                     .find(|e| e.op == event.op && matches!(e.kind, EventKind::Begin { .. }))
                     .and_then(|e| match e.kind {
                         EventKind::Begin { observed: original, .. } => {
-                            e.permission_modes.map(|m| (m[1], original))
+                            e.permission_modes.map(|[_, mode]| (mode, original))
                         },
                         _ => None,
                     });
                 if intent.is_some_and(|(_, original)| original != *observed)
-                    || intent.map(|m| m.0) != event.permission_modes.map(|m| m[0])
+                    || intent.map(|m| m.0) != event.permission_modes.map(|[mode, _]| mode)
                     || intent.is_some()
                         && (created.is_some()
                             || *step != 0

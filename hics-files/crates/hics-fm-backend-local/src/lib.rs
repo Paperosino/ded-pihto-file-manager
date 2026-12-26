@@ -851,7 +851,7 @@ fn list_directory(
     let path = uri.local_bytes();
     let path = if options.expected_directory.is_some() {
         let end = path.iter().rposition(|byte| *byte != b'/').map_or(1, |at| at + 1);
-        &path[..end]
+        path.get(..end).ok_or_else(|| VfsError::InvalidInput("invalid directory path".into()))?
     } else {
         path
     };
@@ -1171,7 +1171,9 @@ impl LocalBackend {
                 let bytes = root_uri.local_bytes();
                 let len = bytes.iter().rposition(|b| *b != b'/').map_or(1, |i| i + 1);
                 let file = namespace::entry(
-                    &bytes[..len],
+                    bytes
+                        .get(..len)
+                        .ok_or_else(|| VfsError::InvalidInput("invalid root path".into()))?,
                     libc::O_PATH | libc::O_DIRECTORY | libc::O_NOFOLLOW,
                 )
                 .map_err(|e| VfsError::from_io(e, &root_uri))?;

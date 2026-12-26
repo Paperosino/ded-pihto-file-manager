@@ -46,15 +46,15 @@ fn compute(
     while left > 0 {
         cx.check()?;
         let n = usize::try_from(left).unwrap_or(usize::MAX).min(buf.len());
-        let count = file.read(&mut buf[..n]).map_err(error)?;
+        let count = file.read(buf.get_mut(..n).ok_or_else(changed)?).map_err(error)?;
         if count == 0 {
             return Err(changed());
         }
-        digest.update(&buf[..count]);
+        digest.update(buf.get(..count).ok_or_else(changed)?);
         left -= count as u64;
     }
     cx.check()?;
-    if file.read(&mut buf[..1]).map_err(error)? != 0 {
+    if file.read(&mut [0u8; 1]).map_err(error)? != 0 {
         return Err(changed());
     }
     after_read();

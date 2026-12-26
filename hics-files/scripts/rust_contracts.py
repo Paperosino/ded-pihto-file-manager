@@ -14,27 +14,10 @@ MANIFEST = Path("qa/rust-contracts/Cargo.toml")
 LONG = re.compile(r"(?m)(?:^[ \t]*//(?![!/]).*(?:\n|\Z)){6,}")
 
 
-# Keep direct subscripts out of the byte-path and recursive lookup code.
-# Remaining workspace sites are inventory until individually reviewed.
-CHECKED_PATHS = {Path("crates/hics-fm-backend-local/src") / name for name in (
-    "metadata.rs", "namespace.rs", "ancestry.rs", "handle.rs", "watch/recursive.rs",
-    "trash/tree.rs", "trash_sizes.rs", "trash_common.rs",
-)}
-
-
-# All production storage modules, including newly added transports.
-STORAGE = Path("crates/hics-fm-storage/src")
-CHECKED_PATHS.update(STORAGE.rglob("*.rs"))
-for name in ("core", "api", "vfs", "backend-gvfs", "testkit", "test-fs", "meta", "search", "cli", "qt"):
-    root = Path("crates") / f"hics-fm-{name}" / "src"
-    require(root.is_dir(), f"missing checked crate: {root}")
-    CHECKED_PATHS.update(root.rglob("*.rs"))
-
-
+# All workspace src modules, even when disabled by platform or feature flags.
 def check(kind, filename, line):
     if kind in {"index", "macro_index"}:
-        require(kind != "macro_index" and filename not in CHECKED_PATHS, f"{filename}:{line}: use checked path access")
-        return
+        raise ValueError(f"{filename}:{line}: use checked collection access")
     source = filename.read_text()
     if kind in {"mutex", "construct"}:
         previous = source.splitlines()[max(0,line - 3):line - 1]
@@ -56,11 +39,11 @@ def main():
         root = Path(name)
         require(tomllib.loads((root / "Cargo.toml").read_text())["lints"]["workspace"],
                 f"missing workspace lint inheritance: {name}")
-        files.extend(sorted((root / "src").rglob("*.rs")))
+        sources = sorted((root / "src").rglob("*.rs"))
+        require(sources, f"missing Rust sources: {root}")
+        files.extend(sources)
         for file in root.rglob("*.rs"):
             require(not LONG.search(file.read_text()), f"move long comment into module docs: {file}")
-    require(STORAGE / "native/transfer/recovery.rs" in CHECKED_PATHS, "missing storage audit")
-    require(CHECKED_PATHS.issubset(files), "missing checked path module")
     require(len(files) >= 300, "incomplete workspace")
     require(LONG.search("// detail\n"*6) and not LONG.search("/// detail\n"*6),
             "long comment counterexample")
@@ -88,11 +71,7 @@ def main():
             kind, location, detail = row.split(" ", 2)
             path, number = location.rsplit(":", 1)
             if Path(path) == sample:
-                if kind in {"index", "macro_index"}:
-                    for module in CHECKED_PATHS:
-                        rejects(check, kind, module, int(number))
-                else:
-                    rejects(check, kind, sample, int(number))
+                rejects(check, kind, sample, int(number))
                 if kind in {"closed", "config"}:
                     require(detail in {"Status", "BufferLimits"}, "non_exhaustive rejected")
                 trapped.add(kind)

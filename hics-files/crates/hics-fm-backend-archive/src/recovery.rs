@@ -26,8 +26,10 @@ fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<
     }
     // Reuse path, ZIP64 size, timestamp and Unicode validation from the central parser.
     let mut cd = vec![0; 46];
-    cd[..4].copy_from_slice(b"PK\x01\x02");
-    cd[6..32].copy_from_slice(&h[4..30]);
+    cd.get_mut(..4).ok_or(Error::Invalid("invalid archive range"))?.copy_from_slice(b"PK\x01\x02");
+    cd.get_mut(6..32)
+        .ok_or(Error::Invalid("invalid archive range"))?
+        .copy_from_slice(h.get(4..30).ok_or(Error::Invalid("invalid archive range"))?);
     cd.extend_from_slice(&read_at(src, pos + 30, n)?);
     let (mut r, _) = parse(&cd)?;
     r.offset = pos;
@@ -41,7 +43,7 @@ fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<
     let count = usize::try_from(r.size.min(4096))?;
     let mut sample = [0; 4096];
     if r.method == 0 {
-        src.read_exact(&mut sample[..count])?;
+        src.read_exact(sample.get_mut(..count).ok_or(Error::Invalid("invalid archive range"))?)?;
     } else {
         let limit = r.compressed.min(65536);
         *work = work.saturating_add(limit);
@@ -57,7 +59,12 @@ fn candidate(src: &mut dyn Input, pos: u64, len: u64, work: &mut u64) -> Result<
             return invalid("short deflate sample");
         }
     }
-    if r.size <= 4096 && r.crc != Some(crc32fast::hash(&sample[..count])) {
+    if r.size <= 4096
+        && r.crc
+            != Some(crc32fast::hash(
+                sample.get(..count).ok_or(Error::Invalid("invalid archive range"))?,
+            ))
+    {
         return invalid("bad member CRC");
     }
     Ok((r, end))

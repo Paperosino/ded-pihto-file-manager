@@ -45,7 +45,7 @@ pub fn retirement_coverage(
     {
         return Err(invalid("incomplete tree receipt coverage"));
     }
-    let root = &plan.entries[0].source;
+    let root = &plan.entries.first().ok_or_else(|| invalid("missing root"))?.source;
     let mut nodes = Vec::with_capacity(plan.entries.len());
     for (index, node) in plan.entries.iter().enumerate() {
         let relative = if index == 0 {
@@ -92,9 +92,11 @@ pub fn retirement_coverage(
             return Err(invalid("receipt target does not match planned step"));
         }
         let actual = identity(receipt);
+        let status = state.get_mut(i).ok_or_else(|| invalid("missing step"))?;
+        let slot = published.get_mut(i).ok_or_else(|| invalid("missing target"))?;
         match step {
             TreeStep::CreateDirectory(_)
-                if node.entry.kind == EntryKind::Directory && state[i] == 0 =>
+                if node.entry.kind == EntryKind::Directory && *status == 0 =>
             {
                 let created = receipt
                     .created_directory
@@ -102,23 +104,23 @@ pub fn retirement_coverage(
                 if !compatible(created, actual) {
                     return Err(invalid("directory receipt identity mismatch"));
                 }
-                published[i] = Some(created);
-                state[i] = 1;
+                *slot = Some(created);
+                *status = 1;
             },
             TreeStep::FinalizeDirectory(_)
-                if node.entry.kind == EntryKind::Directory && state[i] == 1 =>
+                if node.entry.kind == EntryKind::Directory && *status == 1 =>
             {
                 let finalized = receipt
                     .directory_metadata
                     .ok_or_else(|| invalid("directory finalization proof missing"))?;
                 if !compatible(finalized.identity, actual)
-                    || !published[i].is_some_and(|id| compatible(id, actual))
+                    || !slot.is_some_and(|id| compatible(id, actual))
                 {
                     return Err(invalid("directory changed between creation and finalization"));
                 }
-                state[i] = 2;
+                *status = 2;
             },
-            TreeStep::CopyEntry(_) if node.entry.kind == EntryKind::File && state[i] == 0 => {
+            TreeStep::CopyEntry(_) if node.entry.kind == EntryKind::File && *status == 0 => {
                 let key = (source.device_major, source.device_minor, source.inode, source.birth);
                 if let Some(copy) = receipt.copied {
                     let copied = copy
@@ -128,7 +130,7 @@ pub fn retirement_coverage(
                         return Err(invalid("file receipt identity/size mismatch"));
                     }
                     linked.entry(key).or_insert(copied);
-                    published[i] = Some(copied);
+                    *slot = Some(copied);
                 } else {
                     let first = linked.get(&key).copied().ok_or_else(|| {
                         invalid("hardlink receipt has no earlier copied group member")
@@ -136,17 +138,17 @@ pub fn retirement_coverage(
                     if !compatible(first, actual) {
                         return Err(invalid("hardlink group topology differs"));
                     }
-                    published[i] = Some(first);
+                    *slot = Some(first);
                 }
-                state[i] = 2;
+                *status = 2;
             },
-            TreeStep::CopyEntry(_) if node.entry.kind == EntryKind::Symlink && state[i] == 0 => {
+            TreeStep::CopyEntry(_) if node.entry.kind == EntryKind::Symlink && *status == 0 => {
                 let link = receipt.symlink.ok_or_else(|| invalid("symlink receipt missing"))?;
                 if !compatible(link.identity, actual) {
                     return Err(invalid("symlink publication changed"));
                 }
-                published[i] = Some(link.identity);
-                state[i] = 2;
+                *slot = Some(link.identity);
+                *status = 2;
             },
             _ => return Err(invalid("unexpected/duplicate/incomplete retirement step")),
         }
@@ -172,11 +174,16 @@ pub fn retirement_coverage(
         .iter()
         .enumerate()
         .map(|(i, entry)| {
+            let node = nodes.get(i).ok_or_else(|| invalid("missing node"))?;
             Ok(RetirementCoverage {
-                relative: nodes[i].0.clone(),
+                relative: node.0.clone(),
                 kind: entry.entry.kind,
-                source: nodes[i].2,
-                target: published[i].ok_or_else(|| invalid("unpublished target entry"))?,
+                source: node.2,
+                target: published
+                    .get(i)
+                    .copied()
+                    .flatten()
+                    .ok_or_else(|| invalid("unpublished target entry"))?,
             })
         })
         .collect()
@@ -220,7 +227,7 @@ mod tests {
             .await?
             .local_identity
             .ok_or("parent identity")?;
-        let plan =
+        let mut plan =
             plan_tree_ref(backend.as_ref(), source_uri, expected, TreeLimits::default(), context())
                 .await?;
         let engine = OperationEngine::open(
@@ -229,6 +236,23 @@ mod tests {
             Limits::default(),
         )
         .await?;
+        let first = plan.steps.first_mut().ok_or("missing first step")?;
+        let original = std::mem::replace(first, TreeStep::CopyEntry(usize::MAX));
+        assert!(
+            engine
+                .copy_tree(
+                    &plan,
+                    target_uri.clone(),
+                    expected_parent,
+                    CopyFileOptions::private_data(),
+                    context()
+                )
+                .await
+                .is_err(),
+            "invalid step was executed"
+        );
+        assert!(!target.try_exists()?, "invalid step published a destination");
+        *plan.steps.first_mut().ok_or("missing first step")? = original;
         let receipts = engine
             .copy_tree(
                 &plan,

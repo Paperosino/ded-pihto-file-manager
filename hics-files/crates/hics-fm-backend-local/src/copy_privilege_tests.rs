@@ -22,7 +22,7 @@ fn options() -> CopyFileOptions {
 fn supplementary_group(exclude: u32) -> Option<u32> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     let line = status.lines().find(|line| line.starts_with("Groups:"))?;
-    line["Groups:".len()..]
+    line.strip_prefix("Groups:")?
         .split_whitespace()
         .filter_map(|value| value.parse::<u32>().ok())
         .find(|gid| *gid != exclude)

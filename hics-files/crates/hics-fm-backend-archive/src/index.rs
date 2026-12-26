@@ -56,7 +56,7 @@ fn locate(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<Directory> 
         if let Some(ctx) = ctx {
             ctx.check()?;
         }
-        let record = &tail[pos..];
+        let record = tail.get(pos..).ok_or(Error::Invalid("invalid archive range"))?;
         if !record.starts_with(b"PK\x05\x06") {
             continue;
         }
@@ -164,7 +164,7 @@ fn extend(n: u32, extra: &mut &[u8]) -> Result<u64> {
         return Ok(n.into());
     }
     let value = wide(extra, 0)?;
-    *extra = &extra[8..];
+    *extra = extra.get(8..).ok_or(Error::Invalid("invalid archive range"))?;
     Ok(value)
 }
 pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
@@ -177,11 +177,11 @@ pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
     if next > bytes.len() || name_end > 46 + 4096 {
         return invalid("invalid central record length");
     }
-    let raw = &bytes[46..name_end];
+    let raw = bytes.get(46..name_end).ok_or(Error::Invalid("invalid archive range"))?;
     let path = sanitize(raw)?;
     let dir = matches!(raw.last(), Some(b'/' | b'\\'));
-    let mut extra = &bytes[name_end..end];
-    let mut zip64 = &[][..];
+    let mut extra = bytes.get(name_end..end).ok_or(Error::Invalid("invalid archive range"))?;
+    let mut zip64 = &[] as &[u8];
     let mut unicode = None;
     let mut modified = None;
     while !extra.is_empty() {
@@ -195,9 +195,13 @@ pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
                 modified = Some(i64::from(stamp));
             },
             0x7075
-                if value.len() > 5 && value[0] == 1 && dword(value, 1)? == crc32fast::hash(raw) =>
+                if value.len() > 5
+                    && value.first() == Some(&1)
+                    && dword(value, 1)? == crc32fast::hash(raw) =>
             {
-                if let Ok(name) = std::str::from_utf8(&value[5..]) {
+                if let Ok(name) = std::str::from_utf8(
+                    value.get(5..).ok_or(Error::Invalid("invalid archive range"))?,
+                ) {
                     let clean = sanitize(name.as_bytes())?;
                     if clean.split(|&b| b == b'/').count() == path.split(|&b| b == b'/').count() {
                         unicode = Some(name.trim_end_matches(['/', '\\']).replace('\\', "/"));
@@ -206,7 +210,7 @@ pub(super) fn parse(bytes: &[u8]) -> Result<(Record, usize)> {
             },
             _ => {},
         }
-        extra = &extra[4 + n..];
+        extra = extra.get(4 + n..).ok_or(Error::Invalid("invalid archive range"))?;
     }
     if modified.is_none() {
         modified = dos_time(word(bytes, 14)?, word(bytes, 12)?);
@@ -270,7 +274,7 @@ pub(super) fn load(source: &mut dyn Input, ctx: Option<&OpContext>) -> Result<(V
             return invalid("local header outside data area");
         }
         records.push(entry);
-        remaining = &remaining[n..];
+        remaining = remaining.get(n..).ok_or(Error::Invalid("invalid archive range"))?;
     }
     if !remaining.is_empty() {
         return invalid("directory entry count mismatch");
@@ -345,6 +349,12 @@ mod tests {
             header[30] = u8::try_from(4 + extra.len())?;
             header.extend_from_slice(&[b'x', 1, 0, u8::try_from(extra.len())?, 0]);
             header.extend_from_slice(&extra);
+            for end in 0..header.len() {
+                assert!(
+                    parse(&header[..end]).is_err(),
+                    "accepted truncated ZIP64 entry at {end}, mask {mask}"
+                );
+            }
             let (record, _) = parse(&header)?;
             assert_eq!(
                 [record.size, record.compressed, record.offset],

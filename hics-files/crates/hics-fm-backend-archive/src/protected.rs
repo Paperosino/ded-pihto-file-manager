@@ -72,8 +72,9 @@ impl Archive {
                 left = left
                     .checked_sub(count as u64)
                     .ok_or(Error::Invalid("excess decrypted bytes"))?;
-                crc.update(&data[..count]);
-                disk.write_all(&data[..count])?;
+                let chunk = data.get(..count).ok_or(Error::Invalid("invalid archive range"))?;
+                crc.update(chunk);
+                disk.write_all(chunk)?;
             }
             if left != 0 || Some(crc.finalize()) != r.crc {
                 return invalid("password or integrity check failed");

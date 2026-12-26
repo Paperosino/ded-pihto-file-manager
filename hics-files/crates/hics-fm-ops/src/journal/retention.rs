@@ -156,7 +156,7 @@ impl Journal {
                 .filter(|(_, b)| **b == b'\n')
                 .nth(expired.len() * 3 - 1)
                 .ok_or(JournalError::UnsafeFile)?;
-            kept.extend_from_slice(&raw[end + 1..]);
+            kept.extend_from_slice(raw.get(end + 1..).ok_or(JournalError::UnsafeFile)?);
         } else {
             let mut lines = raw.split_inclusive(|b| *b == b'\n');
             for event in &self.events {

@@ -26,9 +26,14 @@ fn parent(uri: &Uri) -> Result<Uri, VfsError> {
     let bytes = uri.local_bytes();
     let split =
         bytes.iter().rposition(|b| *b == b'/').ok_or_else(|| invalid("target parent required"))?;
-    EntryName::new(bytes[split + 1..].to_vec()).map_err(|e| invalid(&e.to_string()))?;
-    Uri::from_absolute_bytes(if split == 0 { b"/" } else { &bytes[..split] })
-        .map_err(|e| invalid(&e.to_string()))
+    EntryName::new(bytes.get(split + 1..).ok_or_else(|| invalid("missing name"))?.to_vec())
+        .map_err(|e| invalid(&e.to_string()))?;
+    Uri::from_absolute_bytes(if split == 0 {
+        b"/"
+    } else {
+        bytes.get(..split).ok_or_else(|| invalid("missing parent"))?
+    })
+    .map_err(|e| invalid(&e.to_string()))
 }
 fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
     if plan.entries.is_empty()
@@ -37,10 +42,11 @@ fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
     {
         return Err(invalid("invalid tree execution budget"));
     }
+    let mut uri_bytes = target.as_str().len();
     let mut targets = vec![target];
     let mut states = vec![0_u8; plan.entries.len()];
     let mut unfinished = vec![0_usize; plan.entries.len()];
-    let mut uri_bytes = targets[0].as_str().len();
+
     for (i, node) in plan.entries.iter().enumerate() {
         node.entry.local_identity.ok_or_else(|| invalid("source identity unavailable"))?;
         match node.entry.kind {
@@ -63,13 +69,17 @@ fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
             }
         } else {
             let p = node.parent.filter(|p| *p < i).ok_or_else(|| invalid("invalid tree parent"))?;
-            if plan.entries[p].entry.kind != EntryKind::Directory
-                || append(&plan.entries[p].source, &node.entry.name)? != node.source
+            let ancestor = plan.entries.get(p).ok_or_else(|| invalid("unknown parent"))?;
+            if ancestor.entry.kind != EntryKind::Directory
+                || append(&ancestor.source, &node.entry.name)? != node.source
             {
                 return Err(invalid("tree source path/parent mismatch"));
             }
-            unfinished[p] += 1;
-            let destination = append(&targets[p], &node.entry.name)?;
+            *unfinished.get_mut(p).ok_or_else(|| invalid("unknown parent"))? += 1;
+            let destination = append(
+                targets.get(p).ok_or_else(|| invalid("unknown parent target"))?,
+                &node.entry.name,
+            )?;
             uri_bytes = uri_bytes
                 .checked_add(destination.as_str().len())
                 .ok_or_else(|| invalid("target URI budget overflow"))?;
@@ -85,31 +95,34 @@ fn targets(plan: &TreePlan, target: Uri) -> Result<Vec<Uri>, VfsError> {
         | TreeStep::CopyEntry(i)
         | TreeStep::FinalizeDirectory(i)) = *step;
         let node = plan.entries.get(i).ok_or_else(|| invalid("invalid tree step index"))?;
-        if node.parent.is_some_and(|p| states[p] != 1) {
+        if node.parent.is_some_and(|p| states.get(p) != Some(&1)) {
             return Err(invalid("tree parent not open"));
         }
+        let status = states.get_mut(i).ok_or_else(|| invalid("missing step"))?;
         match *step {
             TreeStep::CreateDirectory(_)
-                if states[i] == 0 && node.entry.kind == EntryKind::Directory =>
+                if *status == 0 && node.entry.kind == EntryKind::Directory =>
             {
-                states[i] = 1
+                *status = 1
             },
-            TreeStep::CopyEntry(_) if states[i] == 0 && node.entry.kind != EntryKind::Directory => {
-                states[i] = 2
+            TreeStep::CopyEntry(_) if *status == 0 && node.entry.kind != EntryKind::Directory => {
+                *status = 2
             },
             TreeStep::FinalizeDirectory(_)
-                if states[i] == 1 && node.entry.kind == EntryKind::Directory =>
+                if *status == 1 && node.entry.kind == EntryKind::Directory =>
             {
-                if unfinished[i] != 0 {
+                if unfinished.get(i) != Some(&0) {
                     return Err(invalid("tree finalized before children"));
                 }
-                states[i] = 2;
+                *status = 2;
             },
             _ => return Err(invalid("invalid tree step order")),
         }
-        if states[i] == 2 {
+        if *status == 2 {
             if let Some(p) = node.parent {
-                unfinished[p] -= 1;
+                let count = unfinished.get_mut(p).ok_or_else(|| invalid("missing parent"))?;
+                *count =
+                    count.checked_sub(1).ok_or_else(|| invalid("duplicate child completion"))?;
             }
         }
     }
@@ -148,16 +161,19 @@ pub(crate) async fn execute(
             let (TreeStep::CreateDirectory(i)
             | TreeStep::CopyEntry(i)
             | TreeStep::FinalizeDirectory(i)) = *step;
-            let node = &plan.entries[i];
+            let node = plan.entries.get(i).ok_or_else(|| invalid("missing step"))?;
+            let destination = targets.get(i).ok_or_else(|| invalid("missing target"))?;
             let source_id =
                 node.entry.local_identity.ok_or_else(|| invalid("source identity unavailable"))?;
             let parent_id = match node.parent {
-                Some(p) => {
-                    created[p].ok_or_else(|| invalid("created parent identity unavailable"))?
-                },
+                Some(p) => created
+                    .get(p)
+                    .copied()
+                    .flatten()
+                    .ok_or_else(|| invalid("created parent identity unavailable"))?,
                 None => expected_parent,
             };
-            let destination_parent = parent(&targets[i])?;
+            let destination_parent = parent(destination)?;
             // ponytail: ancestry rebuilds the source inode set per step (O(entries * directories));
             // share a prepared backend ancestry policy before large-tree performance acceptance.
             plan.check_destination(backend, &destination_parent, parent_id, context.child())
@@ -172,25 +188,29 @@ pub(crate) async fn execute(
             }
             let mutation = match *step {
                 TreeStep::CreateDirectory(_) => Mutation::MkdirChecked {
-                    target: targets[i].clone(),
+                    target: destination.clone(),
                     mode: 0o700,
                     expected_parent: parent_id,
                 },
                 TreeStep::FinalizeDirectory(_) => Mutation::DirectoryMetadata {
                     source: node.source.clone(),
-                    target: targets[i].clone(),
+                    target: destination.clone(),
                     options: DirectoryMetadataOptions::from_source(
                         node.directory_metadata
                             .as_ref()
                             .ok_or_else(|| invalid("directory metadata unavailable"))?,
-                        created[i].ok_or_else(|| invalid("directory receipt unavailable"))?,
+                        created
+                            .get(i)
+                            .copied()
+                            .flatten()
+                            .ok_or_else(|| invalid("directory receipt unavailable"))?,
                         policy,
                     )?,
                 },
                 TreeStep::CopyEntry(_) if node.entry.kind == EntryKind::Symlink => {
                     Mutation::CopySymlink {
                         source: node.source.clone(),
-                        target: targets[i].clone(),
+                        target: destination.clone(),
                         options: SymlinkCopyOptions::from_source(&observed, parent_id, policy)?,
                     }
                 },
@@ -204,7 +224,7 @@ pub(crate) async fn execute(
                     if let Some((first, identity)) = linked.get(&key) {
                         Mutation::Hardlink {
                             source: first.clone(),
-                            target: targets[i].clone(),
+                            target: destination.clone(),
                             expected_source: *identity,
                             expected_parent: parent_id,
                         }
@@ -214,7 +234,7 @@ pub(crate) async fn execute(
                         options.expected_target_parent = Some(parent_id);
                         Mutation::CopyFile {
                             source: node.source.clone(),
-                            target: targets[i].clone(),
+                            target: destination.clone(),
                             options,
                         }
                     }
@@ -222,7 +242,8 @@ pub(crate) async fn execute(
             };
             let receipt = engine.execute(mutation, context.child()).await?;
             if matches!(step, TreeStep::CreateDirectory(_)) {
-                created[i] = receipt.created_directory;
+                *created.get_mut(i).ok_or_else(|| invalid("missing creation slot"))? =
+                    receipt.created_directory;
             }
             if let Some(identity) = receipt.copied.and_then(|copy| copy.published_identity) {
                 linked.insert(
@@ -232,7 +253,7 @@ pub(crate) async fn execute(
                         source_id.inode,
                         source_id.birth,
                     ),
-                    (targets[i].clone(), identity),
+                    (destination.clone(), identity),
                 );
             }
             completed.push(receipt);

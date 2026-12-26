@@ -1429,9 +1429,15 @@ fn parent_key(uri: &Uri) -> Result<String, VfsError> {
         .iter()
         .rposition(|&byte| byte == b'/')
         .ok_or_else(|| VfsError::InvalidInput("absolute child URI required".into()))?;
-    EntryName::new(path[split + 1..].to_vec())
-        .map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    let parent = if split == 0 { b"/".as_slice() } else { &path[..split] };
+    let (dir, leaf) = path
+        .split_at_checked(split + 1)
+        .ok_or_else(|| VfsError::InvalidInput("missing leaf".into()))?;
+    EntryName::new(leaf.to_vec()).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    let parent = if split == 0 {
+        b"/".as_slice()
+    } else {
+        dir.strip_suffix(b"/").ok_or_else(|| VfsError::InvalidInput("missing parent".into()))?
+    };
     Uri::from_absolute_bytes(parent)
         .map(|uri| uri.to_string())
         .map_err(|error| VfsError::InvalidInput(error.to_string()))

@@ -37,7 +37,8 @@ impl Write for Disk {
             }
         }
         let count = self.file.write(
-            &buf[..buf.len().min(usize::try_from(self.until_check).unwrap_or(usize::MAX))],
+            buf.get(..buf.len().min(usize::try_from(self.until_check).unwrap_or(usize::MAX)))
+                .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?,
         )?;
         self.until_check -= count as u64;
         Ok(count)
@@ -154,7 +155,11 @@ pub(super) fn decode_7z(
 }
 
 fn pad(out: &mut impl Write, size: u64) -> io::Result<()> {
-    out.write_all(&[0; 512][..usize::try_from((512 - size % 512) % 512).unwrap_or_default()])
+    out.write_all(
+        [0; 512]
+            .get(..usize::try_from((512 - size % 512) % 512).unwrap_or_default())
+            .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?,
+    )
 }
 
 struct Member<'a> {
@@ -168,7 +173,7 @@ impl Write for Member<'_> {
             return Err(io::ErrorKind::InvalidData.into());
         }
         let n = self.out.write(buf)?;
-        self.crc.update(&buf[..n]);
+        self.crc.update(buf.get(..n).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?);
         self.left -= n as u64;
         Ok(n)
     }
@@ -209,7 +214,9 @@ fn collect(
         remaining = remaining
             .checked_sub(count as u64)
             .ok_or_else(|| io::Error::from(io::ErrorKind::FileTooLarge))?;
-        target.write_all(&buffer[..count])?;
+        target.write_all(
+            buffer.get(..count).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?,
+        )?;
     }
     loop {
         if let Some(status) = child.try_wait()? {
@@ -320,7 +327,7 @@ fn decode_rar(
     }
     let mut remaining = MAX.min(len.saturating_mul(super::MAX_STREAM_COMPRESSION_RATIO));
     for i in 0..count {
-        let entry = &archive.entries()[i];
+        let entry = archive.entries().get(i).ok_or("missing archive entry")?;
         let size = entry.size;
         if size > remaining || !(entry.is_file() || entry.is_dir() && size == 0) {
             return Err("unsupported RAR entry".into());

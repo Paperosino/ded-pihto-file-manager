@@ -71,7 +71,7 @@ pub(crate) fn open(uri: &Uri, external_file: bool) -> Result<PreparedOpen, VfsEr
         crate::namespace::ProcPin::new(&path).and_then(|pin| pin.path()).map_err(fail)?;
     let mut prefix = [0; 4096];
     let size = file.read_at(&mut prefix, 0).map_err(fail)?;
-    let bytes = &prefix[..size];
+    let bytes = prefix.get(..size).ok_or_else(|| fail(std::io::ErrorKind::InvalidData.into()))?;
     let desktop = |name: &[u8]| name.to_ascii_lowercase().ends_with(b".desktop");
     let desktop_entry = desktop(uri.local_bytes())
         || desktop(resolved.as_os_str().as_encoded_bytes())
