@@ -169,13 +169,21 @@ impl Uri {
         let Target::File(local) = &self.0.target else {
             return Err(UriError::NotLocal);
         };
-        let mut path = Vec::with_capacity(local.len() + name.len() + 1);
+        // A validated component cannot traverse above the parent. Its encoded
+        // prefix is already canonical, including literal percent signs and !.
+        let separator = !local.ends_with(b"/");
+        let extra = usize::from(separator) + name.len();
+        let mut path = Vec::with_capacity(local.len() + extra);
+        let mut encoded = String::with_capacity(self.as_str().len() + extra);
         path.extend_from_slice(local);
-        if !path.ends_with(b"/") {
+        encoded.push_str(self.as_str());
+        if separator {
             path.push(b'/');
+            encoded.push('/');
         }
         path.extend_from_slice(name);
-        Self::from_absolute_bytes(&path)
+        encode_bytes(name, &mut encoded, false);
+        Ok(Self(Arc::new(UriData { encoded: encoded.into(), target: Target::File(path.into()) })))
     }
 
     /// # Errors: returns an error when the operation fails.
@@ -546,6 +554,30 @@ fn desktop_navigation_rejects_embedded_passwords() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn joined_component_matches_full_encoding_for_every_octet() -> Result<(), UriError> {
+        for parent in [b"/".as_slice(), b"/a/../x/", b"//%20/!\xff", b"/dir//"] {
+            let base = Uri::from_absolute_bytes(parent)?;
+            for byte in 0..=255 {
+                let name = [b'%', byte, b'!'];
+                if matches!(byte, 0 | b'/') {
+                    assert!(base.join(&name).is_err(), "accepted invalid component {byte}");
+                    continue;
+                }
+                let mut path = parent.to_vec();
+                if !path.ends_with(b"/") {
+                    path.push(b'/');
+                }
+                path.extend(name);
+                assert_eq!(base.join(&name)?, Uri::from_absolute_bytes(&path)?, "byte {byte}");
+            }
+            for bad in [b"".as_slice(), b".", b".."] {
+                assert!(base.join(bad).is_err(), "accepted reserved child {bad:?}");
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn percent_encoding_covers_every_octet() {
         for byte in 0..=u8::MAX {

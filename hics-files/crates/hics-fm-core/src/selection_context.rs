@@ -130,7 +130,7 @@ impl<I: Clone + Eq> SelectionContext<I> {
         self.preview = None;
         if let Some(previous) = self.scope.replace(uri.to_owned()) {
             self.recent.retain(|(key, _)| key != &previous);
-            self.recent.push_back((previous, self.current.clone()));
+            self.recent.push_back((previous, std::mem::take(&mut self.current)));
         }
         self.current = self
             .recent
@@ -430,26 +430,47 @@ impl<I: Clone + Eq> SelectionContext<I> {
             return;
         }
         self.observations.remove(&observation.parent);
-        let before = self.current.clone();
-        Self::reconcile_scope(&mut self.current, observation, entries);
+        if self.current.items.is_empty()
+            && self.current.anchor.is_none()
+            && self.current.lead.is_none()
+            && self.preview.is_none()
+        {
+            return;
+        }
+        let observed: BTreeMap<_, _> =
+            entries.iter().map(|(uri, identity)| (uri.as_str(), identity)).collect();
+        // Reconciliation can only remove items and cursors. Surviving
+        // receipts keep their original admission revision.
+        let count = self.current.items.len();
+        let anchor = self.current.anchor.is_some();
+        let lead = self.current.lead.is_some();
+        Self::reconcile_scope(&mut self.current, observation, &observed);
         if let Some((epoch, preview, _)) = &mut self.preview {
             if *epoch == self.epoch {
-                Self::reconcile_scope(preview, observation, entries);
+                Self::reconcile_scope(preview, observation, &observed);
             }
         }
-        self.changed(before);
+        let removed_anchor = anchor && self.current.anchor.is_none();
+        let removed_lead = lead && self.current.lead.is_none();
+        if count != self.current.items.len() || removed_anchor || removed_lead {
+            self.revision = self.revision.saturating_add(1);
+            if removed_anchor {
+                self.current.anchor_admitted = self.revision;
+            }
+            if removed_lead {
+                self.current.lead_admitted = self.revision;
+            }
+        }
     }
     fn reconcile_scope(
         scope: &mut Scope<I>,
         observation: &SelectionObservation,
-        entries: &[(String, I)],
+        observed: &BTreeMap<&str, &I>,
     ) {
         let direct = |uri: &str| {
             uri.rsplit_once('/').map(|(prefix, _)| prefix)
                 == Some(observation.parent.trim_end_matches('/'))
         };
-        let observed: BTreeMap<_, _> =
-            entries.iter().map(|(uri, identity)| (uri.as_str(), identity)).collect();
         scope.items.retain(|uri, identity| {
             !direct(uri)
                 || scope.admitted.get(uri).is_some_and(|revision| *revision > observation.revision)
@@ -473,6 +494,38 @@ impl<I: Clone + Eq> SelectionContext<I> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn navigation_and_reconciliation_move_receipts_without_cloning() {
+        #[derive(Eq, PartialEq)]
+        struct Receipt(u64, std::rc::Rc<std::cell::Cell<usize>>);
+        impl Clone for Receipt {
+            fn clone(&self) -> Self {
+                self.1.set(self.1.get() + 1);
+                Self(self.0, std::rc::Rc::clone(&self.1))
+            }
+        }
+        let mut ctx = SelectionContext::default();
+        ctx.navigate("file:///a");
+        let uri = "file:///a/x";
+        let count = std::rc::Rc::new(std::cell::Cell::new(0));
+        let receipt = |n| Receipt(n, std::rc::Rc::clone(&count));
+        ctx.current.items.insert(uri.into(), receipt(1));
+        ctx.current.admitted.insert(uri.into(), ctx.revision());
+        ctx.navigate("file:///b");
+        assert!(ctx.is_empty(), "old selection leaked into new folder");
+        ctx.navigate("file:///a");
+        let same = ctx.begin_observation("file:///a");
+        let rev = ctx.revision();
+        ctx.finish_observation(&same, &[(uri.into(), receipt(1))], true);
+        assert_eq!(ctx.revision(), rev, "unchanged receipt issued a revision");
+        assert!(ctx.contains(uri, &receipt(1)), "selection lost after round trip");
+        let replaced = ctx.begin_observation("file:///a");
+        ctx.finish_observation(&replaced, &[(uri.into(), receipt(2))], true);
+        assert_eq!(ctx.revision(), rev + 1, "replacement must publish one revision");
+        assert!(ctx.is_empty(), "replacement adopted an old selection");
+        assert_eq!(count.get(), 0, "unexpected receipt clones");
+    }
+
     fn item(uri: &str, inode: u64) -> (String, u64) {
         (uri.into(), inode)
     }

@@ -86,6 +86,22 @@ pub(crate) fn matching_visible_source_ids(
     visible: &[usize],
     sources: &[crate::copy_sources::Source],
 ) -> Vec<EntryId> {
+    // Restoring the cursor and first visible row uses one receipt each.
+    // Reject unrelated inodes before encoding paths. Hard links still need
+    // the complete URI check and virtual entries keep their backend target.
+    if let [source] = sources {
+        let Some(expected) = source.expected else { return Vec::new() };
+        return visible
+            .iter()
+            .filter_map(|index| {
+                let entry = entries.get(*index)?;
+                if !expected.matches_observation(entry.local_identity?) {
+                    return None;
+                }
+                (entry.resolve_uri(parent).ok()? == source.uri).then_some(entry.id)
+            })
+            .collect();
+    }
     let expected: BTreeMap<_, _> = sources
         .iter()
         .filter_map(|source| source.expected.map(|identity| (source.uri.as_str(), identity)))
@@ -207,6 +223,15 @@ mod tests {
         );
         unknown.local_identity = None;
         let entries = vec![original, replaced, hidden, unknown];
+        assert_eq!(
+            matching_visible_source_ids(&parent, &entries, &[2, 1, 0, 3], &decoded),
+            vec![EntryId(1)],
+            "a hard link with the same identity cannot take the cursor"
+        );
+        assert!(
+            matching_visible_source_ids(&parent, &entries, &[2, 1, 3], &decoded).is_empty(),
+            "a filtered receipt must not select its visible alias"
+        );
         let mut sources = entries
             .iter()
             .map(|entry| {

@@ -30,13 +30,23 @@ struct MimeDescription {
 }
 pub(crate) type MimeRows = std::sync::RwLock<std::collections::BTreeMap<Box<str>, CachedMime>>;
 pub(crate) fn cached_mime(uri: &Uri, entry: &DirEntry, mimes: &MimeRows) -> Option<String> {
+    let cache = mimes.read().ok()?;
+    if cache.is_empty() {
+        return None;
+    }
     let key = entry.resolve_uri(uri).ok()?;
-    mimes
-        .read()
-        .ok()?
-        .get(key.as_str())
+    cached_mime_at(key.as_str(), entry, &cache).map(str::to_owned)
+}
+
+pub(crate) fn cached_mime_at<'a>(
+    key: &str,
+    entry: &DirEntry,
+    cache: &'a std::collections::BTreeMap<Box<str>, CachedMime>,
+) -> Option<&'a str> {
+    cache
+        .get(key)
         .filter(|row| row.fingerprint == mime_fingerprint(entry))
-        .map(|row| row.description.mime.clone())
+        .map(|row| row.description.mime.as_str())
 }
 
 // Keep equality exact: a hash collision must never revive an obsolete observation.

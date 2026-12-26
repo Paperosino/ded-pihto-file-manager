@@ -53,7 +53,7 @@ impl PropertyId {
 #[derive(Default, Serialize, Deserialize, PartialEq, Debug)]
 pub(crate) struct Summary(BTreeMap<PropertyId, PropertyValue>);
 impl Summary {
-    pub(crate) fn add(&mut self, mime: String, size: Option<u64>, seconds: Option<i64>) {
+    pub(crate) fn add(&mut self, mime: &str, size: Option<u64>, seconds: Option<i64>) {
         use PropertyId::{Count, Earliest, Latest, Size, Types};
         use PropertyValue::{Names, Number, Seconds};
         for (id, delta) in [(Count, 1), (Size, u128::from(size.unwrap_or_default()))] {
@@ -62,7 +62,9 @@ impl Summary {
             }
         }
         if let Names(types) = self.0.entry(Types).or_insert_with(|| Names(BTreeSet::new())) {
-            types.insert(mime);
+            if !types.contains(mime) {
+                types.insert(mime.to_owned());
+            }
         }
         if let Some(sec) = seconds {
             for (id, order) in
@@ -90,7 +92,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let mut summary = Summary::default();
         for i in 0..12 {
-            summary.add(format!("image/{}", i % 3), Some(u64::MAX), Some(9 - i));
+            summary.add(&format!("image/{}", i % 3), Some(u64::MAX), Some(9 - i));
         }
         let bytes = serde_json::to_vec(&summary)?;
         assert_eq!(serde_json::from_slice::<Summary>(&bytes)?, summary);

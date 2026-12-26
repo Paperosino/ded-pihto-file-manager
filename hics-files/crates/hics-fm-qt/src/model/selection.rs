@@ -485,33 +485,44 @@ impl qobject::FolderModel {
     }
 
     pub(crate) fn publish_selected_count(mut self: Pin<&mut Self>) {
-        let ids = self.visible_selected_ids();
-        let count = i32::try_from(ids.len()).unwrap_or(i32::MAX);
-        self.as_mut().set_selected_count(count);
-        let selected: BTreeSet<EntryId> = ids.into_iter().collect();
-        let mut total: u128 = 0;
+        // Resolve the visible intersection once. Sorting and filtering can
+        // change row numbers independently of the underlying entry order.
+        let state = self.rust();
+        let indices: Vec<_> = state
+            .selection
+            .ids()
+            .filter_map(|id| {
+                let row = usize::try_from(*state.row_by_id.get(&id)?).ok()?;
+                let index = *state.visible.get(row)?;
+                (state.entries.get(index)?.id == id).then_some(index)
+            })
+            .collect();
+        let count = i32::try_from(indices.len()).unwrap_or(i32::MAX);
+        let mut total = 0u128;
         let mut summary = crate::properties_registry::Summary::default();
-        let parent = self.rust().uri.as_ref().filter(|_| count > 1);
-        for entry in self.rust().entries.iter() {
-            if selected.contains(&entry.id) {
-                if let Some(uri) = parent {
-                    let mime = crate::row::cached_mime(uri, entry, &self.rust().mime_rows)
-                        .filter(|m| !m.is_empty())
-                        .unwrap_or_else(|| {
-                            match entry.kind {
-                                hics_fm_vfs::EntryKind::Directory => "inode/directory",
-                                hics_fm_vfs::EntryKind::Symlink => "inode/symlink",
-                                _ => "application/octet-stream",
-                            }
-                            .into()
-                        });
-                    summary.add(mime, entry.size, entry.modified.map(|stamp| stamp.sec));
-                }
-                if let Some(size) = entry.size {
-                    total = total.saturating_add(u128::from(size));
-                }
+        let parent = state.uri.as_ref().filter(|_| count > 1);
+        let cache = parent.and_then(|_| state.mime_rows.read().ok()).filter(|c| !c.is_empty());
+        for index in indices {
+            let Some(entry) = state.entries.get(index) else { continue };
+            if let Some(uri) = parent {
+                let mime = cache
+                    .as_ref()
+                    .and_then(|rows| {
+                        let key = entry.resolve_uri(uri).ok()?;
+                        crate::row::cached_mime_at(key.as_str(), entry, rows)
+                    })
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or(match entry.kind {
+                        hics_fm_vfs::EntryKind::Directory => "inode/directory",
+                        hics_fm_vfs::EntryKind::Symlink => "inode/symlink",
+                        _ => "application/octet-stream",
+                    });
+                summary.add(mime, entry.size, entry.modified.map(|stamp| stamp.sec));
             }
+            total = total.saturating_add(u128::from(entry.size.unwrap_or_default()));
         }
+        drop(cache);
+        self.as_mut().set_selected_count(count);
         self.as_mut().set_selection_facts(QString::from(&summary.json()));
         self.as_mut().set_selected_size_bytes(QString::from(&total.to_string()));
     }
@@ -575,7 +586,14 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().selection_seen_revision = None;
         self.sync_selection_context();
     }
-    pub fn sync_selection_context(mut self: Pin<&mut Self>) {
+    pub fn sync_selection_context(self: Pin<&mut Self>) {
+        self.sync_selection_rows(None);
+    }
+
+    fn sync_selection_rows(
+        mut self: Pin<&mut Self>,
+        mut observed: Option<&[(String, hics_fm_vfs::LocalIdentity)]>,
+    ) {
         if self.rust().uri.as_ref().is_some_and(Uri::is_virtual) {
             let state = self.rust();
             let changes: Vec<_> = state
@@ -611,6 +629,15 @@ impl qobject::FolderModel {
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 let ids: Vec<_> = if context.is_empty() {
                     Vec::new()
+                } else if let Some(rows) = observed.take() {
+                    self.rust()
+                        .entries
+                        .iter()
+                        .zip(rows)
+                        .filter_map(|(entry, (uri, identity))| {
+                            context.contains(uri, identity).then_some(entry.id)
+                        })
+                        .collect()
                 } else {
                     self.rust()
                         .entries
@@ -624,6 +651,9 @@ impl qobject::FolderModel {
                 };
                 (ids, context.revision(), context.len(), context.lead().unwrap_or("").to_string())
             };
+            // Any Qt signal below can replace the listing. Only the first
+            // projection may reuse the complete observation in its original order.
+            observed = None;
             self.as_mut().rust_mut().selection.select_all(&ids);
             let changes: Vec<_> = self
                 .rust()
@@ -687,6 +717,7 @@ impl qobject::FolderModel {
                             .lock()
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .finish_observation(&observation, &receipts, true);
+                        return self.sync_selection_rows(Some(&receipts));
                     }
                 }
             }
