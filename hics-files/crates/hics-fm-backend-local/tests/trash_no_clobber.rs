@@ -468,7 +468,8 @@ fn the_move_into_files_uses_rename_noreplace() -> TestResult {
         source.contains("trash_impl(original, Some(expected), Some(context))"),
         "cancellable trash bypassed identity or context"
     );
-    let trash_fn = trash_function_source(&source).ok_or("complete trash_impl() must exist")?;
+    let publication = include_str!("../src/trash/publish.rs");
+    let trash_fn = trash_function_source(publication).ok_or("complete trash_impl() must exist")?;
     assert!(
         trash_fn.contains("rename_noreplace("),
         "trashing must move the object with renameat2(RENAME_NOREPLACE)"

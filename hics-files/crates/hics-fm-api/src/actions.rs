@@ -869,7 +869,7 @@ argv=[{selection="path"}]
 
     #[test]
     fn preview_is_explicit_in_changelog_and_rust_surface() {
-        let changes = include_str!("../../../../CHANGELOG.md");
+        let changes = include_str!("../../../CHANGELOG.md");
         assert!(
             changes.contains(
                 "Experimental extension contracts live in `hics_fm_api::unstable::actions`"

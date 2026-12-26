@@ -498,7 +498,7 @@ def self_tests(root: Path, report: Report) -> None:
     preview_raw = preview_source(root)
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     jobs_raw = read_text(root / THUMBNAIL_JOBS)
-    thumbnails_raw = read_text(root / THUMBNAILS)
+    thumbnails_raw = (read_text(root / THUMBNAILS) + "\n" + read_text((root / THUMBNAILS).with_suffix("") / "png.rs"))
     linux_raw = read_text(root / LINUX)
 
     bad = preview_raw.replace(
@@ -604,7 +604,7 @@ def run(root: Path, report: Report, run_self_test: bool) -> None:
     preview_raw = preview_source(root)
     runtime_raw = read_text(root / THUMBNAIL_RUNTIME)
     jobs_raw = read_text(root / THUMBNAIL_JOBS)
-    thumbnails_raw = read_text(root / THUMBNAILS)
+    thumbnails_raw = (read_text(root / THUMBNAILS) + "\n" + read_text((root / THUMBNAILS).with_suffix("") / "png.rs"))
     linux_raw = read_text(root / LINUX)
     preview = production_rust(preview_raw)
     runtime = production_rust(runtime_raw)

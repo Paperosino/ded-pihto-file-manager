@@ -721,7 +721,7 @@ def ttl_prune_problems(thumb: str, thumb_raw: str, prefs: str,
 # ---------------------------------------------------------------------------
 
 def self_tests(root: Path, report: Report) -> None:
-    thumb_raw = read_text(root / THUMBNAILS)
+    thumb_raw = (read_text(root / THUMBNAILS) + "\n" + read_text((root / THUMBNAILS).with_suffix("") / "png.rs"))
     core_runtime_raw = read_text(root / CORE_RUNTIME)
     md5_raw = read_text(root / MD5)
     qt_raw = read_text(root / QT_RUNTIME)
@@ -839,7 +839,7 @@ def self_tests(root: Path, report: Report) -> None:
 
 
 def run(root: Path, report: Report, run_self_test: bool) -> None:
-    thumb_raw = read_text(root / THUMBNAILS)
+    thumb_raw = (read_text(root / THUMBNAILS) + "\n" + read_text((root / THUMBNAILS).with_suffix("") / "png.rs"))
     core_runtime_raw = read_text(root / CORE_RUNTIME)
     md5_raw = read_text(root / MD5)
     qt_raw = read_text(root / QT_RUNTIME)

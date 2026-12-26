@@ -347,7 +347,7 @@ def create_rename_problems(create: str, rename: str, copy: str, trash: str,
     ), problems)
     test_body(test_no_clobber, "the_move_into_files_uses_rename_noreplace", (
         'let source = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/trash.rs"))?;',
-        'trash_function_source(&source).ok_or("complete trash_impl() must exist")?',
+        'trash_function_source(publication).ok_or("complete trash_impl() must exist")?',
         'trash_fn.contains("rename_noreplace("),',
         '!trash_fn.contains("fs::rename(")',
     ), problems)
@@ -622,8 +622,8 @@ def trash_sizes_problems(sizes: str, sizes_test_raw: str) -> list[str]:
 def self_tests(root: Path, report: Report) -> None:
     create_raw = read_text(root / CREATE_FILE)
     rename_raw = read_text(root / RENAME)
-    copy_raw = read_text(root / COPY)
-    trash_raw = read_text(root / TRASH)
+    copy_raw = (read_text(root / COPY) + "\n" + read_text((root / COPY).with_suffix("") / "execute.rs"))
+    trash_raw = (read_text(root / TRASH) + "\n" + read_text((root / TRASH).with_suffix("") / "publish.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "manage.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "listing.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "portal.rs"))
     location_raw = read_text(root / TRASH_LOCATION)
     sizes_raw = read_text(root / TRASH_SIZES)
     durable_raw = read_text(root / SEARCH_DURABLE)
@@ -781,8 +781,8 @@ def self_tests(root: Path, report: Report) -> None:
 def run(root: Path, report: Report, run_self_test: bool) -> None:
     create = production_rust(read_text(root / CREATE_FILE))
     rename = production_rust(read_text(root / RENAME))
-    copy = production_rust(read_text(root / COPY))
-    trash = production_rust(read_text(root / TRASH))
+    copy = production_rust((read_text(root / COPY) + "\n" + read_text((root / COPY).with_suffix("") / "execute.rs")))
+    trash = production_rust((read_text(root / TRASH) + "\n" + read_text((root / TRASH).with_suffix("") / "publish.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "manage.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "listing.rs") + "\n" + read_text((root / TRASH).with_suffix("") / "portal.rs")))
     location = production_rust(read_text(root / TRASH_LOCATION))
     sizes = production_rust(read_text(root / TRASH_SIZES))
     durable = production_rust(read_text(root / SEARCH_DURABLE))

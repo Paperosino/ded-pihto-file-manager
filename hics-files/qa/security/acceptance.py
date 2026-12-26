@@ -59,13 +59,13 @@ MUTATION_GUARDS = (
     ("crates/hics-fm-backend-local/src/prepare.rs", (
         "crate::namespace::opened(&directory, &name, libc::O_PATH | libc::O_NOFOLLOW, 0)",
     )),
-    ("crates/hics-fm-backend-local/src/copy.rs", (
+    ("crates/hics-fm-backend-local/src/copy/execute.rs", (
         "crate::prepare::pin_copy_source(from, context)?",
         "libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC",
     )),
     ("crates/hics-fm-backend-local/src/hardlink.rs", (
         "libc::O_PATH | libc::O_NOFOLLOW",
-        'format!("/proc/self/fd/{}", pinned.as_raw_fd())',
+        'crate::namespace::ProcPin::new(&pinned)',
     )),
     ("crates/hics-fm-backend-local/src/symlink_copy.rs", (
         "libc::O_PATH | libc::O_NOFOLLOW",
@@ -75,8 +75,10 @@ MUTATION_GUARDS = (
         "flags | libc::O_NOFOLLOW",
         "libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW",
     )),
-    ("crates/hics-fm-backend-local/src/trash.rs", (
+    ("crates/hics-fm-backend-local/src/trash/publish.rs", (
         "libc::O_PATH | libc::O_NOFOLLOW",
+    )),
+    ("crates/hics-fm-backend-local/src/trash.rs", (
         "rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW | rustix::fs::OFlags::NONBLOCK",
         "crate::namespace::entry(", "libc::O_DIRECTORY | libc::O_NOFOLLOW",
     )),
@@ -102,7 +104,7 @@ MUTATION_GUARDS = (
         "libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW",
         "libc::O_RDWR | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW",
     )),
-    ("crates/hics-fm-backend-local/src/lib.rs", (
+    ("crates/hics-fm-backend-local/src/listing.rs", (
         "if options.expected_directory.is_some() { libc::O_NOFOLLOW } else { 0 }",
         "libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC",
     )),
@@ -160,7 +162,7 @@ REGRESSION_TESTS = (
      "source_parent_symlink_pivot_only_restores_through_pinned_parent"),
     ("crates/hics-fm-backend-local/src/symlink_copy.rs",
      "literal_copy_keeps_pinned_source_when_last_path_check_is_raced_and_read_budget_never_truncates"),
-    ("crates/hics-fm-backend-local/src/trash/checked_source_tests.rs",
+    ("crates/hics-fm-backend-local/src/trash.rs",
      "symlink_observation_pins_the_link_and_not_its_referent"),
     ("crates/hics-fm-qt/src/view_store/tests.rs",
      "atomic_save_does_not_follow_the_old_predictable_temporary_symlink"),
