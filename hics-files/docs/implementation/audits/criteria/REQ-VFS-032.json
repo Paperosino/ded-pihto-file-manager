@@ -261,10 +261,47 @@
       "verdict": "PASS"
     },
     {
+      "condition": "EXDEV при наблюдении ссылки",
+      "expected": "Сохранить BENEATH при переходе и запретить выход из ограниченного обхода.",
+      "observed": "Пройдены цепочки ссылок, сырые имена, отказ на цикле, magic link и устаревшем родителе.",
+      "route": "crates/hics-fm-backend-local/src/namespace/observation.rs",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::redirected_navigation_follows_raw_chains_and_refuses_magic_or_stale_parents"
+      ],
+      "check": "rust:hics-fm-backend-local:namespace::tests::redirected_navigation_follows_raw_chains_and_refuses_magic_or_stale_parents",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Повторное открытие и проверка тома",
+      "expected": "Отказать при несовпадении владельца таблицы или точки монтирования, не создавать пробу через симлинк.",
+      "observed": "Для PID и mount применена инъекция несовпадения, для каталога дескрипторов и подмены симлинком использована реальная ФС.",
+      "route": "crates/hics-fm-backend-local/src/namespace.rs",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::proc_directory_belongs_to_the_worker_and_rejects_stale_ownership",
+        "rust:hics-fm-backend-local:namespace::tests::reopen_rejects_same_inode_with_mismatched_mount",
+        "rust:hics-fm-backend-local:volume::tests::volume_probe_rejects_redirect_before_scratch_creation"
+      ],
+      "check": "rust:hics-fm-backend-local:namespace::tests::proc_directory_belongs_to_the_worker_and_rejects_stale_ownership + rust:hics-fm-backend-local:namespace::tests::reopen_rejects_same_inode_with_mismatched_mount + rust:hics-fm-backend-local:volume::tests::volume_probe_rejects_redirect_before_scratch_creation",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Локальная сторона сетевой передачи",
+      "expected": "Не заменять занятое имя. При повторном чтении сохранить исходный файл и независимые позиции.",
+      "observed": "Проверены подмена назначения и источника, занятое имя, выход за границы. EAGAIN допускает три повтора, остальные ошибки возвращаются сразу.",
+      "route": "crates/hics-fm-storage/src/native/transfer/destination.rs",
+      "probes": [
+        "rust:hics-fm-storage:native::transfer::destination::local_tests::download_confines_publication_and_keeps_existing_names",
+        "rust:hics-fm-storage:native::transfer::destination::local_tests::upload_cursors_remain_independent_after_replacement",
+        "rust:hics-fm-vfs:resolution::tests::three_retries_only_for_unstable_resolution"
+      ],
+      "check": "rust:hics-fm-storage:native::transfer::destination::local_tests::download_confines_publication_and_keeps_existing_names + rust:hics-fm-storage:native::transfer::destination::local_tests::upload_cursors_remain_independent_after_replacement + rust:hics-fm-vfs:resolution::tests::three_retries_only_for_unstable_resolution",
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все операции внутри тома MUST быть fd-relative; абсолютный путь допустим только при входе в том.",
       "verdict": "NOT RUN",
-      "reason": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
+      "reason": "Проверить оставшиеся пути обращения по имени, включая FUSE bridge, known_hosts и inotify. Сверка до unlinkat не атомарна."
     }
   ],
-  "criteria_change": "Дополнительные пробы 58a3580284ae8f5c1ce99924c0c570c3186fad6a. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнение f892f867. Неэталонный стенд labwc и локальные тесты. Полные условия оставлены открытыми."
 }

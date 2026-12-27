@@ -18454,7 +18454,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Первый кадр в Release под labwc, медианы Btrfs и ext4 728.24 и 738.51 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
+      "remaining": "Первый кадр в Release под labwc, медианы Btrfs и ext4 669.51 и 660.17 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
     },
     {
       "id": "REQ-PERF-177",
@@ -18484,7 +18484,7 @@
         "script:view-perf",
         "qa/listing/projection.cpp"
       ],
-      "remaining": "Вкладка на 10 000 файлов в Release под labwc, медианы Btrfs и ext4 222.92 и 222.05 мс при бюджете 120 мс. Требуется эталон Hyprland и оба тома на NVMe."
+      "remaining": "Вкладка на 10 000 файлов в Release под labwc, медианы Btrfs и ext4 209.38 и 216.65 мс при бюджете 120 мс. Требуется эталон Hyprland и оба тома на NVMe."
     },
     {
       "id": "REQ-PERF-201",
@@ -20833,7 +20833,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
+      "remaining": "Проверить оставшиеся пути обращения по имени, включая FUSE bridge, known_hosts и inotify. Сверка до unlinkat не атомарна."
     },
     {
       "id": "REQ-SEC-021",
@@ -20913,7 +20913,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
+      "remaining": "Остаётся числовая magic link procfs для независимого чтения закреплённого файла. Нужна проверка остальных входов, включая FUSE bridge и known_hosts."
     },
     {
       "id": "REQ-SEC-022",
@@ -30759,7 +30759,7 @@
         "docs/implementation/sessions/20261221T203108Z-view.json",
         "script:view-perf"
       ],
-      "remaining": "Интерактивность в Release под labwc, медианы Btrfs и ext4 789.22 и 801.97 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
+      "remaining": "Интерактивность в Release под labwc, медианы Btrfs и ext4 725.73 и 720.11 мс при бюджете 400 мс. Требуется эталон Hyprland и оба тома на NVMe."
     },
     {
       "id": "REQ-UX-002",
@@ -31544,7 +31544,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
+      "remaining": "Проверить оставшиеся пути обращения по имени, включая FUSE bridge, known_hosts и inotify. Сверка до unlinkat не атомарна."
     },
     {
       "id": "REQ-VFS-033",
@@ -31616,7 +31616,7 @@
         "rust:hics-fm-backend-local:copy_stream::tests::stream::archive_stream_copies_to_local_only_after_finish_verification",
         "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth"
       ],
-      "remaining": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
+      "remaining": "Остаётся числовая magic link procfs для независимого чтения закреплённого файла. Нужна проверка остальных входов, включая FUSE bridge и known_hosts."
     },
     {
       "id": "REQ-VFS-034",
