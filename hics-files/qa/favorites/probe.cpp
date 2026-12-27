@@ -100,7 +100,7 @@ static void run() {
                     if (step == 3) {
                         auto *prompt = item("storageError");
                         if (!prompt || prompt->property("text").toString().trimmed().isEmpty()) return;
-                        std::fprintf(stderr, "initial SFTP status: %s\n", qPrintable(service->property("failure").toString()));
+                        if (service->property("failure").toString() != "signIn") std::exit(16);
                         auto *user = item("remoteUser");
                         auto *secret = item("remoteSecret");
                         if (!user || !secret || !user->isEnabled()) return;
