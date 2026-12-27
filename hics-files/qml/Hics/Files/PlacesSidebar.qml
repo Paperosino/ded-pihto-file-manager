@@ -679,6 +679,10 @@ Rectangle {
                 id: destination
                 required property int index
                 required property var model
+                readonly property bool canExport: model.available && !!folder && model.uri.startsWith(folder.rootLocation())
+                                                  && model.uri !== folder.rootLocation() && (model.kind === "system"
+                                                                             || model.kind === "xdg"
+                                                                             || model.kind === "bookmark")
                 readonly property var record: ({
                                                    id: model.id,
                                                    uri: model.uri,
@@ -755,16 +759,47 @@ Rectangle {
                 DragHandler {
                     id: reorder
                     property bool releaseObserved: false
+                    property string pressedUri: ""
+                    property string pressedId: ""
+                    property bool exported: false
+                    // A bookmark dragged within the rail is reordered. Leaving the
+                    // rail horizontally changes to a native folder offer exactly once.
+                    function offerOutside(point) {
+                        if (exported || !destination.canExport || pressedUri !== destination.model.uri
+                                || pressedId !== destination.model.id || !sidebar.visible
+                                || !sidebar.enabled || sidebar.places.busy)
+                            return false;
+                        const x = sidebar.mapFromItem(null, point.x, point.y).x;
+                        if (destination.model.bookmarkId.length && x >= 0 && x < sidebar.width)
+                            return false;
+                        exported = true;
+                        sidebar.cancelReorder();
+                        // Do not register this as a movable selection. Places are
+                        // shortcuts and must not move HOME on a same-volume drop.
+                        const view = sidebar.Window.window?.activeFileView;
+                        if (!Format.dragFiles([pressedUri], Theme.primaryContainer,
+                                              Theme.onPrimaryContainer) && view)
+                            view.transferProblem(qsTranslate("FileView",
+                                                            "Cannot drag this selection. Try fewer files."));
+                        return true;
+                    }
                     // Qt resets centroid before release grab notifications. Keep the
                     // last pressed position until deferred drop classifies the grab.
                     property point dragScenePosition: Qt.point(0, 0)
                     onCentroidChanged: {
-                        if (centroid.pressedButtons & Qt.LeftButton)
+                        if (centroid.pressedButtons & Qt.LeftButton) {
                             dragScenePosition = centroid.scenePosition;
+                            if (active && sidebar.dragPosition === dragPoint)
+                                offerOutside(centroid.scenePosition);
+                        }
                     }
                     onActiveChanged: {
                         if (active) {
                             releaseObserved = false;
+                            if (pressedId !== destination.model.id || pressedUri !== destination.model.uri
+                                    || offerOutside(centroid.scenePosition)
+                                    || !destination.model.bookmarkId.length)
+                                return;
                             ++sidebar.reorderGeneration;
                             destinations.dragExtent = Math.max(destinations.height,
                                                                destinations.contentHeight);
@@ -775,6 +810,8 @@ Rectangle {
                             destinations.forceActiveFocus();
                             dragPoint.Drag.active = true;
                         } else {
+                            if (exported || sidebar.dragPosition !== dragPoint)
+                                return;
                             // Qt 6.12 deactivates before emitting canceled(). Finish
                             // after that dispatch so a canceled grab cannot commit.
                             const generation = sidebar.reorderGeneration;
@@ -796,8 +833,14 @@ Rectangle {
                             });
                         }
                     }
-                    onCanceled: sidebar.cancelReorder()
+                    onCanceled: if (sidebar.dragPosition === dragPoint)
+                                    sidebar.cancelReorder()
                     onGrabChanged: (transition, point) => {
+                        if (transition === PointerDevice.GrabPassive) {
+                            pressedId = destination.model.id;
+                            pressedUri = destination.model.uri;
+                            exported = false;
+                        }
                         if (transition === PointerDevice.UngrabExclusive && point.state
                                 === EventPoint.Released) {
                             dragScenePosition = point.scenePosition;
@@ -805,7 +848,10 @@ Rectangle {
                         }
                     }
                     target: null
-                    enabled: destination.model.bookmarkId.length > 0 && !sidebar.places.busy
+                    acceptedButtons: Qt.LeftButton
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                    enabled: (destination.canExport || destination.model.bookmarkId.length > 0)
+                             && !sidebar.places.busy
                 }
                 DropArea {
                     onEntered: drag => {
@@ -839,8 +885,9 @@ Rectangle {
                 ToolbarButton {
                     id: button
                     readonly property bool bookmarkPress: pressed
-                                                          && destination.model.bookmarkId.length
-                                                          > 0 && sidebar.visible && sidebar.enabled
+                                                          && (destination.canExport ||
+                                                              destination.model.bookmarkId.length > 0)
+                                                          && sidebar.visible && sidebar.enabled
                                                           && !sidebar.places.busy
                     readonly property bool heading: destination.model.kind === "section"
                     onBookmarkPressChanged: {

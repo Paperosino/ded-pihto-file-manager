@@ -72,6 +72,7 @@ pub(super) fn preserve_unknown(
 ) -> Result<(), Failure> {
     const KNOWN_TOP: &[&str] = &[
         "version",
+        "storage",
         "telemetry",
         "ops",
         "search",
@@ -86,6 +87,7 @@ pub(super) fn preserve_unknown(
         "org.hics.files.thumbs.l2_codec",
     ];
     const KNOWN_KEYS: &[(&str, &[&str])] = &[
+        ("storage", &["auto_mount_removable"]),
         ("telemetry", &["enabled", "consent_version"]),
         ("ops", &["copy", "rename_presets"]),
         ("search", &["respect_gitignore", "index"]),

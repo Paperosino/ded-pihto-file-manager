@@ -158,6 +158,7 @@ pub(crate) mod qobject {
         #[qproperty(QString, review_op, cxx_name = "reviewOp")]
         /// MIME resolved lazily for the most recent external drop receiver.
         #[qproperty(QString, drop_mime, cxx_name = "dropMime")]
+        #[qproperty(QString, template_choices, cxx_name = "templateChoices")]
         type FolderModel = super::FolderModelRust;
         #[qinvokable]
         #[cxx_name = "afterFirstFrame"]
@@ -177,6 +178,12 @@ pub(crate) mod qobject {
         #[qinvokable]
         #[cxx_name = "createFile"]
         fn create_file(self: Pin<&mut FolderModel>, name: &QString);
+        #[qinvokable]
+        #[cxx_name = "loadTemplates"]
+        fn load_templates(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "createFromTemplate"]
+        fn create_from_template(self: Pin<&mut FolderModel>, key: &QString, name: &QString);
         #[qinvokable]
         #[cxx_name = "createTar"]
         fn create_tar(self: Pin<&mut FolderModel>, snapshot: &QString) -> bool;
@@ -812,7 +819,10 @@ fn namespace_receipt_identity(
     receipt: &hics_fm_ops::Receipt,
     renamed: Option<hics_fm_vfs::LocalIdentity>,
 ) -> Option<hics_fm_vfs::LocalIdentity> {
-    let identity = renamed.or(receipt.created_directory).or(receipt.created_file)?;
+    let identity = renamed
+        .or(receipt.created_directory)
+        .or(receipt.created_file)
+        .or_else(|| receipt.copied.as_ref()?.published_identity)?;
     (hics_fm_ops::ObjectIdentity::from(identity) == receipt.observed).then_some(identity)
 }
 struct TypeAheadRequest {
@@ -864,6 +874,8 @@ pub struct FolderModelRust {
     refresh_serial: u64,
     entry_serial: u64,
     refresh_cancellation: CancellationToken,
+    template_choices: QString,
+    templates: templates::Catalog,
     creating_directory: bool,
     creation_error: QString,
     rename_name: QString,
@@ -966,6 +978,8 @@ mod ordering;
 mod selection;
 #[path = "model/tabs.rs"]
 mod tabs;
+#[path = "model/templates.rs"]
+mod templates;
 #[path = "model/thumbnail_batch.rs"]
 mod thumbnail_batch;
 #[path = "model/tree.rs"]

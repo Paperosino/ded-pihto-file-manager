@@ -1981,6 +1981,19 @@ ApplicationWindow {
                             }
                             HicsMenuItem {
                                 onTriggered: {
+                                    hicsPreferences.requestAutoMountRemovable(
+                                                !hicsPreferences.autoMountRemovable);
+                                    checked = Qt.binding(() => hicsPreferences.autoMountRemovable);
+                                }
+                                objectName: "autoMountRemovableAction"
+                                text: qsTr("Auto-mount removable drives in Files")
+                                symbol: "storage"
+                                checkable: true
+                                checked: hicsPreferences.autoMountRemovable
+                                enabled: hicsPreferences.ready && !hicsPreferences.busy
+                            }
+                            HicsMenuItem {
+                                onTriggered: {
                                     hicsPreferences.requestHoverPreview(
                                                 !hicsPreferences.hoverPreview);
                                     // MenuItem toggles optimistically; only a successful write commits policy.
@@ -5650,6 +5663,9 @@ ApplicationWindow {
                                                                  "create_new_folder",
                                                                  ["Ctrl+Shift+N", "F7"], busy, ()
                                                                  => activeFileView.beginNewFolder()),
+            action("createTemplate", qsTranslate("FileView", "Create from template…"), "note_add", [],
+                   activeFileView.localTemplateTarget
+                   ? busy : qsTr("Choose a local folder"), () => activeFileView.chooseTemplate()),
             action("newFile", qsTr("Create file"), "note_add", ["Ctrl+Shift+M"], busy, ()
                    => activeFileView.beginNewFile()), action("open", qsTr("Open"), "open_in_new",
                                                              ["Enter"], needsSelection, ()
@@ -5892,6 +5908,9 @@ ApplicationWindow {
                                                                                  "Wait for the folder to finish loading"),
                                                                            () => hicsPreferences.requestSingleClickOpen(
                                                                                      !hicsPreferences.singleClickOpen)),
+            action("autoMountRemovable", qsTr("Auto-mount removable drives in Files"), "storage", [],
+                   hicsPreferences.ready && !hicsPreferences.busy ? "" : unavailable,
+                   () => hicsPreferences.requestAutoMountRemovable(!hicsPreferences.autoMountRemovable)),
             action("renameSelectBasenameOnly", qsTr("Select only the name when renaming files"),
                    "edit", [], hicsPreferences.ready && !hicsPreferences.busy ? "" : qsTr(
                                                                                     "Wait for the folder to finish loading"),
@@ -5906,7 +5925,7 @@ ApplicationWindow {
                 => activeFileView.activeDirectoryModel.rememberMode(activeFileView.mode,
                                                                     false))].concat(providerActions)
         function action(code, title, symbol, keys, reason, run) {
-            if (folder.volumeReadOnly && ["createTar", "extractHere", "newFolder", "newFile",
+            if (folder.volumeReadOnly && ["createTar", "extractHere", "newFolder", "newFile", "createTemplate",
                                           "rename", "batchRename", "cut", "paste", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
                 reason = qsTranslate("StorageDialog", "Read-only volume");
@@ -6015,6 +6034,10 @@ ApplicationWindow {
         function onReadyChanged() {
             if (hicsPreferences.ready)
                 Qt.callLater(() => Format.checkDesktopKeys(keyEditor.sheetRows()));
+        }
+        function onAutoMountFailed() {
+            trashErrorBanner.show(qsTr(
+                                      "Could not auto-mount a removable drive. Try mounting it in Network and drives."));
         }
         target: hicsPreferences
     }

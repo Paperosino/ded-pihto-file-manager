@@ -9,6 +9,13 @@ pub(super) fn decode(bytes: &[u8]) -> Result<DocumentMut, Failure> {
     if document.get("version").and_then(toml_edit::Item::as_integer) != Some(1) {
         return Err(Failure::new("version", "unsupported or missing config version"));
     }
+    if let Some(section) = document.get("storage") {
+        if section.as_table_like().is_none()
+            || section.get("auto_mount_removable").is_some_and(|v| v.as_bool().is_none())
+        {
+            return Err(Failure::new("invalid", "storage.auto_mount_removable must be a boolean"));
+        }
+    }
     if let Some(section) = document.get("telemetry") {
         if section.as_table_like().is_none()
             || section.get("enabled").is_some_and(|v| v.as_bool().is_none())
@@ -212,12 +219,20 @@ pub(super) fn policies(document: &DocumentMut) -> Policies {
             .and_then(toml_edit::Item::as_integer)
             .and_then(|n| i32::try_from(n).ok())
             .unwrap_or(700),
-        document.get("telemetry").and_then(|table| {
-            let enabled = table.get("enabled")?.as_bool()?;
-            // A legacy true alone never acknowledges this disclosure.
-            (!enabled
-                || table.get("consent_version").and_then(toml_edit::Item::as_integer) == Some(1))
-            .then_some(enabled)
-        }),
+        DesktopPolicy {
+            auto_mount: document
+                .get("storage")
+                .and_then(|table| table.get("auto_mount_removable"))
+                .and_then(toml_edit::Item::as_bool)
+                .unwrap_or(false),
+            telemetry: document.get("telemetry").and_then(|table| {
+                let enabled = table.get("enabled")?.as_bool()?;
+                // A legacy true alone never acknowledges this disclosure.
+                (!enabled
+                    || table.get("consent_version").and_then(toml_edit::Item::as_integer)
+                        == Some(1))
+                .then_some(enabled)
+            }),
+        },
     )
 }

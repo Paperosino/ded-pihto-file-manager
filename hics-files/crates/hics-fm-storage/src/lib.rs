@@ -1,5 +1,6 @@
 //! Worker-only storage adapters. Persist validated connection metadata only on explicit save.
 mod admission;
+pub mod automount;
 mod connection;
 pub mod metrics;
 pub mod progress;
@@ -313,9 +314,16 @@ fn map_error(error: glib::Error) -> crate::StorageError {
     }
 }
 fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>> {
+    volume_rows(&managed_objects(bus, SERVICE, cancel)?)
+}
+fn managed_objects(
+    bus: &gio::DBusConnection,
+    owner: &str,
+    cancel: &Cancellable,
+) -> Result<Objects> {
     let reply = bus
         .call_sync(
-            Some(SERVICE),
+            Some(owner),
             ROOT,
             "org.freedesktop.DBus.ObjectManager",
             "GetManagedObjects",
@@ -327,7 +335,7 @@ fn devices(bus: &gio::DBusConnection, cancel: &Cancellable) -> Result<Vec<Value>
         )
         .map_err(map_error)?;
     let (objects,) = reply.get::<(Objects,)>().ok_or(crate::StorageError::Device)?;
-    volume_rows(&objects)
+    Ok(objects)
 }
 
 fn device_type(fs: &str) -> bool {

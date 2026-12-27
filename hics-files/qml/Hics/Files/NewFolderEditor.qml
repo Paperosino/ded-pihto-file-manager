@@ -29,6 +29,7 @@ Rectangle {
     readonly property real fieldHeight: nameField.height
     readonly property real fieldTop: fieldCenter.y - nameField.height / 2
     readonly property real fieldBottom: fieldCenter.y + nameField.height / 2
+    property string templateKey: ""
     property bool fileMode: false
     property bool renameMode: false
     property bool galleryPlacement: false
@@ -225,7 +226,9 @@ Rectangle {
                 synchronousRenameRejected();
                 focusAfterError();
             }
-        } else if (fileMode)
+        } else if (fileMode && templateKey.length)
+            directoryModel.createFromTemplate(templateKey, nameField.text);
+        else if (fileMode)
             directoryModel.createFile(nameField.text);
         else
             directoryModel.createDirectory(nameField.text);

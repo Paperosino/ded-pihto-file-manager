@@ -1126,6 +1126,34 @@
             <translation>Delete permanently…</translation>
         </message>
         <message>
+            <source>Create from template…</source>
+            <translation>Create from template…</translation>
+        </message>
+        <message>
+            <source>Loading templates…</source>
+            <translation>Loading templates…</translation>
+        </message>
+        <message>
+            <source>Cannot read the templates folder.</source>
+            <translation>Cannot read the templates folder.</translation>
+        </message>
+        <message>
+            <source>The templates folder is disabled in system settings.</source>
+            <translation>The templates folder is disabled in system settings.</translation>
+        </message>
+        <message>
+            <source>The templates folder contains more than 4096 entries.</source>
+            <translation>The templates folder contains more than 4096 entries.</translation>
+        </message>
+        <message>
+            <source>Add a regular file to your Templates folder to use it here.</source>
+            <translation>Add a regular file to your Templates folder to use it here.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancel</translation>
+        </message>
+        <message>
             <source>New file.txt</source>
             <translation>New file.txt</translation>
         </message>
@@ -1888,6 +1916,10 @@
             <translation>Property column…</translation>
         </message>
         <message>
+            <source>Auto-mount removable drives in Files</source>
+            <translation>Auto-mount removable drives in Files</translation>
+        </message>
+        <message>
             <source>Preview cached thumbnails on hover</source>
             <translation>Preview cached thumbnails on hover</translation>
         </message>
@@ -2032,6 +2064,14 @@
             <source>%1. %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1. %2</translation>
+        </message>
+        <message>
+            <source>Choose a local folder</source>
+            <translation>Choose a local folder</translation>
+        </message>
+        <message>
+            <source>Could not auto-mount a removable drive. Try mounting it in Network and drives.</source>
+            <translation>Could not auto-mount a removable drive. Try mounting it in Network and drives.</translation>
         </message>
         <message>
             <source>Close</source>
@@ -5354,7 +5394,7 @@ Details: %2</translation>
         </message>
         <message>
             <source>Redoing changes — %1%</source>
-            <extracomment>%1 is a percentage without the percent sign. %1 is a percentage without the percent sign.</extracomment>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Redoing changes — %1%</translation>
         </message>
         <message>

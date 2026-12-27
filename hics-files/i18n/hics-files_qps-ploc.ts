@@ -1138,6 +1138,34 @@
             <translation>Ĥíĉš Fíĺéš: Đéĺéţé ṕéŕmáńéńţĺý…······</translation>
         </message>
         <message>
+            <source>Create from template…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉŕéáţé ƒŕóm ţémṕĺáţé…·······</translation>
+        </message>
+        <message>
+            <source>Loading templates…</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ţémṕĺáţéš…······</translation>
+        </message>
+        <message>
+            <source>Cannot read the templates folder.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńńóţ ŕéáđ ţĥé ţémṕĺáţéš ƒóĺđéŕ.···········</translation>
+        </message>
+        <message>
+            <source>The templates folder is disabled in system settings.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ţémṕĺáţéš ƒóĺđéŕ íš đíšáƀĺéđ íń šýšţém šéţţíńĝš.··················</translation>
+        </message>
+        <message>
+            <source>The templates folder contains more than 4096 entries.</source>
+            <translation>Ĥíĉš Fíĺéš: Ţĥé ţémṕĺáţéš ƒóĺđéŕ ĉóńţáíńš móŕé ţĥáń 4096 éńţŕíéš.··················</translation>
+        </message>
+        <message>
+            <source>Add a regular file to your Templates folder to use it here.</source>
+            <translation>Ĥíĉš Fíĺéš: Áđđ á ŕéĝúĺáŕ ƒíĺé ţó ýóúŕ Ţémṕĺáţéš ƒóĺđéŕ ţó úšé íţ ĥéŕé.····················</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ··</translation>
+        </message>
+        <message>
             <source>New file.txt</source>
             <translation>Ĥíĉš Fíĺéš: Ńéŵ ƒíĺé.ţẋţ····</translation>
         </message>
@@ -1901,6 +1929,10 @@
             <translation>Ĥíĉš Fíĺéš: Ṕŕóṕéŕţý ĉóĺúmń…·····</translation>
         </message>
         <message>
+            <source>Auto-mount removable drives in Files</source>
+            <translation>Ĥíĉš Fíĺéš: Áúţó-móúńţ ŕémóṽáƀĺé đŕíṽéš íń Ƒíĺéš············</translation>
+        </message>
+        <message>
             <source>Preview cached thumbnails on hover</source>
             <translation>Ĥíĉš Fíĺéš: Ṕŕéṽíéŵ ĉáĉĥéđ ţĥúmƀńáíĺš óń ĥóṽéŕ···········</translation>
         </message>
@@ -2045,6 +2077,14 @@
             <source>%1. %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>Ĥíĉš Fíĺéš: %1. %2··</translation>
+        </message>
+        <message>
+            <source>Choose a local folder</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉĥóóšé á ĺóĉáĺ ƒóĺđéŕ·······</translation>
+        </message>
+        <message>
+            <source>Could not auto-mount a removable drive. Try mounting it in Network and drives.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉóúĺđ ńóţ áúţó-móúńţ á ŕémóṽáƀĺé đŕíṽé. Ţŕý móúńţíńĝ íţ íń Ńéţŵóŕķ áńđ đŕíṽéš.···························</translation>
         </message>
         <message>
             <source>Close</source>
@@ -5388,7 +5428,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Redoing changes — %1%</source>
-            <extracomment>%1 is a percentage without the percent sign. %1 is a percentage without the percent sign.</extracomment>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Ĥíĉš Fíĺéš: Ŕéđóíńĝ ĉĥáńĝéš — %1%·······</translation>
         </message>
         <message>

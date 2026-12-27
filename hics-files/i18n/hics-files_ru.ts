@@ -1138,6 +1138,34 @@
             <translation>Удалить безвозвратно…</translation>
         </message>
         <message>
+            <source>Create from template…</source>
+            <translation>Создать из шаблона…</translation>
+        </message>
+        <message>
+            <source>Loading templates…</source>
+            <translation>Загрузка шаблонов…</translation>
+        </message>
+        <message>
+            <source>Cannot read the templates folder.</source>
+            <translation>Не удалось прочитать папку шаблонов.</translation>
+        </message>
+        <message>
+            <source>The templates folder is disabled in system settings.</source>
+            <translation>Папка шаблонов отключена в настройках системы.</translation>
+        </message>
+        <message>
+            <source>The templates folder contains more than 4096 entries.</source>
+            <translation>В папке шаблонов больше 4096 элементов.</translation>
+        </message>
+        <message>
+            <source>Add a regular file to your Templates folder to use it here.</source>
+            <translation>Добавьте обычный файл в папку шаблонов, чтобы выбрать его здесь.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Отмена</translation>
+        </message>
+        <message>
             <source>New file.txt</source>
             <translation>Новый файл.txt</translation>
         </message>
@@ -1901,6 +1929,10 @@
             <translation>Колонка свойств…</translation>
         </message>
         <message>
+            <source>Auto-mount removable drives in Files</source>
+            <translation>Автоматически подключать съёмные диски в «Файлах»</translation>
+        </message>
+        <message>
             <source>Preview cached thumbnails on hover</source>
             <translation>Показывать миниатюры из кэша при наведении</translation>
         </message>
@@ -2045,6 +2077,14 @@
             <source>%1. %2</source>
             <extracomment>%1 is the leading label or value, %2 its accompanying detail. Localize the separator.</extracomment>
             <translation>%1. %2</translation>
+        </message>
+        <message>
+            <source>Choose a local folder</source>
+            <translation>Выберите локальную папку</translation>
+        </message>
+        <message>
+            <source>Could not auto-mount a removable drive. Try mounting it in Network and drives.</source>
+            <translation>Не удалось подключить съёмный диск автоматически. Попробуйте подключить его в разделе «Сеть и диски».</translation>
         </message>
         <message>
             <source>Close</source>
@@ -5388,7 +5428,7 @@ Details: %2</source>
         </message>
         <message>
             <source>Redoing changes — %1%</source>
-            <extracomment>%1 is a percentage without the percent sign. %1 is a percentage without the percent sign.</extracomment>
+            <extracomment>%1 is a percentage without the percent sign.</extracomment>
             <translation>Повтор изменений — %1%</translation>
         </message>
         <message>

@@ -134,7 +134,7 @@ impl qobject::FolderModel {
             self.set_creation_error(message(codes::MISSING_SOURCE_IDENTITY, &[]));
             return;
         };
-        self.start_namespace_change(desired, Some((target.source, identity)), false);
+        self.start_namespace_change(desired, Some((target.source, identity)), false, None);
     }
     pub fn create_directory(self: Pin<&mut Self>, name: &QString) {
         self.create_entry(name, false);
@@ -154,13 +154,14 @@ impl qobject::FolderModel {
                 return;
             },
         };
-        self.start_namespace_change(name, None, file);
+        self.start_namespace_change(name, None, file, None);
     }
     pub(super) fn start_namespace_change(
         mut self: Pin<&mut Self>,
         name: EntryName,
         source: Option<(Uri, hics_fm_vfs::LocalIdentity)>,
         file: bool,
+        template: Option<templates::Source>,
     ) {
         if name.contains_bidi_controls() {
             self.set_creation_error(message(codes::BIDI_CONTROLS_IN_NAME, &[]));
@@ -201,6 +202,7 @@ impl qobject::FolderModel {
         self.as_mut().set_creation_error(QString::default());
         let qt = self.qt_thread();
         runtime.spawn(async move {
+            let from_template = template.is_some();
             let renaming = source.is_some();
             // Preserve exactly the namespace operands passed to the worker.
             let committed_rename =
@@ -218,6 +220,8 @@ impl qobject::FolderModel {
                     uri: target,
                     max: Some(max),
                 }))
+            } else if let Some(template) = template {
+                template.create(target, context).await
             } else if file {
                 crate::operations::create_file(target, context).await
             } else {
@@ -277,6 +281,12 @@ impl qobject::FolderModel {
                         Err(hics_fm_ops::OperationError::Backend(VfsError::NotFound {
                             ..
                         })) if renaming => message(codes::RENAME_SOURCE_MISSING, &[]),
+                        Err(hics_fm_ops::OperationError::Backend(
+                            VfsError::SourceChanged { .. } | VfsError::NotFound { .. },
+                        )) if from_template => message(codes::SOURCE_CHANGED, &[]),
+                        Err(hics_fm_ops::OperationError::Backend(error)) if from_template => {
+                            vfs_guidance(error)
+                        },
                         Err(hics_fm_ops::OperationError::Uncertain { op, detail }) => {
                             message(codes::NAMESPACE_UNCERTAIN, &[&op.to_string(), detail])
                         },

@@ -662,6 +662,16 @@ def audit_script(stage,text):
         exact_lines(text,["PASS byte and locale collation","PASS shift secondary sort"])
     elif stage=="script:group-views":
         exact_lines(text,["PASS group header top and bottom","PASS tree band","PASS group tag and MIME","PASS restored MIME group","PASS collapse hides selected group","PASS restored folds filter empty undo and expand all","PASS folded refresh and criterion reset"])
+    elif stage in ("script:template-swap","script:template-conflict"):
+        exact_lines(text,["PASS file action "+stage.split(":")[1]])
+    elif stage=="script:template-create":
+        exact_lines(text,["PASS file action template"])
+    elif stage=="script:automount-bus":
+        exact_lines(text,["PASS private UDisks: two new filesystems only; no prompts, duplicates or stale targets"])
+    elif stage=="script:automount-option":
+        exact_lines(text,["PASS file action "+mode for mode in ("enable","disable","verify")])
+    elif stage=="script:places-source":
+        exact_lines(text,["PASS Places local and bookmarked source, encoded URI, copy-only and cancellation"])
     elif stage=="script:resume":
         exact_lines(text,["PASS resume refreshed both directories and mounted devices"])
     elif stage=="script:tab-state":
@@ -1347,6 +1357,12 @@ def commands(out,binary,cases,selected,base):
         "script:case-rename":["bash","qa/interaction/case.sh",str(binary),str(out/"case-rename")],
         "script:sort-locales":["bash","qa/group-views/sorting.sh",str(binary),str(out/"sorting")],
         "script:group-views":["bash","qa/group-views/run.sh",str(binary),str(out/"group-views")],
+        "script:template-conflict":["bash","qa/file-actions/run.sh",binary,out/"template-conflict","template-conflict"],
+        "script:template-swap":["bash","qa/file-actions/run.sh",binary,out/"template-swap","template-swap"],
+        "script:template-create":["bash","qa/file-actions/run.sh",binary,out/"template-create","template"],
+        "script:automount-bus":PY+["qa/automount/probe.py",binary,out/"automount-bus"],
+        "script:automount-option":["bash","qa/file-actions/run.sh",binary,out/"automount-option","enable","disable","verify"],
+        "script:places-source":["bash","qa/places/drag.sh",binary,out/"places-source"],
         "script:resume":["bash","qa/folder-state/resume.sh",binary,out/"resume"],
         "script:tab-state":["bash","qa/folder-state/independent.sh",binary,out/"independent-tabs"],
         "script:folder-state":["bash","qa/folder-state/run.sh",str(binary),str(out/"folder-state")],

@@ -56,6 +56,9 @@ FocusScope {
                                                || !!treeMenu.item?.visible || !!backgroundMenu.item?.visible
     property bool newFolderEditing: false
     property bool newFileMode: false
+    property string templateKey: ""
+    readonly property bool localTemplateTarget: !!activeDirectoryModel &&
+        activeDirectoryModel.localDestination(activeLocation).startsWith(activeDirectoryModel.rootLocation())
     property bool renamingEntry: false
     property string renameTargetUri: ""
     property string entryEditSourceSnapshot: ""
@@ -1277,6 +1280,15 @@ FocusScope {
             symbol: "note_add"
             enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
                      && !root.activeDirectoryModel.creatingDirectory
+        }
+        HicsMenuItem {
+            onTriggered: root.chooseTemplate()
+            actionId: "createTemplate"
+            objectName: "createTemplateAction"
+            text: qsTr("Create from template…")
+            symbol: "note_add"
+            enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
+                     && !root.activeDirectoryModel.creatingDirectory && root.localTemplateTarget
         }
     }
     TapHandler {
@@ -3963,13 +3975,140 @@ FocusScope {
         else if (action === "create")
             beginNewFolder();
     }
+    function chooseTemplate() {
+        const owner = activeDirectoryModel;
+        if (!owner || owner.busy || owner.creatingDirectory || newFolderEditing ||
+                externalModalOpen || owner.volumeReadOnly || !localTemplateTarget)
+            return;
+        const picker = templatePickerFactory.createObject(root, {
+            owner: owner,
+            directory: owner.location
+        });
+        if (picker)
+            picker.open();
+    }
+    readonly property Component templatePickerFactory: Dialog {
+        id: picker
+        required property FolderModel owner
+        required property string directory
+        property string key: ""
+        property string suggested: ""
+        readonly property var catalog: owner && owner.templateChoices.length ?
+                                               JSON.parse(owner.templateChoices) : ({state: "loading"})
+        readonly property bool validScope: owner && owner === root.activeDirectoryModel &&
+                                           owner.location === directory && root.visible
+        onValidScopeChanged: if (!validScope && visible)
+                                 close()
+        onAboutToShow: owner.loadTemplates()
+        onOpened: {
+            if (choices.count)
+                choices.forceActiveFocus();
+            else
+                cancelTemplate.forceActiveFocus();
+        }
+        onClosed: {
+            if (validScope && key.length)
+                root.beginCreation(true, key, suggested);
+            else if (validScope)
+                root.forceActiveFocus();
+            destroy();
+        }
+        objectName: "templatePicker"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Theme.scaled(500), parent.width - Theme.space2XL)
+        height: Math.min(Theme.scaled(400), parent.height - Theme.space2XL)
+        padding: Theme.spaceL
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        font.family: Theme.fontFamily
+        background: Rectangle {
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusDialog
+            border.color: Theme.outline
+            border.width: 1
+        }
+        header: Label {
+            text: qsTr("Create from template…")
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontHeadline
+            color: Theme.mOnSurface
+            padding: Theme.spaceL
+            bottomPadding: Theme.spaceS
+            wrapMode: Text.Wrap
+        }
+        contentItem: Item {
+            ListView {
+                id: choices
+                anchors.fill: parent
+                anchors.bottomMargin: cancelTemplate.height + Theme.spaceS
+                clip: true
+                spacing: Theme.spaceS
+                model: picker.catalog.rows || []
+                activeFocusOnTab: count > 0
+                onCountChanged: if (count && picker.opened)
+                                    forceActiveFocus()
+                ScrollBar.vertical: ScrollBar {}
+                delegate: ToolbarButton {
+                    required property int index
+                    required property var modelData
+                    onClicked: {
+                        picker.key = modelData.key;
+                        picker.suggested = modelData.name;
+                        picker.close();
+                    }
+                    objectName: "templateChoice" + index
+                    text: modelData.name
+                    textAlignment: Text.AlignLeft
+                    symbol: "description"
+                    width: choices.width - Theme.spaceL
+                    checked: ListView.isCurrentItem && choices.activeFocus
+                    Keys.onReturnPressed: click()
+                    Keys.onEnterPressed: click()
+                }
+                Label {
+                    anchors.fill: parent
+                    visible: choices.count === 0
+                    text: {
+                        switch (picker.catalog.state) {
+                        case "loading":
+                            return qsTr("Loading templates…");
+                        case "error":
+                            return qsTr("Cannot read the templates folder.");
+                        case "disabled":
+                            return qsTr("The templates folder is disabled in system settings.");
+                        case "limit":
+                            return qsTr("The templates folder contains more than 4096 entries.");
+                        default:
+                            return qsTr("Add a regular file to your Templates folder to use it here.");
+                        }
+                    }
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontBodyMedium
+                    color: Theme.mOnSurface
+                    wrapMode: Text.Wrap
+                }
+            }
+            ToolbarButton {
+                id: cancelTemplate
+                onClicked: picker.close()
+                anchors.bottom: parent.bottom
+                anchors.right: parent.right
+                text: qsTr("Cancel")
+                symbol: "close"
+                width: Math.min(implicitWidth, parent.width)
+            }
+        }
+    }
     function beginNewFolder() {
         beginCreation(false);
     }
     function beginNewFile() {
         beginCreation(true);
     }
-    function beginCreation(file) {
+    function beginCreation(file, key = "", suggested = "") {
         const owner = activeDirectoryModel;
         const viewMode = mode;
         const tree = treeActive;
@@ -3988,9 +4127,10 @@ FocusScope {
         renameAdvance = null;
         entryEditOwner = owner;
         renamingEntry = false;
+        templateKey = key;
         newFileMode = file;
         newFolderEditing = true;
-        creationEditor.text = file ? qsTr("New file.txt") : qsTr("New folder");
+        creationEditor.text = suggested || (file ? qsTr("New file.txt") : qsTr("New folder"));
         if (generation === entryEditGeneration && newFolderEditing && !renamingEntry
                 && entryEditOwner === owner && owner === activeDirectoryModel && viewMode === mode
                 && tree === treeActive && location === owner.location && visible && enabled &&
@@ -4362,6 +4502,7 @@ FocusScope {
         viewportTop: loader.y
         visible: root.newFolderEditing
         directoryModel: root.entryEditOwner || root.activeDirectoryModel
+        templateKey: root.templateKey
         fileMode: root.newFileMode
         renameMode: root.renamingEntry
         galleryPlacement: root.galleryActive
