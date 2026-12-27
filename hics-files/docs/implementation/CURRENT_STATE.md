@@ -720,3 +720,6 @@ ACL-редактор реализован и проверен: access/default, �
 
 ### 0b52d1a7
 REQ-OPS-145 и REQ-SRC-102 приняты, REQ-INT-123 частично. 1815 met / 21 partial / 42 unassessed. Сценарии и границы в FILE_ACTIONS.md.
+
+### 7b009b6f
+REQ-SRC-083 met, REQ-INT-191 partial. 1816 met / 22 partial / 40 unassessed. Сценарии и границы описаны в FILE_ACTIONS.md.

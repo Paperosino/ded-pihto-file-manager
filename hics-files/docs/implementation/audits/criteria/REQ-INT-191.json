@@ -2,13 +2,45 @@
   "version": 1,
   "id": "REQ-INT-191",
   "spec": "| REQ-INT-191 | Выбор файлов и каталогов для внешних приложений идёт через XDG Desktop Portal (`org.freedesktop.portal.FileChooser`), а не через собственный диалог, когда вызов приходит из песочницы | MUST | F-04, §7.3 | вызвать из Flatpak-приложения, проверить путь ответа |",
-  "build": "d92ff27b946586da53ad932b76544b7e1a52a03e",
-  "review": "Самопроверка §32. Проверен только клиент FileChooser, входящий запрос стороннего Flatpak и получение ответа не проверены.",
+  "build": "7b009b6f, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Роль клиента в установленном Flatpak. Настоящие Desktop и Documents, тестовый impl.FileChooser задаёт выбор пользователя, AppChooser отменяется. Не проверяет API-022.",
   "criteria": [
     {
+      "condition": "Запросы из песочницы",
+      "route": "Flatpak → меню открытия → внешний файл и каталог",
+      "expected": "Desktop передаёт два разных запроса от org.hics.Files",
+      "observed": "Проверены владелец шины, приложение, дескрипторы запросов и флаг directory",
+      "check": "script:portal-frontend + script:flatpak + script:chooser + gui:PROPERTIES",
+      "probes": [
+        "script:portal-frontend",
+        "script:flatpak",
+        "script:chooser",
+        "gui:PROPERTIES"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Ответ через Documents",
+      "route": "Получить URI и прочитать контрольное содержимое",
+      "expected": "Файл и дочерний объект каталога доступны по выданным путям, оригинал скрыт",
+      "observed": "Дважды прочитан portal proof, каталог открыт в активном виде, путь внутри doc/",
+      "check": "script:portal-frontend + script:chooser + gui:PROPERTIES",
+      "probes": [
+        "script:portal-frontend",
+        "script:chooser",
+        "gui:PROPERTIES"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "| REQ-INT-191 | Выбор файлов и каталогов для внешних приложений идёт через XDG Desktop Portal (`org.freedesktop.portal.FileChooser`), а не через собственный диалог, когда вызов приходит из песочницы | MUST | F-04, §7.3 | вызвать из Flatpak-приложения, проверить путь ответа |",
-      "verdict": "NOT RUN",
-      "reason": "Проверен только клиент FileChooser, входящий запрос стороннего Flatpak и получение ответа не проверены."
+      "route": "Сторонний Flatpak → Desktop → HICS",
+      "expected": "Ответ через FileChooser",
+      "observed": "В пробе impl.FileChooser заменён тестовой службой.",
+      "check": "Требуется поставляемый провайдер",
+      "verdict": "BLOCKED",
+      "reason": "Проверен клиент из Flatpak HICS. Нужен входящий запрос стороннего Flatpak через Desktop и ответ от реализации HICS FileChooser, связанной с REQ-API-022.",
+      "probes": []
     }
   ]
 }

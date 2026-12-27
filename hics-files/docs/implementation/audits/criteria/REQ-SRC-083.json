@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-083",
+  "spec": "| REQ-SRC-083 | Умная папка MUST открываться как обычный каталог в виде, с возможностью сортировки и операций. | MUST |",
+  "build": "7b009b6f, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Виртуальный каталог в основном списке. Проверены чтение исходного объекта и копирование его URI. Вставка в offscreen не заявлена.",
+  "criteria": [
+    {
+      "condition": "Выбор определения и актуальность",
+      "route": "--saved add --places и загрузка активного профиля",
+      "expected": "Не запускать индекс при чтении панели и не открывать скрытые определения",
+      "observed": "Проверены отсутствие кэша, скрытие, удаление, повреждение TOML и границы профиля",
+      "check": "rust:hics-fm-search:backend::tests::sidebar_search_follows_visible_definition_only + rust:hics-fm-qt:places::tests::saved_places_are_lazy_and_isolated + script:smart-folder + gui:PLACES",
+      "probes": [
+        "rust:hics-fm-search:backend::tests::sidebar_search_follows_visible_definition_only",
+        "rust:hics-fm-qt:places::tests::saved_places_are_lazy_and_isolated",
+        "script:smart-folder",
+        "gui:PLACES"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Открытие и сортировка",
+      "route": "Места → Smart results → заголовок Имя",
+      "expected": "Два совпадения в основном списке, изменение порядка",
+      "observed": "Сверены оба URI и обе последовательности, лишнее совпадение из HOME исключено",
+      "check": "script:smart-folder + gui:SEARCH + gui:VIEWS",
+      "probes": [
+        "script:smart-folder",
+        "gui:SEARCH",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Действия с результатом",
+      "route": "Выделить вложенный файл, Ctrl+C, свойства",
+      "expected": "Скопировать исходный URI и показать имя результата",
+      "observed": "В буфере только URI вложенного файла, режим copy, свойства needle Z#1.txt",
+      "check": "script:smart-folder + gui:VIEWS",
+      "probes": [
+        "script:smart-folder",
+        "gui:VIEWS"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

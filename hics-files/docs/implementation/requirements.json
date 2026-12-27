@@ -9730,9 +9730,22 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1136,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/portal_client.cpp",
+        "qml/Hics/Files/HicsFileManager.qml",
+        "qa/portal/frontend.py",
+        "qa/portal/driver.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-191.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:PROPERTIES",
+        "script:chooser",
+        "script:flatpak",
+        "script:portal-frontend"
+      ],
+      "remaining": "Проверен клиент из Flatpak HICS. Нужен входящий запрос стороннего Flatpak через Desktop и ответ от реализации HICS FileChooser, связанной с REQ-API-022."
     },
     {
       "id": "REQ-INT-192",
@@ -25785,9 +25798,26 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 156,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-search/src/backend.rs",
+        "crates/hics-fm-search/src/saved.rs",
+        "crates/hics-fm-cli/src/commands.rs",
+        "crates/hics-fm-qt/src/places.rs",
+        "crates/hics-fm-qt/src/model/collection.rs",
+        "qml/Hics/Files/PlacesSidebar.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-083.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:PLACES",
+        "gui:SEARCH",
+        "gui:VIEWS",
+        "rust:hics-fm-qt:places::tests::saved_places_are_lazy_and_isolated",
+        "rust:hics-fm-search:backend::tests::sidebar_search_follows_visible_definition_only",
+        "script:smart-folder"
+      ]
     },
     {
       "id": "REQ-SRC-084",
