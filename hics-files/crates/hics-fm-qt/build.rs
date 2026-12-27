@@ -97,10 +97,13 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/palette_display.h");
     println!("cargo:rerun-if-changed=cpp/preview_texture.h");
     println!("cargo:rerun-if-changed=cpp/preview_decode.cpp");
+    println!("cargo:rerun-if-changed=cpp/font_preview.h");
     println!("cargo:rerun-if-changed=cpp/png_rows.h");
     println!("cargo:rerun-if-changed=cpp/media_preview.h");
     let qt =
         pkg_config::Config::new().cargo_metadata(false).atleast_version("6.9").probe("Qt6Gui")?;
+    let fonts = pkg_config::Config::new().cargo_metadata(false).probe("freetype2")?;
+    let gio = pkg_config::Config::new().cargo_metadata(false).probe("gio-2.0")?;
     let security = pkg_config::Config::new()
         .cargo_metadata(false)
         .atleast_version("2.5")
@@ -108,15 +111,40 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").ok_or("missing OUT_DIR")?);
     let helper = out.join("hics-fm-preview");
     compiler.arg("-O2").arg("cpp/preview_decode.cpp").arg("-lpng");
-    for path in qt.include_paths.into_iter().chain(security.include_paths) {
+    for path in qt
+        .include_paths
+        .into_iter()
+        .chain(security.include_paths)
+        .chain(gio.include_paths)
+        .chain(fonts.include_paths)
+    {
         compiler.arg("-I").arg(path);
     }
-    for path in qt.link_paths.into_iter().chain(security.link_paths) {
+    for path in qt
+        .link_paths
+        .into_iter()
+        .chain(security.link_paths)
+        .chain(gio.link_paths)
+        .chain(fonts.link_paths)
+    {
         compiler.arg("-L").arg(path);
     }
-    for lib in qt.libs.into_iter().chain(security.libs) {
+    for lib in qt.libs.into_iter().chain(security.libs).chain(gio.libs).chain(fonts.libs) {
         compiler.arg(format!("-l{lib}"));
     }
+    println!("cargo:rerun-if-changed=../hics-fm-meta/src/ffi/image_facts.rs");
+    let facts = out.join("libimage_facts.a");
+    if !Command::new(std::env::var_os("RUSTC").ok_or("missing rustc")?)
+        .args(["--edition=2024", "--crate-type=staticlib", "-Cpanic=abort", "-O", "--target"])
+        .arg(std::env::var_os("TARGET").ok_or("missing target")?)
+        .args(["../hics-fm-meta/src/ffi/image_facts.rs", "-o"])
+        .arg(&facts)
+        .status()?
+        .success()
+    {
+        return Err("image metadata helper compilation failed".into());
+    }
+    compiler.arg(facts);
     let media = out.join("hics-fm-media");
     if !Command::new(compiler.get_program())
         .args(compiler.get_args())

@@ -78,6 +78,7 @@ int main(void) {
     struct wl_registry *registry = NULL;
     struct xkb_context *context = NULL;
     struct xkb_keymap *map = NULL;
+    struct xkb_state *keys = NULL;
     struct zwp_virtual_keyboard_v1 *keyboard = NULL;
     char *text = NULL;
     if (!display) { fputs("cannot connect to fixture display\n", stderr); goto done; }
@@ -91,6 +92,8 @@ int main(void) {
     struct xkb_rule_names names = {.layout = "us"};
     map = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
     if (!map) goto done;
+    keys = xkb_state_new(map);
+    if (!keys) goto done;
     text = xkb_keymap_get_as_string(map, XKB_KEYMAP_FORMAT_TEXT_V1);
     if (!text || strlen(text) >= UINT32_MAX) goto done;
     const size_t size = strlen(text) + 1;
@@ -109,6 +112,15 @@ int main(void) {
             fputs("invalid key command\n", stderr); goto done;
         }
         zwp_virtual_keyboard_v1_key(keyboard, ++time, key, state);
+        // virtual-keyboard clients supply their own modifier state. XKB
+        // keycodes start eight positions after the corresponding evdev codes.
+        if (xkb_state_update_key(keys, key + 8, state ? XKB_KEY_DOWN : XKB_KEY_UP)) {
+            zwp_virtual_keyboard_v1_modifiers(keyboard,
+                xkb_state_serialize_mods(keys, XKB_STATE_MODS_DEPRESSED),
+                xkb_state_serialize_mods(keys, XKB_STATE_MODS_LATCHED),
+                xkb_state_serialize_mods(keys, XKB_STATE_MODS_LOCKED),
+                xkb_state_serialize_layout(keys, XKB_STATE_LAYOUT_EFFECTIVE));
+        }
         if (wl_display_roundtrip(display) < 0) goto done;
         puts("ok"); fflush(stdout);
     }
@@ -117,6 +129,7 @@ done:
     if (keyboard) zwp_virtual_keyboard_v1_destroy(keyboard);
     if (fd >= 0) close(fd);
     free(text);
+    if (keys) xkb_state_unref(keys);
     if (map) xkb_keymap_unref(map);
     if (context) xkb_context_unref(context);
     if (seat) wl_seat_destroy(seat);

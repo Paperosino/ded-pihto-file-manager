@@ -3904,112 +3904,124 @@ ApplicationWindow {
                 interval: 4500
             }
         }
-        TabBar {
-            id: tabBar
-            // Repeater may replace the checked button while currentIndex is
-            // unchanged. Reconcile only once the final delegates are installed.
-            function syncCheckedTab() {
-                if (count !== window.tabLocations.length || !visible)
-                    return;
-                const selected = itemAt(window.activeTab);
-                if (selected && !selected.checked)
-                    selected.checked = true;
-            }
-            onCountChanged: Qt.callLater(syncCheckedTab)
-            onVisibleChanged: Qt.callLater(syncCheckedTab)
-            onCurrentIndexChanged: Qt.callLater(syncCheckedTab)
-            // Rebuilding a Repeater temporarily selects index zero. Only user input
-            // may navigate. Never feed an intermediate layout index back into the model.
-            Keys.onLeftPressed: if (mirrored)
-                                    window.nextTab()
-                                else
-                                    window.previousTab()
-            Keys.onRightPressed: if (mirrored)
-                                     window.previousTab()
-                                 else
-                                     window.nextTab()
-            background: Rectangle {
-                radius: Theme.radiusMedium
-                color: Theme.surfaceContainerLow
-            }
-            spacing: Theme.spaceXS
-            objectName: "locationTabBar"
+        RowLayout {
             visible: window.tabLocations.length > 1
             Layout.fillWidth: true
-            currentIndex: window.activeTab
-            Repeater {
-                model: window.tabLocations
-                delegate: TabButton {
-                    id: locationTab
-                    required property var modelData
-                    required property int index
-                    function showMenu() {
-                        tabMenu.row = index;
-                        tabMenu.popup(locationTab, 0, height);
-                    }
-                    onClicked: window.switchTab(index)
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers
-                                                          === Qt.ShiftModifier)) {
-                            showMenu();
-                            event.accepted = true;
+            spacing: Theme.spaceXS
+            TabBar {
+                id: tabBar
+                // Repeater may replace the checked button while currentIndex is
+                // unchanged. Reconcile only once the final delegates are installed.
+                function syncCheckedTab() {
+                    if (count !== window.tabLocations.length || !visible)
+                        return;
+                    const selected = itemAt(window.activeTab);
+                    if (selected && !selected.checked)
+                        selected.checked = true;
+                }
+                onCountChanged: Qt.callLater(syncCheckedTab)
+                onVisibleChanged: Qt.callLater(syncCheckedTab)
+                onCurrentIndexChanged: Qt.callLater(syncCheckedTab)
+                // Rebuilding a Repeater temporarily selects index zero. Only user input
+                // may navigate. Never feed an intermediate layout index back into the model.
+                Keys.onLeftPressed: if (mirrored)
+                                        window.nextTab()
+                                    else
+                                        window.previousTab()
+                Keys.onRightPressed: if (mirrored)
+                                         window.previousTab()
+                                     else
+                                         window.nextTab()
+                background: Rectangle {
+                    radius: Theme.radiusMedium
+                    color: Theme.surfaceContainerLow
+                }
+                spacing: Theme.spaceXS
+                objectName: "locationTabBar"
+                Layout.fillWidth: true
+                currentIndex: window.activeTab
+                Repeater {
+                    model: window.tabLocations
+                    delegate: TabButton {
+                        id: locationTab
+                        required property var modelData
+                        required property int index
+                        function showMenu() {
+                            tabMenu.row = index;
+                            tabMenu.popup(locationTab, 0, height);
                         }
-                    }
-                    background: Rectangle {
-                        radius: locationTab.down ? Theme.radiusSmall : Theme.radiusMedium
-                        color: locationTab.checked ? Theme.primaryContainer : locationTab.hovered
-                                                     ? Theme.surfaceContainerHigh : "transparent"
-                        border.width: locationTab.activeFocus ? Theme.focusStrokeWidth : 0
-                        border.color: Theme.focusRingColor
-                    }
-                    contentItem: Text {
-                        text: locationTab.text
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.fontNormal
-                        color: locationTab.checked ? Theme.mOnPrimaryContainer : Theme.mOnSurface
-                        verticalAlignment: Text.AlignVCenter
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideMiddle
-                    }
-                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
-                    text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(
-                              -1)[0] || qsTr("Home")
-                    objectName: "locationTab" + index
-                    TapHandler {
-                        onTapped: locationTab.showMenu()
-                        acceptedButtons: Qt.RightButton
-                    }
-                    TapHandler {
-                        onTapped: window.arrangeTabs("close", locationTab.index)
-                        acceptedButtons: Qt.MiddleButton
-                    }
-                    DragHandler {
-                        id: tabDrag
-                        property bool cancelled: false
-                        onCanceled: cancelled = true
-                        onActiveChanged: {
-                            if (active) {
-                                cancelled = false;
-                                return;
+                        onClicked: window.switchTab(index)
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && event.modifiers
+                                                              === Qt.ShiftModifier)) {
+                                showMenu();
+                                event.accepted = true;
                             }
-                            if (cancelled)
-                                return;
-                            const point = locationTab.mapToItem(tabBar, centroid.position);
-                            const last = window.tabLocations.length - 1;
-                            const over = Math.max(0, Math.min(last, Math.floor(point.x * (last + 1)
-                                                                               / tabBar.width)));
-                            if (point.y < 0 || point.y > tabBar.height || point.x < 0 || point.x
-                                    > tabBar.width)
-                                tabNotice.show();
-                            const dest = tabBar.mirrored ? last - over : over;
-                            const from = locationTab.index;
-                            Qt.callLater(() => window.arrangeTabs("move", from, dest));
                         }
-                        target: null
-                        acceptedButtons: Qt.LeftButton
+                        background: Rectangle {
+                            radius: locationTab.down ? Theme.radiusSmall : Theme.radiusMedium
+                            color: locationTab.checked ? Theme.primaryContainer : locationTab.hovered
+                                                         ? Theme.surfaceContainerHigh : "transparent"
+                            border.width: locationTab.activeFocus ? Theme.focusStrokeWidth : 0
+                            border.color: Theme.focusRingColor
+                        }
+                        contentItem: Text {
+                            text: locationTab.text
+                            textFormat: Text.PlainText
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontNormal
+                            color: locationTab.checked ? Theme.mOnPrimaryContainer : Theme.mOnSurface
+                            verticalAlignment: Text.AlignVCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideMiddle
+                        }
+                        implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                        text: String(modelData).replace(/^file:\/\//, "").split("/").filter(Boolean).slice(
+                                  -1)[0] || qsTr("Home")
+                        objectName: "locationTab" + index
+                        TapHandler {
+                            onTapped: locationTab.showMenu()
+                            acceptedButtons: Qt.RightButton
+                        }
+                        TapHandler {
+                            onTapped: window.arrangeTabs("close", locationTab.index)
+                            acceptedButtons: Qt.MiddleButton
+                        }
+                        DragHandler {
+                            id: tabDrag
+                            property bool cancelled: false
+                            onCanceled: cancelled = true
+                            onActiveChanged: {
+                                if (active) {
+                                    cancelled = false;
+                                    return;
+                                }
+                                if (cancelled)
+                                    return;
+                                const point = locationTab.mapToItem(tabBar, centroid.position);
+                                const last = window.tabLocations.length - 1;
+                                const over = Math.max(0, Math.min(last, Math.floor(point.x * (last + 1)
+                                                                                   / tabBar.width)));
+                                if (point.y < 0 || point.y > tabBar.height || point.x < 0 || point.x
+                                        > tabBar.width)
+                                    tabNotice.show();
+                                const dest = tabBar.mirrored ? last - over : over;
+                                const from = locationTab.index;
+                                Qt.callLater(() => window.arrangeTabs("move", from, dest));
+                            }
+                            target: null
+                            acceptedButtons: Qt.LeftButton
+                        }
                     }
                 }
+            }
+            ToolbarButton {
+                objectName: "addLocationTab"
+                text: qsTr("Open in new tab")
+                compact: true
+                symbol: "add"
+                enabled: !window.anyModalOpen && !window.folder.busy
+                onClicked: registry.dispatch("newTab")
             }
         }
         RowLayout {

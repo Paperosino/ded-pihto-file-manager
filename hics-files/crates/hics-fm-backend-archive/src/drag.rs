@@ -2,13 +2,13 @@
 use super::{Address, Archive, DEFAULT_CHUNK};
 use hics_fm_core::Uri;
 use hics_fm_vfs::{OpContext, StreamEvidence};
-use rustix::fs::{FlockOperation, flock};
+use rustix::fs::{FlockOperation, Mode, OFlags, ResolveFlags, flock};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::Write,
     os::unix::{
         ffi::OsStrExt,
-        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+        fs::{DirBuilderExt, MetadataExt},
     },
     path::Path,
     time::Duration,
@@ -51,10 +51,7 @@ fn private_dir(root: &Path) -> Result<()> {
     Ok(())
 }
 fn lock(dir: &Path) -> Result<File> {
-    let file = OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
-        .open(dir)?;
+    let file = crate::namespace::entry(dir, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW)?;
     flock(&file, FlockOperation::NonBlockingLockExclusive)?;
     Ok(file)
 }
@@ -102,7 +99,13 @@ pub fn prepare(root: &Path, entries: Vec<String>, cx: &OpContext) -> Result<Expo
         let mut stream = archive.into_stream(uri, StreamEvidence::new(), cx)?;
         remaining =
             remaining.checked_sub(stream.declared_size()).ok_or("archive drag exceeds 2 GiB")?;
-        let mut dst = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&path)?;
+        let mut dst = crate::namespace::confined(
+            &guard,
+            path.file_name().ok_or("missing drag target")?,
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
+            Mode::from_raw_mode(0o600),
+            ResolveFlags::NO_XDEV,
+        )?;
         loop {
             let bytes = stream.read_next_chunk(256 * 1024, cx)?;
             if bytes.is_empty() {
@@ -113,6 +116,12 @@ pub fn prepare(root: &Path, entries: Vec<String>, cx: &OpContext) -> Result<Expo
         stream.finish_verification(cx)?;
         dst.flush()?;
         urls.push(Uri::from_absolute_bytes(path.as_os_str().as_bytes())?.as_str().to_owned());
+    }
+    let current = crate::namespace::entry(directory.path(), OFlags::PATH | OFlags::DIRECTORY)?;
+    let expected = guard.metadata()?;
+    let found = current.metadata()?;
+    if (expected.dev(), expected.ino()) != (found.dev(), found.ino()) {
+        return Err("archive drag directory replaced".into());
     }
     Ok(Export { _directory: directory, _lock: guard, urls })
 }

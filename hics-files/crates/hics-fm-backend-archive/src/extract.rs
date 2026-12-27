@@ -1,5 +1,6 @@
 //! Preflight archive members before writing to a private, descriptor-pinned staging directory.
 use super::{Archive, Error, Legacy, Result, address::sanitize, invalid, names};
+use crate::namespace::{confined, link_anonymous};
 use hics_fm_core::EntryName;
 use hics_fm_vfs::OpContext;
 use rustix::fs::{self, Mode, OFlags, ResolveFlags};
@@ -244,20 +245,16 @@ impl Archive {
     }
 }
 
-const RESOLVE: ResolveFlags = ResolveFlags::BENEATH
-    .union(ResolveFlags::NO_MAGICLINKS)
-    .union(ResolveFlags::NO_SYMLINKS)
-    .union(ResolveFlags::NO_XDEV);
+const RESOLVE: ResolveFlags = ResolveFlags::NO_XDEV;
 #[must_use = "check the directory descriptor before accessing its children"]
 fn open_directory(root: &File, path: &[u8]) -> Result<File> {
-    Ok(fs::openat2(
+    Ok(confined(
         root,
         path,
         OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::empty(),
         RESOLVE,
-    )?
-    .into())
+    )?)
 }
 
 impl Extraction {
@@ -599,14 +596,13 @@ impl Archive {
 }
 
 fn anonymous(parent: &File) -> rustix::io::Result<File> {
-    fs::openat2(
+    confined(
         parent,
         ".",
         OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
         Mode::from_raw_mode(0o644),
         RESOLVE,
     )
-    .map(File::from)
 }
 
 fn set_time(file: &File, modified: Option<i64>) -> Result<()> {
@@ -615,13 +611,6 @@ fn set_time(file: &File, modified: Option<i64>) -> Result<()> {
         let delta = Duration::from_secs(seconds.unsigned_abs());
         file.set_modified(if seconds < 0 { UNIX_EPOCH - delta } else { UNIX_EPOCH + delta })?;
     }
-    Ok(())
-}
-
-fn link_anonymous(file: &File, parent: &File, leaf: &[u8]) -> Result<()> {
-    use std::os::fd::AsRawFd;
-    let pinned = format!("/proc/self/fd/{}", file.as_raw_fd());
-    fs::linkat(fs::CWD, pinned.as_str(), parent, leaf, fs::AtFlags::SYMLINK_FOLLOW)?;
     Ok(())
 }
 
@@ -637,12 +626,12 @@ fn named_member(parent: &File) -> Result<(File, String)> {
         return invalid("cannot allocate private member name");
     }
     let temporary = format!(".hics-{:032x}.partial", u128::from_le_bytes(random));
-    let file = File::from(fs::openat2(
+    let file = confined(
         parent,
         temporary.as_str(),
         OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::from_raw_mode(0o644),
         RESOLVE,
-    )?);
+    )?;
     Ok((file, temporary))
 }

@@ -110,6 +110,8 @@ def viewport(root):
 
     app = QGuiApplication([])
     engine = QQmlApplicationEngine()
+    engine.addImportPath(str(Path("qml").resolve()))
+    engine.warnings.connect(lambda errors: print(*(e.toString() for e in errors), file=sys.stderr))
     for i in range(10):
         Image.new("RGB",(256,256),(i*25,100,200)).save(root/f"{i}.png")
     component = Path("qml/Hics/Files/ViewportImage.qml").resolve()
@@ -151,6 +153,7 @@ Window {
     }
 }""")
     engine.load(QUrl.fromLocalFile(str(main)))
+    check(len(engine.rootObjects()) == 1, "viewport fixture failed to load")
     window = engine.rootObjects()[0]
     def rss():
         return int(Path("/proc/self/statm").read_text().split()[1])*os.sysconf("SC_PAGE_SIZE")

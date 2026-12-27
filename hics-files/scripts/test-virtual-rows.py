@@ -3,6 +3,7 @@ from contextlib import ExitStack, contextmanager
 import json
 from pathlib import Path
 import os
+import re
 import select
 import subprocess
 import sys
@@ -36,13 +37,16 @@ def until(fn):
     raise RuntimeError(f"timeout waiting for {fn}")
 
 
-def find(node, depth=0):
+def find(node, depth=0, count=121, role=Atspi.Role.TABLE):
     if not node or depth > 16:
         return None
-    if node.get_role() == Atspi.Role.TABLE and node.get_child_count() == 121:
-        return node
+    if node.get_role() in (Atspi.Role.TABLE, Atspi.Role.LIST):
+        if node.get_role() == role and node.get_child_count() == count:
+            return node
+        if node.get_child_count() > 200:
+            return None
     for i in range(node.get_child_count()):
-        result = find(node.get_child_at_index(i), depth+1)
+        result = find(node.get_child_at_index(i), depth+1, count, role)
         if result:
             return result
 
@@ -77,7 +81,6 @@ def activate_named(desktop, role, name):
 
 
 def activation(env, home, trace):
-    import re
     def packets():
         return re.findall(r'xdg_activation_v1[#@]\d+\.activate\("([^"]*)"', trace.read_text(errors='replace'))
 
@@ -150,6 +153,19 @@ def on_failure(env, rtl, activation_case, trace):
 def device(stack, env, name):
     """Persistent seat devices connect exclusively to this private headless labwc."""
     executable = Path("/var/tmp/dpfm/native-v2-tools") / name / name
+    if name == "virtual-keyboard":
+        # Build the modifier-aware helper privately. A cached binary can
+        # acknowledge Ctrl key events without ever sending wl_keyboard.modifiers.
+        build = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        src = Path("tooling/filename-paste-policy/virtual-keyboard").resolve()
+        executable = build / name
+        for mode, target in (("client-header", "virtual-keyboard.h"),
+                             ("private-code", "virtual-keyboard-protocol.c")):
+            subprocess.run(["wayland-scanner", mode, src/"virtual-keyboard.xml", build/target],
+                           check=True, timeout=10)
+        subprocess.run(["cc", "-I", build, src/"virtual-keyboard-stream.c",
+                        build/"virtual-keyboard-protocol.c", "-o", executable,
+                        "-lwayland-client", "-lxkbcommon"], check=True, timeout=30)
     process = stack.enter_context(subprocess.Popen(
         [executable], env=dict(env, WAYLAND_DISPLAY="wayland-0", TMPDIR="/var/tmp/dpfm/tmp"),
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0))
@@ -165,9 +181,87 @@ def device(stack, env, name):
     return send
 
 
-def native_controls(table, rtl, keyboard, pointer, home):
-    # Wayland does not provide window positions. Only use pointer events in
-    # fullscreen, where AT-SPI window-relative extents match the single output.
+def drop_receiver():
+    """A separate GTK client only learns the source from the Wayland offer."""
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, Gio, Gtk
+    window = Gtk.Window(title="HICS transfer peer")
+    window.set_decorated(False)
+    label = Gtk.Label(label="Receive file")
+    window.add(label)
+    label.drag_dest_set(Gtk.DestDefaults.ALL, [Gtk.TargetEntry.new("text/uri-list", 0, 0)],
+                        Gdk.DragAction.COPY)
+
+    def receive(widget, context, x, y, selection, info, timestamp):
+        uri, = selection.get_uris()
+        source = Gio.File.new_for_uri(uri)
+        path = source.get_path()
+        if not path or Path(path).resolve().parent != Path.home() / "folder":
+            raise RuntimeError("drop outside fixture folder")
+        source.copy(Gio.File.new_for_path(sys.argv[2]), Gio.FileCopyFlags.NONE, None, None)
+        print(uri, flush=True)
+
+    label.connect("drag-data-received", receive)
+    window.show_all()
+    Gtk.main()
+
+
+def transfer_window(env, frame, table, rect, key, drag, home, rtl, pointer):
+    # Both clients are undecorated and tiled at known edges of the private
+    # output. Resolve both controls through AT-SPI, never screen coordinates.
+    full = rect(frame).width
+    key(87)
+    original_width = until(lambda: rect(frame).width if rect(frame).width < full else None)
+    key(64)  # labwc F6, snap to left
+    until(lambda: rect(frame).width * 2 == full)
+    source = home / "folder" / "inside.txt"
+    original = source.stat().st_ino
+    copy = home.parent / "received"
+    protocol = home.parent / "peer.log"
+    with ExitStack() as stack:
+        output = stack.enter_context(protocol.open("wb"))
+        client = stack.enter_context(subprocess.Popen(
+            [sys.executable, "-B", __file__, "--receive", str(copy)], stdout=subprocess.PIPE,
+            stderr=output, env=dict(env, GDK_BACKEND="wayland", WAYLAND_DISPLAY="wayland-0",
+                                    GIO_USE_VFS="local", WAYLAND_DEBUG="client", GTK_A11Y="1")))
+        stack.callback(stop, client)
+
+        def destination():
+            node = visible_named(Atspi.get_desktop(0), Atspi.Role.LABEL, "Receive file")
+            if node and rect(node).width * 2 == full:
+                return rect(node)
+
+        target = until(destination)
+        target.x += rect(frame).width
+        # Mapping the receiver transferred keyboard focus to GTK. Select the
+        # actual item before dragging: the Qt source requires an active window.
+        start = rect(table.get_child_at_index(0))
+        pointer(f"move {start.x+start.width//2} {start.y+start.height//2}")
+        pointer("button 272 1")
+        pointer("button 272 0")
+        until(lambda: table.get_child_at_index(0).get_state_set().contains(Atspi.StateType.SELECTED))
+        drag(start, target, protocol)
+        if not select.select([client.stdout], [], [], 5)[0] or client.stdout.readline().strip() != source.as_uri().encode():
+            raise RuntimeError("GTK did not receive the exact URI")
+        if (copy.read_bytes() != b"AT-SPI file" or copy.samefile(source)
+                or source.stat().st_ino != original or source.read_bytes() != copy.read_bytes()):
+            raise RuntimeError("Wayland drop failed disk check")
+        packets = protocol.read_text(errors="replace")
+        entered = re.search(r"(wl_data_device[#@]\d+)\.enter\(", packets)
+        if (not entered or entered[1] + ".drop(" not in packets[entered.end():]
+                or not re.search(r'wl_data_offer[#@]\d+\.receive\("text/uri-list"', packets)):
+            raise RuntimeError("missing Wayland DnD events")
+    print("PASS AT-SPI external Wayland drop", rtl, flush=True)
+    key(64)
+    until(lambda: rect(frame).width == original_width)
+    key(87)
+    until(lambda: rect(frame).width == full)
+
+
+def native_controls(table, rtl, keyboard, pointer, home, env):
+    # Outside the tiled two-window probe, fullscreen makes AT-SPI
+    # window-relative extents match the single private Wayland output.
     frame = table
     while frame.get_role() != Atspi.Role.FRAME:
         frame = frame.get_parent()
@@ -276,6 +370,50 @@ def native_controls(table, rtl, keyboard, pointer, home):
             item = table.get_child_at_index(index)
             until(lambda: item.get_state_set().contains(Atspi.StateType.FOCUSED))
     print("PASS AT-SPI keyboard row traversal", rtl, flush=True)
+    # M-02 / M-03. Make the anchor explicit, then check every visible
+    # fixture row in the range and the nearest unselected neighbours.
+    def click_row(index, modifier=None):
+        row = table.get_child_at_index(index)
+        move(rect(row))
+        if modifier is not None:
+            keyboard(f"key {modifier} 1")
+        try:
+            pointer("button 272 1")
+            pointer("button 272 0")
+        finally:
+            if modifier is not None:
+                keyboard(f"key {modifier} 0")
+
+    def selection(*indices):
+        def selected():
+            return [i for i in range(7) if table.get_child_at_index(i).get_state_set().contains(
+                Atspi.StateType.SELECTED)]
+        until(lambda: selected() == list(indices))
+
+    click_row(1)
+    selection(1)
+    click_row(3, 29)  # Ctrl
+    selection(1, 3)
+    print("PASS AT-SPI Ctrl click rows", rtl, flush=True)
+    click_row(2)
+    selection(2)
+    click_row(5, 42)  # Shift
+    selection(2, 3, 4, 5)
+    print("PASS AT-SPI Shift click range", rtl, flush=True)
+    click_row(0)
+    selection(0)
+    # M-14. The details checkbox occupies the icon slot preceding Name.
+    # Derive its centre from the real row and heading in either direction.
+    heading = rect(until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "Name")))
+    row = rect(table.get_child_at_index(2))
+    x = (row.x + heading.x + (row.width + heading.width if rtl else 0)) // 2
+    pointer(f"move {x} {row.y+row.height//2}")
+    for expected in ((0, 2), (0,)):
+        pointer("button 272 1")
+        pointer("button 272 0")
+        selection(*expected)
+        until(lambda: visible_named(frame, Atspi.Role.LABEL, f"Selected: {len(expected)} of 121"))
+    print("PASS AT-SPI details checkbox and count", rtl, flush=True)
     folder = table.get_child_at_index(0)
     move(rect(folder))
     double_click()
@@ -292,7 +430,7 @@ def native_controls(table, rtl, keyboard, pointer, home):
     home_button = until(lambda: visible_named(places(), Atspi.Role.LIST_ITEM, "Home"))
     start = rect(table.get_child_at_index(0))
     end = rect(home_button)
-    def drag(start, end):
+    def drag(start, end, peer=None):
         move(start)
         pointer("button 272 1")
         try:
@@ -302,7 +440,13 @@ def native_controls(table, rtl, keyboard, pointer, home):
             for step in range(1, 21):
                 pointer(f"move {start.x+start.width//2+dx*step//20} {start.y+start.height//2+dy*step//20}")
                 time.sleep(.015)
-            until(lambda: visible_named(frame, Atspi.Role.LABEL, "Move here"))
+            if peer:
+                # GTK can offer portal negotiation before requesting the URI
+                # list on drop. Wait for a positive offer, verify receive later.
+                until(lambda: re.search(r'wl_data_offer[#@]\d+\.accept\(\d+, "[^"]+"',
+                                        peer.read_text(errors="replace")))
+            else:
+                until(lambda: visible_named(frame, Atspi.Role.LABEL, "Move here"))
         finally:
             pointer("button 272 0")
 
@@ -316,6 +460,37 @@ def native_controls(table, rtl, keyboard, pointer, home):
     if source.stat().st_ino != original or source.read_bytes() != b"AT-SPI file":
         raise RuntimeError("drop undo did not restore the original")
     print("PASS AT-SPI undo sidebar drop", rtl, flush=True)
+    transfer_window(env, frame, table, rect, key, drag, home, rtl, pointer)
+    # M-07/08. Use the actual secondary button and Escape, independently
+    # of the semantic showMenu/Close/Discard actions exercised later.
+    def context(name):
+        move(rect(table.get_child_at_index(0)))
+        pointer("button 273 1")
+        pointer("button 273 0")
+        until(lambda: visible_menu(application))
+        activate_named(application, Atspi.Role.MENU_ITEM, name)
+
+    def field(name):
+        return (visible_named(application, Atspi.Role.TEXT, name)
+                or visible_named(application, Atspi.Role.ENTRY, name))
+
+    context("Properties")
+    location = until(lambda: field("Location"))
+    until(lambda: unquote(Atspi.Text.get_text(location, 0, -1)) == unquote(source.as_uri()))
+    key(1)
+    until(lambda: not field("Location") and opened_folder())
+    print("PASS AT-SPI properties via right click and escape", rtl, flush=True)
+    context("Rename")
+    editor = until(lambda: field("Object name"))
+    until(lambda: Atspi.Text.get_text(editor, 0, -1) == source.name)
+    if not editor.set_text_contents("cancelled.txt"):
+        raise RuntimeError("inline rename rejected text")
+    until(lambda: Atspi.Text.get_text(editor, 0, -1) == "cancelled.txt")
+    key(1)
+    until(lambda: not field("Object name") and opened_folder())
+    if source.stat().st_ino != original or source.with_name("cancelled.txt").exists():
+        raise RuntimeError("Escape committed the rename")
+    print("PASS AT-SPI rename via right click and escape", rtl, flush=True)
     activate_named(frame, Atspi.Role.PUSH_BUTTON, "Up")
     until(lambda: table.get_child_count() == 121
           and table.get_child_at_index(0).get_name().strip("\u2068\u2069") == "folder")
@@ -370,16 +545,142 @@ def native_controls(table, rtl, keyboard, pointer, home):
     until(focused)
     split()
     until(lambda: not balance() and rect(table).width == full and focused())
+    # M-12. The tab strip appears from two tabs on. Click its real + and
+    # require the new tab to become active at the original location.
+    def tab_count(count):
+        data = json.loads((home.parent / "config/hics-fm/views.json").read_text())
+        tabs = data.get("paneSession", {}).get("tabs")
+        if count == 1:
+            return not tabs
+        return (tabs and tabs[0] == count-1 and len(tabs[1]) == count
+                and all(unquote(path).rstrip("/").endswith(str(home)) for path in tabs[1]))
+
+    def ctrl(code):
+        keyboard("key 29 1")
+        try:
+            key(code)
+        finally:
+            keyboard("key 29 0")
+
+    ctrl(20)
+    until(lambda: tab_count(2))
+    plus = until(lambda: visible_named(frame, Atspi.Role.PUSH_BUTTON, "Open in new tab"))
+    move(rect(plus))
+    pointer("button 272 1")
+    pointer("button 272 0")
+    until(lambda: tab_count(3))
+    for count in (2, 1):
+        ctrl(17)
+        until(lambda: tab_count(count))
+    until(lambda: not visible_named(frame, Atspi.Role.PUSH_BUTTON, "Open in new tab"))
+    print("PASS AT-SPI add location tab", rtl, flush=True)
     key(87)
     until(lambda: geometry(1160))
 
 
-def run(root, rtl, check_activation=False):
+def make_grid(root):
+    import hashlib
+    import io
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+
+    cache = root / "cache/thumbnails/large"
+    cache.mkdir(parents=True)
+    source = io.BytesIO()
+    Image.new("RGB", (192, 192), "red").save(source, "PNG")
+    for i in range(10000):
+        path = root / "home" / f"{i:05}.png"
+        path.write_bytes(source.getvalue())
+        if 48 <= i < 9952:
+            continue
+        uri = path.as_uri()
+        info = PngInfo()
+        info.add_text("Thumb::URI", uri)
+        info.add_text("Thumb::MTime", str(int(path.stat().st_mtime)))
+        info.add_text("Thumb::Size", str(path.stat().st_size))
+        info.add_text("Software", "External test producer")
+        cached = cache / (hashlib.md5(uri.encode()).hexdigest() + ".png")
+        Image.new("RGB", (128, 128), "lime" if i < 48 else "cyan").save(cached, pnginfo=info)
+        cached.chmod(0o600)
+
+
+def scroll_grid(desktop, env, keyboard, pointer, rtl):
+    import io
+    from PIL import Image
+
+    def hit(code):
+        keyboard(f"key {code} 1")
+        keyboard(f"key {code} 0")
+
+    hit(87)
+    keyboard("key 29 1")
+    hit(2)
+    keyboard("key 29 0")
+    grid = until(lambda: find(desktop, count=10000, role=Atspi.Role.LIST))
+    viewport = grid.get_extents(Atspi.CoordType.WINDOW)
+    pointer(f"move {viewport.x+viewport.width//2} {viewport.y+viewport.height//2}")
+
+    def capture():
+        image = subprocess.check_output(["grim", "-"], timeout=5,
+                                        env=dict(env, WAYLAND_DISPLAY="wayland-0"))
+        return Image.open(io.BytesIO(image)).convert("RGB")
+
+    def rendered(end):
+        anchor = 9999 if end else 0
+        order = -1 if end else 1
+        color = (0, 255, 255) if end else (0, 255, 0)
+        cells = []
+        for i in range(anchor, anchor+order*48, order):
+            item = grid.get_child_at_index(i)
+            box = item.get_extents(Atspi.CoordType.WINDOW)
+            if not box.height:
+                break
+            if item.get_name().strip("\u2068\u2069") != f"{i:05}.png":
+                raise RuntimeError(("incorrect cell", i, item.get_name()))
+            cells.append(box)
+        if len(cells) < 4:
+            return False
+        frame = capture()
+        height = max(c.height for c in cells)
+        for c in cells:
+            if c.height < height:
+                continue
+            crop = frame.crop((c.x, c.y, c.x+c.width, c.y+c.height))
+            if dict((c, n) for n, c in crop.getcolors(crop.width*crop.height)).get(color, 0) < 256:
+                return False
+        return True
+
+    until(lambda: rendered(False))
+    # Require ink in every full row-height band sampled during the scroll.
+    # The scrollbar lives at the edges, so sample only the central half.
+    step = grid.get_child_at_index(0).get_extents(Atspi.CoordType.WINDOW).height
+    if not 0 < step < viewport.height:
+        raise RuntimeError("no complete row before scrolling")
+    for _ in range(20):
+        pointer("wheel 0 1000")
+        frame = capture()
+        for y in range(viewport.y, viewport.y+viewport.height-step+1, step):
+            band = frame.crop((viewport.x+viewport.width//4, y,
+                               viewport.x+3*viewport.width//4, y+step))
+            if max(hi-lo for lo,hi in band.getextrema()) < 24:
+                raise RuntimeError(("blank row band", y))
+        if rendered(True):
+            break
+    until(lambda: rendered(True))
+    print("PASS AT-SPI wheel 10000 thumbnails", rtl, flush=True)
+
+
+def run(root, rtl, check_activation=False, scroll=False):
     home = root/'home'
     for name in ('home', 'run', 'config', 'data', 'cache', 'state'):
         (root/name).mkdir(mode=0o700)
     (root/'config/rc.xml').write_text("""<labwc_config>
+        <windowRules>
+            <windowRule identifier="*" serverDecoration="no"/>
+            <windowRule title="HICS transfer peer"><action name="SnapToEdge" direction="right"/></windowRule>
+        </windowRules>
         <keyboard>
+            <keybind key="F6"><action name="ToggleSnapToEdge" direction="left"/></keybind>
             <keybind key="F7"><action name="ResizeTo" width="820" height="620"/></keybind>
             <keybind key="F8"><action name="ResizeTo" width="1160" height="660"/></keybind>
         </keyboard>
@@ -387,11 +688,14 @@ def run(root, rtl, check_activation=False):
     from view_profile import prepare_config
     prepare_config(root/'config')
     (root/'config/hics-fm/views.json').write_text('{"version":1,"global":{"sortField":0},"views":{}}\n')
-    (home/'folder').mkdir()
-    (home/'folder/inside.txt').write_bytes(b'AT-SPI file')
-    names = ['folder'] + [f'file{i:03}.txt' for i in range(120)]
-    for name in names[1:]:
-        (home/name).touch()
+    if scroll:
+        make_grid(root)
+    else:
+        (home/'folder').mkdir()
+        (home/'folder/inside.txt').write_bytes(b'AT-SPI file')
+        names = ['folder'] + [f'file{i:03}.txt' for i in range(120)]
+        for name in names[1:]:
+            (home/name).touch()
     env = dict(HOME=str(home), PATH=os.environ['PATH'], LANG='C.UTF-8',
                DBUS_SESSION_BUS_ADDRESS=os.environ['DBUS_SESSION_BUS_ADDRESS'],
                XDG_RUNTIME_DIR=str(root/'run'), XDG_CONFIG_HOME=str(root/'config'),
@@ -416,6 +720,10 @@ def run(root, rtl, check_activation=False):
         stack.callback(stop,app)
         stack.enter_context(on_failure(env, rtl, check_activation, trace))
         desktop = Atspi.get_desktop(0)
+        if scroll:
+            until(lambda: find(desktop, count=10000))
+            scroll_grid(desktop, env, keyboard, pointer, rtl)
+            return
         table = until(lambda: find(desktop))
         if os.environ.get("HICS_AT_INJECT") == "after-table":
             raise RuntimeError("injected after-table failure")
@@ -423,7 +731,7 @@ def run(root, rtl, check_activation=False):
             del env["WAYLAND_DEBUG"]
             activation(env, home, trace)
             return
-        native_controls(table, rtl, keyboard, pointer, home)
+        native_controls(table, rtl, keyboard, pointer, home, env)
         for i,name in enumerate(names):
             row = table.get_child_at_index(i)
             actual = row.get_name().strip('\u2068\u2069')
@@ -857,9 +1165,15 @@ def run(root, rtl, check_activation=False):
         print("PASS AT-SPI clear filter preserves selection", rtl, flush=True)
 
 
+if sys.argv[1] == "--receive":
+    drop_receiver()
+    sys.exit(0)
+
 for direction in (0,1):
     with tempfile.TemporaryDirectory() as tmp:
         run(Path(tmp),direction)
+    with tempfile.TemporaryDirectory() as tmp:
+        run(Path(tmp), direction, scroll=True)
 
 with tempfile.TemporaryDirectory() as tmp:
     run(Path(tmp),0,check_activation=True)

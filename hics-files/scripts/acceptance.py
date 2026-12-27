@@ -673,6 +673,11 @@ def audit_script(stage,text):
                           *(f"PASS {check} {rtl}" for rtl in (0,1)
                             for check in ("AT-SPI startup folder focus", "AT-SPI folder preview and escape",
                                           "AT-SPI drop file on Home", "AT-SPI undo sidebar drop",
+                                          "AT-SPI Ctrl click rows", "AT-SPI Shift click range",
+                                          "AT-SPI details checkbox and count", "AT-SPI add location tab",
+                                          "AT-SPI properties via right click and escape",
+                                          "AT-SPI rename via right click and escape",
+                                          "AT-SPI external Wayland drop", "AT-SPI wheel 10000 thumbnails",
                                           "AT-SPI places tab and escape", "AT-SPI resize file viewport",
                                           "AT-SPI resize and persist panels", "AT-SPI retain and balance panels",
                                           "AT-SPI double click auto fit", "AT-SPI drag size divider",
@@ -944,6 +949,13 @@ def audit_script(stage,text):
         exact_lines(text,["PASS cache 10000"])
         samples = re.findall(r"^hits=10000 p99_ns=([0-9]+)$",text,re.M)
         require(len(samples)==1 and 0<int(samples[0])<=2000000,"invalid cache p99")
+    elif stage=="script:font-preview":
+        exact_lines(text, ["PASS variable font thumbnail and preview",
+                           "PASS truncated and oversized font refusal"])
+    elif stage=="script:document-child":
+        exact_lines(text, ["PASS document child: DOCX, PDF font encoding, oversized DOCX and malformed PDF rejected normally"] +
+                    [f"PASS document search {app} {ext}" for app in ("hics-fm-app", "hics-fm-cli")
+                     for ext in ("txt", "docx", "pdf")])
     elif stage=="script:media-preview":
         require([line for line in text.splitlines() if line.startswith("PASS ")] == [
             "PASS PDF500", "PASS NEF", "PASS HEIC", "PASS locked PDF", "PASS rotation", "PASS PQ", "PASS APIC",
@@ -1338,6 +1350,8 @@ def commands(out,binary,cases,selected,base):
         "script:cache-walk":["bash","scripts/test-cache-walk.sh"],
         "script:volume-table":["bash","scripts/test-volume-table.sh"],
         "script:thumb-cache":["cargo","run","--locked","--offline","-p","hics-fm-backend-local","--example","hics-fm-bench","--","thumbs","--from-cache"],
+        "script:font-preview":PY+["scripts/test-font-preview.py",binary],
+        "script:document-child":PY+["scripts/test-document-child.py",binary,binary.with_name("hics-fm-cli")],
         "script:media-preview":PY+["scripts/test-media-preview.py",binary],
         "script:preview-raster":PY+["scripts/test-preview-raster.py",binary],
         "script:text-preview":PY+["qa/text-preview/acceptance.py"],

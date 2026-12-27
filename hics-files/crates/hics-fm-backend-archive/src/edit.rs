@@ -40,47 +40,14 @@ fn valid(name: &str) -> Result<()> {
 }
 #[must_use = "handle the opened resource or propagate the failure"]
 fn open(path: &Path, flags: OFlags) -> Result<File> {
-    if !path.is_absolute() || path.components().any(|c| c == std::path::Component::ParentDir) {
-        return Err("absolute path required".into());
-    }
-    let root = File::from(fs::open(
-        "/",
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?);
-    let rel = path.strip_prefix("/")?;
-    beneath(
-        &root,
-        if rel.as_os_str().is_empty() { OsStr::new(".") } else { rel.as_os_str() },
-        flags,
-        Mode::empty(),
-    )
-}
-
-fn retry<T>(mut call: impl FnMut() -> rustix::io::Result<T>) -> rustix::io::Result<T> {
-    for _ in 0..3 {
-        match call() {
-            Err(rustix::io::Errno::AGAIN) => continue,
-            other => return other,
-        }
-    }
-    call()
+    Ok(crate::namespace::entry(path, flags)?)
 }
 
 fn beneath(dir: &File, name: &OsStr, flags: OFlags, mode: Mode) -> Result<File> {
     let flags = flags
         | OFlags::CLOEXEC
         | if flags.contains(OFlags::PATH) { OFlags::empty() } else { OFlags::NONBLOCK };
-    Ok(retry(|| {
-        fs::openat2(
-            dir,
-            name,
-            flags,
-            mode,
-            ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS | ResolveFlags::NO_SYMLINKS,
-        )
-    })?
-    .into())
+    Ok(crate::namespace::confined(dir, name, flags, mode, ResolveFlags::empty())?)
 }
 
 fn protection(file: &File, uri: &hics_fm_core::Uri) -> Result<()> {
@@ -534,7 +501,7 @@ mod tests {
             use rustix::io::Errno;
             for (errno, limit) in [(Errno::AGAIN, 4), (Errno::ACCESS, 1)] {
                 let mut calls = 0;
-                let result = retry(|| {
+                let result = crate::namespace::retry(|| {
                     calls += 1;
                     Err::<(), _>(errno)
                 });

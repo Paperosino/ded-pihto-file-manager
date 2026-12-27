@@ -782,6 +782,8 @@ fn bwrap_available(
         }
     }
 }
+mod mime;
+pub(crate) use mime::isolated_mime;
 mod worker;
 use worker::*;
 fn parse_reply(bytes: Vec<u8>) -> Result<Prepared, &'static str> {

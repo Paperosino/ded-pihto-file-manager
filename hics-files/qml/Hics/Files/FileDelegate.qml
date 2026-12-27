@@ -162,6 +162,7 @@ Rectangle {
         // look like a document.
         MaterialIcon {
             id: iconSlot
+            visible: !selectionBox.active
             // REQ-META-027: the icon follows the MIME type, from the same table the
             // type column uses.
             symbol: row.iconSymbol
@@ -171,6 +172,35 @@ Rectangle {
             color: Theme.primary
             font.pixelSize: Math.min(Theme.iconStandard, row.controller.rowHeight
                                      - Theme.rowIconInset)
+        }
+        // A single row TapHandler owns the gesture. Keep the indicator passive so
+        // a click cannot both toggle membership and activate a single-click row.
+        Loader {
+            id: selectionBox
+            asynchronous: true
+            anchors.centerIn: iconSlot
+            width: Math.max(24, iconSlot.width)
+            height: Math.min(width, row.height)
+            active: !row.controller.icons && (pointer.hovered || row.isSelected)
+                    && row.controller.inlineRenameUri !== row.entryUri
+            sourceComponent: Rectangle {
+                objectName: "rowSelectionBox"
+                radius: Theme.radiusSmall
+                color: row.isSelected ? Theme.primary : Theme.surfaceContainerHigh
+                border.width: row.isSelected ? 0 : 2
+                border.color: Theme.onSurfaceVariant
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: row.name
+                Accessible.checked: row.isSelected
+                Accessible.onPressAction: row.toggleSelection()
+                MaterialIcon {
+                    anchors.centerIn: parent
+                    visible: row.isSelected
+                    symbol: "check"
+                    color: Theme.onPrimary
+                    font.pixelSize: Math.min(Theme.iconStandard, parent.height)
+                }
+            }
         }
         // REQ-I18N-031/032: the name is cut at a grapheme-cluster boundary using the real
         // font's advance widths, so an accent or emoji is never split and `WWWW` is not
@@ -698,6 +728,18 @@ Rectangle {
         }
     }
 
+    function hitsSelectionBox(position) {
+        const point = selectionBox.mapFromItem(row, position.x, position.y);
+        return selectionBox.active && selectionBox.contains(point);
+    }
+    function toggleSelection() {
+        row.controller.cancelPendingOpen();
+        row.controller.clearTypeAhead();
+        row.controller.forceActiveFocus();
+        row.controller.currentIndex = row.index;
+        row.controller.directoryModel.selectRow(row.index, row.controller.selectionModifiers(
+                                                    Qt.ControlModifier));
+    }
     DragHandler {
         id: dragEntry
         property string pressedUri: ""
@@ -724,6 +766,10 @@ Rectangle {
         onTapped: {
             if (point.modifiers & (Qt.AltModifier | Qt.MetaModifier))
                 return;
+            if (row.hitsSelectionBox(point.position)) {
+                row.toggleSelection();
+                return;
+            }
             row.controller.clearTypeAhead();
             row.controller.forceActiveFocus();
             if (row.controller.slowRename(row.index, row.isSelected, point.modifiers))
@@ -742,6 +788,8 @@ Rectangle {
                 row.controller.clickOpen(row.index);
         }
         onDoubleTapped: {
+            if (row.hitsSelectionBox(point.position))
+                return;
             // The single click already armed this row; a double click supersedes it with
             // one opening, so the interval cannot open it a second time (REQ-SEL-006).
             row.controller.cancelPendingOpen();

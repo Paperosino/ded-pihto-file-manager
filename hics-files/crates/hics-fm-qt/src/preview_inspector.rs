@@ -50,6 +50,16 @@ pub(super) async fn query(
     .map_err(|_| "worker_failed")?
 }
 
+fn parse_fields(body: &[u8]) -> Result<[&str; 3], &'static str> {
+    let line = std::str::from_utf8(body)
+        .ok()
+        .filter(|v| v.len() <= 64)
+        .and_then(|s| s.strip_suffix('\n'))
+        .ok_or("invalid_reply")?;
+    let (w, rest) = line.split_once(' ').ok_or("invalid_reply")?;
+    let (h, point) = rest.split_once(' ').ok_or("invalid_reply")?;
+    Ok([w, h, point])
+}
 pub(super) fn inspect(
     mut source: impl Read,
     id: Fingerprint,
@@ -80,116 +90,42 @@ pub(super) fn inspect(
             return Err("cancelled");
         }
         let bytes = bytes.get(..used).ok_or("read_failed")?;
-        if dimensions.is_none() {
-            dimensions = size(bytes).filter(|(w, h)| *w > 0 && *h > 0);
-            if let Some(pair) = dimensions {
-                remember(id, pair);
-            }
+        let input =
+            hics_fm_backend_local::sealed::sealed_input(bytes).map_err(|_| "read_failed")?;
+        let flag = if gps { "--facts-gps" } else { "--facts" };
+        let reply = run_helper_observed(
+            &input,
+            &helper_path()?,
+            cancel,
+            Instant::now() + Duration::from_secs(2),
+            true,
+            &[flag],
+            |_| {},
+        )?;
+        let ("bwrap+seccomp+landlock", body) = isolation_header(&reply)? else {
+            return Err("sandbox_failed");
+        };
+        let [w, h, point] = parse_fields(body)?;
+        let parse = |s: &str| s.parse::<u32>().map_err(|_| "invalid_reply");
+        let pair = (parse(w)?, parse(h)?);
+        if dimensions.is_none() && pair.0 > 0 && pair.1 > 0 {
+            dimensions = Some(pair);
+            remember(id, pair);
         }
-        if gps {
-            coordinates = exif(bytes).and_then(|t| t.gps());
+        if !point.is_empty() {
+            let (lat, lon) = point.split_once(", ").ok_or("invalid_reply")?;
+            let coordinate = |s: &str, limit: f64| {
+                s.parse::<f64>().ok().filter(|n| n.abs() <= limit).ok_or("invalid_reply")
+            };
+            if !gps {
+                return Err("invalid_reply");
+            }
+            coordinates =
+                Some(format!("{:.6}, {:.6}", coordinate(lat, 90.)?, coordinate(lon, 180.)?));
         }
     }
     Ok(serde_json::json!({"pixels":dimensions.map(|(w,h)|format!("{w} × {h}")),"gps":coordinates})
         .to_string())
-}
-
-fn segments(bytes: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
-    let mut rest = bytes.strip_prefix(&[255, 216]).unwrap_or_default();
-    std::iter::from_fn(move || {
-        let [255, marker, hi, lo, ..] = rest else { return None };
-        if matches!(*marker, 0xda | 0xd9) {
-            return None;
-        }
-        let end = 2 + usize::from(u16::from_be_bytes([*hi, *lo]));
-        let data = rest.get(4..end)?;
-        rest = rest.get(end..)?;
-        Some((*marker, data))
-    })
-}
-fn size(b: &[u8]) -> Option<Dimensions> {
-    if b.starts_with(PNG) && b.get(12..16) == Some(b"IHDR") {
-        return Some((
-            u32::from_be_bytes(b.get(16..20)?.try_into().ok()?),
-            u32::from_be_bytes(b.get(20..24)?.try_into().ok()?),
-        ));
-    }
-    if b.starts_with(b"BM") {
-        return Some((
-            u32::from_le_bytes(b.get(18..22)?.try_into().ok()?),
-            i32::from_le_bytes(b.get(22..26)?.try_into().ok()?).unsigned_abs(),
-        ));
-    }
-    let (_, d) = segments(b).find(|(tag, _)| matches!(tag, 0xc0..=0xc3))?;
-    Some((
-        u32::from(u16::from_be_bytes(d.get(3..5)?.try_into().ok()?)),
-        u32::from(u16::from_be_bytes(d.get(1..3)?.try_into().ok()?)),
-    ))
-}
-
-struct Tiff<'a>(&'a [u8], bool);
-fn exif(bytes: &[u8]) -> Option<Tiff<'_>> {
-    let data = segments(bytes)
-        .find_map(|(tag, d)| if tag == 225 { d.strip_prefix(b"Exif\0\0") } else { None })?;
-    match data.get(..4)? {
-        b"II*\0" => Some(Tiff(data, true)),
-        b"MM\0*" => Some(Tiff(data, false)),
-        _ => None,
-    }
-}
-impl Tiff<'_> {
-    fn short(&self, i: usize) -> Option<u16> {
-        let a = self.0.get(i..)?.get(..2)?.try_into().ok()?;
-        Some(if self.1 { u16::from_le_bytes(a) } else { u16::from_be_bytes(a) })
-    }
-    fn long(&self, i: usize) -> Option<u32> {
-        let a = self.0.get(i..)?.get(..4)?.try_into().ok()?;
-        Some(if self.1 { u32::from_le_bytes(a) } else { u32::from_be_bytes(a) })
-    }
-    fn offset(&self, i: usize) -> Option<usize> {
-        usize::try_from(self.long(i)?).ok().filter(|n| *n < self.0.len())
-    }
-    fn field(&self, base: usize, tag: u16, kind: u16, n: u32) -> Option<usize> {
-        for k in 0..usize::from(self.short(base)?) {
-            let i = base + 2 + k * 12;
-            if self.short(i)? == tag && self.short(i + 2)? == kind && self.long(i + 4)? == n {
-                return Some(i + 8);
-            }
-        }
-        None
-    }
-    fn coordinate(&self, base: usize, tag: u16, signs: [u8; 2], max: f64) -> Option<f64> {
-        let sign = *self.0.get(self.field(base, tag, 2, 2)?)?;
-        let offset = self.offset(self.field(base, tag + 1, 5, 3)?)?;
-        let mut value = 0.;
-        for (k, scale) in [1., 60., 3600.].into_iter().enumerate() {
-            let pos = offset + k * 8;
-            let part = f64::from(self.long(pos)?) / f64::from(self.long(pos + 4)?);
-            if !part.is_finite() || (k > 0 && part >= 60.) {
-                return None;
-            }
-            value += part / scale;
-        }
-        if value > max {
-            return None;
-        }
-        let [positive, negative] = signs;
-        if sign == positive {
-            Some(value)
-        } else if sign == negative {
-            Some(-value)
-        } else {
-            None
-        }
-    }
-    fn gps(&self) -> Option<String> {
-        let base = self.offset(self.field(self.offset(4)?, 0x8825, 4, 1)?)?;
-        Some(format!(
-            "{:.6}, {:.6}",
-            self.coordinate(base, 1, *b"NS", 90.)?,
-            self.coordinate(base, 3, *b"EW", 180.)?
-        ))
-    }
 }
 
 #[cfg(test)]
@@ -291,7 +227,10 @@ mod tests {
         std::fs::write(&path, "version=1\n[meta]\nshow_gps=false\n")?;
         assert_eq!(inspect_gps()?["gps"], serde_json::Value::Null);
         for i in 0..jpeg.len() {
-            assert_eq!(exif(&jpeg[..i]).and_then(|v| v.gps()), None);
+            assert_eq!(
+                inspect(&jpeg[..i], ID, true, &CancellationToken::new())?,
+                r#"{"gps":null,"pixels":null}"#
+            );
         }
         Ok(())
     }

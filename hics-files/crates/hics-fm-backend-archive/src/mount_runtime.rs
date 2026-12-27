@@ -1,9 +1,9 @@
 //! Private mount leases. Never traverse the mounted filesystem during startup.
-use rustix::fs::{FlockOperation, flock};
+use rustix::fs::{FlockOperation, Mode, OFlags, ResolveFlags, flock};
 use std::{
     fs::{self, File},
     io,
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
+    os::unix::fs::{DirBuilderExt, MetadataExt},
     path::{Path, PathBuf},
 };
 
@@ -36,7 +36,7 @@ pub fn sweep() -> io::Result<()> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         result => result?,
     };
-    let gate = File::open(&base)?;
+    let gate = crate::namespace::entry(&base, OFlags::RDONLY | OFlags::DIRECTORY)?;
     flock(&gate, FlockOperation::NonBlockingLockExclusive)?;
     for item in fs::read_dir(&base)? {
         let item = item?;
@@ -47,15 +47,18 @@ pub fn sweep() -> io::Result<()> {
         {
             continue;
         }
-        let Ok(file) = File::options()
-            .read(true)
-            .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
-            .open(item.path())
-        else {
+        let Ok(file) = crate::namespace::confined(
+            &gate,
+            name.as_os_str(),
+            OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOFOLLOW,
+            Mode::empty(),
+            ResolveFlags::NO_XDEV,
+        ) else {
             continue;
         };
         let metadata = file.metadata()?;
-        if metadata.uid() != rustix::process::getuid().as_raw()
+        if !metadata.is_file()
+            || metadata.uid() != rustix::process::getuid().as_raw()
             || metadata.mode() & 0o077 != 0
             || metadata.len() != 0
             || metadata.nlink() != 1
@@ -81,16 +84,28 @@ impl Lease {
     pub fn acquire() -> io::Result<Self> {
         let base = root(true)?;
         sweep()?;
-        let gate = File::open(&base)?;
+        let gate = crate::namespace::entry(&base, OFlags::RDONLY | OFlags::DIRECTORY)?;
         flock(&gate, FlockOperation::NonBlockingLockExclusive)?;
         let id = ulid::Ulid::new().to_string();
-        let marker = base.join(format!(".archive-{id}"));
-        let path = base.join(id);
-        let file = File::options().create_new(true).write(true).mode(0o600).open(&marker)?;
+        let leaf = format!(".archive-{id}");
+        let marker = base.join(&leaf);
+        let path = base.join(&id);
+        let file = crate::namespace::confined(
+            &gate,
+            leaf.as_str(),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW,
+            Mode::from_raw_mode(0o600),
+            ResolveFlags::NO_XDEV,
+        )?;
         flock(&file, FlockOperation::NonBlockingLockExclusive)?;
-        if let Err(e) = fs::DirBuilder::new().mode(0o700).create(&path) {
-            fs::remove_file(marker)?;
-            return Err(e);
+        if let Err(e) = rustix::fs::mkdirat(&gate, id.as_str(), Mode::from_raw_mode(0o700)) {
+            let fd = file.metadata()?;
+            let marker_stat =
+                rustix::fs::statat(&gate, leaf.as_str(), rustix::fs::AtFlags::SYMLINK_NOFOLLOW)?;
+            if (fd.dev(), fd.ino()) == (marker_stat.st_dev, marker_stat.st_ino) {
+                rustix::fs::unlinkat(&gate, leaf.as_str(), rustix::fs::AtFlags::empty())?;
+            }
+            return Err(e.into());
         }
         Ok(Self { path, marker, lock: file })
     }

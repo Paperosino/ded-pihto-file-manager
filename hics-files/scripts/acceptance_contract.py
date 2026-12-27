@@ -677,7 +677,23 @@ def plan(key, matrix, paths, strict=True):
     if key == "REQ-TEST-122":
         names.add("script:direction")
         cases.update(("COPY","VIEWS"))
+    if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021", "REQ-SEC-001"}:
+        names.update((
+            "rust:hics-fm-backend-archive:namespace::tests::decoder_pin_survives_replacement_without_sharing_access",
+            "rust:hics-fm-backend-archive:namespace::tests::archive_entry_and_publication_are_confined",
+        ))
     if key == "REQ-SEC-001":
+        names.update((
+            "script:font-preview", "script:document-child", "script:media-preview",
+            "rust:hics-fm-qt:preview::inspector::tests::gps_policy",
+            "rust:hics-fm-qt:preview::inspector::tests::metadata_reader_stops_at_the_byte_limit_even_on_short_reads",
+            "script:preview-raster", "script:thumbnail-isolation", "script:archive-decode",
+            "rust:hics-fm-qt:preview::mime::tests::rejects_unconfined_and_malformed_mime",
+            "rust:hics-fm-qt:preview::mime::tests::sealed_prefix_uses_mime_worker_even_for_media_like_basename",
+            "rust:hics-fm-qt:row::tests::mime_worker::actual_collection_sniffs_extensionless_content_only_on_worker",
+            "rust:hics-fm-qt:preview::thumbnail_runtime::tests::source_mime_detects_bounded_text_and_svg",
+            "rust:hics-fm-qt:preview::thumbnail_runtime::tests::real_helper_rejects_active_content_archives_and_oversized_headers",
+        ))
         names.update((
             "script:archive-edit",
             "rust:hics-fm-backend-archive:legacy_zip_preflight_checks_all_members_before_publication",

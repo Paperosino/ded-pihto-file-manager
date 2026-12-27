@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 import resource
-import select
+from index_frames import receive
 import struct
 import subprocess
 import sys
@@ -15,27 +15,6 @@ base = Path('/var/tmp/dpfm')
 if subprocess.check_output(['findmnt', '-n', '-o', 'FSTYPE', '-T', base], text=True).strip() in ('tmpfs', 'ramfs', ''):
     sys.exit('disk-backed directory required')
 command = [sys.argv[1], '--hics-index-worker']
-
-
-def exact(proc, size):
-    buf = bytearray()
-    deadline = time.monotonic() + 30
-    while len(buf) < size:
-        if not select.select([proc.stdout], [], [], max(0, deadline - time.monotonic()))[0]:
-            raise TimeoutError('worker did not respond')
-        data = os.read(proc.stdout.fileno(), size - len(buf))
-        if not data:
-            raise RuntimeError(f'unexpected EOF, exit {proc.wait(timeout=2)}')
-        buf.extend(data)
-    return buf
-
-
-def receive(proc):
-    size, = struct.unpack('<I', exact(proc, 4))
-    fixture_check(0 < size <= 64 * 1024**2)
-    result = json.loads(exact(proc, size))
-    assert result.get('indexed') and not result.get('partial'), result
-    return result['rows']
 
 
 def probe(request, mib):

@@ -150,6 +150,22 @@ fn detect_entry(
     if std::time::Instant::now() >= deadline {
         return Ok(generic());
     }
+    // Large files get exactly the same prefix budget. Never retry a failed
+    // sandbox request with GIO in this process. Revalidate after the worker.
+    let large = before.len() > hics_fm_backend_local::SNIFF_LIMIT as u64;
+    let isolated = if large {
+        bytes.get(..read).and_then(|prefix| {
+            crate::preview::isolated_mime(
+                &name,
+                prefix,
+                &context.cancellation,
+                context.deadline.map_or(deadline, |d| d.min(deadline)),
+            )
+        })
+    } else {
+        None
+    };
+    context.check()?;
     let Ok(after) = file.metadata() else { return Ok(generic()) };
     if (
         before.dev(),
@@ -181,6 +197,9 @@ fn detect_entry(
         return Ok(generic());
     }
     context.check()?;
+    if large {
+        return Ok(isolated.unwrap_or_else(generic));
+    }
     Ok(hics_fm_backend_local::resolve_mime(
         cache,
         hics_fm_backend_local::ObjectKind::File,

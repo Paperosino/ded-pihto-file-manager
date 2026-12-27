@@ -44,7 +44,11 @@ pub(super) fn run_helper_observed(
     let mut sig = [0; 12];
     let n = file.read_at(&mut sig, 0).map_err(|_| "read_failed")?;
     let data = sig.get(..n).ok_or("read_failed")?;
-    let heavy = helper.file_name().is_some_and(|x| x == "hics-fm-preview")
+    // A MIME frame starts with the display basename. A name such as
+    // "ID3" is not a request for the media decoder or its serial lock.
+    let sniff = arguments == ["--mime"];
+    let heavy = !sniff
+        && helper.file_name().is_some_and(|x| x == "hics-fm-preview")
         && (data.get(4..8) == Some(b"ftyp")
             || (data.starts_with(b"RIFF") && matches!(data.get(8..12), Some(b"AVI " | b"WAVE")))
             || matches!(data, [255, 224..=251, ..])
@@ -165,7 +169,9 @@ pub(super) fn run_helper_observed(
                 guard.reaped = true;
                 let output = transport::collect(
                     result_file,
-                    if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
+                    if sniff {
+                        324
+                    } else if arguments.first().is_some_and(|arg| arg.starts_with("--thumbnail")) {
                         MAX_THUMB_OUTPUT
                     } else {
                         MAX_OUTPUT
@@ -182,7 +188,9 @@ pub(super) fn run_helper_observed(
         }
         // Keep the child unreaped until its diagnostics reaches EOF; its PID cannot be reused
         // while the group still needs timeout/cancellation cleanup.
-        let timeout = u16::try_from(remaining.as_millis().min(50)).unwrap_or(50).max(1);
+        let timeout = u16::try_from(remaining.as_millis().min(if eof && sniff { 1 } else { 50 }))
+            .unwrap_or(50)
+            .max(1);
         if let Err(e) =
             hics_fm_backend_local::linux::wait_readable((!eof).then_some(&diagnostics), timeout)
         {

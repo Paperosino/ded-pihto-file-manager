@@ -18,6 +18,7 @@ mod memory_contract;
 pub use memory_contract::{ArchiveFormat, fuzz_extract};
 pub mod mount_runtime;
 mod names;
+mod namespace;
 mod recovery;
 mod stream;
 mod tar_index;
@@ -30,12 +31,9 @@ pub use names::{Legacy, select_encoding};
 use std::{
     collections::BTreeMap,
     ffi::OsStr,
-    fs::{File, Metadata, OpenOptions},
+    fs::{File, Metadata},
     io::{self, Cursor, SeekFrom},
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{MetadataExt, OpenOptionsExt},
-    },
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
 };
 
 /// Archive errors never include member payloads.
@@ -294,10 +292,10 @@ impl Archive {
         if !(4096..=1048576).contains(&chunk) {
             return invalid("archive.io_chunk_bytes must be 4096..1048576");
         }
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
-            .open(OsStr::from_bytes(address.outer.local_bytes()))?;
+        let file = namespace::entry(
+            std::path::Path::new(OsStr::from_bytes(address.outer.local_bytes())),
+            rustix::fs::OFlags::RDONLY | rustix::fs::OFlags::NOFOLLOW,
+        )?;
         let initial = file.metadata()?;
         if !initial.is_file() {
             return invalid("expected regular archive file");

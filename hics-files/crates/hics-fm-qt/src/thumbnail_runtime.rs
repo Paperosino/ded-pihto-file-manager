@@ -328,21 +328,33 @@ fn trim_incomplete_utf8(bytes: &[u8]) -> &[u8] {
 
 // Recognize an XML document whose document element is SVG. The input is the
 // already bounded prefix; a root outside the window is not guessed.
+// A cache hint, never permission to render. Do not feed even a prefix to
+// a general XML parser in the application. Skip complete processing instructions
+// and comments, then match the root tag only. DTDs and incomplete prefixes
+// remain generic text. Actual SVG parsing belongs to the sandbox.
 fn svg_document(bytes: &[u8]) -> bool {
-    use quick_xml::{Reader, events::Event};
-    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
-    let mut reader = Reader::from_reader(bytes.trim_ascii_start());
+    let Ok(text) = std::str::from_utf8(bytes) else { return false };
+    let mut rest = text.strip_prefix('\u{feff}').unwrap_or(text).trim_ascii_start();
     loop {
-        match reader.read_event() {
-            Ok(Event::Start(element)) | Ok(Event::Empty(element)) => {
-                let name = element.name();
-                let local = name.as_ref().rsplit(|byte| *byte == b':').next().unwrap_or_default();
-                return local == b"svg";
-            },
-            Ok(Event::Eof) | Err(_) => return false,
-            Ok(_) => {},
-        }
+        let skipped = if let Some(comment) = rest.strip_prefix("<!--") {
+            comment.split_once("-->")
+        } else if let Some(instruction) = rest.strip_prefix("<?") {
+            instruction.split_once("?>")
+        } else {
+            break;
+        };
+        let Some((_, tail)) = skipped else { return false };
+        rest = tail.trim_ascii_start();
     }
+    let Some(tag) = rest.strip_prefix('<') else { return false };
+    let Some((name, _)) = tag.split_once([' ', '\t', '\r', '\n', '>', '/']) else {
+        return false;
+    };
+    name == "svg"
+        || name.strip_suffix(":svg").is_some_and(|prefix| {
+            !prefix.is_empty()
+                && prefix.bytes().all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
+        })
 }
 
 // Sniff raster signatures, text/plain and image/svg+xml from one bounded
@@ -362,6 +374,9 @@ fn source_mime(file: &File) -> &'static str {
     }
     let Some(header) = bytes.get(..filled) else { return "application/octet-stream" };
     match header {
+        [0, 1, 0, 0, ..] => return "font/ttf",
+        bytes if bytes.starts_with(b"OTTO") => return "font/otf",
+        bytes if bytes.starts_with(b"ttcf") => return "font/collection",
         [0xff, 0xd8, 0xff, ..] => return "image/jpeg",
         [b'B', b'M', ..] => return "image/bmp",
         bytes if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => return "image/png",
@@ -1058,6 +1073,10 @@ mod tests {
                 "image/svg+xml",
             ),
             ("bom.svg", b"\xef\xbb\xbf<svg/>".to_vec(), "image/svg+xml"),
+            ("incomplete.svg", b"<!-- <svg/>".to_vec(), "text/plain"),
+            ("doctype.svg", b"<!DOCTYPE svg><svg/>".to_vec(), "text/plain"),
+            ("nested.svg", b"<a:b:svg/>".to_vec(), "text/plain"),
+            ("markup.svg", b"note <svg/>".to_vec(), "text/plain"),
             ("embedded.svg", b"<html><body><svg></svg></body></html>".to_vec(), "text/plain"),
             ("xml.txt", b"<?xml version=\"1.0\"?><root/>".to_vec(), "text/plain"),
             ("image.bmp", bmp([1, 2, 3]), "image/bmp"),

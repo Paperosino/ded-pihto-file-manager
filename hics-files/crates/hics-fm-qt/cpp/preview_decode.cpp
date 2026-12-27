@@ -1,5 +1,6 @@
 // A standalone, resource-limited preview decoder. No user pathname crosses this boundary:
 // descriptor 0 is a parent-opened regular file and descriptor 1 is the bounded result.
+#include <gio/gio.h>
 #include <QCoreApplication>
 #include <QFile>
 #include <QImage>
@@ -484,10 +485,12 @@ QImage svgThumbnailImage(QFile& input, qint64 size, const QSize& target, QSize& 
     return image;
 }
 }
+#include "font_preview.h"
 #include "png_rows.h"
 #ifdef HICS_MEDIA
 #include "media_preview.h"
 #endif
+extern "C" int hics_preview_facts(unsigned char);
 int main(int argc, char** argv) {
     // Qt Gui smooth scaling otherwise starts a private thread pool after seccomp.
     // Keep full-quality scaling synchronous inside this already isolated worker.
@@ -500,7 +503,14 @@ int main(int argc, char** argv) {
     if (::getpriority(PRIO_PROCESS, 0) < 10) ::setpriority(PRIO_PROCESS, 0, 10);
     ::syscall(SYS_ioprio_set, IOPRIO_WHO_PROCESS, 0, IOPRIO_PRIO_VALUE(IOPRIO_CLASS_IDLE, 0));
     QCoreApplication app(argc, argv);
-    warmPlugins();
+    const bool sniff = argc == 2 && QByteArray(argv[1]) == "--mime";
+    if (sniff) {
+        // Load shared-mime-info from the read-only system tree before open
+        // is denied. No input bytes are consulted until both guards are up.
+        g_free(g_content_type_guess("warm", reinterpret_cast<const guchar*>("abc"), 3, nullptr));
+    } else {
+        warmPlugins();
+    }
     QImageReader::setAllocationLimit(128);
     closeAmbientDescriptors();
     limit(RLIMIT_NOFILE, 64);
@@ -547,6 +557,24 @@ int main(int argc, char** argv) {
     if (!input.open(STDIN_FILENO, QIODevice::ReadOnly, QFileDevice::DontCloseHandle)) return error("read_failed");
     struct stat before{};
     if (::fstat(STDIN_FILENO, &before) != 0 || !S_ISREG(before.st_mode)) return error("not_regular");
+    if (argc == 2 && (QByteArray(argv[1]) == "--facts" || QByteArray(argv[1]) == "--facts-gps"))
+        return hics_preview_facts(QByteArray(argv[1]) == "--facts-gps" ? 1 : 0);
+    if (sniff) {
+        // One display basename and a bounded prefix, never a path or a full file.
+        if (before.st_size < 3 || before.st_size > 4096 + 1 + 8192) return error("invalid_mime_frame");
+        const auto frame = input.read(before.st_size);
+        const auto split = frame.indexOf('\0');
+        const auto count = frame.size() - split - 1;
+        if (frame.size() != before.st_size || split < 1 || split > 4096 ||
+            count < 1 || count > 8192 || frame.first(split).contains('/'))
+            return error("invalid_mime_frame");
+        auto *guess = g_content_type_guess(frame.constData(),
+            reinterpret_cast<const guchar*>(frame.constData() + split + 1), count, nullptr);
+        const QByteArray mime(guess);
+        g_free(guess);
+        if (mime.isEmpty() || mime.size() > 255) return error("invalid_mime_type");
+        return writeAll(QByteArray("M:") + mime) ? 0 : 121;
+    }
 #ifdef HICS_MEDIA
     return media::render(input,before.st_size,target,thumbnail);
 #endif
@@ -567,7 +595,15 @@ int main(int argc, char** argv) {
              && (head.mid(8, 4) == "avif" || head.mid(8, 4) == "avis")) format = "avif";
     QImage image;
     QSize originalSize;
-    if (format.isEmpty()) {
+    if (font_preview::signature(head)) {
+        if (!filtered || !landlocked || before.st_size > (32LL << 20))
+            return error("unsupported");
+        const auto font = input.read(before.st_size);
+        if (font.size() != before.st_size) return error("read_failed");
+        image = font_preview::sample(font, target.width());
+        if (image.isNull()) return error("decode_failed");
+        originalSize = image.size();
+    } else if (format.isEmpty()) {
         if (before.st_size == 0) {
             if (thumbnail) return error("unsupported");
             return text(input, before.st_size);

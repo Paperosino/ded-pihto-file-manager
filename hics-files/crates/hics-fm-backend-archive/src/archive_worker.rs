@@ -1,9 +1,9 @@
 //! Run the archive decoders outside the GUI. Legacy imports use a private duplex socket
 //! in place of the usual output pipe, plus the same pinned container. No filesystem paths from the container are opened.
+use super::namespace::read_pin;
 use super::{Result, invalid};
 use std::fs::File;
 use std::io::{self, Read, Seek, Write};
-use std::os::fd::AsRawFd;
 use std::os::unix::fs::FileTypeExt;
 use std::os::{fd::AsFd, unix::fs::FileExt};
 use std::process::{Command, Stdio};
@@ -364,7 +364,7 @@ pub(super) fn legacy(
         return invalid("invalid ZIP credential length");
     }
     ctx.check()?;
-    let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+    let input = read_pin(file)?;
     if !registered() {
         return super::protected::decode_legacy(input, password, emit);
     }
@@ -449,11 +449,11 @@ pub(super) fn index_bytes(
     limit: u64,
 ) -> Result<Vec<u8>> {
     let input = if let Some(file) = reader.backing_file() {
-        File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?
+        read_pin(file)?
     } else {
         reader.rewind()?;
         let disk = stage_range(reader, len, ctx)?;
-        File::open(format!("/proc/self/fd/{}", disk.file.as_raw_fd()))?
+        read_pin(&disk.file)?
     };
     let mut child = decoder(input)?.arg(operation).spawn()?;
     let mut offsets = Vec::new();
@@ -486,7 +486,7 @@ fn start_member(
     compressed: u64,
     size: u64,
 ) -> Result<std::process::Child> {
-    let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+    let input = read_pin(file)?;
     Ok(decoder(input)?
         .arg("deflate")
         .arg(start.to_string())
@@ -591,7 +591,7 @@ pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<Fil
         .min(rustix::process::getrlimit(rustix::process::Resource::Fsize).current.unwrap_or(MAX));
     // Reopen the pinned inode read-only with a private offset, even if the
     // caller owns a writable temporary file.
-    let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+    let input = read_pin(file)?;
     let mut magic = [0; 4];
     input.read_exact_at(&mut magic, 0)?;
     let cab = magic == *b"MSCF";
