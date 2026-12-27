@@ -11,10 +11,22 @@
       "reason": "Release на SATA ext4, открытие ZIP 10k 9,58/8,42 мс, листинг корня 8,25 мс. Нет эталона NVMe ext4."
     },
     {
+      "condition": "Контроль согласованности опубликованных результатов на фикстурах",
+      "expected": "Отвергать подмену JSON и отрицательный JUnit",
+      "observed": "Для каждой попытки CI сохраняет отдельный JSON. Задание publication скачивает его вместе с JUnit исходной попытки, сверяет SHA-256, пересчитывает 13 бюджетов и отклоняет неуспешный вердикт. Локально 9 тестов, реальная публикация не подтверждена.",
+      "route": "docs/implementation/ARCHIVE_BUDGETS.md",
+      "check": "script:archive-budgets + script:ci-reports",
+      "probes": [
+        "script:archive-budgets",
+        "script:ci-reports"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все бюджеты §12.1 MUST проверяться бенчмарком `hics-fm-bench archive` в CI; превышение — красный гейт.",
       "verdict": "NOT RUN",
       "reason": "Проверить публикацию JSON и JUnit в CI на NVMe/ext4 с FUSE. На ext4 SATA измерены все 13 порогов, reference=false."
     }
   ],
-  "criteria_change": "Дополнено измерение на 934a3edc. Исходная норма и статус сохранены."
+  "criteria_change": "Локальные проверки 10620962 и 86fcbad1. Пороговые и внешние ограничения остаются."
 }
