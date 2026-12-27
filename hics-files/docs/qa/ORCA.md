@@ -7,14 +7,57 @@
 
 ## Подготовка
 
-В отдельной тестовой сессии Wayland с русской локалью запустить Orca и
-релизную сборку с `QT_ACCESSIBILITY=1`. Использовать тестовый профиль и
-дисковый каталог. В его Documents подготовить 42 объекта, включая
-«Отчёт.docx» размером 1 234 567 байт с датой изменения вчера. Папка tmp
-пуста. Упорядочить по имени, определить ожидаемый порядок по списку фикстуры
-до начала проверки. Убедиться, что нет конфликтов имён и пользовательских
-данных в тестовой корзине. Проверяющий работает без мыши и без визуального
-контроля. Второй участник после прохода сверяет файлы на диске и журнал.
+Для пункта 22 [приёмки релиза](RELEASE.md) (REQ-A11Y-042) используйте
+отдельную учётную запись в Wayland с русской локалью и работающей Orca.
+Домашний каталог и корзина должны находиться на одном диске. Отключите
+восстановление вкладок, выберите список и сортировку по имени по возрастанию.
+Закройте приложение. Подготовьте пустые каталоги в этом профиле в день прогона.
+Скрипт не очищает старую фикстуру. Если каталоги заняты, нужен свежий профиль.
+
+```bash
+python3 - <<'PY'
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+from io import BytesIO
+from zipfile import ZipFile
+
+home = Path.home()
+docs, dest = home / "Documents", home / "tmp"
+trash = Path(os.getenv("XDG_DATA_HOME") or home / ".local/share") / "Trash"
+files, info = trash / "files", trash / "info"
+for folder in (docs, dest, files, info):
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if folder.is_symlink() or any(folder.iterdir()):
+        raise SystemExit(f"Нужен пустой каталог: {folder}")
+
+report = docs / "Отчёт.docx"
+def document(padding):
+    data = BytesIO()
+    with ZipFile(data, "w") as z:
+        z.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')
+        z.writestr("_rels/.rels", '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
+        z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p/></w:body></w:document>' + ' ' * padding)
+    return data.getvalue()
+
+report.write_bytes(document(1_234_567 - len(document(0))))
+assert report.stat().st_size == 1_234_567
+now = datetime.now()
+stamp = (now - timedelta(days=1)).timestamp()
+os.utime(report, (stamp, stamp))
+for n in range(1, 42):
+    (docs / f"Тест-{n:02}.txt").write_text(f"{n}\n")
+for name in ("control-a.txt", "control-b.txt"):
+    (files / name).write_text(name)
+    (info / (name + ".trashinfo")).write_text(
+        f"[Trash Info]\nPath={(home / name).as_uri()[7:]}\nDeletionDate={now:%Y-%m-%dT%H:%M:%S}\n")
+PY
+```
+
+Два контрольных файла нужны для шага 12. При пустой исходной корзине
+успешная отмена оставила бы ноль объектов. Проходите все шаги без мыши
+и визуального контроля. Второй участник молча сверяет диск и журнал
+после шагов 9–12 до следующего действия. Не подсказывайте проверяющему.
 
 ## Протокол
 
@@ -24,24 +67,25 @@
 
 | Шаг | Действие | Что проверять |
 |---|---|---|
-| 1 | Запустить приложение | Слышны имя приложения и роль окна |
+| 1 | Запустить `QT_ACCESSIBILITY=1 HICS_FM_UI_LANGUAGE=ru "$app"`, где `app` — путь к проверяемому hics-fm-app | «HICS Files, окно» |
 | 2 | Ctrl+L, ~/Documents, Enter | Один раз названы папка, 42 объекта и сортировка |
-| 3 | Стрелкой перейти на отчёт | Имя без повторов, локализованный тип, округлённый размер, дата, позиция |
-| 4 | Три раза быстро нажать ↓ | Не более одного сообщения |
-| 5 | Ctrl+Space | Названы изменение выделения и количество |
+| 3 | ↓ один раз | «Отчёт.docx, документ Word, 1,2 мегабайта, изменён вчера, 1 из 42» без повторов |
+| 4 | Три раза быстро нажать ↓ | Не более одного сообщения о перемещении, курсор на Тест-03.txt |
+| 5 | Ctrl+Space | «Выделено, 1 выбрано» |
 | 6 | Shift+↓ | Объявлены два выделенных элемента |
 | 7 | Ctrl+C | Подтверждение копирования двух элементов |
 | 8 | Ctrl+L, ~/tmp, Enter, Ctrl+V | Начало копирования двух объектов |
-| 9 | Дождаться окончания | Итоговое количество совпадает с содержимым папки |
-| 10 | Delete над вставленной парой | Переход в корзину и подсказка Ctrl+Z |
-| 11 | Ctrl+Z | Оба файла восстановлены, сообщение называет оба |
-| 12 | F6, стрелки, Enter на корзине | Объявлено фактическое количество в корзине |
+| 9 | Дождаться окончания | Объявлено завершение копирования двух файлов. В tmp только Тест-03.txt и Тест-04.txt с исходным содержимым |
+| 10 | Delete над вставленной парой | Озвучены перенос в корзину и подсказка Ctrl+Z. В tmp пусто, в корзине четыре файла |
+| 11 | Ctrl+Z | «Отменено, 2 файла восстановлены». В tmp та же пара, что в шаге 9 |
+| 12 | F6 до панели мест, ↓ до корзины, Enter | «Корзина, 2 элемента». Остались только control-a.txt и control-b.txt с соответствующими .trashinfo |
 
-Для шага 12 сверить содержимое с журналом. Пример в §5.3 ожидает два объекта,
-что после успешного восстановления обоих из первоначально пустой корзины
-требует отдельной фикстуры. Записать расхождение с примером в протокол.
-Ограничение текущей сборки — Undo одной записи может восстановить только
-последний объект пары. В этом случае шаг 11 получает FAIL.
+Если перед Delete не подтверждено выделение именно вставленной пары,
+остановитесь и зафиксируйте причину. Не исправляйте выделение вручную.
+Если одно Ctrl+Z восстановило лишь один файл, отметьте FAIL на шаге 11.
+Проверяйте исходные 42 объекта на сохранность. Для PASS нужны все 12
+успешных шагов на одном SHA без вспомогательных действий. Невыполненные
+шаги получают BLOCKED. Приложите протокол к пункту 22 по HTTPS.
 
 Автоматическая проверка `scripts/test-accessible-rows.sh` проверяет интерфейс
 Qt в двух локалях. Она не доказывает прохождение ручного сценария с Orca.

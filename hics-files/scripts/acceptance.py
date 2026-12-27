@@ -777,6 +777,8 @@ def audit_script(stage,text):
                                           "AT-SPI home breadcrumb","AT-SPI name sort descending","AT-SPI name sort ascending",
                                           "AT-SPI show hidden","AT-SPI hide hidden","AT-SPI filter by name",
                                           "AT-SPI filter case sensitivity","AT-SPI clear filter preserves selection"))])
+    elif stage=="script:keyboard-speech":
+        exact_lines(text,["PASS keyboard speech"])
     elif stage=="script:accessible-rows":
         exact_lines(text,["PASS en accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
                           "PASS ru accessible rows, toolbar roles, focus, filter, rounded metadata and paste announcements",
@@ -1429,6 +1431,7 @@ def commands(out,binary,cases,selected,base):
         "script:descriptor-trace":PY+["scripts/test-descriptor-trace.py"],
         "script:batch-trace":PY+["qa/folder-state/batch-trace.py",binary,"--parent",out],
         "script:direction":PY+["scripts/visual/verify_direction.py",binary,out/"direction"],
+        "script:keyboard-speech":["bash","qa/keyboard/speech.sh",binary,out/"keyboard-speech"],
         "script:accessible-rows":["bash","scripts/test-accessible-rows.sh",str(binary),str(out/"accessible-rows")],
         "script:command-palette":["bash","scripts/test-command-palette.sh",str(binary),str(out/"command-palette"),"functional"],
         "script:keyboard":PY+["qa/keyboard/acceptance.py"],

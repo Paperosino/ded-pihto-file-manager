@@ -2204,6 +2204,14 @@
             </translation>
         </message>
         <message numerus="yes">
+            <source>Copied %n items to the clipboard</source>
+            <extracomment>%n is the number of items successfully published to the file clipboard.</extracomment>
+            <translation>
+                <numerusform>Copied %n item to the clipboard</numerusform>
+                <numerusform>Copied %n items to the clipboard</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
             <source>Copying %n entries started</source>
             <extracomment>"The copy job started; %n is the number of entries."</extracomment>
             <translation>
@@ -5412,6 +5420,19 @@ Details: %2</translation>
     </context>
     <context>
         <name>BatchUndoBar</name>
+        <message>
+            <source>%1 Undo: %2</source>
+            <extracomment>%1 describes the completed action and %2 is the current undo shortcut.</extracomment>
+            <translation>%1 Undo: %2</translation>
+        </message>
+        <message numerus="yes">
+            <source>Restored %n items from Trash</source>
+            <extracomment>%n counts entries restored by this successful undo.</extracomment>
+            <translation>
+                <numerusform>Restored %n item from Trash</numerusform>
+                <numerusform>Restored %n items from Trash</numerusform>
+            </translation>
+        </message>
         <message>
             <source>Items moved.</source>
             <translation>Items moved.</translation>

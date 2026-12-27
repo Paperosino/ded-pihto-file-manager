@@ -1235,7 +1235,14 @@ ApplicationWindow {
     onHeightChanged: if (geometryReady)
                          Qt.callLater(trackGeometry)
     onSpeechLocationChanged: Qt.callLater(window.speakFolder)
-    onSpeechIndexChanged: {
+    onSpeechIndexChanged: scheduleCursorSpeech()
+    Connections {
+        target: window.activeFileView
+        function onSelectionCountChanged() {
+            window.scheduleCursorSpeech();
+        }
+    }
+    function scheduleCursorSpeech() {
         if (speechIndex < 0 || !folder || folder.busy || anyModalOpen ||
                 !activeFileView.activeFocus || !extension.navigationSpeechEnabled())
             return;
@@ -2794,7 +2801,9 @@ ApplicationWindow {
             const description = qsTr("%7. %1. %2. %3. %4 of %5. %6").arg(kind).arg(size).arg(date).arg(
                       Format.number(index + 1)).arg(Format.number(owner.entryCount)).arg(state).arg(
                       Format.displayName(row.name));
-            window.announce(description, false);
+            const summary = qsTr("Selected: %1 of %Ln", "", owner.entryCount).arg(
+                                Format.number(owner.selectionCount));
+            window.announce(Format.pair(qsTr("%1. %2"), description, summary), false);
         }
         interval: 120
     }
@@ -2809,7 +2818,8 @@ ApplicationWindow {
                 window.completionTarget = null;
                 window.confirmNotificationUndo = false;
                 spoken = "start";
-                window.announce(window.progressMessage("start", 0, report.total, 0, ""), false);
+                const count = report.total || (report.phase === 1 ? copyDialog.pasteSourceCount : 0);
+                window.announce(window.progressMessage("start", 0, count, 0, ""), false);
             } else if (spoken.length) {
                 window.sleepPausedCopy = false;
                 spoken = "";
@@ -2857,6 +2867,10 @@ ApplicationWindow {
         target: folder
     }
     Connections {
+        function onFilesCopiedToClipboard(count) {
+            //: %n is the number of items successfully published to the file clipboard.
+            window.announce(qsTr("Copied %n items to the clipboard", "", count), false);
+        }
         function onClipboardErrorChanged() {
             window.announceError(folder.clipboardError);
         }
@@ -3465,9 +3479,9 @@ ApplicationWindow {
             else
                 copyDialog.confirmMove(sources, target);
         }
-        onCopyReady: (sources, target, targetSnapshot) => {
+        onCopyReady: (sources, target, targetSnapshot, count) => {
             if (!copyDialog.startPaste(sources, target, targetSnapshot, window.pasteMode
-                                       === "link"))
+                                       === "link", count))
                 trashErrorBanner.show(qsTr("Another copy operation is already running."));
         }
         onEntriesPublished: (directory, sources) => window.activeFileView.stagePublished(directory,
@@ -5457,6 +5471,8 @@ ApplicationWindow {
     BatchUndoBar {
         id: batchUndoBar
         outcome: batchRenameDialog.report.outcome || ""
+        trashRestored: batchRenameDialog.report.trashRestored || 0
+        undoKey: window.keysFor("undo", ["Ctrl+Z"])[0] || ""
         renameModel: batchRenameModel
         blocked: window.anyModalOpen || window.activeFileView.contextMenuShowing
         returnFocusItem: window.activeFileView

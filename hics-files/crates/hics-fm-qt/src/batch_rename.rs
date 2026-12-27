@@ -388,6 +388,7 @@ impl qobject::BatchRenameModel {
         let entries = self.rust().entries.clone();
         let op = if redo { self.rust().redo_id } else { self.rust().undo_id };
         let moving = undo && self.rust().move_undo;
+        let restoring_trash = moving && self.rust().trash_undo;
         let creating = undo && self.rust().create_undo;
         let group = (undo || redo) && self.rust().grouped_move;
         let context = OpContext::new(DirGeneration(0));
@@ -505,11 +506,14 @@ impl qobject::BatchRenameModel {
                             rust.can_undo = !undo;
                             rust.can_redo = rust.redo_id.is_some();
                             rust.entries.clear();
-                            rust.preview_json = QString::from(if undo {
-                                "{\"outcome\":\"undone\"}"
+                            rust.preview_json = if restoring_trash {
+                                // undo_move_selection returns one source/target pair per commit.
+                                QString::from(&serde_json::json!({"outcome":"undone","trashRestored":paths.len()/2}).to_string())
+                            } else if undo {
+                                QString::from("{\"outcome\":\"undone\"}")
                             } else {
-                                "{\"outcome\":\"applied\"}"
-                            });
+                                QString::from("{\"outcome\":\"applied\"}")
+                            };
                         }
                         for directory in directories {
                             model.as_mut().directory_changed(QString::from(&directory));

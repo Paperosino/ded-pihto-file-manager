@@ -76,6 +76,7 @@ mod qobject {
             sources: &QString,
             target: &QString,
             target_snapshot: &QString,
+            count: i32,
         );
         #[qsignal]
         #[cxx_name = "moveConflicts"]
@@ -600,7 +601,7 @@ impl qobject::PasteJob {
                     Ok((Some(sources), _, _, _)) => {
                         if job.rust().cancellation.is_cancelled() { return; }
                         match copy_sources::encode(std::slice::from_ref(&target)) {
-                            Ok(snapshot) => job.copy_ready(&QString::from(&sources), &QString::from(target.uri.as_str()), &QString::from(&snapshot)),
+                            Ok(snapshot) => job.copy_ready(&QString::from(&sources), &QString::from(target.uri.as_str()), &QString::from(&snapshot), i32::try_from(requested).unwrap_or_default()),
                             Err(error) => job.as_mut().set_snapshot(QString::from(&admission_failure(error,requested))),
                         }
                     },

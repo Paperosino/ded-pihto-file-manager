@@ -63,6 +63,7 @@ public:
 signals:
     void countChanged();
     void clipboardChanged();
+    void filesCopiedToClipboard(int count);
 private:
     QMetaObject::Connection m_selectionToOwner, m_selectionFromOwner;
     struct Description {
@@ -112,6 +113,7 @@ private:
     struct FilePayload { QVector<ClipboardPage> pages; QByteArray uriList, gnome, kde; QString text, error; };
     QFutureWatcher<FilePayload> m_fileClipboard;
     quint64 m_clipboardTicket = 0;
+    int m_clipboardCopyCount = 0;
     QFutureWatcher<QString> m_clipboard;
     QString m_clipboardError;
     bool m_clipboardBusy = false;

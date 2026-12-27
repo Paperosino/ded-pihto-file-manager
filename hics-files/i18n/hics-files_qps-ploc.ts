@@ -2220,6 +2220,15 @@
             </translation>
         </message>
         <message numerus="yes">
+            <source>Copied %n items to the clipboard</source>
+            <extracomment>%n is the number of items successfully published to the file clipboard.</extracomment>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ %n íţémš ţó ţĥé ĉĺíṕƀóáŕđ···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ %n íţémš ţó ţĥé ĉĺíṕƀóáŕđ···········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ĉóṕíéđ %n íţémš ţó ţĥé ĉĺíṕƀóáŕđ···········</numerusform>
+            </translation>
+        </message>
+        <message numerus="yes">
             <source>Copying %n entries started</source>
             <extracomment>"The copy job started; %n is the number of entries."</extracomment>
             <translation>
@@ -5446,6 +5455,20 @@ Details: %2</source>
     </context>
     <context>
         <name>BatchUndoBar</name>
+        <message>
+            <source>%1 Undo: %2</source>
+            <extracomment>%1 describes the completed action and %2 is the current undo shortcut.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: %1 Úńđó: %2···</translation>
+        </message>
+        <message numerus="yes">
+            <source>Restored %n items from Trash</source>
+            <extracomment>%n counts entries restored by this successful undo.</extracomment>
+            <translation>
+                <numerusform>Ĥíĉš Fíĺéš: Ŕéšţóŕéđ %n íţémš ƒŕóm Ţŕášĥ·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ŕéšţóŕéđ %n íţémš ƒŕóm Ţŕášĥ·········</numerusform>
+                <numerusform>Ĥíĉš Fíĺéš: Ŕéšţóŕéđ %n íţémš ƒŕóm Ţŕášĥ·········</numerusform>
+            </translation>
+        </message>
         <message>
             <source>Items moved.</source>
             <translation>Ĥíĉš Fíĺéš: Íţémš móṽéđ.····</translation>

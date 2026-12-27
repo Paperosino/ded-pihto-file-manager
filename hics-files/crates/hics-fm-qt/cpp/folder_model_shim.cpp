@@ -163,6 +163,8 @@ FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
     connect(&m_fileClipboard, &QFutureWatcher<FilePayload>::finished, this, [this, stale] {
         auto completed = m_fileClipboard.future();
         auto payload = completed.takeResult();
+        auto& tracker = ClipboardIntentTracker::instance();
+        const auto receipt = tracker.latest();
         if (!ClipboardIntentTracker::instance().current(m_clipboardTicket)) stale();
         else if (!payload.error.isEmpty()) m_clipboardError = payload.error;
         else if (!payload.pages.isEmpty()) {
@@ -181,7 +183,13 @@ FolderModelShim::FolderModelShim(QObject* parent) : QAbstractListModel(parent) {
             ClipboardIntentTracker::instance().publish(m_clipboardTicket,mime);
             if (!guard) return;
         }
-        if (!m_clipboardError.isEmpty()) ClipboardIntentTracker::instance().fail(m_clipboardTicket);
+        if (!m_clipboardError.isEmpty()) tracker.fail(m_clipboardTicket);
+        else if (m_clipboardCopyCount > 0 && receipt && receipt->ticket == m_clipboardTicket
+                 && tracker.ownsPublished(receipt)) {
+            QPointer<FolderModelShim> guard(this);
+            emit filesCopiedToClipboard(m_clipboardCopyCount);
+            if (!guard) return;
+        }
         finishClipboard();
     });
 }
@@ -290,6 +298,7 @@ void FolderModelShim::finishClipboard() {
 }
 void FolderModelShim::startClipboard(ClipboardJob job) {
     m_clipboardTicket = job.ticket;m_clipboardBusy = true;
+    m_clipboardCopyCount = job.kind == ClipboardKind::Files ? static_cast<int>(job.uris.size()) : 0;
     if (job.kind != ClipboardKind::Files && job.kind != ClipboardKind::CutFiles) {
         const bool names = job.kind == ClipboardKind::Names;
         m_clipboard.setFuture(QtConcurrent::run([snapshot = std::move(job.uris), names] {

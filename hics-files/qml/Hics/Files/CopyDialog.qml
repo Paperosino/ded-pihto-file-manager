@@ -83,6 +83,7 @@ Dialog {
     property bool portalImport: false
     property bool linkMode: false
     readonly property bool creatingLinks: linkMode || !!report.hardlinks || !!report.symbolicLinks
+    property int pasteSourceCount: 0
     property bool waitingForScan: false
     property var exceptions: []
     readonly property int currentSource: comparing && conflicts && pairIndex < conflicts.length
@@ -159,6 +160,7 @@ Dialog {
     }
     function showFor(sources, initialTarget, locked) {
         if (!job.busy && !destination.creatingDirectory) {
+            pasteSourceCount = 0;
             resumeSourceIndex = -1;
             showComparison(-1);
             frozenUri = locked ? initialTarget : "";
@@ -189,12 +191,13 @@ Dialog {
         job.startFrozen(key, target, snapshot, "portal", false, true);
         return true;
     }
-    function startPaste(sources, target, targetSnapshot, links) {
+    function startPaste(sources, target, targetSnapshot, links, count) {
         if (job.busy || destination.creatingDirectory)
             return false;
         showFor(sources, target, true);
         frozenTarget = targetSnapshot;
         linkMode = !!links;
+        pasteSourceCount = links ? 0 : count;
         waitingForScan = true;
         refreshConflicts();
         return true;
