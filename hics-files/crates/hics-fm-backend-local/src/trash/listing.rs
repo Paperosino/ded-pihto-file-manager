@@ -14,8 +14,18 @@ pub fn list(location: &TrashLocation) -> Result<(Vec<TrashEntry>, Vec<String>), 
     let files_dir = location.root.join("files");
     let mut entries = Vec::new();
     let mut problems = Vec::new();
-    let files = optional_directory(&files_dir)?;
-    let info = optional_directory(&info_dir)?;
+    let root = match location::checked_root(&location.root, current_uid()) {
+        Ok(root) => root,
+        Err(VfsError::NotFound { .. }) => return Ok((entries, problems)),
+        Err(error) => return Err(error),
+    };
+    let optional = |name: &CStr, hint: &Path| match child_directory(&root, name, hint) {
+        Ok(dir) => Ok(Some(dir)),
+        Err(VfsError::NotFound { .. }) => Ok(None),
+        Err(error) => Err(error),
+    };
+    let files = optional(c"files", &files_dir)?;
+    let info = optional(c"info", &info_dir)?;
     if let Some(dir) = files.as_ref() {
         report_orphaned_objects(dir, &files_dir, info.as_ref(), &mut problems)?;
     }

@@ -23,6 +23,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 enum Case {
     Publish,
     Replaced,
+    SwappedAfterProbe,
+    TruncatedProbe,
     Strict,
     LowSpace,
     ReadOnly,
@@ -33,12 +35,15 @@ enum Case {
 struct Meter {
     case: Case,
     queries: AtomicUsize,
+    singles: AtomicUsize,
+    groups: AtomicUsize,
     available: u128,
     read_only: bool,
     cancel: Option<OpContext>,
 }
 impl VfsBackend for Meter {
     fn stat(&self, u: &Uri, f: Follow, s: StatSync, c: OpContext) -> Request<StatxLike> {
+        self.singles.fetch_add(1, Ordering::Relaxed);
         LocalBackend.stat(u, f, s, c)
     }
     fn list(&self, u: &Uri, o: ListOptions, c: OpContext) -> Result<DirStream, VfsError> {
@@ -55,7 +60,23 @@ impl VfsBackend for Meter {
                 std::future::pending().await
             }));
         }
-        LocalBackend.stat_siblings(u, s, n, c)
+        let probe = LocalBackend.stat_siblings(u, s, n, c)?;
+        if self.groups.fetch_add(1, Ordering::Relaxed) == 0 {
+            return Some(probe);
+        }
+        let case = self.case;
+        let source = u.get(1)?.to_local_path().ok()?;
+        Some(Box::pin(async move {
+            let mut rows = probe.await?;
+            if case == Case::SwappedAfterProbe {
+                fs::rename(&source, source.with_file_name("held"))
+                    .and_then(|()| fs::write(&source, "different"))
+                    .map_err(|e| VfsError::InvalidInput(e.to_string()))?;
+            } else if case == Case::TruncatedProbe {
+                rows.truncate(1);
+            }
+            Ok(rows)
+        }))
     }
     fn copy_file(
         &self,
@@ -99,6 +120,8 @@ async fn scenario(case: Case) -> TestResult {
     let mut ctx = OpContext::new(DirGeneration(1));
     let meter = Arc::new(Meter {
         queries: AtomicUsize::new(0),
+        singles: AtomicUsize::new(0),
+        groups: AtomicUsize::new(0),
         case,
         available: (64 << 20) + 3 * 4096 - u128::from(case == Case::LowSpace),
         read_only: case == Case::ReadOnly,
@@ -143,7 +166,15 @@ async fn scenario(case: Case) -> TestResult {
     assert!(engine.drain(Duration::from_secs(2)).await, "journal must drain");
     drop(engine);
     let journal = Journal::open_existing(&log, Limits::default())?;
-    if case == Case::Replaced {
+    if matches!(case, Case::Replaced | Case::SwappedAfterProbe) {
+        if case == Case::SwappedAfterProbe {
+            assert_eq!(meter.groups.load(Ordering::Relaxed), 2);
+            assert_eq!(
+                meter.singles.load(Ordering::Relaxed),
+                1,
+                "only the first target was observed"
+            );
+        }
         let receipts = result?;
         assert!(
             matches!(receipts.as_slice(), [Ok(_), Err(_)]),
@@ -157,7 +188,13 @@ async fn scenario(case: Case) -> TestResult {
         assert_eq!(fs::read_to_string(dst.join("a"))?, "a", "missing prefix");
         assert_eq!(fs::read_dir(&dst)?.count(), 1, "suffix published");
         assert_eq!(fs::read_to_string(root.join("b"))?, "different", "replacement changed");
-    } else if matches!(case, Case::Publish | Case::Strict) {
+    } else if matches!(case, Case::Publish | Case::Strict | Case::TruncatedProbe) {
+        assert_eq!(meter.groups.load(Ordering::Relaxed), if case == Case::Strict { 1 } else { 2 });
+        assert_eq!(
+            meter.singles.load(Ordering::Relaxed),
+            if case == Case::Publish { 3 } else { 6 },
+            "verify every destination, re-read each source on a declined or strict window"
+        );
         let receipts = result?;
         let ids = journal
             .events()
@@ -224,4 +261,11 @@ async fn stale_source_aborts_unattempted_suffix_without_replay() -> TestResult {
 #[tokio::test]
 async fn strict_copy_still_fences_each_publication() -> TestResult {
     scenario(Case::Strict).await
+}
+
+#[tokio::test]
+async fn source_group_rechecks_pinned_file_after_probe_and_declines_short_rows() -> TestResult {
+    scenario(Case::Publish).await?;
+    scenario(Case::SwappedAfterProbe).await?;
+    scenario(Case::TruncatedProbe).await
 }

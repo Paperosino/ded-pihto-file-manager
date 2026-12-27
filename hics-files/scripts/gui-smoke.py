@@ -1241,8 +1241,13 @@ argv=[{literal="60"}]
             fixture_check(copied[1] == source.read_bytes() == (b'second file' if from_primary else b'right pane data'))
             fixture_check(copied[0] != source.stat().st_ino, invariant='copy must not move or hard-link its source')
             records = [json.loads(line) for line in journal.read_text().splitlines()]
-            expect_equal([r['k'] for r in records], ['op.begin', 'step.done', 'op.commit'], case=args.output.name)
-            expect_equal(len({r['op'] for r in records}), 1, case=args.output.name)
+            expect_equal([r['k'] for r in records],
+                         ['op.begin', 'step.done', 'op.commit', 'copy.batch'], case=args.output.name)
+            expect_equal(len({r['op'] for r in records[:3]}), 1, case=args.output.name)
+            fixture_check(records[3]['op'] != records[0]['op'], invariant='Undo has its own operation')
+            [entry] = records[3]['entries']
+            expect_equal((entry['target'], entry['identity']['object'], records[2]['bytes']),
+                         (target.as_uri(), records[1]['observed'], len(copied[1])), case=args.output.name)
             fixture_check(records[0]['kind'] == 'copy' and records[0]['source'] == source.as_uri())
             expect_equal(records[0]['target'], target.as_uri(), case=args.output.name)
             expect_equal(records[1]['created'], target.as_uri(), case=args.output.name)

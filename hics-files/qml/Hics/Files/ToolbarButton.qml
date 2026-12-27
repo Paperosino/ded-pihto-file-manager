@@ -58,11 +58,15 @@ Button {
             Layout.minimumWidth: 0
             wrapMode: control.wrapText ? Text.Wrap : Text.NoWrap
         }
-        MaterialIcon {
-            visible: control.trailingSymbol.length > 0
-            symbol: control.trailingSymbol
-            color: control.contentColor
-            opacity: control.enabled ? 1 : 0.72
+        // A missing trailing glyph occupies no layout slot and needs no texture cache.
+        Loader {
+            active: control.trailingSymbol.length > 0
+            visible: active
+            sourceComponent: MaterialIcon {
+                symbol: control.trailingSymbol
+                color: control.contentColor
+                opacity: control.enabled ? 1 : 0.72
+            }
         }
     }
     background: Rectangle {
@@ -95,32 +99,37 @@ Button {
             }
         }
     }
-    ToolTip {
-        id: toolTip
-        objectName: "toolbarToolTip"
-        parent: control
-        popupType: Popup.Item
-        visible: control.hovered && control.compact
-        text: control.toolTipText
-        delay: 700
-        width: Math.min(implicitWidth, control.Window.window ? Math.max(0,
-                                                                        control.Window.window.width
-                                                                        - 2 * margins) :
-                                                               implicitWidth)
-        padding: Theme.padM
-        margins: Theme.small
-        font.family: Theme.fontFamily
-        font.pointSize: Theme.bodySmallPointSize
-        contentItem: Text {
-            text: toolTip.text
-            font: toolTip.font
-            color: Theme.inverseOnSurface
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-        }
-        background: Rectangle {
-            color: Theme.inverseSurface
-            radius: Theme.radiusMedium
+    // Full labels never show a tooltip. Create the popup synchronously when the
+    // button switches to a compact presentation, before the first hover.
+    Loader {
+        active: control.compact && control.visible
+        sourceComponent: ToolTip {
+            id: toolTip
+            objectName: "toolbarToolTip"
+            parent: control
+            popupType: Popup.Item
+            visible: control.hovered && control.compact
+            text: control.toolTipText
+            delay: 700
+            width: Math.min(implicitWidth, control.Window.window ? Math.max(0,
+                                                                            control.Window.window.width
+                                                                            - 2 * margins) :
+                                                                   implicitWidth)
+            padding: Theme.padM
+            margins: Theme.small
+            font.family: Theme.fontFamily
+            font.pointSize: Theme.bodySmallPointSize
+            contentItem: Text {
+                text: toolTip.text
+                font: toolTip.font
+                color: Theme.inverseOnSurface
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+            }
+            background: Rectangle {
+                color: Theme.inverseSurface
+                radius: Theme.radiusMedium
+            }
         }
     }
 }

@@ -301,7 +301,7 @@ impl MimeCache {
     /// types must override the system's (§12.1).
     pub fn load() -> Result<Self, CacheError> {
         for path in search_paths() {
-            if let Ok(bytes) = std::fs::read(&path) {
+            if let Ok(bytes) = source::read_cache(&path) {
                 if let Ok(cache) = Self::parse(bytes) {
                     return Ok(cache);
                 }
@@ -618,6 +618,8 @@ pub fn matches_glob(pattern: &str, name: &str) -> bool {
     walk(&pattern_chars, &name_chars)
 }
 
+mod source;
+
 /// Resolve a regular file's type from its path, reading content only when the name gives no
 /// answer (REQ-META-026 "lazy: only for files without an extension").
 ///
@@ -628,7 +630,11 @@ pub fn resolve_path(path: &std::path::Path) -> String {
     let cache = MimeCache::shared();
     let name =
         path.file_name().map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    if let Ok(meta) = path.symlink_metadata() {
+    let Ok(source) = source::Source::pin(path) else {
+        return resolve(cache, ObjectKind::File, &name, None);
+    };
+    {
+        let meta = &source.metadata;
         if meta.is_dir() {
             return "inode/directory".into();
         }
@@ -651,10 +657,7 @@ pub fn resolve_path(path: &std::path::Path) -> String {
     use std::io::Read;
     let mut buffer = vec![0u8; SNIFF_LIMIT];
     use std::os::unix::fs::MetadataExt;
-    let Ok(mut file) = crate::namespace::entry(
-        path.as_os_str().as_encoded_bytes(),
-        libc::O_NONBLOCK | libc::O_NOFOLLOW,
-    ) else {
+    let Ok(mut file) = source.open() else {
         // Nothing could be read, so nothing is known: claiming text would be a guess about
         // a file we could not open.
         return resolve(cache, ObjectKind::File, &name, None);

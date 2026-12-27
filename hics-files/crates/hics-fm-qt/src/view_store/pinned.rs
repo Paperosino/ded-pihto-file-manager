@@ -8,6 +8,47 @@ use std::{
     os::unix::fs::{MetadataExt, PermissionsExt},
     path::Path,
 };
+/// Read-only user configuration can link to another ordinary file. Resolve
+/// external targets explicitly, never retry an escaping lookup with weaker flags.
+pub(crate) fn open_input(path: &Path) -> io::Result<(File, File)> {
+    use std::os::unix::ffi::OsStrExt;
+    let base = path.parent().ok_or_else(|| invalid("missing input parent"))?;
+    let dir = state_directory(base, false)?;
+    let name = path.file_name().ok_or_else(|| invalid("missing input name"))?;
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
+    let open = |parent: &File, target: &Path| {
+        retry(|| {
+            openat2(
+                parent,
+                target,
+                flags,
+                Mode::empty(),
+                ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS,
+            )
+        })
+    };
+    let fd = match open(&dir, Path::new(name)) {
+        Err(rustix::io::Errno::XDEV) => {
+            let raw = rustix::fs::readlinkat(&dir, name, Vec::new())?;
+            let target = Path::new(std::ffi::OsStr::from_bytes(raw.as_bytes()));
+            let absolute = base.join(target);
+            let root = state_directory(Path::new("/"), false)?;
+            let fd = open(&root, absolute.strip_prefix("/").map_err(invalid)?)?;
+            // A relative external link must still belong to the initial directory.
+            if target.is_relative() {
+                let current = state_directory(base, false)?.metadata()?;
+                let held = dir.metadata()?;
+                if (current.dev(), current.ino()) != (held.dev(), held.ino()) {
+                    return Err(invalid("input parent replaced"));
+                }
+            }
+            fd
+        },
+        result => result?,
+    };
+    Ok((dir, File::from(fd)))
+}
+
 pub(super) fn parent(dir: &Path, create: bool) -> io::Result<File> {
     let file = state_directory(dir, create)?;
     if dir.file_name() == Some(std::ffi::OsStr::new("hics-fm")) {
@@ -52,6 +93,13 @@ impl<'a> Document<'a> {
     pub(super) fn open(path: &'a Path, create: bool) -> io::Result<Self> {
         let dir = parent(path.parent().ok_or_else(|| invalid("missing view parent"))?, create)?;
         Self::at(dir, path, VIEWS_BUDGET as u64)
+    }
+    pub(crate) fn existing(path: &'a Path, limit: u64) -> io::Result<Self> {
+        let dir = state_directory(
+            path.parent().ok_or_else(|| invalid("missing document parent"))?,
+            false,
+        )?;
+        Self::at(dir, path, limit)
     }
     pub(crate) fn directory(&self) -> &File {
         &self.parent
@@ -128,4 +176,28 @@ mod tests {
         assert_eq!(fs::read(&path)?, b"foreign");
         Ok(())
     }
+}
+
+#[test]
+fn linked_inputs_reanchor_and_refuse_magic_targets() -> io::Result<()> {
+    use std::{
+        fs,
+        os::{fd::AsRawFd, unix::fs::symlink},
+    };
+    let temp = tempfile::tempdir()?;
+    let cfg = temp.path().join("cfg");
+    fs::create_dir(&cfg)?;
+    let target = temp.path().join("external");
+    fs::write(&target, b"data")?;
+    let held = File::open(&target)?;
+    let link = cfg.join("input");
+    for name in [Path::new("../external"), target.as_path()] {
+        symlink(name, &link)?;
+        assert_eq!(super::read_bounded(&link, 4)?.as_deref(), Some(b"data".as_slice()));
+        assert!(super::read_bounded(&link, 3).is_err(), "byte limit bypass");
+        fs::remove_file(&link)?;
+    }
+    symlink(format!("/proc/thread-self/fd/{}", held.as_raw_fd()), &link)?;
+    assert!(super::read_bounded(&link, 4).is_err(), "read a magic target");
+    Ok(())
 }

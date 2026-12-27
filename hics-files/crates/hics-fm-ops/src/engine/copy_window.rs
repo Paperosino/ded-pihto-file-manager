@@ -8,9 +8,21 @@ pub(super) struct WindowLog {
     pub grouped: bool,
     remaining: VecDeque<(OpId, ObjectIdentity)>,
     pub deferred: Vec<OpId>,
+    sources: VecDeque<(Uri, hics_fm_vfs::StatxLike)>,
 }
 
 impl WindowLog {
+    // A snapshot is advisory, never the publication authority. The VFS
+    // must verify expected_source on the pinned inode. For strict copies,
+    // a declined group or a mismatched request keep the individual stat.
+    pub fn source(&mut self, uri: &Uri) -> Option<hics_fm_vfs::StatxLike> {
+        if self.grouped && self.sources.front().is_some_and(|(key, _)| key == uri) {
+            return self.sources.pop_front().map(|(_, row)| row);
+        }
+        self.sources.clear();
+        None
+    }
+
     // Only consume an intent once run() has completed its normal preflight.
     // The request order is fixed by the same owned vector used to prepare it.
     pub fn claim(&mut self, before: Option<ObjectIdentity>) -> Result<OpId, OperationError> {
@@ -109,6 +121,32 @@ impl OperationEngine {
             // Begin, and strict copies still only reserve per operation.
             let grouped = requests.iter().all(|r| !r.2.strict_durability);
             let mut pending_commit = WindowLog::default();
+            // Refresh siblings in one worker before writing the intents.
+            // Never retain an incomplete result or reuse it after a failed
+            // probe. A declined probe falls back to the original per-item
+            // observation under the directory locks.
+            if grouped && ctx.portal_sources.is_none() {
+                let sources: Vec<_> = requests.iter().map(|r| r.0.clone()).collect();
+                if let Some(probe) =
+                    engine.0.backend.stat_siblings(&sources, StatSync::Refresh, 64, ctx.child())
+                {
+                    if let Ok(rows) = wait(&ctx, probe).await? {
+                        if rows.len() == requests.len()
+                            && rows.iter().zip(&requests).all(|(row, r)| {
+                                row.as_ref().is_ok_and(|m| {
+                                    m.kind == EntryKind::File
+                                        && m.local_identity == r.2.expected_source
+                                        && m.size == Some(r.3)
+                                })
+                            })
+                        {
+                            pending_commit.sources =
+                                sources.into_iter().zip(rows.into_iter().flatten()).collect();
+                        }
+                    }
+                    ctx.copy_step().await?;
+                }
+            }
             let requests = if grouped || !recent.is_empty() {
                 let (requests, remaining) = engine
                     .journal(move |journal| {

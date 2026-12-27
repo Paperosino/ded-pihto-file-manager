@@ -121,8 +121,8 @@ fn entries(document: &DocumentMut) -> io::Result<Vec<Bookmark>> {
     rows.sort_by(|a, b| (a.order, &a.id).cmp(&(b.order, &b.id)));
     Ok(rows)
 }
-fn load_document(path: &Path) -> io::Result<DocumentMut> {
-    match crate::view_store::read_bounded(path, MAX_BYTES)? {
+fn load_document(input: Option<Vec<u8>>) -> io::Result<DocumentMut> {
+    match input {
         Some(bytes) => decode(&bytes),
         None => {
             let mut doc = DocumentMut::new();
@@ -132,35 +132,74 @@ fn load_document(path: &Path) -> io::Result<DocumentMut> {
     }
 }
 pub(crate) fn load(path: &Path) -> io::Result<Vec<Bookmark>> {
-    entries(&load_document(path)?)
+    entries(&load_document(crate::view_store::read_bounded(path, MAX_BYTES)?)?)
 }
 
-/// Serialize read-modify-write for bookmarks and their sidebar preferences.
-pub(crate) fn lock_store(path: &Path) -> io::Result<fs::File> {
-    use std::os::unix::fs::OpenOptionsExt;
-    let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
-    fs::create_dir_all(parent)?;
-    let lock = fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .mode(0o600)
-        .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
-        .open(parent.join("bookmarks.lock"))?;
-    if !lock.metadata()?.is_file() {
-        return Err(invalid("invalid bookmark lock"));
+/// Keep the lock and the document on the same directory through publication.
+pub(crate) struct Edit<'a> {
+    doc: crate::view_store::pinned::Document<'a>,
+    lock: fs::File,
+}
+
+impl<'a> Edit<'a> {
+    pub(crate) fn begin(path: &'a Path, limit: u64) -> io::Result<Self> {
+        use hics_fm_vfs::resolution::{retry, state_directory};
+        use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
+        let parent = state_directory(
+            path.parent().ok_or_else(|| invalid("missing bookmark parent"))?,
+            true,
+        )?;
+        let lock = fs::File::from(retry(|| {
+            openat2(
+                &parent,
+                "bookmarks.lock",
+                OFlags::CREATE | OFlags::RDWR | OFlags::NONBLOCK | OFlags::CLOEXEC,
+                Mode::RUSR | Mode::WUSR,
+                ResolveFlags::BENEATH
+                    | ResolveFlags::NO_MAGICLINKS
+                    | ResolveFlags::NO_SYMLINKS
+                    | ResolveFlags::NO_XDEV,
+            )
+        })?);
+        if !lock.metadata()?.is_file() {
+            return Err(invalid("invalid bookmark lock"));
+        }
+        hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
+        let doc = crate::view_store::pinned::Document::at(parent, path, limit)?;
+        let edit = Self { doc, lock };
+        edit.check_lock()?;
+        Ok(edit)
     }
-    hics_fm_backend_local::linux::try_exclusive_lock(&lock)?;
-    Ok(lock)
+
+    fn check_lock(&self) -> io::Result<()> {
+        use std::os::unix::fs::MetadataExt;
+        let held = self.lock.metadata()?;
+        let current = rustix::fs::statat(
+            self.doc.directory(),
+            "bookmarks.lock",
+            rustix::fs::AtFlags::SYMLINK_NOFOLLOW,
+        )?;
+        if held.nlink() != 1 || (held.dev(), held.ino()) != (current.st_dev, current.st_ino) {
+            return Err(invalid("bookmark lock replaced"));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn read(&self) -> io::Result<Option<Vec<u8>>> {
+        self.doc.read()
+    }
+    pub(crate) fn publish(self, data: &[u8]) -> io::Result<()> {
+        self.check_lock()?;
+        self.doc.publish(data)
+    }
 }
 
 /// Read the latest document under the application lock, mutate only owned fields,
 /// then atomically publish. Invalid/unknown versions are never repaired implicitly.
 pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> {
-    let _guard = lock_store(path)?;
+    let edit = Edit::begin(path, MAX_BYTES as u64)?;
     let parent = path.parent().ok_or_else(|| invalid("missing bookmark parent"))?;
-    let mut document = load_document(path)?;
+    let mut document = load_document(edit.read()?)?;
     let rows = entries(&document)?;
     let mut tables =
         document.get("bookmark").and_then(Item::as_array_of_tables).cloned().unwrap_or_default();
@@ -260,8 +299,7 @@ pub(crate) fn change(path: &Path, change: Change) -> io::Result<Option<String>> 
     if encoded.len() > MAX_BYTES {
         return Err(invalid("bookmark byte limit exceeded"));
     }
-    crate::preferences::write_atomic(path, encoded.as_bytes())?;
-    fs::File::open(parent)?.sync_all()?;
+    edit.publish(encoded.as_bytes())?;
     Ok(notice)
 }
 
@@ -400,4 +438,25 @@ mod tests {
         assert_eq!(canonical_uri("file:///a%20b/")?, "file:///a%20b");
         Ok(())
     }
+}
+
+#[test]
+fn edit_keeps_directory_and_refuses_a_replaced_lock() -> io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let live = tmp.path().join("live");
+    let moved = tmp.path().join("old");
+    let path = live.join("bookmarks.toml");
+    let edit = Edit::begin(&path, 128)?;
+    fs::rename(&live, &moved)?;
+    fs::create_dir(&live)?;
+    fs::write(&path, b"foreign")?;
+    edit.publish(b"version=1")?;
+    assert_eq!(fs::read(moved.join("bookmarks.toml"))?, b"version=1");
+    assert_eq!(fs::read(&path)?, b"foreign");
+    let edit = Edit::begin(&path, 128)?;
+    fs::rename(live.join("bookmarks.lock"), live.join("old.lock"))?;
+    fs::write(live.join("bookmarks.lock"), b"")?;
+    assert!(edit.publish(b"bad").is_err(), "replaced lock accepted");
+    assert_eq!(fs::read(&path)?, b"foreign");
+    Ok(())
 }

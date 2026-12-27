@@ -717,6 +717,13 @@ def plan(key, matrix, paths, strict=True):
     if key in {"REQ-VFS-032", "REQ-VFS-033", "REQ-SEC-020", "REQ-SEC-021"}:
         names.update((
             "script:descriptor-trace",
+            "rust:hics-fm-backend-local:mime::source::mime_probe_refuses_substitution_and_retains_parent",
+            "rust:hics-fm-backend-local:mime::source::mime_cache_bounds_and_redirects",
+            "rust:hics-fm-qt:bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+            "rust:hics-fm-qt:places::section_state_is_bounded_and_never_redirects",
+            "rust:hics-fm-qt:view_store::pinned::linked_inputs_reanchor_and_refuse_magic_targets",
+            "rust:hics-fm-backend-local:trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
+            "rust:hics-fm-backend-local:trash::publish::nested_trash_detection_propagates_unresolvable_info",
             "rust:hics-fm-qt:preferences::persistence::config_and_backup_follow_pinned_parent",
             "rust:hics-fm-qt:preferences::persistence::config_edit_rejects_replaced_file_and_magic_link",
             "rust:hics-fm-qt:view_store::pinned::tests::edit_stays_with_parent_and_rejects_replaced_leaf",
@@ -781,6 +788,8 @@ def plan(key, matrix, paths, strict=True):
         names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_checks_length_and_mode_with_partial_statx")
         names.add("rust:hics-fm-backend-local:private_window_preserves_empty_dense_and_trailing_hole_lengths")
         names.add("script:batch-trace")
+        names.add("rust:hics-fm-ops:source_group_rechecks_pinned_file_after_probe_and_declines_short_rows")
+        names.add("rust:hics-fm-ops:strict_copy_still_fences_each_publication")
         names.add("rust:hics-fm-backend-local:copy::execute::tests::private_stage_skips_redundant_chmod_and_rechecks_corrections")
         names.add("rust:hics-fm-ops:journal::copy_records::tests::multipart_undo_preflights_every_line_and_replays_exact_bytes")
         names.add("rust:hics-fm-ops:interleaved_reserved_writes_cannot_borrow_a_neighbours_bytes")
@@ -976,6 +985,10 @@ def gate(current,base,root):
     print("PASS receipts:",*ids)
 
 DESCRIPTOR_MARKERS = (
+    "PASS descriptor mime::source::mime_probe_refuses_substitution_and_retains_parent",
+    "PASS descriptor bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock",
+    "PASS descriptor places::section_state_is_bounded_and_never_redirects",
+    "PASS descriptor trash::publish::claim_probes_and_rollback_stay_with_the_original_pair",
     "PASS descriptor preferences::persistence::config_and_backup_follow_pinned_parent",
     "PASS descriptor native::transfer::positioned::tests::concurrent_puts_ignore_shared_cursor_and_replacement",
     "PASS descriptor native::auth::hosts::tests::pinned_lookup_matches_openssh_hashes_aliases_and_multiple_keys",

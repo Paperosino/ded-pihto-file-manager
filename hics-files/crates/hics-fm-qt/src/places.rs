@@ -87,38 +87,27 @@ impl Drop for PlacesModelRust {
 // One version byte and a bit per section. Reject unknown versions rather
 // than overwriting newer preferences when downgrading.
 fn section_state(parent: &std::path::Path, toggle: Option<i32>) -> io::Result<i32> {
-    use std::{fs, io::Read, os::unix::fs::OpenOptionsExt};
     let path = parent.with_file_name("places-sections");
-    let _guard = toggle.map(|_| bookmarks::lock_store(&path)).transpose()?;
-    let mut bits = match fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-        .open(&path)
-    {
-        Ok(file) => {
-            let mut buf = Vec::new();
-            if !file.metadata()?.is_file() {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-            file.take(3).read_to_end(&mut buf)?;
-            match buf.as_slice() {
-                [1, v @ 0..=15] => i32::from(*v),
-                _ => return Err(io::ErrorKind::InvalidData.into()),
-            }
+    if toggle.is_some_and(|bit| !matches!(bit, 1 | 2 | 4 | 8)) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let edit = toggle.map(|_| bookmarks::Edit::begin(&path, 2)).transpose()?;
+    let data = match &edit {
+        Some(doc) => doc.read()?,
+        None => match crate::view_store::pinned::Document::existing(&path, 2) {
+            Ok(doc) => doc.read()?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
         },
-        Err(e) if e.kind() == io::ErrorKind::NotFound => 0,
-        Err(e) => return Err(e),
     };
-    if let Some(bit) = toggle {
-        if !matches!(bit, 1 | 2 | 4 | 8) {
-            return Err(io::ErrorKind::InvalidInput.into());
-        }
+    let mut bits = match data.as_deref() {
+        Some([1, v @ 0..=15]) => i32::from(*v),
+        None => 0,
+        _ => return Err(io::ErrorKind::InvalidData.into()),
+    };
+    if let (Some(bit), Some(doc)) = (toggle, edit) {
         bits ^= bit;
-
-        crate::preferences::write_atomic(
-            &path,
-            &[1, u8::try_from(bits).map_err(io::Error::other)?],
-        )?;
+        doc.publish(&[1, u8::try_from(bits).map_err(io::Error::other)?])?;
     }
     Ok(bits)
 }
@@ -520,4 +509,25 @@ mod tests {
             "English fallback for Documents missing: {rows:?}"
         );
     }
+}
+
+#[test]
+fn section_state_is_bounded_and_never_redirects() -> io::Result<()> {
+    use std::{fs, os::unix::fs::symlink};
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("bookmarks.toml");
+    let data = temp.path().join("places-sections");
+    assert_eq!(section_state(&path, None)?, 0);
+    assert_eq!(fs::read_dir(temp.path())?.count(), 0);
+    assert_eq!(section_state(&path, Some(8))?, 8);
+    assert_eq!(section_state(&path, Some(2))?, 10);
+    assert_eq!(fs::read(&data)?, [1, 10]);
+    fs::write(&data, [1, 10, 0])?;
+    assert!(section_state(&path, Some(4)).is_err(), "oversized state accepted");
+    fs::rename(&data, &path)?;
+    symlink(&path, &data)?;
+    assert!(section_state(&path, None).is_err(), "redirected section read");
+    assert!(section_state(&path, Some(2)).is_err(), "redirected section write");
+    assert_eq!(fs::read(&path)?, [1, 10, 0]);
+    Ok(())
 }

@@ -3,7 +3,9 @@
 //! The store lives in `$XDG_CONFIG_HOME/hics-fm/views.json`. Writing is atomic — a
 //! temporary file plus `rename` — so a crash cannot leave a half-written file that fails
 //! to parse on the next start. The caller debounces: this module only performs one write.
-use std::{fs, io, path::PathBuf};
+#[cfg(test)]
+use std::fs;
+use std::{io, path::PathBuf};
 
 use hics_fm_core::{EntryId, ViewMode, ViewState};
 #[path = "important_places_watch.rs"]

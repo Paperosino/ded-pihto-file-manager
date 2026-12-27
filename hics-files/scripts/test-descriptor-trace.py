@@ -7,12 +7,23 @@ from pathlib import Path
 
 CASES = {
     "qt": {
+        "bookmarks::edit_keeps_directory_and_refuses_a_replaced_lock":
+            (r'openat2\(\d+, "bookmarks\.lock", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
+             r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "bookmarks\.toml", RENAME_NOREPLACE'),
+        "places::section_state_is_bounded_and_never_redirects":
+            (r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "places-sections", RENAME_NOREPLACE',
+             r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "places-sections", 0'),
         "preferences::persistence::config_and_backup_follow_pinned_parent":
             (r'openat2\(\d+, "config\.toml", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
              r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "config\.toml\.bak\.1", RENAME_NOREPLACE',
              r'renameat2\((\d+), "\.hics-pending-[^"]+", \1, "config\.toml", 0'),
     },
     "backend-local": {
+        "mime::source::mime_probe_refuses_substitution_and_retains_parent":
+            (r'openat2\(\d+, "item", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',),
+        "trash::publish::claim_probes_and_rollback_stay_with_the_original_pair":
+            (r'openat2\(\d+, "files", .*RESOLVE_NO_MAGICLINKS.*RESOLVE_BENEATH',
+             r'unlinkat\(\d+, "item\.1\.trashinfo", 0'),
         "watch::tests::registration_observes_pinned_directory_after_name_replacement":
             (r'inotify_add_watch\(\d+, "/proc/thread-self/fd/\d+",',),
     },

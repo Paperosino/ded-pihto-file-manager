@@ -95,9 +95,8 @@ pub(crate) fn home_bytes() -> Option<Vec<u8>> {
 
 pub(crate) fn read_bounded(path: &std::path::Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
     use std::io::Read;
-    use std::os::unix::fs::OpenOptionsExt;
-    let file = match fs::OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK).open(path) {
-        Ok(file) => file,
+    let file = match super::pinned::open_input(path) {
+        Ok((_, file)) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };

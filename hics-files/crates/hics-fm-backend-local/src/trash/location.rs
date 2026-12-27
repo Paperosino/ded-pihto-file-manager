@@ -326,7 +326,7 @@ pub fn verify_trash_root(path: &Path, expected_uid: u32) -> Result<(), VfsError>
     checked_root(path, expected_uid).map(drop)
 }
 
-fn checked_root(path: &Path, expected_uid: u32) -> Result<File, VfsError> {
+pub(super) fn checked_root(path: &Path, expected_uid: u32) -> Result<File, VfsError> {
     let dir = crate::namespace::entry(path.as_os_str().as_bytes(), libc::O_PATH | libc::O_NOFOLLOW)
         .map_err(|error| io_error(error, path))?;
     match dir.metadata() {

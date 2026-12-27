@@ -15,7 +15,7 @@ pub async fn portal_candidate(
         let (base, name) = crate::namespace::split(&uri)?;
         let parent = crate::namespace::open(base, &uri)?;
         let original = recorded_source(&parent, &name, &uri)?;
-        if inside_a_trash(&original) {
+        if inside_a_trash(&original)? {
             return Err(invalid("already in trash"));
         }
         let err = |e| VfsError::from_io(e, &uri);

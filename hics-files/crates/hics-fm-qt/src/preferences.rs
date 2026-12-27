@@ -634,7 +634,7 @@ fn read(path: &Path) -> Result<Option<Vec<u8>>, Failure> {
 }
 
 fn read_pinned(path: &Path) -> Result<Option<(fs::File, Vec<u8>)>, Failure> {
-    let (parent, file) = match open_config(path) {
+    let (parent, file) = match crate::view_store::pinned::open_input(path) {
         Ok(pair) => pair,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(Failure::new("read", error)),
@@ -884,7 +884,7 @@ fn load(path: &Path) -> Result<bool, Failure> {
 }
 
 mod persistence;
-pub(crate) use persistence::write_atomic;
+
 use persistence::*;
 
 #[cfg(test)]

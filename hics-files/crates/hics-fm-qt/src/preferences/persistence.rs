@@ -9,32 +9,6 @@ pub(super) fn edit(path: &Path) -> Result<Document<'_>, Failure> {
     Document::at(parent, path, MAX_CONFIG_BYTES).map_err(|e| Failure::new("read", e))
 }
 
-pub(super) fn open_config(path: &Path) -> io::Result<(fs::File, fs::File)> {
-    use hics_fm_vfs::resolution::retry;
-    use rustix::fs::{Mode, OFlags, ResolveFlags, openat2};
-    let parent =
-        state_directory(path.parent().ok_or_else(|| io::Error::other("missing parent"))?, false)?;
-    let name = path.file_name().ok_or_else(|| io::Error::other("missing name"))?;
-    let open = |policy| {
-        retry(|| {
-            openat2(
-                &parent,
-                name,
-                OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
-                Mode::empty(),
-                policy,
-            )
-        })
-    };
-    // Preserve user-managed links to regular files outside the config directory
-    // for reads only. Never follow procfs magic links, including on this route.
-    let fd = match open(ResolveFlags::BENEATH | ResolveFlags::NO_MAGICLINKS) {
-        Err(rustix::io::Errno::XDEV) => open(ResolveFlags::NO_MAGICLINKS)?,
-        other => other?,
-    };
-    Ok((parent, fs::File::from(fd)))
-}
-
 pub(super) fn backup_in(parent: &fs::File, bytes: &[u8]) -> io::Result<()> {
     // Never replace a previous recovery copy. A collision advances to the next name.
     for suffix in 0..1000 {

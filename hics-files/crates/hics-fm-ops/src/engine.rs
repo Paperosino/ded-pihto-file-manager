@@ -659,19 +659,20 @@ impl OperationEngine {
             archive_identity = Some(identity);
             archive_stream = Some(opened);
         }
-        let source_metadata = if let Some(source) = &source {
-            if archive_copy.is_some() {
-                None
-            } else {
-                Some(
-                    self.0
-                        .backend
-                        .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
-                        .await?,
-                )
-            }
-        } else {
-            None
+        let source_metadata = match &source {
+            Some(source) if archive_copy.is_none() => {
+                let row = pending_commit.as_deref_mut().and_then(|window| window.source(source));
+                Some(match row {
+                    Some(row) => row,
+                    None => {
+                        self.0
+                            .backend
+                            .stat(source, Follow::NoFollow, StatSync::Refresh, context.child())
+                            .await?
+                    },
+                })
+            },
+            _ => None,
         };
         let expected_source = source_metadata.as_ref().and_then(|metadata| metadata.local_identity);
         let permission_modes =

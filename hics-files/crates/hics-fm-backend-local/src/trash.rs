@@ -162,14 +162,6 @@ fn open_directory(path: &Path) -> Result<File, VfsError> {
         .map_err(|error| io_error(error, path))
 }
 
-/// Sync a directory so the entries created in it survive a crash.
-fn sync_directory(dir: &Path) -> Result<(), VfsError> {
-    // An `O_PATH` descriptor cannot be synced, so this opens read-only instead.
-    let handle = crate::namespace::entry(dir.as_os_str().as_encoded_bytes(), libc::O_DIRECTORY)
-        .map_err(|error| io_error(error, dir))?;
-    handle.sync_all().map_err(|error| io_error(error, dir))
-}
-
 #[path = "trash/location.rs"]
 mod location;
 #[path = "trash/tree.rs"]
@@ -352,12 +344,11 @@ fn read_info_body(file: &File, info_path: &Path) -> Result<String, VfsError> {
 /// The `.trashinfo` suffix as bytes, so names never pass through text.
 const INFO_SUFFIX: &[u8] = b".trashinfo";
 
-fn optional_directory(path: &Path) -> Result<Option<File>, VfsError> {
-    match trash_directory(path) {
-        Ok(dir) => Ok(Some(dir)),
-        Err(VfsError::NotFound { .. }) => Ok(None),
-        Err(error) => Err(error),
-    }
+// Children of one pinned root, including when a partial layout is being
+// inspected. A missing child is not the same as a symlink or permission error.
+fn child_directory(root: &File, name: &CStr, hint: &Path) -> Result<File, VfsError> {
+    crate::namespace::opened(root, name, libc::O_DIRECTORY | libc::O_NOFOLLOW, 0)
+        .map_err(|error| io_error(error, hint))
 }
 
 mod listing;
@@ -400,6 +391,7 @@ struct Claim {
 fn claim_name(
     files_dir: &Path,
     info_dir: &Path,
+    payloads: &File,
     directory: &File,
     candidates: impl Iterator<Item = OsString>,
     context: Option<&hics_fm_vfs::OpContext>,
@@ -409,11 +401,10 @@ fn claim_name(
         if let Some(cx) = context {
             cx.check()?;
         }
-        let target = files_dir.join(&name);
-        match target.symlink_metadata() {
+        match rustix::fs::statat(payloads, &name, rustix::fs::AtFlags::SYMLINK_NOFOLLOW) {
             Ok(_) => continue,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {},
-            Err(error) => return Err(io_error(error, &target)),
+            Err(rustix::io::Errno::NOENT) => {},
+            Err(error) => return Err(io_error(error.into(), &files_dir.join(&name))),
         }
         let mut info_name = name.clone();
         info_name.push(OsStr::from_bytes(INFO_SUFFIX));
@@ -444,11 +435,22 @@ fn claim_name(
 }
 
 /// Whether `path` is already inside a trash directory (`<root>/files/<name>`).
-fn inside_a_trash(path: &Path) -> bool {
-    path.ancestors().any(|ancestor| {
-        ancestor.file_name().is_some_and(|name| name == "files")
-            && ancestor.parent().is_some_and(|parent| parent.join("info").is_dir())
-    })
+fn inside_a_trash(path: &Path) -> Result<bool, VfsError> {
+    for ancestor in path.ancestors().filter(|p| p.file_name() == Some(OsStr::new("files"))) {
+        let root = ancestor.parent().ok_or_else(|| invalid("missing trash parent"))?;
+        let dir = trash_directory(root)?;
+        match crate::namespace::observe_target(&dir, b"info", crate::namespace::Observation::Follow)
+        {
+            Ok(fd) => {
+                if File::from(fd).metadata().map_err(|e| io_error(e, root))?.is_dir() {
+                    return Ok(true);
+                }
+            },
+            Err(rustix::io::Errno::NOENT) => {},
+            Err(e) => return Err(io_error(e.into(), &root.join("info"))),
+        }
+    }
+    Ok(false)
 }
 
 /// Move one object into the trash and write its `.trashinfo`.
