@@ -1081,6 +1081,9 @@ argv=[{literal="60"}]
         expect_equal(drop_bookmarks.read_text(), drop_data, case=args.output.name)
     if result.returncode:
         raise SystemExit(f"GUI smoke failed ({result.returncode}):\n{result.stderr}")
+    if a11y_probe:
+        for parent in (home, home / "folder"):
+            expect_equal((parent / "file2.txt").read_bytes(), b"second file", case="accessible toolbar paste")
     if environment.get("HICS_FM_SMOKE_QUICKVIEW") == "1" and any(
         environment.get("HICS_FM_SMOKE_" + flag) == "1" for flag in ("OVERSIZED", "RESTRICTED")
     ):

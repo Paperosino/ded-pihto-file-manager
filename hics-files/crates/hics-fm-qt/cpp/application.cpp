@@ -3215,9 +3215,9 @@ void SmokeProbe::check() {
     // The probe reports its own failure through `QCoreApplication::exit` and yields to the
     // ordinary probe only after its last stage, so a broken tree never reaches the capture.
     // The stage machine is defined below `check()`; the include only calls it.
-    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") && m_a11yStage < 9) {
+    if (qEnvironmentVariableIsSet("HICS_FM_SMOKE_A11Y") && m_a11yStage < 10) {
 #include "smoke_a11y.inc"
-        if (m_a11yStage < 9) return;
+        if (m_a11yStage < 10) return;
     }
 
     // Keymap proof (REQ-KBD §7): Ctrl+F opens the filter, Ctrl+H toggles hidden entries.
@@ -10065,7 +10065,7 @@ void SmokeProbe::checkAccessibility() {
         finishSmoke(code);
     };
     // Stages: 0/1 the Details tree, 2 the icon grid, 3 the modal, 4 the copy milestones,
-    // 5 the error politeness, 6/7 the real paste, 8 done. `m_a11yStage` is awaited.
+    // 5 the error politeness, 6/7 the real paste, 8 filter, 9 return to home, 10 done. `m_a11yStage` is awaited.
     switch (m_a11yStage) {
     case 0: {
         switch (accessibilityTreeState()) {
@@ -10311,7 +10311,7 @@ void SmokeProbe::checkAccessibility() {
         // (REQ-A11Y-027). Copy and Paste are pressed through the toolbar buttons.
         auto* model = root->findChild<QObject*>("folderModel");
         if (!model) { fail(722, "the folder model is missing"); return; }
-        QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 0), Q_ARG(int, 0));
+        QMetaObject::invokeMethod(model, "selectRow", Q_ARG(int, 1), Q_ARG(int, 0));
         view->forceActiveFocus();
         auto* window = qobject_cast<QQuickWindow*>(root);
         auto* copyButton = root->findChild<QQuickItem*>("copyFilesButton");
@@ -10338,6 +10338,22 @@ void SmokeProbe::checkAccessibility() {
             if (!pasteButton || !pasteButton->isEnabled()) {
                 if (m_a11yRetries++ < 300) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
                 fail(724, "the copy did not make Paste available");
+                return;
+            }
+            // A paste into the source directory can stop at collision resolution.
+            // Copy file2.txt into the fixture's distinct folder through the real toolbar.
+            auto* model = root->findChild<QObject*>("folderModel");
+            if (!model) { fail(722, "missing destination model"); return; }
+            if (!m_a11yDestinationRequested) {
+                m_a11yDestinationRequested = true;
+                QMetaObject::invokeMethod(model, "openRow", Q_ARG(int, 0));
+                QTimer::singleShot(20, this, &SmokeProbe::check);
+                return;
+            }
+            if (model->property("busy").toBool()
+                || !model->property("location").toString().endsWith("/folder")) {
+                if (m_a11yRetries++ < 300) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+                fail(724, "the paste destination did not open");
                 return;
             }
             m_a11yPastePressed = true;
@@ -10391,7 +10407,22 @@ void SmokeProbe::checkAccessibility() {
             if (starts > 1) { fail(728, "the paste announced its start more than once"); return; }
             seenStart = true;
         }
+        if (!seenStart || !seenFinish)
+            qWarning() << "paste announcements" << spoken.first.mid(m_a11yBaseline) << "reported" << reported;
         if (!seenStart || !seenFinish) { fail(729, "the paste did not announce both its start and its end"); return; }
+        m_a11yStage = 9;
+        m_a11yRetries = 0;
+        QMetaObject::invokeMethod(folder, "goBack");
+        QTimer::singleShot(20, this, &SmokeProbe::check);
+        return;
+    }
+    case 9: {
+        if (folder->property("count").toInt() != m_expected ||
+            folder->property("location").toString().endsWith("/folder")) {
+            if (++m_a11yRetries < 300) { QTimer::singleShot(20, this, &SmokeProbe::check); return; }
+            fail(729, "did not return to the original folder after paste");
+            return;
+        }
         finishA11y();
         return;
     }
@@ -10438,7 +10469,7 @@ void SmokeProbe::finishA11y() {
         "real paste start/end\n",
         m_a11yProgress.starts, m_a11yProgress.intermediates, m_a11yProgress.finishes);
     // Done with the accessibility stages: the ordinary probe continues to its capture.
-    m_a11yStage = 9;
+    m_a11yStage = 10;
     auto* root = m_engine.rootObjects().value(0);
     auto* view = root ? root->findChild<QQuickItem*>("folderView") : nullptr;
     if (view) QMetaObject::invokeMethod(view, "focusContent");

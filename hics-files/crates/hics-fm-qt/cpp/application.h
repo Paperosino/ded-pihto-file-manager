@@ -164,6 +164,7 @@ private:
     bool m_a11yModalFocused = false;
     /// The copy->paste route: whether the Paste button was pressed for the probe.
     bool m_a11yPastePressed = false;
+    bool m_a11yDestinationRequested = false;
     /// The `modeReady` connection is made once, when the icon grid is first switched to.
     bool m_a11yGridSignalsConnected = false;
     /// How many messages the recorder held before the current milestone batch, so each
