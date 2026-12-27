@@ -20939,9 +20939,29 @@
       "source": "docs/spec/20-security.md",
       "line": 103,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/preview_transport.rs",
+        "crates/hics-fm-qt/src/preview/worker.rs",
+        "crates/hics-fm-qt/src/preview.rs",
+        "crates/hics-fm-qt/src/thumbnail_runtime.rs",
+        "crates/hics-fm-qt/src/thumbnail_reply.rs",
+        "crates/hics-fm-backend-local/src/thumbnails/png.rs",
+        "crates/hics-fm-qt/cpp/preview_decode.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SEC-007.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:GALLERY",
+        "gui:QUICKVIEW",
+        "rust:hics-fm-qt:preview::tests::png_dimensions_are_checked_before_qml_receives_the_data",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::normal_reply_requires_complete_png_before_cache_write",
+        "rust:hics-fm-qt:preview::transport::tests::rejects_broken_png_envelopes",
+        "rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate",
+        "script:media-preview",
+        "script:preview-raster",
+        "script:thumbnail-isolation"
+      ]
     },
     {
       "id": "REQ-SEC-008",

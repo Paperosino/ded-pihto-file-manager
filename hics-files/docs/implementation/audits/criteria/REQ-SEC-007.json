@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "REQ-SEC-007",
+  "spec": "| REQ-SEC-007 | Результат MUST возвращаться как fd с уже закодированным изображением фиксированного формата (PNG/WebP), с проверкой размера на стороне родителя. | MUST |",
+  "build": "e9577b14, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Проверен реальный PNG на границе helper и родителя. Отдельная регрессия до исправления принимала 33 байта PNG без IDAT и IEND. Ограничения описаны в PREVIEW_INTEGRATION.md.",
+  "criteria": [
+    {
+      "condition": "Возврат изображения через fd",
+      "route": "Вывод декодера в дубликат memfd и запечатывание до чтения",
+      "expected": "Дубликат не позволяет заменить байты, обрезать или дополнить результат",
+      "observed": "Проверены неизменяемость после запечатывания, независимый PNG и изоляция рабочего процесса.",
+      "check": "script:thumbnail-isolation + rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate",
+      "probes": [
+        "script:thumbnail-isolation",
+        "rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Фиксированный формат изображения",
+      "route": "Декодирование фото и медиа, проверка ответа до передачи в QML",
+      "expected": "Только целая структура PNG 8-bit RGB/RGBA",
+      "observed": "Неполные префиксы, подмена формата, повреждённые CRC, пропущенный IDAT и хвост отвергнуты.",
+      "check": "script:media-preview + script:preview-raster + gui:QUICKVIEW + gui:GALLERY + rust:hics-fm-qt:preview::transport::tests::rejects_broken_png_envelopes",
+      "probes": [
+        "script:media-preview",
+        "script:preview-raster",
+        "gui:QUICKVIEW",
+        "gui:GALLERY",
+        "rust:hics-fm-qt:preview::transport::tests::rejects_broken_png_envelopes"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Родитель ограничивает размер",
+      "route": "До выделения буфера и публикации в кэше",
+      "expected": "Лимиты 32 МиБ и 512 КиБ для ответа, границы растра и меньшего класса",
+      "observed": "Большой ответ отклонён до чтения, проверены размеры основного изображения и дополнительной миниатюры.",
+      "check": "rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate + rust:hics-fm-qt:preview::thumbnail_runtime::tests::normal_reply_requires_complete_png_before_cache_write + rust:hics-fm-qt:preview::tests::png_dimensions_are_checked_before_qml_receives_the_data",
+      "probes": [
+        "rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate",
+        "rust:hics-fm-qt:preview::thumbnail_runtime::tests::normal_reply_requires_complete_png_before_cache_write",
+        "rust:hics-fm-qt:preview::tests::png_dimensions_are_checked_before_qml_receives_the_data"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

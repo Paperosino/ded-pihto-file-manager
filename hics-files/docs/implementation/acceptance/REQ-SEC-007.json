@@ -1,0 +1,164 @@
+{
+  "id": "REQ-SEC-007",
+  "schema": 2,
+  "sources": "39a2984279a2972b8f9efa3d935f448216fb0ecad64fb7b76a299ec3f62ffd2b",
+  "requirement": "2ceefe3a1a6815e4be5537f9f39b1ad03ae0a8fc80475e2400f284068dc67409",
+  "matrix": "009b4cbcbcb913d7f97cce04d2e7e94baeb73625646c6999d60065cd007ab519",
+  "spec": "930155a91ed11499f4c5ba6bf1e0989f1dfdf500f9dde37de8e962132501d46d",
+  "status": "PASS",
+  "mode": "development",
+  "base": "d662f84d5496e9355f74616c4f51147080573f44",
+  "binary": "db92e2c3fceb47762d66ea03ba4f49bbbc0be81c5d4d90db590eda68cc05c24f",
+  "cli": "85ad3c52680d80d5b4be0bfeaf089273ae9cffee5695c4d7d1d5c2c66f2d9538",
+  "environment": "7a2a38819d4d27208328659c266009eabcb54ee2aaea3a2c55ba8e62c09ecd49",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7da6b8de1b6f965426922fe51710ea2e22265feee0916c704f885838e5cfe7aa"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "ba594e39d96f5d13be9f6704af3682bf2b55498071ee00dcf7c60bf2dd3ae9eb",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "70b2373854fee35ccae0a0242b55303ed365c887957645350431c140f5516a88",
+      "cacheKey": "aa101e4c6523d0f6961b226fc36516f650078ea232ff34619020834225e05b85",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "b3eeec10390934a217d7337f664536625e64c803e8880c034c7aaf321d88645d",
+      "cacheKey": "0010c5589c56667133f14e75cc49926290e4bd5fbad16356979e6fe6535fefad",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e8067b16d4daa3d30919ef58b79652c27580dd2be2ff76327fcb010472c4e05e",
+      "cacheKey": "48a2fa46b3d0a9342f19ecda3100be8f41b45cf7faac71f3a4168af49c40e2e5",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::tests::png_dimensions_are_checked_before_qml_receives_the_data": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3c64ee1460017d53d3832ce5ff4851382f4afdf9cdfc80278c8498d7f1fda613",
+      "cacheKey": "b0280707be06ebafe9935a04809556edcd77e1cc588b5e840e6df8d44b738709",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::thumbnail_runtime::tests::normal_reply_requires_complete_png_before_cache_write": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "576ca46d6d94a9e3db870214764f3b5152fb752d456f9f349930572777a8347d",
+      "cacheKey": "6fdd0e9eb08378c7babf074089d417022bf595c62a5f83c74e6e86ececef95af",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::transport::tests::rejects_broken_png_envelopes": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "456c9341ff1e60193deda9f4480f89fd5a454fb841c0ba431aaef2251eb190cb",
+      "cacheKey": "0084348c0da66e0eb11d61227b62ffad6188dc07a4e62f871d651f287d3e8111",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3c6cfba4f647ebba46d9382de7ccc342fc5c142773ced5bac5ae0dee99a92846",
+      "cacheKey": "da28c9ca3f44a06659173624808537bf810b796e9d442e8401eab612cf2d2d0d",
+      "reused": false
+    },
+    "script:media-preview": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d995c2bb733b124de6b476e0222b0db06ea21f1c9db412fbe36afbcebb7d1ffc"
+    },
+    "script:preview-raster": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "9f92e7c97f54e69db5a6dfc22e426c13cc04f9c6a5747cdb1760e0bda5e5f684"
+    },
+    "script:thumbnail-isolation": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "88a01dd8ee6861d5810155c089a8bc27fc9d0016660dc2f0eb4a283c21b351b1"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5948471212011c7a76d06e9c6546caa68cd7086cbb267e037b6cf988738e3f08",
+      "cacheKey": "f1a03b81a01589f3baa20849341d47e8fb5fb3f1f2349d452d88c62c25202340",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "7b4840784a3a659e2b4c8a601a58c86c156bceace1226d272fa593650e096370",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0df5e190ab6aca2f28cb55deb439c3076f4880e8dab5748fb20ae95b40cd9869",
+      "cacheKey": "2950dd99c8aeaac110ea233921384206983e5964e488bb44018cea1f6e5213f1",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5f33ac59ed4620aa4a3980a090a96997e3d8a30d6dc0079dc3b02643dc5a089f",
+      "cacheKey": "0135673b9681df99747a6c16159e000bbed67d97e8d2f0592ade75cbca47355a",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "fca99b4340c64d70f780b9d1cd0eeaf46ce53368685ca472581c668701f2a3d3",
+      "cacheKey": "fe44b085f5a679598ae5295331044398ff16f7b4be6d62be09b25f798f8045b9",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7aa6ba1f583e69969c86052b34561fef84af881101c99aced35978c7fddeb020"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "84f26dfe1cbf8063afc2b08823921ecd46faf1de2339977edb858b90b02e746f"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "833916cbf6baf52ba7a5e6f1993ce587fbd68bf0d5a1ac92ded53ab0604d88f6"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4e9a66a2e1274430128bf4128c2b88b9aecd2a03e73396eb459552aa057e86c9"
+    }
+  },
+  "frames": {
+    "GALLERY": {
+      "path": "GALLERY/frames/544427-48.png",
+      "png": "3c7c2663fa0bcfd9f9631eb821ee6232b46ec12d0fc696e2ba50de8fd4169b2c",
+      "observation": "Зелёный тестовый растр соответствует выбранной миниатюре. Боковые сведения, кнопки и лента под изображением не перекрываются."
+    },
+    "QUICKVIEW": {
+      "path": "QUICKVIEW/frames/544874-25.png",
+      "png": "d232380dc1c3d09ebaaa7c50f909d602ec82a7ca2ed3c8030c6aa3e62516ecbf",
+      "observation": "После закрытия фокус вернулся на file2.txt. На промежуточных кадрах просмотрены текст, отказ для повреждённого файла и красное изображение внутри области просмотра."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/544979-5.png",
+      "png": "8eb0f00ade713e59df38aa477a3635f3da7ad09ce7a69325fd3aef54332b9885",
+      "observation": "Во время перехода к значкам просвечивают уходящие строки. Три элемента и подсказка размера остаются в пределах панели."
+    }
+  }
+}
