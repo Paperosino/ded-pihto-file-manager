@@ -236,10 +236,35 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Обход предков без открытия ..",
+      "expected": "Два прохода с привязкой к исходному дескриптору и отказом при перенаправлении",
+      "observed": "Подменённый каталог, ссылка на исходный inode, перемещение предка на той же глубине и отсоединённое монтирование отклонены.",
+      "route": "crates/hics-fm-backend-local/src/ancestry.rs",
+      "check": "rust:hics-fm-backend-local:ancestry::tests::confined_trace_rejects_replaced_and_redirected_components + rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth + rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount",
+      "probes": [
+        "rust:hics-fm-backend-local:ancestry::tests::confined_trace_rejects_replaced_and_redirected_components",
+        "rust:hics-fm-backend-local:ancestry::tests::reparented_ancestor_changes_chain_even_with_same_leaf_and_depth",
+        "rust:hics-fm-backend-local:ancestry::tests::rename_rejects_detached_mount"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Граница повторного открытия удалённого файла",
+      "expected": "Обычные флаги не разрешают числовую ссылку, явный путь сохраняет идентичность",
+      "observed": "Проверены отказ BENEATH и NO_MAGICLINKS и независимость смещений после unlink.",
+      "route": "crates/hics-fm-backend-local/src/namespace.rs",
+      "check": "rust:hics-fm-backend-local:namespace::tests::regular_pin_requires_numeric_magic_link + rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent",
+      "probes": [
+        "rust:hics-fm-backend-local:namespace::tests::regular_pin_requires_numeric_magic_link",
+        "rust:hics-fm-backend-local:namespace::tests::reopening_survives_unlink_and_keeps_offsets_independent"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Открытие MUST использовать `openat2` с `RESOLVE_BENEATH` \\| `RESOLVE_NO_MAGICLINKS`, а где нужно — `RESOLVE_NO_SYMLINKS`.",
       "verdict": "NOT RUN",
-      "reason": "Остались числовая ссылка procfs для reopen_pin, подъём ancestry через .., сверка всех входов и иных бэкендов. При EXDEV обычная навигация O_PATH допускает соседнюю цель без BENEATH. Сравнение перед unlinkat не атомарно."
+      "reason": "Нужна проверка остальных входов и бэкендов. Остаются числовая ссылка procfs для reopen_pin и EXDEV при навигации O_PATH. Сравнение перед unlinkat не атомарно."
     }
   ],
-  "criteria_change": "Дополнительные пробы d48a8323. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены."
 }

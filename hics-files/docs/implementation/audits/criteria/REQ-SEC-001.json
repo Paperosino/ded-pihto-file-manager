@@ -64,10 +64,22 @@
       "verdict": "PASS"
     },
     {
+      "condition": "Первичный индекс ZIP при зарегистрированном обработчике",
+      "expected": "Изолировать центральный каталог и проверить ответ",
+      "observed": "CLI запускает zip-index на каждом уровне. Проверены чтение, копирование, извлечение, восстановление и отказ при ошибке CRC. Отдельно проверены подмена и усечение IPC.",
+      "route": "crates/hics-fm-backend-archive/src/index/wire.rs",
+      "check": "rust:hics-fm-backend-archive:index::wire::tests::rejects_forged_zip_index + script:archive-boundary",
+      "probes": [
+        "rust:hics-fm-backend-archive:index::wire::tests::rejects_forged_zip_index",
+        "script:archive-boundary"
+      ],
+      "verdict": "PASS"
+    },
+    {
       "condition": "Все декодеры недоверенного контента (изображения, видео, PDF, архивы, шрифты, MIME-magic для больших файлов) MUST выполняться в отдельном процессе.",
       "verdict": "NOT RUN",
-      "reason": "Остаются шифрованные записи, центральный каталог ZIP, вызовы библиотеки без регистрации процесса и другие классы декодеров."
+      "reason": "Повторный разбор ZIP в edit.rs и protected.rs, вызовы библиотеки без регистрации процесса и остальные классы недоверенного контента требуют проверки и изоляции."
     }
   ],
-  "criteria_change": "Диагностика df8c8b35. Исходные пороги и открытые условия сохранены."
+  "criteria_change": "Дополнительные пробы 52a7b04b. Исходные пороги и открытые условия сохранены."
 }

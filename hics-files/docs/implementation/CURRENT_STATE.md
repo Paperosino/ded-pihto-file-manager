@@ -1,5 +1,7 @@
 # Передача разработки HICS Files
 
+27 декабря · 52a7b04b. 1808 met, 22 partial, 48 unassessed. ZIP, CAB, обход предков, Wayland и RustSec — [10 ID](sessions/20261225T182913Z.md).
+
 27 декабря · d48a8323. 1808 met, 22 partial, 48 unassessed. Проверены 10 ID. M-05, наблюдение ссылок и групповые копии описаны в [журнале](sessions/20261225T182913Z.md).
 
 27 декабря · e8efaa93. 1808 met, 22 partial, 48 unassessed. [Проверены 10 ID](sessions/20261225T182913Z.md). Изменены ACL, фокус панели, проверка RTL и F5.
