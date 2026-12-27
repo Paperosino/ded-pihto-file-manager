@@ -149,7 +149,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         )?;
         return Ok(());
     }
-    let cpus = std::thread::available_parallelism()?.get();
+    // The chooser must neither own FileManager1 nor forward activation.
+    let provider =
+        std::env::var_os("HICS_FM_PORTAL_PROVIDER").as_deref() == Some(std::ffi::OsStr::new("1"));
+    if provider && std::env::args_os().len() != 1 {
+        return Err("FileChooser service takes no arguments".into());
+    }
+    let cpus = if provider { 2 } else { std::thread::available_parallelism()?.get() };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(cpus)
         .max_blocking_threads(hics_fm_qt::blocking_limit())
@@ -159,7 +165,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     hics_fm_qt::install_trash_data_home(storage.data_root())?;
     storage.install()?;
     let smoke = std::env::args_os().any(|a| a == "--smoke-test");
-    let _desktop = if !smoke || std::env::var_os("HICS_FM_TEST_MANAGER").is_some() {
+    let _desktop = if !provider && (!smoke || std::env::var_os("HICS_FM_TEST_MANAGER").is_some()) {
         let owner = runtime.block_on(hics_fm_qt::desktop_owner());
         if matches!(owner, hics_fm_qt::DesktopOwner::Forwarded) {
             return Ok(());

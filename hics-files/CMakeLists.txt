@@ -57,3 +57,13 @@ endif()
 
 install(FILES data/org.hics.Files.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES data/dbus/org.freedesktop.FileManager1.xml DESTINATION "${CMAKE_INSTALL_DATADIR}/hics-files/dbus")
+
+# Never replace the shell's hics.portal (Inhibit) or edit portals.conf.
+option(HICS_INSTALL_FILECHOOSER "Install HICS Files portal activation metadata" OFF)
+if(HICS_INSTALL_FILECHOOSER)
+    set(provider_service org.freedesktop.impl.portal.desktop.hicsfiles.service)
+    configure_file("data/dbus/${provider_service}.in" "${provider_service}" @ONLY)
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${provider_service}"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/dbus-1/services" COMPONENT FileChooser)
+    install(FILES data/hicsfiles.portal DESTINATION "${CMAKE_INSTALL_DATADIR}/xdg-desktop-portal/portals" COMPONENT FileChooser)
+endif()

@@ -1,0 +1,193 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Hics.Files 1.0
+import Hics.Native
+
+// One window for the service, one fresh dialog and FolderModel for each request.
+// Never use the caller's free-form strings for the window title or consent action.
+ApplicationWindow {
+    id: host
+    property FilePicker activePicker: null
+    function syncRequest() {
+        const input = portalProvider.request;
+        if (activePicker && activePicker.input.token === input.token)
+            return;
+        if (activePicker) {
+            const retired = activePicker;
+            activePicker = null;
+            retired.close();
+            retired.destroy();
+        }
+        if (!input.token) {
+            hide();
+            return;
+        }
+        activePicker = factory.createObject(contentItem, {
+            input: input
+        });
+        if (!activePicker) {
+            portalProvider.finish(input.token, [], true);
+            return;
+        }
+        show();
+        activePicker.open();
+        requestActivate();
+    }
+    function respond(sender, uris) {
+        if (sender !== activePicker || sender.input.token !== portalProvider.request.token)
+            return;
+        portalProvider.finish(sender.input.token, uris, uris.length === 0);
+    }
+    onClosing: event => {
+        event.accepted = false;
+        if (activePicker)
+            respond(activePicker, []);
+    }
+    Component.onCompleted: syncRequest()
+    objectName: "portalPickerWindow"
+    title: qsTr("File access")
+    visible: false
+    color: Theme.surface
+    font.family: Theme.fontFamily
+    minimumWidth: Math.min(Theme.scaled(440), Screen.width)
+    minimumHeight: Math.min(Theme.scaled(520), Screen.height)
+    width: Math.min(Theme.scaled(680), Screen.width)
+    height: Math.min(Theme.scaled(680), Screen.height)
+    Connections {
+        function onRequestChanged() {
+            host.syncRequest();
+        }
+        target: portalProvider
+    }
+    Component {
+        id: factory
+        FilePicker {
+            id: picker
+            required property var input
+            readonly property bool saving: !!input.save
+            readonly property string targetUri: saving && nameField.text.length && currentUri.length ? portalProvider.saveUri(currentUri, nameField.text) : ""
+            property list<string> resultUris: []
+            onTargetUriChanged: replaceConsent.checked = false
+            onPicked: uris => {
+                if (saving && (!confirmationAllowed || !targetUri.length))
+                    return;
+                resultUris = saving ? [targetUri] : uris;
+            }
+            Connections {
+                function onClosed() {
+                    host.respond(picker, picker.resultUris);
+                }
+                function onAboutToHide() {
+                    namePaste.invalidateScope();
+                }
+                target: picker
+            }
+            objectName: "portalPicker"
+            controlPrefix: "portalPicker"
+            localOnly: true
+            mode: saving || input.directory ? FilePicker.SelectFolder : input.multiple ? FilePicker.OpenFiles : FilePicker.OpenFile
+            startDirectory: input.currentFolder ?? ""
+            confirmText: saving ? qsTr("Save") : foldersOnly ? qsTr("Select folder") : qsTr("Open")
+            confirmationAllowed: !saving || (targetUri.length > 0 && !nameField.inputMethodComposing && !namePaste.confirmationBlocked && replaceConsent.checked)
+            width: parent ? parent.width - Theme.spaceXL : host.width
+            height: parent ? parent.height - Theme.spaceXL : host.height
+            header: ColumnLayout {
+                spacing: Theme.spaceS
+                Label {
+                    objectName: "portalPickerCaller"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    Layout.topMargin: Theme.spaceXL
+                    //: %1 is the application ID verified by the desktop portal.
+                    text: picker.input.appId ? qsTr("Requested by %1").arg(picker.input.appId) : qsTr("Local application")
+                    textFormat: Text.PlainText
+                    font.pixelSize: Theme.fontBodyMedium
+                    elide: Text.ElideMiddle
+                    color: Theme.primary
+                }
+                Label {
+                    objectName: "portalPickerTitle"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    text: picker.input.title || picker.confirmText
+                    textFormat: Text.PlainText
+                    font.pixelSize: Theme.fontDialogTitle
+                    elide: Text.ElideRight
+                    color: Theme.mOnSurface
+                }
+                TextField {
+                    id: nameField
+                    objectName: "portalPickerSaveName"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    visible: picker.saving
+                    implicitHeight: Math.max(Theme.touchTargetSize, Theme.scaled(40))
+                    text: picker.input.currentName || ""
+                    placeholderText: qsTr("File name")
+                    placeholderTextColor: Theme.mOnSurfaceVariant
+                    Accessible.name: placeholderText
+                    selectByMouse: true
+                    color: Theme.mOnSurface
+                    selectedTextColor: Theme.mOnPrimaryContainer
+                    selectionColor: Theme.primaryContainer
+                    font.family: Theme.fontFamily
+                    background: Rectangle {
+                        color: Theme.surfaceContainer
+                        radius: Theme.radiusSmall
+                        border.color: nameField.activeFocus ? Theme.focusRingColor : Theme.outline
+                        border.width: nameField.activeFocus ? Theme.focusStrokeWidth : 1
+                    }
+                    ContextMenu.menu: TextPasteMenu {
+                        editor: nameField
+                        policy: namePaste
+                    }
+                }
+                FilenamePastePolicy {
+                    id: namePaste
+                    target: nameField
+                    plainText: true
+                }
+                TextPasteStatus {
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    policy: namePaste
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    visible: picker.saving && !!nameField.text && !!picker.currentUri && !picker.targetUri
+                    text: qsTr("Enter a valid file name without slashes.")
+                    textFormat: Text.PlainText
+                    color: Theme.error
+                    wrapMode: Text.Wrap
+                    Accessible.role: Accessible.AlertMessage
+                }
+                ToolbarButton {
+                    id: replaceConsent
+                    objectName: "portalPickerReplaceConsent"
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.leftMargin: Theme.space2XL
+                    Layout.rightMargin: Theme.space2XL
+                    visible: picker.saving
+                    enabled: picker.settled && !picker.pathEdited && !!picker.targetUri
+                    text: qsTr("Allow replacement if a file with this name exists")
+                    symbol: checked ? "check_box" : "check_box_outline_blank"
+                    checkable: true
+                    wrapText: true
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.checked: checked
+                }
+            }
+        }
+    }
+}

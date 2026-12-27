@@ -1,0 +1,209 @@
+#ifdef CLIENT
+// Independent Flatpak client. No access to provider internals or its Qt instance.
+#include <gio/gio.h>
+#include <cstring>
+
+struct Reply {
+    GMainLoop *loop;
+    gchar *handle = nullptr;
+    GVariant *response = nullptr;
+};
+
+static void receive(GDBusConnection *, const gchar *, const gchar *path,
+                    const gchar *, const gchar *, GVariant *args, gpointer data) {
+    auto *reply = static_cast<Reply *>(data);
+    if (g_strcmp0(path, reply->handle) == 0) {
+        reply->response = g_variant_ref(args);
+        g_main_loop_quit(reply->loop);
+    }
+}
+
+static void request(GDBusConnection *bus, const char *title) {
+    const bool directory = !strcmp(title, "directory");
+    const bool cancel = !strcmp(title, "cancel");
+    const bool multiple = !strcmp(title, "multiple");
+    const bool save = !strcmp(title, "save");
+    GVariantBuilder opts;
+    g_variant_builder_init(&opts, G_VARIANT_TYPE_VARDICT);
+    g_variant_builder_add(&opts, "{sv}", "handle_token", g_variant_new_string(title));
+    if (multiple) g_variant_builder_add(&opts, "{sv}", "multiple", g_variant_new_boolean(true));
+    if (directory) g_variant_builder_add(&opts, "{sv}", "directory", g_variant_new_boolean(true));
+    if (save) g_variant_builder_add(&opts, "{sv}", "current_name", g_variant_new_string("response.txt"));
+    Reply reply{g_main_loop_new(nullptr, false)};
+    const auto service = "org.freedesktop.portal.Desktop";
+    const auto subscription = g_dbus_connection_signal_subscribe(bus, service,
+        "org.freedesktop.portal.Request", "Response", nullptr, nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
+        receive, &reply, nullptr);
+    GError *error = nullptr;
+    auto *result = g_dbus_connection_call_sync(bus, service, "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.FileChooser", save ? "SaveFile" : "OpenFile",
+        g_variant_new("(ssa{sv})", "", title, &opts), G_VARIANT_TYPE("(o)"),
+        G_DBUS_CALL_FLAGS_NONE, 4000, nullptr, &error);
+    if (!result) g_error("%s call failed: %s", title, error->message);
+    g_variant_get(result, "(o)", &reply.handle);
+    g_variant_unref(result);
+    guint timer = g_timeout_add_seconds(9, [](gpointer p) -> gboolean {
+        g_main_loop_quit(static_cast<GMainLoop *>(p));
+        return G_SOURCE_REMOVE;
+    }, reply.loop);
+    g_main_loop_run(reply.loop);
+    if (!reply.response) g_error("Missing %s reply", title);
+    g_source_remove(timer);
+    g_dbus_connection_signal_unsubscribe(bus, subscription);
+    g_main_loop_unref(reply.loop);
+    g_free(reply.handle);
+    guint status = 0;
+    GVariant *payload;
+    g_variant_get(reply.response, "(u@a{sv})", &status, &payload);
+    gchar **uris = nullptr;
+    g_variant_lookup(payload, "uris", "^as", &uris);
+    if (status != (cancel ? 1u : 0u)) g_error("%s status %u", title, status);
+    const guint count = uris ? g_strv_length(uris) : 0;
+    if (count != (cancel ? 0u : (multiple ? 2u : 1u))) g_error("Wrong URI count for %s", title);
+    bool sawFile = false, sawOther = false;
+    for (guint index = 0; index < count; ++index) {
+        auto *path = g_filename_from_uri(uris[index], nullptr, nullptr);
+        auto *prefix = g_strconcat(g_get_user_runtime_dir(), "/doc/", nullptr);
+        if (!path || !g_str_has_prefix(path, prefix) || strstr(path, "/../")) g_error("%s grant outside Documents", title);
+        if (save) {
+            if (!g_str_has_suffix(path, "/response.txt") ||
+                !g_file_set_contents(path, "sandbox proof", -1, &error))
+                g_error("Could not save result: %s", error ? error->message : "wrong name");
+        } else {
+            auto *target = directory ? g_build_filename(path, "child.txt", nullptr) : g_strdup(path);
+            gchar *body = nullptr;
+            if (!g_file_get_contents(target, &body, nullptr, &error))
+                g_error("Unreadable %s grant", title);
+            if (multiple && !strcmp(body, "another proof")) sawOther = true;
+            else if (!strcmp(body, directory ? "directory proof" : "file proof")) sawFile = true;
+            else g_error("Wrong %s payload", title);
+            g_free(body);
+            g_free(target);
+        }
+        g_free(prefix);
+        g_free(path);
+    }
+    if (multiple && !(sawFile && sawOther)) g_error("Missing or repeated selection");
+    g_strfreev(uris);
+    g_variant_unref(payload);
+    g_variant_unref(reply.response);
+    g_print("PASS independent client %s\n", title);
+}
+
+int main(int argc, char **argv) {
+    if (argc != 3 || !g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS)) return 3;
+    auto *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+    if (!bus) return 4;
+    request(bus, "file");
+    request(bus, "directory");
+    request(bus, "cancel");
+    request(bus, "multiple");
+    request(bus, "save");
+    g_object_unref(bus);
+    return g_file_test(argv[1], G_FILE_TEST_EXISTS) || g_file_test(argv[2], G_FILE_TEST_EXISTS);
+}
+#else
+#include <QGuiApplication>
+#include <QQuickWindow>
+#include <QQuickItem>
+#include <QTest>
+#include <QTimer>
+
+static QQuickItem *findItem(QQuickItem *root, const QString &name) {
+    if (!root || !root->isVisible()) return nullptr;
+    if (root->objectName() == name) return root;
+    for (auto *child : root->childItems())
+        if (auto *hit = findItem(child, name)) return hit;
+    return nullptr;
+}
+
+static bool hasName(QQuickItem *item, const QString &name) {
+    // The model isolates display names with bidi controls.
+    auto text = item->property("text").toString();
+    for (ushort c = 0x2066; c <= 0x2069; ++c) text.remove(QChar(c));
+    if (text == name) return true;
+    for (auto *child : item->childItems())
+        if (hasName(child, name)) return true;
+    return false;
+}
+
+static bool click(QQuickWindow *window, QQuickItem *item) {
+    if (!item || !item->isEnabled()) return false;
+    auto point = item->mapToScene(item->boundingRect().center()).toPoint();
+    QTest::mouseMove(window, point);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, point);
+    return true;
+}
+
+static void drive() {
+    auto *timer = new QTimer(qApp);
+    QObject::connect(timer, &QTimer::timeout, timer, [] {
+        static QString previous;
+        static QString finished;
+        static int activated = 0;
+        static int frames = 0;
+        for (auto *window : QGuiApplication::allWindows()) {
+            auto *w = qobject_cast<QQuickWindow *>(window);
+            if (!w || !w->isVisible()) continue;
+            auto *root = w->contentItem();
+            auto *label = findItem(root, "portalPickerTitle");
+            if (!label) continue;
+            const auto title = label->property("text").toString();
+            if (title.isEmpty() || title == finished) continue;
+            if (title != "file" && title != "directory" && title != "cancel" && title != "save" && title != "multiple")
+                qFatal("Unexpected portal request");
+            if (previous != title) {
+                previous = title;
+                activated = 0;
+                frames = 0;
+            }
+            auto output = qEnvironmentVariable("PROVIDER_OUT") + "/" + title + ".png";
+            if (++frames == 20) w->grabWindow().save(output + ".failure.png");
+            auto *confirm = findItem(root, "portalPickerConfirm");
+            if (!confirm || label->opacity() < 1 || frames < 3) continue;
+            if (((title == "file" || title == "directory") && !activated)
+                || (title == "multiple" && activated < 2)) {
+                for (int i = 0; i < 8; ++i) {
+                    auto *row = findItem(root, "portalPickerRow" + QString::number(i));
+                    if (!row) continue;
+                    const QString name = title == "directory" ? "Shared" :
+                        (activated ? "other.txt" : "request #1.txt");
+                    if (hasName(row, name) && click(w, row)) {
+                        ++activated;
+                        break;
+                    }
+                }
+                return;
+            }
+            if (title == "directory") {
+                auto *path = findItem(root, "portalPickerDestinationInput");
+                if (!path || !path->property("text").toString().endsWith("/Shared")) return;
+            }
+            auto *caller = findItem(root, "portalPickerCaller");
+            if (!caller || !caller->property("text").toString().contains("org.example.PortalClient"))
+                qFatal("Dialog did not identify external application");
+            if (title == "save") {
+                auto *name = findItem(root, "portalPickerSaveName");
+                auto *consent = findItem(root, "portalPickerReplaceConsent");
+                if (!name || !consent || !consent->isEnabled()) continue;
+                if (name->property("text").toString() != "response.txt")
+                    qFatal("Save request lost its suggested filename");
+                if (!activated) {
+                    if (consent->property("checked").toBool() || confirm->isEnabled())
+                        qFatal("Save path consent was not explicit");
+                    activated = click(w, consent);
+                    return;
+                }
+            }
+            if (title != "cancel" && !confirm->isEnabled()) continue;
+            if (!w->grabWindow().save(output)) qFatal("Cannot save picker frame");
+            finished = title;
+            if (title == "cancel") QTest::keyClick(w, Qt::Key_Escape);
+            else click(w, confirm);
+            return;
+        }
+    });
+    timer->start(110);
+}
+Q_COREAPP_STARTUP_FUNCTION(drive)
+#endif

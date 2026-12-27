@@ -7796,4 +7796,44 @@ Details: %2</translation>
             <translation>Save</translation>
         </message>
     </context>
+    <context>
+        <name>PortalPicker</name>
+        <message>
+            <source>File access</source>
+            <translation>File access</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>Select folder</source>
+            <translation>Select folder</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Open</translation>
+        </message>
+        <message>
+            <source>Requested by %1</source>
+            <extracomment>%1 is the application ID verified by the desktop portal.</extracomment>
+            <translation>Requested by %1</translation>
+        </message>
+        <message>
+            <source>Local application</source>
+            <translation>Local application</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>File name</translation>
+        </message>
+        <message>
+            <source>Enter a valid file name without slashes.</source>
+            <translation>Enter a valid file name without slashes.</translation>
+        </message>
+        <message>
+            <source>Allow replacement if a file with this name exists</source>
+            <translation>Allow replacement if a file with this name exists</translation>
+        </message>
+    </context>
 </TS>

@@ -7842,4 +7842,44 @@ Details: %2</source>
             <translation>Сохранить</translation>
         </message>
     </context>
+    <context>
+        <name>PortalPicker</name>
+        <message>
+            <source>File access</source>
+            <translation>Доступ к файлам</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Сохранить</translation>
+        </message>
+        <message>
+            <source>Select folder</source>
+            <translation>Выбрать папку</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Открыть</translation>
+        </message>
+        <message>
+            <source>Requested by %1</source>
+            <extracomment>%1 is the application ID verified by the desktop portal.</extracomment>
+            <translation>Запрос от приложения %1</translation>
+        </message>
+        <message>
+            <source>Local application</source>
+            <translation>Локальное приложение</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Имя файла</translation>
+        </message>
+        <message>
+            <source>Enter a valid file name without slashes.</source>
+            <translation>Введите допустимое имя файла без косой черты.</translation>
+        </message>
+        <message>
+            <source>Allow replacement if a file with this name exists</source>
+            <translation>Разрешить замену файла с таким именем, если он существует</translation>
+        </message>
+    </context>
 </TS>

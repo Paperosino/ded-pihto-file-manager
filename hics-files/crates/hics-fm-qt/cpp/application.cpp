@@ -3,6 +3,7 @@
 #endif
 #include <unistd.h>
 #include "desktop_progress.h"
+#include "portal_provider.h"
 #include <QFontDatabase>
 #include <QScreen>
 #include <QRegularExpression>
@@ -551,6 +552,18 @@ void load_ui(QQmlApplicationEngine& engine) {
     // the bridge element the window declares, so registering it needs no native QML type
     // and no call into QML. Done at creation: the first dialog may open before any probe
     // step has run (spec 21 §3.6, REQ-A11Y-025/026).
+    if (qgetenv("HICS_FM_PORTAL_PROVIDER") == "1") {
+        QGuiApplication::setQuitOnLastWindowClosed(false);
+        auto* provider = new PortalProvider(&engine);
+        engine.rootContext()->setContextProperty("portalProvider", provider);
+        engine.load(QUrl(QStringLiteral("qrc:/hics/files/PortalPicker.qml")));
+        // Publish the service only after the request UI has loaded.
+        if (engine.rootObjects().isEmpty() || !provider->start()) {
+            qWarning("Cannot start the HICS Files chooser service");
+            QTimer::singleShot(0, &engine, [] { QCoreApplication::exit(1); });
+        }
+        return;
+    }
     engine.load(QUrl(QStringLiteral("qrc:/hics/files/HicsFileManager.qml")));
 }
 bool roots_ready(const QQmlApplicationEngine& engine) { return !engine.rootObjects().isEmpty(); }

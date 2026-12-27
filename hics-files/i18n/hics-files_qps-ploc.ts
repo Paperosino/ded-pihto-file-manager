@@ -7842,4 +7842,44 @@ Details: %2</source>
             <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
         </message>
     </context>
+    <context>
+        <name>PortalPicker</name>
+        <message>
+            <source>File access</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé áĉĉéšš···</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Ĥíĉš Fíĺéš: Šáṽé·</translation>
+        </message>
+        <message>
+            <source>Select folder</source>
+            <translation>Ĥíĉš Fíĺéš: Šéĺéĉţ ƒóĺđéŕ····</translation>
+        </message>
+        <message>
+            <source>Open</source>
+            <translation>Ĥíĉš Fíĺéš: Óṕéń·</translation>
+        </message>
+        <message>
+            <source>Requested by %1</source>
+            <extracomment>%1 is the application ID verified by the desktop portal.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ŕéqúéšţéđ ƀý %1·····</translation>
+        </message>
+        <message>
+            <source>Local application</source>
+            <translation>Ĥíĉš Fíĺéš: Ĺóĉáĺ áṕṕĺíĉáţíóń·····</translation>
+        </message>
+        <message>
+            <source>File name</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒíĺé ńámé···</translation>
+        </message>
+        <message>
+            <source>Enter a valid file name without slashes.</source>
+            <translation>Ĥíĉš Fíĺéš: Éńţéŕ á ṽáĺíđ ƒíĺé ńámé ŵíţĥóúţ šĺášĥéš.··············</translation>
+        </message>
+        <message>
+            <source>Allow replacement if a file with this name exists</source>
+            <translation>Ĥíĉš Fíĺéš: Áĺĺóŵ ŕéṕĺáĉéméńţ íƒ á ƒíĺé ŵíţĥ ţĥíš ńámé éẋíšţš·················</translation>
+        </message>
+    </context>
 </TS>

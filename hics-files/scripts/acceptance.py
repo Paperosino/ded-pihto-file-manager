@@ -528,6 +528,14 @@ def audit_script(stage,text):
         require("hics-fm-qml:" not in text and "Traceback" not in text,"Flatpak diagnostics")
     elif stage=="script:smart-folder":
         exact_lines(text,["PASS smart folder sidebar scope sort and copy"])
+    elif stage=="script:provider-contract":
+        exact_lines(text,["PASS provider contract Close reuse owner change unsupported options"])
+    elif stage=="script:portal-provider":
+        exact_lines(text,["PASS provider rejects direct sender","PASS independent client file",
+                          "PASS independent client multiple","PASS independent client directory","PASS independent client cancel",
+                          "PASS independent client save","PASS HICS provider external Flatpak open directory cancel"])
+    elif stage=="script:portal-install":
+        exact_lines(text,["PASS optional FileChooser service installation","PASS cold activation and bus shutdown"])
     elif stage=="script:portal-frontend":
         exact_lines(text,["PASS Flatpak desktop FileChooser file and directory"])
     elif stage=="script:chooser":
@@ -1333,6 +1341,9 @@ def commands(out,binary,cases,selected,base):
         "script:portal-trash":["bash","qa/portal/trash.sh",str(binary),str(out/"portal-trash")],
         "script:flatpak":PY+["qa/portal/flatpak.py",str(binary),str(out/"flatpak")],
         "script:smart-folder":["bash","qa/smart-folder/run.sh",binary,out/"smart-folder"],
+        "script:provider-contract":PY+["qa/portal/provider-contract.py",binary,out/"provider-contract"],
+        "script:portal-provider":["bash","qa/portal/provider.sh",binary,out/"portal-provider"],
+        "script:portal-install":["bash","qa/portal/provider-install.sh",binary,out/"portal-install"],
         "script:portal-frontend":["bash","qa/portal/frontend.sh",binary,out/"portal-frontend"],
         "script:chooser":["bash","qa/portal/run.sh",str(binary),str(out/"chooser")],
         "script:open-portal":["bash","scripts/test-portal.sh"],
