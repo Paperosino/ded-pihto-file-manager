@@ -420,6 +420,37 @@ def run(root, rtl, check_activation=False):
         if draft.is_symlink() or draft.stat().st_size:
             raise RuntimeError("re-created file was not empty")
 
+        def selection_action(name):
+            press("Selection")
+            activate_named(desktop, Atspi.Role.MENU_ITEM, name)
+            until(lambda: not visible_menu(desktop))
+
+        def expect_selection(action, *selected):
+            def matches():
+                if not rows(draft, copied):
+                    return False
+                return all(named_row(path).get_state_set().contains(Atspi.StateType.SELECTED)
+                           == (path in selected) for path in (draft, copied))
+            until(matches)
+            print("PASS AT-SPI selection", action, rtl, flush=True)
+
+        selection_action("Select all")
+        expect_selection("all", draft, copied)
+        for option, pattern, expected in (
+                ("Replace selection", "Draft ??.txt", (draft,)),
+                ("Add", "ren*.txt", (draft, copied)),
+                ("Subtract", "Draft*.txt", (copied,))):
+            selection_action("Select by pattern…")
+            enter_text("File name pattern", "*", pattern)
+            press(option)
+            press("Select")
+            until(lambda: not visible_named(desktop, button, "Replace selection"))
+            expect_selection(option, *expected)
+        selection_action("Invert selection")
+        expect_selection("invert", draft)
+        selection_action("Deselect")
+        expect_selection("clear")
+
         menu_action(draft, "Move to trash")
         until(lambda: not draft.exists() and (trashed.parent/draft.name).is_file() and single_row(copied))
         if set(destination.iterdir()) != {copied} or copied.read_bytes() != b"AT-SPI file":

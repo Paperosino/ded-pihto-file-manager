@@ -588,6 +588,7 @@ def plan(key, matrix, paths, strict=True):
         "REQ-INT-080": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-082": ("script:desktop-progress","gui:COPY"),
         "REQ-INT-083": ("script:desktop-progress","gui:COPY"),
+        "REQ-SEC-001": ("script:archive-legacy", "rust:hics-fm-backend-archive:archive_worker::member_tests::deflate_worker_limits_reads_to_the_requested_member"),
         "REQ-SEC-047": ("script:archive-boundary","script:archive-decode","script:archive-large","script:cab"),
         "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),

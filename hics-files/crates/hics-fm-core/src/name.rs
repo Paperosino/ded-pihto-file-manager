@@ -32,8 +32,11 @@ impl EntryName {
         Ok(Self(bytes.into_boxed_slice()))
     }
 
-    /// # Errors: returns an error when the operation fails.
-    pub(crate) fn validate(bytes: &[u8]) -> Result<(), NameError> {
+    /// Check a borrowed POSIX component without allocating or normalizing it.
+    ///
+    /// # Errors
+    /// Rejects empty names, dot entries, slash and NUL.
+    pub fn validate(bytes: &[u8]) -> Result<(), NameError> {
         if bytes.is_empty() || bytes == b"." || bytes == b".." {
             return Err(NameError::Reserved);
         }

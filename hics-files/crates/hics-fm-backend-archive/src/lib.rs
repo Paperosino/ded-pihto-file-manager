@@ -167,7 +167,8 @@ const OUTPUT_BLOCK: usize = 1024 * 1024;
 
 fn inflate(
     input: &mut dyn Input,
-    record: &Record,
+    compressed: u64,
+    size: u64,
     chunk: usize,
     ctx: Option<&OpContext>,
     emit: &mut impl FnMut(&[u8]) -> Result<()>,
@@ -176,8 +177,8 @@ fn inflate(
     let mut state = Decompress::new(false);
     let mut block = vec![0; chunk];
     // An extra byte detects excess output even if the claimed CRC matches the prefix.
-    let mut output = vec![0; (usize::try_from(record.size)? + 1).min(OUTPUT_BLOCK)];
-    let mut left = record.compressed;
+    let mut output = vec![0; (usize::try_from(size)? + 1).min(OUTPUT_BLOCK)];
+    let mut left = compressed;
     let mut available = &[] as &[u8];
     loop {
         if let Some(ctx) = ctx {
@@ -191,7 +192,7 @@ fn inflate(
         }
         let consumed = state.total_in();
         let produced = state.total_out();
-        let end = output.len().min(usize::try_from(record.size - produced)? + 1);
+        let end = output.len().min(usize::try_from(size - produced)? + 1);
         let status = state
             .decompress(
                 available,
@@ -202,7 +203,7 @@ fn inflate(
         available = available
             .get(usize::try_from(state.total_in() - consumed)?..)
             .ok_or(Error::Invalid("invalid archive range"))?;
-        if state.total_out() > record.size {
+        if state.total_out() > size {
             return invalid("deflate output exceeds ZIP size");
         }
         let n = usize::try_from(state.total_out() - produced)?;
@@ -210,7 +211,7 @@ fn inflate(
             emit(output.get(..n).ok_or(Error::Invalid("invalid archive range"))?)?;
         }
         if status == Status::StreamEnd {
-            if state.total_in() != record.compressed || state.total_out() != record.size {
+            if state.total_in() != compressed || state.total_out() != size {
                 return invalid("inconsistent deflate lengths");
             }
             return Ok(());
@@ -504,7 +505,7 @@ impl Archive {
                 }
             },
             0 => return invalid("inconsistent stored ZIP size"),
-            8 => inflate(reader, r, chunk, ctx, &mut emit)?,
+            8 => inflate(reader, r.compressed, r.size, chunk, ctx, &mut emit)?,
             method => return Err(Error::Method(method)),
         }
         if r.crc.is_some_and(|expected| crc.finalize() != expected) {
@@ -611,12 +612,19 @@ mod tests {
             };
             let mut observed = Vec::new();
             let mut count = 0;
-            inflate(&mut Cursor::new(compressed.clone()), &record, 4096, None, &mut |part| {
-                assert!(part.len() <= OUTPUT_BLOCK, "oversized batch: {}", part.len());
-                count += 1;
-                observed.extend_from_slice(part);
-                Ok(())
-            })?;
+            inflate(
+                &mut Cursor::new(compressed.clone()),
+                record.compressed,
+                record.size,
+                4096,
+                None,
+                &mut |part| {
+                    assert!(part.len() <= OUTPUT_BLOCK, "oversized batch: {}", part.len());
+                    count += 1;
+                    observed.extend_from_slice(part);
+                    Ok(())
+                },
+            )?;
             assert!(
                 count >= 4,
                 "expected four or more writes for three MiB plus tail, got {count}"
@@ -624,8 +632,14 @@ mod tests {
             assert_eq!(observed.len(), data.len());
             assert_eq!(Some(crc32fast::hash(&observed)), record.crc);
             record.size -= 1;
-            let result =
-                inflate(&mut Cursor::new(compressed), &record, 4096, None, &mut |_| Ok(()));
+            let result = inflate(
+                &mut Cursor::new(compressed),
+                record.compressed,
+                record.size,
+                4096,
+                None,
+                &mut |_| Ok(()),
+            );
             assert!(
                 matches!(result, Err(Error::Invalid("deflate output exceeds ZIP size"))),
                 "truncated claim accepted or wrong rejection: {result:?}"

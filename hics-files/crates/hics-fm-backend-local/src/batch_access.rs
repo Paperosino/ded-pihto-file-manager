@@ -98,7 +98,7 @@ fn readable<'a>(
     let mut previous = None;
     for source in std::iter::once(first).chain(sources) {
         context.check().ok()?;
-        let (parent, name) = crate::namespace::split(source).ok()?;
+        let (parent, name) = crate::namespace::split_entry(source).ok()?;
         // Never follow a bind-mounted file into a different volume.
         if previous.as_ref().is_none_or(|(path, _)| *path != parent) {
             previous = Some((parent, directory(plan, &root, parent, OFlags::PATH)?));
@@ -106,7 +106,7 @@ fn readable<'a>(
         let (_, dir) = previous.as_ref()?;
         let fd = crate::namespace::confined(
             dir,
-            name.as_c_str(),
+            name,
             OFlags::PATH | OFlags::NOFOLLOW,
             Mode::empty(),
             ResolveFlags::NO_XDEV,
@@ -115,13 +115,7 @@ fn readable<'a>(
         if !File::from(fd).metadata().ok()?.is_file() {
             return None;
         }
-        accessat(
-            dir,
-            name.as_c_str(),
-            Access::READ_OK,
-            AtFlags::EACCESS | AtFlags::SYMLINK_NOFOLLOW,
-        )
-        .ok()?;
+        accessat(dir, name, Access::READ_OK, AtFlags::EACCESS | AtFlags::SYMLINK_NOFOLLOW).ok()?;
     }
     Some(())
 }
@@ -149,7 +143,7 @@ pub async fn readable_copy_window(
     bounded(context, &PROBES, move |context| {
         let plan = mounts::cached_plan().ok()?;
         let target = &requests.first()?.1;
-        let (parent, _) = crate::namespace::split(target).ok()?;
+        let (parent, _) = crate::namespace::split_entry(target).ok()?;
         let dir = if let Some((uri, file)) = &context.batch_directory {
             local_mount(&plan, parent)?;
             if uri.try_local_bytes()? != parent || !crate::sys::batch_filesystem(file.as_raw_fd()) {
@@ -162,12 +156,12 @@ pub async fn readable_copy_window(
         };
         for (_, to, _, _) in &requests {
             context.check().ok()?;
-            let (path, name) = crate::namespace::split(to).ok()?;
+            let (path, name) = crate::namespace::split_entry(to).ok()?;
             if path != parent
                 || !matches!(
                     crate::namespace::confined(
                         &*dir,
-                        name.as_c_str(),
+                        name,
                         OFlags::PATH | OFlags::NOFOLLOW,
                         Mode::empty(),
                         ResolveFlags::NO_XDEV,

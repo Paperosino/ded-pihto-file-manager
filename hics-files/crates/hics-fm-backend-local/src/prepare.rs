@@ -106,9 +106,16 @@ pub(crate) fn pin_copy_source(
             .try_clone()
             .map_err(fail);
     }
-    let (parent, name) = crate::namespace::split(uri)?;
+    let (parent, name) = crate::namespace::split_entry(uri)?;
     let directory = crate::namespace::open(parent, uri)?;
-    crate::namespace::opened(&directory, &name, libc::O_PATH | libc::O_NOFOLLOW, 0).map_err(fail)
+    crate::namespace::beneath(
+        &directory,
+        name,
+        rustix::fs::OFlags::PATH | rustix::fs::OFlags::NOFOLLOW,
+        rustix::fs::Mode::empty(),
+    )
+    .map(File::from)
+    .map_err(|error| fail(error.into()))
 }
 
 impl crate::LocalBackend {
@@ -139,4 +146,25 @@ impl crate::LocalBackend {
         })
         .await
     }
+}
+
+#[test]
+fn raw_copy_source_pins_the_entry_without_following_a_replacement_link()
+-> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::{ffi::OsStrExt, fs::symlink};
+    let root = tempfile::tempdir()?;
+    let path = root.path().join(std::ffi::OsStr::from_bytes(b"%2F-\xff"));
+    let uri = Uri::from_absolute_bytes(path.as_os_str().as_bytes())?;
+    let context = hics_fm_vfs::OpContext::new(hics_fm_core::DirGeneration(1));
+    std::fs::write(&path, b"source")?;
+    let original = pin_copy_source(&uri, &context)?;
+    let moved = root.path().join("moved");
+    std::fs::rename(&path, &moved)?;
+    symlink(&moved, &path)?;
+    assert_eq!(original.metadata()?.ino(), std::fs::metadata(&moved)?.ino());
+    assert!(
+        pin_copy_source(&uri, &context)?.metadata()?.is_symlink(),
+        "source pin followed the replacement link"
+    );
+    Ok(())
 }

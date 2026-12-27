@@ -8,6 +8,14 @@ use std::{
 };
 
 pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
+    let (parent, name) = split_entry(uri)?;
+    let name = CString::new(name).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    Ok((parent, name))
+}
+
+// rustix accepts raw bytes directly. Keep one validated name for all probes
+// of a child and reserve owned C strings for callers that require them.
+pub(crate) fn split_entry(uri: &Uri) -> Result<(&[u8], &[u8]), VfsError> {
     let path = uri.local_bytes();
     let split = path.iter().rposition(|&byte| byte == b'/').ok_or_else(|| {
         VfsError::InvalidInput("namespace mutation requires an absolute child path".into())
@@ -18,12 +26,9 @@ pub(crate) fn split(uri: &Uri) -> Result<(&[u8], CString), VfsError> {
     let leaf = tail
         .strip_prefix(b"/")
         .ok_or_else(|| VfsError::InvalidInput("missing separator".into()))?;
-    let name =
-        EntryName::new(leaf.to_vec()).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
+    EntryName::validate(leaf).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
     let parent = if split == 0 { b"/".as_slice() } else { parent };
-    let name =
-        CString::new(name.as_bytes()).map_err(|error| VfsError::InvalidInput(error.to_string()))?;
-    Ok((parent, name))
+    Ok((parent, leaf))
 }
 
 #[must_use = "handle the opened resource or propagate the failure"]
@@ -217,6 +222,24 @@ mod tests {
         fs,
         os::unix::{ffi::OsStrExt, fs::symlink},
     };
+
+    #[test]
+    fn split_entry_preserves_raw_children_and_declines_root()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let root = Uri::from_absolute_bytes(b"/")?;
+        assert!(split_entry(&root).is_err(), "root must not become a batch child");
+        for directory in [root, Uri::from_absolute_bytes(b"/sub")?] {
+            let child = directory.join(b"%2F-\xff")?;
+            let (parent, name) = split_entry(&child)?;
+            assert_eq!(parent, directory.local_bytes());
+            assert!(
+                std::ptr::eq(name.as_ptr_range().end, child.local_bytes().as_ptr_range().end),
+                "batch component must borrow the URI storage"
+            );
+            assert_eq!(name, b"%2F-\xff");
+        }
+        Ok(())
+    }
 
     #[test]
     fn published_inode_and_raw_name_survive_replacement() -> io::Result<()> {

@@ -47,7 +47,7 @@ impl Archive {
             let mut input = if r.flags & 1 != 0 {
                 zip.by_index_decrypt(index, password)
             } else {
-                zip.by_index(index)
+                zip.by_index_raw(index)
             }
             .map_err(|_| Error::Invalid("password or integrity check failed"))?;
             if input.name_raw() != r.raw
@@ -61,20 +61,38 @@ impl Archive {
             }
             let mut crc = crc32fast::Hasher::new();
             let mut left = r.size;
-            loop {
+            let mut emit = |chunk: &[u8]| -> Result<()> {
                 ctx.check()?;
-                let count = input
-                    .read(&mut data)
-                    .map_err(|_| Error::Invalid("password or integrity check failed"))?;
-                if count == 0 {
-                    break;
-                }
                 left = left
-                    .checked_sub(count as u64)
+                    .checked_sub(chunk.len() as u64)
                     .ok_or(Error::Invalid("excess decrypted bytes"))?;
-                let chunk = data.get(..count).ok_or(Error::Invalid("invalid archive range"))?;
                 crc.update(chunk);
                 disk.write_all(chunk)?;
+                Ok(())
+            };
+            // Mixed ZIPs need no password to inflate the plain members.
+            // Never feed those to the local password-aware decoder.
+            if r.flags & 1 == 0 && r.method == 8 {
+                if input.compression() != zip::CompressionMethod::Deflated {
+                    return invalid("inconsistent ZIP compression");
+                }
+                super::archive_worker::plain_member(&self.file, start, r, ctx, emit)?;
+            } else {
+                if r.flags & 1 == 0
+                    && (r.method != 0 || input.compression() != zip::CompressionMethod::Stored)
+                {
+                    return invalid("unsupported ZIP compression");
+                }
+                loop {
+                    ctx.check()?;
+                    let count = input
+                        .read(&mut data)
+                        .map_err(|_| Error::Invalid("password or integrity check failed"))?;
+                    if count == 0 {
+                        break;
+                    }
+                    emit(data.get(..count).ok_or(Error::Invalid("invalid archive range"))?)?;
+                }
             }
             if left != 0 || Some(crc.finalize()) != r.crc {
                 return invalid("password or integrity check failed");

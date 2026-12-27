@@ -10,7 +10,8 @@ pub(crate) fn copy(
 {
     if context.portal_sources.is_none()
         && context.batch_directory.as_ref().is_some_and(|(directory, _)| {
-            crate::namespace::split(&to).is_ok_and(|(parent, _)| parent == directory.local_bytes())
+            crate::namespace::split_entry(&to)
+                .is_ok_and(|(parent, _)| parent == directory.local_bytes())
         })
     {
         // Keep size, destination capacity and publication on one worker.
@@ -32,7 +33,7 @@ pub(crate) fn copy(
             // A swapped directory must not be reported as a capacity query failure.
             // copy_inner still verifies the opened directory before any publication.
             if let Some(expected) = options.expected_target_parent {
-                let (parent, _) = crate::namespace::split(&destination)?;
+                let (parent, _) = crate::namespace::split_entry(&destination)?;
                 check_directory(parent, expected, &destination)?;
             }
             if let Some(grants) = grants {

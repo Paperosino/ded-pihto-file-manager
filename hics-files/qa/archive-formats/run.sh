@@ -6,6 +6,7 @@ umask 077
 mkdir "$base"
 g++ -shared -fPIC -o "$base/probe.so" qa/archive-formats/probe.cpp $(pkg-config --cflags --libs Qt6Quick Qt6Test)
 mkdir "$base"/{src,run,config,data}
+python3 -B scripts/view_profile.py "$base/config"
 fixtures=$(realpath crates/hics-fm-testkit/fixtures/archive)
 cd "$base/src"
 echo first > first.txt

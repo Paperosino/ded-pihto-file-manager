@@ -75,7 +75,17 @@ fn decode() -> std::result::Result<(), Box<dyn std::error::Error>> {
         setrlimit(resource, Rlimit { current: Some(n), maximum: Some(n) })?;
     }
     let mut out = io::BufWriter::with_capacity(256 * 1024, file);
-    decode_to(source, len, &mut out)?;
+    let mut args = std::env::args().skip(2);
+    match args.next().as_deref() {
+        None => decode_to(source, len, &mut out)?,
+        Some("deflate") => {
+            let start = args.next().ok_or("missing offset")?.parse()?;
+            let compressed = args.next().ok_or("missing length")?.parse()?;
+            let size = args.next().ok_or("missing size")?.parse()?;
+            decode_member(source, start, compressed, size, &mut out)?;
+        },
+        _ => return Err("unsupported archive operation".into()),
+    }
     out.flush()?;
     Ok(())
 }
@@ -186,7 +196,7 @@ impl Write for Member<'_> {
 // not the pipe, so it cannot truncate a valid snapshot above 64 MiB.
 fn collect(
     child: &mut std::process::Child,
-    target: &mut Disk,
+    mut emit: impl FnMut(&[u8]) -> Result<()>,
     mut remaining: u64,
     cx: Option<&super::OpContext>,
 ) -> Result<()> {
@@ -214,9 +224,7 @@ fn collect(
         remaining = remaining
             .checked_sub(count as u64)
             .ok_or_else(|| io::Error::from(io::ErrorKind::FileTooLarge))?;
-        target.write_all(
-            buffer.get(..count).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?,
-        )?;
+        emit(buffer.get(..count).ok_or_else(|| io::Error::from(io::ErrorKind::InvalidData))?)?;
     }
     loop {
         if let Some(status) = child.try_wait()? {
@@ -238,6 +246,95 @@ fn collect(
     }
 }
 
+fn decoder(input: File) -> io::Result<Command> {
+    // Pin the running binary before exec. FD 2 is read-only and carries
+    // no application logs. No path to the archive enters the namespace.
+    let mut command = Command::new("/usr/bin/bwrap");
+    command
+        .env_clear()
+        .args([
+            "--unshare-all",
+            "--die-with-parent",
+            "--new-session",
+            "--cap-drop",
+            "ALL",
+            "--ro-bind",
+            "/usr/lib",
+            "/usr/lib",
+            "--symlink",
+            "usr/lib",
+            "/lib",
+            "--symlink",
+            "usr/lib",
+            "/lib64",
+            "--ro-bind",
+            "/proc/self/fd/2",
+            "/decoder",
+            "--remount-ro",
+            "/",
+            "/decoder",
+            FLAG,
+        ])
+        .stdin(input)
+        .stdout(Stdio::piped())
+        .stderr(File::open("/proc/self/exe")?);
+    Ok(command)
+}
+
+fn run(
+    child: &mut std::process::Child,
+    emit: impl FnMut(&[u8]) -> Result<()>,
+    budget: u64,
+    cx: Option<&super::OpContext>,
+) -> Result<()> {
+    if let Err(error) = collect(child, emit, budget, cx) {
+        if let Err(kill) = child.kill() {
+            if kill.kind() != io::ErrorKind::InvalidInput {
+                return Err(kill.into());
+            }
+        }
+        child.wait()?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn decode_member(
+    mut source: File,
+    start: u64,
+    compressed: u64,
+    size: u64,
+    out: &mut impl Write,
+) -> Result<()> {
+    let len = source.metadata()?.len();
+    if size > super::MAX_STREAM_MEMBER_BYTES
+        || start.checked_add(compressed).is_none_or(|end| end > len)
+    {
+        return invalid("invalid deflate range");
+    }
+    source.seek(io::SeekFrom::Start(start))?;
+    super::inflate(&mut source, compressed, size, super::DEFAULT_CHUNK, None, &mut |bytes| {
+        Ok(out.write_all(bytes)?)
+    })
+}
+
+pub(super) fn plain_member(
+    file: &File,
+    start: u64,
+    record: &super::Record,
+    ctx: &super::OpContext,
+    emit: impl FnMut(&[u8]) -> Result<()>,
+) -> Result<()> {
+    let input = File::open(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+    let mut child = decoder(input)?
+        .arg("deflate")
+        .arg(start.to_string())
+        .arg(record.compressed.to_string())
+        .arg(record.size.to_string())
+        .spawn()?;
+    run(&mut child, emit, record.size, Some(ctx))
+}
+
 pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<File> {
     let mut disk = private_disk()?;
     let len = file.metadata()?.len();
@@ -251,50 +348,9 @@ pub(super) fn snapshot(file: &File, cx: Option<&super::OpContext>) -> Result<Fil
     let mut magic = [0; 4];
     input.read_exact_at(&mut magic, 0)?;
     let cab = magic == *b"MSCF";
-    let mut child = if cab {
-        super::cab::spawn_decoder(input, len)?
-    } else {
-        // Pin the running binary before exec. FD 2 is read-only and carries
-        // no application logs. No path to the archive enters the namespace.
-        Command::new("/usr/bin/bwrap")
-            .env_clear()
-            .args([
-                "--unshare-all",
-                "--die-with-parent",
-                "--new-session",
-                "--cap-drop",
-                "ALL",
-                "--ro-bind",
-                "/usr/lib",
-                "/usr/lib",
-                "--symlink",
-                "usr/lib",
-                "/lib",
-                "--symlink",
-                "usr/lib",
-                "/lib64",
-                "--ro-bind",
-                "/proc/self/fd/2",
-                "/decoder",
-                "--remount-ro",
-                "/",
-                "/decoder",
-                FLAG,
-            ])
-            .stdin(input)
-            .stdout(Stdio::piped())
-            .stderr(File::open("/proc/self/exe")?)
-            .spawn()?
-    };
-    if let Err(error) = collect(&mut child, &mut disk, budget, cx) {
-        if let Err(kill) = child.kill() {
-            if kill.kind() != io::ErrorKind::InvalidInput {
-                return Err(kill.into());
-            }
-        }
-        child.wait()?;
-        return Err(error);
-    }
+    let mut child =
+        if cab { super::cab::spawn_decoder(input, len)? } else { decoder(input)?.spawn()? };
+    run(&mut child, |bytes| Ok(disk.write_all(bytes)?), budget, cx)?;
     let mut target = disk.file;
     if cab && target.metadata()?.len() < 1024 {
         return invalid("short CAB response");
@@ -354,4 +410,33 @@ fn decode_rar(
     }
     out.write_all(&[0; 1024])?;
     Ok(())
+}
+
+#[cfg(test)]
+mod member_tests {
+    use super::*;
+
+    #[test]
+    fn deflate_worker_limits_reads_to_the_requested_member() -> Result<()> {
+        let mut source = tempfile::tempfile()?;
+        source.write_all(b"prefix")?;
+        let mut encoder =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+        encoder.write_all(b"payload")?;
+        let compressed = encoder.finish()?;
+        let len = u64::try_from(compressed.len())?;
+        source.write_all(&compressed)?;
+        source.write_all(b"next")?;
+        let mut decoded = Vec::new();
+        decode_member(source.try_clone()?, 6, len, 7, &mut decoded)?;
+        assert_eq!(decoded, b"payload");
+        for (start, length, size) in [(6, len + 1, 7), (6, len, 6), (6, len, 8), (u64::MAX, len, 7)]
+        {
+            assert!(
+                decode_member(source.try_clone()?, start, length, size, &mut io::sink()).is_err(),
+                "accepted invalid member range or length"
+            );
+        }
+        Ok(())
+    }
 }
