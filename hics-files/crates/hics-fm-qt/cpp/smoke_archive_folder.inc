@@ -30,9 +30,16 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_ARCHIVE_FOLDER")) {
     };
     const bool archive=location.startsWith("archive://");
     switch(m_archiveStage) {
-    case 0:
-        if(find("/sample.tar")<0) { next(); return; }
+    case 0: {
+        const int source = find("/file2.txt");
+        if(find("/sample.tar")<0 || source<0) { next(); return; }
+        // A genuine URI makes paste meaningful. A forbidden cut must not replace it.
+        auto* mime = new QMimeData;
+        mime->setUrls({QUrl(data(source, "entryUri").toString())});
+        mime->setData("application/x-hics-archive-probe", "untouched");
+        QGuiApplication::clipboard()->setMimeData(mime);
         activate(find("/sample.tar")); break;
+    }
     case 1: {
         auto* notice=root->findChild<QQuickItem*>("volumeReadOnlyNotice");
         if(!archive || !notice || !notice->isVisible() || !model->property("volumeReadOnly").toBool()
@@ -49,26 +56,68 @@ if (qEnvironmentVariableIsSet("HICS_FM_TEST_ARCHIVE_FOLDER")) {
         QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,0),Q_ARG(int,0));
         QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,2),Q_ARG(int,2));
         if(!data(1,"isSelected").toBool() || model->property("selectedCount").toInt()!=3){fail();return;}
+        QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,1),Q_ARG(int,0));
+        view->setProperty("currentIndex",1);
+        view->forceActiveFocus();
+        break;
+    case 3: case 4: case 5: case 6: case 7: case 8: case 9: {
+        const auto* mime = QGuiApplication::clipboard()->mimeData();
+        auto* copy = root->findChild<QQuickItem*>("copyFilesButton");
+        if (!archive || !view->hasActiveFocus() || !data(1, "isSelected").toBool()
+            || model->property("selectedCount").toInt() != 1
+            || !copy || !copy->isEnabled() || !mime
+            || mime->data("application/x-hics-archive-probe") != "untouched"
+            || !root->property("pasteJobsIdle").toBool() || root->property("anyModalOpen").toBool()
+            || view->property("newFolderEditing").toBool() || view->property("renamingEntry").toBool()
+            || model->property("trashing").toBool() || model->property("creatingDirectory").toBool()) {
+            qWarning() << "archive mutation invariant" << view->hasActiveFocus()
+                       << model->property("selectedCount") << (copy && copy->isEnabled())
+                       << (mime && mime->hasFormat("application/x-hics-archive-probe"))
+                       << root->property("pasteJobsIdle") << root->property("anyModalOpen")
+                       << view->property("newFolderEditing") << view->property("renamingEntry");
+            fail(); return;
+        }
+        for (auto name : {"newFolderButton", "newFileButton", "renameButton", "pasteFilesButton", "moveToButton"}) {
+            auto* button = root->findChild<QQuickItem*>(name);
+            if (!button || button->isEnabled()) { qWarning()<<"archive control"<<name; fail(); return; }
+        }
+        // Check the previous key after returning to the event loop, including the last one.
+        if (m_archiveStage < 9) {
+            struct Stroke { int key; Qt::KeyboardModifiers mods; };
+            const Stroke strokes[] = {
+                {Qt::Key_F2, Qt::NoModifier}, {Qt::Key_Delete, Qt::NoModifier},
+                {Qt::Key_Delete, Qt::ShiftModifier}, {Qt::Key_N, Qt::ControlModifier | Qt::ShiftModifier},
+                {Qt::Key_X, Qt::ControlModifier}, {Qt::Key_V, Qt::ControlModifier}
+            };
+            const auto stroke = strokes[m_archiveStage - 3];
+            for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+                QKeyEvent key(type, stroke.key, stroke.mods);
+                QCoreApplication::sendEvent(window, &key);
+            }
+            break;
+        }
+        qInfo()<<"PASS archive write shortcuts blocked with readable selection";
         QMetaObject::invokeMethod(model,"selectRow",Q_ARG(int,0),Q_ARG(int,0));
         activate(0); break;
-    case 3: {
+    }
+    case 10: {
         QString parent,labels;
         QMetaObject::invokeMethod(model,"ancestorLocation",Q_RETURN_ARG(QString,parent),Q_ARG(QString,location),Q_ARG(int,1));
         QMetaObject::invokeMethod(model,"crumbLabels",Q_RETURN_ARG(QString,labels),Q_ARG(QString,location));
         if(find("/docs/item.txt")!=0 || !parent.endsWith("sample.tar!/") || !labels.contains("docs")){fail();return;}
         QMetaObject::invokeMethod(model,"goBack"); break;
     }
-    case 4:
+    case 11:
         if(!archive || find("/docs")!=0){fail();return;}
         QMetaObject::invokeMethod(model,"goForward"); break;
-    case 5:
+    case 12:
         if(find("/docs/item.txt")!=0){fail();return;}
         QMetaObject::invokeMethod(model,"goUp"); break;
-    case 6:
+    case 13:
         if(!archive || find("/docs")!=0){fail();return;}
         QMetaObject::invokeMethod(model,"setFilter",Q_ARG(QString,QStringLiteral("txt")),Q_ARG(int,0),Q_ARG(bool,false));
         break;
-    case 7: {
+    case 14: {
         if(rows->rowCount()!=2){fail();return;}
         int matches=0;
         const auto inspect=[&](auto&& self,QQuickItem* item)->void {

@@ -21,6 +21,7 @@ Dialog {
                                                               "Delete permanently?")
     property var names: []
     // Captured before open; confirmation must never read the live selection.
+    property bool writeAllowed: true
     property string sourcesJson: ""
     property Item returnFocusItem
 
@@ -154,7 +155,7 @@ Dialog {
                 objectName: "permanentDeleteConfirm"
                 destructive: true
                 text: qsTr("Delete forever")
-                enabled: dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
+                enabled: dialog.writeAllowed && dialog.sourcesJson.length > 0 && dialog.sourcesJson !== "[]"
             }
         }
     }

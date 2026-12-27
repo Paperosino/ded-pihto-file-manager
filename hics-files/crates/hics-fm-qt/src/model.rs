@@ -944,6 +944,7 @@ pub struct FolderModelRust {
     archive_ambiguous: bool,
     archive_truncated: bool,
     volume_read_only: bool,
+    volume_probe_serial: u64,
     volume_free_bytes: QString,
     total_count: i32,
     filter_candidate_count: i32,

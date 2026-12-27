@@ -806,7 +806,7 @@ ApplicationWindow {
                             destination: destination
                         });
         if (!(explicit ? (transferJobsIdle && !window.otherModalOpen) : canPasteFiles) || !owner ||
-                !destination || owner.newFolderEditing)
+                !destination || !owner.writableLocation || owner.newFolderEditing)
             return;
         // Drop data is already complete. Cancel a previously prepared clipboard paste,
         // whose target belongs to the old location, before beginning this destination.
@@ -839,7 +839,7 @@ ApplicationWindow {
     function pasteFiles(sourceView, mode) {
         if (!pasteJob.busy)
             pendingTransfer = null;
-        if (!canPasteFiles || !sourceView || sourceView.newFolderEditing)
+        if (!canPasteFiles || !sourceView?.writableLocation || sourceView.newFolderEditing)
             return;
         const model = sourceView.activeDirectoryModel;
         if (!model || model.busy || model.trashing)
@@ -954,6 +954,8 @@ ApplicationWindow {
         showPermanentDeleteFor(activeFileView);
     }
     function showPermanentDeleteFor(sourceView) {
+        if (!sourceView?.writableLocation)
+            return;
         const folder = sourceView.activeDirectoryModel;
         if (folder.busy || folder.trashing)
             return;
@@ -976,6 +978,8 @@ ApplicationWindow {
         showMoveDialogFor(activeFileView);
     }
     function showMoveDialogFor(sourceView) {
+        if (!sourceView?.writableLocation)
+            return;
         const folder = sourceView.activeDirectoryModel;
         if (!folder.busy && !folder.trashing) {
             const sources = sourceView.selectionSourcesJson();
@@ -3210,8 +3214,9 @@ ApplicationWindow {
     MoveDialog {
         id: moveDialog
         property var ownerModel: null
+        writeAllowed: !!ownerModel && !ownerModel.volumeReadOnly
         onMoveRequested: (directory, sources) => {
-            if (ownerModel)
+            if (ownerModel && !ownerModel.volumeReadOnly)
                 ownerModel.moveSourcesTo(sources, directory);
             else
                 trashErrorBanner.show(qsTr(
@@ -3380,9 +3385,10 @@ ApplicationWindow {
     PermanentDeleteDialog {
         id: permanentDelete
         property var ownerModel: null
+        writeAllowed: !!ownerModel && !ownerModel.volumeReadOnly
         property bool treeSources: false
         onConfirmed: sources => {
-            if (ownerModel) {
+            if (ownerModel && !ownerModel.volumeReadOnly) {
                 if (treeSources)
                     ownerModel.deleteTreeSourcesPermanently(sources);
                 else
@@ -3432,7 +3438,7 @@ ApplicationWindow {
                 window.dropReceiver.checked(uri, capture, readOnly, sources, same);
         }
         onPreparedForRead: {
-            if (!window.pasteView || window.pasteView.activeLocation !== window.pasteLocation) {
+            if (!window.pasteView?.writableLocation || window.pasteView.activeLocation !== window.pasteLocation) {
                 window.cancelPasteRead();
                 return;
             }
@@ -3493,7 +3499,7 @@ ApplicationWindow {
         function onPortalReady(key) {
             if (!window.pasteView)
                 return;
-            if (window.pasteView.activeLocation !== window.pasteLocation || window.pasteView
+            if (!window.pasteView.writableLocation || window.pasteView.activeLocation !== window.pasteLocation || window.pasteView
                     !== window.activeFileView || window.anyModalOpen) {
                 window.cancelPasteRead();
                 return;
@@ -3513,7 +3519,7 @@ ApplicationWindow {
         function onReady(uris, cut) {
             if (!window.pasteView)
                 return;
-            if (window.pasteView.activeLocation !== window.pasteLocation) {
+            if (!window.pasteView.writableLocation || window.pasteView.activeLocation !== window.pasteLocation) {
                 window.cancelPasteRead();
                 return;
             }
@@ -4286,10 +4292,10 @@ ApplicationWindow {
                 directoryModel: primaryFolder
                 externalModalOpen: window.anyModalOpen
                 contextCommands: window.contextCommands
-                pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy &&
+                pasteEnabled: writableLocation && window.canPasteFiles && !activeDirectoryModel.busy &&
                               !activeDirectoryModel.trashing
                 pasteReadPending: window.pasteView === view
-                dropAvailable: window.canPasteFiles
+                dropAvailable: writableLocation && window.canPasteFiles
                 focus: true
                 Rectangle {
                     anchors.fill: parent
@@ -4433,10 +4439,10 @@ ApplicationWindow {
                         directoryModel: secondaryFolder
                         externalModalOpen: window.anyModalOpen
                         contextCommands: window.contextCommands
-                        pasteEnabled: window.canPasteFiles && !activeDirectoryModel.busy &&
+                        pasteEnabled: writableLocation && window.canPasteFiles && !activeDirectoryModel.busy &&
                                       !activeDirectoryModel.trashing
                         pasteReadPending: window.pasteView === secondaryView
-                        dropAvailable: window.canPasteFiles
+                        dropAvailable: writableLocation && window.canPasteFiles
                         Rectangle {
                             anchors.fill: parent
                             color: "transparent"

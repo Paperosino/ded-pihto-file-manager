@@ -1,6 +1,32 @@
 //! navigation module for model.
 use super::*;
 
+// The shared read-only flag gates the whole local mutation surface. A provider
+// with only a subset must not inherit unsupported actions via the volume probe.
+fn provider_read_only(scheme: hics_fm_core::UriScheme) -> bool {
+    use hics_fm_core::UriScheme;
+    use hics_fm_vfs::{Capability as C, capability::Provider};
+    let capabilities = match scheme {
+        UriScheme::File => Provider::capabilities(&LocalBackend),
+        UriScheme::Archive => {
+            Provider::capabilities(&hics_fm_backend_archive::ArchiveBackend::default())
+        },
+        UriScheme::Search => Provider::capabilities(&hics_fm_search::SearchBackend::default()),
+        _ => return true,
+    };
+    [C::Create, C::Mkdir, C::Copy, C::RenameNoReplace, C::Trash, C::Unlink, C::RemoveEmpty]
+        .iter()
+        .any(|action| !capabilities.contains(action))
+}
+
+pub(super) fn initial_read_only(previous: Option<&Uri>, next: &Uri, read_only: bool) -> bool {
+    provider_read_only(next.scheme()) || (previous == Some(next) && read_only)
+}
+
+fn volume_probe_current(requested: (u64, u64), current: (u64, u64), disconnected: bool) -> bool {
+    requested == current && !disconnected
+}
+
 fn navigation_uri(text: &str) -> Result<Uri, hics_fm_core::UriError> {
     if text.starts_with("archive://") {
         hics_fm_backend_archive::Address::parse(text, 2)
@@ -680,14 +706,17 @@ impl qobject::FolderModel {
     }
 
     pub fn refresh_volume_space(mut self: Pin<&mut Self>) {
-        self.as_mut().set_volume_read_only(false);
+        let Some(serial) = self.rust().volume_probe_serial.checked_add(1) else { return };
+        self.as_mut().rust_mut().volume_probe_serial = serial;
         let Some(uri) = self.rust().uri.clone() else {
             self.as_mut().set_volume_free_bytes(QString::default());
             return;
         };
-        if uri.is_virtual() {
-            self.as_mut().set_volume_free_bytes(QString::default());
-            self.set_volume_read_only(true);
+        if provider_read_only(uri.scheme())
+            || self.rust().listing_failure == QString::from("disconnected")
+        {
+            self.as_mut().set_volume_read_only(true);
+            self.set_volume_free_bytes(QString::default());
             return;
         }
         let Some(runtime) = crate::runtime_handle() else {
@@ -699,19 +728,25 @@ impl qobject::FolderModel {
         let context = OpContext::new(DirGeneration(generation));
         let qt = self.qt_thread();
         runtime.spawn(async move {
-            let (free, read_only) = match hics_fm_vfs::view_cache::display_space(
+            let Ok(space) = hics_fm_vfs::view_cache::display_space(
                 &uri,
                 LocalBackend.filesystem_space(&uri, context),
             )
             .await
-            {
-                Ok(space) => (space.available_bytes.to_string(), space.read_only),
-                Err(_) => (String::new(), false),
+            else {
+                // ENOENT/statfs failures convey nothing about write access. Keep
+                // the last confirmed state for this directory, including RO.
+                return;
             };
+            let free = space.available_bytes.to_string();
             crate::delivery(qt.queue(move |mut model| {
                 crate::require_gui_thread();
-                if model.rust().generation == generation {
-                    model.as_mut().set_volume_read_only(read_only);
+                if volume_probe_current(
+                    (generation, serial),
+                    (model.rust().generation, model.rust().volume_probe_serial),
+                    model.rust().listing_failure == QString::from("disconnected"),
+                ) {
+                    model.as_mut().set_volume_read_only(space.read_only);
                     let value = QString::from(&free);
                     if model.volume_free_bytes() != &value {
                         model.as_mut().set_volume_free_bytes(value);
@@ -725,6 +760,35 @@ impl qobject::FolderModel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn volume_access_follows_declared_provider_operations() {
+        use hics_fm_core::UriScheme;
+        assert!(!provider_read_only(UriScheme::File), "local mutation support lost");
+        for scheme in [UriScheme::Archive, UriScheme::Search] {
+            assert!(provider_read_only(scheme), "{scheme:?} must block namespace writes");
+        }
+    }
+
+    #[test]
+    fn reload_keeps_confirmed_read_only_without_leaking_to_another_folder()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let local = Uri::parse("file:///local")?;
+        let other = Uri::parse("file:///other")?;
+        assert!(initial_read_only(Some(&local), &local, true), "reload dropped confirmed RO");
+        assert!(!initial_read_only(Some(&local), &other, true), "stale restriction leaked");
+        assert!(!initial_read_only(None, &local, false), "new local folder locked");
+        Ok(())
+    }
+
+    #[test]
+    fn late_volume_reply_cannot_reenable_mutations() {
+        let request = (3, 5);
+        assert!(volume_probe_current(request, request, false), "latest request rejected");
+        assert!(!volume_probe_current(request, request, true), "unmount ignored");
+        assert!(!volume_probe_current(request, (3, 6), false), "newer probe ignored");
+        assert!(!volume_probe_current(request, (4, 5), false), "folder changed");
+    }
+
     #[test]
     fn reusable_locations_preserve_raw_bytes_and_escape_controls()
     -> Result<(), Box<dyn std::error::Error>> {

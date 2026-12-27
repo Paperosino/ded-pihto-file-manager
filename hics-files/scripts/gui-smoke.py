@@ -100,6 +100,7 @@ with ExitStack() as link_stack, tempfile.TemporaryDirectory(prefix="hics-fm-smok
                 info.mtime = 1700000000
                 info.size = 3
                 tar.addfile(info, io.BytesIO(b"abc"))
+        archive_original = (home / "sample.tar").read_bytes()
     list_batches = os.environ.get("HICS_FM_TEST_LIST_BATCHES") == "1"
     large_prefix = os.environ.get("HICS_FM_TEST_PREFIX_10K") == "1"
     if large_prefix or list_batches:
@@ -1881,5 +1882,8 @@ argv=[{literal="60"}]
             print(f"PASS: {flag}")
     if os.environ.get("HICS_FM_TEST_ARCHIVE_FOLDER") == "1":
         fixture_check("PASS archive folder navigation and read-only state" in result.stderr)
+        fixture_check("PASS archive write shortcuts blocked with readable selection" in result.stderr)
+        expect_equal((home / "sample.tar").read_bytes(), archive_original, case="archive unchanged")
+        expect_equal((home / "file2.txt").read_bytes(), b"second file", case="paste source unchanged")
     if result.stderr.strip():
         print(result.stderr.strip())

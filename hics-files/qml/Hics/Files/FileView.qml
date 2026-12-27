@@ -62,6 +62,8 @@ FocusScope {
                                               && !activeDirectoryModel.busy && !activeDirectoryModel.trashing
                                               && !activeDirectoryModel.creatingDirectory
                                               && !activeDirectoryModel.volumeReadOnly && !newFolderEditing
+    // Shortcuts bypass menus. Always check the owning pane or column.
+    readonly property bool writableLocation: !!activeDirectoryModel && !activeDirectoryModel.volumeReadOnly
     readonly property bool localTemplateTarget: !!activeDirectoryModel &&
         activeDirectoryModel.localDestination(activeLocation).startsWith(activeDirectoryModel.rootLocation())
     property bool renamingEntry: false
@@ -885,6 +887,8 @@ FocusScope {
         return treeActive ? treeSelectedSourcesJson() : activeDirectoryModel.selectedSourcesJson();
     }
     function requestTrash() {
+        if (!writableLocation)
+            return;
         const owner = activeDirectoryModel;
         if (!owner || owner.busy || owner.trashing || owner.creatingDirectory || externalModalOpen
                 || newFolderEditing || renamingEntry || selectionCount === 0)
@@ -906,6 +910,8 @@ FocusScope {
             activeDirectoryModel.copySelectionFiles();
     }
     function cutSelectedFiles() {
+        if (!writableLocation)
+            return;
         if (treeActive) {
             if (readyTreeItem)
                 activeDirectoryModel.copyUris(readyTreeItem.selectedUris, 3);
@@ -992,7 +998,7 @@ FocusScope {
             objectName: "treeCutFilesAction"
             text: qsTr("Cut", "verb")
             symbol: "content_cut"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy
         }
         HicsMenuItem {
@@ -1002,7 +1008,7 @@ FocusScope {
             objectName: "treePasteFilesAction"
             text: qsTr("Paste")
             symbol: "content_paste"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+            enabled: root.writableLocation && root.pasteEnabled
         }
         HicsMenu {
             objectName: "treePasteAsMenu"
@@ -1013,21 +1019,21 @@ FocusScope {
                 actionId: "pasteMove"
                 text: qsTr("Move")
                 symbol: "drive_file_move"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
             HicsMenuItem {
                 onTriggered: root.pasteAsRequested("copy")
                 actionId: "pasteCopy"
                 text: qsTr("Copy")
                 symbol: "content_copy"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
             HicsMenuItem {
                 onTriggered: root.pasteAsRequested("link")
                 actionId: "pasteLink"
                 text: qsTr("Link")
                 symbol: "link"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
         }
         MenuSeparator {}
@@ -1038,7 +1044,7 @@ FocusScope {
             objectName: "treeRenameAction"
             text: qsTr("Rename")
             symbol: "edit"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing &&
                      !root.activeDirectoryModel.creatingDirectory && !root.externalModalOpen &&
                      !root.newFolderEditing && !root.renamingEntry
@@ -1050,7 +1056,7 @@ FocusScope {
             objectName: "treeMoveToAction"
             text: qsTr("Move to…")
             symbol: "drive_file_move"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
         HicsMenu {
@@ -1119,7 +1125,7 @@ FocusScope {
             objectName: "treeTrashAction"
             text: qsTr("Move to trash")
             symbol: "delete"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
         HicsMenuItem {
@@ -1129,7 +1135,7 @@ FocusScope {
             objectName: "treeDeletePermanentlyAction"
             text: qsTr("Delete permanently…")
             symbol: "delete_forever"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
         MenuSeparator {}
@@ -1244,7 +1250,7 @@ FocusScope {
             symbol: "content_paste"
             objectName: "backgroundPasteFilesAction"
             text: qsTr("Paste")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+            enabled: root.writableLocation && root.pasteEnabled
         }
         HicsMenu {
             objectName: "backgroundPasteAsMenu"
@@ -1255,21 +1261,21 @@ FocusScope {
                 actionId: "pasteMove"
                 text: qsTr("Move")
                 symbol: "drive_file_move"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
             HicsMenuItem {
                 onTriggered: root.pasteAsRequested("copy")
                 actionId: "pasteCopy"
                 text: qsTr("Copy")
                 symbol: "content_copy"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
             HicsMenuItem {
                 onTriggered: root.pasteAsRequested("link")
                 actionId: "pasteLink"
                 text: qsTr("Link")
                 symbol: "link"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
         }
         MenuSeparator {}
@@ -1280,7 +1286,7 @@ FocusScope {
             symbol: "create_new_folder"
             objectName: "backgroundCreateFolderAction"
             text: qsTr("Create folder")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
+            enabled: root.writableLocation && !root.activeDirectoryModel.busy
                      && !root.activeDirectoryModel.creatingDirectory
         }
         HicsMenuItem {
@@ -1290,7 +1296,7 @@ FocusScope {
             objectName: "createFileAction"
             text: qsTr("Create file")
             symbol: "note_add"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
+            enabled: root.writableLocation && !root.activeDirectoryModel.busy
                      && !root.activeDirectoryModel.creatingDirectory
         }
         HicsMenuItem {
@@ -1299,7 +1305,7 @@ FocusScope {
             objectName: "createTemplateAction"
             text: qsTr("Create from template…")
             symbol: "note_add"
-            enabled: !root.activeDirectoryModel.volumeReadOnly && !root.activeDirectoryModel.busy
+            enabled: root.writableLocation && !root.activeDirectoryModel.busy
                      && !root.activeDirectoryModel.creatingDirectory && root.localTemplateTarget
         }
     }
@@ -1383,7 +1389,7 @@ FocusScope {
             symbol: "content_cut"
             objectName: "cutFilesAction"
             text: qsTr("Cut", "verb")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.busy
         }
         HicsMenuItem {
@@ -1393,7 +1399,7 @@ FocusScope {
             symbol: "content_paste"
             objectName: "pasteFilesAction"
             text: qsTr("Paste")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+            enabled: root.writableLocation && root.pasteEnabled
         }
         HicsMenu {
             objectName: "PasteAsMenu"
@@ -1405,7 +1411,7 @@ FocusScope {
                 actionId: "pasteMove"
                 text: qsTr("Move")
                 symbol: "drive_file_move"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
             HicsMenuItem {
                 onTriggered: root.pasteAsRequested("copy")
@@ -1413,7 +1419,7 @@ FocusScope {
                 actionId: "pasteCopy"
                 text: qsTr("Copy")
                 symbol: "content_copy"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
             HicsMenuItem {
                 onTriggered: root.pasteAsRequested("link")
@@ -1421,7 +1427,7 @@ FocusScope {
                 actionId: "pasteLink"
                 text: qsTr("Link")
                 symbol: "link"
-                enabled: !root.activeDirectoryModel.volumeReadOnly && root.pasteEnabled
+                enabled: root.writableLocation && root.pasteEnabled
             }
         }
         HicsMenuItem {
@@ -1452,7 +1458,7 @@ FocusScope {
             symbol: "edit"
             objectName: "entryRenameAction"
             text: qsTr("Rename")
-            enabled: !root.activeDirectoryModel.volumeReadOnly && root.selectionCount > 0 &&
+            enabled: root.writableLocation && root.selectionCount > 0 &&
                      !root.activeDirectoryModel.creatingDirectory
         }
         HicsMenuItem {
@@ -1471,7 +1477,7 @@ FocusScope {
             symbol: "drive_file_move"
             objectName: "moveToAction"
             text: qsTr("Move to…")
-            enabled: !root.activeDirectoryModel.volumeReadOnly
+            enabled: root.writableLocation
                      && root.activeDirectoryModel.selectedCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
@@ -1495,7 +1501,7 @@ FocusScope {
                 commands: root.contextCommands
                 symbol: "create_new_folder"
                 text: qsTr("Create folder")
-                enabled: !root.activeDirectoryModel.volumeReadOnly &&
+                enabled: root.writableLocation &&
                          !root.activeDirectoryModel.busy &&
                          !root.activeDirectoryModel.creatingDirectory
             }
@@ -1554,7 +1560,7 @@ FocusScope {
             symbol: "delete"
             objectName: "trashAction"
             text: qsTr("Move to trash")
-            enabled: !root.activeDirectoryModel.volumeReadOnly
+            enabled: root.writableLocation
                      && root.activeDirectoryModel.selectedCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
@@ -1567,7 +1573,7 @@ FocusScope {
             // Permanent removal is never the default action (REQ-OPS-062): it asks
             // for explicit confirmation and lists the objects.
             text: qsTr("Delete permanently…")
-            enabled: !root.activeDirectoryModel.volumeReadOnly
+            enabled: root.writableLocation
                      && root.activeDirectoryModel.selectedCount > 0 &&
                      !root.activeDirectoryModel.busy && !root.activeDirectoryModel.trashing
         }
@@ -3290,6 +3296,8 @@ FocusScope {
             if (typeInput.text.length || root.selectionCount === 0)
                 return;
             clearTypeAhead();
+            if (!root.writableLocation)
+                return;
             if (event.modifiers & Qt.ShiftModifier)
                 root.permanentDeleteRequested();
             else
@@ -3629,6 +3637,8 @@ FocusScope {
         }
     }
     function pasteIntoSelectedFolder() {
+        if (!writableLocation)
+            return;
         const model = activeDirectoryModel;
         const row = currentIndex;
         if (!model || model.selectedCount !== 1 || row < 0 || row >= model.count || !model.isDirectoryRow(
@@ -3647,6 +3657,8 @@ FocusScope {
         backgroundMenu.item?.close();
     }
     function requestPaste() {
+        if (!writableLocation)
+            return;
         closeContextMenus();
         pasteRequested();
     }
@@ -3905,6 +3917,8 @@ FocusScope {
         return owner.sourcesSnapshotForRows(JSON.stringify(rows));
     }
     function beginRename() {
+        if (!writableLocation)
+            return;
         const owner = activeDirectoryModel;
         if (selectionCount > 1) {
             if (!owner || owner.busy || owner.trashing || owner.creatingDirectory
@@ -4166,6 +4180,8 @@ FocusScope {
         beginCreation(false, "", "", captured);
     }
     function beginCreation(file, key = "", suggested = "", group = "") {
+        if (!writableLocation)
+            return;
         const owner = activeDirectoryModel;
         const viewMode = mode;
         const tree = treeActive;

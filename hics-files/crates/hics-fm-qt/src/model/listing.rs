@@ -92,7 +92,14 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().selection_observation = Some(observation);
         let projection = self.rust().loading_projection;
         let changed_folder = !projection && self.rust().uri.as_ref().is_some_and(|old| old != &uri);
+        // Publish the provider restriction before locationChanged can run commands.
+        let read_only = navigation::initial_read_only(
+            self.rust().uri.as_ref(),
+            &uri,
+            self.rust().volume_read_only,
+        );
         self.as_mut().rust_mut().uri = Some(uri.clone());
+        self.as_mut().set_volume_read_only(read_only);
         // Avoid walking the previous folder's entire index on the UI thread
         // before beginResetModel. Keep it owned until the listing task runs.
         let retired = {
@@ -118,9 +125,9 @@ impl qobject::FolderModel {
             self.as_mut().set_filter_candidate_count(0);
             self.as_mut().filter_state_changed();
         }
+        self.as_mut().set_listing_failure(QString::default());
         self.as_mut().set_location(QString::from(location_text(&uri)));
         self.as_mut().set_error(QString::default());
-        self.as_mut().set_listing_failure(QString::default());
         if uri.is_virtual() {
             self.as_mut().stop_watching();
             self.as_mut().rust_mut().selection.clear();

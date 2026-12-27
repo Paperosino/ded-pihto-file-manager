@@ -8,15 +8,17 @@ EmptyState {
     required property bool allowPaste
     property string query: ""
     readonly property string issue: owner ? owner.listingFailure : ""
-    readonly property string action: issue === "missing" || issue === "archiveLimit" ? "up" : issue
-                                                                                       === "denied"
-                                                                                       ? "properties" :
-                                                                                         issue ? "retry" :
-                                                                                                 query.length
-                                                                                                 ? "clear" :
-                                                                                                   owner && owner.totalCount
-                                                                                                   ? "hidden" :
-                                                                                                     "create"
+    readonly property string action: {
+        if (issue === "missing" || issue === "archiveLimit")
+            return "up";
+        if (issue)
+            return issue === "denied" ? "properties" : "retry";
+        if (query.length)
+            return "clear";
+        if (owner && owner.totalCount)
+            return "hidden";
+        return owner && !owner.volumeReadOnly ? "create" : "up";
+    }
     signal requested(string action)
     function syncFilter() {
         query = owner ? JSON.parse(owner.filterStateJson()).text : "";

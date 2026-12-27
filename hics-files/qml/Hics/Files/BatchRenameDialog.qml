@@ -35,7 +35,8 @@ Dialog {
                                                                        {})
     readonly property var rows: report.rows || []
     readonly property bool canSubmit: !initializing && !composing && !renameModel.busy
-                                      && renameModel.canApply
+                                      && renameModel.canApply && !!sourceOwner && sourceOwner.writableLocation
+                                      && sourceOwner.activeDirectoryModel.location === sourceFolder
     function describeIssue(reason) {
         switch (reason) {
         case "rename.reserved_device":

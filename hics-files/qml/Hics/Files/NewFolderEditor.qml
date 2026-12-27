@@ -205,7 +205,7 @@ Rectangle {
             selectNameAll();
     }
     function submit(direction = 0, savedSelection = null) {
-        if (filenamePaste.confirmationBlocked || directoryModel.creatingDirectory
+        if (filenamePaste.confirmationBlocked || directoryModel.volumeReadOnly || directoryModel.creatingDirectory
                 || continuationPending || nameField.inputMethodComposing)
             return;
         if (renameMode) {
@@ -572,7 +572,8 @@ Rectangle {
 
             symbol: "check"
             compact: true
-            enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.creatingDirectory
+            enabled: !filenamePaste.confirmationBlocked && !editor.directoryModel.volumeReadOnly
+                     && !editor.directoryModel.creatingDirectory
                      && !editor.continuationPending && nameField.text.length > 0
         }
         ToolbarButton {

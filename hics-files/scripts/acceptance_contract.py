@@ -613,6 +613,13 @@ def plan(key, matrix, paths, strict=True):
         "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
         "REQ-ARCV-056": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
+        "REQ-VFS-102": (
+            "rust:hics-fm-qt:storage::gvfs::tests::four_backend_capabilities",
+            "rust:hics-fm-qt:model::navigation::tests::volume_access_follows_declared_provider_operations",
+            "rust:hics-fm-qt:model::navigation::tests::reload_keeps_confirmed_read_only_without_leaking_to_another_folder",
+            "rust:hics-fm-qt:model::navigation::tests::late_volume_reply_cannot_reenable_mutations",
+            "gui:ARCHIVE_FOLDER","gui:SEARCH","gui:STORAGE","gui:MKDIR","gui:MOVE","gui:RENAME",
+            "gui:BATCH","gui:TRASH","gui:PASTE_CONFLICT","gui:PALETTE","gui:COLUMNS"),
         "REQ-META-127": ("gui:REPORT",),
         "REQ-A11Y-042": ("script:keyboard-speech","script:accessible-rows","script:keyboard",
                          "gui:KEYS","gui:PASTE_CONFLICT","gui:TRASH","gui:BATCH"),
