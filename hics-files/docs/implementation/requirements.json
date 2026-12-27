@@ -1030,9 +1030,23 @@
       "source": "docs/spec/24-api-for-hics.md",
       "line": 150,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/cpp/portal_provider.cpp",
+        "qml/Hics/Files/PortalPicker.qml",
+        "qml/Hics/Files/FilePicker.qml",
+        "crates/hics-fm-app/src/main.rs",
+        "data/hicsfiles.portal",
+        "CMakeLists.txt"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-API-022.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:PICKER",
+        "script:portal-install",
+        "script:portal-provider",
+        "script:provider-contract"
+      ]
     },
     {
       "id": "REQ-API-023",
@@ -9730,12 +9744,18 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1136,
       "level": "MUST",
-      "status": "partial",
+      "status": "met",
       "implementation_evidence": [
         "crates/hics-fm-qt/cpp/portal_client.cpp",
         "qml/Hics/Files/HicsFileManager.qml",
         "qa/portal/frontend.py",
-        "qa/portal/driver.cpp"
+        "qa/portal/driver.cpp",
+        "crates/hics-fm-qt/cpp/portal_provider.cpp",
+        "qml/Hics/Files/PortalPicker.qml",
+        "qml/Hics/Files/FilePicker.qml",
+        "crates/hics-fm-app/src/main.rs",
+        "data/hicsfiles.portal",
+        "CMakeLists.txt"
       ],
       "verification_evidence": [
         "docs/implementation/audits/criteria/REQ-INT-191.json",
@@ -9743,9 +9763,10 @@
         "gui:PROPERTIES",
         "script:chooser",
         "script:flatpak",
-        "script:portal-frontend"
-      ],
-      "remaining": "Проверен клиент из Flatpak HICS. Нужен входящий запрос стороннего Flatpak через Desktop и ответ от реализации HICS FileChooser, связанной с REQ-API-022."
+        "script:portal-frontend",
+        "script:portal-provider",
+        "gui:PICKER"
+      ]
     },
     {
       "id": "REQ-INT-192",

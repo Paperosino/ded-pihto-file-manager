@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "REQ-API-022",
+  "spec": "| REQ-API-022 | `FilePicker` MUST работать как `xdg-desktop-portal`-провайдер (см. [18](18-system-integration.md)). | SHOULD |",
+  "build": "178106e3, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Проверяется роль поставщика FileChooser. Локальные OpenFile и SaveFile. Нет SaveFiles, непустых фильтров, choices, множественного выбора папок и привязки parent_window. Установка явная.",
+  "criteria": [
+    {
+      "condition": "Регистрация FileChooser",
+      "route": "CMake OFF и ON, вызов StartServiceByName",
+      "expected": "Отдельный поставщик без захвата FileManager1",
+      "observed": "Проверены файлы установки, путь с пробелами, активация проверяемого бинарника и завершение после остановки шины",
+      "check": "script:portal-install",
+      "probes": [
+        "script:portal-install"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Использование общего диалога",
+      "route": "Flatpak → Desktop → PortalPicker → FilePicker",
+      "expected": "Выдать выбранные локальные объекты через Documents",
+      "observed": "Сторонний процесс прочитал файл, два файла и дочерний объект каталога",
+      "check": "script:portal-provider + gui:PICKER",
+      "probes": [
+        "script:portal-provider",
+        "gui:PICKER"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Отмена и сохранение",
+      "route": "Escape, затем SaveFile и согласие на замену",
+      "expected": "Отмена без URI, файл записан клиентом по выданному пути",
+      "observed": "Код 1 без URI, затем содержимое sandbox proof на хосте",
+      "check": "script:portal-provider + gui:PICKER",
+      "probes": [
+        "script:portal-provider",
+        "gui:PICKER"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Владелец и время жизни",
+      "route": "Чужой отправитель, Request.Close, повтор handle, смена владельца Desktop",
+      "expected": "Отклонить чужой запрос и не перенести выбор",
+      "observed": "Подтверждены AccessDenied, повтор после Close, отказы для неподдерживаемых параметров и работа нового владельца",
+      "check": "script:provider-contract + script:portal-provider",
+      "probes": [
+        "script:provider-contract",
+        "script:portal-provider"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

@@ -2,8 +2,8 @@
   "version": 1,
   "id": "REQ-INT-191",
   "spec": "| REQ-INT-191 | Выбор файлов и каталогов для внешних приложений идёт через XDG Desktop Portal (`org.freedesktop.portal.FileChooser`), а не через собственный диалог, когда вызов приходит из песочницы | MUST | F-04, §7.3 | вызвать из Flatpak-приложения, проверить путь ответа |",
-  "build": "7b009b6f, Linux x86_64, Qt offscreen software, изолированные профили XDG",
-  "review": "Роль клиента в установленном Flatpak. Настоящие Desktop и Documents, тестовый impl.FileChooser задаёт выбор пользователя, AppChooser отменяется. Не проверяет API-022.",
+  "build": "178106e3, Linux x86_64, Qt offscreen software, частные D-Bus и Documents",
+  "review": "Два направления. Тестовый выбор для исходящего запроса и настоящий HICS FilePicker для входящего от отдельно установленного org.example.PortalClient. Системные параметры пользователя не менялись.",
   "criteria": [
     {
       "condition": "Запросы из песочницы",
@@ -34,13 +34,15 @@
     },
     {
       "condition": "| REQ-INT-191 | Выбор файлов и каталогов для внешних приложений идёт через XDG Desktop Portal (`org.freedesktop.portal.FileChooser`), а не через собственный диалог, когда вызов приходит из песочницы | MUST | F-04, §7.3 | вызвать из Flatpak-приложения, проверить путь ответа |",
-      "route": "Сторонний Flatpak → Desktop → HICS",
-      "expected": "Ответ через FileChooser",
-      "observed": "В пробе impl.FileChooser заменён тестовой службой.",
-      "check": "Требуется поставляемый провайдер",
-      "verdict": "BLOCKED",
-      "reason": "Проверен клиент из Flatpak HICS. Нужен входящий запрос стороннего Flatpak через Desktop и ответ от реализации HICS FileChooser, связанной с REQ-API-022.",
-      "probes": []
+      "route": "Сторонний Flatpak org.example.PortalClient → Desktop → HICS → Documents",
+      "expected": "Ответ даёт доступ к выбранному файлу и каталогу, отмена не выдаёт URI",
+      "observed": "Клиент прочитал контрольные данные в /doc/, проверены одиночный и групповой выбор, каталог и отмена. Прямой вызов отвергнут.",
+      "check": "script:portal-provider + gui:PICKER",
+      "verdict": "PASS",
+      "probes": [
+        "script:portal-provider",
+        "gui:PICKER"
+      ]
     }
   ]
 }

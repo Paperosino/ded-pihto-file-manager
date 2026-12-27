@@ -723,3 +723,6 @@ REQ-OPS-145 и REQ-SRC-102 приняты, REQ-INT-123 частично. 1815 me
 
 ### 7b009b6f
 REQ-SRC-083 met, REQ-INT-191 partial. 1816 met / 22 partial / 40 unassessed. Сценарии и границы описаны в FILE_ACTIONS.md.
+
+### 178106e3
+REQ-API-022 и REQ-INT-191 приняты. 1818 met / 21 partial / 39 unassessed. Поставщик включается отдельно. Ограничения и процедура установки в FILE_ACTIONS.md.
