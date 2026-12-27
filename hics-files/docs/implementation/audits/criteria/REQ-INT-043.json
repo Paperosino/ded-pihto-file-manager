@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "REQ-INT-043",
+  "spec": "| REQ-INT-043 | Автомонтирование съёмных носителей MUST быть опцией (по умолчанию — как в системе). | SHOULD |",
+  "build": "a68fcec6, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Изолированный сервис UDisks наблюдал вызовы приложения. TOML проверялся независимо после выхода. Физический носитель не использовался.",
+  "criteria": [
+    {
+      "condition": "По умолчанию действует системная политика",
+      "route": "preferences.rs → storage.auto_mount_removable",
+      "expected": "При отсутствии ключа файловый менеджер не инициирует монтирование",
+      "observed": "Проверены выключенный флаг чистого профиля и сохранение при повторном чтении",
+      "check": "rust:hics-fm-qt:preferences::tests::auto_mount_is_opt_in_and_survives_restart + script:automount-option",
+      "probes": [
+        "rust:hics-fm-qt:preferences::tests::auto_mount_is_opt_in_and_survives_restart",
+        "script:automount-option"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Управление и сохранение",
+      "route": "HicsFileManager.qml → Вид → Параметры вида",
+      "expected": "Переключение доступно через меню, состояние сохраняется при перезапуске",
+      "observed": "Три запуска, отмеченный и снятый флаг сверены с файлом конфигурации",
+      "check": "script:automount-option + gui:PREFERENCES",
+      "probes": [
+        "script:automount-option",
+        "gui:PREFERENCES"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Выбор только новых съёмных файловых систем",
+      "route": "mount_signals.rs → automount::mount → UDisks2.Filesystem.Mount",
+      "expected": "Исключить системные и уже подключённые тома, не запрашивать интерактивную авторизацию",
+      "observed": "Два ожидаемых вызова на частной шине. Подмена UUID, системный и уже подключённый тома отклонены",
+      "check": "script:automount-bus + rust:hics-fm-storage:automount::tests::removable_media_only + rust:hics-fm-qt:mount_signals::tests::bus_event",
+      "probes": [
+        "script:automount-bus",
+        "rust:hics-fm-storage:automount::tests::removable_media_only",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

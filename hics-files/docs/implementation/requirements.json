@@ -8794,9 +8794,23 @@
       "source": "docs/spec/18-system-integration.md",
       "line": 101,
       "level": "SHOULD",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-storage/src/automount.rs",
+        "crates/hics-fm-qt/src/mount_signals.rs",
+        "crates/hics-fm-qt/src/preferences.rs",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-INT-043.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:PREFERENCES",
+        "rust:hics-fm-qt:mount_signals::tests::bus_event",
+        "rust:hics-fm-qt:preferences::tests::auto_mount_is_opt_in_and_survives_restart",
+        "rust:hics-fm-storage:automount::tests::removable_media_only",
+        "script:automount-bus",
+        "script:automount-option"
+      ]
     },
     {
       "id": "REQ-INT-044",
@@ -17600,9 +17614,24 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1080,
       "level": "MAY",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/templates.rs",
+        "crates/hics-fm-qt/src/model/namespace_edits.rs",
+        "qml/Hics/Files/FileView.qml",
+        "qml/Hics/Files/NewFolderEditor.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-OPS-146.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:MKDIR",
+        "gui:PALETTE",
+        "rust:hics-fm-qt:model::templates::tests::template_catalog_filters_and_freezes_both_identities",
+        "rust:hics-fm-qt:model::templates::tests::template_root_obeys_xdg_without_shell_or_home_fallback",
+        "script:template-conflict",
+        "script:template-create",
+        "script:template-swap"
+      ]
     },
     {
       "id": "REQ-OPS-147",
@@ -25827,9 +25856,19 @@
       "source": "docs/spec/15-places-bookmarks-tags.md",
       "line": 270,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "met",
+      "implementation_evidence": [
+        "qml/Hics/Files/PlacesSidebar.qml",
+        "qml/Hics/Files/FileDrop.qml",
+        "crates/hics-fm-qt/cpp/format.cpp"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-SRC-902.json",
+        "docs/implementation/FILE_ACTIONS.md",
+        "gui:DROP_PLACE",
+        "gui:PLACES",
+        "script:places-source"
+      ]
     },
     {
       "id": "REQ-SRC-903",

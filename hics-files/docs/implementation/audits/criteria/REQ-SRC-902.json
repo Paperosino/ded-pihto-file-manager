@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "REQ-SRC-902",
+  "spec": "| REQ-SRC-902 | Места MUST быть доступны для DnD как источники и как цели. | MUST |",
+  "build": "a68fcec6, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Проверены обе стороны DnD по отдельности. Предложение QDrag перехвачено перед платформой. Поддержаны доступные локальные каталоги и закладки, кроме корня. Передача между сторонними приложениями не проверялась.",
+  "criteria": [
+    {
+      "condition": "Место как источник",
+      "route": "PlacesSidebar.qml → DragHandler → Format.dragFiles",
+      "expected": "Передать точный URI доступного каталога или закладки без перемещения оригинала",
+      "observed": "Для XDG и закладки получено text/uri-list с одним адресом и только CopyAction. После отмены bookmarks.toml не изменился",
+      "check": "script:places-source + gui:PLACES",
+      "probes": [
+        "script:places-source",
+        "gui:PLACES"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Место как цель",
+      "route": "PlacesSidebar.qml → FileDrop → обработчик переноса",
+      "expected": "Принимать перенос на доступный каталог панели",
+      "observed": "Сценарий DROP_PLACE завершён на действующей панели, дополнительно проверены действия закладок",
+      "check": "gui:DROP_PLACE + gui:PLACES",
+      "probes": [
+        "gui:DROP_PLACE",
+        "gui:PLACES"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

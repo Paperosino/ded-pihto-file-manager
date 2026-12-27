@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "REQ-OPS-146",
+  "spec": "| REQ-OPS-146 | Создание файла из шаблона: каталог шаблонов, имя по шаблону, содержимое копируется | MAY | §2.2, §4/41 | шаблон `*.md` → «Создать из шаблона» |",
+  "build": "a68fcec6, Linux x86_64, Qt offscreen software, изолированные профили XDG",
+  "review": "Исходник и результат сверены cmp отдельно от модели. Проверены конфликт имён и подмена inode после выбора. В обоих случаях черновик остаётся доступен.",
+  "criteria": [
+    {
+      "condition": "Каталог шаблонов XDG",
+      "route": "model/templates.rs → template_directory и list_templates",
+      "expected": "Использовать каталог профиля, исключить отключённый HOME, ссылки и скрытые элементы",
+      "observed": "Проверены каталог с пробелами, стандартный Templates, отключение, отказ от выполнения команды, отбор обычных файлов и отмена",
+      "check": "rust:hics-fm-qt:model::templates::tests::template_root_obeys_xdg_without_shell_or_home_fallback + rust:hics-fm-qt:model::templates::tests::template_catalog_filters_and_freezes_both_identities",
+      "probes": [
+        "rust:hics-fm-qt:model::templates::tests::template_root_obeys_xdg_without_shell_or_home_fallback",
+        "rust:hics-fm-qt:model::templates::tests::template_catalog_filters_and_freezes_both_identities"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Выбор шаблона и предложенное имя",
+      "route": "FileView.qml → меню фона → Создать из шаблона → Note.md",
+      "expected": "Передать имя шаблона в редактор с возможностью изменения",
+      "observed": "После двух кликов фокус в поле с Note.md, замена на new.md и Enter создают файл",
+      "check": "script:template-create + gui:MKDIR + gui:PALETTE",
+      "probes": [
+        "script:template-create",
+        "gui:MKDIR",
+        "gui:PALETTE"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Копирование содержимого",
+      "route": "namespace_edits.rs → Source::create → Mutation::CopyFile",
+      "expected": "Независимый файл с исходными байтами, шаблон не меняется",
+      "observed": "cmp проверил оба файла с кириллицей и NUL. Проверены разные inode",
+      "check": "script:template-create",
+      "probes": [
+        "script:template-create"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Безопасный отказ",
+      "route": "NewFolderEditor.qml → проверка конфликта и замены исходника",
+      "expected": "Не затирать существующее имя и не публиковать подменённый файл",
+      "observed": "При выборе клавишей Enter и двух разных отказах сохранено поле имени. Проверены старые байты либо отсутствие назначения и локализованная ошибка",
+      "check": "script:template-conflict + script:template-swap + gui:MKDIR",
+      "probes": [
+        "script:template-conflict",
+        "script:template-swap",
+        "gui:MKDIR"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

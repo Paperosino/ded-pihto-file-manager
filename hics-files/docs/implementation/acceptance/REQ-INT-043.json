@@ -1,0 +1,147 @@
+{
+  "id": "REQ-INT-043",
+  "schema": 2,
+  "sources": "57e1d44f47282b97dda3923a149cc7d94bf57efc47772e4ea5a7bf10aa3373ef",
+  "requirement": "82c5bba00475eeb0d19fc0aab33c7280b16c3700872945f6ae4b92d05a98e70b",
+  "matrix": "b473671cdf4185f09e8583aaeab4e0e5b995d70f7ce2ea4efdbd90167dc054b7",
+  "spec": "99187e1f0a7e6e7daaff5212ed4f9a18bfe4f41415abdcddcf0671847c628f7b",
+  "status": "PASS",
+  "mode": "development",
+  "base": "ff32739b4b0be68d50c09e1dd9fdd069cd90e026",
+  "binary": "186ccd4d95e9e1a386376abce47bd9d8ff9b3ea21949506596505d8aa97ebcaf",
+  "cli": "4f52f7d149cef312c98e5d22a377c8a181adf68790530860390923bbfb5e4b91",
+  "environment": "1f3e59e8118f3ade4199e1321da9c62470dcfa79a65bb93b9febfef3a2e33156",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed7cd1b5da6d3aa826e1c64fd1df970e9e901e6193ec38eee42f23eb877763d4"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "dcc07361ca47d93130318d30561efb58a82d05da67d276b22b540ed1545e6e06",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39ece1133be32c6381720d274756a5e8362a2032e852a8f232a17c2ca2cfb42e",
+      "cacheKey": "051145f916bc727cc5d98adf2bea622be3988f1876209297a6289464675631d8",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "09ae6999b1712edcf17c42cf64476863ab1044cd9f39b2ec06b9a27f3949ba2b",
+      "cacheKey": "4ef8b95493f14c97b8bb00d0f5f75a24759375ad269b964c99c2f469705c29cb",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "47fb38b8a17ab82ca9f7023d2e41754ff032da0bc074e5a9d5ad337db53008ea",
+      "cacheKey": "f2c1cfe88c0cad1ea60d483f3e38023436131f07a7658936c79ad956b0bcd67d",
+      "reused": false
+    },
+    "rust:hics-fm-qt:mount_signals::tests::bus_event": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ece295a0542c65a23b6f652a2e0b2bb34083ca09c6640489cc406af46a96211d",
+      "cacheKey": "d6e97c55a470aa9e5055cfd319fae9281aaf971c42481631d53db1d0b4c507b7",
+      "reused": false
+    },
+    "rust:hics-fm-qt:preferences::tests::auto_mount_is_opt_in_and_survives_restart": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "94805ed4d1a9ace626eb44776f6da51f2382c9c7639f11ffa6e1f48f2d1fc1fd",
+      "cacheKey": "7432dc9b95f800ce6bf08d90ebf600e1b8fa1d26087a4ea0a1467db46c26ca83",
+      "reused": false
+    },
+    "rust:hics-fm-storage:automount::tests::removable_media_only": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7246e84f7a44a2abaf5d88c23e84aeb2cdb78762782e1fda476e2a4420d6d529",
+      "cacheKey": "ca5016528bfdefaad09410c7028317e22f31308f3d1c8a324bffc7ded1c7aa7a",
+      "reused": false
+    },
+    "script:automount-bus": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7cc6d35b545c8e2e0333ae298df292d0db10eb87304b21fec8937d31fee2baad"
+    },
+    "script:automount-option": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "8f10a2bd019ed6348de3ca02b49d05d467d7709246d2839ebeb41d55b7e2f987"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0c0381aab0c9f219891ffc7c3598bf0b615a7468b44719261f5fd2229704345",
+      "cacheKey": "a1d023b828309d51127b23b5d87904e5a9308849aa1f5f0a78ac43e4d99e92ee",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "16696f782d121880655884df70156601c8fae3ea7f1c5096c2ac2474bb6d49c8",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a699c99496c6353b2b83bcfb0819ffed95367a98515030540e2992d8767dfdc",
+      "cacheKey": "f65a55fc469e8730550d2f1482d1efd4069fc39d91d427e31238c87b31d9f617",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1ba3772b70746d719f560149c039be2a8f4cffd3238ed59979b1a654498e60b",
+      "cacheKey": "249f2736118082fe45942b400b87c9a5a71225d871e93e877066203318cd2ec9",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7639ade8101a6d0606ac1407dda8924df52c8640ea97b427dd01b18b822fafc2",
+      "cacheKey": "17d06190f1f24385f9107e342d8f31aedae54c21dc38845cca70c6edfeded2ec",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "344e0762e7c8debd588d7856846b969d72c5750f66f546f8f5785de6856c5621"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0dc24f894f9c8db1a726efb28c70bdb0bfc2deadf85595891552ada5afea6a3a"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "833916cbf6baf52ba7a5e6f1993ce587fbd68bf0d5a1ac92ded53ab0604d88f6"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d016bf85e28a339403e1d8c61460fa253b1d683c0694f0c51c5acf083bde193"
+    }
+  },
+  "frames": {
+    "PREFERENCES": {
+      "path": "PREFERENCES/frames/117392-25.png",
+      "png": "48fdfb0898a3699b443fad11a4895a2c7ff94da07d9a1262d09a4d5e0dc03b41",
+      "observation": "Раскрыты единицы размера. Виден фокус SI, внизу сообщение об отказе чтения настроек и отдельная кнопка повтора. Проверка нового переключателя выполнена в automount-option/disable-menu.png."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/117424-6.png",
+      "png": "fa75beabfed7c820df34313b82c5f2a0253a70935d03eece74723f529d7411f3",
+      "observation": "Переход от списка к значкам, видны три имени и метка размера 32 px. Строки прежнего представления ещё затухают, это промежуточный кадр."
+    }
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "id": "REQ-SRC-902",
+  "schema": 2,
+  "sources": "57e1d44f47282b97dda3923a149cc7d94bf57efc47772e4ea5a7bf10aa3373ef",
+  "requirement": "6f93dd72a37debb743deb6ec2e3935379980baea6e1884d646ca68468b8bc38d",
+  "matrix": "889216566878c172251dcebb22a06c32a4cbe7a0e9d310f79e1a4f61baa45797",
+  "spec": "61d0aa990eb529f28c157671228fde46986b371058b1dcb028d83e6739c5360f",
+  "status": "PASS",
+  "mode": "development",
+  "base": "ff32739b4b0be68d50c09e1dd9fdd069cd90e026",
+  "binary": "186ccd4d95e9e1a386376abce47bd9d8ff9b3ea21949506596505d8aa97ebcaf",
+  "cli": "4f52f7d149cef312c98e5d22a377c8a181adf68790530860390923bbfb5e4b91",
+  "environment": "1f3e59e8118f3ade4199e1321da9c62470dcfa79a65bb93b9febfef3a2e33156",
+  "steps": {
+    "requirements": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "ed7cd1b5da6d3aa826e1c64fd1df970e9e901e6193ec38eee42f23eb877763d4"
+    },
+    "format": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cacheKey": "dcc07361ca47d93130318d30561efb58a82d05da67d276b22b540ed1545e6e06",
+      "reused": false
+    },
+    "clippy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "39ece1133be32c6381720d274756a5e8362a2032e852a8f232a17c2ca2cfb42e",
+      "cacheKey": "051145f916bc727cc5d98adf2bea622be3988f1876209297a6289464675631d8",
+      "reused": false
+    },
+    "workspace": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "09ae6999b1712edcf17c42cf64476863ab1044cd9f39b2ec06b9a27f3949ba2b",
+      "cacheKey": "4ef8b95493f14c97b8bb00d0f5f75a24759375ad269b964c99c2f469705c29cb",
+      "reused": false
+    },
+    "build": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "47fb38b8a17ab82ca9f7023d2e41754ff032da0bc074e5a9d5ad337db53008ea",
+      "cacheKey": "f2c1cfe88c0cad1ea60d483f3e38023436131f07a7658936c79ad956b0bcd67d",
+      "reused": false
+    },
+    "script:places-source": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "4db222809c341de6b55136e4c57d141750a98f6e11f2e7c434d312b9593e2a28"
+    },
+    "fields": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "d0c0381aab0c9f219891ffc7c3598bf0b615a7468b44719261f5fd2229704345",
+      "cacheKey": "a1d023b828309d51127b23b5d87904e5a9308849aa1f5f0a78ac43e4d99e92ee",
+      "reused": false
+    },
+    "hierarchy": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c7dfa6ba24e4d9fc1c4780f6607b05470ce5c2f432f5d0ff317c9998737fb6b3",
+      "cacheKey": "16696f782d121880655884df70156601c8fae3ea7f1c5096c2ac2474bb6d49c8",
+      "reused": false
+    },
+    "contrast": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "5a699c99496c6353b2b83bcfb0819ffed95367a98515030540e2992d8767dfdc",
+      "cacheKey": "f65a55fc469e8730550d2f1482d1efd4069fc39d91d427e31238c87b31d9f617",
+      "reused": false
+    },
+    "motion": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "c1ba3772b70746d719f560149c039be2a8f4cffd3238ed59979b1a654498e60b",
+      "cacheKey": "249f2736118082fe45942b400b87c9a5a71225d871e93e877066203318cd2ec9",
+      "reused": false
+    },
+    "translations": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "7639ade8101a6d0606ac1407dda8924df52c8640ea97b427dd01b18b822fafc2",
+      "cacheKey": "17d06190f1f24385f9107e342d8f31aedae54c21dc38845cca70c6edfeded2ec",
+      "reused": false
+    },
+    "capture": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "344e0762e7c8debd588d7856846b969d72c5750f66f546f8f5785de6856c5621"
+    },
+    "audit": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "0dc24f894f9c8db1a726efb28c70bdb0bfc2deadf85595891552ada5afea6a3a"
+    },
+    "product": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "833916cbf6baf52ba7a5e6f1993ce587fbd68bf0d5a1ac92ded53ab0604d88f6"
+    },
+    "frames": {
+      "exit": 0,
+      "status": "PASS",
+      "log": "3d016bf85e28a339403e1d8c61460fa253b1d683c0694f0c51c5acf083bde193"
+    }
+  },
+  "frames": {
+    "DROP_PLACE": {
+      "path": "DROP_PLACE/frames/116212-9.png",
+      "png": "41711175fc17d45da38910f5eb8d3c8e94d620a793662cc4e70babe7a805d577",
+      "observation": "В панели видна закладка Drop fixture, внизу одно перемещение без ошибок и доступное действие отмены."
+    },
+    "PLACES": {
+      "path": "PLACES/frames/116333-18.png",
+      "png": "2d8f852c27945681c5326c0ecc9585708926d83bd04b312b48e4f55a3e8676e5",
+      "observation": "Имя Renamed home и расположение внутри формы переименования закладки, кнопки отмены и сохранения в границах диалога."
+    },
+    "VIEWS": {
+      "path": "VIEWS/frames/117424-6.png",
+      "png": "fa75beabfed7c820df34313b82c5f2a0253a70935d03eece74723f529d7411f3",
+      "observation": "Переход от списка к значкам, видны три имени и метка размера 32 px. Строки прежнего представления ещё затухают, это промежуточный кадр."
+    }
+  }
+}
