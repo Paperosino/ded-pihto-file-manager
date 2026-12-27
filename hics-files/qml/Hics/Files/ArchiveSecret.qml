@@ -7,6 +7,11 @@ import Hics.Native
 
 TextField {
     id: secret
+    Keys.onEscapePressed: event => {
+        event.accepted = false;
+        if (!inputMethodComposing)
+            resetSecret();
+    }
     readonly property bool blocked: inputMethodComposing || pastePolicy.confirmationBlocked
     readonly property bool pasting: pastePolicy.busy
     readonly property bool pasteFailed: pastePolicy.readError.length > 0 || pastePolicy.pasteRejected

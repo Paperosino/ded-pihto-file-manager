@@ -2999,6 +2999,12 @@ FocusScope {
         return true;
     }
     Keys.onPressed: event => {
+        const hostWindow = root.Window.window;
+        if (hostWindow && hostWindow.fileShortcutScope && hostWindow.retiredFileKeys.length
+                && hostWindow.retiredFileKeys.includes(Format.chord(event.key, event.modifiers))) {
+            event.accepted = true;
+            return;
+        }
         // Escape dismisses only the topmost layer. Capture ownership before
         // invalidation clears the delegate's preview flag.
         const dismissPreview = event.key === Qt.Key_Escape && root.hoverPreviewOwner !== null;

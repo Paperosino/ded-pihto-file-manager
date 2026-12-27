@@ -448,9 +448,10 @@ QStringList FormatHelper::portableKeys(const QStringList& keys, const QStringLis
     QStringList result;
     for (const auto& text : keys) {
         const auto key = QKeySequence::fromString(text, QKeySequence::PortableText);
-        if (key.isEmpty() || key.toString(QKeySequence::PortableText) != text)
+        const auto canonical = key.toString(QKeySequence::PortableText);
+        if (key.count() != 1 || canonical.isEmpty() || key[0].key() == Qt::Key_unknown)
             return fallback;
-        if (!result.contains(text)) result.append(text);
+        if (!result.contains(canonical)) result.append(canonical);
     }
     return result;
 }

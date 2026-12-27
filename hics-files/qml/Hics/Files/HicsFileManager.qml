@@ -2741,7 +2741,7 @@ ApplicationWindow {
             // during model changes, so key bubbling alone cannot own dismissal.
             Shortcut {
                 onActivated: placesDrawer.close()
-                sequences: window.placesKeys
+                sequences: window.keysFor("places", window.placesKeys)
                 autoRepeat: false
                 enabled: placesDrawer.visible && !window.otherModalOpen &&
                          !window.activeFileView.newFolderEditing &&
@@ -5060,25 +5060,25 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("zoomIn")
-        sequences: ["Ctrl+=", "Ctrl++"]
-        enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus &&
+        sequences: window.keysFor("zoomIn", ["Ctrl+=", "Ctrl++"])
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.zoomIn !== undefined) &&
                  !window.anyModalOpen
     }
     Shortcut {
         onActivated: registry.dispatch("zoomOut")
-        sequence: "Ctrl+-"
-        enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus &&
+        sequences: window.keysFor("zoomOut", ["Ctrl+-"])
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.zoomOut !== undefined) &&
                  !window.anyModalOpen
     }
     Shortcut {
         onActivated: registry.dispatch("zoomReset")
-        sequence: "Ctrl+0"
-        enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus &&
+        sequences: window.keysFor("zoomReset", ["Ctrl+0"])
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.zoomReset !== undefined) &&
                  !window.anyModalOpen
     }
     Shortcut {
         onActivated: registry.dispatch("extractHere")
-        sequence: "Ctrl+Shift+E"
+        sequences: window.keysFor("extractHere", ["Ctrl+Shift+E"])
         autoRepeat: false
         enabled: window.focusNavigationAllowed && !activeFileView.renamingEntry &&
                  !activeFileView.typeAheadText.length && activeFileView.activeFocus
@@ -5091,8 +5091,8 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("hidden")
-        sequence: "Ctrl+H"
-        enabled: !activeFileView.newFolderEditing && !activeFileView.activeFocus &&
+        sequences: window.keysFor("hidden", ["Ctrl+H", "Ctrl+Shift+H"])
+        enabled: !activeFileView.newFolderEditing && (!activeFileView.activeFocus || window.configuredKeys.hidden !== undefined) &&
                  !window.anyModalOpen && !folder.sorting && !folder.refreshing
     }
     Shortcut {
@@ -5133,23 +5133,23 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: window.showProperties()
-        sequence: "Alt+Return"
+        sequences: window.keysFor("properties", ["Alt+Return"])
         enabled: !activeFileView.newFolderEditing && activeFileView.activeFocus &&
                  !window.anyModalOpen
     }
     Shortcut {
         onActivated: activeFileView.navigateBack()
-        sequence: "Alt+Left"
+        sequences: window.keysFor("back", ["Alt+Left"])
         enabled: !activeFileView.newFolderEditing && !window.anyModalOpen
     }
     Shortcut {
         onActivated: activeFileView.navigateForward()
-        sequence: "Alt+Right"
+        sequences: window.keysFor("forward", ["Alt+Right"])
         enabled: !activeFileView.newFolderEditing && !window.anyModalOpen
     }
     Shortcut {
         onActivated: activeFileView.navigateUp()
-        sequence: "Alt+Up"
+        sequences: window.keysFor("up", ["Alt+Up"])
         enabled: !activeFileView.newFolderEditing && !window.anyModalOpen &&
                  !widePlaces.navigationItem.activeFocus &&
                  !narrowPlacesSidebar.navigationItem.activeFocus
@@ -5497,7 +5497,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("undo")
-        sequence: "Ctrl+Z"
+        sequences: window.keysFor("undo", ["Ctrl+Z"])
         autoRepeat: false
         enabled: batchRenameModel.canUndo && !batchRenameModel.busy && !batchUndoBar.blocked && (
                      activeFileView.activeFocus || batchUndoBar.actionFocused) &&
@@ -5506,16 +5506,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("redo")
-        sequence: "Ctrl+Shift+Z"
-        autoRepeat: false
-        enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (
-                     activeFileView.activeFocus || batchUndoBar.actionFocused) &&
-                 !activeFileView.newFolderEditing && !activeFileView.typeAheadComposing &&
-                 !activeFileView.typeAheadText.length
-    }
-    Shortcut {
-        onActivated: registry.dispatch("redo")
-        sequence: "Ctrl+Y"
+        sequences: window.keysFor("redo", ["Ctrl+Shift+Z", "Ctrl+Y"])
         autoRepeat: false
         enabled: batchRenameModel.canRedo && !batchRenameModel.busy && !batchUndoBar.blocked && (
                      activeFileView.activeFocus || batchUndoBar.actionFocused) &&
@@ -5533,7 +5524,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: activeFileView.pasteIntoSelectedFolder()
-        sequence: "Ctrl+Shift+V"
+        sequences: window.keysFor("pasteInto", ["Ctrl+Shift+V"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1
                  && activeFileView.pasteEnabled && !window.anyModalOpen && !folder.busy &&
@@ -5542,7 +5533,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("openNewWindow")
-        sequence: "Ctrl+Shift+Enter"
+        sequences: window.keysFor("openNewWindow", ["Ctrl+Shift+Enter"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 &&
                  !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
@@ -5551,7 +5542,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("openOtherPane")
-        sequence: "Ctrl+Alt+Enter"
+        sequences: window.keysFor("openOtherPane", ["Ctrl+Alt+Enter"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 &&
                  !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
@@ -5568,7 +5559,7 @@ ApplicationWindow {
     }
     Shortcut {
         onActivated: registry.dispatch("openNewTab")
-        sequence: "Ctrl+Enter"
+        sequences: window.keysFor("openNewTab", ["Ctrl+Enter"])
         autoRepeat: false
         enabled: activeFileView.activeFocus && activeFileView.selectionCount === 1 &&
                  !window.anyModalOpen && !folder.busy && !folder.creatingDirectory &&
@@ -5721,7 +5712,7 @@ ApplicationWindow {
                                                                                          )), action(
                 "places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces(
                                                                                      )), action(
-                "hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H"], folder.sorting
+                "hidden", qsTr("Show hidden files"), "visibility", ["Ctrl+H", "Ctrl+Shift+H"], folder.sorting
                 || folder.refreshing ? unavailable : "", () => window.toggleHidden()), action("sortName",
                                                                                               qsTr("Name"),
                                                                                               "arrow_upward",
@@ -5923,7 +5914,7 @@ ApplicationWindow {
                                                                                      needsSelection,
                                                                                      () => activeFileView.copySelectedText(
                                                                                                true)), action(
-                "paste", qsTr("Paste"), "content_paste", ["Ctrl+V"], busy || (folder.trashing ||
+                "paste", qsTr("Paste"), "content_paste", ["Ctrl+V", "Shift+Insert"], busy || (folder.trashing ||
                                                                               !window.pasteJobsIdle
                                                                               ? qsTr("Wait for the current operation to finish") :
                                                                                 ""), ()
@@ -6084,7 +6075,7 @@ ApplicationWindow {
                                           "rename", "batchRename", "cut", "paste", "pasteInto",
                                           "moveTo", "trash", "deletePermanent"].includes(code))
                 reason = window.readOnlyReason(folder);
-            const binding = window.bindingNames[code] || "";
+            const binding = window.bindingNames[code] || (keys.length ? code : "");
             return {
                 code,
                 title,
@@ -6179,6 +6170,44 @@ ApplicationWindow {
     CrashReportsDialog {
         id: crashReports
         returnFocusItem: window.activeFileView
+    }
+    // Default file gestures stay with the projection. Only explicit overrides
+    // need a new Qt shortcut, scoped away from editors and IME composition.
+    readonly property bool fileShortcutScope: window.focusNavigationAllowed && activeFileView.activeFocus
+        && !activeFileView.renamingEntry && !activeFileView.typeAheadText.length
+    readonly property var localOverrides: Object.keys(configuredKeys).filter(id =>
+        ["selectOne", "toggleItem", "range", "addRange", "scrollUp", "scrollDown", "open",
+         "quickView", "contextMenu", "trash", "deletePermanent", "copy", "cut", "copyPath",
+         "copyName", "paste", "all", "invert", "clear"].includes(id))
+    Instantiator {
+        model: window.localOverrides
+        delegate: Shortcut {
+            required property string modelData
+            sequences: window.keysFor(modelData, [])
+            autoRepeat: false
+            enabled: window.fileShortcutScope
+            onActivated: registry.dispatch(modelData)
+        }
+    }
+    // Consume a retired gesture before a legacy Keys handler sees it, unless
+    // another action owns it now. Keep the registry as the only key map.
+    readonly property var retiredFileKeys: {
+        if (!Object.keys(window.configuredKeys).some(id => id !== "_scheme"))
+            return [];
+        const active = new Set();
+        const removed = new Set();
+        for (const action of registry.actions) {
+            for (const key of action.keys)
+                active.add(keyEditor.identity(key));
+            if (action.binding && window.configuredKeys[action.binding] !== undefined) {
+                for (const key of action.defaults) {
+                    removed.add(key);
+                    if (key.endsWith("Enter"))
+                        removed.add(key.slice(0, -5) + "Return");
+                }
+            }
+        }
+        return Array.from(removed).filter(key => !active.has(keyEditor.identity(key)));
     }
     KeyEditor {
         id: keyEditor

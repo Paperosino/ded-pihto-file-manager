@@ -124,6 +124,11 @@ ApplicationWindow {
                 TextField {
                     id: nameField
                     objectName: "portalPickerSaveName"
+                    Keys.onEscapePressed: event => {
+                        event.accepted = !inputMethodComposing;
+                        if (event.accepted)
+                            picker.reject();
+                    }
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
                     Layout.leftMargin: Theme.space2XL

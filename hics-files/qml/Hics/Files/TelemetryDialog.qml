@@ -22,7 +22,7 @@ Dialog {
     }
 
     anchors.centerIn: parent
-    closePolicy: saving ? Popup.NoAutoClose : Popup.CloseOnEscape
+    closePolicy: Popup.CloseOnEscape
     height: Math.min(parent.height - Theme.spaceXL, titleLabel.implicitHeight + body.implicitHeight
                      + actions.implicitHeight + choice.implicitHeight + (failed
                                                                          ? errorLabel.implicitHeight

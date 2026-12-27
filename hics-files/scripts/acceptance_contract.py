@@ -613,6 +613,8 @@ def plan(key, matrix, paths, strict=True):
         "REQ-SEC-046": ("script:archive-legacy",),
         "REQ-ARCV-055": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
         "REQ-ARCV-056": ("script:archive-extract","script:extraction-notice","gui:VIEWS"),
+        "REQ-KBD-133": ("script:shortcut-remap","script:shortcut-matrix","script:command-palette","script:keyboard",
+                        "gui:PALETTE","gui:KEYS","gui:VIEWS","rust:hics-fm-qt:preferences::keyboard::tests::profile_roundtrip"),
         "REQ-SEC-007": ("script:media-preview","script:preview-raster","script:thumbnail-isolation",
             "gui:QUICKVIEW","gui:GALLERY",
             "rust:hics-fm-qt:preview::transport::tests::sealed_png_round_trip_and_size_gate",
