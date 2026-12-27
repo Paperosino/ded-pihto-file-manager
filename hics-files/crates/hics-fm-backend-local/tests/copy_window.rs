@@ -169,3 +169,31 @@ async fn readable_window_returns_same_allocation_and_preserves_binary_names() ->
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn advisory_window_declines_conflicts_missing_and_mixed_targets_without_writes() -> TestResult
+{
+    use hics_fm_backend_local::readable_copy_window;
+    use hics_fm_vfs::CopyFileOptions;
+    let root = tempfile::tempdir()?;
+    let (ctx, files) = fixture(root.path())?;
+    let out = root.path().join("out");
+    let requests = |second: &Path| -> Result<Vec<_>, hics_fm_core::UriError> {
+        let options = CopyFileOptions::private_data();
+        Ok(vec![
+            (files[0].0.clone(), files[0].1.clone(), options, 1),
+            (files[1].0.clone(), uri(second)?, options, 1),
+        ])
+    };
+    fs::write(out.join("b"), b"keep")?;
+    for target in [out.join("b"), root.path().join("other"), out.join("absent/file")] {
+        assert!(
+            readable_copy_window(requests(&target)?, ctx.child()).await.is_none(),
+            "target anomaly admitted: {target:?}"
+        );
+    }
+    assert!(ctx.check().is_ok(), "decline cancelled the per-file path");
+    assert_eq!(fs::read(out.join("b"))?, b"keep", "conflict overwritten");
+    assert_eq!(fs::read_dir(out)?.count(), 1, "prefix was published during preflight");
+    Ok(())
+}

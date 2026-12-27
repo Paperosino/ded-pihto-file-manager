@@ -1,60 +1,138 @@
 //! Advisory copy admission. Publication still pins and verifies each source.
 use hics_fm_core::Uri;
-use hics_fm_vfs::{CopyFileOptions, OpContext};
-use rustix::fs::{Access, AtFlags, Mode, OFlags, accessat};
-use std::fs::File;
+use hics_fm_vfs::{
+    CopyFileOptions, OpContext,
+    mounts::{self, MountPlan},
+};
+use rustix::fs::{Access, AtFlags, Mode, OFlags, ResolveFlags, accessat};
+use std::{
+    ffi::OsStr,
+    fs::File,
+    os::{fd::AsRawFd, unix::ffi::OsStrExt},
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use tokio::sync::Semaphore;
 
-fn readable<'a>(mut sources: impl Iterator<Item = &'a Uri>) -> bool {
-    let Some(first) = sources.next() else { return false };
-    let Ok(root) = crate::namespace::open(b"/", first) else { return false };
+// Never fill all eight filesystem slots with abandoned preflights. The worker,
+// not the waiter, retains its permit until any outstanding syscall returns.
+static PROBES: Semaphore = Semaphore::const_new(2);
+const BUDGET: Duration = Duration::from_millis(100);
+
+async fn bounded<T: Send + 'static>(
+    parent: OpContext,
+    slots: &'static Semaphore,
+    operation: impl FnOnce(&OpContext) -> Option<T> + Send + 'static,
+) -> Option<T> {
+    let mut context = parent.child();
+    let limit = Instant::now() + BUDGET;
+    let end = context.deadline.map_or(limit, |deadline| deadline.min(limit));
+    context.deadline = Some(end);
+    context.check().ok()?;
+    let permit = tokio::select! {
+        biased;
+        _ = context.cancellation.cancelled() => return None,
+        _ = tokio::time::sleep_until(end.into()) => return None,
+        acquired = slots.acquire() => acquired.ok()?,
+    };
+    let _stop = context.cancellation.clone().drop_guard();
+    crate::blocking::run(context.child(), move || {
+        let _permit = permit;
+        Ok(operation(&context))
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+// Reject known slow or unavailable mounts before opening the path. This
+// snapshot is a scheduling hint only; the actual fd must also pass fstatfs.
+fn local_mount(plan: &MountPlan, path: &[u8]) -> Option<()> {
+    if path.split(|&b| b == b'/').any(|part| part == b"..") {
+        return None;
+    }
+    let volume = plan.at(Path::new(OsStr::from_bytes(path)))?;
+    if !matches!(volume.key.filesystem.as_slice(), b"ext4" | b"btrfs" | b"xfs")
+        || mounts::issue(volume.key.mount).is_some()
+    {
+        return None;
+    }
+    Some(())
+}
+
+fn directory(plan: &MountPlan, root: &File, path: &[u8], flags: OFlags) -> Option<File> {
+    local_mount(plan, path)?;
+    let relative = path.strip_prefix(b"/")?;
+    let name = if relative.is_empty() { b".".as_slice() } else { relative };
+    let dir = File::from(
+        crate::namespace::confined(
+            root,
+            name,
+            flags | OFlags::DIRECTORY | OFlags::NOFOLLOW,
+            Mode::empty(),
+            ResolveFlags::NO_SYMLINKS,
+        )
+        .ok()?,
+    );
+    crate::sys::batch_filesystem(dir.as_raw_fd()).then_some(dir)
+}
+
+pub(crate) async fn destination(target: Uri, context: OpContext) -> Option<Arc<File>> {
+    bounded(context, &PROBES, move |_| {
+        let path = target.try_local_bytes()?;
+        let plan = mounts::cached_plan().ok()?;
+        let root = crate::namespace::open(b"/", &target).ok()?;
+        directory(&plan, &root, path, OFlags::RDONLY).map(Arc::new)
+    })
+    .await
+}
+
+fn readable<'a>(
+    mut sources: impl Iterator<Item = &'a Uri>,
+    context: &OpContext,
+    plan: &MountPlan,
+) -> Option<()> {
+    let first = sources.next()?;
+    let root = crate::namespace::open(b"/", first).ok()?;
     let mut previous = None;
     for source in std::iter::once(first).chain(sources) {
-        let Ok((parent, name)) = crate::namespace::split(source) else { return false };
-        if !source.is_local() {
-            return false;
-        }
-        // Reuse a pinned parent for adjacent siblings. Never use an absolute
-        // accessat path, which would ignore the supplied directory descriptor.
+        context.check().ok()?;
+        let (parent, name) = crate::namespace::split(source).ok()?;
+        // Never follow a bind-mounted file into a different volume.
         if previous.as_ref().is_none_or(|(path, _)| *path != parent) {
-            let Some(relative) = parent.strip_prefix(b"/") else { return false };
-            let relative = if relative.is_empty() { b".".as_slice() } else { relative };
-            let Ok(fd) = crate::namespace::beneath(
-                &root,
-                relative,
-                OFlags::PATH | OFlags::DIRECTORY,
-                Mode::empty(),
-            ) else {
-                return false;
-            };
-            previous = Some((parent, File::from(fd)));
+            previous = Some((parent, directory(plan, &root, parent, OFlags::PATH)?));
         }
-        let Some((_, dir)) = &previous else { return false };
-        let Ok(fd) = crate::namespace::beneath(
+        let (_, dir) = previous.as_ref()?;
+        let fd = crate::namespace::confined(
             dir,
             name.as_c_str(),
             OFlags::PATH | OFlags::NOFOLLOW,
             Mode::empty(),
-        ) else {
-            return false;
-        };
-        if !File::from(fd).metadata().is_ok_and(|meta| meta.is_file())
-            || accessat(
-                dir,
-                name.as_c_str(),
-                Access::READ_OK,
-                AtFlags::EACCESS | AtFlags::SYMLINK_NOFOLLOW,
-            )
-            .is_err()
-        {
-            return false;
+            ResolveFlags::NO_XDEV,
+        )
+        .ok()?;
+        if !File::from(fd).metadata().ok()?.is_file() {
+            return None;
         }
+        accessat(
+            dir,
+            name.as_c_str(),
+            Access::READ_OK,
+            AtFlags::EACCESS | AtFlags::SYMLINK_NOFOLLOW,
+        )
+        .ok()?;
     }
-    true
+    Some(())
 }
 
 /// Check a list of independent regular files without opening file contents.
 pub async fn batch_readable(sources: Vec<Uri>, context: OpContext) -> bool {
-    crate::blocking::run(context, move || Ok(readable(sources.iter()))).await.unwrap_or(false)
+    bounded(context, &PROBES, move |context| {
+        readable(sources.iter(), context, &mounts::cached_plan().ok()?)
+    })
+    .await
+    .is_some()
 }
 
 type Request = (Uri, Uri, CopyFileOptions, u64);
@@ -68,10 +146,78 @@ pub async fn readable_copy_window(
     if !(2..=64).contains(&requests.len()) {
         return None;
     }
-    crate::blocking::run(context, move || {
-        Ok(readable(requests.iter().map(|request| &request.0)).then_some(requests))
+    bounded(context, &PROBES, move |context| {
+        let plan = mounts::cached_plan().ok()?;
+        let target = &requests.first()?.1;
+        let (parent, _) = crate::namespace::split(target).ok()?;
+        let dir = if let Some((uri, file)) = &context.batch_directory {
+            local_mount(&plan, parent)?;
+            if uri.try_local_bytes()? != parent || !crate::sys::batch_filesystem(file.as_raw_fd()) {
+                return None;
+            }
+            Arc::clone(file)
+        } else {
+            let root = crate::namespace::open(b"/", target).ok()?;
+            Arc::new(directory(&plan, &root, parent, OFlags::RDONLY)?)
+        };
+        for (_, to, _, _) in &requests {
+            context.check().ok()?;
+            let (path, name) = crate::namespace::split(to).ok()?;
+            if path != parent
+                || !matches!(
+                    crate::namespace::confined(
+                        &*dir,
+                        name.as_c_str(),
+                        OFlags::PATH | OFlags::NOFOLLOW,
+                        Mode::empty(),
+                        ResolveFlags::NO_XDEV,
+                    ),
+                    Err(rustix::io::Errno::NOENT)
+                )
+            {
+                return None;
+            }
+        }
+        readable(requests.iter().map(|request| &request.0), context, &plan)?;
+        Some(requests)
     })
     .await
-    .ok()
-    .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hics_fm_core::DirGeneration;
+
+    #[tokio::test]
+    async fn stalled_admission_retains_its_slot_and_leaves_the_copy_alive()
+    -> Result<(), Box<dyn std::error::Error>> {
+        static TEST_SLOT: Semaphore = Semaphore::const_new(1);
+        let parent = OpContext::new(DirGeneration(1));
+        let (entered, started) = tokio::sync::oneshot::channel();
+        let (release, latch) = std::sync::mpsc::channel();
+        let (finished, observed) = tokio::sync::oneshot::channel();
+        let request = bounded(parent.child(), &TEST_SLOT, move |context| {
+            entered.send(()).ok()?;
+            latch.recv_timeout(Duration::from_secs(5)).ok()?;
+            finished.send(context.cancellation.is_cancelled()).ok()?;
+            Some(())
+        });
+        tokio::pin!(request);
+        tokio::select! {
+            result = &mut request => return Err(format!("worker finished before probe started: {result:?}").into()),
+            signal = started => signal?,
+        }
+        let result = tokio::time::timeout(Duration::from_secs(2), request).await?;
+        assert!(result.is_none(), "late admission permitted a batch");
+        assert!(parent.check().is_ok(), "advisory timeout cancelled ordinary copy");
+        assert_eq!(TEST_SLOT.available_permits(), 0, "blocked syscall lost its permit");
+        let later = bounded(parent.child(), &TEST_SLOT, |_| Some(())).await;
+        assert!(later.is_none(), "queued preflight bypassed stalled worker");
+        release.send(())?;
+        assert!(observed.await?, "abandoned worker continued to accept new work");
+        let _available =
+            tokio::time::timeout(Duration::from_secs(2), TEST_SLOT.acquire()).await??;
+        Ok(())
+    }
 }

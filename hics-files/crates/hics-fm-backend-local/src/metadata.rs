@@ -256,7 +256,9 @@ mod tests {
     use crate::blocking::SLOTS as STAT_SLOTS;
     use hics_fm_core::DirGeneration;
 
-    #[tokio::test(start_paused = true)]
+    // Other runtimes share the real semaphore. A paused clock can expire
+    // immediately while their blocking workers are still returning permits.
+    #[tokio::test]
     async fn admission_wait_is_cancellable_without_starting_a_worker()
     -> Result<(), Box<dyn std::error::Error>> {
         let held = STAT_SLOTS.clone().acquire_many_owned(8).await?;
