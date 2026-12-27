@@ -89,6 +89,8 @@ fn compile_preview_helper(mut compiler: Command) -> Result<(), Box<dyn std::erro
     println!("cargo:rerun-if-changed=cpp/smoke_handlers.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_manager.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_archive_folder.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_listing_cancel.inc");
+    println!("cargo:rerun-if-changed=cpp/smoke_purge_cancel.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_hover.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_context.inc");
     println!("cargo:rerun-if-changed=cpp/smoke_drop.inc");

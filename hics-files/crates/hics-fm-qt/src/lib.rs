@@ -55,8 +55,8 @@ pub use hics_fm_backend_local::trash::install_data_home as install_trash_data_ho
 mod type_ahead;
 mod view_store;
 pub use hics_fm_search::SearchPaths;
-pub use hics_fm_storage::StoragePaths;
 pub use hics_fm_storage::native::bridge::cleanup as cleanup_standalone_bridge;
+pub use hics_fm_storage::{StoragePaths, mounted_probe_process};
 pub use host_runtime::{presentation_signal, with_profile, with_runtime, with_search_profile};
 use host_runtime::{require_gui_thread, runtime_handle};
 pub use qt_profile::QtProfile;

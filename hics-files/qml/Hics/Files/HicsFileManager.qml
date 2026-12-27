@@ -1276,7 +1276,13 @@ ApplicationWindow {
     }
     onDropSlotFreeChanged: if (dropSlotFree)
                                Qt.callLater(drainDrops)
-    onClosing: {
+    onClosing: function(event) {
+        if (trashModel.purgeActive || (trashModel.busy && trashModel.purgeTotal > 0)) {
+            event.accepted = false;
+            if (trashModel.purgeActive && !trashModel.purgeCancelled)
+                trashModel.cancelPurge();
+            return;
+        }
         persistGeometry();
         fileClipboardReader.cancel();
         pasteJob.cancel();
@@ -1416,6 +1422,18 @@ ApplicationWindow {
                                                   addressPaste.invalidateScope()
                         onAccepted: {
                             const uri = text.trim();
+                            if (/^https?:/i.test(uri)) {
+                                const web = /[\r\n]/.test(text) ? "" : Format.webDrop(uri);
+                                if (!web.length) {
+                                    trashErrorBanner.show(qsTr("Could not open the browser."));
+                                    return;
+                                }
+                                window.cancelAddressEdit();
+                                window.offerDownload(web);
+                                if (downloadOffer.visible)
+                                    webDownloadConfirm.forceActiveFocus(Qt.ShortcutFocusReason);
+                                return;
+                            }
                             if (new RegExp("^(sftp|smb|davs|dav|ftps?|nfs|s3|mtp|gphoto2|afc|"
                                            + "obex|google-drive|onedrive|owncloud|nextcloud)://",
                                            "i").test(uri)) {
@@ -3998,7 +4016,7 @@ ApplicationWindow {
         }
         Label {
             readonly property bool explained: !folder.count && ["missing", "denied", "timeout", "stale",
-                "disconnected", "archiveLimit"].includes(folder.listingFailure)
+                "disconnected", "archiveLimit", "cancelled"].includes(folder.listingFailure)
             Layout.fillWidth: true
             objectName: "folderErrorBanner"
             visible: text.length > 0
@@ -4607,6 +4625,14 @@ ApplicationWindow {
         }
         Rectangle {
             id: downloadOffer
+            function dismiss() {
+                webUrl = "";
+                window.activeFileView.forceActiveFocus(Qt.ShortcutFocusReason);
+            }
+            Keys.onEscapePressed: event => {
+                event.accepted = true;
+                dismiss();
+            }
             property string webUrl: ""
             objectName: "webDownloadOffer"
             Layout.fillWidth: true
@@ -4626,12 +4652,16 @@ ApplicationWindow {
                     elide: Text.ElideMiddle
                     textFormat: Text.PlainText
                     color: Theme.onPrimaryContainer
+                    objectName: "webDownloadHost"
                     text: Format.webHost(downloadOffer.webUrl)
                 }
                 ToolbarButton {
+                    id: webDownloadConfirm
+                    Accessible.description: Format.webHost(downloadOffer.webUrl)
+                    KeyNavigation.tab: webDownloadClose
                     onClicked: {
                         const url = downloadOffer.webUrl;
-                        downloadOffer.webUrl = "";
+                        downloadOffer.dismiss();
                         if (!Format.openWebDrop(url))
                             trashErrorBanner.show(qsTr("Could not open the browser."));
                     }
@@ -4641,7 +4671,9 @@ ApplicationWindow {
                     contentColor: Theme.onPrimaryContainer
                 }
                 ToolbarButton {
-                    onClicked: downloadOffer.webUrl = ""
+                    id: webDownloadClose
+                    objectName: "webDownloadClose"
+                    onClicked: downloadOffer.dismiss()
                     text: qsTr("Close")
                     symbol: "close"
                     compact: true
@@ -5758,7 +5790,7 @@ ApplicationWindow {
                            }), action("recentFiles", qsTranslate("SearchDialog", "Recent files"),
                                       "history", [], "", () => searchDialog.showRecent(
                                                                    activeFileView)), action(
-                "refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.refresh(
+                "refresh", qsTr("Refresh"), "refresh", window.refreshKeys, "", () => folder.requestManualRefresh(
                                                                                          )), action(
                 "places", qsTr("Places"), "folder", window.placesKeys, "", () => window.togglePlaces(
                                                                                      )), action(

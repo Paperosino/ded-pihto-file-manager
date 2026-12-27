@@ -67,9 +67,25 @@ Dialog {
         }
         return false;
     }
+    function focusPurgeAction() {
+        if (!opened || confirming)
+            return;
+        if (trashModel.purgeActive) {
+            if (trashModel.purgeCancelled)
+                purgeProgress.forceActiveFocus();
+            else
+                purgeStop.forceActiveFocus();
+        } else {
+            closeButton.forceActiveFocus();
+        }
+    }
     function focusNeighbourAfterRemoval(index) {
         if (!opened)
             return;
+        if (trashModel.purgeActive) {
+            focusPurgeAction();
+            return;
+        }
         const count = entries.length;
         const neighbour = count > 0 ? Math.min(Math.max(0, index), count - 1) : -1;
         if (!focusRow(neighbour))
@@ -100,7 +116,13 @@ Dialog {
     height: Math.min(560, parent ? parent.height - 32 : 560)
     padding: 0
     modal: true
-    closePolicy: Popup.CloseOnEscape
+    closePolicy: trashModel.purgeActive ? Popup.NoAutoClose : Popup.CloseOnEscape
+    Shortcut {
+        sequence: "Escape"
+        enabled: panel.visible && !panel.confirming && trashModel.purgeActive
+        onActivated: if (!trashModel.purgeCancelled)
+                         trashModel.cancelPurge()
+    }
     font.family: Theme.fontFamily
     background: Rectangle {
         color: Theme.surfaceContainerHigh
@@ -179,10 +201,46 @@ Dialog {
             wrapMode: Text.Wrap
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.space2XL
+            Layout.rightMargin: Theme.space2XL
+            visible: trashModel.purgeActive || (!trashModel.busy && trashModel.purgeCancelled && trashModel.purgeTotal > trashModel.purgeDone)
+            Label {
+                id: purgeProgress
+                objectName: "trashPurgeProgress"
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                color: Theme.mOnSurface
+                //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                readonly property string summary: (trashModel.purgeCancelled
+                       //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                       ? (trashModel.purgeActive ? qsTr("Stopping… Deleted %1 of %2")
+                                                 //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                                                 : qsTr("Stopped. Deleted %1 of %2"))
+                       //: %1 is the number of confirmed deletions and %2 the number originally requested.
+                       : qsTr("Deleted %1 of %2")).arg(trashModel.purgeDone).arg(trashModel.purgeTotal)
+                readonly property string notice: qsTr("Cancellation stops before the next item. The current item may still be deleted.")
+                text: trashModel.purgeActive ? [summary, notice].join("\n") : summary
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+            ToolbarButton {
+                id: purgeStop
+                objectName: "trashPurgeStop"
+                visible: trashModel.purgeActive
+                enabled: !trashModel.purgeCancelled
+                text: qsTr("Cancel")
+                onClicked: trashModel.cancelPurge()
+            }
+        }
+
         BusyIndicator {
             Layout.alignment: Qt.AlignHCenter
-            running: trashModel.busy && !Motion.reduced
-            visible: trashModel.busy
+            running: visible && !Motion.reduced
+            visible: trashModel.busy && !trashModel.purgeActive
         }
 
         ScrollView {
@@ -344,6 +402,7 @@ Dialog {
             }
             ToolbarButton {
                 id: closeButton
+                enabled: !trashModel.purgeActive
                 onClicked: panel.close()
                 objectName: "trashPanelClose"
                 Layout.leftMargin: Theme.spaceM
@@ -352,6 +411,23 @@ Dialog {
         }
     }
     Connections {
+        function onPurgeActiveChanged() {
+            Qt.callLater(panel.focusPurgeAction);
+        }
+        function onPurgeCancelledChanged() {
+            if (trashModel.purgeActive)
+                Qt.callLater(panel.focusPurgeAction);
+        }
+        function onBusyChanged() {
+            if (!trashModel.busy && trashModel.purgeCancelled && trashModel.purgeTotal > 0) {
+                Qt.callLater(() => {
+                    if (!panel.confirming && !trashModel.busy) {
+                        panel.focusNeighbourAfterRemoval(panel.removedIndex);
+                        panel.removedIndex = -1;
+                    }
+                });
+            }
+        }
         function onEntriesChanged() {
             Qt.callLater(panel.ensureFocusAfterModelChange);
         }
@@ -363,7 +439,7 @@ Dialog {
         id: confirmEmpty
         onOpened: emptyCancel.forceActiveFocus()
         onClosed: if (panel.opened)
-                      closeButton.forceActiveFocus()
+                      Qt.callLater(panel.focusPurgeAction)
         closePolicy: Popup.CloseOnEscape
         objectName: "trashEmptyConfirm"
         parent: Overlay.overlay
@@ -400,7 +476,7 @@ Dialog {
                         trashModel.emptyAll();
                         Qt.callLater(() => {
                             if (panel.opened)
-                                closeButton.forceActiveFocus();
+                                Qt.callLater(panel.focusPurgeAction);
                         });
                     }
                     objectName: "trashEmptyConfirmButton"
@@ -438,7 +514,7 @@ Dialog {
         id: purgeDialog
         onOpened: purgeCancel.forceActiveFocus()
         onClosed: if (panel.opened)
-                      closeButton.forceActiveFocus()
+                      Qt.callLater(panel.focusPurgeAction)
         closePolicy: Popup.CloseOnEscape
         objectName: "trashPurgeConfirm"
         parent: Overlay.overlay

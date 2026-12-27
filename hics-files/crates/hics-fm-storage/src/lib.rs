@@ -21,6 +21,7 @@ use gio::{
     prelude::*,
 };
 use serde_json::{Value, json};
+pub use shares::isolated::mounted_probe_process;
 pub use shares::{MountedKind, listing_kind};
 use std::{collections::BTreeMap, os::unix::ffi::OsStrExt, path::Path};
 mod error;

@@ -1138,6 +1138,15 @@
             <translation>New folder with selection…</translation>
         </message>
         <message>
+            <source>Loading folder · %1</source>
+            <extracomment>%1 is the number of entries received so far. The total is unknown.</extracomment>
+            <translation>Loading folder · %1</translation>
+        </message>
+        <message>
+            <source>Cancel folder loading (Esc)</source>
+            <translation>Cancel folder loading (Esc)</translation>
+        </message>
+        <message>
             <source>Loading templates…</source>
             <translation>Loading templates…</translation>
         </message>
@@ -3783,6 +3792,25 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Cancellation stops before the next item. The current item may still be deleted.</source>
+            <translation>Cancellation stops before the next item. The current item may still be deleted.</translation>
+        </message>
+        <message>
+            <source>Stopped. Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Stopped. Deleted %1 of %2</translation>
+        </message>
+        <message>
+            <source>Stopping… Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested. %1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Stopping… Deleted %1 of %2</translation>
+        </message>
+        <message>
+            <source>Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Deleted %1 of %2</translation>
+        </message>
+        <message>
             <source>Trash</source>
             <translation>Trash</translation>
         </message>
@@ -5549,6 +5577,10 @@ Details: %2</translation>
         <message>
             <source>This folder no longer exists.</source>
             <translation>This folder no longer exists.</translation>
+        </message>
+        <message>
+            <source>Folder loading cancelled.</source>
+            <translation>Folder loading cancelled.</translation>
         </message>
         <message>
             <source>Access denied to this folder.</source>

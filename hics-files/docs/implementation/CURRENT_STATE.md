@@ -750,3 +750,5 @@ e9577b14 · REQ-SEC-007 принят. 1822 met, 21 partial, 35 unassessed. Ст�
 1824 met / 24 partial / 30 unassessed. Предупреждение NFS в отчёте копирования. Ограничения см. COPY.md.
 
 1824 met / 27 partial / 27 unassessed. REQ-META-041, REQ-VFS-102 и REQ-VFS-105 — см. VOLUME_DISCOVERY.md, VFS_MIGRATION.md, GVFS_DBUS.md. Итоговый прогон не уложился в бюджет.
+
+1824 met / 30 partial / 24 unassessed. Начаты REQ-UX-003, REQ-KBD-001 и REQ-VFS-107. Проверены отмена и повтор загрузки папки, ручное обновление, остановка очереди очистки, доступ к ошибке фильтра и веб-предложению, изолированное чтение точки монтирования. Границы — LISTING_CANCELLATION.md, KEYBOARD_ERROR_AND_WEB.md и MOUNT_PROBE_WORKER.md.

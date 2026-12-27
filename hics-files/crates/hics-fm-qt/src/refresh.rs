@@ -120,7 +120,44 @@ fn directory_key(uri: &Uri) -> Result<&[u8], hics_fm_core::UriError> {
     bytes.get(..end).ok_or(hics_fm_core::UriError::Invalid)
 }
 impl qobject::FolderModel {
-    pub fn refresh(mut self: Pin<&mut Self>) {
+    pub fn refresh(self: Pin<&mut Self>) {
+        self.request_refresh(false);
+    }
+
+    /// An explicit retry after a cancelled initial listing must restore its watcher.
+    pub fn request_manual_refresh(self: Pin<&mut Self>) {
+        if self.rust().listing_failure == QString::from("cancelled") {
+            self.retry_listing();
+            return;
+        }
+        // A second F5 must not queue a fresh scan behind the user's Stop.
+        if self.rust().refreshing || self.rust().busy {
+            return;
+        }
+        // Do not turn an already pending mandatory refresh into a cancellable
+        // read, even if a shortcut arrives before its admission callback.
+        let manual = !self.rust().refresh_pending && !self.rust().watch_gate.pending;
+        self.request_refresh(manual);
+    }
+
+    /// Withdraw this read only. Keep the last complete projection and drain
+    /// notifications that arrived after the explicit request was admitted.
+    pub fn cancel_refresh(mut self: Pin<&mut Self>) {
+        if !self.rust().manual_refresh_active || !self.rust().refreshing {
+            return;
+        }
+        let serial = self.rust().refresh_serial;
+        self.rust().refresh_cancellation.cancel();
+        hics_fm_vfs::view_cache::invalidate();
+        self.as_mut().rust_mut().selection_observation = None;
+        self.as_mut().set_manual_refresh_active(false);
+        if self.rust().refresh_serial == serial {
+            self.as_mut().set_refreshing(false);
+            self.flush_refresh();
+        }
+    }
+
+    fn request_refresh(mut self: Pin<&mut Self>, manual: bool) {
         hics_fm_vfs::view_cache::invalidate();
         if !self.rust().watching && !self.rust().watch_error.to_string().is_empty() {
             if let Some(uri) = self.rust().uri.clone() {
@@ -128,7 +165,7 @@ impl qobject::FolderModel {
             }
         }
         self.as_mut().rust_mut().refresh_pending = true;
-        self.flush_refresh();
+        self.flush_refresh_as(manual);
     }
     pub fn refresh_directory(self: Pin<&mut Self>, directory: &QString) {
         let text = directory.to_string();
@@ -147,7 +184,11 @@ impl qobject::FolderModel {
             self.refresh();
         }
     }
-    pub fn flush_refresh(mut self: Pin<&mut Self>) {
+    pub fn flush_refresh(self: Pin<&mut Self>) {
+        self.flush_refresh_as(false);
+    }
+
+    fn flush_refresh_as(mut self: Pin<&mut Self>, manual: bool) {
         if (!self.rust().refresh_pending && !self.rust().watch_gate.pending)
             || self.rust().uri.is_none()
             || self.rust().busy
@@ -207,6 +248,10 @@ impl qobject::FolderModel {
         self.as_mut().rust_mut().refresh_pending = false;
         let qt = self.qt_thread();
         self.as_mut().set_refreshing(true);
+        if token.is_cancelled() || self.rust().generation != generation {
+            return;
+        }
+        self.as_mut().set_manual_refresh_active(manual);
         let mime_rows = Arc::clone(&self.rust().mime_rows);
         runtime.spawn(async move {
             let result = async {
@@ -344,6 +389,12 @@ impl qobject::FolderModel {
                     || model.rust().generation != generation
                     || model.rust().refresh_serial != serial
                 {
+                    return;
+                }
+                // Publication is atomic with respect to the Stop action. Do
+                // not allow a signal handler to cancel half an applied diff.
+                model.as_mut().set_manual_refresh_active(false);
+                if token.is_cancelled() || model.rust().generation != generation {
                     return;
                 }
                 match result {

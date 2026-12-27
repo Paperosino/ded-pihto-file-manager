@@ -1,0 +1,174 @@
+// REQ-UX-003: wait for the intercepted worker, never synthesize model state.
+if (const int mode = qEnvironmentVariableIntValue("HICS_FM_SMOKE_LISTING_CANCEL")) {
+    auto* view = root->findChild<QQuickItem*>("folderView");
+    auto* rows = qobject_cast<QAbstractItemModel*>(model);
+    const auto next = [this] { QTimer::singleShot(16, this, &SmokeProbe::check); };
+    const auto failure = model->property("listingFailure").toString();
+    const auto location = model->property("location").toString();
+    const bool active = model->property("listingActive").toBool();
+    const bool busy = model->property("busy").toBool();
+    const auto fail = [&](const char* reason) {
+        std::fprintf(stderr, "listing stage %d: %s (%s, %s, active=%d busy=%d)\n", int(m_listingStage), reason, qPrintable(location), qPrintable(failure), active, busy);
+        qWarning() << "listing cancellation" << reason << m_listingStage << location << failure
+                   << active << busy << model->property("count");
+        finishSmoke(937);
+    };
+    if (!view || !rows || !window->isExposed()) { next(); return; }
+    const auto visible = [&](const char* name) -> QQuickItem* {
+        for (auto* item : view->findChildren<QQuickItem*>(QString::fromLatin1(name)))
+            if (item->isVisible() && item->width() > 0 && item->height() > 0)
+                return item;
+        return nullptr;
+    };
+    const auto click = [&](QQuickItem* button) {
+        const auto point = button->mapToScene(button->boundingRect().center());
+        for (auto type : {QEvent::MouseMove, QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+            QMouseEvent event(type, point, window->mapToGlobal(point),
+                              type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                              type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+                              Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &event);
+            if (type == QEvent::MouseButtonPress && !button->property("pressed").toBool())
+                qWarning() << "missed press" << button << point << window->mouseGrabberItem();
+        }
+    };
+    const auto key = [&](int code) {
+        for (auto type : {QEvent::KeyPress, QEvent::KeyRelease}) {
+            QKeyEvent event(type, code, Qt::NoModifier);
+            QCoreApplication::sendEvent(window, &event);
+        }
+    };
+    const auto uriAt = [&](int row) {
+        return rows->data(rows->index(row, 0), rows->roleNames().key("entryUri", -1)).toString();
+    };
+    auto* panel = visible("listingProgress");
+    auto* retry = visible("emptyStatePrimary");
+    const bool manual = mode == 3 || mode == 4;
+    const bool updating = model->property("manualRefreshActive").toBool();
+    const bool refreshing = model->property("refreshing").toBool();
+    if (manual && m_listingStage != 0) {
+        const auto snapshot = view->property("_smokeF5Snapshot").toStringList();
+        if (snapshot.size() != 3 || rows->rowCount() != 3 || busy || active || retry
+            || !failure.isEmpty() || !model->property("error").toString().isEmpty()
+            || view->property("_smokeF5Changed").toBool()
+            || snapshot != QStringList{uriAt(0), uriAt(1), uriAt(2)}) {
+            fail("manual refresh discarded the previous snapshot"); return;
+        }
+    }
+    switch (m_listingStage) {
+    case 0: {
+        if (busy || model->property("sorting").toBool() || rows->rowCount() != 3) break;
+        if (panel || (mode != 1 && mode != 2 && !manual)) { fail("unexpected initial panel or mode"); return; }
+        if (manual && refreshing) break;
+        int folder = 0;
+        while (folder < rows->rowCount() && !uriAt(folder).endsWith("/folder")) ++folder;
+        if (folder == rows->rowCount()) { fail("missing fixture"); return; }
+        connect(window, &QQuickWindow::frameSwapped, this, [this] { ++m_listingFrames; },
+                Qt::QueuedConnection);
+        view->setProperty("currentIndex", folder);
+        view->forceActiveFocus();
+        if (manual) {
+            const QStringList snapshot{uriAt(0), uriAt(1), uriAt(2)};
+            if (!snapshot.contains("file:///work/home/file2.txt")
+                || !snapshot.contains("file:///work/home/file10.txt")) {
+                fail("missing manual refresh fixture"); return;
+            }
+            view->setProperty("_smokeF5Snapshot", snapshot);
+            const auto changed = [view] { view->setProperty("_smokeF5Changed", true); };
+            connect(rows, &QAbstractItemModel::modelReset, view, changed);
+            connect(rows, &QAbstractItemModel::rowsRemoved, view, changed);
+            connect(rows, &QAbstractItemModel::rowsInserted, view, changed);
+            QFile armed("/work/armed");
+            if (!armed.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("arm F5"); return; }
+        }
+        m_listingClock.start();
+        ++m_listingStage;
+        key(manual ? Qt::Key_F5 : Qt::Key_Return);
+        break;
+    }
+    case 1: {
+        if (panel && m_listingClock.elapsed() < 175) { fail("early progress"); return; }
+        if (!QFileInfo::exists("/work/blocked") || !panel) {
+            if (m_listingClock.elapsed() > 2500) { fail("no blocked progress"); return; }
+            break;
+        }
+        // Visibility can precede polish and hit testing of the newly revealed strip.
+        if (!panel->property("_probeFrame").isValid()) {
+            panel->setProperty("_probeFrame", m_listingFrames);
+            window->update();
+            break;
+        }
+        if (m_listingFrames <= panel->property("_probeFrame").toInt()) {
+            if (m_listingClock.elapsed() > 2500) { fail("no progress frame"); return; }
+            break;
+        }
+        auto* cancel = visible("cancelListingButton");
+        auto* label = visible("listingProgressText");
+        const auto text = label ? label->property("text").toString() : QString();
+        const bool valid = manual
+            ? updating && refreshing && text == QStringLiteral("Refreshing folder…")
+            : active && busy && location.endsWith("/folder") && text.contains(QString::number(rows->rowCount()));
+        if (!valid || !cancel || !cancel->isEnabled()
+            || !window->grabWindow().save(m_output + ".loading.png")) {
+            fail("progress contents"); return;
+        }
+        qInfo() << "listing progress ms" << m_listingClock.elapsed();
+        m_listingClock.restart();
+        ++m_listingStage;
+        if (mode == 1 || mode == 3) click(cancel);
+        else key(Qt::Key_Escape);
+        break;
+    }
+    case 2: {
+        if (m_listingClock.elapsed() > 1000) { fail("cancel did not release GUI"); return; }
+        if (active || busy || panel || updating || refreshing) break;
+        if (!manual && (!retry || !retry->isEnabled())) break;
+        if ((!manual && (failure != "cancelled" || rows->rowCount() || !location.endsWith("/folder")))
+            || QFileInfo::exists("/work/released")
+            || !window->grabWindow().save(m_output + ".cancelled.png")) {
+            fail("missing cancelled state before release"); return;
+        }
+        QFile release("/work/release");
+        if (!release.open(QIODevice::NewOnly | QIODevice::WriteOnly)) { fail("release"); return; }
+        ++m_listingStage;
+        break;
+    }
+    case 3:
+        if (!QFileInfo::exists("/work/released")) break;
+        m_listingClock.restart();
+        m_listingFrames = 0;
+        ++m_listingStage;
+        break;
+    case 4:
+        if (manual) {
+            if (panel || refreshing || updating) { fail("stale F5 worker"); return; }
+            if (m_listingFrames < 2) { window->update(); break; }
+            if (m_listingClock.elapsed() < 500) break;
+            if (!window->grabWindow().save(m_output)) { fail("F5 screenshot"); return; }
+            std::fprintf(stderr, "PASS F5 cancel retained snapshot\n");
+            finishSmoke(0);
+            return;
+        }
+        if (busy || active || panel || rows->rowCount() || failure != "cancelled" || !retry
+            || !retry->isEnabled() || !location.endsWith("/folder")) {
+            fail("stale worker replaced cancellation"); return;
+        }
+        if (m_listingFrames < 2) { window->update(); break; }
+        ++m_listingStage;
+        click(retry);
+        break;
+    case 5:
+        if (active || busy || model->property("sorting").toBool() || rows->rowCount() != 1) break;
+        if (panel || retry || !failure.isEmpty() || !model->property("error").toString().isEmpty()
+            || !uriAt(0).endsWith("/folder/child.txt") || !window->grabWindow().save(m_output)) {
+            fail("retry did not publish the fixture"); return;
+        }
+        std::fprintf(stderr, "PASS listing cancel and retry\n");
+        finishSmoke(0);
+        return;
+    default:
+        fail("bad stage"); return;
+    }
+    next();
+    return;
+}

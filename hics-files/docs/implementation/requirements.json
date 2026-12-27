@@ -9844,11 +9844,23 @@
     {
       "id": "REQ-KBD-001",
       "source": "docs/spec/14-keyboard.md",
-      "line": 18,
+      "line": 77,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "qml/Hics/Files/FilterBar.qml",
+        "qml/Hics/Files/HicsFileManager.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-KBD-001.json",
+        "docs/implementation/KEYBOARD_ERROR_AND_WEB.md",
+        "qa/address-web/run.sh",
+        "qa/address-web/probe.cpp",
+        "qa/address-web/reject.sh",
+        "qa/address-web/rejected.cpp",
+        "crates/hics-fm-qt/cpp/application.cpp"
+      ],
+      "remaining": "Проверить эквиваленты всех действий мыши во всех представлениях, контекстных меню и диалогах."
     },
     {
       "id": "REQ-KBD-002",
@@ -31252,9 +31264,23 @@
       "source": "docs/spec/00-vision.md",
       "line": 186,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-qt/src/model/listing.rs",
+        "crates/hics-fm-qt/src/refresh.rs",
+        "crates/hics-fm-qt/src/trash_model.rs",
+        "qml/Hics/Files/TrashPanel.qml",
+        "qml/Hics/Files/FileView.qml"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-UX-003.json",
+        "docs/implementation/LISTING_CANCELLATION.md",
+        "qa/listing-cancel/run.sh",
+        "qa/trash-cancel/run.sh",
+        "crates/hics-fm-qt/cpp/smoke_listing_cancel.inc",
+        "crates/hics-fm-qt/cpp/smoke_purge_cancel.inc"
+      ],
+      "remaining": "Подтвердить отмену и порог 200 мс во всех длительных операциях, включая восстановление и смену прав, разные панели и отложенные обновления."
     },
     {
       "id": "REQ-UX-004",
@@ -33434,9 +33460,20 @@
       "source": "docs/spec/01-competitive-analysis.md",
       "line": 1094,
       "level": "MUST",
-      "status": "unassessed",
-      "implementation_evidence": [],
-      "verification_evidence": []
+      "status": "partial",
+      "implementation_evidence": [
+        "crates/hics-fm-storage/src/shares/isolated.rs",
+        "crates/hics-fm-storage/src/shares.rs",
+        "crates/hics-fm-app/src/main.rs"
+      ],
+      "verification_evidence": [
+        "docs/implementation/audits/criteria/REQ-VFS-107.json",
+        "docs/implementation/MOUNT_PROBE_WORKER.md",
+        "scripts/test-mounted-network.sh",
+        "scripts/test-mount-probe-app.sh",
+        "crates/hics-fm-storage/examples/mount_acceptance.rs"
+      ],
+      "remaining": "Расширить изоляцию на чтение каталога и данных, метаданные и безопасную отмену мутаций. Проверить отклик Qt при зависшей ФС."
     },
     {
       "id": "REQ-VFS-201",

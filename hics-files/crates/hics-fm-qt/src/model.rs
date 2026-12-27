@@ -93,8 +93,10 @@ pub(crate) mod qobject {
         #[qproperty(i32, filter_error_start, cxx_name = "filterErrorStart")]
         /// Length of the highlighted range, in the same units; 0 when there is none.
         #[qproperty(i32, filter_error_length, cxx_name = "filterErrorLength")]
+        #[qproperty(bool, listing_active, cxx_name = "listingActive")]
         #[qproperty(bool, busy)]
         #[qproperty(bool, refreshing)]
+        #[qproperty(bool, manual_refresh_active, cxx_name = "manualRefreshActive")]
         #[qproperty(bool, watching)]
         #[qproperty(QString, watch_mechanism, cxx_name = "watchMechanism")]
         #[qproperty(QString, watch_error, cxx_name = "watchError")]
@@ -270,7 +272,19 @@ pub(crate) mod qobject {
         #[cxx_name = "clearCreationError"]
         fn clear_creation_error(self: Pin<&mut FolderModel>);
         #[qinvokable]
+        #[cxx_name = "cancelListing"]
+        fn cancel_listing(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "retryListing"]
+        fn retry_listing(self: Pin<&mut FolderModel>);
+        #[qinvokable]
         fn refresh(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "requestManualRefresh"]
+        fn request_manual_refresh(self: Pin<&mut FolderModel>);
+        #[qinvokable]
+        #[cxx_name = "cancelRefresh"]
+        fn cancel_refresh(self: Pin<&mut FolderModel>);
         /// REQ-VIEW-114: query the current volume's free space off the GUI thread.
         #[qinvokable]
         #[cxx_name = "checkpointJournal"]
@@ -877,7 +891,9 @@ pub struct FolderModelRust {
     restored_from: QString,
     listing_failure: QString,
     busy: bool,
+    listing_active: bool,
     refreshing: bool,
+    manual_refresh_active: bool,
     watching: bool,
     watch_mechanism: QString,
     watch_activity: hics_fm_vfs::PollState,

@@ -10,8 +10,8 @@ async fn shared_expiry_on_private_bus() -> std::result::Result<(), Box<dyn std::
     assert_eq!(std::env::var("DBUS_SESSION_BUS_ADDRESS")?, address);
     let cancel = CancellationToken::new();
     let id = "/org/gnome/OnlineAccounts/Accounts/private_fixture";
-    let first = tokio::spawn(watch_account(id.to_owned(), cancel.clone()));
-    let second = tokio::spawn(watch_account(id.to_owned(), cancel.clone()));
+    let first = tokio::spawn(watch_account(id, cancel.clone()));
+    let second = tokio::spawn(watch_account(id, cancel.clone()));
     tokio::time::timeout(Duration::from_secs(5), async {
         first.await?;
         second.await?;

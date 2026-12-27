@@ -29,7 +29,7 @@ EmptyState {
     onSecondaryRequested: requested(query.length && !issue ? "search" : issue ? (action === "retry"
                                                                                  ? "up" : "retry") :
                                                                                 "paste")
-    reason: !owner ? "" : issue === "missing" ? qsTr("This folder no longer exists.") : issue
+    reason: !owner ? "" : issue === "cancelled" ? qsTr("Folder loading cancelled.") : issue === "missing" ? qsTr("This folder no longer exists.") : issue
                                                 === "timeout" ? qsTr(
                                                                     "The folder did not respond in time. Retry or go to the parent folder.") :
                                                                 issue === "stale" ? qsTr(

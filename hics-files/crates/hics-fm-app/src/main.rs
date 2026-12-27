@@ -24,6 +24,9 @@ fn main() -> ExitCode {
         .ok();
         return ExitCode::FAILURE;
     }
+    if let Some(status) = hics_fm_qt::mounted_probe_process() {
+        return status;
+    }
     // Never install a subscriber for dependency targets or noisy debug events.
     use tracing_subscriber::{filter::Targets, layer::SubscriberExt};
     let targets = Targets::new().with_target("hics_files", tracing::Level::WARN);

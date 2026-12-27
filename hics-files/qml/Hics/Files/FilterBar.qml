@@ -191,10 +191,8 @@ Item {
                     if (!bar.errorHasRange)
                         return;
                     forceActiveFocus();
-                    cursorPosition = Math.min(bar.errorStart, text.length);
-                    select(Math.min(bar.errorStart, text.length), Math.min(bar.errorLength, Math.max(0,
-                                                                                                     text.length
-                                                                                                     - bar.errorStart)));
+                    const start = Math.min(bar.errorStart, text.length);
+                    select(start, Math.min(start + bar.errorLength, text.length));
                 }
                 onTextChanged: {
                     if (!bar.stateReady || bar.loadingState)
@@ -204,6 +202,7 @@ Item {
                 }
                 Keys.onEscapePressed: if (!inputMethodComposing) bar.close()
                 objectName: "filterNeedle"
+                KeyNavigation.tab: caseButton
                 Accessible.name: filterPlaceholder.text
                 ContextMenu.menu: TextPasteMenu {
                     editor: needle
@@ -253,6 +252,8 @@ Item {
             }
         }
         ToolbarButton {
+            id: caseButton
+            KeyNavigation.tab: modeBox
             onClicked: {
                 bar.caseSensitive = checked;
                 bar.applyNow();
@@ -265,6 +266,7 @@ Item {
         }
         Basic.ComboBox {
             id: modeBox
+            KeyNavigation.tab: bar.errorHasRange ? errorAction : null
             onActivated: bar.applyNow()
             objectName: "filterMode"
             font.family: Theme.fontFamily
@@ -339,6 +341,22 @@ Item {
             font.pixelSize: Theme.fontSmall
         }
         Label {
+            id: errorAction
+            activeFocusOnTab: bar.errorHasRange
+            Accessible.role: bar.errorHasRange ? Accessible.Button : Accessible.StaticText
+            Accessible.name: text
+            Accessible.onPressAction: needle.focusError()
+            Keys.onReturnPressed: needle.focusError()
+            Keys.onEnterPressed: needle.focusError()
+            Keys.onSpacePressed: needle.focusError()
+            background: Rectangle {
+                color: "transparent"
+                radius: Theme.radiusMedium
+                border.width: errorAction.activeFocus ? Theme.focusStrokeWidth : 0
+                border.color: Theme.focusRingColor
+            }
+            leftPadding: Theme.spaceS
+            rightPadding: Theme.spaceS
             objectName: "filterError"
             Layout.maximumWidth: bar.width / 3
             // REQ-A11Y-035: the clickable sentence keeps a 44 px touch hit area even

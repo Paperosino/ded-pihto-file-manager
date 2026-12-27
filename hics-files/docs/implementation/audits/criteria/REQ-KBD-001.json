@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "REQ-KBD-001",
+  "spec": "| REQ-KBD-001 | Ни одна функция MUST NOT быть доступна только мышью. | MUST |",
+  "build": "bbcf4b21 + рабочие правки, Linux x86_64, Qt offscreen software",
+  "review": "Клавиатура для веб-ссылок и диагностики фильтра. Уточнён якорь с упоминания на нормативную строку.",
+  "criteria": [
+    {
+      "condition": "Ссылка без перетаскивания",
+      "route": "Ctrl+L, HTTP и HTTPS, Enter, Tab, Escape либо Space",
+      "expected": "Показать origin, не запустить браузер, вернуть фокус",
+      "observed": "Оба сценария прошли, файла на диске не коснулись.",
+      "probes": [
+        "script:address-web"
+      ],
+      "check": "script:address-web",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Отказ для небезопасного ввода",
+      "route": "Данные входа либо два URL с CRLF",
+      "expected": "Не открывать ссылку и не менять каталог",
+      "observed": "Два отказа с возвратом в каталог, без передачи URL браузеру",
+      "probes": [
+        "script:address-reject"
+      ],
+      "check": "script:address-reject",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Выделить ошибку фильтра",
+      "route": "Tab из поля фильтра и три варианта активации",
+      "expected": "Выделить ровно >10QQ после кириллицы",
+      "observed": "Return, Space и Enter вернули фокус и выделение. Проверка фильтра под strace прошла.",
+      "probes": [
+        "gui:FILTER"
+      ],
+      "check": "gui:FILTER",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Полное покрытие требования",
+      "route": "Все применимые маршруты",
+      "expected": "Сквозное подтверждение каждой операции",
+      "observed": "Проверены перечисленные выше сценарии",
+      "verdict": "NOT RUN",
+      "reason": "Проверить эквиваленты всех действий мыши во всех представлениях, контекстных меню и диалогах.",
+      "probes": [],
+      "check": "Расширенная матрица"
+    }
+  ]
+}

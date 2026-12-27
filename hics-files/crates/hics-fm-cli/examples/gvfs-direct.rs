@@ -2,6 +2,9 @@
 #![forbid(unsafe_code)]
 #[path = "../src/gvfs.rs"]
 mod gvfs;
+#[path = "../src/host.rs"]
+mod host;
+use hics_fm_cli::{RuntimeFactory, RuntimeMode};
 #[path = "../src/usage.rs"]
 mod usage;
 use usage::Usage;
@@ -11,5 +14,5 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().as_deref() != Some(std::ffi::OsStr::new("gvfs")) {
         return Err(Usage("expected gvfs").into());
     }
-    gvfs::run(args)
+    gvfs::run(host::runtime, args)
 }

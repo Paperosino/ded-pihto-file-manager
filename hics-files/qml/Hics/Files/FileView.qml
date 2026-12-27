@@ -2401,6 +2401,96 @@ FocusScope {
                 viewport: root.readyTreeItem
             }
         }
+        Rectangle {
+            id: listingProgress
+            objectName: "listingProgress"
+            readonly property var owner: root.activeDirectoryModel
+            readonly property bool manual: owner?.manualRefreshActive === true
+            readonly property bool loading: manual || owner?.listingActive === true
+            property bool delayed: false
+            function arm() {
+                delayed = false;
+                if (loading)
+                    listingDelay.restart();
+                else
+                    listingDelay.stop();
+            }
+            function cancel() {
+                const target = owner;
+                const refresh = manual;
+                if (!target || !loading || root.externalModalOpen)
+                    return;
+                root.activated();
+                root.forceActiveFocus(Qt.ShortcutFocusReason);
+                if (target !== owner || refresh !== manual)
+                    return;
+                if (refresh && target.manualRefreshActive)
+                    target.cancelRefresh();
+                else if (!refresh && target.listingActive)
+                    target.cancelListing();
+            }
+            onOwnerChanged: arm()
+            onManualChanged: arm()
+            onLoadingChanged: arm()
+            Timer {
+                id: listingDelay
+                // REQ-UX-003: operation threshold, unaffected by reduced motion.
+                interval: 200
+                onTriggered: listingProgress.delayed = listingProgress.loading
+            }
+            anchors.top: parent.top
+            anchors.topMargin: root.headerOffset
+            anchors.left: parent.left
+            anchors.right: parent.right
+            visible: loading && delayed
+            height: visible ? Math.max(cancelListingButton.implicitHeight, listingText.implicitHeight)
+                              + Theme.spaceXS * 2 : 0
+            color: Theme.surfaceContainerHigh
+            radius: Theme.radiusMedium
+            BusyIndicator {
+                id: listingActivity
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.spaceS
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.iconStandard
+                height: width
+                visible: !Motion.reduced && parent.width > Theme.touchTargetSize * 4
+                running: listingProgress.visible && visible
+                Accessible.ignored: true
+            }
+            Label {
+                id: listingText
+                objectName: "listingProgressText"
+                anchors.left: listingActivity.visible ? listingActivity.right : parent.left
+                anchors.leftMargin: Theme.spaceS
+                anchors.right: cancelListingButton.left
+                anchors.rightMargin: Theme.spaceXS
+                anchors.verticalCenter: parent.verticalCenter
+                // Manual refresh keeps the previous snapshot until publication.
+                text: listingProgress.manual ? qsTranslate("HicsFileManager", "Refreshing folder…")
+                    //: %1 is the number of entries received so far. The total is unknown.
+                    : qsTr("Loading folder · %1").arg(Format.number(listingProgress.owner?.count ?? 0))
+                color: Theme.onSurface
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+                font.pointSize: Theme.bodySmallPointSize
+                Accessible.role: Accessible.ProgressBar
+                Accessible.name: text
+            }
+            ToolbarButton {
+                id: cancelListingButton
+                objectName: "cancelListingButton"
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.spaceXS
+                anchors.verticalCenter: parent.verticalCenter
+                symbol: "close"
+                compact: true
+                text: qsTr("Cancel folder loading (Esc)")
+                enabled: listingProgress.visible && !root.externalModalOpen
+                onClicked: listingProgress.cancel()
+            }
+        }
         Loader {
             id: loader
             onLoaded: {
@@ -2415,6 +2505,7 @@ FocusScope {
             anchors.fill: parent
             anchors.topMargin: (root.newFolderEditing && !root.renamingEntry
                                 ? creationEditor.height + Theme.small : 0) + root.headerOffset
+                                + listingProgress.height
             enabled: !root.newFolderEditing || root.renamingEntry
             sourceComponent: root.galleryActive ? galleryViewComponent : (root.columnsActive
                                                                           ? columnsViewComponent : (
@@ -2778,15 +2869,15 @@ FocusScope {
         z: -1
         enabled: !root.newFolderEditing && !root.columnsActive && !root.treeActive && !root.galleryActive
                  && !root.externalModalOpen
-        // Admission must exclude the header before a handler can steal a grab.
+        // Follow the real viewport. A header, editor or Stop button must never admit a drag.
         // Checking bandMayStartAt after activeChanged is too late for its controls.
         Item {
             anchors.left: parent.left
             anchors.top: parent.top
-            anchors.topMargin: root.headerOffset
+            anchors.topMargin: loader.y
             width: root.bandAvailable && loader.item ? loader.item.backgroundWidth : parent.width
             height: root.bandAvailable && loader.item ? loader.item.backgroundHeight :
-                                                        parent.height - root.headerOffset
+                                                        loader.height
             DragHandler {
                 id: backgroundDrag
                 // Qt 6.12 sets active=false before emitting grabChanged. Finish here,
@@ -2861,7 +2952,8 @@ FocusScope {
                 dragThreshold: Qt.styleHints.startDragDistance
                 // Allow takeover once background movement exceeds the system threshold.
                 grabPermissions: PointerHandler.CanTakeOverFromAnything
-                enabled: root.bandAvailable && !root.contextMenuShowing && !root.externalModalOpen
+                enabled: root.bandAvailable && root.activeDirectoryModel.count > 0
+                         && !root.contextMenuShowing && !root.externalModalOpen
             }
         }
         Rectangle {
@@ -3334,6 +3426,12 @@ FocusScope {
                     // it started from and keeps everything else untouched (REQ-SEL-037).
                     if (root.band) {
                         root.cancelBand();
+                        event.accepted = true;
+                        return;
+                    }
+                    if (listingProgress.loading) {
+                        if (!event.isAutoRepeat)
+                            listingProgress.cancel();
                         event.accepted = true;
                         return;
                     }
@@ -4038,9 +4136,12 @@ FocusScope {
             const uri = owner.canonicalLocation(owner.location);
             if (uri.length)
                 root.treePropertiesRequested(uri, owner.location);
-        } else if (action === "retry")
-            owner.refresh();
-        else if (action === "clear")
+        } else if (action === "retry") {
+            if (owner.listingFailure === "cancelled")
+                owner.retryListing();
+            else
+                owner.refresh();
+        } else if (action === "clear")
             owner.clearFilter();
         else if (action === "hidden")
             root.currentIndex = owner.toggleHidden(root.currentIndex);

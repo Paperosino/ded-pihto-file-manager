@@ -1150,6 +1150,15 @@
             <translation>Ĥíĉš Fíĺéš: Ńéŵ ƒóĺđéŕ ŵíţĥ šéĺéĉţíóń…·········</translation>
         </message>
         <message>
+            <source>Loading folder · %1</source>
+            <extracomment>%1 is the number of entries received so far. The total is unknown.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ƒóĺđéŕ · %1······</translation>
+        </message>
+        <message>
+            <source>Cancel folder loading (Esc)</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺ ƒóĺđéŕ ĺóáđíńĝ (Éšĉ)·········</translation>
+        </message>
+        <message>
             <source>Loading templates…</source>
             <translation>Ĥíĉš Fíĺéš: Ĺóáđíńĝ ţémṕĺáţéš…······</translation>
         </message>
@@ -3813,6 +3822,25 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Cancellation stops before the next item. The current item may still be deleted.</source>
+            <translation>Ĥíĉš Fíĺéš: Ĉáńĉéĺĺáţíóń šţóṕš ƀéƒóŕé ţĥé ńéẋţ íţém. Ţĥé ĉúŕŕéńţ íţém máý šţíĺĺ ƀé đéĺéţéđ.···························</translation>
+        </message>
+        <message>
+            <source>Stopped. Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕéđ. Đéĺéţéđ %1 óƒ %2········</translation>
+        </message>
+        <message>
+            <source>Stopping… Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested. %1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Šţóṕṕíńĝ… Đéĺéţéđ %1 óƒ %2·········</translation>
+        </message>
+        <message>
+            <source>Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Ĥíĉš Fíĺéš: Đéĺéţéđ %1 óƒ %2·····</translation>
+        </message>
+        <message>
             <source>Trash</source>
             <translation>Ĥíĉš Fíĺéš: Ţŕášĥ·</translation>
         </message>
@@ -5585,6 +5613,10 @@ Details: %2</source>
         <message>
             <source>This folder no longer exists.</source>
             <translation>Ĥíĉš Fíĺéš: Ţĥíš ƒóĺđéŕ ńó ĺóńĝéŕ éẋíšţš.··········</translation>
+        </message>
+        <message>
+            <source>Folder loading cancelled.</source>
+            <translation>Ĥíĉš Fíĺéš: Ƒóĺđéŕ ĺóáđíńĝ ĉáńĉéĺĺéđ.········</translation>
         </message>
         <message>
             <source>Access denied to this folder.</source>

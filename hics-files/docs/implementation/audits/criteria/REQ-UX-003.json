@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "REQ-UX-003",
+  "spec": "| REQ-UX-003 | Любая операция длительностью > 200 мс MUST показывать прогресс и MUST быть отменяемой. | MUST |",
+  "build": "bbcf4b21 + рабочие правки, Linux x86_64, Qt offscreen software",
+  "review": "Проверено удаление после явного подтверждения в отдельной корзине. Перехват задерживает возврат реального системного вызова.",
+  "criteria": [
+    {
+      "condition": "Отмена очистки",
+      "route": "Приостановка первого unlinkat, кнопка либо Escape",
+      "expected": "Дождаться результата начатой операции и остановить очередь",
+      "observed": "Обе проверки сохранили две пары из трёх побайтово, счётчик обновился после подтверждения.",
+      "probes": [
+        "script:trash-cancel"
+      ],
+      "check": "script:trash-cancel",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Остановка при ожидании",
+      "route": "Отмена дочернего токена в очереди",
+      "expected": "Не начать следующую мутацию",
+      "observed": "Тест очереди Qt прошёл",
+      "probes": [
+        "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup"
+      ],
+      "check": "rust:hics-fm-qt:trash_model::tests::purge_stop_reaches_waiting_worker_without_cancelling_siblings_on_cleanup",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Первичное чтение и ручной повтор",
+      "route": "Кнопка либо Escape при задержке statx с последующим возвратом ответа",
+      "expected": "Сброс при первичной отмене, сохранение снимка при F5",
+      "observed": "Четыре сценария прошли. Retry показал child.txt, отменённый F5 сохранил три строки.",
+      "probes": [
+        "script:listing-cancel"
+      ],
+      "check": "script:listing-cancel",
+      "verdict": "PASS"
+    },
+    {
+      "condition": "Полное покрытие требования",
+      "route": "Все применимые маршруты",
+      "expected": "Сквозное подтверждение каждой операции",
+      "observed": "Проверены перечисленные выше сценарии",
+      "verdict": "NOT RUN",
+      "reason": "Подтвердить отмену и порог 200 мс во всех длительных операциях, включая восстановление и смену прав, разные панели и отложенные обновления.",
+      "probes": [],
+      "check": "Расширенная матрица"
+    }
+  ]
+}

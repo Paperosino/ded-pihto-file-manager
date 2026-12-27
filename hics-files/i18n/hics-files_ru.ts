@@ -1150,6 +1150,15 @@
             <translation>Новая папка с выделенными объектами…</translation>
         </message>
         <message>
+            <source>Loading folder · %1</source>
+            <extracomment>%1 is the number of entries received so far. The total is unknown.</extracomment>
+            <translation>Чтение папки · %1</translation>
+        </message>
+        <message>
+            <source>Cancel folder loading (Esc)</source>
+            <translation>Отменить чтение папки (Esc)</translation>
+        </message>
+        <message>
             <source>Loading templates…</source>
             <translation>Загрузка шаблонов…</translation>
         </message>
@@ -3813,6 +3822,25 @@ Default ACLs apply only to newly created items. Existing items keep their permis
     <context>
         <name>TrashPanel</name>
         <message>
+            <source>Cancellation stops before the next item. The current item may still be deleted.</source>
+            <translation>Отмена остановит очистку перед следующим объектом. Текущий объект ещё может быть удалён.</translation>
+        </message>
+        <message>
+            <source>Stopped. Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Остановлено. Удалено %1 из %2</translation>
+        </message>
+        <message>
+            <source>Stopping… Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested. %1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Остановка… Удалено %1 из %2</translation>
+        </message>
+        <message>
+            <source>Deleted %1 of %2</source>
+            <extracomment>%1 is the number of confirmed deletions and %2 the number originally requested.</extracomment>
+            <translation>Удалено %1 из %2</translation>
+        </message>
+        <message>
             <source>Trash</source>
             <translation>Корзина</translation>
         </message>
@@ -5585,6 +5613,10 @@ Details: %2</source>
         <message>
             <source>This folder no longer exists.</source>
             <translation>Этой папки больше нет.</translation>
+        </message>
+        <message>
+            <source>Folder loading cancelled.</source>
+            <translation>Чтение папки отменено.</translation>
         </message>
         <message>
             <source>Access denied to this folder.</source>

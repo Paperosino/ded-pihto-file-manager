@@ -316,6 +316,13 @@ timeout 75 qemu-system-x86_64 -accel kvm -cpu host -m 768 -smp 2 -kernel /lib/mo
 grep '^PASS:' boot.log
 if [[ ${HICS_NFS_SQUASH:-0} == 1 ]]; then
     grep -q '^PASS: NFS root_squash ' boot.log
+elif [[ ${HICS_NATIVE_ONLY:-0} == 0 && ${HICS_NFS_BENCH:-0} == 0 ]]; then
+    probe_modes=(cancel timeout)
+    if [[ -n $sshfs_package ]]; then probe_modes+=(frozen); fi
+    for probe_mode in "${probe_modes[@]}"; do
+        grep -q "^PASS: mounted $probe_mode local copy during child stall" boot.log
+        grep -q "^PASS: mounted $probe_mode returned slots and reaped child" boot.log
+    done
 fi
 # The VM can reset before its serial console drains. Require durable guest completion.
 debugfs -R 'cat /completed' disk 2>/dev/null | grep -x 'MOUNTS-PASS' >/dev/null

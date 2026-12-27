@@ -993,6 +993,8 @@ void SmokeProbe::check() {
     if (!root) return;
     if (qEnvironmentVariableIntValue("HICS_FM_SMOKE_NARROW") == 1) { root->setProperty("width", 640); root->setProperty("height", 480); }
     if (!model || !window) { finishSmoke(2); return; }
+#include "smoke_listing_cancel.inc"
+#include "smoke_purge_cancel.inc"
 #include "smoke_archive_folder.inc"
 #include "smoke_manager.inc"
 #include "smoke_hover.inc"
@@ -2332,6 +2334,20 @@ void SmokeProbe::check() {
         if (m_filterStage == 0) {
             if (folder->property("busy").toBool() || folder->property("count").toInt() != m_expected)
                 return;
+            auto* bar = root->findChild<QQuickItem*>("filterBar");
+            auto* errorLabel = bar ? bar->findChild<QQuickItem*>("filterError") : nullptr;
+            if (!bar || !errorLabel) { finishSmoke(543); return; }
+            if (!bar->isVisible()) {
+                if (!QMetaObject::invokeMethod(bar, "open")) { finishSmoke(543); return; }
+                window->update();
+                QTimer::singleShot(16, this, &SmokeProbe::check);
+                return;
+            }
+            auto* field = bar->findChild<QQuickItem*>("filterNeedle");
+            if (!field || field->width() <= 0 || !window->isExposed()) {
+                QTimer::singleShot(16, this, &SmokeProbe::check);
+                return;
+            }
             // A filter pass republishes the rows, which changes `count`; take the baseline
             // from the model itself and require it to be stable before filtering.
             const auto full = folder->property("count").toInt();
@@ -2364,11 +2380,6 @@ void SmokeProbe::check() {
             if (folder->property("count").toInt() != 0) {
                 std::fprintf(stderr, "filter probe: '*' was treated as a wildcard in plain mode\n");
                 finishSmoke(542); return;
-            }
-            auto* bar = root->findChild<QQuickItem*>("filterBar");
-            auto* errorLabel = bar ? bar->findChild<QQuickItem*>("filterError") : nullptr;
-            if (!bar || !errorLabel || !QMetaObject::invokeMethod(bar, "open")) {
-                finishSmoke(543); return;
             }
             std::fprintf(stderr, "FILTER_IO_BEGIN\n");
             QMetaObject::invokeMethod(folder, "setFilter", Q_ARG(QString, QStringLiteral("file[2].txt")),
@@ -2478,6 +2489,35 @@ void SmokeProbe::check() {
                 std::fprintf(stderr, "filter probe: the range shifted on a non-ASCII needle\n");
                 finishSmoke(903); return;
             }
+            auto* input = qobject_cast<QQuickItem*>(needleItem);
+            auto sendFilterKey = [root](int code) {
+                QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
+                QKeyEvent release(QEvent::KeyRelease, code, Qt::NoModifier);
+                QCoreApplication::sendEvent(root, &press);
+                QCoreApplication::sendEvent(root, &release);
+            };
+            for (const int code : {Qt::Key_Return, Qt::Key_Space, Qt::Key_Enter}) {
+                if (!input || !input->isVisible()) { finishSmoke(903); return; }
+                input->forceActiveFocus();
+                input->setProperty("cursorPosition", 0);
+                for (int i = 0; i < 3 && !errorLabel->hasActiveFocus(); ++i) {
+                    sendFilterKey(Qt::Key_Tab);
+                    if (!bar->isAncestorOf(window->activeFocusItem())) {
+                        qWarning() << "Tab escaped filter bar" << window->activeFocusItem();
+                        finishSmoke(903); return;
+                    }
+                }
+                if (!errorLabel->hasActiveFocus()) {
+                    qWarning() << "filter error unreachable via Tab";
+                    finishSmoke(903); return;
+                }
+                sendFilterKey(code);
+                if (!input->hasActiveFocus() || input->property("selectedText").toString() != QStringLiteral(">10QQ")) {
+                    qWarning() << "wrong keyboard filter range" << code << input->property("selectedText");
+                    finishSmoke(903); return;
+                }
+            }
+            std::fprintf(stderr, "PASS filter keyboard error range\n");
             // A valid match-all regex clears the stale parse range.
             QMetaObject::invokeMethod(folder, "setFilter",
                 Q_ARG(QString, QStringLiteral(".*")), Q_ARG(int, 2), Q_ARG(bool, false));

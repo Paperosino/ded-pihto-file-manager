@@ -299,6 +299,10 @@ private:
     int m_backspaceStage = 0;
     int m_viewStage = 0;
     int m_archiveStage = 0;
+    int m_listingStage = 0;
+    int m_purgeStage = 0;
+    int m_listingFrames = 0;
+    QElapsedTimer m_listingClock;
     bool m_zoomChecked = false;
     int m_typeAheadStage = 0;
     bool m_typeAheadReversePending = false;

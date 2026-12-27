@@ -21,6 +21,76 @@ impl qobject::FolderModel {
         });
     }
 
+    /// Revoke the current directory transaction before emitting any Qt signals.
+    /// The same busy flag also covers independent operations such as archive
+    /// decoding. Only an initial directory transaction is cancellable here.
+    pub fn cancel_listing(mut self: Pin<&mut Self>) {
+        if !self.rust().listing_active || !self.rust().busy {
+            return;
+        }
+        let Some(next) = self.rust().generation.checked_add(1) else {
+            self.set_error(internal_state("directory_generation_exhausted"));
+            return;
+        };
+        let retired = {
+            let mut state = self.as_mut().rust_mut();
+            state.generation = next;
+            state.cancellation.cancel();
+            state.refresh_cancellation.cancel();
+            state.refresh_pending = false;
+            state.metadata_window = None;
+            state.selection_observation = None;
+            state.entry_serial = 0;
+            state.visible.clear();
+            state.selection.clear();
+            (std::mem::take(&mut state.entries), std::mem::take(&mut state.row_by_id))
+        };
+        if let Some(runtime) = crate::runtime_handle() {
+            runtime.spawn_blocking(move || drop(retired));
+        }
+        // Signal handlers may synchronously start a different location.
+        self.as_mut().set_listing_active(false);
+        if self.rust().generation != next {
+            return;
+        }
+        self.as_mut().stop_watching();
+        self.as_mut().set_selected_count(0);
+        self.as_mut().set_total_count(0);
+        if self.rust().generation != next {
+            return;
+        }
+        self.as_mut().clear_rows(true);
+        if self.rust().generation != next {
+            return;
+        }
+        self.as_mut().set_listing_failure(QString::from("cancelled"));
+        if self.rust().generation != next {
+            return;
+        }
+        self.as_mut().set_error(message(codes::OPERATION_CANCELLED, &[]));
+        if self.rust().generation == next {
+            self.set_busy(false);
+        }
+    }
+
+    /// Recreate the observation, watcher and token even when retrying the same URI.
+    pub fn retry_listing(mut self: Pin<&mut Self>) {
+        if !self.rust().busy && self.rust().listing_failure == QString::from("cancelled") {
+            if let Some(uri) = self.rust().uri.clone() {
+                self.as_mut().start_listing(uri);
+            }
+        }
+    }
+
+    fn finish_listing(mut self: Pin<&mut Self>, generation: u64) {
+        if self.rust().generation == generation {
+            self.as_mut().set_listing_active(false);
+            if self.rust().generation == generation {
+                self.set_busy(false);
+            }
+        }
+    }
+
     pub(super) fn resume_listing(mut self: Pin<&mut Self>, uri: Uri, projection: bool) {
         self.as_mut().rust_mut().loading_projection = projection;
         self.as_mut().start_listing(uri);
@@ -81,6 +151,7 @@ impl qobject::FolderModel {
         self.rust().refresh_cancellation.cancel();
         self.as_mut().rust_mut().refresh_pending = false;
         self.as_mut().rust_mut().watch_gate = Default::default();
+        self.as_mut().set_manual_refresh_active(false);
         self.as_mut().set_refreshing(false);
         self.as_mut().rust_mut().entry_serial = 0;
         let observation = self
@@ -134,6 +205,10 @@ impl qobject::FolderModel {
         } else {
             self.as_mut().start_watching(uri.clone());
         }
+        self.as_mut().set_listing_active(true);
+        if self.rust().generation != generation {
+            return;
+        }
         let qt_thread = self.qt_thread();
         let descending = self.rust().sort_descending;
         let field = decode_sort_field(self.rust().sort_field).unwrap_or_default();
@@ -180,6 +255,9 @@ impl qobject::FolderModel {
                     Arc::clone(&mime_rows),
                 )
                 .await;
+                if cancellation.is_cancelled() {
+                    return;
+                }
                 if let Ok((rows, false, _)) = &result {
                     view_cache::publish(ticket, &uri, &order, rows);
                 }
@@ -223,7 +301,7 @@ impl qobject::FolderModel {
                                                 .as_mut()
                                                 .set_listing_failure(QString::from(failure));
                                             model.as_mut().set_error(QString::from(&message));
-                                            model.as_mut().set_busy(false);
+                                            model.as_mut().finish_listing(generation);
                                         }
                                     }));
                                     return;
@@ -252,7 +330,7 @@ impl qobject::FolderModel {
                                             model
                                                 .as_mut()
                                                 .set_error(internal_state("directory_row_invalid"));
-                                            model.as_mut().set_busy(false);
+                                            model.as_mut().finish_listing(generation);
                                         }
                                     })
                                     .is_err()
@@ -310,7 +388,7 @@ impl qobject::FolderModel {
                                         model
                                             .as_mut()
                                             .set_error(internal_state("directory_snapshot_shared"));
-                                        model.as_mut().set_busy(false);
+                                        model.as_mut().finish_listing(generation);
                                         return;
                                     }
                                     // The worker has built a contiguous row array. Recheck
@@ -337,7 +415,7 @@ impl qobject::FolderModel {
                                         model
                                             .as_mut()
                                             .set_error(internal_state("directory_snapshot_shared"));
-                                        model.as_mut().set_busy(false);
+                                        model.as_mut().finish_listing(generation);
                                     }
                                 } else {
                                     return;
@@ -363,7 +441,7 @@ impl qobject::FolderModel {
                         crate::require_gui_thread();
                         if model.rust().generation == generation {
                             if provisional {
-                                model.as_mut().set_busy(false);
+                                model.as_mut().finish_listing(generation);
                                 if model.rust().generation == generation {
                                     model.as_mut().rust_mut().refresh_pending = true;
                                     model.flush_refresh();
@@ -397,7 +475,7 @@ impl qobject::FolderModel {
                                 }
                             }
                             if model.rust().generation != generation { return; }
-                            model.as_mut().set_busy(false);
+                            model.as_mut().finish_listing(generation);
                             if model.rust().generation != generation {
                                 return;
                             }
@@ -430,7 +508,7 @@ impl qobject::FolderModel {
                         if model.rust().generation == generation {
                             model.as_mut().set_listing_failure(QString::from(failure));
                             model.as_mut().set_error(QString::from(&message));
-                            model.as_mut().set_busy(false);
+                            model.as_mut().finish_listing(generation);
                         }
                     }));
                 },

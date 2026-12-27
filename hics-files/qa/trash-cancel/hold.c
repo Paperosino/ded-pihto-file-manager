@@ -1,0 +1,44 @@
+// Hold the return of the first real metadata unlink, without changing its result.
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stdatomic.h>
+#include <string.h>
+#include <sys/inotify.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static void mark(const char *path) {
+    int fd = open(path, O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL, 0600);
+    if (fd < 0 || close(fd) < 0) _exit(80);
+}
+
+static void wait_for_release(void) {
+    int fd = inotify_init1(IN_CLOEXEC);
+    if (fd < 0 || inotify_add_watch(fd, "/work", IN_CREATE | IN_MOVED_TO) < 0) _exit(81);
+    mark("/work/blocked");
+    struct pollfd wait = {.fd = fd, .events = POLLIN};
+    char events[4096];
+    while (access("/work/release", F_OK) != 0) {
+        if (poll(&wait, 1, 15000) != 1 || !(wait.revents & POLLIN)
+            || read(fd, events, sizeof(events)) <= 0) _exit(82);
+    }
+    close(fd);
+}
+
+int unlinkat(int fd, const char *path, int flags) {
+    static atomic_bool claimed;
+    int (*next)(int, const char *, int) = dlsym(RTLD_NEXT, "unlinkat");
+    if (!next) _exit(83);
+    int status = next(fd, path, flags);
+    int saved = errno;
+    if (status == 0 && !strncmp(path, "probe-", 6) && strstr(path, ".trashinfo")
+        && !atomic_exchange(&claimed, 1)) {
+        wait_for_release();
+        mark("/work/released");
+    }
+    errno = saved;
+    return status;
+}

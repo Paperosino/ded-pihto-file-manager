@@ -1,4 +1,5 @@
 //! Read only local mount paths. Neither peer addresses nor mount options enter Qt.
+pub(crate) mod isolated;
 pub(crate) mod nfs;
 use super::{Cancellable, Result, Value, json, local};
 use gio::prelude::*;
@@ -95,15 +96,16 @@ pub(super) fn open(row: &Value, cancel: &Cancellable) -> Result<Value> {
             return Err(crate::StorageError::Changed);
         }
         let uri = row.get("uri").and_then(Value::as_str).ok_or(crate::StorageError::Invalid)?;
-        let location = hics_fm_core::Uri::parse(uri).map_err(|_| crate::StorageError::Invalid)?;
-        let path = Path::new(OsStr::from_bytes(location.local_bytes()));
         let id = row
             .get("id")
             .and_then(Value::as_str)
             .and_then(|v| v.parse().ok())
             .ok_or(crate::StorageError::Invalid)?;
-        match probe(path, id) {
+        match isolated::run(id, cancel)? {
             Ok(true) if !cancel.is_cancelled() => {
+                if !list(cancel)?.into_iter().any(|v| identity(v) == expected) {
+                    return Err(crate::StorageError::Changed);
+                }
                 mounts::mark(id, None);
                 return Ok(json!({"open":uri}));
             },

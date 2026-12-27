@@ -520,6 +520,18 @@ def audit_script(stage,text):
                           ("file","directory","keyboard","copy","link","move","cut")])
     elif stage=="script:gvfs-deadline":
         exact_lines(text,["PASS GVfs cancelled, shared deadline and successful reopen","PASS GVfs released both cancelled and timed-out Enumerate senders"])
+    elif stage=="script:listing-cancel":
+        exact_lines(text,[f"PASS listing cancellation mode {mode}" for mode in (1,2,3,4)])
+    elif stage=="script:trash-cancel":
+        exact_lines(text,[f"PASS purge cancellation mode {mode}" for mode in (1,2)])
+    elif stage=="script:address-reject":
+        exact_lines(text,["PASS rejected address credentials","PASS rejected address multiple"])
+    elif stage=="script:address-web":
+        exact_lines(text,["PASS address web escape","PASS address web space"])
+    elif stage=="script:mount-probe-app":
+        exact_lines(text,[f"PASS mounted app probe {case} exit={code}" for case,code in
+                          (("opened",40),("unknown-id",41),("malformed-id",46),
+                           ("wrong-parent",46),("inherited-fd",46),("opened-after-refusals",40))])
     elif stage=="script:paste-focus":
         exact_lines(text,["PASS paste focus copy","PASS paste focus move","PASS portable query drag to local folder",
                           "PASS drag search-shift","PASS drag search-trash","PASS drag local-shift","PASS drag local-trash"])
@@ -1371,6 +1383,11 @@ def commands(out,binary,cases,selected,base):
         "script:archive-recovery":["bash","qa/archive-recovery/run.sh",str(binary),str(out/"archive-recovery")],
         "script:fixed-paste":["bash","qa/fixed-paste/run.sh",str(binary),str(out/"fixed-paste")],
         "script:gvfs-deadline":["bash","scripts/test-gvfs-deadline.sh",str(binary),str(out/"gvfs-deadline")],
+        "script:mount-probe-app":["bash","scripts/test-mount-probe-app.sh",str(binary)],
+        "script:listing-cancel":["bash","qa/listing-cancel/run.sh",str(binary),str(out/"listing-cancel")],
+        "script:trash-cancel":["bash","qa/trash-cancel/run.sh",str(binary),str(out/"trash-cancel")],
+        "script:address-reject":["bash","qa/address-web/reject.sh",str(binary),str(out/"address-reject")],
+        "script:address-web":["bash","qa/address-web/run.sh",str(binary),str(out/"address-web")],
         "script:paste-focus":["bash","qa/paste-focus/run.sh",str(binary),str(out/"paste-focus")],
         "script:drop-routing":["bash","qa/drop-routing/run.sh",str(binary),str(out/"drop-routing")],
         "script:archive-drag":["bash","qa/archive-drag/run.sh",str(binary),str(out/"archive-drag")],

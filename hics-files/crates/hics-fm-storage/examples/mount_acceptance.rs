@@ -5,7 +5,84 @@ use std::time::{Duration, Instant};
 
 static SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> std::process::ExitCode {
+    if let Some(status) = hics_fm_storage::mounted_probe_process() {
+        return status;
+    }
+    std::process::Termination::report(run())
+}
+// A process may spawn the worker from any task. A missing procfs children
+// interface is not evidence that the worker has been reaped.
+fn child_pids() -> std::io::Result<Vec<u32>> {
+    let mut ids = Vec::new();
+    let mut read = false;
+    for task in std::fs::read_dir("/proc/self/task")? {
+        match std::fs::read_to_string(task?.path().join("children")) {
+            Ok(text) => {
+                read = true;
+                for child in text.split_whitespace() {
+                    ids.push(child.parse().map_err(std::io::Error::other)?);
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+            Err(e) => return Err(e),
+        }
+    }
+    if !read {
+        return Err(std::io::Error::other("cannot inspect process children"));
+    }
+    Ok(ids)
+}
+
+async fn see_probe() -> std::io::Result<u32> {
+    loop {
+        for pid in child_pids()? {
+            if std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|bytes| {
+                bytes.split(|byte| *byte == 0).nth(1)
+                    == Some(b"--hics-mounted-read-probe".as_slice())
+            }) {
+                return Ok(pid);
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
+// The guest has no Qt. Prove progress of the same single-threaded executor
+// and local filesystem operations while the remote reader is still running.
+async fn interactive_probe(mode: &str) -> Result<(), &'static str> {
+    let pid = see_probe().await.map_err(|_| "cannot inspect worker")?;
+    let started = Instant::now();
+    let local = tokio::task::spawn_blocking(|| -> std::io::Result<u32> {
+        let root = tempfile::tempdir_in("/run")?;
+        let source = root.path().join("source");
+        let target = root.path().join("copy");
+        std::fs::write(&source, b"still responsive")?;
+        std::fs::copy(&source, &target)?;
+        if std::fs::read(&target)? != b"still responsive" {
+            return Err(std::io::Error::other("local copy changed"));
+        }
+        Ok(std::process::id())
+    });
+    let local_pid = tokio::time::timeout(Duration::from_secs(1), local)
+        .await
+        .map_err(|_| "local copy timed out")?
+        .map_err(|_| "local executor failed")?
+        .map_err(|_| "local copy failed")?;
+    if local_pid != std::process::id()
+        || local_pid == pid
+        || started.elapsed() >= Duration::from_secs(1)
+    {
+        return Err("local operation did not progress independently");
+    }
+    if !child_pids().map_err(|_| "cannot inspect children")?.contains(&pid) {
+        return Err("mounted worker exited during local copy");
+    }
+    println!("PASS: mounted {mode} local copy during child stall");
+    Ok(())
+}
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
     hics_fm_storage::StoragePaths::from_environment()?.install()?;
     let mode = std::env::args().nth(1).ok_or("missing mode")?;
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
@@ -133,19 +210,27 @@ let operation = request("open", &input, token.clone(), &SLOTS);
                 .await;
                 assert_eq!(monitor.borrow().status(), hics_fm_vfs::PauseStatus::Paused);
                 println!("PASS: mounted maintenance paused for interactive open");
+                tokio::select! {
+                    _=&mut operation=>return Err("probe ended before its child was observed"),
+                    seen=interactive_probe(&mode)=>seen?,
+                }
                 operation.await
             } else {
                 operation.await
             }
         } else {
-            if mode == "cancel" {
-                let signal = token.clone();
-                tokio::spawn(async move {
-                    tokio::time::sleep(Duration::from_millis(300)).await;
-                    cancel(&signal);
-                });
+            let operation = request("connect", "nfs://127.0.0.1/", token.clone(), &SLOTS);
+            tokio::pin!(operation);
+            if matches!(mode.as_str(), "timeout" | "cancel") {
+                tokio::select! {
+                    _=&mut operation=>return Err("NFS probe ended before its child was observed"),
+                    seen=interactive_probe(&mode)=>seen?,
+                }
             }
-            request("connect", "nfs://127.0.0.1/", token.clone(), &SLOTS).await
+            if mode == "cancel" {
+                cancel(&token);
+            }
+            operation.await
         };
         match mode.as_str() {
             "cancel" => {
@@ -217,6 +302,19 @@ let operation = request("open", &input, token.clone(), &SLOTS);
             },
             "live" | "fuse" => assert_eq!(result.map_err(hics_fm_storage::StorageError::code)?["open"], uri),
             _ => return Err("unknown mode"),
+        }
+        if matches!(mode.as_str(), "frozen" | "timeout" | "cancel") {
+            let _all = tokio::time::timeout(Duration::from_secs(2), SLOTS.acquire_many(2)).await.map_err(|_| "worker retained slot")?.map_err(|_| "slots closed")?;
+            // Each waiter is a dedicated thread, so inspect every task's children.
+            tokio::time::timeout(Duration::from_secs(2), async {
+                loop {
+                    if child_pids()?.is_empty() {
+                        return Ok::<(), std::io::Error>(());
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }).await.map_err(|_| "child not reaped")?.map_err(|_| "cannot inspect children")?;
+            println!("PASS: mounted {mode} returned slots and reaped child");
         }
         Ok(())
     })?;
