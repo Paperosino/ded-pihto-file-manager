@@ -642,7 +642,10 @@ def plan(key, matrix, paths, strict=True):
     if key == "REQ-TEST-120":
         names.update(("script:nightly-receipts","script:ci-reports"))
     if key == "REQ-ARCV-076":
-        names.update(("script:archive-budgets","script:ci-reports"))
+        names.update(("script:archive-budgets","script:ci-reports",
+                      "rust:hics-fm-backend-archive:small_zip_progress_is_in_order_and_never_precedes_or_batches_publication",
+                      "rust:hics-fm-backend-archive:small_zip_interruptions_stop_before_the_next_link",
+                      "rust:hics-fm-backend-archive:small_zip_crc_error_is_indexed_and_only_reporting_mode_continues"))
     if key == "REQ-VFS-094":
         names.update(("script:vfs-budgets","script:vfs-listing","script:ci-reports",
                       "rust:hics-fm-vfs:mounts::tests::native_refresh_preserves_procfs_throttle"))

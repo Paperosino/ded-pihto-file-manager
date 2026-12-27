@@ -133,3 +133,157 @@ fn archive_extraction_strips_suid_by_default_and_preserves_when_requested() -> T
     assert_eq!(preserved & 0o4000, 0o4000, "SUID was not preserved: {preserved:o}");
     Ok(())
 }
+
+// Cross the 256-member window with a short tail. Unpadded names make sorting
+// by filename instead of using central-directory order observable.
+const SMALL_COUNT: usize = 259;
+type Names = std::collections::BTreeSet<std::ffi::OsString>;
+
+fn small_zip(
+    dir: &std::path::Path,
+    corrupt: Option<usize>,
+) -> Result<Archive, Box<dyn std::error::Error>> {
+    let stage = dir.join("stage");
+    fs::create_dir(&stage)?;
+    fs::set_permissions(&stage, fs::Permissions::from_mode(0o700))?;
+    let path = dir.join("small.zip");
+    let mut writer = ZipWriter::new(File::create(&path)?);
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for i in 0..SMALL_COUNT {
+        writer.start_file(format!("entry{i}"), options)?;
+        writer.write_all(&u16::try_from(i)?.to_le_bytes().repeat(2048))?;
+    }
+    drop(writer.finish()?);
+    if let Some(i) = corrupt {
+        // Locate the payload independently of the extractor and leave both headers intact.
+        use std::os::unix::fs::FileExt;
+        let mut reader = zip::ZipArchive::new(File::open(&path)?)?;
+        let offset = reader.by_index(i)?.data_start();
+        File::options().write(true).open(&path)?.write_all_at(&[0xff], offset)?;
+    }
+    Ok(Archive::open(Address::parse(&format!("archive://{}!/", path.display()), 2)?)?)
+}
+
+fn visible_names(dir: &std::path::Path) -> std::io::Result<Names> {
+    fs::read_dir(dir)?.map(|entry| entry.map(|e| e.file_name())).collect()
+}
+
+#[test]
+fn small_zip_progress_is_in_order_and_never_precedes_or_batches_publication() -> Test {
+    let dir = tempfile::tempdir()?;
+    let stage = dir.path().join("stage");
+    let ctx = OpContext::new(DirGeneration(1));
+    let plan = small_zip(dir.path(), None)?.plan(ExtractionOptions::default(), &ctx)?;
+    let mut expected = Names::new();
+    plan.write(&File::open(&stage)?, &ctx, |step| {
+        let i = expected.len();
+        let name = format!("entry{i}");
+        assert_eq!(step.path(), name.as_bytes(), "progress order at {i}");
+        let data = fs::read(stage.join(&name))?;
+        assert_eq!(data.len(), 4096, "incomplete entry {i}");
+        let marker = u16::try_from(i).map_err(std::io::Error::other)?.to_le_bytes();
+        assert!(data.chunks_exact(2).all(|pair| pair == marker), "wrong bytes at {i}");
+        expected.insert(name.into());
+        assert_eq!(visible_names(&stage)?, expected, "publication ahead of progress at {i}");
+        Ok(())
+    })?;
+    assert_eq!(expected.len(), SMALL_COUNT, "missing progress for short final window");
+    assert_eq!(visible_names(&stage)?, expected, "unexpected final stage contents");
+    Ok(())
+}
+
+#[test]
+fn small_zip_interruptions_stop_before_the_next_link() -> Test {
+    use hics_fm_backend_archive::Error;
+    for (after, fault) in [(1, "cancel"), (255, "collision"), (256, "callback"), (257, "replace")] {
+        let dir = tempfile::tempdir()?;
+        let stage = dir.path().join("stage");
+        let ctx = OpContext::new(DirGeneration(1));
+        let plan = small_zip(dir.path(), None)?.plan(ExtractionOptions::default(), &ctx)?;
+        let mut expected = Names::new();
+        let next = format!("entry{after}");
+        let result = plan.write(&File::open(&stage)?, &ctx, |step| {
+            let name = format!("entry{}", expected.len());
+            assert_eq!(step.path(), name.as_bytes(), "wrong progress before {fault}");
+            expected.insert(name.into());
+            if expected.len() == after {
+                match fault {
+                    "cancel" => ctx.cancellation.cancel(),
+                    "collision" => File::create_new(stage.join(&next))?.write_all(b"sentinel")?,
+                    "callback" => return Err(std::io::Error::other("stop progress")),
+                    _ => {
+                        let input = dir.path().join("small.zip");
+                        let moved = dir.path().join("previous.zip");
+                        fs::rename(&input, &moved)?;
+                        fs::write(input, b"replacement")?;
+                        // Invalidate the pinned file even on a coarse timestamp filesystem.
+                        File::options().append(true).open(moved)?.write_all(b"!")?;
+                    },
+                }
+            }
+            Ok(())
+        });
+        assert_eq!(expected.len(), after, "unexpected progress for {fault}: {result:?}");
+        let error = result.err().ok_or("interruption was ignored")?;
+        let cause = match &error {
+            Error::Member { index, source } => {
+                assert_eq!(*index, after + 1, "wrong failed member for {fault}");
+                source.as_ref()
+            },
+            other => other,
+        };
+        match fault {
+            "cancel" => assert!(
+                matches!(cause, Error::Vfs(hics_fm_vfs::VfsError::Cancelled)),
+                "wrong cancellation: {error}"
+            ),
+            "collision" => {
+                assert!(
+                    matches!(cause, Error::System(rustix::io::Errno::EXIST)),
+                    "wrong collision: {error}"
+                );
+                assert_eq!(fs::read(stage.join(&next))?, b"sentinel", "existing file replaced");
+                expected.insert(next.into());
+            },
+            "callback" => assert_eq!(cause.to_string(), "stop progress", "lost callback failure"),
+            _ => assert_eq!(cause.to_string(), "archive changed; reopen it", "wrong archive error"),
+        }
+        assert_eq!(visible_names(&stage)?, expected, "unreported publication after {fault}");
+    }
+    Ok(())
+}
+
+#[test]
+fn small_zip_crc_error_is_indexed_and_only_reporting_mode_continues() -> Test {
+    use hics_fm_backend_archive::Error;
+    const BAD: usize = 32;
+    for aggregate in [false, true] {
+        let dir = tempfile::tempdir()?;
+        let stage = dir.path().join("stage");
+        let ctx = OpContext::new(DirGeneration(1));
+        let plan = small_zip(dir.path(), Some(BAD))?.plan(ExtractionOptions::default(), &ctx)?;
+        let root = File::open(&stage)?;
+        let mut events = Vec::new();
+        let mut record = |step: &hics_fm_backend_archive::Step, ok| {
+            events.push((step.path().to_vec(), ok));
+            Ok(())
+        };
+        let result = if aggregate {
+            plan.write_report(&root, &ctx, record)
+        } else {
+            plan.write(&root, &ctx, |step| record(step, true))
+        };
+        assert!(
+            matches!(&result, Err(Error::Member { index, source }) if *index == BAD+1 && matches!(source.as_ref(), Error::Invalid("ZIP entry size or CRC mismatch"))),
+            "expected CRC failure for damaged member, aggregate={aggregate}: {result:?}"
+        );
+        let count = if aggregate { SMALL_COUNT } else { BAD };
+        let expected =
+            (0..count).map(|i| (format!("entry{i}").into_bytes(), i != BAD)).collect::<Vec<_>>();
+        assert_eq!(events, expected, "wrong CRC progress, aggregate={aggregate}");
+        let names =
+            (0..count).filter(|&i| i != BAD).map(|i| format!("entry{i}").into()).collect::<Names>();
+        assert_eq!(visible_names(&stage)?, names, "wrong CRC publication, aggregate={aggregate}");
+    }
+    Ok(())
+}

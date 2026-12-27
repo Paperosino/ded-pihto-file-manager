@@ -307,10 +307,28 @@ impl Extraction {
             return invalid("private directory required");
         }
         let mut directories = HashMap::new();
-        for (i, step) in std::mem::take(&mut self.steps).iter().enumerate() {
+        let steps = std::mem::take(&mut self.steps);
+        // Reserve headroom for callbacks, open directory handles and other jobs.
+        let limit = rustix::process::getrlimit(rustix::process::Resource::Nofile).current;
+        let window = usize::try_from(limit.unwrap_or(u64::MAX).min(2048) / 8)?;
+        let mut staged = std::collections::VecDeque::new();
+        for (i, step) in steps.iter().enumerate() {
             ctx.check()?;
             self.archive.check()?;
-            if let Err(source) = self.write_one(root, step, ctx, &mut directories) {
+            if staged.is_empty() {
+                self.stage_small(root, steps.iter().skip(i).take(window), ctx, &mut staged)?;
+            }
+            let result = if let Some(prepared) = staged.pop_front() {
+                let linked = prepared.and_then(|file| link_anonymous(&file, root, &step.path));
+                // Progress reports a verified private link, not a durable commit.
+                if staged.is_empty() {
+                    root.sync_all()?;
+                }
+                linked
+            } else {
+                self.write_one(root, step, ctx, &mut directories)
+            };
+            if let Err(source) = result {
                 let isolated = matches!(
                     source,
                     Error::Invalid(
@@ -348,6 +366,75 @@ impl Extraction {
         Ok(())
     }
 
+    // Write at most 4 MiB to anonymous inodes before syncing the group
+    // so the filesystem can share a journal transaction. Never link ahead
+    // of a callback or cross a directory.
+    fn stage_small<'a>(
+        &mut self,
+        root: &File,
+        steps: impl Iterator<Item = &'a Step>,
+        ctx: &OpContext,
+        staged: &mut std::collections::VecDeque<Result<File>>,
+    ) -> Result<()> {
+        for step in steps {
+            let Some(index) = step.member else { break };
+            let record =
+                self.archive.records.get(index).ok_or(Error::Invalid("invalid archive range"))?;
+            if self.preserve_suid
+                || record.crc.is_none()
+                || record.size > 16384
+                || record.compressed > 16384
+                || step.path.contains(&b'/')
+            {
+                break;
+            }
+            let modified = record.modified;
+            ctx.check()?;
+            self.archive.check()?;
+            let mut file = match anonymous(root) {
+                Ok(file) => file,
+                Err(
+                    rustix::io::Errno::OPNOTSUPP
+                    | rustix::io::Errno::INVAL
+                    | rustix::io::Errno::ISDIR
+                    | rustix::io::Errno::MFILE
+                    | rustix::io::Errno::NFILE,
+                ) => break,
+                Err(error) => {
+                    staged.push_back(Err(error.into()));
+                    break;
+                },
+            };
+            let result = self
+                .archive
+                .write_unpublished(index, &mut file, ctx)
+                .and_then(|()| set_time(&file, modified))
+                .map(|()| file);
+            let stop = result.is_err();
+            staged.push_back(result);
+            if stop {
+                break;
+            }
+        }
+        // These files will not be read again by the extractor. On Linux the
+        // hint can start writeback before the first blocking sync. Unsupported
+        // hints simply end this pass. Every file still needs its own fsync.
+        if staged.len() > 1 {
+            for item in staged.iter().flatten() {
+                ctx.check()?;
+                if fs::fadvise(item, 0, None, fs::Advice::DontNeed).is_err() {
+                    break;
+                }
+            }
+        }
+        for item in staged.iter().flatten() {
+            ctx.check()?;
+            item.sync_all()?;
+        }
+        ctx.check()?;
+        self.archive.check()
+    }
+
     fn write_one(
         &mut self,
         root: &File,
@@ -383,15 +470,8 @@ impl Extraction {
                 self.archive.write_unpublished(index, &mut file, ctx)?;
                 (file, Some(temporary))
             } else {
-                match fs::openat2(
-                    &parent,
-                    ".",
-                    OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
-                    Mode::from_raw_mode(0o644),
-                    RESOLVE,
-                ) {
-                    Ok(fd) => {
-                        let mut file = File::from(fd);
+                match anonymous(&parent) {
+                    Ok(mut file) => {
                         self.archive.write_unpublished(index, &mut file, ctx)?;
                         (file, None)
                     },
@@ -420,15 +500,7 @@ impl Extraction {
                 }
             };
             self.archive.check()?;
-            if let Some(seconds) = modified {
-                use std::time::{Duration, UNIX_EPOCH};
-                let delta = Duration::from_secs(seconds.unsigned_abs());
-                file.set_modified(if seconds < 0 {
-                    UNIX_EPOCH - delta
-                } else {
-                    UNIX_EPOCH + delta
-                })?;
-            }
+            set_time(&file, modified)?;
             if self.preserve_suid {
                 if let Some(mode) = mode_bits {
                     fs::fchmod(&file, Mode::from_raw_mode(mode & 0o7777))?;
@@ -450,9 +522,7 @@ impl Extraction {
                     fs::RenameFlags::NOREPLACE,
                 )?;
             } else {
-                use std::os::fd::AsRawFd;
-                let pinned = format!("/proc/self/fd/{}", file.as_raw_fd());
-                fs::linkat(fs::CWD, pinned.as_str(), &parent, leaf, fs::AtFlags::SYMLINK_FOLLOW)?;
+                link_anonymous(&file, &parent, leaf)?;
             }
         } else {
             fs::mkdirat(&parent, leaf, Mode::from_raw_mode(0o755))?;
@@ -526,6 +596,33 @@ impl Archive {
         }
         Self::stream(&mut *self.input, r, self.boundary, self.chunk, Some(ctx), file)
     }
+}
+
+fn anonymous(parent: &File) -> rustix::io::Result<File> {
+    fs::openat2(
+        parent,
+        ".",
+        OFlags::TMPFILE | OFlags::RDWR | OFlags::CLOEXEC,
+        Mode::from_raw_mode(0o644),
+        RESOLVE,
+    )
+    .map(File::from)
+}
+
+fn set_time(file: &File, modified: Option<i64>) -> Result<()> {
+    if let Some(seconds) = modified {
+        use std::time::{Duration, UNIX_EPOCH};
+        let delta = Duration::from_secs(seconds.unsigned_abs());
+        file.set_modified(if seconds < 0 { UNIX_EPOCH - delta } else { UNIX_EPOCH + delta })?;
+    }
+    Ok(())
+}
+
+fn link_anonymous(file: &File, parent: &File, leaf: &[u8]) -> Result<()> {
+    use std::os::fd::AsRawFd;
+    let pinned = format!("/proc/self/fd/{}", file.as_raw_fd());
+    fs::linkat(fs::CWD, pinned.as_str(), parent, leaf, fs::AtFlags::SYMLINK_FOLLOW)?;
+    Ok(())
 }
 
 fn identity(file: &File) -> std::io::Result<(u64, u64)> {
